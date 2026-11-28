@@ -93,6 +93,9 @@ in {
               ${mullvad}/bin/mullvad account login "$account"
             fi
             ${mullvad}/bin/mullvad auto-connect set on
+            # Keep the LAN reachable: ssh, Sunshine/Moonlight and herdr between the machines at
+            # home. Off by default, so a freshly logged in machine dropped off the network.
+            ${mullvad}/bin/mullvad lan set allow
             ${mullvad}/bin/mullvad dns set default \
                 --block-ads --block-trackers --block-malware --block-gambling --block-adult-content --block-social-media
             # disconnect/reconnect is dirty hack to fix mullvad-daemon not reconnecting after a suspend
