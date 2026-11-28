@@ -18,6 +18,12 @@ in {
   };
   config = lib.mkIf (cfg.enable && cfg.ssh.enable) {
     systemd = lib.mkIf config.modules.boot.enable {
+      # The former bind mount created /etc/ssh with mode 0700. When it goes away on a running
+      # machine the directory stays that way, sshd can no longer read authorized_keys.d as the
+      # user logging in, and every key login fails.
+      tmpfiles = {
+        rules = ["z /etc/ssh 0755 root root - -"];
+      };
       user = {
         tmpfiles = {
           rules = ["d %h/.config/ssh 700 - - - -"];
@@ -26,13 +32,11 @@ in {
     };
     environment = {
       persistence = lib.mkIf config.modules.boot.enable {
+        # No bind mount of /etc/ssh: it hides sshd_config, ssh_config, ssh_known_hosts and
+        # authorized_keys.d, which NixOS writes to /etc itself. On a fresh install /persist/etc/ssh
+        # was empty and sshd found no config on the first boot. hostKeys already keeps the host key
+        # in the persist path directly.
         "${persistPath}" = {
-          directories = [
-            {
-              directory = "/etc/ssh";
-              mode = "0700";
-            }
-          ];
           users = {
             ${config.modules.users.user} = {
               directories = [
