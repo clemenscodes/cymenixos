@@ -153,6 +153,11 @@ in {
           efiInstallAsRemovable = efiSupport;
           gfxmodeBios = "1920x1080x32,1920x1080x24,1024x768x32,1024x768x24,auto";
           gfxmodeEfi = "1920x1080x32,1920x1080x24,1024x768x32,1024x768x24,auto";
+          # The GRUB payload of Libreboot cannot hand Linux a working VGA text mode. With the
+          # NixOS default "text" the top-level entry (the head sets gfxpayload, which a submenu
+          # does not inherit) booted without a console: nothing of stage 1 on screen and a long
+          # blank wait until i915 took over. Keep the graphics mode GRUB is in.
+          gfxpayloadBios = lib.mkIf libreboot "keep";
           extraGrubInstallArgs = ["--modules=part_gpt btrfs luks2 cryptodisk gcry_rijndael gcry_sha256 gcry_sha512 pbkdf2 argon2"];
           extraFiles = {
             "grub/${pkgs.grub2.grubTarget}/argon2.mod" = lib.mkIf biosSupport "${pkgs.grub2}/lib/grub/${pkgs.grub2.grubTarget}/argon2.mod";
@@ -166,9 +171,13 @@ in {
                 if !cfg.disk.luks.yubikey && efiSupport
                 then "/boot/efi"
                 else "/boot";
+              # Libreboot brings its own GRUB in the flash and only reads grub.cfg, so nothing is
+              # installed to the disk ("nodev" writes the config alone). grub-install to the disk
+              # failed there (no BIOS boot partition to embed into), and every switch reported
+              # "Failed to install bootloader".
               devices =
-                lib.optional (biosSupport || libreboot) device
-                ++ lib.optional efiSupport "nodev";
+                lib.optional (biosSupport && !libreboot) device
+                ++ lib.optional (efiSupport || libreboot) "nodev";
               inherit (config.boot.loader.efi) efiSysMountPoint;
             }
           ]);
