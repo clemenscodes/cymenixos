@@ -175,10 +175,16 @@
     setting_costs = builtins.mapAttrs (_: field: field.cost.name) node.adapter.settings.fields;
   }) (builtins.sort (left: right: builtins.toJSON left.path < builtins.toJSON right.path) node_list);
   early_errors = value_errors ++ declaration_errors;
+  specification_errors = type.specification_errors {
+    type = structure;
+    value = configuration;
+  };
   graph_errors = dependency_errors ++ cycle_errors;
 in
   if early_errors != []
   then {errors = early_errors;}
+  else if specification_errors != []
+  then {errors = specification_errors;}
   else if graph_errors != []
   then {errors = graph_errors;}
   else if contribution_errors != []

@@ -204,4 +204,12 @@ in {
   };
   inherit items children composition expectation finding selection_presence;
   errors = arguments: builtins.concatMap item_errors (items arguments);
+  specification_errors = arguments:
+    builtins.concatMap (subject:
+      builtins.concatMap (specification:
+        specification.errors {
+          inherit (subject) type value path;
+        })
+      subject.type.specifications)
+    (builtins.filter (subject: subject.type.variant == "structure" && conformity subject) (items arguments));
 }

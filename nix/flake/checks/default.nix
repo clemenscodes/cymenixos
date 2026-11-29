@@ -15,6 +15,7 @@
     "core/module_system/record"
     "core/module_system/filling"
     "core/module_system/adapter"
+    "core/module_system/membership"
     "application/assembly"
   ];
 in {

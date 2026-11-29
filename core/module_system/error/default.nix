@@ -26,6 +26,7 @@ let
     receiver_absence = error: "${path_text error.path}: the adapter contributes to the port ${error.port_name}, which is not among its receivers";
     reception_absence = error: "${path_text error.path}: the port ${error.port_name} receives no contributions";
     cycle = error: "the adapters at ${builtins.concatStringsSep " -> " (map path_text error.paths)} depend on each other in a cycle";
+    membership_absence = error: "${path_text error.path}: the value is not among the values of ${error.collection_name}";
   };
 in {
   type_mismatch = {
@@ -122,5 +123,13 @@ in {
     variant = "cycle";
     inherit paths;
   };
+  membership_absence = {
+    path,
+    collection_name,
+  }: {
+    variant = "membership_absence";
+    inherit path collection_name;
+  };
+  inherit descriptions path_text;
   description = error: descriptions.${error.variant} error;
 }

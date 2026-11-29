@@ -6,6 +6,7 @@
     variant = "structure";
     inherit name openness fields;
     declaration_errors = [];
+    specifications = [];
   };
   extension = structure: fields: let
     names = builtins.attrNames fields;
@@ -50,5 +51,6 @@ in {
       then {inherit (declaration) default;}
       else {}
     );
+  specification = structure: specification: structure // {specifications = structure.specifications ++ [specification];};
   inherit extension;
 }

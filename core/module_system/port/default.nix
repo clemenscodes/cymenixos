@@ -5,4 +5,5 @@
   interface = declaration.interface or (structure.closed "${declaration.name} interface" {});
   dependencies = declaration.dependencies or {};
   reception = declaration.reception or null;
+  markers = declaration.markers or [];
 }
