@@ -1,0 +1,11 @@
+[package]
+name = "plan_adapter_kernel_parameter_reader_proc_file_system"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+plan_application.workspace = true
+
+[lints]
+workspace = true

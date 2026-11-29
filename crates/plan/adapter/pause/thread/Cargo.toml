@@ -1,0 +1,11 @@
+[package]
+name = "plan_adapter_pause_thread"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+plan_application.workspace = true
+
+[lints]
+workspace = true

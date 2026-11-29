@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/plan/core/plan",
+  "crates/plan/application",
+  "crates/plan/adapter/kernel_parameter_reader/proc_file_system",
+  "crates/plan/adapter/pause/thread",
+  "crates/plan/adapter/plan_source/json_file",
+  "crates/plan/adapter/process_replacement/execve",
+  "crates/plan/adapter/program_runner/child_process",
+  "crates/plan/presentation/command_line",
+]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[workspace.dependencies]
+plan_adapter_kernel_parameter_reader_proc_file_system = { path = "crates/plan/adapter/kernel_parameter_reader/proc_file_system" }
+plan_adapter_pause_thread = { path = "crates/plan/adapter/pause/thread" }
+plan_adapter_plan_source_json_file = { path = "crates/plan/adapter/plan_source/json_file" }
+plan_adapter_process_replacement_execve = { path = "crates/plan/adapter/process_replacement/execve" }
+plan_adapter_program_runner_child_process = { path = "crates/plan/adapter/program_runner/child_process" }
+plan_application = { path = "crates/plan/application" }
+plan_core_plan = { path = "crates/plan/core/plan" }
+clap = { version = "=4.6.10", features = ["derive"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+missing_errors_doc = "allow"

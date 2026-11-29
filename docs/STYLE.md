@@ -97,4 +97,75 @@ was.
 
 ## Rust
 
-The rules for Rust join this page with the first crate, before its first line is written.
+These rules bind every crate below `crates`.
+
+### Crates
+
+- The crates of a family live below `crates/<family>`: `core` contains a crate for every concept
+  of the domain, `application` is one crate with the use cases and their driven ports, every
+  adapter is a crate at `adapter/<port>/<tool>`, and every program is a crate below
+  `presentation`. An inner layer never depends on an outer one, so the graph of the crates is the
+  wall between the layers.
+- A crate is named for its full path below `crates`, every segment joined by an underscore:
+  `crates/plan/core/plan` is `plan_core_plan`. Its root contains `Cargo.toml`, `README.md` and
+  `src`, and nothing else a rule does not name.
+- A dependency is a member of `[workspace.dependencies]`, pinned exactly as `=x.y.z`, and no crate
+  outside an adapter or a presentation names a technology, such as a format, a protocol or an
+  operating system.
+- No crate admits `unsafe`, and no crate allows a lint: a lint that fires shows that the code is
+  wrong.
+
+### Files and modules
+
+- Every file is `lib.rs`, `main.rs` or `mod.rs`. A concept is a directory, it lives in the
+  `mod.rs` of that directory, and a `mod.rs` defines exactly one struct, one enum or one trait,
+  with its impls and its tests.
+- A subconcept of a concept is a directory inside it. No module is named `util`, `utils`,
+  `helpers`, `common`, `misc` or `shared`.
+- A layer publishes the concepts that leave it, each as a module, and the error as a bare type.
+  There is no glob import outside a test module, no prelude, and no `pub use` of an item of another
+  crate.
+- Every type is private until something outside fails to compile, and its fields are private:
+  read access is a getter named for what it returns.
+
+### Types
+
+- A value with a meaning in the domain is a named type, and a primitive appears only inside the
+  type that gives it meaning. A `bool` that names a state is an enum of two variants.
+- There is no tuple, no tuple struct and no newtype wrapper: a struct has named fields, always.
+- Every constructor is `From`, or `TryFrom` where it can fail, and a constructor that needs several
+  values receives one named struct of them. There is no `new`.
+- `derive` names every trait the type supports, in the order `Clone`, `Debug`, `PartialEq`, `Eq`,
+  `Hash`, `PartialOrd`, `Ord`, `Copy`, `Default`. Where a standard trait exists for a task, such
+  as `Display` for text a person reads, it is implemented.
+
+### Functions
+
+- A function is a verb, a variable a noun. A function that returns a `Result` is named `try_` and
+  its verb and noun, and only a getter returns an `Option`, named `maybe_` and its noun.
+- A call receives plain variables, never an expression, and a match names every variant without
+  a wildcard.
+- Deciding and doing are apart. The core and the application decide; an adapter reaches the
+  world: the file system, processes, the clock and every other dependency, through a port, a
+  trait the domain or the application declares.
+- `main.rs` only wires: it contains no `impl`, no function besides `main`, no type and no
+  decision.
+
+### Errors
+
+- Every error is information. A failure contains the reason, the location and the context of what
+  is broken. `unwrap`, `expect`, `let _ =` and `.ok()` on a `Result` are absent, and so is every
+  conversion of an error into a default.
+- An error is a type named `Error`, or its concept and `Error`, in a module `error`, and it
+  implements `Display` and `core::error::Error`.
+
+### Tests
+
+- Tests come first, and they live inline, in a `#[cfg(test)] mod tests` at the bottom of the file
+  of what they prove.
+- A unit test starts no program and touches no infrastructure. An adapter is tested against the
+  real thing in a test of its own, and the gate `boot` is the test of the whole machine.
+- Every test is three blocks in this order, the arrangement, the act and the assertion, separated
+  by exactly one blank line.
+- `cargo nextest run` runs the tests, through the gate `rust`, and the gates `clippy` and
+  `rustfmt` read every crate.

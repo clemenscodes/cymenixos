@@ -1,0 +1,39 @@
+use std::process::ExitCode;
+
+use plan_application::conclusion::Conclusion;
+use plan_application::conductor::Conductor;
+use plan_application::conductor::ConductorParts;
+
+use crate::arguments::Arguments;
+use crate::composition::Composition;
+
+pub struct Program {
+    conductor: Conductor<Composition>,
+}
+
+impl From<Arguments> for Program {
+    fn from(arguments: Arguments) -> Self {
+        let plan_path = arguments.plan_path().clone();
+        let parts = ConductorParts {
+            program_runner: ().into(),
+            process_replacement: ().into(),
+            kernel_parameter_reader: ().into(),
+            pause: ().into(),
+            plan_source: plan_path.into(),
+        };
+        let conductor = Conductor::from(parts);
+        Self { conductor }
+    }
+}
+
+impl Program {
+    pub fn exit_code(&self) -> ExitCode {
+        match self.conductor.try_conduct_plan() {
+            Ok(Conclusion::Completion) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("cymenixos-plan: {error}");
+                ExitCode::FAILURE
+            }
+        }
+    }
+}

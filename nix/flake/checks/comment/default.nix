@@ -20,6 +20,13 @@ stdenvNoCC.mkDerivation {
       echo "[COMMENT] the lines above are comments, and code contains no comments."
       exit 1
     fi
+    if ! find . -type f -name '*.rs' -exec awk '
+      /^[[:space:]]*\/\// { print "[COMMENT] " FILENAME ":" FNR ": " $0; comment = 1 }
+      END { exit comment }
+    ' {} +; then
+      echo "[COMMENT] the lines above are comments, and a crate contains no comments."
+      exit 1
+    fi
   '';
   installPhase = ''
     touch "$out"

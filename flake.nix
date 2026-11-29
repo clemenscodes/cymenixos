@@ -253,9 +253,13 @@
     };
 
     packages = {
-      ${system} = {
-        inherit (pkgs) tongo vscode-powerpc-syntax;
-      };
+      ${system} =
+        {
+          inherit (pkgs) tongo vscode-powerpc-syntax;
+        }
+        // import ./nix/flake/packages {
+          inherit (pkgs) callPackage;
+        };
     };
 
     devShells = {

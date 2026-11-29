@@ -1,0 +1,3 @@
+{callPackage}: {
+  plan = callPackage ./plan {};
+}

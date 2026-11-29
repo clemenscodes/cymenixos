@@ -4,10 +4,11 @@
 }: let
   source = lib.fileset.toSource {
     root = ../../..;
-    fileset = lib.fileset.unions (map (name: lib.fileset.maybeMissing (../../.. + "/${name}")) ["application" "core" "docs" "nix"]);
+    fileset = lib.fileset.unions (map (name: lib.fileset.maybeMissing (../../.. + "/${name}")) ["application" "core" "crates" "docs" "nix"]);
   };
   core = import ../../../core;
   inherit (core) module_system;
+  plan = callPackage ../packages/plan {};
   module_system_cases = builtins.concatMap (name: import (../../.. + "/${name}/tests") {inherit module_system;}) [
     "core/module_system/error"
     "core/module_system/cost"
@@ -31,7 +32,10 @@ in {
   comment = callPackage ./comment {inherit source;};
   core = callPackage ./core {inherit source;};
   deadnix = callPackage ./deadnix {inherit source;};
+  clippy = callPackage ./clippy {inherit plan;};
   evaluation = callPackage ./evaluation {cases = module_system_cases ++ core_cases;};
+  rust = plan;
+  rustfmt = callPackage ./rustfmt {inherit source;};
   format = callPackage ./format {inherit source;};
   readme = callPackage ./readme {inherit source;};
   statix = callPackage ./statix {inherit source;};

@@ -1,0 +1,14 @@
+[package]
+name = "plan_adapter_plan_source_json_file"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+plan_application.workspace = true
+plan_core_plan.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
