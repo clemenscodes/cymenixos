@@ -1,0 +1,15 @@
+[package]
+name = "transition_adapter_state_store_file_system"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+transition_application.workspace = true
+transition_core_account.workspace = true
+transition_core_link.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

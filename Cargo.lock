@@ -269,6 +269,98 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition_adapter_account_database_etc_files"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_adapter_file_system_standard"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+ "transition_core_link",
+]
+
+[[package]]
+name = "transition_adapter_plan_runner_child_process"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_adapter_profile_store_nix_profile"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_adapter_record_reader_json_file"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "transition_application",
+ "transition_core_account",
+ "transition_core_generation",
+ "transition_core_link",
+]
+
+[[package]]
+name = "transition_adapter_state_store_file_system"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "transition_application",
+ "transition_core_account",
+ "transition_core_link",
+]
+
+[[package]]
+name = "transition_application"
+version = "0.1.0"
+dependencies = [
+ "transition_core_account",
+ "transition_core_generation",
+ "transition_core_link",
+ "transition_core_menu",
+]
+
+[[package]]
+name = "transition_core_account"
+version = "0.1.0"
+
+[[package]]
+name = "transition_core_generation"
+version = "0.1.0"
+
+[[package]]
+name = "transition_core_link"
+version = "0.1.0"
+
+[[package]]
+name = "transition_core_menu"
+version = "0.1.0"
+
+[[package]]
+name = "transition_presentation_command_line"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "transition_adapter_account_database_etc_files",
+ "transition_adapter_file_system_standard",
+ "transition_adapter_plan_runner_child_process",
+ "transition_adapter_profile_store_nix_profile",
+ "transition_adapter_record_reader_json_file",
+ "transition_adapter_state_store_file_system",
+ "transition_application",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
