@@ -23,6 +23,7 @@
     "core/authority"
     "core/authentication"
     "core/permission"
+    "core/composition"
   ];
 in {
   comment = callPackage ./comment {inherit source;};
