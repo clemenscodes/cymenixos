@@ -24,6 +24,8 @@
     "core/authentication"
     "core/permission"
     "core/composition"
+    "application/machine_assembly"
+    "application/environment_assembly"
   ];
 in {
   comment = callPackage ./comment {inherit source;};
