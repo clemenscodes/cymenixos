@@ -51,8 +51,10 @@ in
 | `settings` | the settings every adapter of the port shares, each with the cost of a change of its value |
 | `interface` | what the port offers to the ports that depend on it |
 | `reception` | the structure of the contributions the port receives, or `null` |
+| `markers` | the markers the port states, as a trait of Carte names its supertraits |
 
-The general domain adds the authority of a port: whether it belongs to the machine or to the
+The general domain declares two markers, `authority.machine_marker` and
+`authority.account_marker`, and a port states the one its places belong to: the machine or the
 environment of an account.
 
 ### An adapter
@@ -97,13 +99,16 @@ cymenixos.machine {
   startup.bootloader = adapters.bootloader.grub_bios { menu_timeout = 3; };
   startup.kernel     = adapters.kernel.linux { package = vanix.kernel; };
   service_manager    = adapters.service_manager.runit {};
-  accounts.clemens.environment = cymenixos.environment {
+  accounts.clemens.environment = {
     text_editors = [ (adapters.text_editor.zed {}) (adapters.text_editor.vscode {}) (adapters.text_editor.neovim {}) ];
     theme = adapters.theme.catppuccin { flavor = "macchiato"; accent = "blue"; };
   };
-  accounts.alice.environment = cymenixos.environment_owner.account;
+  accounts.alice = {};
 }
 ```
+
+An account whose configuration states no environment, such as alice, owns its environment, and
+builds and activates it without privilege.
 
 An adapter that no configuration calls is never evaluated. There is no global fixpoint, no
 `config` that every module reads, and no `mkIf`, `mkForce`, `mkDefault`, priority or merge.
@@ -174,9 +179,12 @@ The general domain applies to every machine.
 Whom the machine serves without an account, such as the clients of a web server, is a value of
 its services and no `Account`.
 
-`Machine` and `Environment` are open structures, as in Carte. A package of concepts adds fields
-to them with `extend`, and every field it adds has a default: an `Option` is empty and a list is
-`[]`. A value contains the fields it states and no other.
+`Machine` and `Environment` are open structures, as in Carte. A package of concepts states an
+extension, its fields and its specifications, and `composition` adds every extension to its
+structure. Every field an extension adds has a default: an `Option` is empty and a list is `[]`.
+A value contains the fields it states and no other. A place of an extension of `environment` takes
+only ports with the marker of an account, and a place of an extension of `machine` only ports with
+the marker of the machine.
 
 ### Packages of concepts
 
@@ -365,11 +373,11 @@ in {
 An encrypted volume states a policy of factors.
 
 ```nix
-unlock = core.unlock.conjunction [
-  (adapters.unlock_factor.passphrase {})
-  (adapters.unlock_factor.fido2 { credential = "..."; })
+unlock = authentication.conjunction [
+  (authentication.factor (adapters.authentication_factor.passphrase {}))
+  (authentication.factor (adapters.authentication_factor.fido2 {credential = "...";}))
 ];
-recovery = adapters.unlock_factor.passphrase { slot = "recovery"; };
+recovery = authentication.factor (adapters.authentication_factor.passphrase {slot = "recovery";});
 ```
 
 The factors are adapters: `passphrase`, `fido2` through hmac-secret, `challenge_response` through
@@ -435,7 +443,7 @@ the machine runs.
 | `Principal` | whoever acts: an `Account`, the `ServiceIdentity` of a service, or the authority of the machine |
 | `Resource` | what is reached, with its `ResourceKind` and its `Owner`, the machine or an account |
 | `Action` | a closed set for every `ResourceKind` |
-| `Condition` | a specification, combined with `&`, `\|` and `!` |
+| `Condition` | a specification, combined with `conjunction`, `disjunction` and `negation` |
 | `Grant` | a principal, a resource, a set of actions and a condition |
 | `Role` | a named bundle of grants an account is given; a group such as `wheel` is the translation of Linux alone |
 | `Escalation` | the mark of an action that equals the authority of the machine, such as the socket of docker, a write to a raw disk or `uinput` |
@@ -454,25 +462,36 @@ the machine runs.
 | `Condition` | What it requires |
 |---|---|
 | `presence` | an active local session of the principal at a seat |
-| `origin.seat`, `origin.network` | whether the principal acts from a seat of the machine or over the network |
-| `authentication policy` | a confirmation through a policy of factors, the same factors as those of the unlock |
+| `origin_seat`, `origin_network` | whether the principal acts from a seat of the machine or over the network |
+| `authentication` | a confirmation through a policy of factors, the same factors as those of the unlock |
+| `conjunction`, `disjunction`, `negation` | every, any, or none of the conditions it names |
 
 ```nix
-authorization = {
-  roles.desktop = [
-    (grant resources.graphics [ actions.use ])
-    (grant resources.audio [ actions.use ] { condition = condition.presence; })
-    (grant resources.game_controller [ actions.use ] { condition = condition.presence; })
-    (grant resources.removable_storage [ actions.mount actions.unmount ] { condition = condition.presence; })
-    (grant resources.power [ actions.suspend actions.reboot actions.power_off ] { condition = condition.presence; })
-  ];
-  roles.administration = [
-    (grant resources.machine_authority [ actions.act ] {
-      condition = condition.origin.seat & condition.authentication (unlock.conjunction [ factor.passphrase factor.fido2 ]); })
-  ];
-  accounts.clemens = { roles = [ roles.desktop roles.administration ];
-    grants = [ (grant resources.container_engine [ actions.administer ] { acknowledgement = escalation.machine_authority; }) ]; };
-  accounts.alice = { roles = [ roles.desktop ]; };
+desktop = permission.role "desktop" [
+  (permission.grant resources.graphics ["use"] {})
+  (permission.grant resources.audio ["use"] {condition = permission.condition.presence;})
+  (permission.grant resources.game_controller ["use"] {condition = permission.condition.presence;})
+  (permission.grant resources.removable_storage ["mount" "unmount"] {condition = permission.condition.presence;})
+  (permission.grant resources.power ["suspend" "reboot" "power_off"] {condition = permission.condition.presence;})
+];
+administration = permission.role "administration" [
+  (permission.grant resources.machine_authority ["act"] {
+    condition = permission.condition.conjunction [
+      permission.condition.origin_seat
+      (permission.condition.authentication (authentication.conjunction [
+        (authentication.factor (adapters.authentication_factor.passphrase {}))
+        (authentication.factor (adapters.authentication_factor.fido2 {}))
+      ]))
+    ];
+    acknowledgement = permission.acknowledgement.machine_authority;
+  })
+];
+authorization.accounts = {
+  clemens = {
+    roles = [desktop administration];
+    grants = [(permission.grant resources.container_engine ["administer"] {acknowledgement = permission.acknowledgement.machine_authority;})];
+  };
+  alice.roles = [desktop];
 };
 ```
 
