@@ -12,6 +12,8 @@
     "core/module_system/cost"
     "core/module_system/type"
     "core/module_system/structure"
+    "core/module_system/record"
+    "core/module_system/filling"
     "core/module_system/adapter"
   ];
 in {
