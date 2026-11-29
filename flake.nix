@@ -277,6 +277,7 @@
     checks = {
       ${system} = import ./nix/flake/checks {
         inherit (pkgs) callPackage lib;
+        packages = pkgs;
       };
     };
 

@@ -1,13 +1,16 @@
 {
   callPackage,
   lib,
+  packages,
 }: let
   source = lib.fileset.toSource {
     root = ../../..;
-    fileset = lib.fileset.unions (map (name: lib.fileset.maybeMissing (../../.. + "/${name}")) ["application" "core" "crates" "docs" "nix"]);
+    fileset = lib.fileset.unions (map (name: lib.fileset.maybeMissing (../../.. + "/${name}")) ["adapter" "application" "core" "crates" "docs" "nix" "platform"]);
   };
   core = import ../../../core;
   inherit (core) module_system;
+  platform = import ../../../platform/linux {inherit core packages;};
+  platform_cases = import ../../../platform/linux/tests {inherit core platform;};
   plan = callPackage ../packages/plan {};
   module_system_cases = builtins.concatMap (name: import (../../.. + "/${name}/tests") {inherit module_system;}) [
     "core/module_system/error"
@@ -34,7 +37,7 @@ in {
   core = callPackage ./core {inherit source;};
   deadnix = callPackage ./deadnix {inherit source;};
   clippy = callPackage ./clippy {inherit plan;};
-  evaluation = callPackage ./evaluation {cases = module_system_cases ++ core_cases;};
+  evaluation = callPackage ./evaluation {cases = module_system_cases ++ core_cases ++ platform_cases;};
   rust = plan;
   rustfmt = callPackage ./rustfmt {inherit source;};
   format = callPackage ./format {inherit source;};
