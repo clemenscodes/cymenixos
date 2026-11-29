@@ -172,7 +172,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 
 - Q1. M3 is built with the adapter `grub_libreboot` instead of `grub_bios`, because nani, one of
   the first machines to move, boots from the GRUB payload of Libreboot, and the gate `boot`
-  imitates that payload in QEMU. The accounts of M3 join M4 with the account database, since a
+  imitates that payload in QEMU. The accounts of M3 joined M4 with the account database, since a
   login prompt needs no account. The names of the crates of the family `plan` and of the packages
   of concepts are proposed in `docs/plans/BOOT.md`. Recommendation: keep both changes and the
   names, and let `grub_bios` follow with the first machine that boots from a BIOS.
