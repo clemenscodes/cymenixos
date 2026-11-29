@@ -54,7 +54,7 @@ Every milestone is finished once its gate passes.
 
 | Milestone | Content | Gate |
 |---|---|---|
-| M1 | the module system: port, adapter, structure, types, contributions, build, manifest | evaluations, including every value that must not be expressible |
+| M1 | the module system: port, adapter, structure, types, contributions, the use case `assembly`, manifest | evaluations, including every value that must not be expressible |
 | M2 | the general domain and the permissions: machine, account, authority, environment, grants, roles | evaluations |
 | M3 | a machine in QEMU: `grub_bios`, `linux`, `cpio` with the executor, `runit`, `eudev`, `getty`, accounts | `boot`: `login:` on the serial console within its bound |
 | M4 | transitions in the machine: switch, rollback, costs, `/etc` without drift | `transition`: generation 1 to 2 with its services restarted, and back to 1 |
@@ -163,6 +163,10 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-11-29) The executor and the command line live in CymenixOS, below `crates/` after
   `docs/ARCHITECTURE.md` of Sous, and move to Sous later. No Nix enters Sous: CymenixOS is the
   proof that the concept of Sous works.
+- (owner, 2026-11-29) CymenixOS assumes no path of Sous. Sous need not be on the machine, and every
+  document, gate and program of CymenixOS works the same without it. The rules of Sous that the
+  entries above name are stated in `docs/STYLE.md` and `docs/ARCHITECTURE.md` of CymenixOS, and
+  the list of refused words is its own `nix/flake/checks/word/refused_forms.txt`.
 
 ## Open
 

@@ -3,6 +3,24 @@
 This page states how the module system of CymenixOS is built. `docs/ROADMAP.md` contains the
 decisions of the owner it rests on.
 
+## The layers
+
+Every concept belongs to exactly one layer, and the layer of a file follows from its path alone.
+
+| Layer | Path | What it contains |
+|---|---|---|
+| domain | `core` | the model: its values, its rules and its ports, without IO and without state |
+| application | `application` | the use cases, each driving the domain through its ports and owning the order of its steps |
+| infrastructure | `adapter/<port>/<tool>` and `platform` | the adapters that fill the ports, and the platforms, each a composition of adapters without code of its own |
+| presentation | the outputs of the flake and the programs below `crates` | what a person or a program reaches |
+
+An inner layer never names an outer one: the core names no use case, no adapter and no tool, and
+an adapter names only the ports its port depends on. Every tool is an adapter beneath its port,
+and a second tool for the same port is a second adapter beside the first, so no caller changes. A
+family of crates below `crates` has the same four layers: `core` contains a crate for every concept,
+`application` is one crate, every adapter is a crate beneath the directory of its port, and every
+program is a crate below `presentation`.
+
 ## The core of the module system
 
 ### A port
@@ -82,9 +100,9 @@ The type of a field of the core states it, as in Carte:
 
 A list where the type expects exactly one adapter is an error of its type.
 
-### The build
+### The assembly
 
-The use case `build` runs five steps.
+The use case `assembly` runs five steps.
 
 1. **Check.** Every value is checked against its structure: closed fields, defaults and types.
    Every place accepts only an adapter of its port, and every value has the right authority, so
@@ -116,7 +134,7 @@ editor that is not among the editors of its environment.
 ### The module system
 
 The module system knows no machine. It is the port, the adapter, the structure, the field, the
-types of places, the contribution, the cost, the build and the manifest, as Carte knows no
+types of places, the contribution, the cost, the assembly and the manifest, as Carte knows no
 domain.
 
 ### The general domain
@@ -276,7 +294,7 @@ signs the kernel, the initramfs and the command line as one image.
 ### Two programs
 
 The logic that runs on the machine is written in Rust and never in a shell or Perl, as two
-programs below `crates/`, after `docs/ARCHITECTURE.md` of Sous, each built as a pure package.
+programs below `crates/`, in the layers that "The layers" states, each built as a pure package.
 
 | Program | What it does |
 |---|---|

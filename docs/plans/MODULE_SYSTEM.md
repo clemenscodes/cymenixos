@@ -2,16 +2,16 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development (recommended) or executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Set up the rules and gates of Sous in CymenixOS (M0), then build the module system of ports and adapters and its use case `build` in plain Nix (M1), as `docs/ROADMAP.md` and `docs/ARCHITECTURE.md` state.
+**Goal:** Set up the rules and gates of Sous in CymenixOS (M0), then build the module system of ports and adapters and its use case `assembly` in plain Nix (M1), as `docs/ROADMAP.md` and `docs/ARCHITECTURE.md` state.
 
-**Architecture:** The module system is a set of concepts below `core/module_system`, each a directory with its `default.nix`, its `README.md` and its cases in `tests/default.nix`, and `core/module_system/default.nix` gathers them into one value. Every check returns its errors as values and never throws. Every walk over a value goes through `builtins.genericClosure`, so no function recurses. The use case `build` below `application/build` checks a configuration, gathers its selections into nodes by their digest, orders them, runs their implementations and yields interfaces, contributions and a manifest. The gates are derivations below `nix/flake/checks`, and the flake exposes them as `checks.x86_64-linux`.
+**Architecture:** The module system is a set of concepts below `core/module_system`, each a directory with its `default.nix`, its `README.md` and its cases in `tests/default.nix`, and `core/module_system/default.nix` gathers them into one value. Every check returns its errors as values and never throws. Every walk over a value goes through `builtins.genericClosure`, so no function recurses. The use case `assembly` below `application/assembly` checks a configuration, gathers its selections into nodes by their digest, orders them, runs their implementations and yields interfaces, contributions and a manifest. The gates are derivations below `nix/flake/checks`, and the flake exposes them as `checks.x86_64-linux`.
 
 **Tech Stack:** Nix 2.34 with `builtins` alone in `core` and `application`; nixpkgs for the gates: `stdenvNoCC`, `alejandra` 4.1, `statix`, `deadnix`, `gawk`, `findutils`, `gnugrep` and `lib.fileset`.
 
 ## Global Constraints
 
-- The documents of Task 1, `CLAUDE.md`, `docs/STYLE.md` and `docs/GATES.md`, bind every later task, and so does `docs/STYLE.md` of Sous with its section "Every language", at `~/.local/src/sous/docs/STYLE.md`.
-- Every identifier contains a noun and is written in snake case. No identifier contains `of`, `at` or `one` as a word, and none is shortened.
+- The documents of Task 1, `CLAUDE.md`, `docs/STYLE.md` and `docs/GATES.md`, bind every later task. They state the rules of Sous in full, and no step reads a file of Sous or assumes a path of it: Sous need not be on the machine.
+- Every identifier contains a noun and is written in snake case, none is shortened, and none contains a word `docs/STYLE.md` refuses in names, such as `of`, `at`, `one`, `given` or `build`.
 - No file of `core`, `application`, `docs` and `nix` contains a word of `nix/flake/checks/word/refused_forms.txt`, and no text contains an em dash.
 - The code below `core` and `application` reaches `builtins` alone: no `pkgs`, `packages`, `nixpkgs` or `lib`.
 - No Nix file contains a comment, and every directory with a `default.nix` has a `README.md` beside it.
@@ -30,7 +30,7 @@
 | `flake.nix` | gains the output `checks.x86_64-linux` and nothing else |
 | `nix/flake/checks/default.nix` | the source of the gates, the cases of the gate `evaluation`, and every gate |
 | `nix/flake/checks/<gate>/default.nix` | `comment`, `core`, `deadnix`, `evaluation`, `format`, `readme`, `statix`, `word` |
-| `nix/flake/checks/word/refused_forms.txt` | a copy of the list of Sous |
+| `nix/flake/checks/word/refused_forms.txt` | the list of refused words, part of the repository already |
 | `core/module_system/default.nix` | gathers the concepts into the value `module_system` |
 | `core/module_system/error` | every error as a value, and its description |
 | `core/module_system/cost` | the costs of a change and their maximum |
@@ -41,7 +41,7 @@
 | `core/module_system/contribution` | a value for the port that receives it |
 | `core/module_system/record` | the canonical text of a value and its digest |
 | `core/module_system/filling` | a value with every default stated |
-| `application/build` | the use case `build`, its fixture and its cases |
+| `application/assembly` | the use case `assembly`, its fixture and its cases |
 
 ---
 
@@ -56,9 +56,9 @@
 - Consumes: `docs/ROADMAP.md` and `docs/ARCHITECTURE.md` as they are.
 - Produces: the binding rules every later task follows.
 
-- [ ] **Step 1: Read the rules of Sous**
+- [ ] **Step 1: Read the decisions and the architecture**
 
-Read `~/.local/src/sous/CLAUDE.md` and `~/.local/src/sous/docs/STYLE.md` in full, and `docs/ROADMAP.md` and `docs/ARCHITECTURE.md` of this repository.
+Read `docs/ROADMAP.md` and `docs/ARCHITECTURE.md` in full. The list of refused words, `nix/flake/checks/word/refused_forms.txt`, is part of the repository already.
 
 - [ ] **Step 2: Rewrite `CLAUDE.md`**
 
@@ -92,9 +92,9 @@ The old tree is exempt from the rules below until it goes. A fix there follows i
 - **Only the documents directly in `docs` bind**, never a file in one of its subdirectories. Read
   this file, every file directly in `docs`, and the `README.md` beside every module you touch,
   before you touch a single file. A plan under `docs/plans` is a working note: it decides nothing.
-- **The rules of Sous bind the new tree.** Read `docs/STYLE.md` of Sous with its section "Every
-  language", at `~/.local/src/sous/docs/STYLE.md`. `docs/STYLE.md` here states how they apply to
-  this tree and what it adds.
+- **The rules of Sous bind the new tree, and `docs/STYLE.md` states them in full.** No document,
+  gate or program of this repository reads a file of Sous or assumes a path of it: Sous need not
+  be on the machine, and everything works the same without it.
 - **`nix flake check --print-build-logs` is the gate.** Only its exit code says whether the tree is
   green. `docs/GATES.md` lists every gate. A new file reaches the gate only once `git add` has
   staged it, because a flake sees tracked files alone.
@@ -120,45 +120,104 @@ Create `docs/STYLE.md`:
 ```markdown
 # Style
 
-The rules of Sous bind the new tree: its first rule, and `docs/STYLE.md` of Sous with its section
-"Every language". This page states how they apply to the module system in Nix, and what this
-tree adds. `docs/GATES.md` lists the gate that enforces each rule a search can check.
+The rules of Sous bind the new tree, and this page states them as they apply here, so that no rule
+depends on a file outside this repository. They bind code; a document is prose and is free, except
+for the words of `nix/flake/checks/word/refused_forms.txt` and the em dash, which no text contains.
+`docs/GATES.md` lists the gate that enforces each rule a search can check.
+
+## The first rule
+
+**Every identifier says WHAT it is, never HOW it came to be.** This rule ranks above every other
+rule, by far, and it is not negotiable. Every identifier, every key of a configuration and every
+term contains a noun, the thing it names. A participle, an adjective or an adverb comes only in
+front of the noun it qualifies and never alone, so `whole`, `written` and `own` are no names. Where
+no noun fits, the name in the code is wrong, the code is renamed, and the word is never admitted.
 
 ## Names
 
-- Every identifier contains a noun. A binding whose value is a function is named for the value it
-  yields, such as `description`, `errors`, `filling` or `extension`.
+- Every identifier is English and states its full meaning: no abbreviation, no single letter and
+  no shortened form. An acronym is spelled out, as `virtual_private_network`. A proper name that
+  is only ever spelled as letters, such as the name of a tool, stays as it is.
 - Every identifier is written in snake case: every attribute, binding, argument and key of a
   configuration, as Carte and Rust write them, so the move to Carte keeps every name.
-- No identifier is shortened, and `of`, `at` and `one` appear in no identifier.
-- No text contains a word of `nix/flake/checks/word/refused_forms.txt`.
+- A value is named for what it is, never for what an act left behind. The sentence "this value is
+  a ..." completes with the name alone.
+- A binding whose value is a function is named for the value it yields, such as `description`,
+  `errors`, `filling`, `extension` or `assembly`.
+- No identifier contains the words `written`, `given`, `at`, `of`, `over`, `wrote`, `number`,
+  `found`, `one`, `other` or `later`, and no function is named `get`, `make`, `build`, `run`, `do`,
+  `handle`, `process`, `execute`, `apply` or `perform`. The name of a test is a sentence and may
+  contain them.
+- Nothing in this repository speaks. A program does not say, tell, speak, ask or answer; it
+  requests and it responds. `say`, `speak` and `aim` appear in no identifier.
+- An error is called an error in every name, never a failure.
+- No name is shadowed by a second value. Where no name comes to mind, the role of the value in the
+  computation is its name.
 
-## Files
+## Errors
 
-- A Nix file is `<name>/default.nix`, and a `README.md` beside it states what it is for.
-- No Nix file and no script contains a comment.
-- `with` is never used, `inherit` is used wherever it applies, and no integer literal contains an
-  underscore.
-- A derivation is called through `callPackage`, `runCommand` is not used, and a script is a
-  `writeShellApplication`.
+Every error is information, and destroying information is forbidden. An error is a value whose
+`variant` names its kind, with its path in the configuration and the context of what is broken. A
+check returns its errors as a list and never throws, and only a presentation turns errors into a
+failure. A script never destroys an error: no `2>/dev/null`, no `|| true` and no status left
+unchecked.
+
+## Nothing is kept for later
+
+The code states what is, now. No shim for an older caller, no alias of a name that moved and no
+code kept in case it is needed again. Code that nothing reaches is removed, and git keeps what it
+was.
 
 ## The core and the application
 
 - The code below `core` and `application` reaches `builtins` alone: no package set, no library of
   nixpkgs and no package.
+- Deciding and doing are apart. The core and the application decide: what they know arrives as an
+  argument and leaves as a result, and the same arguments yield the same result every time. An
+  adapter does what a decision states.
 - No function recurses. A walk over a value uses `builtins.genericClosure`, and a result composed
-  from the results of the children is read from a table the walk fills.
-- An error is a value whose `variant` names its kind. A check returns a list of errors and never
-  throws. Only a presentation turns errors into a failure.
+  from the results of the children is read from a table the walk fills, as `type.composition`
+  does.
+- Two functions with the same body are one function.
 - A value of the module system states its kind in `variant`, as a type, an error and a cost do,
   or in `module_system_variant`, as a port, an adapter, a selection and a contribution do.
 
+## Nix
+
+- A Nix file is `<name>/default.nix`, never `<name>.nix`, and a `README.md` beside it states what
+  it is for. The structure of the outputs of the flake is the structure of the directories: an
+  output lives at `nix/flake/<output>`.
+- No Nix file contains a comment.
+- A derivation is called through `callPackage`, `runCommand` is not used, and a script is a
+  `writeShellApplication`. Every input of a derivation is an argument, so it can be overridden.
+- `with` is never used, `inherit` is used wherever it applies, and no integer literal contains an
+  underscore.
+
+## Shell
+
+- A variable is a noun for what it contains, and a function is a verb with its noun.
+- Control flow is `if`. `&&` and `||` are never used for control flow.
+- An option is written in its long form where the program has one, `--recursive`, not `-r`.
+- Every expansion is quoted.
+- A script contains no comment.
+
+## Markdown
+
+- A Markdown file is named in upper snake case, such as `README.md` and `ROADMAP.md`.
+- Every text a person reads is natural English that sounds the way people speak.
+
 ## Tests
 
+- Tests come first. A behavior is expressed as a case that fails, the code is written until it
+  passes, and the code that resulted is what stays.
 - Every concept has `tests/default.nix`, a list of cases. A case is `{ name; outcome;
   expectation; }`, and its outcome and its expectation are plain data.
 - Every rule has a case, including every value that must not be expressible.
 - `nix/flake/checks/default.nix` names every directory whose cases the gate `evaluation` runs.
+
+## Rust
+
+The rules for Rust join this page with the first crate, before its first line is written.
 ```
 
 Create `docs/GATES.md`:
@@ -185,7 +244,7 @@ old tree is exempt until it goes.
 
 - [ ] **Step 4: Scan the three documents**
 
-Run: `grep --line-number --ignore-case --word-regexp --file=<(tr ' ' '\n' < ~/.local/src/sous/nix/flake/checks/word/refused_forms.txt) CLAUDE.md docs/STYLE.md docs/GATES.md; grep --perl-regexp --line-number '\x{2014}' CLAUDE.md docs/STYLE.md docs/GATES.md`
+Run: `grep --line-number --ignore-case --word-regexp --file=<(tr ' ' '\n' < nix/flake/checks/word/refused_forms.txt) CLAUDE.md docs/STYLE.md docs/GATES.md; grep --perl-regexp --line-number '\x{2014}' CLAUDE.md docs/STYLE.md docs/GATES.md`
 Expected: no output.
 
 - [ ] **Step 5: Commit**
@@ -200,7 +259,6 @@ git commit --message "docs: bind the new tree to the rules of Sous"
 **Files:**
 - Create: `nix/flake/checks/README.md`, `nix/flake/checks/default.nix`
 - Create: `nix/flake/checks/<gate>/default.nix` and `nix/flake/checks/<gate>/README.md` for `comment`, `deadnix`, `format`, `readme`, `statix` and `word`
-- Create: `nix/flake/checks/word/refused_forms.txt`
 - Modify: `flake.nix`, the attribute set of `outputs`, before `nixosModules`
 
 **Interfaces:**
@@ -392,9 +450,8 @@ Create `nix/flake/checks/word/README.md`:
 # Word
 
 Refuses every word that is wrong in every technical text, in every file of the tree.
-`refused_forms.txt` lists every form of them. It is a copy of the list of Sous at
-`nix/flake/checks/word/refused_forms.txt`, because Sous is private and CymenixOS is public, and
-it changes whenever the list of Sous changes.
+`refused_forms.txt` lists every form of them, the same forms Sous refuses, and it is the one file
+of this repository that spells them.
 ```
 
 Create `nix/flake/checks/word/default.nix`:
@@ -421,11 +478,11 @@ stdenvNoCC.mkDerivation {
         while ((getline form_line < refused_forms) > 0) {
           form_count = split(form_line, form_list, " ")
           for (position = 1; position <= form_count; position += 1) {
-            refused[form_list[position]] = 1
-            refused_count += 1
+            refusal[form_list[position]] = 1
+            refusal_count += 1
           }
         }
-        if (refused_count == 0) {
+        if (refusal_count == 0) {
           printf "[WORD] the list of refused words `%s` is missing or empty.\n", refused_forms
           exit 1
         }
@@ -435,7 +492,7 @@ stdenvNoCC.mkDerivation {
         text = gensub(/([A-Z]+)([A-Z][a-z])/, "\\1 \\2", "g", text)
         word_count = split(tolower(text), word_list, /[^a-z]+/)
         for (position = 1; position <= word_count; position += 1) {
-          if (word_list[position] in refused) {
+          if (word_list[position] in refusal) {
             printf "[WORD] %s:%d: `%s` is wrong in every technical text. State what the thing is and what it does.\n", FILENAME, FNR, word_list[position]
             finding_count += 1
           }
@@ -457,7 +514,7 @@ stdenvNoCC.mkDerivation {
 }
 ```
 
-Copy the list of Sous: `cp ~/.local/src/sous/nix/flake/checks/word/refused_forms.txt nix/flake/checks/word/refused_forms.txt`. It has six lines, every form of a word on a line, and this plan spells none of them, because the gate `word` reads the plan too.
+`nix/flake/checks/word/refused_forms.txt` is part of the repository already and stays as it is: six lines, every form of a word on a line. This plan spells none of them, because the gate `word` reads the plan too.
 
 Create `nix/flake/checks/default.nix`:
 
@@ -630,8 +687,8 @@ Create `nix/flake/checks/evaluation/default.nix`:
   cases,
   stdenvNoCC,
 }: let
-  failures = builtins.filter (case: case.outcome != case.expectation) cases;
-  report = builtins.concatStringsSep "" (map (failure: "[EVALUATION] ${failure.name}\n  outcome:     ${builtins.toJSON failure.outcome}\n  expectation: ${builtins.toJSON failure.expectation}\n") failures);
+  deviations = builtins.filter (case: case.outcome != case.expectation) cases;
+  report = builtins.concatStringsSep "" (map (deviation: "[EVALUATION] ${deviation.name}\n  outcome:     ${builtins.toJSON deviation.outcome}\n  expectation: ${builtins.toJSON deviation.expectation}\n") deviations);
 in
   stdenvNoCC.mkDerivation {
     name = "evaluation";
@@ -639,13 +696,13 @@ in
     inherit report;
     passAsFile = ["report"];
     buildPhase =
-      if failures == []
+      if deviations == []
       then ''
         echo "[EVALUATION] ${toString (builtins.length cases)} cases agree with their expectation."
       ''
       else ''
         cat "$reportPath"
-        echo "[EVALUATION] ${toString (builtins.length failures)} of ${toString (builtins.length cases)} cases differ from their expectation."
+        echo "[EVALUATION] ${toString (builtins.length deviations)} of ${toString (builtins.length cases)} cases differ from their expectation."
         exit 1
       '';
     installPhase = ''
@@ -961,7 +1018,7 @@ git commit --message "feat(module_system): errors as values and the costs of a c
 **Interfaces:**
 - Consumes: `module_system.error`, `module_system.cost`.
 - Produces:
-  - `module_system.type`: the types `text`, `integer`, `boolean`, `derivation`, each `{ variant = <name>; }`; the constructors `list element`, `map element`, `option element`, each `{ variant; element; }`, `enumeration names`, `{ variant = "enumeration"; names; }`, and `adapter port`, `{ variant = "adapter"; port; }`; `errors { type, value, path ? [] }`, the list of every error of the value; `items { type, value, path ? [] }`, every item `{ key, path, depth, type, value }` the walk reaches, the first being the root; `children item`, the items directly below a conforming item; `expectation type` and `finding value`, the texts of a type mismatch; `selection_presence value`, whether a value is a selection.
+  - `module_system.type`: the types `text`, `integer`, `boolean`, `derivation`, each `{ variant = <name>; }`; the constructors `list element`, `map element`, `option element`, each `{ variant; element; }`, `enumeration names`, `{ variant = "enumeration"; names; }`, and `adapter port`, `{ variant = "adapter"; port; }`; `errors { type, value, path ? [] }`, the list of every error of the value; `items { type, value, path ? [] }`, every item `{ key, path, depth, type, value }` the walk reaches, the first being the root; `children item`, the items directly below a conforming item; `composition compositions arguments`, the result a walk composes from the results of the children, where `compositions` maps every variant of a type to a function of the item and the list of the results of its children; `expectation type` and `finding value`, the texts of a type mismatch; `selection_presence value`, whether a value is a selection.
   - `module_system.structure`: `closed name fields` and `open name fields`, each `{ variant = "structure"; name; openness; fields; declaration_errors = []; }`; `field type declaration`, `{ type; cost; }` plus `default` where the declaration states one, its `cost` being `cost.activation` where it states none; `extension structure fields`, the structure with the added fields, whose `declaration_errors` gain a `structure_closure` for a closed structure, a `field_collision` for a name it has already, and a `default_absence` for a field without a default.
   - A value never contains a field its structure lacks, whether the structure is open or closed.
 
@@ -1331,7 +1388,7 @@ Create `core/module_system/type/default.nix`:
     structure = _: attribute_set_presence;
     adapter = _: selection_presence;
   };
-  conformity = item: conformities.${item.type.variant} item.type item.value;
+  conformity = subject: conformities.${subject.type.variant} subject.type subject.value;
   item = {
     path,
     depth,
@@ -1447,6 +1504,15 @@ Create `core/module_system/type/default.nix`:
       ];
       operator = children;
     };
+  composition = compositions: arguments: let
+    walked_items = items arguments;
+    table = builtins.listToAttrs (map (walked_item: {
+        name = walked_item.key;
+        value = compositions.${walked_item.type.variant} walked_item (map (child: table.${child.key}) (children walked_item));
+      })
+      walked_items);
+  in
+    table.${(builtins.head walked_items).key};
 in {
   text = {variant = "text";};
   integer = {variant = "integer";};
@@ -1472,7 +1538,7 @@ in {
     variant = "adapter";
     inherit port;
   };
-  inherit items children expectation finding selection_presence;
+  inherit items children composition expectation finding selection_presence;
   errors = arguments: builtins.concatMap item_errors (items arguments);
 }
 ```
@@ -2312,18 +2378,10 @@ Create `core/module_system/record/default.nix`:
     in "${text_record item.type.name}{${builtins.concatStringsSep "," (map (entry: "${text_record entry.name}:${entry.record}") significant_entries)}}";
     adapter = item: child_records: "${text_record "${item.value.adapter.port.name}/${item.value.adapter.name}"}(${builtins.head child_records})";
   };
-  records = arguments: let
-    items = type.items arguments;
-    table = builtins.listToAttrs (map (item: {
-        name = item.key;
-        value = compositions.${item.type.variant} item (map (child: table.${child.key}) (type.children item));
-      })
-      items);
-  in
-    table.${(builtins.head items).key};
+  record_text = type.composition compositions;
 in {
-  text = records;
-  digest = arguments: builtins.hashString "sha256" (builtins.unsafeDiscardStringContext (records arguments));
+  text = record_text;
+  digest = arguments: builtins.hashString "sha256" (builtins.unsafeDiscardStringContext (record_text arguments));
 }
 ```
 
@@ -2358,7 +2416,7 @@ Create `core/module_system/filling/default.nix`:
       else builtins.head child_values;
     structure = item: child_values: let
       names = builtins.filter (name: builtins.hasAttr name item.type.fields) (builtins.attrNames item.value);
-      given_values = builtins.listToAttrs (builtins.genList (index: {
+      stated_values = builtins.listToAttrs (builtins.genList (index: {
         name = builtins.elemAt names index;
         value = builtins.elemAt child_values index;
       }) (builtins.length names));
@@ -2369,19 +2427,11 @@ Create `core/module_system/filling/default.nix`:
         })
         default_names);
     in
-      default_values // given_values;
+      default_values // stated_values;
     adapter = item: child_values: item.value // {settings = builtins.head child_values;};
   };
 in
-  arguments: let
-    items = type.items arguments;
-    table = builtins.listToAttrs (map (item: {
-        name = item.key;
-        value = compositions.${item.type.variant} item (map (child: table.${child.key}) (type.children item));
-      })
-      items);
-  in
-    table.${(builtins.head items).key}
+  type.composition compositions
 ```
 
 - [ ] **Step 5: Format, stage and run the gate**
@@ -2399,16 +2449,16 @@ git add core nix
 git commit --message "feat(module_system): the record and digest of a value, and the filling of its defaults"
 ```
 
-### Task 7: The use case build
+### Task 7: The use case assembly
 
 **Files:**
-- Create: `application/build/{default.nix,README.md}`
-- Create: `application/build/tests/{default.nix,README.md}`, `application/build/tests/fixture/{default.nix,README.md}`
+- Create: `application/assembly/{default.nix,README.md}`
+- Create: `application/assembly/tests/{default.nix,README.md}`, `application/assembly/tests/fixture/{default.nix,README.md}`
 - Modify: `nix/flake/checks/default.nix` (replace it whole)
 
 **Interfaces:**
 - Consumes: the whole value `module_system`.
-- Produces: `import ./application/build {inherit module_system;}`, a function `{ structure, configuration }` that yields either `{ errors; }` with a list that is not empty, or `{ errors = []; interfaces; contributions; manifest; }`:
+- Produces: `import ./application/assembly {inherit module_system;}`, a function `{ structure, configuration }` that yields either `{ errors; }` with a list that is not empty, or `{ errors = []; interfaces; contributions; manifest; }`:
   - `interfaces` and `contributions` map the digest of every node to its interface and to the values it contributes.
   - `manifest` lists every node, ordered by its first path: `{ digest; paths; port_name; adapter_name; adapter_cost; setting_costs; }`, where `paths` lists every path that selects it and `setting_costs` maps every setting to the name of its cost.
   - The errors come in stages, and a later stage runs only once the earlier ones are empty: the errors of the value and of the declarations; the dependency errors and a cycle; the errors of contributions; the errors of interfaces.
@@ -2416,17 +2466,17 @@ git commit --message "feat(module_system): the record and digest of a value, and
 
 - [ ] **Step 1: Write the fixture and the cases first**
 
-Create `application/build/tests/fixture/README.md`:
+Create `application/assembly/tests/fixture/README.md`:
 
 ```markdown
 # Fixture
 
-A small domain for the cases of the build: a kernel, a bootloader that depends on it, a service
+A small domain for the cases of the assembly: a kernel, a bootloader that depends on it, a service
 manager that receives services, an audio server, text editors, and two ports that depend on each
 other.
 ```
 
-Create `application/build/tests/fixture/default.nix`:
+Create `application/assembly/tests/fixture/default.nix`:
 
 ```nix
 {module_system}: let
@@ -2540,37 +2590,37 @@ in {
 }
 ```
 
-Create `application/build/tests/README.md`:
+Create `application/assembly/tests/README.md`:
 
 ```markdown
-# The cases of the use case build
+# The cases of the use case assembly
 
-Every case builds a configuration of the fixture and compares its outcome with its expectation.
+Every case assembles a configuration of the fixture and compares its outcome with its expectation.
 ```
 
-Create `application/build/tests/default.nix`:
+Create `application/assembly/tests/default.nix`:
 
 ```nix
 {module_system}: let
-  build = import ../. {inherit module_system;};
+  assembly = import ../. {inherit module_system;};
   fixture = import ./fixture {inherit module_system;};
   inherit (fixture) alpha beta grub linux machine neovim pipewire runit stray_kernel zed;
-  outcome = configuration:
-    build {
+  configuration_assembly = configuration:
+    assembly {
       structure = machine;
       inherit configuration;
     };
-  complete_outcome = outcome {
+  complete_assembly = configuration_assembly {
     bootloader = grub {menu_timeout = 3;};
     kernel = linux {version = "6.18";};
     service_manager = runit {};
     text_editors = [(zed {}) (neovim {}) (zed {})];
   };
-  manifest_entry = port_name: builtins.head (builtins.filter (entry: entry.port_name == port_name) complete_outcome.manifest);
+  manifest_entry = port_name: builtins.head (builtins.filter (entry: entry.port_name == port_name) complete_assembly.manifest);
 in [
   {
-    name = "a complete configuration builds without errors";
-    outcome = complete_outcome.errors;
+    name = "a complete configuration assembles without errors";
+    outcome = complete_assembly.errors;
     expectation = [];
   }
   {
@@ -2579,7 +2629,7 @@ in [
       map (entry: {
         inherit (entry) port_name adapter_name paths adapter_cost setting_costs;
       })
-      complete_outcome.manifest;
+      complete_assembly.manifest;
     expectation = [
       {
         port_name = "startup.bootloader";
@@ -2620,17 +2670,17 @@ in [
   }
   {
     name = "an adapter receives the interface of its dependency and its filled settings";
-    outcome = complete_outcome.interfaces.${(manifest_entry "startup.bootloader").digest};
+    outcome = complete_assembly.interfaces.${(manifest_entry "startup.bootloader").digest};
     expectation = {menu = "timeout=3 linux=vmlinuz-6.18";};
   }
   {
     name = "a receiver receives the contributions of its contributors";
-    outcome = complete_outcome.interfaces.${(manifest_entry "services.service_manager").digest};
+    outcome = complete_assembly.interfaces.${(manifest_entry "services.service_manager").digest};
     expectation = {programs = ["grub-menu-writer"];};
   }
   {
     name = "a dependency on a single adapter that the configuration lacks is a dependency absence";
-    outcome = (outcome {bootloader = grub {};}).errors;
+    outcome = (configuration_assembly {bootloader = grub {};}).errors;
     expectation = [
       {
         variant = "dependency_absence";
@@ -2643,7 +2693,7 @@ in [
   {
     name = "a dependency on a single adapter that the configuration selects twice is a dependency excess";
     outcome =
-      (outcome {
+      (configuration_assembly {
         bootloader = grub {};
         kernel = linux {version = "6.18";};
         spare_kernels = [(linux {version = "6.12";})];
@@ -2662,7 +2712,7 @@ in [
   {
     name = "a setting of the wrong type and an unknown setting are errors at their paths";
     outcome =
-      (outcome {
+      (configuration_assembly {
         bootloader = grub {
           menu_timeout = "3";
           colour = 1;
@@ -2685,7 +2735,7 @@ in [
   {
     name = "a contribution to a port that is not among the receivers is a receiver absence";
     outcome =
-      (outcome {
+      (configuration_assembly {
         kernel = stray_kernel {};
         service_manager = runit {};
       }).errors;
@@ -2700,7 +2750,7 @@ in [
   {
     name = "a contribution is checked against the reception of its receiver";
     outcome =
-      (outcome {
+      (configuration_assembly {
         audio = pipewire {};
         service_manager = runit {};
       }).errors;
@@ -2717,7 +2767,7 @@ in [
     name = "adapters that depend on each other are a cycle";
     outcome =
       map (entry: entry.variant)
-      (outcome {
+      (configuration_assembly {
         alpha = alpha {};
         beta = beta {};
       }).errors;
@@ -2746,7 +2796,7 @@ Replace the whole content of `nix/flake/checks/default.nix` with:
     "core/module_system/record"
     "core/module_system/filling"
     "core/module_system/adapter"
-    "application/build"
+    "application/assembly"
   ];
 in {
   comment = callPackage ./comment {inherit source;};
@@ -2763,16 +2813,16 @@ in {
 - [ ] **Step 2: Run the gate and see it fail**
 
 Run: `git add application nix && nix flake check --print-build-logs`
-Expected: exit code 1; the evaluation reports `error: path '.../application/build/default.nix' does not exist`.
+Expected: exit code 1; the evaluation reports `error: path '.../application/assembly/default.nix' does not exist`.
 
 - [ ] **Step 3: Write the use case**
 
-Create `application/build/README.md`:
+Create `application/assembly/README.md`:
 
 ```markdown
-# Build
+# Assembly
 
-The use case `build` checks a configuration against its structure, gathers its selections into
+The use case `assembly` checks a configuration against its structure, gathers its selections into
 nodes by their digest, resolves the dependencies of every node, refuses a cycle, runs every
 implementation with its filled settings, the interfaces of its dependencies and the
 contributions it receives, checks every contribution and interface, and yields the interfaces,
@@ -2780,7 +2830,7 @@ the contributions and the manifest. It returns its errors in stages, so an error
 behind a consequence of an earlier one.
 ```
 
-Create `application/build/default.nix`:
+Create `application/assembly/default.nix`:
 
 ```nix
 {module_system}: {
@@ -2990,13 +3040,13 @@ Expected: exit code 0, and `evaluation> [EVALUATION] 45 cases agree with their e
 
 ```bash
 git add application nix
-git commit --message "feat(build): build a configuration into interfaces, contributions and a manifest"
+git commit --message "feat(assembly): assemble a configuration into interfaces, contributions and a manifest"
 ```
 
 ### Task 8: The architecture as built
 
 **Files:**
-- Modify: `docs/ARCHITECTURE.md`, the sections "A port", "An adapter", "How many adapters a place takes" and the step "Collect" of "The build"
+- Modify: `docs/ARCHITECTURE.md`, the sections "A port", "An adapter", "How many adapters a place takes" and the step "Collect" of "The assembly"
 
 **Interfaces:**
 - Consumes: the module system of Tasks 3 to 7.
