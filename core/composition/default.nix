@@ -7,6 +7,7 @@
 }: {
   machine_extensions ? [],
   environment_extensions ? [],
+  account_extensions ? [],
 }: let
   inherit (module_system) structure type;
   type_item = key: field_type: {
@@ -62,7 +63,7 @@
       authorization = structure.field permission.authorization_structure {default = {};};
     })
     environment_extensions;
-  account_structure = account environment;
+  account_structure = extended_structure (account environment) account_extensions;
   machine =
     extended_structure (structure.open "machine" {
       accounts = structure.field (type.map account_structure) {default = {};};
@@ -92,5 +93,5 @@
 in {
   inherit environment machine;
   account = account_structure;
-  declaration_errors = environment.declaration_errors ++ machine.declaration_errors ++ environment_authority_errors ++ machine_authority_errors;
+  declaration_errors = environment.declaration_errors ++ account_structure.declaration_errors ++ machine.declaration_errors ++ environment_authority_errors ++ machine_authority_errors;
 }

@@ -39,11 +39,15 @@
     markers = [authority.machine_marker];
     settings = structure.closed "bootloader settings" {
       menu_timeout = structure.field type.integer {default = 5;};
+      boot_directory = structure.field type.text {default = "/boot/cymenixos";};
+      boot_mount_point = structure.field type.text {default = "/";};
     };
     interface = structure.closed "bootloader interface" {
       menu_path = structure.field type.text {};
       menu_header = structure.field type.text {};
       entry_template = structure.field type.text {};
+      boot_directory = structure.field type.text {};
+      boot_mount_point = structure.field type.text {};
     };
   };
   startup = structure.closed "startup" {

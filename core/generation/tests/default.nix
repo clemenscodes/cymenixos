@@ -1,5 +1,5 @@
 {core}: let
-  inherit (core) composition generation hardware identity process services startup storage;
+  inherit (core) composition generation hardware identity login process services startup storage;
   domain = composition {
     machine_extensions = [
       startup.extension
@@ -22,9 +22,9 @@ in [
     expectation = ["accounts" "authorization" "generation" "hardware" "identity" "services" "startup" "storage"];
   }
   {
-    name = "the generation depends on the kernel, the initramfs and the service manager";
+    name = "the generation depends on the kernel, the initramfs, the service manager and the bootloader";
     outcome = builtins.attrNames generation.ports.generation.dependencies;
-    expectation = ["initramfs" "kernel" "service_manager"];
+    expectation = ["bootloader" "initramfs" "kernel" "service_manager"];
   }
   {
     name = "a step of a process states its name, its invocation and its declaration";
@@ -42,6 +42,16 @@ in [
       };
       predecessors = ["devices"];
     };
+  }
+  {
+    name = "an account gains its login through an extension of the account";
+    outcome = builtins.attrNames (composition {account_extensions = [login.extension];}).account.fields;
+    expectation = ["environment" "login"];
+  }
+  {
+    name = "a program service is a plan with its name, its steps, its handoff and its rescue";
+    outcome = builtins.attrNames services.ports.program_service.settings.fields;
+    expectation = ["handoff" "name" "rescue" "steps"];
   }
   {
     name = "a step conforms to the structure of a step";

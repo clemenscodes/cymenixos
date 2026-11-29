@@ -13,6 +13,7 @@
   activation_work = structure.closed "activation work" {
     configuration_files = structure.field (type.list configuration_file) {default = [];};
     steps = structure.field (type.list process.structures.step) {default = [];};
+    transition_steps = structure.field (type.list process.structures.step) {default = [];};
   };
   generation = port {
     name = "generation";
@@ -22,6 +23,7 @@
       kernel = type.adapter startup.ports.kernel;
       initramfs = type.adapter startup.ports.initramfs;
       service_manager = type.adapter services.ports.service_manager;
+      bootloader = type.option (type.adapter startup.ports.bootloader);
     };
     reception = activation_work;
     interface = structure.closed "generation interface" {

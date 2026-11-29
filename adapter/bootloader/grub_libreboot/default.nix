@@ -8,6 +8,7 @@ in
       interface = {
         menu_path = "/boot/grub/grub.cfg";
         menu_header = "set timeout=${toString settings.menu_timeout}\n";
+        inherit (settings) boot_directory boot_mount_point;
         entry_template = ''
           menuentry "@title@" {
             set gfxpayload=keep

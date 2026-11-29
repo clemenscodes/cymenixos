@@ -13,6 +13,7 @@ let
   identity = import ./identity {inherit module_system authority;};
   hardware = import ./hardware {inherit module_system authority;};
   generation = import ./generation {inherit module_system authority process startup services;};
+  login = import ./login {inherit module_system;};
 in {
-  inherit module_system authority error authentication permission account composition process startup services storage identity hardware generation;
+  inherit module_system authority error authentication permission account composition process startup services storage identity hardware generation login;
 }
