@@ -15,6 +15,7 @@
     "core/module_system/record"
     "core/module_system/filling"
     "core/module_system/adapter"
+    "application/assembly"
   ];
 in {
   comment = callPackage ./comment {inherit source;};
