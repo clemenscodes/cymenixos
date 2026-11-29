@@ -12,6 +12,7 @@
     "core/module_system/cost"
     "core/module_system/type"
     "core/module_system/structure"
+    "core/module_system/adapter"
   ];
 in {
   comment = callPackage ./comment {inherit source;};

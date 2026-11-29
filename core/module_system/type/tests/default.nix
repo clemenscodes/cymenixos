@@ -1,10 +1,29 @@
 {module_system}: let
-  inherit (module_system) structure type;
+  inherit (module_system) adapter cost port structure type;
+  kernel_port = port {
+    name = "startup.kernel";
+    adapter_cost = cost.reboot;
+  };
+  bootloader_port = port {
+    name = "startup.bootloader";
+    adapter_cost = cost.migration;
+  };
+  linux = adapter {
+    port = kernel_port;
+    name = "linux";
+    implementation = _: {};
+  };
+  grub = adapter {
+    port = bootloader_port;
+    name = "grub_bios";
+    implementation = _: {};
+  };
   disk = structure.closed "disk" {
     label = structure.field type.text {};
     size = structure.field type.integer {default = 5;};
   };
   open_machine = structure.open "machine" {name = structure.field type.text {};};
+  machine = structure.closed "machine" {bootloader = structure.field (type.adapter bootloader_port) {};};
 in [
   {
     name = "a text conforms to the type text";
@@ -133,6 +152,51 @@ in [
         variant = "unknown_field";
         path = ["tuner"];
         structure_name = "machine";
+      }
+    ];
+  }
+  {
+    name = "a place of a bootloader refuses an adapter of the kernel";
+    outcome = type.errors {
+      type = machine;
+      value = {bootloader = linux {};};
+    };
+    expectation = [
+      {
+        variant = "port_mismatch";
+        path = ["bootloader"];
+        expectation = "startup.bootloader";
+        finding = "startup.kernel";
+      }
+    ];
+  }
+  {
+    name = "a place of a single bootloader refuses a list of bootloaders";
+    outcome = type.errors {
+      type = machine;
+      value = {bootloader = [(grub {}) (grub {})];};
+    };
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = ["bootloader"];
+        expectation = "an adapter of the port startup.bootloader";
+        finding = "a list";
+      }
+    ];
+  }
+  {
+    name = "an adapter without its settings is no selection";
+    outcome = type.errors {
+      type = machine;
+      value = {bootloader = grub;};
+    };
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = ["bootloader"];
+        expectation = "an adapter of the port startup.bootloader";
+        finding = "the adapter grub_bios without its settings";
       }
     ];
   }
