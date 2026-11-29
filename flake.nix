@@ -270,6 +270,12 @@
       };
     };
 
+    checks = {
+      ${system} = import ./nix/flake/checks {
+        inherit (pkgs) callPackage lib;
+      };
+    };
+
     nixosModules = {
       ${system} = {
         default = import ./modules {
