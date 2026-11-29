@@ -8,9 +8,6 @@
   osConfig,
   ...
 }: let
-  codevim = pkgs.writeShellScriptBin "codevim" ''
-    exec ${pkgs.neovim}/bin/nvim "$@"
-  '';
   cfg = config.modules.editor;
   vscodeCfg = config.programs.vscode;
   vscodePname = vscodeCfg.package.pname;
@@ -98,7 +95,6 @@ in {
         force = true;
         mutable = true;
       });
-      packages = [codevim];
       persistence = lib.mkIf osConfig.modules.boot.enable {
         "${osConfig.modules.boot.impermanence.persistPath}" = {
           directories = [
