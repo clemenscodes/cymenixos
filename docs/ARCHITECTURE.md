@@ -29,26 +29,31 @@ A port is a record the core declares. It names its concept and nothing of any to
 
 ```nix
 # core/startup/bootloader/default.nix
-{ core }: core.port {
-  name = "bootloader";
-  authority = core.authority.machine;
-  dependencies = ports: { kernels = ports.startup.kernel; storage = ports.storage; };
-  settings = core.structure {
-    menu_timeout = core.field core.types.duration { default = 5; cost = core.cost.activation; };
-  };
-  interface = core.structure { boot_files = ...; boot_code = ...; };
-  adapter_cost = core.cost.migration;
-}
+{core}: let
+  inherit (core.module_system) cost port structure type;
+in
+  port {
+    name = "startup.bootloader";
+    adapter_cost = cost.migration;
+    dependencies = {kernel = type.adapter core.startup.kernel;};
+    settings = structure.closed "bootloader settings" {
+      menu_timeout = structure.field type.integer {default = 5;};
+    };
+    interface = structure.closed "bootloader interface" {menu = structure.field type.text {};};
+  }
 ```
 
 | Field | What it states |
 |---|---|
 | `name` | the concept |
-| `authority` | whether the port belongs to the machine or to the environment of an account |
-| `dependencies` | the ports whose interface an adapter of this port receives |
+| `adapter_cost` | the cost of replacing one adapter of the port by another |
+| `dependencies` | the ports whose interface an adapter of this port receives, each as a place: `type.adapter`, `type.option` or `type.list` of a port |
 | `settings` | the settings every adapter of the port shares, each with the cost of a change of its value |
 | `interface` | what the port offers to the ports that depend on it |
-| `adapter_cost` | the cost of replacing one adapter of the port by another |
+| `reception` | the structure of the contributions the port receives, or `null` |
+
+The general domain adds the authority of a port: whether it belongs to the machine or to the
+environment of an account.
 
 ### An adapter
 
@@ -56,16 +61,32 @@ An adapter is a constructor. Only an adapter knows its tool.
 
 ```nix
 # adapter/bootloader/grub_bios/default.nix
-{ core, ports, packages }: core.adapter {
-  port = ports.startup.bootloader;
-  name = "grub_bios";
-  settings = core.structure { package = core.field core.types.package { default = packages.grub2; }; };
-  implementation = { settings, dependencies }: { interface = { ... }; contributions = [ ... ]; };
-}
+{
+  core,
+  packages,
+}: let
+  inherit (core.module_system) adapter contribution structure type;
+in
+  adapter {
+    port = core.startup.bootloader;
+    name = "grub_bios";
+    settings = structure.closed "grub_bios" {package = structure.field type.derivation {default = packages.grub2;};};
+    receivers = [core.services.service_manager];
+    implementation = {
+      settings,
+      dependencies,
+      contributions,
+    }: {
+      interface = {menu = "...";};
+      contributions = [(contribution core.services.service_manager {program = "...";})];
+    };
+  }
 ```
 
 Its constructor takes the settings of its port and its own settings in one structure. A name that
-both declare is an error of the adapter.
+both declare is an error of the adapter. The ports it contributes to are its `receivers`, and its
+implementation receives its filled settings, the interfaces of its dependencies and the
+contributions its port receives.
 
 ### A configuration
 
@@ -93,10 +114,10 @@ The type of a field of the core states it, as in Carte:
 
 | Type | Adapters |
 |---|---|
-| `core.types.adapter ports.startup.bootloader` | exactly one |
-| `core.types.option (core.types.adapter ...)` | none or one |
-| `core.types.list (core.types.adapter ...)` | any number |
-| `core.types.map (core.types.adapter ...)` | any number, each under its name |
+| `type.adapter core.startup.bootloader` | exactly one |
+| `type.option (type.adapter ...)` | none or one |
+| `type.list (type.adapter ...)` | any number |
+| `type.map (type.adapter ...)` | any number, each under its name |
 
 A list where the type expects exactly one adapter is an error of its type.
 
@@ -113,8 +134,9 @@ The use case `assembly` runs five steps.
 4. **Collect.** An adapter may return typed contributions, such as `Service`,
    `ConfigurationFile`, `DeviceRule`, `KernelModule`, `Program`, `AuthenticationRule` or
    `FirewallOpening`. Each goes to the port that receives it, and the adapter of that port
-   translates it: `runit` turns a `Service` into a service directory. A contribution never
-   depends on the result of the port that receives it, so the build has two phases and no cycle.
+   translates it: `runit` turns a `Service` into a service directory. An adapter names the ports
+   it contributes to as its `receivers`, so the build orders every contributor before its
+   receiver, and a contributor that depends on its receiver is a cycle.
 5. **Generation.** The result is a derivation with the boot files, the system tree, the services
    and the account database, and a manifest that records for every port its adapter, the digest
    of its settings and the cost of every change. A transition compares two generations through
