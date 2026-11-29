@@ -253,11 +253,11 @@
         "nixpkgs": "nixpkgs_3"
       },
       "locked": {
-        "lastModified": 1795960920,
-        "narHash": "sha256-ks7gY7t7Omyf4pxE1o7bLQ3Qs3/U1rKoSdVGaJWurfo=",
+        "lastModified": 1795964110,
+        "narHash": "sha256-jJrqp1Jqp/KLjdbhRsOqUvKF9jbj0it7o4Al3V3/Dwk=",
         "owner": "clemenscodes",
         "repo": "cymenixvim",
-        "rev": "d9c8450afb6b713b083b9b0518bfa932e81af1f7",
+        "rev": "3c1376ec911893e7fadacbb65c83868994989084",
         "type": "github"
       },
       "original": {
