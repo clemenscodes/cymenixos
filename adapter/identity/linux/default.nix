@@ -19,7 +19,7 @@ in
               source = "${packages.writeText "hostname" "${settings.host_name}\n"}";
             }
           ];
-          steps = [
+          transition_steps = [
             (process.step "host_name" (process.invocation "${packages.busybox}/bin/hostname" [settings.host_name]) {})
           ];
         })

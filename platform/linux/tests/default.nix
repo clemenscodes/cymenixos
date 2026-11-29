@@ -41,6 +41,28 @@ in [
     expectation = true;
   }
   {
+    name = "a machine runs a program service of its own as a node of its assembly";
+    outcome =
+      builtins.elem "services.program_service" (map (entry: entry.port_name)
+        (platform.machine (configuration
+          // {
+            services =
+              configuration.services
+              // {
+                program_services = [
+                  (adapters.program_service.plan_service {
+                    name = "probe";
+                    handoff = core.process.invocation "/bin/true" [];
+                  })
+                ];
+              };
+          }))
+    .outcome
+    .machine
+    .manifest);
+    expectation = true;
+  }
+  {
     name = "services without a service manager miss a field";
     outcome = (platform.machine (configuration // {services = {terminal_login = adapters.terminal_login.agetty {};};})).errors;
     expectation = [

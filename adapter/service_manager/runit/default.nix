@@ -2,6 +2,7 @@
   core,
   packages,
   plan_file,
+  ...
 }: let
   inherit (core.module_system) adapter contribution;
   inherit (core) process;
@@ -25,11 +26,6 @@ in
             path = supervision_path service.name;
           }
         ];
-      service_directories = packages.linkFarm "services" (map (service: {
-          inherit (service) name;
-          path = service_directory service;
-        })
-        services);
       stages = packages.linkFarm "runit-stages" [
         {
           name = "1";
@@ -38,7 +34,7 @@ in
         {
           name = "2";
           path = plan_file.executable "2" {
-            handoff = (process.invocation "${packages.runit}/bin/runsvdir" ["-P" "/etc/service"]) // {environment.PATH = "${packages.runit}/bin";};
+            handoff = (process.invocation "${packages.runit}/bin/runsvdir" ["-P" "/run/runit/service"]) // {environment.PATH = "${packages.runit}/bin";};
           };
         }
         {
@@ -50,17 +46,21 @@ in
       interface.init_program = "${packages.runit}/bin/runit";
       contributions = [
         (contribution core.generation.ports.generation {
-          configuration_files = [
-            {
-              path = "/etc/runit";
-              source = "${stages}";
-            }
-            {
-              path = "/etc/service";
-              source = "${service_directories}";
-            }
-          ];
-          steps = map (service: process.step "supervision ${service.name}" (process.invocation "${packages.coreutils}/bin/mkdir" ["-p" (supervision_path service.name)]) {predecessors = ["runtime"];}) services;
+          configuration_files =
+            [
+              {
+                path = "/etc/runit";
+                source = "${stages}";
+              }
+            ]
+            ++ map (service: {
+              path = "/run/runit/service/${service.name}";
+              source = "${service_directory service}";
+            })
+            services;
+          transition_steps =
+            [(process.step "service_directory" (process.invocation "${packages.coreutils}/bin/mkdir" ["-p" "/run/runit/service"]) {predecessors = ["runtime"];})]
+            ++ map (service: process.step "supervision ${service.name}" (process.invocation "${packages.coreutils}/bin/mkdir" ["-p" (supervision_path service.name)]) {predecessors = ["runtime"];}) services;
         })
       ];
     };

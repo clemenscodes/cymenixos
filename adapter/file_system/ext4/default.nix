@@ -34,7 +34,7 @@ in
           (contribution core.generation.ports.generation {
             steps = [
               (process.step "mount ${settings.mount_point}" (process.invocation "${packages.util-linux}/bin/mount" ["--mkdir" "-t" "ext4" device settings.mount_point]) {
-                predecessors = ["runtime"];
+                predecessors = ["activation"];
                 inherit retry;
               })
             ];

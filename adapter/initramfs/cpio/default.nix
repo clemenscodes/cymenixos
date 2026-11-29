@@ -2,6 +2,7 @@
   core,
   packages,
   plan_file,
+  ...
 }: let
   inherit (core.module_system) adapter;
   inherit (core) process;
