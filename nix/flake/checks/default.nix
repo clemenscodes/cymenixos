@@ -36,6 +36,7 @@ in {
   comment = callPackage ./comment {inherit source;};
   core = callPackage ./core {inherit source;};
   deadnix = callPackage ./deadnix {inherit source;};
+  boot = callPackage ./boot {inherit core platform;};
   clippy = callPackage ./clippy {inherit plan;};
   evaluation = callPackage ./evaluation {cases = module_system_cases ++ core_cases ++ platform_cases;};
   rust = plan;
