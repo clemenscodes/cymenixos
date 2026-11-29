@@ -1,6 +1,6 @@
 # Architecture
 
-This page states how the module system of CymenixOS is built. `docs/ROADMAP.md` holds the
+This page states how the module system of CymenixOS is built. `docs/ROADMAP.md` contains the
 decisions of the owner it rests on.
 
 ## The core of the module system
@@ -121,7 +121,7 @@ domain.
 
 ### The general domain
 
-The general domain holds for every machine.
+The general domain applies to every machine.
 
 | Term | What it is |
 |---|---|
@@ -220,7 +220,7 @@ files           raw files in the home, as a way out
 
 ## The start of a machine
 
-The concepts of the start hold on every platform; what follows as Linux is the adapters of the
+The concepts of the start apply to every platform; what follows as Linux is the adapters of the
 platform Linux.
 
 ### The firmware
@@ -311,11 +311,11 @@ in {
 
 1. Every adapter of the bootloader states in its `interface` what it reads: `grub_efi` and
    `grub_libreboot` read ext4 on LVM, `limine` reads FAT alone. A `/boot` its bootloader cannot
-   read is an error of the evaluation. The ESP stays small and holds the core of GRUB alone.
+   read is an error of the evaluation. The ESP stays small and contains only the core of GRUB.
 2. Before a transition writes boot files, it computes the space they need. Boot files are named
-   by their digest, so a kernel lies on the volume once, however many generations use it. Where
+   by their digest, so a kernel is on the volume once, however many generations use it. Where
    the space is short, the transition grows the volume by its rule `growth`, then removes the
-   oldest generations that are not held by its rule `retention`, and refuses before it writes
+   oldest generations that its rule `retention` does not keep, and refuses before it writes
    anything where the space is still short.
 3. Between transitions, the adapter `lvm` contributes a service that grows the volume once its
    reserve is reached.
@@ -345,9 +345,9 @@ again before the machine powers off, since some cards reset it.
 
 `startup.unlock_endpoint`, an `Option`, brings the early network, through `dhcp` or a static
 address, an early remote shell, through `dropbear` or `tinyssh`, and the keys of every account
-that holds the grant `machine_authority.act` with `origin.network`. For a factor with a token, the initramfs sends its challenge over the session,
+that has the grant `machine_authority.act` with `origin.network`. For a factor with a token, the initramfs sends its challenge over the session,
 and `cymenixos unlock <machine>` on the client answers it with the token of its person and sends
-the answer with the passphrase. No token has to sit at the machine, and no key lies there.
+the answer with the passphrase. No token has to be at the machine, and no key is stored there.
 `cymenixos wake` and `cymenixos unlock` belong to the concept `remote_machines` of the
 environment, with the host, the hardware address and the endpoint of each machine.
 
@@ -455,7 +455,7 @@ authorization = {
    what alice may do and why, and `cymenixos rights --resource kvm` lists who may reach it.
 
 Which accounts act with the authority of the machine is the grant `machine_authority.act` with
-its conditions, so no list of administrators stands beside the grants.
+its conditions, so no list of administrators exists beside the grants.
 
 ## Transitions
 

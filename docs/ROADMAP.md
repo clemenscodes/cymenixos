@@ -58,7 +58,7 @@ Every milestone is finished once its gate passes.
 | M2 | the general domain and the permissions: machine, account, authority, environment, grants, roles | evaluations |
 | M3 | a machine in QEMU: `grub_bios`, `linux`, `cpio` with the executor, `runit`, `eudev`, `getty`, accounts | `boot`: `login:` on the serial console within its bound |
 | M4 | transitions in the machine: switch, rollback, costs, `/etc` without drift | `transition`: generation 1 to 2 with its services restarted, and back to 1 |
-| M5 | the base of a desktop in the machine: seatd, turnstile, elogind, dbus, polkit, pipewire, greetd, Hyprland | `session`: Hyprland runs for alice, polkit and `presence` hold |
+| M5 | the base of a desktop in the machine: seatd, turnstile, elogind, dbus, polkit, pipewire, greetd, Hyprland | `session`: Hyprland runs for alice, polkit and `presence` take effect |
 | M6 | environments, the successor of home-manager, declared by the machine or owned by the account | `environment`: alice switches her environment without privilege |
 | M7 | storage: ZFS raidz1 over LUKS on three virtual disks, `/boot` on LVM with growth, the unlock from afar | `storage`: start and unlock in the machine, and `/boot` grows instead of filling up |
 | M8 | oro and nani | the machine starts and works, with NixOS still in its menu |
@@ -111,7 +111,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   module of NixOS (disko, sops-nix, impermanence, catppuccin, nixvirt, NixOS-WSL, plasma-manager).
   Sous later builds its own binary cache and leaves nixpkgs and its cache as well.
 - (owner, 2026-11-29) systemd leaves in two steps. First, no process, unit or concept of systemd
-  runs on the system, while packages of nixpkgs may still carry `libsystemd` and `libudev` unused.
+  runs on the system, while packages of nixpkgs may still contain `libsystemd` and `libudev`, unused.
   Then, as a project of its own, the packages are built without systemd. The adapters receive
   their packages as inputs, so the second step changes no port.
 - (owner, 2026-11-29) The environment of a user is either declared by the machine or belongs to
@@ -123,7 +123,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   entry states.
 - (owner, 2026-11-29) The core knows no operating system. Sous aims to be a language that
   describes and configures machines on macOS, Windows, Linux, BSD and any later system, so every
-  concept of the core holds on each of them, and how a system realizes it, such as root as the
+  concept of the core applies to each of them, and how a system realizes it, such as root as the
   administrator on Linux, lives in the adapters of that system.
 - (owner, 2026-11-29) The core knows `Machine`, `Account`, `Authority`, `Environment` and
   `Configuration`. A configuration has exactly one authority: `Authority::Machine` reaches the
@@ -131,7 +131,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   environment of its account. Which accounts act with the authority of the machine is a value of
   the configuration of the machine. An operating system is a platform, a composition of adapters
   that translate the concepts of the core at its edge, and an adapter names the ports it depends
-  on. Which authority the acting process holds is answered by a driven port, whose adapter for
+  on. Which authority the acting process has is answered by a driven port, whose adapter for
   Linux reads the effective uid. The tree follows `docs/ARCHITECTURE.md` of Sous: `core`,
   `application`, `adapter/<port>/<tool>` and the platforms as compositions. CymenixOS builds the
   platform Linux first.
@@ -153,7 +153,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-11-29) Many packages of nixpkgs are cut to NixOS and coupled to the assumptions of
   its running system. Wherever that shows, the package is fixed by an override with a patch, or,
   cleaner, by a recipe of its own.
-- (owner, 2026-11-29) The way of the migration and its gates stand as "Approach" states them, and
+- (owner, 2026-11-29) The way of the migration and its gates are as "Approach" states them, and
   `runit` is the first service manager. The first machines to move are oro and nani, revived on
   2026-11-28 as the machines to test on.
 - (owner, 2026-11-29) The rules of Sous bind the new tree: its first rule, `docs/STYLE.md` with
@@ -162,7 +162,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   fit. The tree `modules/` is exempt until it goes.
 - (owner, 2026-11-29) The executor and the command line live in CymenixOS, below `crates/` after
   `docs/ARCHITECTURE.md` of Sous, and move to Sous later. No Nix enters Sous: CymenixOS is the
-  proof that the concept of Sous holds.
+  proof that the concept of Sous works.
 
 ## Open
 
