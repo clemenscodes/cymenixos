@@ -10,6 +10,8 @@
   cases = builtins.concatMap (name: import (../../.. + "/${name}/tests") {inherit module_system;}) [
     "core/module_system/error"
     "core/module_system/cost"
+    "core/module_system/type"
+    "core/module_system/structure"
   ];
 in {
   comment = callPackage ./comment {inherit source;};
