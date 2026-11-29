@@ -27,6 +27,7 @@
     "core/composition"
     "application/machine_assembly"
     "application/environment_assembly"
+    "core/generation"
   ];
 in {
   comment = callPackage ./comment {inherit source;};
