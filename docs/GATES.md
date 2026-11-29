@@ -17,5 +17,6 @@ is green. A single gate runs as `nix build --no-link --print-build-logs
 | `readme` | a directory with a `default.nix` or a `Cargo.toml` and no `README.md` |
 | `rust` | a test of a crate that fails, run by nextest while the executor of plans builds |
 | `rustfmt` | a file of Rust that rustfmt would change |
+| `transition` | a machine of the platform Linux in QEMU that does not switch to a second generation with `cymenixos switch` and back with `cymenixos roll-back` within 240 seconds |
 | `statix` | an antipattern statix finds in a Nix file |
 | `word` | a word that is wrong in every technical text, in any file |
