@@ -41,6 +41,7 @@ in {
   evaluation = callPackage ./evaluation {cases = module_system_cases ++ core_cases ++ platform_cases;};
   rust = plan;
   rustfmt = callPackage ./rustfmt {inherit source;};
+  transition = callPackage ./transition {inherit core packages platform;};
   format = callPackage ./format {inherit source;};
   readme = callPackage ./readme {inherit source;};
   statix = callPackage ./statix {inherit source;};
