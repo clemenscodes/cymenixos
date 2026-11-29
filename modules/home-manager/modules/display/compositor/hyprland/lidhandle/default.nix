@@ -9,6 +9,8 @@ pkgs.writeShellScriptBin "lidhandle" ''
       ${pkgs.hyprland}/bin/hyprctl eval 'hl.monitor({ output = "eDP-1", disabled = true })'
     fi
   else
-    ${pkgs.hyprland}/bin/hyprctl eval 'hl.monitor({ output = "eDP-1", mode = "1920x1200@60.01", position = "0x0", scale = 1 })'
+    # The native mode of whatever panel this laptop has; a fixed 1920x1200 (one laptop's panel)
+    # put a 1920x1080 panel into a mode it does not have after opening the lid.
+    ${pkgs.hyprland}/bin/hyprctl eval 'hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 1 })'
   fi
 ''
