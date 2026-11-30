@@ -1,9 +1,12 @@
+mod invocation;
+mod step;
+
 use plan_core_plan::plan::Plan;
-use plan_core_plan::plan::PlanParts;
+use plan_core_plan::plan::parts::PlanParts;
 use serde::Deserialize;
 
-use crate::invocation_document::InvocationDocument;
-use crate::step_document::StepDocument;
+use invocation::InvocationDocument;
+use step::StepDocument;
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]

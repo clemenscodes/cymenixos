@@ -1,0 +1,1 @@
+set synctex-editor-command	"@editor@ --headless -c \"VimtexInverseSearch %{line} '%{input}'""

@@ -1,25 +1,18 @@
+pub mod files;
+pub mod menu;
+pub mod parts;
+
+use files::Files;
+use menu::Menu;
+use parts::BootRecordParts;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct BootRecord {
     kernel: String,
     initramfs: String,
     parameters: Vec<String>,
-    menu_path: String,
-    menu_header: String,
-    entry_template: String,
-    boot_directory: String,
-    boot_mount_point: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct BootRecordParts {
-    pub kernel: String,
-    pub initramfs: String,
-    pub parameters: Vec<String>,
-    pub menu_path: String,
-    pub menu_header: String,
-    pub entry_template: String,
-    pub boot_directory: String,
-    pub boot_mount_point: String,
+    menu: Menu,
+    files: Files,
 }
 
 impl From<BootRecordParts> for BootRecord {
@@ -28,21 +21,15 @@ impl From<BootRecordParts> for BootRecord {
             kernel,
             initramfs,
             parameters,
-            menu_path,
-            menu_header,
-            entry_template,
-            boot_directory,
-            boot_mount_point,
+            menu,
+            files,
         } = parts;
         Self {
             kernel,
             initramfs,
             parameters,
-            menu_path,
-            menu_header,
-            entry_template,
-            boot_directory,
-            boot_mount_point,
+            menu,
+            files,
         }
     }
 }
@@ -64,27 +51,12 @@ impl BootRecord {
     }
 
     #[must_use]
-    pub fn menu_path(&self) -> &str {
-        &self.menu_path
+    pub fn menu(&self) -> &Menu {
+        &self.menu
     }
 
     #[must_use]
-    pub fn menu_header(&self) -> &str {
-        &self.menu_header
-    }
-
-    #[must_use]
-    pub fn entry_template(&self) -> &str {
-        &self.entry_template
-    }
-
-    #[must_use]
-    pub fn boot_directory(&self) -> &str {
-        &self.boot_directory
-    }
-
-    #[must_use]
-    pub fn boot_mount_point(&self) -> &str {
-        &self.boot_mount_point
+    pub fn files(&self) -> &Files {
+        &self.files
     }
 }

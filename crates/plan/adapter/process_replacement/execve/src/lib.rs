@@ -27,8 +27,8 @@ impl process_replacement::ProcessReplacement for ProcessReplacement {
         let mut process_command = process::Command::new(program);
         process_command.args(arguments);
         for variable in command.environment() {
-            let name = &variable.name;
-            let value = &variable.value;
+            let name = variable.name();
+            let value = variable.value();
             process_command.env(name, value);
         }
         let source = process_command.exec();

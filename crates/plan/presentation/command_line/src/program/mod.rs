@@ -2,7 +2,7 @@ use std::process::ExitCode;
 
 use plan_application::conclusion::Conclusion;
 use plan_application::conductor::Conductor;
-use plan_application::conductor::ConductorParts;
+use plan_application::conductor::parts::ConductorParts;
 
 use crate::arguments::Arguments;
 use crate::composition::Composition;
@@ -18,6 +18,7 @@ impl From<Arguments> for Program {
             program_runner: ().into(),
             process_replacement: ().into(),
             kernel_parameter_reader: ().into(),
+            failure_report: ().into(),
             pause: ().into(),
             plan_source: plan_path.into(),
         };

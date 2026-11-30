@@ -1,0 +1,104 @@
+{ core, platform }:
+let
+  inherit (builtins) attrNames;
+  inherit (core.module_system) filling type;
+  player = platform.tree.ports.flavors.applications.media.player;
+  inherit (player.dependencies) theme;
+  filled_settings = filling {
+    type = player.settings;
+    value = { };
+  };
+  settings_errors =
+    value:
+    map (settings_error: settings_error.variant) (
+      type.errors {
+        type = player.settings;
+        inherit value;
+      }
+    );
+  marker_name = marker: marker.name;
+  interface_errors =
+    value:
+    map (interface_error: interface_error.variant) (
+      type.errors {
+        type = player.interface;
+        inherit value;
+      }
+    );
+  filled_interface = filling {
+    type = player.interface;
+    value.command = "program";
+  };
+in
+[
+  {
+    name = "the player of media is an option of a flavor";
+    outcome = player.presence.name;
+    expectation = "option";
+  }
+  {
+    name = "a change of the player of media needs an activation";
+    outcome = player.adapter_cost.name;
+    expectation = "activation";
+  }
+  {
+    name = "the player of media is a role of a user";
+    outcome = map marker_name player.markers;
+    expectation = [ "authority.account" ];
+  }
+  {
+    name = "a flavor states one player of media";
+    outcome = player.entry;
+    expectation = null;
+  }
+  {
+    name = "the player of media reads the theme of the appearance";
+    outcome = {
+      dependencies = attrNames player.dependencies;
+      inherit (theme) variant;
+      port = theme.element.port.key;
+    };
+    expectation = {
+      dependencies = [ "theme" ];
+      variant = "option";
+      port = "flavors.(flavor).appearance.theme";
+    };
+  }
+  {
+    name = "the player of media has no exception of the appearance by default";
+    outcome = filled_settings.appearance.theme.mode;
+    expectation = null;
+  }
+  {
+    name = "an exception names the file of a theme by its format";
+    outcome = settings_errors {
+      appearance.theme.files.mpv = "/home/alice/theme.conf";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "an exception outside its structure is an excess";
+    outcome = settings_errors { appearance.wallpaper = "forest"; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "the player of media states the command of its program";
+    outcome = interface_errors { command = "program"; };
+    expectation = [ ];
+  }
+  {
+    name = "the player of media without a command misses a field";
+    outcome = interface_errors { };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "the player of media has no entry and no media type by default";
+    outcome = {
+      inherit (filled_interface) desktop_entry media_types;
+    };
+    expectation = {
+      desktop_entry = null;
+      media_types = [ ];
+    };
+  }
+]

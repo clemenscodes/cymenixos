@@ -1,9 +1,29 @@
 # Style
 
 The rules of Sous bind the new tree, and this page states them as they apply here, so that no rule
-depends on a file outside this repository. They bind code; a document is prose and is free, except
-for the words of `nix/flake/checks/word/refused_forms.txt` and the em dash, which no text contains.
-`docs/GATES.md` lists the gate that enforces each rule a search can check.
+depends on a file outside this repository. `docs/GATES.md` lists the gate that enforces each rule a
+search can check.
+
+**Every rule of this page binds literally, universally and everywhere.** It binds every file,
+every language, every layer, every directory, every name, every port, every setting, every
+configuration, every output and every crate of the tree, and everyone who writes them, person or
+agent. The section of a rule names where it was first stated, never where it stops: a rule
+stated for Rust binds Nix, shell and Markdown wherever it can apply, and a rule of names binds every
+identifier, path and key, also inside a document. A rule has no exception that this page does not
+state. Nobody decides that a rule does not apply, that it is meant loosely, or that a case is too
+small for it. Where a rule seems not to fit, the code is wrong, never the rule.
+
+A document is prose: its sentences follow the rules of Markdown below, and every identifier, path
+and key in it follows every other rule. The words of `nix/flake/checks/word/refused_forms.txt` and
+the em dash appear in no text at all.
+
+The rules bind the code of the tree. Foreign code is not ours: a text in the format of another
+tool, such as the configuration an adapter hands to it, or a file a person owns, such as a script
+a person keeps as it is. It follows its own format and its owner, whatever words and
+comments they demand. It lives in the directory `foreign_code` beside the adapter that uses it,
+such as the file `policy.conf` in
+`src/adapter/flavors/hardware/peripherals/printing/cups/foreign_code`, and no gate of this tree
+reads that directory. Every file outside it is code of the tree, and every gate reads it.
 
 ## The first rule
 
@@ -12,6 +32,40 @@ rule, by far, and it is not negotiable. Every identifier, every key of a configu
 term contains a noun, the thing it names. A participle, an adjective or an adverb comes only in
 front of the noun it qualifies and never alone, so `whole`, `written` and `own` are no names. Where
 no noun fits, the name in the code is wrong, the code is renamed, and the word is never admitted.
+
+## Nothing is flat
+
+**Every tree of this repository is nested by its domain, as deep as the domain is, and nothing is
+ever laid flat.** This binds every directory, every port and the name of every port, the
+namespace of the adapters, the settings of every port and every adapter, every key of a
+configuration, every output of the flake, every crate, every module and every document. The module
+API of the old tree, such as `modules.io.printing`, `modules.display.lockscreen.hyprlock` and
+`modules.shell.multiplexers.tmux`, is the least the new tree reaches, never more than it.
+
+- A level is a concept of the domain. A concept with subconcepts is a level, and its subconcepts
+  live inside it: printing and scanning are peripherals of the hardware, so they are
+  `hardware.peripherals.printing` and `hardware.peripherals.scanning`, never `hardware.printing`
+  beside `hardware.processor`.
+- A name never repeats a level. A prefix or a suffix that repeats a parent or a concept its
+  siblings share, such as `flavors_display_manager`, `display_manager` below `display`, or
+  `key_size` beside `key_derivation`, is a level that is missing, and the level is introduced:
+  `flavors.(flavor).display.manager`, `key.size` and `key.derivation`.
+- Siblings share their parent and nothing more. Where several siblings share a concept their
+  parent does not name, that concept is a level between them and their parent.
+- The settings of a port or an adapter nest the same way: the settings of one concept are a
+  structure of their own, such as `format = {version; cipher; key = {size; derivation;};}`, never
+  a row of keys side by side.
+- The path of a port is one path everywhere. Its directory, the directory of each of its adapters
+  and the key at which a configuration fills the port all follow it: the port
+  `system.storage.pools.(pool)` is the directory `src/adapter/system/storage/pools`, its adapter
+  `gpt` is the directory `src/adapter/system/storage/pools/gpt`, and a configuration fills the
+  pool `system` at `system.storage.pools.system` and selects the adapter there with
+  `adapter = "gpt"`.
+- An adjective in front of its noun, as the first rule demands it, is no level: `default_flavor`
+  names a flavor, and `default` alone would be no name.
+- One concept is one directory, and one port is one directory. A file that declares several ports,
+  or a function that stamps out the ports of a level side by side, is flat.
+- A tree that was laid flat is never built upon. It is nested first.
 
 ## Names
 
@@ -50,8 +104,8 @@ was.
 
 ## The core and the application
 
-- The code below `core` and `application` reaches `builtins` alone: no package set, no library of
-  nixpkgs and no package.
+- The code below `src/core` and `src/application` reaches `builtins` alone: no package set, no
+  library of nixpkgs and no package.
 - Deciding and doing are apart. The core and the application decide: what they know arrives as an
   argument and leaves as a result, and the same arguments yield the same result every time. An
   adapter does what a decision states.
@@ -71,7 +125,16 @@ was.
 - A derivation is called through `callPackage`, `runCommand` is not used, and a script is a
   `writeShellApplication`. Every input of a derivation is an argument, so it can be overridden.
 - `with` is never used, `inherit` is used wherever it applies, and no integer literal contains an
-  underscore.
+  underscore. An attribute taken unchanged from a set is inherited, `inherit (node) name;` and never
+  `name = node.name;`, and the sets a file reaches often, `builtins`, `lib` and `packages`, are
+  inherited at its top, so no call repeats their name.
+- Every step has a name in a `let ... in`: a lambda that is more than a projection, a list built
+  from a condition, and a value a later step reads. `lib.optional` and `lib.optionals` build a list
+  from a condition outside `src/core` and `src/application`, and no helper exists twice.
+- No line of a Nix file is longer than 100 characters, and a line keeps to 80 where the code
+  allows it. The formatter of the flake, nixfmt through treefmt with a width of 80, formats every
+  Nix file of the new tree: `nix fmt` applies it, and the gate `format` refuses what it would
+  change.
 
 ## Shell
 
@@ -97,15 +160,16 @@ was.
 
 ## Rust
 
-These rules bind every crate below `crates`.
+These rules were first stated for the crates below `crates`, and like every rule of this page
+they bind wherever they can apply.
 
 ### Crates
 
-- The crates of a family live below `crates/<family>`: `core` contains a crate for every concept
-  of the domain, `application` is one crate with the use cases and their driven ports, every
-  adapter is a crate at `adapter/<port>/<tool>`, and every program is a crate below
-  `presentation`. An inner layer never depends on an outer one, so the graph of the crates is the
-  wall between the layers.
+- The crates of a family live below `crates/<family>`: `core` contains a crate for every
+  concept of the domain, `application` is one crate with the use cases and their driven ports,
+  every adapter is a crate at `adapter/<port>/<tool>`, the path of its port followed by its tool,
+  and every program is a crate below `presentation`. An inner layer never depends on an outer
+  one, so the graph of the crates is the wall between the layers.
 - A crate is named for its full path below `crates`, every segment joined by an underscore:
   `crates/plan/core/plan` is `plan_core_plan`. Its root contains `Cargo.toml`, `README.md` and
   `src`, and nothing else a rule does not name.

@@ -1,0 +1,132 @@
+{
+  core,
+  ports,
+  packages,
+  ...
+}:
+let
+  inherit (builtins) concatStringsSep readFile replaceStrings;
+  inherit (packages)
+    lib
+    pavucontrol
+    pipewire
+    pulseaudio
+    wireplumber
+    writeText
+    ;
+  inherit (lib) concatMapStrings;
+  inherit (core.module_system)
+    adapter
+    contribution
+    structure
+    type
+    ;
+  inherit (structure) field;
+  inherit (core.services) service;
+  login_services = [
+    (service "pipewire" "${pipewire}/bin/pipewire")
+    (service "wireplumber" "${wireplumber}/bin/wireplumber")
+    (service "pipewire_pulse" "${pipewire}/bin/pipewire-pulse")
+  ];
+  alsa_directory = "${pipewire}/share/alsa/alsa.conf.d";
+  foreign_text = name: readFile (./foreign_code + "/${name}");
+  alsa_inclusion =
+    name:
+    replaceStrings [ "@definition@" ] [ "${alsa_directory}/${name}" ] (
+      foreign_text "inclusion.conf"
+    );
+  alsa_definitions = [
+    "50-pipewire.conf"
+    "99-pipewire-default.conf"
+  ];
+  compatibility = structure "session pipewire compatibility" {
+    package = field (type.option type.derivation) { default = null; };
+  };
+  clock_placeholders = [
+    "@rate@"
+    "@allowed_rates@"
+    "@quantum@"
+  ];
+  plugin_placeholders = [
+    "@plugin@"
+    "@native_library@"
+    "@compatibility_library@"
+  ];
+in
+adapter {
+  port = ports.flavors.session.audio;
+  name = "pipewire";
+  dependencies.machine_audio = type.adapter ports.flavors.audio.server;
+  receivers = [ ports.preferences ];
+  settings = structure "session pipewire" {
+    compatibility = field compatibility { default = { }; };
+  };
+  implementation =
+    {
+      node,
+      settings,
+      ...
+    }:
+    let
+      inherit (node) clock;
+      compatibility_package = settings.compatibility.package;
+      allowed_rates = concatStringsSep " " (map toString clock.allowed_rates);
+      clock_values = [
+        (toString clock.rate)
+        allowed_rates
+        (toString clock.quantum)
+      ];
+      clock_configuration = writeText "10-clock.conf" (
+        replaceStrings clock_placeholders clock_values (foreign_text "10-clock.conf")
+      );
+      compatibility_presence = compatibility_package != null;
+      plugin_template =
+        if compatibility_presence then
+          foreign_text "compatibility_plugin.conf"
+        else
+          foreign_text "plugin.conf";
+      compatibility_library =
+        plugin_file:
+        if compatibility_presence then
+          "${compatibility_package}/${plugin_file}"
+        else
+          "";
+      plugin_libraries =
+        plugin_name:
+        let
+          plugin_file = "lib/alsa-lib/libasound_module_${plugin_name}_pipewire.so";
+          plugin_values = [
+            plugin_name
+            "${pipewire}/${plugin_file}"
+            (compatibility_library plugin_file)
+          ];
+        in
+        replaceStrings plugin_placeholders plugin_values plugin_template;
+      alsa_plugins = plugin_libraries "pcm" + plugin_libraries "ctl";
+      alsa_devices = concatMapStrings alsa_inclusion alsa_definitions;
+      alsa_configuration = writeText "asoundrc" (alsa_plugins + alsa_devices);
+    in
+    {
+      contributions = [
+        (contribution ports.preferences {
+          programs = [
+            pipewire
+            wireplumber
+            pulseaudio
+            pavucontrol
+          ];
+          files = [
+            {
+              path = ".config/pipewire/pipewire.conf.d/10-clock.conf";
+              source = "${clock_configuration}";
+            }
+            {
+              path = ".config/alsa/asoundrc";
+              source = "${alsa_configuration}";
+            }
+          ];
+          session.services.login = login_services;
+        })
+      ];
+    };
+}

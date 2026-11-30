@@ -53,6 +53,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "bitflags"
+version = "2.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+
+[[package]]
 name = "clap"
 version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -99,6 +105,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 
 [[package]]
+name = "errno"
+version = "0.3.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
 name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -117,6 +133,79 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "libc"
+version = "0.2.191"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "lighting_adapter_configuration_source_json_file"
+version = "0.1.0"
+dependencies = [
+ "lighting_application",
+ "lighting_core_lighting",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lighting_adapter_lighting_server_openrgb_sdk"
+version = "0.1.0"
+dependencies = [
+ "lighting_application",
+ "lighting_core_lighting",
+]
+
+[[package]]
+name = "lighting_adapter_pause_thread"
+version = "0.1.0"
+dependencies = [
+ "lighting_application",
+]
+
+[[package]]
+name = "lighting_adapter_state_store_json_file"
+version = "0.1.0"
+dependencies = [
+ "lighting_application",
+ "lighting_core_lighting",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lighting_application"
+version = "0.1.0"
+dependencies = [
+ "lighting_core_lighting",
+]
+
+[[package]]
+name = "lighting_core_lighting"
+version = "0.1.0"
+
+[[package]]
+name = "lighting_presentation_command_line"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "lighting_adapter_configuration_source_json_file",
+ "lighting_adapter_lighting_server_openrgb_sdk",
+ "lighting_adapter_pause_thread",
+ "lighting_adapter_state_store_json_file",
+ "lighting_application",
+ "lighting_core_lighting",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "linux-raw-sys"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -127,6 +216,13 @@ name = "once_cell_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
+
+[[package]]
+name = "plan_adapter_failure_report_standard_error"
+version = "0.1.0"
+dependencies = [
+ "plan_application",
+]
 
 [[package]]
 name = "plan_adapter_kernel_parameter_reader_proc_file_system"
@@ -182,6 +278,7 @@ name = "plan_presentation_command_line"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "plan_adapter_failure_report_standard_error",
  "plan_adapter_kernel_parameter_reader_proc_file_system",
  "plan_adapter_pause_thread",
  "plan_adapter_plan_source_json_file",
@@ -206,6 +303,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
 dependencies = [
  "proc-macro2",
+]
+
+[[package]]
+name = "rustix"
+version = "1.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+dependencies = [
+ "bitflags",
+ "errno",
+ "libc",
+ "linux-raw-sys",
+ "windows-sys",
 ]
 
 [[package]]
@@ -279,8 +389,9 @@ dependencies = [
 name = "transition_adapter_file_system_standard"
 version = "0.1.0"
 dependencies = [
+ "rustix",
  "transition_application",
- "transition_core_link",
+ "transition_core_entry",
 ]
 
 [[package]]
@@ -305,8 +416,9 @@ dependencies = [
  "serde_json",
  "transition_application",
  "transition_core_account",
+ "transition_core_entry",
  "transition_core_generation",
- "transition_core_link",
+ "transition_core_permission",
 ]
 
 [[package]]
@@ -317,7 +429,7 @@ dependencies = [
  "serde_json",
  "transition_application",
  "transition_core_account",
- "transition_core_link",
+ "transition_core_entry",
 ]
 
 [[package]]
@@ -325,9 +437,10 @@ name = "transition_application"
 version = "0.1.0"
 dependencies = [
  "transition_core_account",
+ "transition_core_entry",
  "transition_core_generation",
- "transition_core_link",
  "transition_core_menu",
+ "transition_core_permission",
 ]
 
 [[package]]
@@ -335,15 +448,23 @@ name = "transition_core_account"
 version = "0.1.0"
 
 [[package]]
-name = "transition_core_generation"
+name = "transition_core_entry"
 version = "0.1.0"
 
 [[package]]
-name = "transition_core_link"
+name = "transition_core_generation"
 version = "0.1.0"
+dependencies = [
+ "transition_core_entry",
+ "transition_core_permission",
+]
 
 [[package]]
 name = "transition_core_menu"
+version = "0.1.0"
+
+[[package]]
+name = "transition_core_permission"
 version = "0.1.0"
 
 [[package]]
@@ -358,6 +479,7 @@ dependencies = [
  "transition_adapter_record_reader_json_file",
  "transition_adapter_state_store_file_system",
  "transition_application",
+ "transition_core_permission",
 ]
 
 [[package]]
@@ -385,6 +507,69 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
  "windows-link",
+]
+
+[[package]]
+name = "wrapper_adapter_capability_controller_linux"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "wrapper_application",
+ "wrapper_core_handoff",
+]
+
+[[package]]
+name = "wrapper_adapter_loader_glibc"
+version = "0.1.0"
+dependencies = [
+ "wrapper_application",
+]
+
+[[package]]
+name = "wrapper_adapter_process_replacement_execve"
+version = "0.1.0"
+dependencies = [
+ "wrapper_application",
+ "wrapper_core_handoff",
+]
+
+[[package]]
+name = "wrapper_adapter_session_source_etc_environment"
+version = "0.1.0"
+dependencies = [
+ "wrapper_application",
+ "wrapper_core_handoff",
+]
+
+[[package]]
+name = "wrapper_adapter_target_source_executable_trailer"
+version = "0.1.0"
+dependencies = [
+ "wrapper_application",
+]
+
+[[package]]
+name = "wrapper_application"
+version = "0.1.0"
+dependencies = [
+ "wrapper_core_handoff",
+]
+
+[[package]]
+name = "wrapper_core_handoff"
+version = "0.1.0"
+
+[[package]]
+name = "wrapper_presentation_command_line"
+version = "0.1.0"
+dependencies = [
+ "wrapper_adapter_capability_controller_linux",
+ "wrapper_adapter_loader_glibc",
+ "wrapper_adapter_process_replacement_execve",
+ "wrapper_adapter_session_source_etc_environment",
+ "wrapper_adapter_target_source_executable_trailer",
+ "wrapper_application",
+ "wrapper_core_handoff",
 ]
 
 [[package]]

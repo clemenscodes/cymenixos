@@ -1,26 +1,43 @@
 {
   cases,
   stdenvNoCC,
-}: let
-  deviations = builtins.filter (case: case.outcome != case.expectation) cases;
-  report = builtins.concatStringsSep "" (map (deviation: "[EVALUATION] ${deviation.name}\n  outcome:     ${builtins.toJSON deviation.outcome}\n  expectation: ${builtins.toJSON deviation.expectation}\n") deviations);
+}:
+let
+  inherit (builtins)
+    concatStringsSep
+    filter
+    length
+    toJSON
+    ;
+  deviation_presence = case: case.outcome != case.expectation;
+  deviations = filter deviation_presence cases;
+  deviation_text = deviation: ''
+    [EVALUATION] ${deviation.name}
+      outcome:     ${toJSON deviation.outcome}
+      expectation: ${toJSON deviation.expectation}
+  '';
+  report = concatStringsSep "" (map deviation_text deviations);
+  case_count = toString (length cases);
+  deviation_count = toString (length deviations);
+  deviation_share = "${deviation_count} of ${case_count} cases";
 in
-  stdenvNoCC.mkDerivation {
-    name = "evaluation";
-    dontUnpack = true;
-    inherit report;
-    passAsFile = ["report"];
-    buildPhase =
-      if deviations == []
-      then ''
-        echo "[EVALUATION] ${toString (builtins.length cases)} cases agree with their expectation."
+stdenvNoCC.mkDerivation {
+  name = "evaluation";
+  dontUnpack = true;
+  inherit report;
+  passAsFile = [ "report" ];
+  buildPhase =
+    if deviations == [ ] then
       ''
-      else ''
+        echo "[EVALUATION] ${case_count} cases agree with their expectation."
+      ''
+    else
+      ''
         cat "$reportPath"
-        echo "[EVALUATION] ${toString (builtins.length deviations)} of ${toString (builtins.length cases)} cases differ from their expectation."
+        echo "[EVALUATION] ${deviation_share} differ from their expectation."
         exit 1
       '';
-    installPhase = ''
-      touch "$out"
-    '';
-  }
+  installPhase = ''
+    touch "$out"
+  '';
+}

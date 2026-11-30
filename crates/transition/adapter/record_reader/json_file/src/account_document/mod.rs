@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use transition_core_account::account::Account;
-use transition_core_account::account::AccountParts;
+use transition_core_account::account::parts::AccountParts;
 use transition_core_account::identifier_source::IdentifierSource;
 use transition_core_account::password_source::PasswordSource;
 
@@ -13,7 +13,11 @@ pub struct AccountDocument {
     #[serde(default)]
     identifier: Option<u32>,
     #[serde(default)]
+    service: bool,
+    #[serde(default)]
     password_file: Option<String>,
+    #[serde(default)]
+    groups: Vec<String>,
 }
 
 impl From<AccountDocument> for Account {
@@ -23,10 +27,19 @@ impl From<AccountDocument> for Account {
             home,
             shell,
             identifier,
+            service,
             password_file,
+            groups,
         } = document;
-        let identifier_source = identifier.map_or(IdentifierSource::Allocation, |number| {
-            IdentifierSource::Fixed { number }
+        let allocated_source = if service {
+            IdentifierSource::ServiceAllocation
+        } else {
+            IdentifierSource::Allocation
+        };
+        let identifier_source = identifier.map_or(allocated_source, |fixed_identifier| {
+            IdentifierSource::Fixed {
+                identifier: fixed_identifier,
+            }
         });
         let password_source = password_file.map_or(PasswordSource::Lock, |path| {
             PasswordSource::HashFile { path }
@@ -37,6 +50,7 @@ impl From<AccountDocument> for Account {
             shell,
             identifier_source,
             password_source,
+            group_names: groups,
         };
         Self::from(parts)
     }

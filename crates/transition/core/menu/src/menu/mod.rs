@@ -1,19 +1,15 @@
+pub mod parts;
+
 use core::fmt;
 
 use crate::boot_entry::BootEntry;
+use parts::MenuParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Menu {
     header: String,
     entry_template: String,
     entries: Vec<BootEntry>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct MenuParts {
-    pub header: String,
-    pub entry_template: String,
-    pub entries: Vec<BootEntry>,
 }
 
 impl From<MenuParts> for Menu {
@@ -54,7 +50,7 @@ impl fmt::Display for Menu {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::boot_entry::BootEntryParts;
+    use crate::boot_entry::parts::BootEntryParts;
 
     #[test]
     fn a_menu_fills_the_template_for_every_entry_after_its_header() {

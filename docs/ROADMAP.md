@@ -68,7 +68,7 @@ Once the last machine has moved, the tree `modules/` goes, and the consumer flak
 `nixosModules` to the new output.
 
 Three gates enforce the decisions. `systemd` refuses every process of systemd in the running
-machine and every unit in a generation. `core` refuses every file below `core/` that names
+machine and every unit in a generation. `core` refuses every file below `src/core/` that names
 `pkgs` or `packages`, since the core receives `{ core }` alone. Every consumer flake evaluates and
 builds its machine.
 
@@ -132,9 +132,7 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   the configuration of the machine. An operating system is a platform, a composition of adapters
   that translate the concepts of the core at its edge, and an adapter names the ports it depends
   on. Which authority the acting process has is answered by a driven port, whose adapter for
-  Linux reads the effective uid. The tree follows `docs/ARCHITECTURE.md` of Sous: `core`,
-  `application`, `adapter/<port>/<tool>` and the platforms as compositions. CymenixOS builds the
-  platform Linux first.
+  Linux reads the effective uid. CymenixOS builds the platform Linux first.
 - (owner, 2026-11-29) The module system is built from plain values and functions after the model
   of Carte. A port is a record, an adapter a constructor, and a configuration an ordinary value
   that calls the constructors it selects, so only what it calls is evaluated. There is no global
@@ -167,12 +165,67 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   document, gate and program of CymenixOS works the same without it. The rules of Sous that the
   entries above name are stated in `docs/STYLE.md` and `docs/ARCHITECTURE.md` of CymenixOS, and
   the list of refused words is its own `nix/flake/checks/word/refused_forms.txt`.
+- (owner, 2026-11-29) The platform Linux follows the full Filesystem Hierarchy Standard 3.0,
+  with `/usr` merged as Arch and Fedora do it: `/bin`, `/sbin`, `/lib` and `/lib64` point into
+  `/usr`, `/usr/bin`, `/usr/lib` and `/usr/share` contain the programs and libraries of the
+  generation, and `/lib64/ld-linux-x86-64.so.2` is the loader, so a binary built elsewhere and a
+  script that starts with `#!/bin/bash` run as on Debian. `/home`, `/root`, `/opt`, `/srv`,
+  `/mnt`, `/media` and `/var` with `lib`, `cache`, `log`, `spool` and `tmp` exist on every
+  machine.
+- (owner, 2026-11-29) Every file of configuration and of state outside `/nix/store` is a real
+  file that root can edit, never a link into the store. A switch replaces every file it manages
+  with the content of the new generation, completely, whatever root changed by hand, and removes
+  every file the new generation no longer manages. The entries of `/usr` remain links into the
+  store, since a distribution of the FHS does not edit `/usr` either.
+- (owner, 2026-11-29) CymenixOS provides no path of NixOS: no `/run/current-system`,
+  `/run/booted-system`, `/run/opengl-driver`, `/run/wrappers` and no `/etc/static`. A package of
+  nixpkgs that has such a path compiled in is built with an override and a patch, or a recipe of
+  its own, so that it reads the path of the FHS instead.
+- (owner, 2026-11-29) Every rule of `docs/STYLE.md` binds literally, universally and everywhere,
+  whatever section states it. Nothing is ever laid flat: every directory, port, name of a port,
+  setting, namespace of the adapters and configuration is nested by its domain, and the module API
+  of the old tree is the least the new tree reaches.
+- (owner, 2026-11-29) The form of the plugins of igris, which the owner approved for its chain of
+  the start, binds the tree of ports. A port is a directory at its key, and its adapters are the
+  directories directly beneath it, in one tree. Ports nest below ports, and a placeholder takes the
+  entries a configuration names, as `system.storage.pools.(pool).partitions.(partition)`. A node
+  states the settings of its port, selects one adapter with `adapter`, and keeps the settings of
+  every adapter under its name in `adapters`. An adapter names its port by its value, never by its
+  key. A disk is named by its role and its serial number, never by the path of a device.
+- (owner, 2026-11-29) A machine has two roots, `system` and `flavors.(flavor)`. `system` contains
+  what is set up once and whose change needs a migration or a new installation, a flavor what can
+  be switched between two boots without risk. A gaming configuration with the CachyOS kernel is
+  the flavor `gaming`, which the person chooses at boot. A generation contains every flavor, and
+  the bootloader offers each of them.
+- (owner, 2026-11-29) The tree of ports that "The machine" of `docs/ARCHITECTURE.md` states is
+  accepted for now.
+- (owner, 2026-11-29) The directory is `src`, and new code is written there alone.
+- (owner, 2026-11-29) CymenixOS builds Brave itself, since nixpkgs removed it. Its derivation is
+  the part `brave` of the adapter `chromium`, and the setting `distribution` of that adapter,
+  `chromium` or `brave`, chooses the package in place of a guess at the name of the package.
+- (owner, 2026-11-30) The port of direnv is `environment.shell.project_variables`.
+- (owner, 2026-11-30) The general domain and the packages of concepts stay directly in
+  `src/core`.
+- (owner, 2026-11-30) The port `system.hardware.firmware.platform` exists now with the adapter
+  `libreboot`; `grub_libreboot` depends on it and requires Libreboot, and the gates state it.
+- (owner, 2026-11-30) `core.authority.machine` and `core.authority.account` stay.
+- (owner, 2026-11-30) The recommendations to keep the suspension of `hypridle` through
+  `loginctl` until an environment receives interfaces of its machine, and to postpone the rest of
+  the format of PAM in `core.security` until a design of the stack of authentication, are not
+  accepted.
+- (owner, 2026-11-30) `grub_bios` is built now, as the second adapter of
+  `system.startup.bootloader`, with a firmware adapter `bios` and a gate of its own in QEMU.
+- (owner, 2026-11-30) The root `environment` of the tree was never approved. In the approved
+  concept of igris, an environment is only the configuration of the variables of an environment.
+- (owner, 2026-11-30) The login is the port `flavors.(flavor).session.login`, and the actions of a
+  session go through it. An adapter never knows another adapter; ports may be dependencies, never
+  in a cycle.
+- (owner, 2026-11-30) The port `session.registry` was never approved. elogind is an adapter of the
+  port `flavors.(flavor).session.login`.
+- (owner, 2026-11-30) Igris is deprecated and legacy. Its documents apply only to what this
+  repository does not document explicitly.
+- (owner, 2026-11-30) `root` is knowledge of an adapter and never appears in the domain.
 
 ## Open
 
-- Q1. M3 is built with the adapter `grub_libreboot` instead of `grub_bios`, because nani, one of
-  the first machines to move, boots from the GRUB payload of Libreboot, and the gate `boot`
-  imitates that payload in QEMU. The accounts of M3 joined M4 with the account database, since a
-  login prompt needs no account. The names of the crates of the family `plan` and of the packages
-  of concepts are proposed in `docs/plans/BOOT.md`. Recommendation: keep both changes and the
-  names, and let `grub_bios` follow with the first machine that boots from a BIOS.
+No question is open.

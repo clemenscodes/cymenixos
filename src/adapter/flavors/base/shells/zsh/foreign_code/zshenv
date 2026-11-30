@@ -1,0 +1,29 @@
+# /etc/zshenv: DO NOT EDIT -- this file has been generated automatically.
+# This file is read for all shells.
+
+# Only execute this file once per shell.
+if [ -n "${__ETC_ZSHENV_SOURCED-}" ]; then return; fi
+__ETC_ZSHENV_SOURCED=1
+
+if [ -z "${__CYMENIXOS_SET_ENVIRONMENT_DONE-}" ]; then
+    emulate sh -c '. /etc/profile'
+@program_directories@
+    export __CYMENIXOS_SET_ENVIRONMENT_DONE=1
+fi
+
+HELPDIR="@zsh@/share/zsh/$ZSH_VERSION/help"
+
+# Tell zsh how to find installed completions.
+for p in /usr; do
+    fpath=($p/share/zsh/site-functions $p/share/zsh/$ZSH_VERSION/functions $p/share/zsh/vendor-completions $fpath)
+done
+
+# Setup custom shell init stuff.
+
+
+
+
+# Read system-wide modifications.
+if test -f /etc/zshenv.local; then
+    . /etc/zshenv.local
+fi

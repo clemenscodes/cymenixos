@@ -114,6 +114,10 @@ in {
             then "on"
             else "off"
           }
+          # Direct Monitor off: it routes the inputs straight to the line outputs and the
+          # headphones, so with the gain of the SM7B chain the speakers on the line outputs
+          # hissed all the time. The microphone is monitored through the filter-chain instead.
+          amixer -c "$card" cset name='Direct Monitor Playback Enum' 'Off'
         ''}";
       };
     };

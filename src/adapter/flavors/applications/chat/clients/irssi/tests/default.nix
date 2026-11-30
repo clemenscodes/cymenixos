@@ -1,0 +1,89 @@
+{ core, platform }:
+let
+  inherit (builtins) match readFile;
+  inherit (core.module_system) contribution type;
+  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (fixture)
+    instance
+    entry_paths
+    file_source
+    program_names
+    ;
+  client_node = platform.tree.nodes."flavors/applications/chat/clients";
+  adapter = client_node.adapters.irssi;
+  client =
+    nick:
+    instance {
+      applications.chat.clients.irc_client = {
+        adapter = "irssi";
+        adapters.irssi = { inherit nick; };
+      };
+      key = "chat.clients.irc_client";
+    };
+  default_assembly = client "alice";
+  inherit (default_assembly) contributions interface;
+  configuration_path = ".irssi/config";
+  configuration_source =
+    nick: file_source configuration_path (client nick).contributions;
+  nick_line =
+    nick:
+    match ".*\n    nick = \"([^\"]*)\";\n.*" (readFile (configuration_source nick));
+  settings_errors =
+    value:
+    map (stated_error: stated_error.variant) (
+      type.errors {
+        type = adapter.settings;
+        inherit value;
+      }
+    );
+in
+[
+  {
+    name = "a flavor with irssi assembles without errors";
+    outcome = map core.error.description default_assembly.errors;
+    expectation = [ ];
+  }
+  {
+    name = "irssi installs irssi for its user";
+    outcome = program_names contributions;
+    expectation = [ "irssi" ];
+  }
+  {
+    name = "irssi places its configuration in the home";
+    outcome = entry_paths "files" contributions;
+    expectation = [ configuration_path ];
+  }
+  {
+    name = "the nick of irssi is the nick of its configuration";
+    outcome = map nick_line [
+      "alice"
+      "bob"
+    ];
+    expectation = [
+      [ "alice" ]
+      [ "bob" ]
+    ];
+  }
+  {
+    name = "irssi without its nick misses a field";
+    outcome = settings_errors { };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "irssi keeps no directory";
+    outcome = contribution.values [
+      "persistence"
+      "directories"
+    ] contributions;
+    expectation = [ ];
+  }
+  {
+    name = "irssi names its command and no desktop entry";
+    outcome = interface;
+    expectation = {
+      command = "irssi";
+      desktop_entry = null;
+      media_types = [ ];
+    };
+  }
+]

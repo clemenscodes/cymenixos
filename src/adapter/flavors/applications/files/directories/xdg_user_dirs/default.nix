@@ -1,0 +1,122 @@
+{
+  core,
+  ports,
+  packages,
+  account_home,
+  ...
+}:
+let
+  inherit (builtins)
+    attrNames
+    attrValues
+    concatMap
+    elem
+    filter
+    head
+    ;
+  inherit (packages) lib writeText xdg-user-dirs;
+  inherit (lib) concatMapStrings toUpper unique;
+  inherit (core.module_system) adapter contribution;
+  inherit (ports) preferences;
+  directory_variables = {
+    desktop = [ "XDG_DESKTOP_DIR" ];
+    documents = [ "XDG_DOCUMENTS_DIR" ];
+    downloads = [ "XDG_DOWNLOAD_DIR" ];
+    music = [ "XDG_MUSIC_DIR" ];
+    pictures = [ "XDG_PICTURES_DIR" ];
+    projects = [ "XDG_PROJECTS_DIR" ];
+    public_share = [
+      "XDG_PUBLICSHARE_DIR"
+      "XDG_PUBLIC_DIR"
+    ];
+    templates = [ "XDG_TEMPLATES_DIR" ];
+    videos = [ "XDG_VIDEOS_DIR" ];
+    screenshots = [ "XDG_SCREENSHOT_DIR" ];
+    wallpapers = [ "XDG_WALLPAPER_DIR" ];
+    vector_graphics = [ "XDG_SVG_DIR" ];
+    disk_images = [ "XDG_ISO_DIR" ];
+    notes = [ "XDG_NOTE_DIR" ];
+    programs = [ "XDG_BIN_HOME" ];
+  };
+  base_directories = {
+    XDG_CACHE_HOME = ".cache";
+    XDG_CONFIG_HOME = ".config";
+    XDG_DATA_HOME = ".local/share";
+    XDG_STATE_HOME = ".local/state";
+  };
+  variable_names =
+    directory_name:
+    directory_variables.${directory_name}
+      or [ "XDG_${toUpper directory_name}_DIR" ];
+  user_directory_configuration = writeText "user-dirs.conf" "enabled=False\n";
+  content_path = content: content.path;
+  home_directory = path: { inherit path; };
+  session_variable = home: name: path: {
+    inherit name;
+    value = "${home}/${path}";
+  };
+  base_variable =
+    home: name:
+    let
+      path = base_directories.${name};
+    in
+    session_variable home name path;
+  base_variables = home: map (base_variable home) (attrNames base_directories);
+in
+adapter {
+  port = ports.flavors.applications.files.directories;
+  name = "xdg_user_dirs";
+  receivers = [ preferences ];
+  implementation =
+    { node, entries, ... }:
+    let
+      inherit (node) places collections contents;
+      home = account_home entries.user;
+      paths = places // collections;
+      content_paths = map content_path contents;
+      place_line =
+        place_name:
+        let
+          path = places.${place_name};
+          variable_name = head (variable_names place_name);
+        in
+        "${variable_name}=\"$HOME/${path}\"\n";
+      place_names = attrNames places;
+      user_directory_file = writeText "user-dirs.dirs" (
+        concatMapStrings place_line place_names
+      );
+      content_absence = path: !(elem path content_paths);
+      created_paths = filter content_absence (unique (attrValues paths));
+      path_variables =
+        directory_name:
+        let
+          path = paths.${directory_name};
+          variable = name: session_variable home name path;
+        in
+        map variable (variable_names directory_name);
+      directory_session_variables = concatMap path_variables (attrNames paths);
+      variables = directory_session_variables ++ base_variables home;
+    in
+    {
+      interface = { inherit paths; };
+      contributions = [
+        (contribution preferences {
+          programs = [ xdg-user-dirs ];
+          files = [
+            {
+              path = ".config/user-dirs.dirs";
+              source = "${user_directory_file}";
+            }
+            {
+              path = ".config/user-dirs.conf";
+              source = "${user_directory_configuration}";
+            }
+          ]
+          ++ contents;
+          directories = map home_directory created_paths;
+          session = { inherit variables; };
+          persistence.directories = attrValues places;
+        })
+      ];
+    };
+}

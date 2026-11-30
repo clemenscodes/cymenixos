@@ -1,0 +1,18 @@
+# Type
+
+The types of values and places: `text`, `integer`, `boolean`, `derivation`, `list`, `map`,
+`option`, `enumeration`, a structure from `structure`, `entry`, the name of an entry of a
+collection, `adapter`, the place of
+exactly one adapter of a port, `collection`, the place of the collection of a port, and
+`reception`, the place of the contributions a port receives. `errors`
+checks a value against a type and returns every error with its path, and `specification_errors`
+runs every specification of every structure the walk reaches.
+
+`items` walks a value along its type with `builtins.genericClosure`, so no function recurses, and
+yields every value it reaches with its path and its type. `composition` composes a result from
+the results of the children of every value, read from a table the walk fills, and the record
+composes through it; `filled_composition` walks the defaults of a structure as children as well,
+and the filling composes through it. `child_names` and `filled_child_names` yield the names of
+the fields of a structure in the order of each walk. `finding` describes what a value is, `member` reads a field of a set of keys and yields `null`
+for anything else, and
+`attribute_set_presence` tells a set of keys from a derivation.

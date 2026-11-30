@@ -1,0 +1,6 @@
+# Users
+
+The port `system.users`: the users of the system. Its setting `accounts` states every account by
+its name, each with its login, the file of its password, its shell and its groups, and the entries
+of `preferences.(user)` are admitted only for the names it states. How a platform realizes the
+authority of the machine as an account is knowledge of its adapter.

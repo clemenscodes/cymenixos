@@ -1,3 +1,4 @@
+mod entry_document;
 mod error;
 
 use std::collections::BTreeMap;
@@ -11,16 +12,10 @@ use serde::Serialize;
 use transition_application::current_generation::CurrentGeneration;
 use transition_application::port::state_store;
 use transition_core_account::allocation::Allocation;
-use transition_core_link::link::Link;
-use transition_core_link::link::LinkParts;
+use transition_core_entry::entry::Entry;
 
+use entry_document::EntryDocument;
 pub use error::Error;
-
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
-struct ManagedLink {
-    path: String,
-    target: String,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct StateStore {
@@ -75,27 +70,15 @@ impl StateStore {
 impl state_store::StateStore for StateStore {
     type Error = Error;
 
-    fn try_read_managed_links(&self) -> Result<Vec<Link>, Self::Error> {
-        let documents: Vec<ManagedLink> = self.try_read_document("configuration.json")?;
-        let links = documents
-            .into_iter()
-            .map(|document| {
-                let ManagedLink { path, target } = document;
-                Link::from(LinkParts { path, target })
-            })
-            .collect();
-        Ok(links)
+    fn try_read_managed_entries(&self) -> Result<Vec<Entry>, Self::Error> {
+        let documents: Vec<EntryDocument> = self.try_read_document("configuration.json")?;
+        documents.into_iter().map(Entry::try_from).collect()
     }
 
-    fn try_write_managed_links(&self, links: &[Link]) -> Result<(), Self::Error> {
-        let documents: Vec<ManagedLink> = links
-            .iter()
-            .map(|link| ManagedLink {
-                path: link.path().to_owned(),
-                target: link.target().to_owned(),
-            })
-            .collect();
-        self.try_write_document("configuration.json", &documents)
+    fn try_write_managed_entries(&self, entries: &[Entry]) -> Result<(), Self::Error> {
+        let documents: Result<Vec<EntryDocument>, Error> =
+            entries.iter().map(EntryDocument::try_from).collect();
+        self.try_write_document("configuration.json", &documents?)
     }
 
     fn try_read_allocation(&self) -> Result<Allocation, Self::Error> {
@@ -132,5 +115,129 @@ impl state_store::StateStore for StateStore {
         }
         symlink(path, &temporary_path).map_err(|source| path_error(&temporary_path, &source))?;
         fs::rename(&temporary_path, &link_path).map_err(|source| path_error(&link_path, &source))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use state_store::StateStore as _;
+    use transition_core_entry::content::Content;
+    use transition_core_entry::entry::parts::EntryParts;
+    use transition_core_entry::mode::Mode;
+
+    mod fixture {
+        use super::*;
+
+        pub fn try_create_store(name: &str) -> Result<StateStore, Error> {
+            let process_identifier = std::process::id();
+            let directory_name = format!("cymenixos_state_store_{process_identifier}_{name}");
+            let temporary_directory = std::env::temp_dir();
+            let base = temporary_directory.join(directory_name);
+            match fs::remove_dir_all(&base) {
+                Ok(()) => {}
+                Err(source) if source.kind() == ErrorKind::NotFound => {}
+                Err(source) => return Err(path_error(&base, &source)),
+            }
+            let store = StateStore {
+                state_directory: base.join("state"),
+                runtime_directory: base.join("run"),
+            };
+            Ok(store)
+        }
+
+        pub fn entry_factory(path: &str, content: Content) -> Entry {
+            Entry::from(EntryParts {
+                path: path.to_owned(),
+                content,
+            })
+        }
+    }
+
+    #[test]
+    fn managed_entries_of_every_kind_survive_a_write_and_a_read() -> Result<(), Error> {
+        let store = fixture::try_create_store("round_trip")?;
+        let entries = vec![
+            fixture::entry_factory(
+                "/bin",
+                Content::Link {
+                    target: "usr/bin".to_owned(),
+                },
+            ),
+            fixture::entry_factory(
+                "/etc/hostname",
+                Content::File {
+                    source: "/nix/store/a-hostname".to_owned(),
+                    mode: Mode::from(0o644),
+                    capabilities: None,
+                },
+            ),
+            fixture::entry_factory(
+                "/root",
+                Content::Directory {
+                    mode: Mode::from(0o700),
+                },
+            ),
+        ];
+
+        let writing = store.try_write_managed_entries(&entries);
+        let reading = store.try_read_managed_entries();
+
+        assert_eq!(writing, Ok(()));
+        assert_eq!(reading, Ok(entries));
+        Ok(())
+    }
+
+    #[test]
+    fn the_file_of_the_managed_entries_has_the_document_format()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let store = fixture::try_create_store("format")?;
+        let entries = vec![fixture::entry_factory(
+            "/root",
+            Content::Directory {
+                mode: Mode::from(0o700),
+            },
+        )];
+
+        let writing = store.try_write_managed_entries(&entries);
+
+        let document_path = store.state_directory.join("configuration.json");
+        let text = fs::read_to_string(document_path)?;
+        let value: serde_json::Value = serde_json::from_str(&text)?;
+        let expectation =
+            serde_json::json!([{"path": "/root", "kind": "directory", "mode": "0700"}]);
+        assert_eq!(writing, Ok(()));
+        assert_eq!(value, expectation);
+        Ok(())
+    }
+
+    #[test]
+    fn a_state_without_a_file_has_no_managed_entries() -> Result<(), Error> {
+        let store = fixture::try_create_store("empty")?;
+
+        let reading = store.try_read_managed_entries();
+
+        assert_eq!(reading, Ok(Vec::new()));
+        Ok(())
+    }
+
+    #[test]
+    fn a_mirror_is_refused_when_the_entries_are_written() -> Result<(), Error> {
+        let store = fixture::try_create_store("mirror")?;
+        let entries = vec![fixture::entry_factory(
+            "/usr/bin",
+            Content::Mirror {
+                source: "/nix/store/a-programs/bin".to_owned(),
+            },
+        )];
+
+        let writing = store.try_write_managed_entries(&entries);
+
+        let expectation = Err(Error {
+            path: "/usr/bin".to_owned(),
+            description: "a mirror is never recorded, only its expansion".to_owned(),
+        });
+        assert_eq!(writing, expectation);
+        Ok(())
     }
 }

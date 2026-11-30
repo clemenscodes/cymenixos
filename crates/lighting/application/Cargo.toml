@@ -1,0 +1,11 @@
+[package]
+name = "lighting_application"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+lighting_core_lighting.workspace = true
+
+[lints]
+workspace = true

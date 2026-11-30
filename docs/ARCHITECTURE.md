@@ -5,163 +5,221 @@ decisions of the owner it rests on.
 
 ## The layers
 
-Every concept belongs to exactly one layer, and the layer of a file follows from its path alone.
+Every concept belongs to exactly one layer, and the layer of a file follows from what it declares.
 
-| Layer | Path | What it contains |
+| Layer | Where | What it contains |
 |---|---|---|
-| domain | `core` | the model: its values, its rules and its ports, without IO and without state |
-| application | `application` | the use cases, each driving the domain through its ports and owning the order of its steps |
-| infrastructure | `adapter/<port>/<tool>` and `platform` | the adapters that fill the ports, and the platforms, each a composition of adapters without code of its own |
+| domain | `src/core`, and the declaration of every port of the tree of ports | the model: its values, its rules and its ports, without IO and without state |
+| application | `src/application` | the use cases, each driving the domain through its ports and owning the order of its steps |
+| infrastructure | `src/adapter`: the tree of ports with every adapter beneath its port, and the platforms below `src/adapter/platform` | the adapters that fill the ports, and the platforms, each a composition of adapters |
 | presentation | the outputs of the flake and the programs below `crates` | what a person or a program reaches |
 
-An inner layer never names an outer one: the core names no use case, no adapter and no tool, and
-an adapter names only the ports its port depends on. Every tool is an adapter beneath its port,
-and a second tool for the same port is a second adapter beside the first, so no caller changes. A
-family of crates below `crates` has the same four layers: `core` contains a crate for every concept,
-`application` is one crate, every adapter is a crate beneath the directory of its port, and every
-program is a crate below `presentation`.
+`src` contains the layers and nothing else: `core`, `application` and `adapter`. The crates of
+Rust live below `crates` in the root of the repository, and every family of crates has the same
+layers of its own.
+
+The tree of ports is one tree, the directory `src/adapter`, since every adapter of a port is a
+directory directly beneath it. A port is a directory at its key: the port at
+`system.startup.bootloader` is the directory `src/adapter/system/startup/bootloader`, and its
+adapter `grub_libreboot` is the directory `src/adapter/system/startup/bootloader/grub_libreboot`.
+A directory names the directories beneath it, ports and adapters alike. The declaration of a port
+is a record of the domain, whatever the directory around it, and it names its concept and nothing
+of any tool. Every path of this page that starts with `system` or `flavors` is a path
+below `src/adapter`, and a consumer keeps its own ports and adapters below the `src/adapter` of
+its own repository.
+
+An inner layer never names an outer one: the core and a port name no use case, no adapter and no
+tool, and an adapter names only its port and the ports its port depends on, each by its value and
+never by its key. So a change of the tree moves directories and keys, and no adapter changes.
+Every tool is an adapter beneath its port, and a second tool for the same port is a second
+adapter beside the first, so no caller changes. A family of crates below `crates` has the same
+four layers: `core` contains a crate for every concept, `application` is one crate, every adapter
+is a crate beneath the directory of its port, and every program is a crate below `presentation`.
 
 ## The core of the module system
 
 ### A port
 
-A port is a record the core declares. It names its concept and nothing of any tool.
+A port is a record of the domain, declared in its directory below `src/adapter`. It names its
+concept and nothing of any tool.
 
 ```nix
-# core/startup/bootloader/default.nix
-{core}: let
-  inherit (core.module_system) cost port structure type;
+# src/adapter/flavors/startup/initramfs/default.nix
+{
+  core,
+  ports,
+}: let
+  inherit (core.module_system) cost port presence structure type;
 in
   port {
-    name = "startup.bootloader";
-    adapter_cost = cost.migration;
-    dependencies = {kernel = type.adapter core.startup.kernel;};
-    settings = structure.closed "bootloader settings" {
-      menu_timeout = structure.field type.integer {default = 5;};
+    adapter_cost = cost.activation;
+    presence = presence.requirement;
+    dependencies = {kernel = type.adapter ports.flavors.startup.kernel;};
+    settings = structure "initramfs settings" {
+      modules = structure.list_field type.text;
     };
-    interface = structure.closed "bootloader interface" {menu = structure.field type.text {};};
+    interface = structure "initramfs interface" {archive = structure.field type.text {};};
   }
 ```
 
 | Field | What it states |
 |---|---|
-| `name` | the concept |
+| `entry` | the name of the placeholder by which a configuration names the entries of the port, such as `flavor`, or `null` for one node; the key of the port follows from its directory, so `src/flavors` with the entry `flavor` is the key `flavors.(flavor)` |
+| `collection` | the structure of the settings a configuration states beside the entries, such as `default_flavor` |
+| `presence` | `requirement`, so the node, or at least one entry, is stated wherever the key above it is, or `option` |
 | `adapter_cost` | the cost of replacing one adapter of the port by another |
-| `dependencies` | the ports whose interface an adapter of this port receives, each as a place: `type.adapter`, `type.option` or `type.list` of a port |
-| `settings` | the settings every adapter of the port shares, each with the cost of a change of its value |
+| `dependencies` | the ports whose interface an adapter of this port receives, each by its value; below a placeholder, the node of the same entry, so the initramfs of the flavor `gaming` reads the kernel of the flavor `gaming` |
+| `settings` | the settings of the port, which a configuration states in the node of the port, each with the cost of a change of its value |
 | `interface` | what the port offers to the ports that depend on it |
-| `reception` | the structure of the contributions the port receives, or `null` |
+| `reception` | `null`, or the `structure` of the contributions the port receives and their `presence`: `option` by default, with which a contribution to a port the configuration leaves out reaches nothing, or `requirement`, with which such a contribution is an error, so the port loses no contribution |
+| `admission` | `null`, or a port without a placeholder and the name of a `setting` of it whose value is a map, so the port admits only the entries whose names are keys of that setting, as the preferences admit only the users that `system.users.accounts` names |
+| `binding` | `null`, or a port with an entry and a `marker`, so every entry of this port states the nodes of the ports with that marker below that port, every field optional, bound with the node of every entry of that port, as the preferences of a user state the roles of every flavor |
 | `markers` | the markers the port states, as a trait of Carte names its supertraits |
 
 The general domain declares two markers, `authority.machine_marker` and
-`authority.account_marker`, and a port states the one its places belong to: the machine or the
-environment of an account.
+`authority.account_marker`, and a port states the one its places belong to; every port of the
+tree belongs to the machine.
 
 ### An adapter
 
-An adapter is a constructor. Only an adapter knows its tool.
+An adapter is a constructor in the directory beneath its port. Only an adapter knows its tool.
 
 ```nix
-# adapter/bootloader/grub_bios/default.nix
+# src/adapter/system/startup/bootloader/grub_bios/default.nix
 {
   core,
+  ports,
   packages,
 }: let
   inherit (core.module_system) adapter contribution structure type;
 in
   adapter {
-    port = core.startup.bootloader;
+    port = ports.system.startup.bootloader;
     name = "grub_bios";
-    settings = structure.closed "grub_bios" {package = structure.field type.derivation {default = packages.grub2;};};
-    receivers = [core.services.service_manager];
+    settings = structure "grub_bios" {package = structure.field type.derivation {default = packages.grub2;};};
+    receivers = [ports.flavors.startup.init];
     implementation = {
+      node,
       settings,
+      collection,
+      entries,
       dependencies,
       contributions,
     }: {
       interface = {menu = "...";};
-      contributions = [(contribution core.services.service_manager {program = "...";})];
+      contributions = [(contribution ports.flavors.startup.init {program = "...";})];
     };
   }
 ```
 
-Its constructor takes the settings of its port and its own settings in one structure. A name that
-both declare is an error of the adapter. The ports it contributes to are its `receivers`, and its
-implementation receives its filled settings, the interfaces of its dependencies and the
-contributions its port receives.
+The settings of an adapter are its own, apart from those of its port. A configuration states the
+settings of the port in the node and the settings of every adapter under its name in the key
+`adapters` of the node, so a node keeps the settings of an adapter it does not select, and a
+switch of the adapter keeps them. The ports an adapter contributes to are its `receivers`, and its
+implementation receives the settings of its node, its own settings, the settings of the
+collection, the names of the entries on the path of its node, such as `{flavor = "gaming";}`, the
+interfaces of its dependencies, the contributions its port receives with the path of the
+contributor of each, the manifest of its assembly,
+which follows from the checked configuration and never from an interface. An implementation
+yields its interface, its contributions, and the errors of
+what its tool cannot realize, such as a policy that names a factor no entry states.
 
 ### A configuration
 
-A configuration is an ordinary value that calls the constructors it selects.
+A configuration is an ordinary value that states values at the keys of the tree, in full with
+dots or nested in sets. Every node of a port takes the settings of its port and two keys beside
+them: `adapter`, the name of the adapter it selects among the adapters beneath its port, and
+`adapters`, the settings of each adapter of the port under its name. A collection takes its
+settings and its entries by their names.
 
 ```nix
-cymenixos.machine {
-  startup.bootloader = adapters.bootloader.grub_bios { menu_timeout = 3; };
-  startup.kernel     = adapters.kernel.linux { package = vanix.kernel; };
-  service_manager    = adapters.service_manager.runit {};
-  accounts.clemens.environment = {
-    text_editors = [ (adapters.text_editor.zed {}) (adapters.text_editor.vscode {}) (adapters.text_editor.neovim {}) ];
-    theme = adapters.theme.catppuccin { flavor = "macchiato"; accent = "blue"; };
+{adapters}: {
+  system = {
+    startup.bootloader = {
+      adapter = "grub_libreboot";
+      menu.timeout = 3;
+    };
+    users = {
+      adapter = "account_database";
+      accounts.alice.groups = [ "wheel" ];
+    };
   };
-  accounts.alice = {};
+  flavors = {
+    default_flavor = "desktop";
+    desktop.startup = {
+      kernel.adapter = "linux";
+      init.adapter = "runit";
+    };
+    gaming.startup = {
+      kernel.adapter = "cachyos";
+      init.adapter = "runit";
+    };
+  };
 }
 ```
 
-An account whose configuration states no environment, such as alice, owns its environment, and
-builds and activates it without privilege.
+A key with a placeholder takes the entries the configuration names, such as the flavors `desktop`
+and `gaming` or the pools and partitions of the storage. An entry whose name is a setting of the
+port of its block is an error, so no flavor is named `default_flavor`.
 
-An adapter that no configuration calls is never evaluated. There is no global fixpoint, no
+An adapter that no configuration selects is never evaluated. There is no global fixpoint, no
 `config` that every module reads, and no `mkIf`, `mkForce`, `mkDefault`, priority or merge.
 
-### How many adapters a place takes
+### How many adapters a node takes
 
-The type of a field of the core states it, as in Carte:
+A node takes exactly one adapter, the one its key `adapter` selects. A port takes several adapters
+side by side only through the entries of a placeholder, where the domain of the port allows it.
 
-| Type | Adapters |
+| Form in the tree | Adapters |
 |---|---|
-| `type.adapter core.startup.bootloader` | exactly one |
-| `type.option (type.adapter ...)` | none or one |
-| `type.list (type.adapter ...)` | any number |
-| `type.map (type.adapter ...)` | any number, each under its name |
+| a port, such as `system.startup.bootloader` | exactly one |
+| an `Option`, such as `flavors.(flavor).network.protection.firewall` | none or one |
+| a port below a placeholder, such as `system.storage.pools.(pool)` | one in every entry, and as many entries as the configuration names |
 
-A list where the type expects exactly one adapter is an error of its type.
+A second adapter at one node is no value, since `adapter` takes one. A port below a placeholder
+that is no `Option` has at least one entry. Where the entries of a placeholder are alternatives,
+the port has a setting that names the default entry, such as `default_flavor`, of a type that
+admits exactly the names of the entries.
 
 ### The assembly
 
 The use case `assembly` runs five steps.
 
 1. **Check.** Every value is checked against its structure: closed fields, defaults and types.
-   Every place accepts only an adapter of its port, and every value has the right authority, so
-   an environment reaches no port of the machine.
+   Every node accepts only an adapter of its port, and every port states the marker of the
+   machine.
 2. **Order.** The ports are ordered by their dependencies. A cycle is an error that names it.
-3. **Implement.** Every selected adapter receives its settings and the `interface` of every port
-   its port depends on, never the internals of their adapters.
+3. **Implement.** Every selected adapter receives the settings of its node, its own settings and
+   the `interface` of every port its port depends on, never the internals of their adapters.
 4. **Collect.** An adapter may return typed contributions, such as `Service`,
    `ConfigurationFile`, `DeviceRule`, `KernelModule`, `Program`, `AuthenticationRule` or
    `FirewallOpening`. Each goes to the port that receives it, and the adapter of that port
    translates it: `runit` turns a `Service` into a service directory. An adapter names the ports
    it contributes to as its `receivers`, so the build orders every contributor before its
    receiver, and a contributor that depends on its receiver is a cycle.
-5. **Generation.** The result is a derivation with the boot files, the system tree, the services
-   and the account database, and a manifest that records for every port its adapter, the digest
-   of its settings and the cost of every change. A transition compares two generations through
-   their manifests.
+5. **Generation.** The result is a derivation that contains every flavor, each with its boot
+   files, its system tree and its services, and the account database, and a manifest that
+   records for every node its adapter, the digest of its settings, the cost of a change of its
+   adapter and, apart for the settings of its port and those of its adapter, the cost of a change
+   of every setting, so a setting of the adapter never hides one of the port of the same name. A
+   transition compares two generations through their manifests.
 
 ### Errors and tests
 
 An error names its path in the configuration, such as
-`startup.bootloader.menu_timeout: expected a duration, found a text`.
+`system.startup.bootloader.menu.timeout: expected an integer, found a text`.
 
 The tests are evaluations in `checks` that build nothing. Every rule has a test, including the
-values that must not be expressible: two bootloaders, alice with a bootloader, and a default
-editor that is not among the editors of its environment.
+values that must not be expressible: two bootloaders, a flavor named `default_flavor`, and a
+default flavor that is not among the flavors.
 
 ## Three levels
 
 ### The module system
 
-The module system knows no machine. It is the port, the adapter, the structure, the field, the
-types of places, the contribution, the cost, the assembly and the manifest, as Carte knows no
+The module system knows no machine. It is the port, the adapter, the presence, the structure, the
+field, the types of settings and of places, the contribution, the cost, the tree of ports, the
+check of a configuration against that tree, the assembly and the manifest, as Carte knows no
 domain.
 
 ### The general domain
@@ -171,34 +229,36 @@ The general domain applies to every machine.
 | Term | What it is |
 |---|---|
 | `Machine` | hardware on which software runs |
-| `Account` | whoever has an environment on the machine; the radio of a car has none |
+| `Account` | whoever logs in on the machine; the radio of a car has none |
 | `Authority` | the operator of the machine, `Authority::Machine`, or an account, `Authority::Account` |
-| `Environment` | what an account configures for itself |
 | `Configuration` | a value with exactly one authority |
 
 Whom the machine serves without an account, such as the clients of a web server, is a value of
 its services and no `Account`.
 
-`Machine` and `Environment` are open structures, as in Carte. A package of concepts states an
-extension, its fields and its specifications, and `composition` adds every extension to its
-structure. Every field an extension adds has a default: an `Option` is empty and a list is `[]`.
-A value contains the fields it states and no other. A place of an extension of `environment` takes
-only ports with the marker of an account, and a place of an extension of `machine` only ports with
-the marker of the machine.
+A machine is the roots `system` and `flavors.(flavor)` of the tree of ports. `composition` checks
+the authority of the tree: every port below `system` and `flavors` states the marker of the
+machine. A configuration contains the keys it states and no other.
 
 ### Packages of concepts
 
 A package of concepts, such as `startup`, `storage`, `services`, `network`, `display` or
-`security`, extends the general domain. CymenixOS ships the packages its machines need, and a
-consumer may ship its own, such as `tuner` or `can_bus` for the radio of a car.
+`security`, is a scope of the tree of ports with the ports of its concepts below it. CymenixOS
+ships the packages its machines need in its `src`, and a consumer may ship its own in the `src` of
+its own repository, such as `tuner` or `can_bus` for the radio of a car, which the walk merges
+into one tree.
 
-No field is required. A requirement arises from the dependencies of an adapter alone: `runit`
-needs a filled port `kernel` whose processes are those of POSIX, and a machine that leaves it
-empty is an error that names both sides.
+No package of concepts is required: every key directly below `system` and below
+`flavors.(flavor)` is an `Option` of the machine, so the radio of a car states no account and a
+container no `startup`. Inside a package that a machine states, a port the tree marks `port` is
+required, and a port it marks `Option` may be left out. Beyond that, a requirement arises from
+the dependencies of an adapter alone: `runit` needs a filled port `startup.kernel` in its flavor
+whose processes are those of POSIX, and a machine that leaves it empty is an error that names
+both sides.
 
 | Machine | What it states |
 |---|---|
-| amaru | `hardware`, `startup`, `storage`, `services`, `network`, `display`, `security`, accounts |
+| amaru | `hardware`, `startup`, `storage`, `services`, `network`, `display`, `security`, `users` |
 | a Raspberry Pi | the same concepts, the adapter `raspberry_pi_firmware` as its bootloader, no `display` |
 | the radio of a car | `hardware`, `startup` with an operating system of its own as the adapter of its kernel, `services`, `tuner`, no accounts |
 | an operating system of its own | adapters of its own for the ports there are, and ports of its own where the concepts there are do not reach |
@@ -210,61 +270,239 @@ empty is an error that names both sides.
 
 1. The tree is ordered by concepts, never by tools or themes. `gaming`, `ai` and `crypto` are no
    concepts of an operating system but collections of applications, so they dissolve and their
-   parts go to the concepts they belong to.
+   parts go to the concepts they belong to. A flavor such as `gaming` is an entry a configuration
+   names below `flavors`, never a key of the tree.
 2. A port exists only where the domain has a concept: something with more than one possible
    implementation, or something that is configured. A program without configuration is no port
    but an entry of `programs`.
-3. A concept with a half on the machine and a half in an environment is two ports, and the port
-   of the environment reads the `interface` of the port of the machine. Steam in the environment
-   of alice requires i686 from the port `graphics` of the machine, and where it is missing, the
-   error names what the operator of the machine has to provide. The machine provides the audio
-   server with its realtime scheduling and its device rules, and every session starts its part
-   of it as a service of its account.
+3. An adapter knows no other adapter. It reaches another concept through the port of that concept
+   alone, as a dependency, and the dependencies of the ports never form a cycle.
 4. A consumer flake may bring adapters of its own for the ports of CymenixOS, and ports of its
    own. The adapters of a community for systemd are written the same way.
 
 ### The machine
 
-```
-hardware        processor (amd, intel), graphics: map (amd, nvidia), audio_interfaces,
-                input_devices, firmware_updates, printers, lighting
-startup         Option: bootloader (grub_bios, grub_efi, grub_libreboot, limine),
-                kernel (linux), initramfs, boot_signature
-storage         disks, pools (gpt, zpool, raid), file_systems, encryption (luks),
-                swap, persistence
-services        service_manager (runit, openrc), log, device_manager, seat,
-                time_synchronization, task_scheduler
-network         network_manager, name_resolution, firewall, tunnels: map (wireguard),
-                virtual_private_network (mullvad), remote_shell (openssh),
-                service_discovery, bluetooth, remote_desktop_server (sunshine)
-security        privilege_elevation, authentication, authorization, secrets (sops),
-                smart_cards, trusted_platform_module, realtime_priority
-virtualization  hypervisor (libvirt), container_engines: list (docker, podman), android
-package_store   nix (daemon, caches), later sous
-display         display_manager: Option, desktop_sessions: list
-identity        host_name, locale, time_zone, console
-accounts
-```
+A machine has two roots, divided by the lifecycle of what they contain. `system` contains what is
+set up once and whose change needs a migration or a new installation, because it depends on the
+real hardware or runs before the operating system: the disks, the bootloader, the storage and the
+users. A flavor contains only what can be switched between two boots without risk, and
+`flavors.(flavor)` names every flavor of the machine. A machine with a gaming configuration on the
+CachyOS kernel has a flavor `gaming` beside its flavor `desktop`, and the person chooses it at
+boot. A generation contains every flavor, the bootloader offers each of them, and it starts the
+flavor that `default_flavor` names where nobody chooses.
 
-`startup` is an `Option`, because a machine that a host starts, such as WSL or a container, has
-neither bootloader nor kernel. An ISO is a machine whose disk has the adapter `optical_image`.
-An air gapped machine has no network, and its `package_store` reads an exported closure.
-
-### The environment
-
-Every concept with a list has a place of its own for its default; the shell is exactly one.
+Below a key directly beneath a root, a line marked `port` is a port the package requires, a line
+marked `Option` is one it may leave out, and a line without a mark is a scope, a key with no port
+of its own. The names in parentheses are adapters, each a directory beneath its port.
 
 ```
-shell (zsh) and shell_extensions (starship, zoxide, direnv, fzf)
-terminal_emulators, text_editors, web_browsers, file_managers
-desktop         session (hyprland, plasma, gnome), panel (quickshell, waybar), launcher,
-                notifications, lock_screen, screenshots, cursor, theme (catppuccin), fonts
-media, communication, organization, development (version_control, toolchains)
-security        password_manager (bitwarden), key_agent (gpg), secrets, remote_shell_client
-services        the services of the account (rclone, its part of the audio server)
-programs        packages without configuration
-files           raw files in the home, as a way out
+system
+  hardware
+    disks                            port    every disk by its role and its serial number
+    network_interfaces.(interface)   Option  every interface by its hardware address, with its wake
+    processor                        port    (intel, amd)
+    model                            Option  the adapters a machine brings for its own hardware
+    firmware
+      platform                       port    (bios, uefi, libreboot, raspberry_pi)
+  startup                                    none where a host starts the machine
+    bootloader                       port    (grub_libreboot, grub_bios, grub_efi, limine)
+    signature                        Option  (unified_kernel_image)
+  storage                            port    (linux) the root by its pool, its partition and its file system
+    pools.(pool)                     port    (gpt) entire disks by their roles
+      firmware                       Option  (bios, uefi)
+      partitions.(partition)         port    size, position, lifetime, persistence, encryption
+        filesystem                   Option  (btrfs, ext4, vfat)
+        subpool                      Option  (lvm, zfs)
+          volumes.(volume)           port    size
+            filesystem               Option  (btrfs, ext4)
+    disks                            port    (image, optical_image)
+    unlocking                        Option  (cryptsetup) the one policy of factors of the machine
+      factors.(factor)               port    (passphrase, key_file, fido2)
+      endpoint                       Option  (dropbear, tinyssh) the early remote shell of the unlock
+    swap                             Option  (linux)
+    persistence                      Option  (bind_mount)
+    shares.(share)                   Option  (nine_p) a file system the host of a virtual machine shares
+  users                              port    (account_database) every account of a person
+flavors.(flavor)                     port    default_flavor in its collection, and no adapter
+  startup
+    kernel                           port    (linux, cachyos)
+    initramfs                        port    (cpio) with the kernel modules it contains
+    init                             port    (runit) process one and the supervision of services
+  base
+    hierarchy                        port    (linux) the file hierarchy, the generation of the flavor
+    shells.(shell)                   Option  (zsh) the files of a login shell in /etc
+    manual_pages                     Option  (man_db)
+    userspace_file_systems           Option  (fuse)
+    userland                         port    (busybox, gnu) the shell at /bin/sh and the basic tools
+    logging                          port    (svlogd) where the services log, below /var/log
+  hardware
+    devices                          Option  (eudev)
+    firmware
+      devices                        Option  (linux_firmware)
+      updates                        Option  (fwupd)
+    processor
+      frequency_scaling              Option  (auto_cpufreq)
+      thermal_management             Option  (thermald)
+    graphics.(device)                Option  (mesa, nvidia)
+    peripherals
+      input
+        remapping                    Option  (xremap)
+      printing                       Option  (cups)
+      scanning                       Option  (sane)
+      audio_interfaces               Option  (scarlett2)
+      lighting                       Option  (openrgb)
+      removable_storage              Option  (udisks)
+    radio
+      bluetooth                      Option  (bluez)
+  virtualization
+    hardware                         Option  (qemu)
+    hypervisor                       Option  (libvirt)
+    containers.(engine)              Option  (docker, podman)
+    android                          Option  (waydroid)
+  audio
+    server                           Option  (pipewire)
+    speech_synthesizer               Option  (speech_dispatcher)
+  session
+    login                            Option  (agetty, elogind) with the actions of a session
+    seat                             Option  (seatd)
+    account_services                 Option  (turnstile)
+  services
+    programs.(program)               Option  (plan) a program of the machine that runs as a service
+    message_bus                      Option  (dbus)
+    task_scheduler                   Option  (snooze)
+  network
+    connection                       Option  (networkmanager)
+    names
+      resolution                     Option  (openresolv)
+      discovery                      Option  (avahi)
+      block_lists                    Option  (stevenblack)
+    protection
+      firewall                       Option  (nftables)
+    tunnels.(tunnel)                 Option  (wg_quick)
+    virtual_private_network          Option  (mullvad)
+    remote
+      shell                          Option  (openssh)
+      desktop                        Option  (sunshine)
+    time
+      synchronization                Option  (chrony)
+  security
+    authentication
+      stack                          port    (linux_pam)
+      methods.(method)               Option  (u2f, yubico)
+      factors.(factor)               Option  the factors a grant names, no adapter
+    authorization                    Option  (polkit)
+    privilege_elevation              Option  (sudo)
+    secrets                          Option  (sops)
+    tokens
+      smart_card                     Option  (pcscd)
+      hardware_token                 Option  (yubikey)
+    keyring                          Option  (gnome_keyring)
+    certificate_authorities          Option  (cacert)
+    trusted_platform_module          Option  (tpm2_tss)
+    realtime_priority                Option  (rtkit)
+  display
+    manager                          Option  (sddm, greetd)
+    sessions.(session)               Option  (hyprland)
+    portals                          Option  (xdg_desktop_portal)
+    settings                         Option  (dconf)
+    fonts                            Option  (fontconfig)
+  package_store                      Option  (nix)
+  identity
+    host_name                        port    (linux)
+    locale                           Option  (glibc)
+    time_zone                        Option  (tzdata)
+    console                          Option  (kbd) its keyboard and its font
 ```
+
+Beside the ports of the machine, a flavor has the roles of a person, each a port with the marker of
+an account. The node of a role in a flavor is the value for every user, and the entry of a user in
+`preferences.(user)` states what that user prefers, key by key below the same keys; the bound value
+is one instance per user and flavor. A concern that spans every tool, such as the theme or the font
+of code, is a role of its own that every role reads, and an exception of one tool is stated at its
+role in the setting `appearance`.
+
+```
+flavors.(flavor)
+  appearance
+    theme                            Option  (catppuccin)
+    cursor                           Option  (bibata)
+    fonts                            Option  (fontconfig)
+      text                           Option  (iosevka_nerd_font)
+      monospace                      Option  (iosevka_nerd_font)
+      symbols                        Option  (noto_color_emoji)
+    toolkits.(toolkit)               Option  (gtk, qt)
+  region                             Option  (glibc) the language, the formats and the time zone
+  input
+    keyboard                         Option  (xkb)
+    pointer                          Option  (libinput)
+  applications
+    associations                     Option  (xdg_mime) the role that opens a type of media
+    terminal                         Option  (kitty)
+    browsers.(browser)               Option  (chromium, firefox) default_browser in its collection
+    mail
+      accounts.(account)             Option  default_account in its collection, no adapter
+      synchronization                Option  (isync)
+      clients.(client)               Option  (neomutt, thunderbird)
+    chat
+      clients.(client)               Option  (discord, element, fractal, teams_for_linux, irssi,
+                                             weechat)
+    text
+      editors.(editor)               Option  (neovim, vscode, zed) default_editor in its collection
+      viewer                         Option  (bat)
+      search                         Option  (ripgrep)
+    documents
+      viewer                         Option  (zathura)
+      office                         Option  (libreoffice)
+    images
+      viewer                         Option  (swayimg)
+      editor                         Option  (gimp)
+    media
+      player                         Option  (mpv)
+      music
+        server                       Option  (mpd)
+        player                       Option  (ncmpcpp)
+    files
+      manager                        Option  (yazi)
+      directories                    Option  (xdg_user_dirs)
+      remote_storage                 Option  (rclone)
+    passwords                        Option  (bitwarden)
+    keys
+      agent                          Option  (gnupg)
+    secrets                          Option  (sops) the secrets of a person, decrypted at run time
+    remote
+      shell                          Option  (openssh) the client with its hosts
+    development
+      version_control                Option  (git)
+        clients.(client)             Option  (lazygit) default_client in its collection
+        forges.(forge)               Option  (gh)
+      assistants.(assistant)         Option  (claude_code, codex, opencode)
+    monitoring
+      resources                      Option  (btop)
+    package_manager                  Option  (nix) the packages a person installs
+  session
+    audio                            Option  (pipewire) the sound server of a person
+    shell                            Option  (zsh) its program is the login shell of the person
+      prompt                         Option  (starship)
+      navigation                     Option  (zoxide)
+      selection                      Option  (fzf)
+      multiplexer                    Option  (herdr)
+      project_variables              Option  (direnv)
+    desktop                          Option  (hyprland)
+      panel                          Option  (quickshell)
+      notifications                  Option  (swaync)
+      lock
+        screen                       Option  (hyprlock)
+        idle                         Option  (hypridle)
+      capture
+        screenshots                  Option  (grim)
+        recording                    Option  (obs)
+preferences.(user)                           an entry only for a user that system.users names
+```
+
+`system.startup` is an `Option`, because a machine that a host starts, such as WSL or a
+container, has neither bootloader nor kernel. An ISO is a machine whose `system.storage.disks` has
+the adapter `optical_image`. An air gapped machine has no `network` in any flavor, and its
+`package_store` reads an exported closure.
 
 ## The start of a machine
 
@@ -273,7 +511,7 @@ platform Linux.
 
 ### The firmware
 
-`hardware.firmware` is a fact of the machine, such as `bios`, `uefi`, `libreboot` or
+`system.hardware.firmware.platform` is a fact of the machine, such as `bios`, `uefi`, `libreboot` or
 `raspberry_pi`, and never a choice. An adapter of the bootloader depends on it: `grub_bios`
 requires `bios`, `grub_libreboot` requires `libreboot`, and `limine` takes `bios` and `uefi`. A
 bootloader that does not fit the firmware is an error of the evaluation.
@@ -287,9 +525,11 @@ The port has two operations with two costs.
 | `boot_code` | installs the code of the bootloader on the disk or the ESP; empty for `grub_libreboot`, whose GRUB lives in the flash | migration |
 | `boot_menu` | writes the menu from a list of `BootEntry`, as `grub.cfg` or `limine.conf` | activation |
 
-Every generation yields its own `BootEntry`: its kernel, its initramfs, its command line and its
-title. Which generations still exist is state on the disk, which only the transition reads; it
-hands the list to `boot_menu`, and no script searches profiles.
+Every flavor of every generation yields its own `BootEntry`: its kernel, its initramfs, its
+command line and its title, so the menu offers every flavor of every generation that still exists,
+and the default flavor of the newest generation starts where nobody chooses. Which generations
+still exist is state on the disk, which only the transition reads; it hands the list to
+`boot_menu`, and no script searches profiles.
 
 ### The kernel
 
@@ -306,20 +546,19 @@ it follows, so the knowledge of every tool stays in its adapter in Nix.
 The adapter `cpio` packs the steps with an executor that knows no tool. The executor runs the
 steps in their order, checks every result, keeps their time bounds, offers a shell on the console
 when a step fails, and at its end runs `switch_root` into the generation and `exec` of the init
-that the port `service_manager` names in its `interface`.
+that the port `startup.init` of its flavor names in its `interface`.
 
 ### The activation
 
 The activation is a plan of steps that adapters contribute as well, run by the same executor as
-the first stage of the service manager, `/etc/runit/1` for runit: `/etc`, the account database,
-the wrappers for setuid and capabilities, and the conventions of nixpkgs that its packages expect
-at fixed paths, `/run/opengl-driver`, `/run/opengl-driver-32`, `/run/wrappers/bin`, `/bin/sh` and
-`/usr/bin/env`. These conventions stay until Sous replaces nixpkgs.
+the first stage of the init, `/etc/runit/1` for runit: `/etc`, the account database,
+the programs with setuid and capabilities, and the hierarchy of the FHS. No path of NixOS exists
+on the machine; a package of nixpkgs that has one compiled in is patched to the path of the FHS.
 
 ### The signature of the start
 
-Secure Boot is the port `boot_signature`, with an adapter such as `unified_kernel_image` that
-signs the kernel, the initramfs and the command line as one image.
+Secure Boot is the port `system.startup.signature`, with an adapter such as
+`unified_kernel_image` that signs the kernel, the initramfs and the command line as one image.
 
 ### Two programs
 
@@ -333,25 +572,172 @@ programs below `crates/`, in the layers that "The layers" states, each built as 
 
 Neither knows a tool or systemd. Both run plans the adapters in Nix create.
 
+## The platform Linux
+
+The flake offers the platform as `platforms.x86_64-linux.linux`, built with the packages of the
+flake, the core as `core`, and those packages, with the overlays of the flake and the unfree
+packages it permits, as `legacyPackages.x86_64-linux`. A machine is a flake of its own that calls
+`platforms.x86_64-linux.linux.machine` with its configuration and builds the generation the
+result names, so a machine takes the same packages, overlays and permitted unfree packages the
+platform is built with. A machine that brings ports or adapters of its own calls
+`platforms.x86_64-linux.linux.extension [./src/adapter]` first, which merges its `src/adapter`
+into the tree.
+
+### The file hierarchy
+
+The platform Linux follows the Filesystem Hierarchy Standard 3.0 with `/usr` merged, as Arch and
+Fedora do it. No path of NixOS exists on the machine.
+
+| Path | What it is |
+|---|---|
+| `/bin`, `/sbin` | links to `usr/bin` |
+| `/lib`, `/lib64` | links to `usr/lib` |
+| `/usr/sbin`, `/usr/lib64` | links to `bin` and to `lib` |
+| `/usr/bin`, `/usr/lib`, `/usr/libexec`, `/usr/share`, `/usr/include` | real directories; every entry of the programs of the generation is a link into the store, and every privileged program a real file |
+| `/usr/local` | a real directory of root, which no switch touches |
+| `/etc` | real files; every managed file is a copy that root can edit |
+| `/home`, `/root`, `/opt`, `/srv`, `/mnt`, `/media` | real directories, state |
+| `/var/lib`, `/var/cache`, `/var/log`, `/var/spool`, `/var/tmp`, `/var/empty` | real directories, state |
+| `/var/run`, `/var/lock` | links to `/run` and to `/run/lock` |
+| `/run`, `/tmp` | memory, empty at every start |
+
+The programs of the generation are one environment of the store, built from the programs the
+adapters contribute and the base of the FHS: bash, coreutils, util-linux, procps, sed, grep,
+findutils, shadow and kmod. `/usr/lib/modules` contains the modules of the kernel of the
+generation. `/usr/lib/locale/locale-archive` contains the locales.
+
+`/lib64/ld-linux-x86-64.so.2` and `/usr/lib/libc.so.6` come from one glibc of their own, built
+without the patch of nixpkgs that keeps the loader from reading `/etc/ld.so.cache`. The
+activation runs its `ldconfig` over `/etc/ld.so.conf`, which names `/usr/lib` and
+`/usr/local/lib`, so a binary built elsewhere finds its libraries as on Debian. The programs of
+nixpkgs keep the loader in the store that their own path names.
+
+### Managed entries
+
+The generation states every managed path of the machine as an entry of one of four kinds.
+
+| Kind | What the transition makes of it |
+|---|---|
+| `link` | a link to its target |
+| `file` | a real copy of a file or a tree of the store, owned by root, with its mode and, where it names them, its capabilities |
+| `directory` | a real directory with its mode, created where it is absent; its content is state, and it is never removed |
+| `mirror` | a real directory that contains, for every entry of a directory of the store, a link to it; an entry the generation states below it replaces that link |
+
+A switch replaces every managed path with the content of the new generation, completely and
+whatever root changed by hand, and removes every link and every file that the new generation no
+longer manages. It writes every file beside its path and renames it over the path, so no path is
+ever half written.
+
+### Privileged programs
+
+A program that needs setuid, setgid or capabilities is an entry of the kind `file` with its
+mode, at the path of the FHS where its package calls it: `unix_chkpwd` of `pam_unix` at
+`/usr/bin/unix_chkpwd`, `polkit-agent-helper-1` at `/usr/lib/polkit-1/polkit-agent-helper-1`,
+`sudo` at `/usr/bin/sudo`. The activation writes them anew at every start, so no store path ever
+needs the bit.
+
+### Packages patched to the FHS
+
+A package of nixpkgs that has a path of NixOS compiled in is built for the platform Linux with
+an override that names the path of the FHS. The platform hands the patched packages to its
+adapters in place of the packages of nixpkgs, so an adapter never knows the difference.
+
+| Package | Path of NixOS | Path of the FHS |
+|---|---|---|
+| `linux-pam` | `/run/wrappers/bin/unix_chkpwd` | `/usr/bin/unix_chkpwd` |
+| `polkit` | `/run/current-system/sw/share`, `/run/wrappers/bin/polkit-agent-helper-1` | `/usr/share`, `/usr/lib/polkit-1/polkit-agent-helper-1` |
+| `elogind` | `/run/current-system/sw/bin/halt`, `poweroff`, `reboot` | `/usr/bin/halt`, `poweroff`, `reboot` |
+| `sudo` | `/run/current-system/sw/bin/nano`, `/run/wrappers/bin/sendmail` | `/usr/bin/nano`, `/usr/bin/sendmail` |
+| `networkmanager` | `/run/current-system/firmware`, `/run/wrappers/bin/polkit-agent-helper-1` | `/usr/lib/firmware`, `/usr/lib/polkit-1/polkit-agent-helper-1` |
+| `libvirt` | `/run/wrappers/bin/qemu-bridge-helper`, `/run/libvirt/nix-helpers/qemu-pr-helper`, `/run/libvirt/nix-emulators/libvirt_lxc`, `/run/libvirt/nix-emulators`, `/run/booted-system/kernel-modules/lib/modules` | `/usr/libexec/qemu-bridge-helper`, `/usr/bin/qemu-pr-helper`, `/usr/libexec/libvirt_lxc`, `/usr/bin`, `/usr/lib/modules` |
+| `discord` | `/run/opengl-driver/lib` in its search path of libraries, `/run/opengl-driver/share`, and the environment of the FHS of nixpkgs around it | none in the search path, `/usr/share`, and no environment around it |
+
+`kmod`, `util-linux`, `glibc` and `libglvnd` try paths of NixOS first and then the path of the
+FHS, `/lib/modules`, `/usr/lib/locale/locale-archive` and `/usr/share/glvnd/egl_vendor.d`, so they
+work unpatched on this hierarchy. A patch that removes the paths of NixOS from them belongs to
+the second step of the departure from systemd, which builds the packages anew.
+
+### The structures of the platform
+
+The core states every concept without an operating system: an account by its name, the identity
+of a service, a file the operator edits, a program with rights beyond those of its caller, the
+login of an account by its shell, a secret, an application and how a resource is realized. The
+platform Linux extends each in `src/adapter/platform/linux/structures` and hands them to every
+declaration as `platform.structures`, so a port of the tree whose contributions state what Linux
+makes of a concept names the structure of the platform:
+
+| Concept | What Linux adds |
+|---|---|
+| `generation` | the mode of a configuration file, `0644`, of a directory, `0755`, and of a privileged program, `4755`, with its capabilities; the home, the shell, the identifier, the file of the password and the groups of an account; the home, `/var/empty`, and the groups of a service account; the memberships of groups; the sources and tables of the host names; the work of the activation that the hierarchy receives |
+| `login` | the file of the password and the groups of an account |
+| `secrets` | the mode of the file of a secret, `0400`, and the identity of the remote shell that decrypts it |
+| `services` | the tag of the rules of devices through which the login hands them to the active session, and the messages of the bus of the system with the work of the bus |
+| `applications` | the desktop entry of an application |
+| `permission` | the realization of actions through a group or the messages of the bus, exactly one of them, and the work of the authorization with it |
+
+The platform also hands its declarations `platform.session_environment`, the one place that merges
+the variables of the sessions for the hierarchy and for every home: two different values of a
+single valued variable are a `contribution_collision` that names both
+contributors, and a variable whose contributors state a `separator`, such as `:`, is a list they
+join.
+
 ## Storage
 
-### A graph of nodes
+### A tree of pools
 
-Every kind of node is a port: `partition_table`, `encryption`, `volume_manager`, `pool` and
-`file_system`. A node names its parents by their value and never by a text, so every layering is
-expressible, including one CymenixOS does not know.
+The storage is a tree of ports. A pool is a set of entire disks with their partition table, named
+by their roles and never by the path of a device, since the kernel names devices in the order it
+finds them. A partition of a pool has a size and a position, and either a file system with its
+mount point or a subpool, a pool inside the partition with volumes of its own, such as LVM or ZFS.
+A pool with several disks gives every disk the same partitions, and the subpool of one partition
+spans the partition of that name on every disk, so a raidz of ZFS across three disks is the
+subpool of one partition. The EFI system partition is a contribution of the firmware of the pool
+and exists on every disk, and the bootloader writes the same content to each copy.
+
+A partition or a volume with `encryption = "ciphertext"` encrypts its data, and the adapter that
+implements it chooses the format: a plain partition and every volume of LVM use LUKS, ZFS
+encrypts every dataset natively, and btrfs uses LUKS for its entire subpool. A mix that the
+selected adapters cannot implement is an error of the evaluation.
 
 ```nix
-storage = let
-  disks = map (id: adapters.disk.nvme { inherit id; }) [ "nvme-A" "nvme-B" "nvme-C" ];
-  tables = map (disk: adapters.partition_table.gpt { inherit disk; partitions = {
-    efi = { size = "1G"; }; boot = { size = "16G"; }; vault = {}; }; }) disks;
-  vaults = map (table: adapters.encryption.luks2 { device = table.partitions.vault; unlock = unlock; }) tables;
-in {
-  pools.tank = adapters.pool.zfs { layout = zfs.raidz1 vaults; datasets = { root = "/"; home = "/home"; }; };
-  volumes.boot = adapters.volume_manager.lvm { devices = map (t: t.partitions.boot) tables;
-    volumes.boot = { size = "2G"; growth = { reserve = "1G"; step = "1G"; limit = "16G"; };
-                     file_system = adapters.file_system.ext4 { mount_point = "/boot"; }; }; };
+system.hardware.disks = {
+  first.serial = "S6B0NL0W000001";
+  second.serial = "S6B0NL0W000002";
+  third.serial = "S6B0NL0W000003";
+};
+system.storage.pools.system = {
+  adapter = "gpt";
+  disks = ["first" "second" "third"];
+  firmware.adapter = "uefi";
+  partitions = {
+    boot = {
+      position = 1;
+      size = "16G";
+      subpool = {
+        adapter = "lvm";
+        volumes.boot = {
+          size = "2G";
+          growth = {reserve = "1G"; step = "1G"; limit = "16G";};
+          filesystem = {
+            adapter = "ext4";
+            mount_point = "/boot";
+          };
+        };
+      };
+    };
+    vault = {
+      position = 2;
+      encryption = "ciphertext";
+      subpool = {
+        adapter = "zfs";
+        adapters.zfs.layout = "raidz1";
+        volumes = {
+          root.mount_point = "/";
+          home.mount_point = "/home";
+        };
+      };
+    };
+  };
 };
 ```
 
@@ -370,34 +756,52 @@ in {
 
 ### Unlock
 
-An encrypted volume states a policy of factors.
+The port `system.storage.unlocking` states one policy of factors, which unlocks everything the
+machine encrypts. Every factor is an entry of `system.storage.unlocking.factors.(factor)` with its
+adapter, and the policy names the factors by their entries.
 
 ```nix
-unlock = authentication.conjunction [
-  (authentication.factor (adapters.authentication_factor.passphrase {}))
-  (authentication.factor (adapters.authentication_factor.fido2 {credential = "...";}))
-];
-recovery = authentication.factor (adapters.authentication_factor.passphrase {slot = "recovery";});
+system.storage.unlocking = {
+  adapter = "cryptsetup";
+  factors = {
+    phrase.adapter = "passphrase";
+    token = {
+      adapter = "fido2";
+      adapters.fido2.credential = "...";
+    };
+    rescue = {
+      adapter = "passphrase";
+      adapters.passphrase.slot = "recovery";
+    };
+  };
+  policy = authentication.conjunction [(authentication.factor "phrase") (authentication.factor "token")];
+  recovery = authentication.factor "rescue";
+};
 ```
 
-The factors are adapters: `passphrase`, `fido2` through hmac-secret, `challenge_response` through
-the second slot of a YubiKey, `openpgp_card`, `tpm2`, `network_bound` through tang, and
-`key_file`. `conjunction`, `disjunction` and `threshold` are concepts of the domain. A policy the selected
-adapters cannot realize is an error of the evaluation. No token plugin of systemd for cryptsetup
-is used: the factor derives the key itself, such as from hmac-secret and a passphrase.
+The adapters of a factor are `passphrase`, `fido2` through hmac-secret, `challenge_response`
+through the second slot of a YubiKey, `openpgp_card`, `tpm2`, `network_bound` through tang, and
+`key_file`. A policy is a value of the general domain in `src/core`: `factor`, `conjunction`,
+`disjunction` and `threshold`. A `factor` names its factor and nothing else, a `conjunction` and a
+`disjunction` combine at least two policies, a `threshold` requires between 1 and the count of its
+policies, and a factor a policy names that is no entry of its collection is an error
+of the evaluation. An adapter is never a value inside a setting. A policy the selected adapters cannot realize is an error of the
+evaluation. No token plugin of systemd for cryptsetup is used: the factor derives the key itself,
+such as from hmac-secret and a passphrase.
 
 ### Wake and unlock from afar
 
-`hardware.network_interfaces.<name>.wake = [ wake.magic_packet ];` is set at the activation and
-again before the machine powers off, since some cards reset it.
+`system.hardware.network_interfaces.<interface>.wake = [wake.magic_packet];` is set at the
+activation and again before the machine powers off, since some cards reset it.
 
-`startup.unlock_endpoint`, an `Option`, brings the early network, through `dhcp` or a static
-address, an early remote shell, through `dropbear` or `tinyssh`, and the keys of every account
+`system.storage.unlocking.endpoint`, an `Option`, brings the early network, through `dhcp` or a
+static address, an early remote shell, through the adapters `dropbear` or `tinyssh`, and the keys
+of every account
 that has the grant `machine_authority.act` with `origin.network`. For a factor with a token, the initramfs sends its challenge over the session,
 and `cymenixos unlock <machine>` on the client answers it with the token of its person and sends
 the answer with the passphrase. No token has to be at the machine, and no key is stored there.
-`cymenixos wake` and `cymenixos unlock` belong to the concept `remote_machines` of the
-environment, with the host, the hardware address and the endpoint of each machine.
+`cymenixos wake` and `cymenixos unlock` name each machine by its host, its hardware address and
+its endpoint.
 
 ### The points of extension
 
@@ -411,11 +815,11 @@ rule of growth CymenixOS lacks is an adapter in the consumer flake, and CymenixO
 environment and working directory, the services it depends on as values, its `readiness` (`execution` for a service that is ready
 once it runs, `notification` for a message over a file descriptor, or `probe` for a program that
 probes it), its `restart` and
-`reload`, its limits, capabilities and isolation, and where it logs. The adapter of the service
-manager translates it: `runit` into a directory of `sv` with `chpst` and a `run` that waits for
+`reload`, its limits, capabilities and isolation, and where it logs. The adapter of the port
+`startup.init` of a flavor, process one and the supervision of services, translates it: `runit` into a directory of `sv` with `chpst` and a `run` that waits for
 its dependencies, `openrc` into a script of `init.d` with `depend()`. What an adapter cannot
 realize, such as the activation through a socket under runit, is an error of the evaluation.
-Tasks at fixed times go through the port `task_scheduler`.
+Tasks at fixed times go through the port `services.task_scheduler`.
 
 ## Accounts
 
@@ -425,13 +829,26 @@ alice changes hers with `passwd`, and the next switch leaves it as it is.
 
 ## Sessions
 
-`seat` has the adapter `seatd`, and `login` has `getty`, and `greetd` with a greeter.
-`session_runtime` creates the runtime directory of an account, starts the tree of its services
-at its first login, such as pipewire, the portals, rclone and its session bus, and stops it at
-its last logout. `session_registry` knows which account is active and local at which seat; it
-enforces `presence`, and answers polkit, udisks and NetworkManager. Its adapter is `elogind`
+In every flavor, `session.seat` has the adapter `seatd`, `session.login` has `agetty` or
+`elogind`, and `display.manager` has `greetd` with a greeter and `sddm`.
+`session.account_services` creates the runtime directory of an account, starts the tree of its
+services at its first login, such as pipewire, the portals, rclone and its session bus, and stops
+it at its last logout.
+
+The login states the actions of a session in its interface: `lock`, the program that locks the
+session of its caller, and `suspension`, `shutdown` and `restart` of the machine, each the path of
+a program in the store, or none. Every other port reaches them through a dependency on the login
+alone, such as `sddm` for its halt and its reboot. `agetty` offers the logins at the consoles and
+states no actions. `elogind` offers them as well, through agetty as a tool of its own, and knows
+which account is active and local at which seat; it enforces `presence`, answers polkit, udisks
+and NetworkManager, and states the actions, each handing over to `loginctl`. CymenixOS uses it
 while it stays free of systemd. A package that links the session API of `libsystemd`, such as
 polkit, may need a build against `libelogind`; the boot gate shows which.
+
+The stack of authentication receives every factor and every participant by its kind and the
+settings of its kind, never by a module of its tool: a factor `u2f` or `yubico_otp`, a participant
+`keyring`, `account_services` or `session_registration`. Its adapter `linux_pam` chooses the
+module of PAM and its arguments for every kind itself.
 
 ## Permissions
 
@@ -450,12 +867,17 @@ the machine runs.
 
 | `ResourceKind` | Actions |
 |---|---|
-| `graphics`, `audio`, `camera`, `game_controller`, `smart_card`, `serial_port`, `kvm` | `use` |
+| `audio`, `camera`, `game_controller`, `smart_card`, `serial_port`, `kvm`, `trusted_platform_module`, `lighting_controller` | `use` |
+| `input_devices` | `read`, an escalation, since it reads every keystroke |
+| `graphics` | `use`, and `capture`, an escalation, since it reaches what every session of the machine shows |
+| `uinput` | `create`, an escalation, since an input device acts in every session |
+| `inter_integrated_circuit_bus` | `use`, an escalation, since a write to the bus can damage the memory |
+| `network` | `listen` |
 | `removable_storage` | `mount`, `unmount`, `format` |
 | `network_connections` | `observe`, `connect`, `configure` |
 | `power` | `suspend`, `hibernate`, `reboot`, `power_off` |
 | `time` | `observe`, `set` |
-| `service_endpoint`, such as the hypervisor, the container engine or bluetooth | `use`, `administer` |
+| `service_endpoint`, such as the hypervisor, the container engine, bluetooth or the package store | `use`, `administer` |
 | `file_tree` | `read`, `write`, `execute` |
 | `machine_authority` | `act`, to act with the authority of the machine |
 
@@ -464,7 +886,16 @@ the machine runs.
 | `presence` | an active local session of the principal at a seat |
 | `origin_seat`, `origin_network` | whether the principal acts from a seat of the machine or over the network |
 | `authentication` | a confirmation through a policy of factors, the same factors as those of the unlock |
-| `conjunction`, `disjunction`, `negation` | every, any, or none of the conditions it names |
+| `conjunction`, `disjunction` | every or any of the conditions it names, at least two |
+| `negation` | not the single condition it names |
+
+A condition states nothing beside what its variant takes: `presence` and the origins state neither
+conditions nor a policy, `authentication` its policy alone, and a combination its conditions and
+no policy. Every other value is an error of the evaluation at the field that breaks it.
+
+The node `security.authorization` of a flavor states the roles and the grants of every account,
+and a condition of an authentication names the entries of
+`flavors.(flavor).security.authentication.factors.(factor)`.
 
 ```nix
 desktop = permission.role "desktop" [
@@ -479,14 +910,14 @@ administration = permission.role "administration" [
     condition = permission.condition.conjunction [
       permission.condition.origin_seat
       (permission.condition.authentication (authentication.conjunction [
-        (authentication.factor (adapters.authentication_factor.passphrase {}))
-        (authentication.factor (adapters.authentication_factor.fido2 {}))
+        (authentication.factor "phrase")
+        (authentication.factor "token")
       ]))
     ];
     acknowledgement = permission.acknowledgement.machine_authority;
   })
 ];
-authorization.accounts = {
+security.authorization.accounts = {
   clemens = {
     roles = [desktop administration];
     grants = [(permission.grant resources.container_engine ["administer"] {acknowledgement = permission.acknowledgement.machine_authority;})];
@@ -504,14 +935,24 @@ authorization.accounts = {
    `graphics.capture`, `uinput.create` and `network.listen` on its ports for Sunshine, and the
    operator acknowledges every escalation among them. What the services and programs of an
    account need is a subset of the grants of that account: Steam needs `game_controller.use`,
-   and where the machine has not granted it, the error names that grant.
+   and where the machine has not granted it, the error names that grant. A role states the needs
+   of its account to `security.authorization` as a service states those of its identity, as
+   contributions the authorization receives and never as a dependency of the role on it: the
+   desktop needs `graphics.use`, and the authorization refuses a user whose grants lack it with an
+   error that names the user, the role and the grant.
 4. Nothing is weakened in silence. The platform Linux translates every grant through mechanisms,
    each an adapter: groups, device rules with mode and ACL, dynamic ACLs bound to `presence`,
-   rules of polkit, `doas` or `sudo`, capabilities and wrappers, ACLs of files, nftables by uid
-   and isolation through namespaces. A condition the selected mechanism cannot enforce, such as
+   rules of polkit, `doas` or `sudo`, policies of the message bus for the messages a grant
+   covers, capabilities and wrappers, ACLs of files, nftables by uid and isolation through
+   namespaces. A condition the selected mechanism cannot enforce, such as
    `presence` through a static group, is an error.
 5. The manifest records every effective grant with its mechanism. `cymenixos rights alice` lists
    what alice may do and why, and `cymenixos rights --resource kvm` lists who may reach it.
+6. `security.authorization` loses no contribution: a service or a role whose needs reach a flavor
+   without an authorization is an error, so no escalation runs without the acknowledgement of the
+   operator. A program that only requires the authorization, such as rtkit, contributes its
+   actions to it instead of depending on it, so the roles that come after that program still reach
+   the authorization without a cycle.
 
 Which accounts act with the authority of the machine is the grant `machine_authority.act` with
 its conditions, so no list of administrators exists beside the grants.
@@ -523,15 +964,7 @@ are gone, runs the steps of the activation, then starts the new services and res
 reloads the changed ones in the order of their dependencies. A rollback is the same transition
 backwards.
 
-Every managed path of `/etc` and of a home is recorded in the manifest. A transition replaces
-these paths and no other. A managed path changed by hand, or a foreign file on a path that
-becomes managed, makes the transition refuse and name the path, until the configuration
-resolves it explicitly.
+Every managed path of the machine and of a home is recorded in the manifest. A transition
+replaces these paths and no other, completely, whatever a person changed in them by hand, and
+removes the managed paths the new generation no longer states, as "Managed entries" states it.
 
-## Environments
-
-An environment is a derivation of its own, with its profile, its files, the services of its
-account and its manifest. An environment that belongs to alice is built by her through the nix
-daemon and activated by her with `cymenixos switch`, into her own profile and the tree of her
-services. An environment the machine declares is built with the machine and activated by root
-with the rights of alice, never with its own, at the switch or at her next login.

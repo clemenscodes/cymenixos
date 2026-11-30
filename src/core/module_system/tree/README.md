@@ -1,0 +1,20 @@
+# Tree
+
+The tree of ports, read from the directories a platform walks below `src/adapter`. A directory with
+a port is a node at its key, and the key follows from the directory and the entries above it, so
+the port `kernel` below `flavors`, whose entry is `flavor`, is at
+`flavors.(flavor).startup.kernel`. A directory without a declaration is a scope, and an adapter
+lives directly beneath its port, in the directory of its name.
+
+The tree yields `ports`, the port records at the paths of their directories, which every
+declaration receives to name a port by its value, `nodes`, every port and scope with its key, its
+entries, its children and the adapters beneath it, and `errors`: an adapter beneath anything but
+its port, an adapter whose name differs from its directory, a directory named like a key of the
+node of its port, a declaration that is neither a port nor an adapter, settings of a collection
+without an entry, a dependency that is no place of adapters, no collection and no reception, and
+the errors of the declaration of an adapter, such as a dependency it states twice.
+
+Beside the walk, the tree offers the helpers every reader of its nodes shares: `identifier`, the
+directory of a path, `key_text`, the dotted text of a path, `node_keys`, the keys `adapter` and
+`adapters` of every node, `port_presence`, whether a node is a port, and `binding_presence`,
+whether the port of a node states a binding.

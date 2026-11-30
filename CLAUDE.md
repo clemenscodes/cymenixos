@@ -15,7 +15,7 @@ proof that the concept of Sous works. The repository has two trees.
 
 | Tree | What it is |
 |---|---|
-| the new tree: `core`, `application`, `nix`, `docs`, and later `adapter`, `platform` and `crates` | the module system and its domain, as `docs/ROADMAP.md` and `docs/ARCHITECTURE.md` state |
+| the new tree: `src`, `crates`, `nix` and `docs` | the module system and its domain, as `docs/ROADMAP.md` and `docs/ARCHITECTURE.md` state |
 | the old tree: `modules`, `overlays` and the output `nixosModules` | the modules of NixOS that amaru, nexo, oro and nani use until each of them moves |
 
 The old tree is exempt from the rules below until it goes. A fix there follows its own style.
@@ -25,7 +25,10 @@ The old tree is exempt from the rules below until it goes. A fix there follows i
 - **Only the documents directly in `docs` bind**, never a file in one of its subdirectories. Read
   this file, every file directly in `docs`, and the `README.md` beside every module you touch,
   before you touch a single file. A plan under `docs/plans` is a working note: it decides nothing.
-- **The rules of Sous bind the new tree, and `docs/STYLE.md` states them in full.** No document,
+- **The rules of Sous bind the new tree, and `docs/STYLE.md` states them in full.** Every rule
+  there binds literally, universally and everywhere, whatever section states it, and nothing is
+  ever laid flat: not a directory, a port, its name, a setting, the namespace of the adapters nor a
+  configuration. No document,
   gate or program of this repository reads a file of Sous or assumes a path of it: Sous need not
   be on the machine, and everything works the same without it.
 - **`nix flake check --print-build-logs` is the gate.** Only its exit code says whether the tree is

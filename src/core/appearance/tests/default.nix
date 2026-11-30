@@ -1,0 +1,197 @@
+{ core }:
+let
+  inherit (builtins) removeAttrs;
+  inherit (core.appearance) structures;
+  inherit (core.module_system) filling type;
+  error_variant = stated_error: stated_error.variant;
+  errors =
+    structure: value:
+    map error_variant (
+      type.errors {
+        type = structure;
+        inherit value;
+      }
+    );
+  exception_errors = errors structures.exception;
+  states = {
+    error = "#ff0000";
+    success = "#00ff00";
+    warning = "#ffff00";
+  };
+  palette = {
+    background = "#000000";
+    foreground = "#ffffff";
+    accent = "#ff0000";
+    selection = "#111111";
+    border = "#222222";
+    shadow = "#333333";
+    subtext = "#444444";
+    highlight = "#555555";
+    inherit states;
+  };
+  font_package = derivation {
+    name = "font";
+    system = "x86_64-linux";
+    builder = "/bin/sh";
+  };
+  font_exception = {
+    family = null;
+    size = null;
+  };
+  empty_exception = filling {
+    type = structures.exception;
+    value = { };
+  };
+in
+[
+  {
+    name = "a palette states every color and the colors of its states";
+    outcome = errors structures.palette palette;
+    expectation = [ ];
+  }
+  {
+    name = "a palette without the warning of its states misses a field";
+    outcome = errors structures.palette (
+      palette // { states = removeAttrs states [ "warning" ]; }
+    );
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "the mode of a theme is a mode, never a bare adjective";
+    outcome = errors core.appearance.mode "dark";
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a font states its family, its size and its package";
+    outcome = errors structures.font {
+      family = "Iosevka";
+      size = 12;
+      package = font_package;
+    };
+    expectation = [ ];
+  }
+  {
+    name = "the size of a font is twelve points by default";
+    outcome = filling {
+      type = structures.font_settings;
+      value = { };
+    };
+    expectation.size = 12;
+  }
+  {
+    name = "an exception of the appearance leaves every field out by default";
+    outcome = {
+      inherit (empty_exception) cursor fonts;
+      theme = removeAttrs empty_exception.theme [ "palette" ];
+    };
+    expectation = {
+      cursor = {
+        name = null;
+        size = null;
+      };
+      fonts = {
+        text = font_exception;
+        monospace = font_exception;
+        symbols = font_exception;
+      };
+      theme = {
+        name = null;
+        mode = null;
+      };
+    };
+  }
+  {
+    name = "an exception leaves every color of the palette out by default";
+    outcome = empty_exception.theme.palette.states.warning;
+    expectation = null;
+  }
+  {
+    name = "an exception states the size of the monospaced font alone";
+    outcome = exception_errors { fonts.monospace.size = 14; };
+    expectation = [ ];
+  }
+  {
+    name = "an exception states a color of the theme";
+    outcome = exception_errors { theme.palette.states.error = "#ff0000"; };
+    expectation = [ ];
+  }
+  {
+    name = "an exception states no file of the theme, which knows no program";
+    outcome = exception_errors { theme.files.kitty = "/themes/night.conf"; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "the text of a palette fills every placeholder of a color";
+    outcome =
+      core.appearance.palette_text
+        {
+          background = "#000000";
+          foreground = "#111111";
+          accent = "#222222";
+          selection = "#333333";
+          border = "#444444";
+          shadow = "#555555";
+          subtext = "#666666";
+          highlight = "#777777";
+          states = {
+            error = "#888888";
+            success = "#999999";
+            warning = "#aaaaaa";
+          };
+        }
+        "@background@ @foreground@ @accent@ @selection@ @border@ @shadow@ @subtext@ @highlight@ @error@ @success@ @warning@";
+    expectation = "#000000 #111111 #222222 #333333 #444444 #555555 #666666 #777777 #888888 #999999 #aaaaaa";
+  }
+  {
+    name = "an exception of a use the appearance does not know is refused";
+    outcome = exception_errors { fonts.headings.size = 14; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "the size in an exception is a number, never a text";
+    outcome = exception_errors { cursor.size = "large"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "an exception names a package of a font never, only its family";
+    outcome = exception_errors { fonts.text.package = font_package; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "a font adapter offers its family, the size of its port and its package";
+    outcome =
+      let
+        font_port = core.module_system.port {
+          adapter_cost = core.module_system.cost.activation;
+          settings = structures.font_settings;
+          interface = structures.font;
+        };
+        font_package = derivation {
+          name = "font";
+          system = "x86_64-linux";
+          builder = "/bin/sh";
+        };
+        font = core.appearance.font_adapter {
+          port = font_port;
+          name = "sample_font";
+          family = "Sample";
+          package = font_package;
+        };
+        outcome = font.implementation {
+          node.size = 13;
+          settings.package = font_package;
+        };
+      in
+      {
+        inherit (font) name;
+        inherit (outcome.interface) family size;
+        package = outcome.interface.package == font_package;
+      };
+    expectation = {
+      name = "sample_font";
+      family = "Sample";
+      size = 13;
+      package = true;
+    };
+  }
+]

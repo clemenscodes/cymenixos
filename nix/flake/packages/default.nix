@@ -1,4 +1,5 @@
-{callPackage}: {
-  plan = callPackage ./plan {};
-  transition = callPackage ./transition {};
-}
+{
+  callPackage,
+  lib,
+}:
+import ../../../crates { inherit callPackage lib; }

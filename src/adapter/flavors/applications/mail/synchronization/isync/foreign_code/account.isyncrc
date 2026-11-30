@@ -1,0 +1,28 @@
+IMAPAccount @address@
+AuthMechs LOGIN
+CertificateFile /etc/ssl/certs/ca-certificates.crt
+Host @retrieval_host@
+PassCmd "@password_command@"
+Port @retrieval_port@
+TLSType IMAPS
+User @user_name@
+
+IMAPStore @address@-remote
+Account @address@
+
+MaildirStore @address@-local
+Inbox ~/@account_directory@/Inbox
+Path ~/@account_directory@/
+SubFolders Verbatim
+
+Channel @address@
+Create Both
+ExpireUnread no
+Expunge Both
+Far :@address@-remote:
+MaxMessages 10000
+Near :@address@-local:
+Patterns *
+Remove None
+SyncState *
+

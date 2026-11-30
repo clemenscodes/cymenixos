@@ -1,0 +1,9 @@
+
+[[open.prepend_rules]]
+mime = "image/*"
+use = "viewer"
+
+[[opener.viewer]]
+desc = "View with the image viewer"
+orphan = true
+run = "@viewer@ %s"

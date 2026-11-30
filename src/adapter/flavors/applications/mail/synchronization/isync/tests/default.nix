@@ -1,0 +1,269 @@
+{ core, platform }:
+let
+  inherit (builtins)
+    filter
+    head
+    match
+    readFile
+    ;
+  inherit (core.module_system) contribution;
+  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (fixture)
+    instance
+    entry_paths
+    file_source
+    program_names
+    ;
+  account = address: {
+    inherit address;
+    display_name = "Alice";
+    login = {
+      name = "alice";
+      password_file = "/run/secrets/mail";
+    };
+    servers = {
+      submission.host = "smtp.example.com";
+      retrieval.host = "imap.example.com";
+    };
+  };
+  private_account = account "alice@example.com";
+  work_account = account "alice@example.org";
+  synchronization =
+    {
+      node ? { },
+      accounts ? {
+        default_account = "private";
+        private = private_account;
+      },
+    }:
+    instance {
+      applications.mail = {
+        inherit accounts;
+        synchronization = {
+          adapter = "isync";
+        }
+        // node;
+      };
+      key = "mail.synchronization";
+    };
+  double_accounts = default_account: {
+    inherit default_account;
+    private = private_account;
+    work = work_account;
+  };
+  default_assembly = synchronization { };
+  inherit (default_assembly) contributions interface;
+  double_contributions =
+    default_account:
+    let
+      accounts = double_accounts default_account;
+    in
+    (synchronization { inherit accounts; }).contributions;
+  msmtp_pattern = "/nix/store/[a-z0-9]+-msmtp-[0-9.]+/bin/msmtp";
+  entry_name = entry: entry.name;
+  entry_value = entry: entry.value;
+  persistent_paths = contribution.values [
+    "persistence"
+    "directories"
+  ];
+  private_paths =
+    directories:
+    let
+      private_presence = directory: directory.mode == "0700";
+    in
+    map (directory: directory.path) (filter private_presence directories);
+  file_value =
+    path: pattern: stated_contributions:
+    match "(.*\n)?${pattern}\n.*" (
+      readFile (file_source path stated_contributions)
+    );
+  service_pause =
+    node: match ".*sleep ([0-9]+)\n.*" (readFile (service_program node));
+  index_path = ".config/notmuch/default/config";
+  submission_path = ".config/msmtp/config";
+  service_program =
+    node:
+    let
+      services = contribution.values [
+        "session"
+        "services"
+        "login"
+      ] (synchronization { inherit node; }).contributions;
+    in
+    (head services).invocation.program;
+in
+[
+  {
+    name = "a machine whose flavor names isync assembles without errors";
+    outcome = map core.error.description default_assembly.errors;
+    expectation = [ ];
+  }
+  {
+    name = "isync places its configuration in the home";
+    outcome = entry_paths "files" contributions;
+    expectation = [
+      ".config/isyncrc"
+      ".config/msmtp/config"
+      ".config/notmuch/default/config"
+      ".config/imapnotify/imapnotify-alice-example.com-config.json"
+    ];
+  }
+  {
+    name = "isync installs its programs";
+    outcome = program_names contributions;
+    expectation = [
+      "isync"
+      "msmtp"
+      "notmuch"
+      "openssl"
+      "mailcap"
+    ];
+  }
+  {
+    name = "isync creates the mailbox directory and one for every account";
+    outcome = entry_paths "directories" contributions;
+    expectation = [
+      ".local/share/mail"
+      ".local/share/mail/alice@example.com"
+    ];
+  }
+  {
+    name = "isync keeps the mailbox directory";
+    outcome = persistent_paths contributions;
+    expectation = [ ".local/share/mail" ];
+  }
+  {
+    name = "isync starts the synchronization and a watch of every inbox";
+    outcome = map entry_name (
+      contribution.values [
+        "session"
+        "services"
+        "login"
+      ] (double_contributions "private")
+    );
+    expectation = [
+      "mail_synchronization"
+      "imapnotify_alice-example.com"
+      "imapnotify_alice-example.org"
+    ];
+  }
+  {
+    name = "isync sets the variables of the session for msmtp and notmuch";
+    outcome = map entry_name (
+      contribution.values [
+        "session"
+        "variables"
+      ] contributions
+    );
+    expectation = [
+      "MSMTPQ_Q"
+      "MSMTPQ_LOG"
+      "NOTMUCH_CONFIG"
+      "NMBGIT"
+    ];
+  }
+  {
+    name = "isync names the paths of msmtp and notmuch by their place in the home";
+    outcome = map entry_value (
+      contribution.values [
+        "session"
+        "variables"
+      ] contributions
+    );
+    expectation = [
+      "/home/alice/.local/share/msmtp/queue"
+      "/home/alice/.local/share/msmtp/queue.log"
+      "/home/alice/.config/notmuch/default/config"
+      "/home/alice/.local/share/notmuch/nmbug"
+    ];
+  }
+  {
+    name = "every account of isync gets a private directory of its mailboxes";
+    outcome = private_paths (
+      contribution.values [ "directories" ] (double_contributions "private")
+    );
+    expectation = [
+      ".local/share/mail/alice@example.com"
+      ".local/share/mail/alice@example.org"
+    ];
+  }
+  {
+    name = "the mailbox directory of the port places the mail";
+    outcome =
+      persistent_paths
+        (synchronization {
+          node.mailbox_directory = "Mail";
+        }).contributions;
+    expectation = [ "Mail" ];
+  }
+  {
+    name = "the program that synchronizes pauses for the interval between two runs";
+    outcome = service_pause { interval.milliseconds = 60000; };
+    expectation = [ "60" ];
+  }
+  {
+    name = "the default account is the primary address of notmuch";
+    outcome = {
+      private = file_value index_path "primary_email=([^\n]*)" (
+        double_contributions "private"
+      );
+      work = file_value index_path "primary_email=([^\n]*)" (
+        double_contributions "work"
+      );
+    };
+    expectation = {
+      private = [
+        null
+        "alice@example.com"
+      ];
+      work = [
+        null
+        "alice@example.org"
+      ];
+    };
+  }
+  {
+    name = "the default account is the default of msmtp";
+    outcome = {
+      private = file_value submission_path "account default : ([^\n]*)" (
+        double_contributions "private"
+      );
+      work = file_value submission_path "account default : ([^\n]*)" (
+        double_contributions "work"
+      );
+    };
+    expectation = {
+      private = [
+        null
+        "alice@example.com"
+      ];
+      work = [
+        null
+        "alice@example.org"
+      ];
+    };
+  }
+  {
+    name = "the interface offers the mailbox directory relative to the home";
+    outcome = interface.mailbox_directory;
+    expectation = ".local/share/mail";
+  }
+  {
+    name = "the interface names msmtp as the program that submits mail";
+    outcome = match msmtp_pattern interface.submission_program;
+    expectation = [ ];
+  }
+  {
+    name = "isync without accounts of mail is an error of every user";
+    outcome =
+      map (stated_error: stated_error.variant)
+        (instance {
+          applications.mail.synchronization.adapter = "isync";
+          key = "mail.synchronization";
+        }).errors;
+    expectation = [
+      "dependency_absence"
+      "dependency_absence"
+    ];
+  }
+]

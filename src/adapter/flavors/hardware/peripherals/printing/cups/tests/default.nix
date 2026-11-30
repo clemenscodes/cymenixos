@@ -1,0 +1,392 @@
+{
+  core,
+  platform,
+}:
+let
+  inherit (builtins)
+    derivation
+    elemAt
+    filter
+    head
+    isString
+    match
+    readFile
+    split
+    ;
+  inherit (core.module_system) filling type;
+  cups_files_lines = split "\n" (readFile ../foreign_code/cups-files.conf);
+  cups_files_line =
+    line:
+    isString line
+    && match "(SystemGroup|AccessLog|ErrorLog|PageLog) .*" line != null;
+  node = platform.tree.nodes."flavors/hardware/peripherals/printing";
+  inherit (node.adapters) cups;
+  driver = derivation {
+    name = "driver-1.0";
+    system = "x86_64-linux";
+    builder = "/bin/sh";
+  };
+  printing_node =
+    value:
+    filling {
+      type = node.port.settings;
+      inherit value;
+    };
+  discovery = { };
+  outcome =
+    {
+      printing ? { },
+      settings ? { },
+      service_discovery ? null,
+    }:
+    cups.implementation {
+      node = printing_node printing;
+      settings = filling {
+        type = cups.settings;
+        value = settings;
+      };
+      dependencies = { inherit service_discovery; };
+      contributions = [ ];
+      collection = { };
+      entries = { };
+      manifest = { };
+      context = { };
+    };
+  receiver_match = key: contribution: contribution.receiver.key == key;
+  port_key = key: "flavors.(flavor).${key}";
+  received_value =
+    arguments: key:
+    let
+      inherit (outcome arguments) contributions;
+      received = filter (receiver_match (port_key key)) contributions;
+    in
+    (head received).value;
+  store_name = path: head (match "/nix/store/[a-z0-9]+-([^/]*).*" "${path}");
+  package_name =
+    path:
+    let
+      name = store_name path;
+      versioned = match "(.*)-[0-9][^-]*" name;
+    in
+    if versioned == null then name else head versioned;
+  package_file = path: head (match "/nix/store/[a-z0-9]+-[^/]*(.*)" "${path}");
+  argument_text = argument: argument.text;
+  service_names =
+    arguments:
+    let
+      init = received_value arguments "startup.init";
+    in
+    map (service: service.name) init.services;
+  server = head (received_value { } "startup.init").services;
+  discovering_services =
+    (received_value { service_discovery = discovery; } "startup.init").services;
+  discovery_service = elemAt discovering_services 2;
+  firewall = arguments: received_value arguments "network.protection.firewall";
+  openings = arguments: (firewall arguments).openings;
+  hierarchy = arguments: received_value arguments "base.hierarchy";
+  transition_step = head (hierarchy { }).steps.transition;
+  configuration_source =
+    arguments: (head (hierarchy arguments).configuration_files).source;
+  configuration_change =
+    arguments: configuration_source { } != configuration_source arguments;
+  setting_variants =
+    value:
+    map (settings_error: settings_error.variant) (
+      type.errors {
+        type = cups.settings;
+        inherit value;
+      }
+    );
+  default_settings = filling {
+    type = cups.settings;
+    value = { };
+  };
+in
+[
+  {
+    name = "cups contributes to eight ports of the flavor";
+    outcome =
+      map (contribution: contribution.receiver.key)
+        (outcome { }).contributions;
+    expectation = [
+      "flavors.(flavor).network.protection.firewall"
+      "flavors.(flavor).startup.init"
+      "flavors.(flavor).services.message_bus"
+      "flavors.(flavor).hardware.devices"
+      "flavors.(flavor).security.authentication.stack"
+      "flavors.(flavor).security.authorization"
+      "flavors.(flavor).startup.kernel"
+      "flavors.(flavor).base.hierarchy"
+    ];
+  }
+  {
+    name = "cups keeps the firewall closed and the drivers of HP by default";
+    outcome = {
+      inherit (default_settings) firewall;
+      drivers = map package_name default_settings.drivers;
+    };
+    expectation = {
+      firewall = "closure";
+      drivers = [ "hplip" ];
+    };
+  }
+  {
+    name = "the print server and its helper for the policies are two services";
+    outcome = service_names { };
+    expectation = [
+      "cups"
+      "cups-pk-helper"
+    ];
+  }
+  {
+    name = "the print server runs in the foreground with its two files";
+    outcome = {
+      package = package_name server.invocation.program;
+      file = package_file server.invocation.program;
+      arguments = map argument_text server.invocation.arguments;
+    };
+    expectation = {
+      package = "cups";
+      file = "/sbin/cupsd";
+      arguments = [
+        "-f"
+        "-c"
+        "/etc/cups/cupsd.conf"
+        "-s"
+        "/etc/cups/cups-files.conf"
+      ];
+    };
+  }
+  {
+    name = "a service for discovery adds the browser of CUPS to the services";
+    outcome = service_names { service_discovery = discovery; };
+    expectation = [
+      "cups"
+      "cups-pk-helper"
+      "cups-browsed"
+    ];
+  }
+  {
+    name = "the browser of CUPS finds the programs of CUPS in its path";
+    outcome = {
+      package = package_name discovery_service.invocation.program;
+      path = package_file discovery_service.invocation.environment.PATH;
+    };
+    expectation = {
+      package = "cups-browsed";
+      path = "/bin";
+    };
+  }
+  {
+    name = "a machine that opens its firewall admits the port of CUPS over TCP";
+    outcome = map openings [
+      { }
+      { settings.firewall = "opening"; }
+    ];
+    expectation = [
+      [ ]
+      [
+        {
+          protocol = "transmission_control_protocol";
+          port = 631;
+        }
+      ]
+    ];
+  }
+  {
+    name = "the bus and the authorization receive the policies of the helper";
+    outcome = {
+      message_bus =
+        map package_name
+          (received_value { } "services.message_bus").providers;
+      authorization =
+        map store_name
+          (received_value { } "security.authorization").providers;
+    };
+    expectation = {
+      message_bus = [
+        "cups"
+        "cups-pk-helper"
+      ];
+      authorization = [ "cups-pk-helper-0.2.6" ];
+    };
+  }
+  {
+    name = "the devices receive the drivers as packages of rules";
+    outcome = {
+      default =
+        map package_name
+          (received_value { } "hardware.devices").rules.derivations;
+      stated =
+        map package_name
+          (received_value { settings.drivers = [ driver ]; } "hardware.devices")
+          .rules.derivations;
+    };
+    expectation = {
+      default = [ "hplip" ];
+      stated = [ "driver" ];
+    };
+  }
+  {
+    name = "the login of the print server asks for no session";
+    outcome = (received_value { } "security.authentication.stack").services;
+    expectation = [
+      {
+        name = "cups";
+        session = null;
+      }
+    ];
+  }
+  {
+    name = "the kernel refuses the module of the printer port of USB";
+    outcome = (received_value { } "startup.kernel").blacklisted_modules;
+    expectation = [ "usblp" ];
+  }
+  {
+    name = "the hierarchy states the account of the server and no group of trust";
+    outcome = {
+      groups = (hierarchy { }).groups or [ ];
+      inherit (hierarchy { }) service_accounts;
+    };
+    expectation = {
+      groups = [ ];
+      service_accounts = [
+        {
+          name = "cups";
+          groups = [ "lp" ];
+        }
+      ];
+    };
+  }
+  {
+    name = "the hierarchy states the directories of state, cache and spool";
+    outcome = map (directory: directory.path) (hierarchy { }).directories;
+    expectation = [
+      "/var/lib/cups"
+      "/var/cache/cups"
+      "/var/spool/cups"
+      "/run/cups"
+    ];
+  }
+  {
+    name = "the hierarchy installs the server, its programs and the browser";
+    outcome = {
+      plain = map package_name (hierarchy { }).programs;
+      discovering =
+        map package_name
+          (hierarchy { service_discovery = discovery; }).programs;
+    };
+    expectation = {
+      plain = [
+        "cups"
+        "cups-progs"
+        "xdg-utils"
+        "cups-pk-helper"
+      ];
+      discovering = [
+        "cups"
+        "cups-progs"
+        "xdg-utils"
+        "cups-pk-helper"
+        "cups-browsed"
+      ];
+    };
+  }
+  {
+    name = "the data directory of CUPS is the one of its programs";
+    outcome = map (variable: {
+      inherit (variable) name;
+      package = package_name variable.value;
+      file = package_file variable.value;
+    }) (hierarchy { }).session_variables;
+    expectation = [
+      {
+        name = "CUPS_DATADIR";
+        package = "cups-progs";
+        file = "/share/cups";
+      }
+    ];
+  }
+  {
+    name = "the configuration is a directory at /etc/cups";
+    outcome =
+      let
+        file = head (hierarchy { }).configuration_files;
+      in
+      {
+        inherit (file) path;
+        source = package_name file.source;
+        directory = package_file file.source;
+      };
+    expectation = {
+      path = "/etc/cups";
+      source = "cups-configuration";
+      directory = "/etc/cups";
+    };
+  }
+  {
+    name = "the transition rebuilds the links of the server root";
+    outcome = {
+      inherit (transition_step) name predecessors;
+      package = package_name transition_step.invocation.program;
+      file = package_file transition_step.invocation.program;
+    };
+    expectation = {
+      name = "cups_server_root";
+      predecessors = [ "activation" ];
+      package = "cups-server-root";
+      file = "/bin/cups-server-root";
+    };
+  }
+  {
+    name = "every choice of the print server changes the configuration";
+    outcome = [
+      (configuration_change { printing.addresses.server = [ "0.0.0.0:631" ]; })
+      (configuration_change { printing.addresses.clients = [ "10.0.0.0/8" ]; })
+      (configuration_change { printing.browsing = "inactivity"; })
+      (configuration_change { printing.default_sharing = "network"; })
+      (configuration_change { service_discovery = discovery; })
+      (configuration_change { settings.drivers = [ driver ]; })
+    ];
+    expectation = [
+      true
+      true
+      true
+      true
+      true
+      true
+    ];
+  }
+  {
+    name = "the same choices yield the same configuration";
+    outcome =
+      configuration_source { printing.browsing = "inactivity"; }
+      == configuration_source { printing.browsing = "inactivity"; };
+    expectation = true;
+  }
+  {
+    name = "a firewall state beside closure and opening is refused";
+    outcome = setting_variants { firewall = "open"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a driver that is a text is refused";
+    outcome = setting_variants { drivers = [ "hplip" ]; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a setting that cups does not declare is refused";
+    outcome = setting_variants { unknown = true; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "the server trusts root alone and logs to the log of its service";
+    outcome = filter cups_files_line cups_files_lines;
+    expectation = [
+      "SystemGroup root"
+      "AccessLog stderr"
+      "ErrorLog stderr"
+      "PageLog stderr"
+    ];
+  }
+]

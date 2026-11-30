@@ -1,0 +1,117 @@
+use core::cell::RefCell;
+use std::collections::BTreeMap;
+
+use transition_core_entry::content::Content;
+use transition_core_entry::entry::Entry;
+use transition_core_entry::presence::Presence;
+
+use crate::fixture::error::FixtureError;
+use crate::fixture::error::absence_error;
+use crate::port::file_system::FileSystem;
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub struct FileSystemFixture {
+    entries: RefCell<BTreeMap<String, Entry>>,
+    entry_names: BTreeMap<String, Vec<String>>,
+    operations: RefCell<Vec<String>>,
+    texts: RefCell<BTreeMap<String, String>>,
+    copies: RefCell<Vec<String>>,
+}
+
+impl FileSystemFixture {
+    pub fn insert_entry(&self, entry: Entry) {
+        let path = entry.path().to_owned();
+        self.entries.borrow_mut().insert(path, entry);
+    }
+
+    pub fn insert_entry_names(&mut self, directory: &str, names: &[&str]) {
+        let owned_directory = directory.to_owned();
+        let owned_names = names.iter().copied().map(str::to_owned).collect();
+        self.entry_names.insert(owned_directory, owned_names);
+    }
+
+    pub fn insert_text(&self, path: &str, text: &str) {
+        let owned_path = path.to_owned();
+        let owned_text = text.to_owned();
+        self.texts.borrow_mut().insert(owned_path, owned_text);
+    }
+
+    pub fn entries(&self) -> BTreeMap<String, Entry> {
+        self.entries.borrow().clone()
+    }
+
+    pub fn operations(&self) -> Vec<String> {
+        self.operations.borrow().clone()
+    }
+
+    pub fn texts(&self) -> BTreeMap<String, String> {
+        self.texts.borrow().clone()
+    }
+
+    pub fn copies(&self) -> Vec<String> {
+        self.copies.borrow().clone()
+    }
+}
+
+impl FileSystem for FileSystemFixture {
+    type Error = FixtureError;
+
+    fn try_read_presence(&self, path: &str) -> Result<Presence, Self::Error> {
+        let entries = self.entries.borrow();
+        let texts = self.texts.borrow();
+        let presence = match entries.get(path).map(Entry::content) {
+            Some(Content::Link { target }) => Presence::Link {
+                target: target.clone(),
+            },
+            Some(Content::File { .. } | Content::Directory { .. } | Content::Mirror { .. }) => {
+                Presence::Entry
+            }
+            None if texts.contains_key(path) => Presence::Entry,
+            None => Presence::Absence,
+        };
+        Ok(presence)
+    }
+
+    fn try_place_entry(&self, entry: &Entry) -> Result<(), Self::Error> {
+        let path = entry.path();
+        let placed_entry = entry.clone();
+        self.insert_entry(placed_entry);
+        let operation = format!("place {path}");
+        self.operations.borrow_mut().push(operation);
+        Ok(())
+    }
+
+    fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error> {
+        self.entries.borrow_mut().remove(path);
+        self.texts.borrow_mut().remove(path);
+        let operation = format!("remove {path}");
+        self.operations.borrow_mut().push(operation);
+        Ok(())
+    }
+
+    fn try_read_entry_names(&self, directory: &str) -> Result<Vec<String>, Self::Error> {
+        self.entry_names
+            .get(directory)
+            .cloned()
+            .ok_or_else(|| absence_error(directory))
+    }
+
+    fn try_read_text(&self, path: &str) -> Result<String, Self::Error> {
+        self.texts
+            .borrow()
+            .get(path)
+            .cloned()
+            .ok_or_else(|| absence_error(path))
+    }
+
+    fn try_copy_file(&self, source: &str, target: &str) -> Result<(), Self::Error> {
+        let copy = format!("{source} {target}");
+        self.copies.borrow_mut().push(copy);
+        Ok(())
+    }
+
+    fn try_write_text(&self, path: &str, text: &str) -> Result<(), Self::Error> {
+        self.insert_text(path, text);
+        Ok(())
+    }
+}

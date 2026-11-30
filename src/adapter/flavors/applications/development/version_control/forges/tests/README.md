@@ -1,0 +1,5 @@
+# The cases of the forges
+
+Every case reads the port of the forges of the version control: its presence, its cost, its marker,
+its entry, the default of its credentials, the credentials its interface admits and refuses, and the
+default and a refused color of its exception of the appearance.

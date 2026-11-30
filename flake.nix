@@ -200,94 +200,130 @@
       inputs.hyprland.follows = "hyprland";
     };
   };
-  outputs = {
-    self,
-    nixpkgs,
-    ...
-  } @ inputs: let
-    inherit (pkgs) lib;
-    system = "x86_64-linux";
-    overlays = import ./overlays {
-      inherit
-        inputs
-        pkgs
-        lib
-        system
-        ;
-    };
-    pkgs = import nixpkgs {
-      inherit system;
-      overlays =
-        overlays
-        ++ [
+  outputs =
+    {
+      self,
+      nixpkgs,
+      ...
+    }@inputs:
+    let
+      inherit (pkgs) lib;
+      system = "x86_64-linux";
+      overlays = import ./overlays {
+        inherit
+          inputs
+          pkgs
+          lib
+          system
+          ;
+      };
+      pkgs = import nixpkgs {
+        inherit system;
+        overlays = overlays ++ [
           inputs.nix-cachyos-kernel.overlays.default
           inputs.nix-vscode-extensions.overlays.default
         ];
-      config = {
-        allowUnfreePredicate = pkg:
-          builtins.elem (lib.getName pkg) [
-            "nvidia-x11"
-            "nvidia-settings"
-            "nvidia-persistenced"
-            "vscode"
-            "vscode-extension-fill-labs-dependi"
-            "vscode-extension-ms-vscode-remote-remote-wsl"
-            "vscode-extension-ms-vscode-remote-remote-ssh-edit"
-            "vscode-extension-ms-vscode-remote-remote-ssh"
-            "vscode-extension-ms-vscode-remote-explorer"
-            "vscode-extension-anthropic-claude-code"
-            "claude-code"
+        config = {
+          allowUnfreePredicate =
+            pkg:
+            builtins.elem (lib.getName pkg) [
+              "nvidia-x11"
+              "nvidia-settings"
+              "nvidia-persistenced"
+              "vscode"
+              "vscode-extension-fill-labs-dependi"
+              "vscode-extension-ms-vscode-remote-remote-wsl"
+              "vscode-extension-ms-vscode-remote-remote-ssh-edit"
+              "vscode-extension-ms-vscode-remote-remote-ssh"
+              "vscode-extension-ms-vscode-remote-explorer"
+              "vscode-extension-anthropic-claude-code"
+              "claude-code"
+              "untrap-for-youtube"
+              "7zz"
+              "binaryninja-free"
+              "burpsuite"
+              "calibre"
+              "charles"
+              "claude-desktop"
+              "davinci-resolve"
+              "davinci-resolve-studio"
+              "discord"
+              "discord-unwrapped"
+              "hplip"
+              "ida-free"
+              "mongodb-compass"
+              "postman"
+              "spotify"
+              "steam"
+              "steam-original"
+              "unrar"
+              "wootility"
+            ];
+          permittedInsecurePackages = [
+            "nodejs-20.20.2"
+            "nodejs-slim-20.20.2"
+            # bitwarden-desktop still depends on electron_39 (EOL). Drop once
+            # nixpkgs bumps bitwarden-desktop to a supported electron.
+            "electron-39.8.10"
           ];
-        permittedInsecurePackages = [
-          "nodejs-20.20.2"
-          "nodejs-slim-20.20.2"
-          # bitwarden-desktop still depends on electron_39 (EOL). Drop once
-          # nixpkgs bumps bitwarden-desktop to a supported electron.
-          "electron-39.8.10"
-        ];
+        };
       };
-    };
-  in {
-    formatter = {
-      ${system} = pkgs.alejandra;
-    };
+    in
+    {
+      formatter = {
+        ${system} = pkgs.callPackage ./nix/flake/formatter { };
+      };
 
-    packages = {
-      ${system} =
-        {
+      packages = {
+        ${system} = {
           inherit (pkgs) tongo vscode-powerpc-syntax;
         }
         // import ./nix/flake/packages {
-          inherit (pkgs) callPackage;
+          inherit (pkgs) callPackage lib;
         };
-    };
+      };
 
-    devShells = {
-      ${system} = {
-        default = pkgs.mkShell {
-          nativeBuildInputs = with pkgs; [
-            cymenixos-scripts
-            nil
-            alejandra
-          ];
+      devShells = {
+        ${system} = {
+          default = pkgs.mkShell {
+            nativeBuildInputs = with pkgs; [
+              cymenixos-scripts
+              nil
+              alejandra
+            ];
+          };
+        };
+      };
+
+      core = import ./src/core;
+
+      legacyPackages = {
+        ${system} = pkgs;
+      };
+
+      platforms = {
+        ${system} = {
+          linux = import ./src/adapter/platform/linux {
+            core = import ./src/core;
+            packages = pkgs;
+          };
+        };
+      };
+
+      checks = {
+        ${system} = import ./nix/flake/checks {
+          inherit (pkgs) callPackage lib;
+          packages = pkgs;
+        };
+      };
+
+      nixosModules = {
+        ${system} = {
+          default = import ./modules {
+            inherit inputs pkgs lib;
+            cymenixos = self;
+          };
         };
       };
     };
-
-    checks = {
-      ${system} = import ./nix/flake/checks {
-        inherit (pkgs) callPackage lib;
-        packages = pkgs;
-      };
-    };
-
-    nixosModules = {
-      ${system} = {
-        default = import ./modules {
-          inherit inputs pkgs lib;
-          cymenixos = self;
-        };
-      };
-    };
-  };
 }

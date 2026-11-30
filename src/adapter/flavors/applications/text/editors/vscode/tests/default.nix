@@ -1,0 +1,447 @@
+{
+  core,
+  platform,
+  packages,
+}:
+let
+  inherit (builtins)
+    fromJSON
+    length
+    head
+    match
+    readFile
+    unsafeDiscardStringContext
+    ;
+  inherit (packages.lib) recursiveUpdate;
+  inherit (core.module_system) contribution filling type;
+  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (fixture)
+    instance
+    shell_work
+    implementation_values
+    program_names
+    entry_paths
+    file_source
+    session_variables
+    ;
+  adapter =
+    platform.tree.nodes."flavors/applications/text/editors".adapters.vscode;
+  editor = settings: {
+    default_editor = "work_editor";
+    work_editor = {
+      adapter = "vscode";
+      adapters.vscode = recursiveUpdate {
+        extensions.packages.marketplace = [ ];
+      } settings;
+    };
+  };
+  key = "text.editors.work_editor";
+  editor_instance =
+    settings:
+    instance {
+      applications.text.editors = editor settings;
+      inherit key;
+    };
+  default_assembly = editor_instance { };
+  inherit (default_assembly) contributions interface;
+  step_name = step: step.name;
+  step_names = map step_name (
+    contribution.values [
+      "activation"
+      "steps"
+    ] contributions
+  );
+  persistence = contribution.values [
+    "persistence"
+    "directories"
+  ] contributions;
+  settings_source =
+    settings:
+    file_source ".config/Code/User/settings.json" (editor_instance settings)
+    .contributions;
+  shell_aliases = (shell_work contributions).aliases;
+  filled_settings = filling {
+    type = adapter.settings;
+    value = { };
+  };
+  filled_extensions = filled_settings.extensions;
+  extension = derivation {
+    name = "extension";
+    system = "x86_64-linux";
+    builder = "/bin/sh";
+    vscodeExtUniqueId = "publisher.extension";
+    vscodeExtPublisher = "publisher";
+    version = "1.0.0";
+  };
+  machine_links =
+    contribution.values [ "links" ]
+      (editor_instance {
+        extensions.packages.machine = [ extension ];
+      }).contributions;
+  link_path = link: link.path;
+  store_pattern = "/nix/store/[a-z0-9]+-extension";
+  extension_path = "share/vscode/extensions/publisher.extension";
+  target_pattern = "${store_pattern}/${extension_path}";
+  store_target = link: match target_pattern link.target;
+  binding = {
+    key = "f";
+    name = "Files";
+    kind = "bindings";
+  };
+  direct_settings = filling {
+    type = adapter.settings;
+    value.extensions.packages.marketplace = [ ];
+  };
+  port_node =
+    value:
+    filling {
+      type = adapter.port.settings;
+      inherit value;
+    };
+  plain_node = port_node { };
+  exception_node = port_node { appearance.fonts.monospace.size = 17; };
+  direct_outcome =
+    node: dependencies:
+    adapter.implementation {
+      inherit node;
+      settings = direct_settings;
+      collection.default_editor = null;
+      entries.editor = "work_editor";
+      dependencies = {
+        keyring = null;
+        monospace = null;
+        terminal = null;
+      }
+      // dependencies;
+    };
+  plain_outcome = direct_outcome plain_node { };
+  keyring_outcome = direct_outcome plain_node { keyring = { }; };
+  font = size: {
+    family = "Lilex";
+    inherit size;
+  };
+  small_font.monospace = font 12;
+  large_font.monospace = font 20;
+  small_font_outcome = direct_outcome plain_node small_font;
+  large_font_outcome = direct_outcome plain_node large_font;
+  small_exception_outcome = direct_outcome exception_node small_font;
+  large_exception_outcome = direct_outcome exception_node large_font;
+  terminal_outcome = direct_outcome plain_node { terminal.command = "kitty"; };
+  font_editors = {
+    default_editor = "work_editor";
+    work_editor = {
+      adapter = "vscode";
+      adapters.vscode.extensions.packages.marketplace = [ ];
+      appearance.fonts.monospace.size = 17;
+    };
+    code_editor.adapter = "zed";
+  };
+  font_instance =
+    size: entry:
+    instance {
+      applications.text.editors = font_editors;
+      flavor.appearance.fonts.monospace = {
+        adapter = "iosevka_nerd_font";
+        inherit size;
+      };
+      key = "text.editors.${entry}";
+    };
+  settings_paths = {
+    work_editor = ".config/Code/User/settings.json";
+    code_editor = ".config/zed/settings.json";
+  };
+  font_settings_source =
+    size: entry:
+    let
+      font_contributions = (font_instance size entry).contributions;
+    in
+    file_source settings_paths.${entry} font_contributions;
+  font_machine_errors = (font_instance 12 "work_editor").errors;
+  source_document =
+    source: fromJSON (unsafeDiscardStringContext (readFile source));
+  vscode_size =
+    size:
+    (source_document (font_settings_source size "work_editor"))."editor.fontSize";
+  zed_size =
+    size:
+    (source_document (font_settings_source size "code_editor")).buffer_font_size;
+  program = "${filled_settings.package}/bin/code";
+  argument_text = argument: argument.text;
+  comparison_summary = part: {
+    inherit (part) files;
+    inherit (part.invocation) program;
+    arguments = map argument_text part.invocation.arguments;
+  };
+  outcome_program =
+    outcome:
+    let
+      values = implementation_values outcome;
+    in
+    head (contribution.values [ "programs" ] values);
+  outcome_settings =
+    outcome:
+    let
+      values = implementation_values outcome;
+    in
+    source_document (file_source ".config/Code/User/settings.json" values);
+  password_presence =
+    outcome:
+    match ".*--password-store=gnome-libsecret.*" (outcome_program outcome).preFixup
+    != null;
+  outcome_size = outcome: (font_summary (outcome_settings outcome)).size;
+  font_summary = document: {
+    family = document."editor.fontFamily" or null;
+    terminal_family = document."terminal.integrated.fontFamily" or null;
+    size = document."editor.fontSize" or null;
+  };
+  settings_errors =
+    value:
+    map (stated_error: stated_error.variant) (
+      type.errors {
+        type = adapter.settings;
+        inherit value;
+      }
+    );
+in
+[
+  {
+    name = "a machine whose flavor names vscode assembles without errors";
+    outcome = map core.error.description default_assembly.errors;
+    expectation = [ ];
+  }
+  {
+    name = "vscode places its settings and its key bindings in the home";
+    outcome = entry_paths "files" contributions;
+    expectation = [
+      ".config/Code/User/settings.json"
+      ".config/Code/User/keybindings.json"
+    ];
+  }
+  {
+    name = "vscode installs its program for its user";
+    outcome = program_names contributions;
+    expectation = [ "vscode" ];
+  }
+  {
+    name = "vscode leaves EDITOR to the associations of the person";
+    outcome = session_variables contributions;
+    expectation = [ ];
+  }
+  {
+    name = "vscode renews the registry of its extensions and sorts its activity bar";
+    outcome = step_names;
+    expectation = [
+      "vscode_extension_registry"
+      "vscode_view_order"
+    ];
+  }
+  {
+    name = "the directories of vscode persist";
+    outcome = persistence;
+    expectation = [
+      ".vscode"
+      ".config/Code"
+    ];
+  }
+  {
+    name = "vscode gives the shell the alias vsc";
+    outcome = shell_aliases;
+    expectation.vsc = "code .";
+  }
+  {
+    name = "vscode names its command and its desktop entry";
+    outcome = {
+      inherit (interface) application surface;
+      difference = comparison_summary interface.comparison.difference;
+      merge = comparison_summary interface.comparison.merge;
+    };
+    expectation = {
+      application = {
+        command = "code";
+        desktop_entry = "code.desktop";
+        media_types = [ ];
+      };
+      surface = "window";
+      difference = {
+        inherit program;
+        arguments = [
+          "--wait"
+          "--diff"
+        ];
+        files = [
+          "original"
+          "revision"
+        ];
+      };
+      merge = {
+        inherit program;
+        arguments = [
+          "--wait"
+          "--merge"
+        ];
+        files = [
+          "current_version"
+          "incoming_version"
+          "base"
+          "result"
+        ];
+      };
+    };
+  }
+  {
+    name = "vscode installs twenty-seven extensions of the marketplace by default";
+    outcome = {
+      marketplace = length filled_extensions.packages.marketplace;
+      machine = length filled_extensions.packages.machine;
+    };
+    expectation = {
+      marketplace = 27;
+      machine = 0;
+    };
+  }
+  {
+    name = "vscode names no program of neovim and no binding of which-key by default";
+    outcome = {
+      inherit (filled_extensions.neovim) program;
+      inherit (filled_extensions.which_key) bindings;
+    };
+    expectation = {
+      program = null;
+      bindings = [ ];
+    };
+  }
+  {
+    name = "an extension is linked below its identifier in the directory of the extensions";
+    outcome = map link_path machine_links;
+    expectation = [ ".vscode/extensions/publisher.extension" ];
+  }
+  {
+    name = "an extension is linked to the directory of its package";
+    outcome = map store_target machine_links;
+    expectation = [ [ ] ];
+  }
+  {
+    name = "a binding of which-key is a binding of the settings of the user";
+    outcome =
+      length
+        (source_document (settings_source {
+          extensions.which_key.bindings = [ binding ];
+        }))."whichkey.bindings";
+    expectation = 1;
+  }
+  {
+    name = "the program of neovim is the neovim of vscode-neovim";
+    outcome =
+      (source_document (settings_source {
+        extensions.neovim.program = "/bin/nvim";
+      }))."vscode-neovim.neovimExecutablePaths.linux";
+    expectation = "/bin/nvim";
+  }
+  {
+    name = "a keyring of the flavor makes vscode keep its secrets in it";
+    outcome = {
+      keyring = password_presence keyring_outcome;
+      keyring_absence = password_presence plain_outcome;
+    };
+    expectation = {
+      keyring = true;
+      keyring_absence = false;
+    };
+  }
+  {
+    name = "the monospace font of the appearance is every font of vscode";
+    outcome = font_summary (outcome_settings small_font_outcome);
+    expectation = {
+      family = "Lilex";
+      terminal_family = "Lilex";
+      size = 12;
+    };
+  }
+  {
+    name = "without a monospace font vscode keeps its own fonts";
+    outcome = font_summary (outcome_settings plain_outcome);
+    expectation = {
+      family = null;
+      terminal_family = null;
+      size = null;
+    };
+  }
+  {
+    name = "without an exception the size of the appearance reaches vscode";
+    outcome = (font_summary (outcome_settings large_font_outcome)).size;
+    expectation = 20;
+  }
+  {
+    name = "a size of 17 stated at the editor wins over the size of the appearance";
+    outcome = map outcome_size [
+      small_exception_outcome
+      large_exception_outcome
+    ];
+    expectation = [
+      17
+      17
+    ];
+  }
+  {
+    name = "vscode at 17 beside zed at the size of the appearance in one machine";
+    outcome = {
+      errors = map core.error.description font_machine_errors;
+      vscode = vscode_size 20;
+      zed = zed_size 20;
+    };
+    expectation = {
+      errors = [ ];
+      vscode = 17;
+      zed = 20;
+    };
+  }
+  {
+    name = "the terminal of the person is the external terminal of vscode";
+    outcome = (outcome_settings terminal_outcome)."terminal.external.linuxExec";
+    expectation = "kitty";
+  }
+  {
+    name = "the package of vscode is a derivation, never a text";
+    outcome = settings_errors { package = "vscode"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a binding of which-key without its name misses a field";
+    outcome = settings_errors {
+      extensions.which_key.bindings = [
+        {
+          key = "f";
+          kind = "bindings";
+        }
+      ];
+    };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a binding of which-key is a group, a command or a list of commands";
+    outcome = settings_errors {
+      extensions.which_key.bindings = [ (binding // { kind = "shortcut"; }) ];
+    };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a binding inside a group of which-key is never a group";
+    outcome = settings_errors {
+      extensions.which_key.bindings = [
+        (
+          binding
+          // {
+            bindings = [
+              {
+                key = "o";
+                name = "Open";
+                kind = "bindings";
+              }
+            ];
+          }
+        )
+      ];
+    };
+    expectation = [ "type_mismatch" ];
+  }
+]

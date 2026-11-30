@@ -1,0 +1,43 @@
+{
+  core,
+  ports,
+  ...
+}:
+let
+  inherit (core.module_system)
+    cost
+    port
+    presence
+    structure
+    type
+    ;
+  inherit (structure) field;
+  inherit (ports.system.storage) pools;
+  inherit (pools) partitions;
+  disk = structure "disk" {
+    role = field type.text { };
+    serial = field type.text { };
+    file = field type.text { };
+  };
+in
+port {
+  adapter_cost = cost.installation;
+  presence = presence.requirement;
+  markers = [ core.authority.machine_marker ];
+  dependencies = {
+    storage = type.adapter ports.system.storage;
+    disks = type.collection ports.system.hardware.disks;
+    pools = type.map (type.adapter pools);
+    partition_file_systems = type.map (type.adapter partitions.filesystem);
+    volume_file_systems = type.map (
+      type.adapter partitions.subpool.volumes.filesystem
+    );
+    bootloader = type.adapter ports.system.startup.bootloader;
+    hierarchies = type.map (type.adapter ports.flavors.base.hierarchy);
+    flavors = type.collection ports.flavors;
+  };
+  interface = structure "disks interface" {
+    writer = field type.derivation { };
+    disks = field (type.list disk) { };
+  };
+}

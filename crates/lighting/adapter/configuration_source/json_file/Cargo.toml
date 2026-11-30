@@ -1,0 +1,14 @@
+[package]
+name = "lighting_adapter_configuration_source_json_file"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+lighting_application.workspace = true
+lighting_core_lighting.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

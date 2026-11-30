@@ -1,0 +1,17 @@
+# Persistence
+
+The port `system.storage.persistence`: the state of the machine that persists while the rest of
+the root is renewed. Its `location` is the file system it persists to, named by its pool, its
+partition, its volume where the partition is a subpool, and its subvolume where the file system
+has subvolumes. Its `directories` persist on it, each with its path and its mode, and its `files`,
+each with its path and the mode of its directory. It reads the file systems of the partitions and
+of the volumes, each under the names of its pool, its partition and its volume, to find the mount
+point of its location.
+
+It also reads the home of every user in every flavor, through a dependency of the place
+`type.reception` on the port `preferences`, and keeps the paths of every home that the roles of
+its user name in `persistence.directories` and `persistence.files` on the same location, each a
+path below the home that belongs to its user.
+
+The port receives the `directories` and `files` that other ports persist, such as the state of the
+connection of the network, in the same form as its settings.

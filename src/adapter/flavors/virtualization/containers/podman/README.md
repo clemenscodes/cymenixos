@@ -1,0 +1,31 @@
+# Podman
+
+The adapter `podman` of the port `flavors.(flavor).virtualization.containers.(engine)`, with the
+podman of its `package`, that of nixpkgs by default, whose programs the hierarchy offers. Podman
+runs every container from its own process, without a daemon, so its service only serves the
+interface of the API that docker defines, for the programs that speak it.
+
+Every flavor with podman receives the real files of `/etc/containers`: `policy.json`, the default
+policy of skopeo, which admits every image; `registries.conf`, whose registries for an image
+without a registry are the `registries.search` of its settings, `docker.io` and `quay.io` by
+default; and `registries.conf.d/000-shortnames.conf`, the short names of the images
+of `containers-shortnames`.
+
+With the authority of the account, the services of every account serve the interface at the
+first login of the account, at `$XDG_RUNTIME_DIR/podman/podman.sock`, and find the privileged
+`newuidmap` and `newgidmap` below `/usr/bin`. With the authority of the machine, the service
+`podman` of the init serves it at `/run/podman/podman.sock`, which only the authority of the machine
+reaches, and the default network of the machine is the file `/etc/containers/networks/podman.json`,
+the text of `foreign_code/podman.json`, on which the containers resolve the names of each other;
+the firewall admits port 53 of UDP and TCP on every interface whose name begins with `podman`,
+where the server of names of podman answers them.
+Since no account reaches that socket, the adapter hands nothing of the machine to anyone and needs
+no acknowledgement.
+
+Where the engine of the machine prunes, the task scheduler receives the task
+`container_pruning_<engine>`, which runs `podman system prune --force` at the time of the
+`pruning` of the port.
+
+Where its `docker_compatibility` is `emulation` instead of `absence`, its default, the hierarchy
+offers the command `docker` as a link to `podman`, and with the authority of the machine the link
+`/run/docker.sock` leads to the socket of podman.

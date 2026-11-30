@@ -1,35 +1,32 @@
+pub mod parts;
+
 use plan_core_plan::argument::Argument;
 use plan_core_plan::invocation::Invocation;
 use plan_core_plan::step::Step;
 
 use crate::Error;
 use crate::command::Command;
-use crate::command::CommandParts;
-use crate::command::CommandVariable;
+use crate::command::parts::CommandParts;
+use crate::command::variable::CommandVariable;
 use crate::composition::Composition;
 use crate::conclusion::Conclusion;
 use crate::kernel_parameters::KernelParameters;
+use crate::port::failure_report::FailureReport;
 use crate::port::kernel_parameter_reader::KernelParameterReader;
 use crate::port::pause::Pause;
 use crate::port::plan_source::PlanSource;
 use crate::port::process_replacement::ProcessReplacement;
 use crate::port::program_runner::ProgramRunner;
 use crate::program_outcome::ProgramOutcome;
+use parts::ConductorParts;
 
 pub struct Conductor<C: Composition> {
     program_runner: C::ProgramRunner,
     process_replacement: C::ProcessReplacement,
+    failure_report: C::FailureReport,
     kernel_parameter_reader: C::KernelParameterReader,
     pause: C::Pause,
     plan_source: C::PlanSource,
-}
-
-pub struct ConductorParts<C: Composition> {
-    pub program_runner: C::ProgramRunner,
-    pub process_replacement: C::ProcessReplacement,
-    pub kernel_parameter_reader: C::KernelParameterReader,
-    pub pause: C::Pause,
-    pub plan_source: C::PlanSource,
 }
 
 impl<C: Composition> From<ConductorParts<C>> for Conductor<C> {
@@ -37,6 +34,7 @@ impl<C: Composition> From<ConductorParts<C>> for Conductor<C> {
         let ConductorParts {
             program_runner,
             process_replacement,
+            failure_report,
             kernel_parameter_reader,
             pause,
             plan_source,
@@ -44,6 +42,7 @@ impl<C: Composition> From<ConductorParts<C>> for Conductor<C> {
         Self {
             program_runner,
             process_replacement,
+            failure_report,
             kernel_parameter_reader,
             pause,
             plan_source,
@@ -116,10 +115,7 @@ impl<C: Composition> Conductor<C> {
         let environment = invocation
             .environment()
             .iter()
-            .map(|variable| CommandVariable {
-                name: variable.name().to_owned(),
-                value: variable.value().to_owned(),
-            })
+            .map(CommandVariable::from)
             .collect();
         let program = invocation.program().to_owned();
         let parts = CommandParts {
@@ -164,6 +160,7 @@ impl<C: Composition> Conductor<C> {
     ) -> Result<Conclusion, Error> {
         match maybe_rescue {
             Some(rescue) => {
+                self.failure_report.report_failure(&step_name, &status_text);
                 let subject_name = "the rescue".to_owned();
                 let command = self.try_resolve_command(rescue, &subject_name)?;
                 Err(self.replacement_error(&command))
@@ -190,213 +187,13 @@ impl<C: Composition> Conductor<C> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core::convert::Infallible;
-    use core::fmt;
     use core::time::Duration;
-    use plan_core_plan::invocation::InvocationParts;
-    use plan_core_plan::plan::Plan;
-    use plan_core_plan::plan::PlanParts;
     use plan_core_plan::retry::Retry;
-    use plan_core_plan::retry::RetryParts;
-    use plan_core_plan::step::StepParts;
+    use plan_core_plan::retry::parts::RetryParts;
     use plan_core_plan::step::name::Name;
-    use std::sync::Mutex;
+    use plan_core_plan::step::parts::StepParts;
 
-    mod fixture {
-        use super::*;
-
-        #[derive(Debug)]
-        pub struct FixtureError {
-            pub description: String,
-        }
-
-        impl fmt::Display for FixtureError {
-            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str(&self.description)
-            }
-        }
-
-        impl core::error::Error for FixtureError {}
-
-        pub struct ProgramRunnerFixture {
-            pub failures: Mutex<Vec<String>>,
-            pub commands: Mutex<Vec<String>>,
-        }
-
-        impl ProgramRunner for ProgramRunnerFixture {
-            type Error = FixtureError;
-
-            fn try_complete_program(
-                &self,
-                command: &Command,
-            ) -> Result<ProgramOutcome, Self::Error> {
-                let line = std::iter::once(command.program())
-                    .chain(command.arguments().iter().map(String::as_str))
-                    .collect::<Vec<&str>>()
-                    .join(" ");
-                let mut commands = self.commands.lock().map_err(|error| FixtureError {
-                    description: error.to_string(),
-                })?;
-                commands.push(line);
-                let mut failures = self.failures.lock().map_err(|error| FixtureError {
-                    description: error.to_string(),
-                })?;
-                let failure_position = failures
-                    .iter()
-                    .position(|program| program == command.program());
-                match failure_position {
-                    Some(position) => {
-                        failures.remove(position);
-                        Ok(ProgramOutcome::Failure {
-                            status_text: "exit status: 1".to_owned(),
-                        })
-                    }
-                    None => Ok(ProgramOutcome::Success),
-                }
-            }
-        }
-
-        pub struct ProcessReplacementFixture {
-            pub replacements: Mutex<Vec<String>>,
-        }
-
-        impl ProcessReplacement for ProcessReplacementFixture {
-            type Error = FixtureError;
-
-            fn try_replace_process(&self, command: &Command) -> Result<Infallible, Self::Error> {
-                let line = std::iter::once(command.program())
-                    .chain(command.arguments().iter().map(String::as_str))
-                    .collect::<Vec<&str>>()
-                    .join(" ");
-                let mut replacements = self.replacements.lock().map_err(|error| FixtureError {
-                    description: error.to_string(),
-                })?;
-                replacements.push(line);
-                Err(FixtureError {
-                    description: "the fixture replaces no process".to_owned(),
-                })
-            }
-        }
-
-        pub struct KernelParameterReaderFixture {
-            pub command_line: String,
-        }
-
-        impl KernelParameterReader for KernelParameterReaderFixture {
-            type Error = FixtureError;
-
-            fn try_read_kernel_parameters(&self) -> Result<KernelParameters, Self::Error> {
-                let command_line = self.command_line.as_str();
-                Ok(KernelParameters::from(command_line))
-            }
-        }
-
-        pub struct PauseFixture {
-            pub pauses: Mutex<Vec<Duration>>,
-        }
-
-        impl Pause for PauseFixture {
-            fn pause(&self, duration: Duration) {
-                if let Ok(mut pauses) = self.pauses.lock() {
-                    pauses.push(duration);
-                }
-            }
-        }
-
-        pub struct PlanSourceFixture {
-            pub plan: Plan,
-        }
-
-        impl PlanSource for PlanSourceFixture {
-            type Error = FixtureError;
-
-            fn try_read_plan(&self) -> Result<Plan, Self::Error> {
-                let plan = self.plan.clone();
-                Ok(plan)
-            }
-        }
-
-        pub struct CompositionFixture;
-
-        impl Composition for CompositionFixture {
-            type ProgramRunner = ProgramRunnerFixture;
-            type ProcessReplacement = ProcessReplacementFixture;
-            type KernelParameterReader = KernelParameterReaderFixture;
-            type Pause = PauseFixture;
-            type PlanSource = PlanSourceFixture;
-        }
-
-        pub fn invocation_factory(program: &str, arguments: Vec<Argument>) -> Invocation {
-            let parts = InvocationParts {
-                program: program.to_owned(),
-                arguments,
-                environment: Vec::new(),
-            };
-            Invocation::from(parts)
-        }
-
-        pub fn step_factory(
-            name: &str,
-            program: &str,
-            predecessors: &[&str],
-            retry: Option<Retry>,
-        ) -> Step {
-            let invocation = invocation_factory(program, Vec::new());
-            let predecessor_names = predecessors.iter().map(|text| Name::from(*text)).collect();
-            let step_name = Name::from(name);
-            let parts = StepParts {
-                name: step_name,
-                invocation,
-                predecessors: predecessor_names,
-                retry,
-            };
-            Step::from(parts)
-        }
-
-        pub fn conductor_factory(
-            plan: Plan,
-            failures: Vec<String>,
-        ) -> Conductor<CompositionFixture> {
-            let parts = ConductorParts {
-                program_runner: ProgramRunnerFixture {
-                    failures: Mutex::new(failures),
-                    commands: Mutex::new(Vec::new()),
-                },
-                process_replacement: ProcessReplacementFixture {
-                    replacements: Mutex::new(Vec::new()),
-                },
-                kernel_parameter_reader: KernelParameterReaderFixture {
-                    command_line: "console=ttyS0 init=/nix/store/generation/activation".to_owned(),
-                },
-                pause: PauseFixture {
-                    pauses: Mutex::new(Vec::new()),
-                },
-                plan_source: PlanSourceFixture { plan },
-            };
-            Conductor::from(parts)
-        }
-
-        pub fn plan_factory(
-            steps: Vec<Step>,
-            handoff: Option<Invocation>,
-            rescue: Option<Invocation>,
-        ) -> Plan {
-            let parts = PlanParts {
-                steps,
-                handoff,
-                rescue,
-            };
-            Plan::from(parts)
-        }
-    }
-
-    mod helper {
-        use super::*;
-
-        pub fn recorded_lines(lines: &Mutex<Vec<String>>) -> Vec<String> {
-            lines.lock().map(|guard| guard.clone()).unwrap_or_default()
-        }
-    }
+    use crate::fixture;
 
     #[test]
     fn a_plan_completes_its_steps_in_order_and_hands_off_with_a_parameter_of_the_kernel() {
@@ -411,8 +208,8 @@ mod tests {
 
         let outcome = conductor.try_conduct_plan();
 
-        let commands = helper::recorded_lines(&conductor.program_runner.commands);
-        let replacements = helper::recorded_lines(&conductor.process_replacement.replacements);
+        let commands = conductor.program_runner.commands();
+        let replacements = conductor.process_replacement.replacements();
         assert_eq!(commands, vec!["/bin/modprobe", "/bin/mount"]);
         assert_eq!(
             replacements,
@@ -445,10 +242,12 @@ mod tests {
             status_text: "exit status: 1".to_owned(),
         });
         assert_eq!(outcome, expectation);
+        let reports = conductor.failure_report.reports();
+        assert_eq!(reports, Vec::<String>::new());
     }
 
     #[test]
-    fn a_step_that_fails_hands_the_process_to_the_rescue() {
+    fn a_step_that_fails_is_reported_and_then_hands_the_process_to_the_rescue() {
         let mount = fixture::step_factory("mount", "/bin/mount", &[], None);
         let rescue = fixture::invocation_factory("/bin/sh", Vec::new());
         let plan = fixture::plan_factory(vec![mount], None, Some(rescue));
@@ -456,8 +255,12 @@ mod tests {
 
         let outcome = conductor.try_conduct_plan();
 
-        let replacements = helper::recorded_lines(&conductor.process_replacement.replacements);
+        let replacements = conductor.process_replacement.replacements();
         assert_eq!(replacements, vec!["/bin/sh"]);
+        let reports = conductor.failure_report.reports();
+        let counts = conductor.process_replacement.reports_before_replacement();
+        assert_eq!(reports, vec!["mount: exit status: 1"]);
+        assert_eq!(counts, vec![1]);
         assert!(matches!(outcome, Err(Error::Replacement { .. })));
     }
 
@@ -475,13 +278,8 @@ mod tests {
 
         let outcome = conductor.try_conduct_plan();
 
-        let pauses = conductor
-            .pause
-            .pauses
-            .lock()
-            .map(|guard| guard.len())
-            .unwrap_or_default();
-        assert_eq!(pauses, 2);
+        let pauses = conductor.pause.pauses();
+        assert_eq!(pauses.len(), 2);
         assert_eq!(outcome, Ok(Conclusion::Completion));
     }
 

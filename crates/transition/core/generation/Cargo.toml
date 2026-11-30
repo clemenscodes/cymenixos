@@ -4,5 +4,9 @@ edition.workspace = true
 version.workspace = true
 publish.workspace = true
 
+[dependencies]
+transition_core_entry.workspace = true
+transition_core_permission.workspace = true
+
 [lints]
 workspace = true

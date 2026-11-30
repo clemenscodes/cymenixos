@@ -1,0 +1,15 @@
+{
+  stdenvNoCC,
+  source,
+  theme_file,
+}:
+stdenvNoCC.mkDerivation {
+  name = "cymenix";
+  src = source;
+  dontBuild = true;
+  installPhase = ''
+    cp --recursive . "$out"
+    chmod --recursive u+w "$out"
+    cp "${theme_file}" "$out/Theme.qml"
+  '';
+}

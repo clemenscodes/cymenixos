@@ -1,0 +1,475 @@
+{
+  core,
+  platform,
+}:
+let
+  inherit (builtins)
+    all
+    attrNames
+    elem
+    elemAt
+    filter
+    head
+    lessThan
+    match
+    removeAttrs
+    sort
+    substring
+    ;
+  generation_pattern = "/nix/store/[a-z0-9]+-generation";
+  activation_pattern = "init=${generation_pattern}/flavors/console/activation";
+  flavor = kernel_adapter: {
+    startup = {
+      kernel.adapter = kernel_adapter;
+      initramfs.adapter = "cpio";
+      init.adapter = "runit";
+    };
+    base = {
+      hierarchy.adapter = "linux";
+      userland.adapter = "busybox";
+      logging.adapter = "svlogd";
+    };
+    session.login = {
+      adapter = "agetty";
+      terminals = [ "ttyS0" ];
+    };
+    identity.host_name = {
+      adapter = "linux";
+      name = "cymenixos";
+    };
+    virtualization.hardware.adapter = "qemu";
+  };
+  system = {
+    users.adapter = "account_database";
+    hardware = {
+      disks.system.serial = "cymenixos-system";
+      firmware.platform.adapter = "libreboot";
+      processor.adapter = "amd";
+    };
+    startup.bootloader = {
+      adapter = "grub_libreboot";
+      menu.timeout = 1;
+    };
+    storage = {
+      adapter = "linux";
+      root = {
+        pool = "system";
+        partition = "root";
+      };
+      pools.system = {
+        adapter = "gpt";
+        disks = [ "system" ];
+        partitions.root = {
+          position = 1;
+          filesystem.adapter = "ext4";
+        };
+      };
+      disks.adapter = "image";
+    };
+  };
+  machine = platform.machine {
+    inherit system;
+    flavors = {
+      default_flavor = "console";
+      console = flavor "linux";
+    };
+  };
+  two_flavors = platform.machine {
+    inherit system;
+    flavors = {
+      default_flavor = "gaming";
+      desktop = flavor "linux";
+      gaming = flavor "linux";
+    };
+  };
+  init_parameter = elemAt machine.flavors.console.parameters 1;
+  role_machine = platform.machine {
+    system = system // {
+      users = {
+        adapter = "account_database";
+        accounts = {
+          alice = { };
+          bob = { };
+        };
+      };
+    };
+    flavors = {
+      default_flavor = "console";
+      console = flavor "linux" // {
+        applications.terminal.adapter = "kitty";
+      };
+    };
+    preferences.alice = {
+      applications.terminal.adapters.kitty.shell = "zsh";
+      session.shell.adapter = "zsh";
+    };
+  };
+  service_flavor =
+    let
+      base_flavor = flavor "linux";
+    in
+    base_flavor
+    // {
+      session = base_flavor.session // {
+        account_services.adapter = "turnstile";
+      };
+      security.authentication.stack.adapter = "linux_pam";
+    };
+  service_machine = platform.machine {
+    system = system // {
+      users = {
+        adapter = "account_database";
+        accounts = {
+          alice = { };
+          bob = { };
+        };
+      };
+      storage = system.storage // {
+        persistence = {
+          adapter = "bind_mount";
+          location = {
+            pool = "system";
+            partition = "root";
+          };
+        };
+      };
+    };
+    flavors = {
+      default_flavor = "desktop";
+      desktop = service_flavor;
+      gaming = service_flavor // {
+        applications.remote.shell.adapter = "openssh";
+      };
+    };
+    preferences.alice.applications.keys.agent.adapter = "gnupg";
+  };
+  service_record =
+    path: receiver_path:
+    let
+      record_presence =
+        record: record.path == path && record.receiver_path == receiver_path;
+      inherit (service_machine.outcome) contribution_records;
+    in
+    (head (filter record_presence contribution_records)).value;
+  persistence_path = [
+    "system"
+    "storage"
+    "persistence"
+  ];
+  persistence_record = service_record persistence_path;
+  initramfs_path = [
+    "flavors"
+    "startup"
+    "initramfs"
+  ];
+  hierarchy_path = [
+    "flavors"
+    "base"
+    "hierarchy"
+  ];
+  kept_home_paths =
+    let
+      inherit (persistence_record initramfs_path) steps;
+      step_path = step: match "persistence (/home/[^ ]*)" step.name;
+      bind_presence = step: step_path step != null;
+      bind_steps = filter bind_presence steps.root;
+      bind_path = step: head (step_path step);
+    in
+    sort lessThan (map bind_path bind_steps);
+  ownership_steps = (persistence_record hierarchy_path).steps.start;
+  ownership_record = step: {
+    inherit (step) name;
+    arguments = map (argument: argument.text) step.invocation.arguments;
+  };
+  account_definition_paths =
+    flavor_name:
+    let
+      turnstile_path = [
+        "flavors"
+        flavor_name
+        "session"
+        "account_services"
+      ];
+      turnstile_record = service_record turnstile_path hierarchy_path;
+      file_path = file: file.path;
+      file_paths = map file_path turnstile_record.configuration_files;
+      account_presence = path: match "/etc/turnstile/account/.*" path != null;
+    in
+    filter account_presence file_paths;
+  entry_path = entry: entry.path;
+  alice_path = path: match "/home/alice/.*" path != null;
+  hierarchy_record =
+    record:
+    record.receiver_path == [
+      "flavors"
+      "base"
+      "hierarchy"
+    ]
+    &&
+      record.path == [
+        "system"
+        "users"
+      ];
+  account_records =
+    let
+      inherit (role_machine.outcome) contribution_records;
+    in
+    (head (filter hierarchy_record contribution_records)).value.accounts;
+  login_shell =
+    name:
+    let
+      name_presence = account: account.name == name;
+    in
+    (head (filter name_presence account_records)).shell;
+  home_paths =
+    user_name: map entry_path role_machine.homes.console.${user_name}.entries;
+in
+[
+  {
+    name = "a machine of the platform Linux assembles without errors";
+    outcome = map core.error.description machine.errors;
+    expectation = [ ];
+  }
+  {
+    name =
+      "the boot entry of a flavor states the parameters of its "
+      + "hardware and the init of its activation";
+    outcome = map (
+      parameter: substring 0 5 parameter
+    ) machine.flavors.console.parameters;
+    expectation = [
+      "conso"
+      "init="
+    ];
+  }
+  {
+    name =
+      "the init of a flavor is the activation of that flavor "
+      + "inside the generation of the machine";
+    outcome = match activation_pattern init_parameter != null;
+    expectation = true;
+  }
+  {
+    name = "the GRUB menu of Libreboot keeps the graphics mode of the payload";
+    outcome =
+      let
+        inherit (machine.bootloader.menu) entry_template;
+      in
+      match ".*set gfxpayload=keep.*" entry_template != null;
+    expectation = true;
+  }
+  {
+    name = "the default flavor comes first, the others follow";
+    outcome = two_flavors.flavor_order;
+    expectation = [
+      "gaming"
+      "desktop"
+    ];
+  }
+  {
+    name = "a root partition is found by its identifier";
+    outcome = map (file_system: file_system.device) machine.file_systems;
+    expectation = [
+      "PARTUUID=${
+        import ../../../system/storage/pools/gpt/identifier {
+          pool = "system";
+          partition = "root";
+        }
+      }"
+    ];
+  }
+  {
+    name = "a flavor without its init misses a node";
+    outcome =
+      map (machine_error: { inherit (machine_error) variant path; })
+        (platform.machine {
+          inherit system;
+          flavors = {
+            default_flavor = "console";
+            console = removeAttrs (flavor "linux") [ "startup" ] // {
+              startup = removeAttrs (flavor "linux").startup [ "init" ];
+            };
+          };
+        }).errors;
+    expectation = [
+      {
+        variant = "node_absence";
+        path = [
+          "flavors"
+          "console"
+          "startup"
+          "init"
+        ];
+      }
+    ];
+  }
+  {
+    name = "a flavor without a file hierarchy misses its node";
+    outcome =
+      (platform.machine {
+        inherit system;
+        flavors = {
+          default_flavor = "rescue";
+          rescue = { };
+          console = flavor "linux";
+        };
+      }).errors;
+    expectation = [
+      {
+        variant = "node_absence";
+        path = [
+          "flavors"
+          "rescue"
+          "base"
+          "hierarchy"
+        ];
+        key = "flavors.(flavor).base.hierarchy";
+      }
+    ];
+  }
+  {
+    name = "an adapter the port does not have is an adapter absence";
+    outcome =
+      map (machine_error: machine_error.variant)
+        (platform.machine {
+          inherit system;
+          flavors = {
+            default_flavor = "console";
+            console = flavor "hurd";
+          };
+        }).errors;
+    expectation = [ "adapter_absence" ];
+  }
+  {
+    name = "a machine with the roles of its users assembles without errors";
+    outcome = map core.error.description role_machine.errors;
+    expectation = [ ];
+  }
+  {
+    name =
+      "every flavor has the home of every user, with or without an "
+      + "entry, and its paths live below that home";
+    outcome = {
+      alice = all alice_path (home_paths "alice");
+      kitty = elem "/home/alice/.config/kitty/kitty.conf" (home_paths "alice");
+      bob = home_paths "bob";
+    };
+    expectation = {
+      alice = true;
+      kitty = true;
+      bob = [
+        "/home/bob/.local/state/cymenixos/profile"
+        "/home/bob/.config/kitty/kitty.conf"
+        "/home/bob/.local/state/cymenixos/environment"
+      ];
+    };
+  }
+  {
+    name = "the manifest of a flavor records the home of every user";
+    outcome = attrNames role_machine.manifests.console.homes;
+    expectation = [
+      "alice"
+      "bob"
+    ];
+  }
+  {
+    name = "the manifest records every managed path of a home as its home states it";
+    outcome =
+      role_machine.manifests.console.homes.bob
+      == role_machine.homes.console.bob.entries;
+    expectation = true;
+  }
+  {
+    name = "the manifest of a flavor without an authorization records no grant";
+    outcome = role_machine.manifests.console.grants;
+    expectation = [ ];
+  }
+  {
+    name = "the entry of a user changes the home of that user alone";
+    outcome =
+      let
+        kitty_source =
+          user_name:
+          let
+            inherit (role_machine.homes.console.${user_name}) entries;
+            kitty_path = "/home/${user_name}/.config/kitty/kitty.conf";
+            kitty_presence = entry: entry.path == kitty_path;
+          in
+          (head (filter kitty_presence entries)).source;
+      in
+      kitty_source "alice" == kitty_source "bob";
+    expectation = false;
+  }
+  {
+    name =
+      "a machine whose users keep paths and run services of their roles"
+      + " assembles without errors";
+    outcome = map core.error.description service_machine.errors;
+    expectation = [ ];
+  }
+  {
+    name =
+      "the persistence keeps every path the roles of every user name in"
+      + " every flavor";
+    outcome = kept_home_paths;
+    expectation = [
+      "/home/alice/.gnupg"
+      "/home/alice/.ssh"
+      "/home/bob/.ssh"
+    ];
+  }
+  {
+    name = "every user owns the paths it keeps, and no path of another user";
+    outcome = map ownership_record ownership_steps;
+    expectation = [
+      {
+        name = "persistence owner alice";
+        arguments = [
+          "--no-dereference"
+          "alice:"
+          "/home/alice"
+          "/home/alice/.gnupg"
+          "/home/alice/.ssh"
+        ];
+      }
+      {
+        name = "persistence owner bob";
+        arguments = [
+          "--no-dereference"
+          "bob:"
+          "/home/bob"
+          "/home/bob/.ssh"
+        ];
+      }
+    ];
+  }
+  {
+    name =
+      "the account services of a flavor define the services of exactly the"
+      + " users whose roles in that flavor name any";
+    outcome = {
+      desktop = account_definition_paths "desktop";
+      gaming = account_definition_paths "gaming";
+    };
+    expectation = {
+      desktop = [ "/etc/turnstile/account/alice" ];
+      gaming = [
+        "/etc/turnstile/account/alice"
+        "/etc/turnstile/account/bob"
+      ];
+    };
+  }
+  {
+    name =
+      "the shell role of a user is the login shell of the account, "
+      + "and an account without one keeps the shell of its login";
+    outcome = {
+      alice = match ".*/bin/zsh" (login_shell "alice") != null;
+      bob = match ".*/bin/bash" (login_shell "bob") != null;
+    };
+    expectation = {
+      alice = true;
+      bob = true;
+    };
+  }
+]

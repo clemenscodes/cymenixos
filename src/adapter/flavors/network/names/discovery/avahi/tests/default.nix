@@ -1,0 +1,97 @@
+{ platform, ... }:
+let
+  inherit (builtins)
+    baseNameOf
+    concatStringsSep
+    filter
+    head
+    match
+    tail
+    ;
+  node_path = "flavors/network/names/discovery";
+  avahi = platform.tree.nodes.${node_path}.adapters.avahi;
+  implementation = avahi.implementation {
+    node.publications = [ "addresses" ];
+    settings = { };
+    dependencies = { };
+    contributions = [ ];
+    collection = { };
+    entries = { };
+    manifest = { };
+    context = { };
+  };
+  receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
+  contribution_of =
+    receiver:
+    let
+      receiver_presence = contribution: receiver_name contribution == receiver;
+    in
+    (head (filter receiver_presence implementation.contributions)).value;
+  hierarchy = contribution_of "flavors.base.hierarchy";
+  init_work = contribution_of "flavors.startup.init";
+  inherit (init_work) services;
+  cache_service = head (tail services);
+  cache_library = cache_service.invocation.environment.LD_LIBRARY_PATH;
+  service_name = service: service.name;
+  service_program = service: baseNameOf service.invocation.program;
+  argument_text = argument: argument.text;
+in
+[
+  {
+    name = "an avahi contributes to four receivers";
+    outcome = map receiver_name implementation.contributions;
+    expectation = [
+      "flavors.startup.init"
+      "flavors.services.message_bus"
+      "flavors.network.protection.firewall"
+      "flavors.base.hierarchy"
+    ];
+  }
+  {
+    name = "an avahi runs its daemon and the cache of names as services";
+    outcome = map service_name services;
+    expectation = [
+      "avahi"
+      "name_service_cache"
+    ];
+  }
+  {
+    name = "the daemon of an avahi reads its configuration file and logs to its service";
+    outcome = {
+      program = service_program (head services);
+      arguments = map argument_text (head services).invocation.arguments;
+    };
+    expectation = {
+      program = "avahi-daemon";
+      arguments = [ "--file=/etc/avahi/avahi-daemon.conf" ];
+    };
+  }
+  {
+    name = "the cache of names of an avahi loads the library of mDNS";
+    outcome = match ".*-nss-mdns-.*/lib" cache_library != null;
+    expectation = true;
+  }
+  {
+    name = "an avahi opens the port 5353 of UDP in the firewall";
+    outcome = (contribution_of "flavors.network.protection.firewall").openings;
+    expectation = [
+      {
+        protocol = "user_datagram_protocol";
+        port = 5353;
+      }
+    ];
+  }
+  {
+    name = "an avahi resolves host names through mDNS and keeps its account";
+    outcome = {
+      inherit (hierarchy) host_names service_accounts directories;
+      files = map (file: file.path) hierarchy.configuration_files;
+    };
+    expectation = {
+      host_names.sources = [ "mdns4_minimal [NOTFOUND=return]" ];
+      service_accounts = [ { name = "avahi"; } ];
+      directories = [ { path = "/run/nscd"; } ];
+      files = [ "/etc/avahi/avahi-daemon.conf" ];
+    };
+  }
+]

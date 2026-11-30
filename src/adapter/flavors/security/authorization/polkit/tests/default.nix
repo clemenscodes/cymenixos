@@ -1,0 +1,585 @@
+{
+  core,
+  platform,
+}:
+let
+  inherit (builtins)
+    filter
+    head
+    map
+    match
+    ;
+  inherit (core) authentication permission;
+  inherit (permission) condition resources;
+  authorization = platform.tree.nodes."flavors/security/authorization";
+  inherit (authorization.adapters) polkit;
+  acknowledgement = permission.acknowledgement.machine_authority;
+  session_login.presence.device_marker = "uaccess";
+  outcome =
+    {
+      accounts ? { },
+      service_identities ? { },
+      factors ? null,
+      login ? session_login,
+      privilege_elevation ? null,
+      contributions ? [ ],
+    }:
+    polkit.implementation {
+      node = { inherit accounts service_identities; };
+      dependencies = { inherit factors login privilege_elevation; };
+      inherit contributions;
+    };
+  yielded = outcome { };
+  receiver_key = contribution: contribution.receiver.key;
+  receiver_keys = map receiver_key yielded.contributions;
+  receiving = key: contribution: receiver_key contribution == key;
+  value_for =
+    key:
+    let
+      matching = filter (receiving key) yielded.contributions;
+    in
+    (head matching).value;
+  hierarchy = value_for "flavors.(flavor).base.hierarchy";
+  init = value_for "flavors.(flavor).startup.init";
+  store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
+  entry_path = entry: entry.path;
+  service_name = service: service.name;
+  error_variant = error: error.variant;
+  present_reboot = permission.grant resources.power [ "reboot" ] {
+    condition = condition.presence;
+  };
+  alice_outcome = outcome { accounts.alice.grants = [ present_reboot ]; };
+  guarded_administration =
+    permission.grant resources.hypervisor [ "administer" ]
+      {
+        inherit acknowledgement;
+        condition = condition.authentication (authentication.factor "phrase");
+      };
+  guarded_errors =
+    entries:
+    (outcome {
+      accounts.clemens.grants = [ guarded_administration ];
+      factors = { inherit entries; };
+    }).errors;
+  authority_grant = permission.grant resources.machine_authority [ "act" ] {
+    inherit acknowledgement;
+    condition = condition.disjunction [
+      condition.origin_seat
+      (condition.authentication (authentication.factor "phrase"))
+    ];
+  };
+  present_audio = permission.grant resources.audio [ "use" ] {
+    condition = condition.presence;
+  };
+  record_mechanisms = record: record.mechanisms;
+  received_value =
+    result: key:
+    let
+      matching = filter (receiving key) result.contributions;
+    in
+    (head matching).value;
+  device_value = result: {
+    mechanisms = map record_mechanisms result.interface.grants;
+    inherit (received_value result "flavors.(flavor).hardware.devices") access;
+  };
+  elevation_value = result: {
+    mechanisms = map record_mechanisms result.interface.grants;
+    inherit (received_value result "flavors.(flavor).base.hierarchy") memberships;
+  };
+  sudo_elevation = {
+    mechanism = permission.mechanism {
+      name = "sudo";
+      requirements = [ "authentication" ];
+    };
+    groups = {
+      confirmation = "wheel";
+      conjunction = "sudo_conjunction";
+      passage = "sudo_passage";
+    };
+  };
+  open_authority = permission.grant resources.machine_authority [ "act" ] {
+    inherit acknowledgement;
+  };
+  confirmed_authority = permission.grant resources.machine_authority [ "act" ] {
+    inherit acknowledgement;
+    condition = condition.authentication (authentication.factor "phrase");
+  };
+  joint_authority = permission.grant resources.machine_authority [ "act" ] {
+    inherit acknowledgement;
+    condition = condition.authentication (
+      authentication.conjunction [
+        (authentication.factor "phrase")
+        (authentication.factor "token")
+      ]
+    );
+  };
+  seated_authority = permission.grant resources.machine_authority [ "act" ] {
+    inherit acknowledgement;
+    condition = condition.origin_seat;
+  };
+  public_tree = permission.resource.file_tree {
+    name = "public";
+    path = "/home/alice/public";
+    owner = permission.owner.account "alice";
+  };
+  connection_message = {
+    destination = "org.bluez";
+    interface = "org.bluez.Device1";
+    member = "Connect";
+  };
+  bluetooth_realization = {
+    group = null;
+    resource_name = "bluetooth";
+    actions = [ "use" ];
+    messages = [ connection_message ];
+  };
+  bluetooth_contributions = [ { realizations = [ bluetooth_realization ]; } ];
+  bus_value = result: {
+    mechanisms = map record_mechanisms result.interface.grants;
+    inherit (received_value result "flavors.(flavor).services.message_bus") access;
+  };
+  docker_realization = {
+    messages = [ ];
+    resource_name = "container_engine";
+    actions = [ "administer" ];
+    group = "docker";
+  };
+  docker_administration = permission.grant resources.container_engine [
+    "administer"
+  ] { inherit acknowledgement; };
+  capability_need = permission.need {
+    principal = permission.principal.service_identity "sunshine";
+    resource = resources.container_engine;
+    actions = [ "administer" ];
+    mechanisms = [ "capability" ];
+  };
+  sunshine_need = permission.need {
+    principal = permission.principal.service_identity "sunshine";
+    resource = resources.hypervisor;
+    actions = [ "administer" ];
+  };
+  need_contribution.needs = [ sunshine_need ];
+in
+[
+  {
+    name = "polkit declares no settings of its own";
+    outcome = polkit.settings.fields;
+    expectation = { };
+  }
+  {
+    name = "polkit contributes to the init, the bus, the stack, the devices and the hierarchy";
+    outcome = receiver_keys;
+    expectation = [
+      "flavors.(flavor).startup.init"
+      "flavors.(flavor).services.message_bus"
+      "flavors.(flavor).security.authentication.stack"
+      "flavors.(flavor).hardware.devices"
+      "flavors.(flavor).base.hierarchy"
+    ];
+  }
+  {
+    name = "polkit without grants yields no error";
+    outcome = yielded.errors;
+    expectation = [ ];
+  }
+  {
+    name = "polkit starts its daemon as a service of the init";
+    outcome = map service_name init.services;
+    expectation = [ "polkit" ];
+  }
+  {
+    name = "the daemon of polkit runs without debugging";
+    outcome =
+      map (argument: argument.text)
+        (head init.services).invocation.arguments;
+    expectation = [ "--no-debug" ];
+  }
+  {
+    name = "the rules of the grants live in the rules directory";
+    outcome = map entry_path hierarchy.configuration_files;
+    expectation = [ "/etc/polkit-1/rules.d/10-grants.rules" ];
+  }
+  {
+    name = "the file of the rules of the grants is named 10-grants.rules";
+    outcome = map (file: store_name file.source) hierarchy.configuration_files;
+    expectation = [ "10-grants.rules" ];
+  }
+  {
+    name = "the interface records a grant with its condition and its mechanism";
+    outcome = alice_outcome.interface.grants;
+    expectation = [
+      {
+        principal = permission.principal.account "alice";
+        resource_name = "power";
+        kind_name = "power";
+        actions = [ "reboot" ];
+        condition_description = "in an active local session";
+        role_name = null;
+        mechanisms = [ "polkit_rule" ];
+      }
+    ];
+  }
+  {
+    name = "presence without a login that knows the session is an enforcement absence";
+    outcome =
+      map error_variant
+        (outcome {
+          accounts.alice.grants = [ present_reboot ];
+          login = null;
+        }).errors;
+    expectation = [ "enforcement_absence" ];
+  }
+  {
+    name = "an authentication inside a disjunction is an enforcement absence";
+    outcome =
+      map (error: error.condition_variant)
+        (outcome {
+          accounts.clemens.grants = [ authority_grant ];
+          factors.entries.phrase = { };
+        }).errors;
+    expectation = [ "authentication" ];
+  }
+  {
+    name = "a resource no mechanism of polkit governs is a mechanism absence";
+    outcome =
+      map error_variant
+        (outcome {
+          accounts.alice.grants = [
+            (permission.grant resources.container_engine [ "use" ] { })
+          ];
+        }).errors;
+    expectation = [ "mechanism_absence" ];
+  }
+  {
+    name = "an action whose service answers every caller is an open service";
+    outcome =
+      map (record: record.mechanisms)
+        (outcome {
+          accounts.alice.grants = [
+            (permission.grant resources.time [ "observe" ] { })
+          ];
+        }).interface.grants;
+    expectation = [ [ "open_service" ] ];
+  }
+  {
+    name = "the need of a service is a grant of its service identity";
+    outcome =
+      map (record: record.principal)
+        (outcome {
+          service_identities.sunshine = { inherit acknowledgement; };
+          contributions = [ need_contribution ];
+        }).interface.grants;
+    expectation = [ (permission.principal.service_identity "sunshine") ];
+  }
+  {
+    name = "a need its service realizes itself keeps the mechanisms it names";
+    outcome =
+      map record_mechanisms
+        (outcome {
+          service_identities.sunshine = { inherit acknowledgement; };
+          contributions = [ { needs = [ capability_need ]; } ];
+        }).interface.grants;
+    expectation = [ [ "capability" ] ];
+  }
+  {
+    name = "a grant a realization covers joins the group of the realization";
+    outcome = elevation_value (outcome {
+      accounts.clemens.grants = [ docker_administration ];
+      contributions = [ { realizations = [ docker_realization ]; } ];
+    });
+    expectation = {
+      mechanisms = [ [ "group" ] ];
+      memberships = [
+        {
+          group = "docker";
+          account = "clemens";
+        }
+      ];
+    };
+  }
+  {
+    name = "an action no realization covers stays a mechanism absence";
+    outcome =
+      map (error: error.action_name)
+        (outcome {
+          accounts.alice.grants = [
+            (permission.grant resources.container_engine [ "use" ] { })
+          ];
+          contributions = [ { realizations = [ docker_realization ]; } ];
+        }).errors;
+    expectation = [ "use" ];
+  }
+  {
+    name = "a condition on a grant a group realizes is an enforcement absence";
+    outcome =
+      map (error: error.mechanism_name)
+        (outcome {
+          accounts.clemens.grants = [
+            (permission.grant resources.container_engine [ "administer" ] {
+              inherit acknowledgement;
+              condition = condition.presence;
+            })
+          ];
+          contributions = [ { realizations = [ docker_realization ]; } ];
+        }).errors;
+    expectation = [ "group" ];
+  }
+  {
+    name = "a grant a realization of messages covers is an access to the bus";
+    outcome = bus_value (outcome {
+      accounts.alice.grants = [
+        (permission.grant resources.bluetooth [ "use" ] { })
+      ];
+      contributions = bluetooth_contributions;
+    });
+    expectation = {
+      mechanisms = [ [ "bus_policy" ] ];
+      access = [
+        {
+          accounts = [ "alice" ];
+          messages = [ connection_message ];
+        }
+      ];
+    };
+  }
+  {
+    name = "a condition on a grant a policy of the bus realizes is an enforcement absence";
+    outcome =
+      map (error: error.mechanism_name)
+        (outcome {
+          accounts.alice.grants = [
+            (permission.grant resources.bluetooth [ "use" ] {
+              condition = condition.presence;
+            })
+          ];
+          contributions = bluetooth_contributions;
+        }).errors;
+    expectation = [ "bus_policy" ];
+  }
+  {
+    name = "an action of bluetooth no realization of messages covers is a mechanism absence";
+    outcome =
+      map (error: error.action_name)
+        (outcome {
+          accounts.alice.grants = [
+            (permission.grant resources.bluetooth [ "administer" ] {
+              inherit acknowledgement;
+            })
+          ];
+          contributions = bluetooth_contributions;
+        }).errors;
+    expectation = [ "administer" ];
+  }
+  {
+    name = "a flavor without a grant of the bus gives the bus no access";
+    outcome = (value_for "flavors.(flavor).services.message_bus").access;
+    expectation = [ ];
+  }
+  {
+    name = "a grant of a tree of files becomes its access through an acl";
+    outcome =
+      map record_mechanisms
+        (outcome {
+          accounts.bob.grants = [ (permission.grant public_tree [ "read" ] { }) ];
+        }).interface.grants;
+    expectation = [ [ "file_access_control_list" ] ];
+  }
+  {
+    name = "a condition on a grant of a tree is an enforcement absence of the acl";
+    outcome =
+      map (error: error.mechanism_name)
+        (outcome {
+          accounts.bob.grants = [
+            (permission.grant public_tree [ "read" ] {
+              condition = condition.presence;
+            })
+          ];
+        }).errors;
+    expectation = [ "file_access_control_list" ];
+  }
+  {
+    name = "every activation places the acls of the trees";
+    outcome = map (
+      step: step.name
+    ) (received_value yielded "flavors.(flavor).base.hierarchy").steps.transition;
+    expectation = [ "file_tree_access" ];
+  }
+  {
+    name = "an unacknowledged escalation a service needs is an error";
+    outcome =
+      map error_variant
+        (outcome {
+          contributions = [ need_contribution ];
+        }).errors;
+    expectation = [ "acknowledgement_absence" ];
+  }
+  {
+    name = "a device grant without a condition is a group of the device manager";
+    outcome = device_value (outcome {
+      accounts.alice.grants = [ (permission.grant resources.kvm [ "use" ] { }) ];
+    });
+    expectation = {
+      mechanisms = [ [ "device_group" ] ];
+      access = [
+        {
+          kind_name = "kvm";
+          accounts = [ "alice" ];
+        }
+      ];
+    };
+  }
+  {
+    name = "a device grant bound to presence names the marker of the login";
+    outcome = device_value (outcome {
+      accounts.alice.grants = [ present_audio ];
+    });
+    expectation = {
+      mechanisms = [ [ "session_access_control_list" ] ];
+      access = [
+        {
+          kind_name = "audio";
+          session_marker = "uaccess";
+        }
+      ];
+    };
+  }
+  {
+    name = "a device grant bound to presence without a session is an enforcement absence";
+    outcome =
+      map (error: error.mechanism_name)
+        (outcome {
+          accounts.alice.grants = [ present_audio ];
+          login.presence = null;
+        }).errors;
+    expectation = [ "session_access_control_list" ];
+  }
+  {
+    name = "a device grant bound to an origin is an enforcement absence";
+    outcome =
+      map (error: error.condition_variant)
+        (outcome {
+          accounts.alice.grants = [
+            (permission.grant resources.audio [ "use" ] {
+              condition = condition.origin_seat;
+            })
+          ];
+        }).errors;
+    expectation = [ "origin_seat" ];
+  }
+  {
+    name = "the machine authority without an authentication joins the passage";
+    outcome = elevation_value (outcome {
+      accounts.alice.grants = [ open_authority ];
+      privilege_elevation = sudo_elevation;
+    });
+    expectation = {
+      mechanisms = [
+        [
+          "polkit_rule"
+          "sudo"
+        ]
+      ];
+      memberships = [
+        {
+          group = "sudo_passage";
+          account = "alice";
+        }
+      ];
+    };
+  }
+  {
+    name = "the machine authority with an authentication joins the confirmation";
+    outcome =
+      (elevation_value (outcome {
+        accounts.clemens.grants = [ confirmed_authority ];
+        factors.entries.phrase = { };
+        privilege_elevation = sudo_elevation;
+      })).memberships;
+    expectation = [
+      {
+        group = "wheel";
+        account = "clemens";
+      }
+    ];
+  }
+  {
+    name = "the machine authority with a conjunction of factors joins the conjunction";
+    outcome =
+      (elevation_value (outcome {
+        accounts.clemens.grants = [ joint_authority ];
+        factors.entries = {
+          phrase = { };
+          token = { };
+        };
+        privilege_elevation = sudo_elevation;
+      })).memberships;
+    expectation = [
+      {
+        group = "sudo_conjunction";
+        account = "clemens";
+      }
+    ];
+  }
+  {
+    name = "a rule whose condition joins factors makes polkit-1 require a factor";
+    outcome =
+      let
+        joint_outcome = outcome {
+          accounts.clemens.grants = [ joint_authority ];
+          factors.entries = {
+            phrase = { };
+            token = { };
+          };
+        };
+        stack_value = received_value joint_outcome "flavors.(flavor).security.authentication.stack";
+      in
+      map (service: service.factor_combination) stack_value.services;
+    expectation = [ "conjunction" ];
+  }
+  {
+    name = "an origin the elevation cannot test is an enforcement absence of it";
+    outcome =
+      map (error: error.mechanism_name)
+        (outcome {
+          accounts.clemens.grants = [ seated_authority ];
+          privilege_elevation = sudo_elevation;
+        }).errors;
+    expectation = [ "sudo" ];
+  }
+  {
+    name = "polkit hands the hierarchy the helper and pkexec as privileged programs";
+    outcome = map entry_path hierarchy.privileged_programs;
+    expectation = [
+      "/usr/lib/polkit-1/polkit-agent-helper-1"
+      "/usr/bin/pkexec"
+    ];
+  }
+  {
+    name = "polkit asks the hierarchy for the account polkituser";
+    outcome = hierarchy.service_accounts;
+    expectation = [ { name = "polkituser"; } ];
+  }
+  {
+    name = "the service polkit-1 of the stack opens no login session";
+    outcome = (value_for "flavors.(flavor).security.authentication.stack").services;
+    expectation = [
+      {
+        name = "polkit-1";
+        session = null;
+        factor_combination = "alternative";
+      }
+    ];
+  }
+  {
+    name = "a grant that names a factor the flavor states yields no error";
+    outcome = guarded_errors { phrase = { }; };
+    expectation = [ ];
+  }
+  {
+    name = "a grant that names a factor the flavor lacks is an entry absence";
+    outcome = map error_variant (guarded_errors {
+      token = { };
+    });
+    expectation = [ "entry_absence" ];
+  }
+]

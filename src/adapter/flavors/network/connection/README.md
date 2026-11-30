@@ -1,0 +1,18 @@
+# Connection
+
+The port `flavors.(flavor).network.connection`, an `Option`: which networks the flavor joins and
+which kinds of devices it manages. `managed_device_kinds` names the kinds among `ethernet`, `wifi`
+and `wwan`, all three unless it states fewer.
+
+`wifi.networks` states every wifi network by the name of its profile, each with its `name`, which
+is the SSID it broadcasts, its `passphrase_file`, the path of the file that contains its passphrase,
+its `priority` and the `addressing` of `internet_protocol_version_4` and
+`internet_protocol_version_6`, `automatic` for both unless it states `link_local`, `shared` or
+`disabled`.
+The passphrase is read from its file at run time, so it never enters the store.
+`wifi.secret_file` names the file whose lines `name=value` give the variables that the name of a
+network may name as `$name`, so that no name reaches the store either. The state of the
+connection survives a start through the persistence of the machine alone.
+
+It depends on the resolution of names, where the flavor has one, and hands it the nameservers of
+every network it joins.

@@ -1,23 +1,27 @@
 mod account_document;
 mod boot_document;
+mod entry_document;
 mod error;
-mod link_document;
+mod flavor_document;
+mod group_document;
 mod manifest_document;
 
 use std::fs;
 
 use serde::de::DeserializeOwned;
 use transition_application::boot_record::BootRecord;
+use transition_application::flavor_record::FlavorRecord;
 use transition_application::port::record_reader;
 use transition_core_account::account::Account;
+use transition_core_entry::entry::Entry;
 use transition_core_generation::manifest::Manifest;
-use transition_core_generation::manifest_entry::ManifestEntry;
-use transition_core_link::link::Link;
 
 use account_document::AccountDocument;
 use boot_document::BootDocument;
+use entry_document::EntryDocument;
 pub use error::Error;
-pub use link_document::LinkDocument;
+use flavor_document::FlavorDocument;
+use group_document::GroupDocument;
 use manifest_document::ManifestDocument;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
@@ -43,9 +47,17 @@ fn try_decode<T: DeserializeOwned>(path: &str) -> Result<T, Error> {
 impl record_reader::RecordReader for RecordReader {
     type Error = Error;
 
-    fn try_read_links(&self, path: &str) -> Result<Vec<Link>, Self::Error> {
-        let documents: Vec<LinkDocument> = try_decode(path)?;
-        Ok(documents.into_iter().map(Into::into).collect())
+    fn try_read_entries(&self, path: &str) -> Result<Vec<Entry>, Self::Error> {
+        let documents: Vec<EntryDocument> = try_decode(path)?;
+        documents
+            .into_iter()
+            .map(|document| {
+                Entry::try_from(document).map_err(|source| Error {
+                    path: path.to_owned(),
+                    description: source.to_string(),
+                })
+            })
+            .collect()
     }
 
     fn try_read_accounts(&self, path: &str) -> Result<Vec<Account>, Self::Error> {
@@ -53,14 +65,29 @@ impl record_reader::RecordReader for RecordReader {
         Ok(documents.into_iter().map(Into::into).collect())
     }
 
+    fn try_read_group_names(&self, path: &str) -> Result<Vec<String>, Self::Error> {
+        let documents: Vec<GroupDocument> = try_decode(path)?;
+        Ok(documents.into_iter().map(String::from).collect())
+    }
+
     fn try_read_boot_record(&self, path: &str) -> Result<BootRecord, Self::Error> {
         let document: BootDocument = try_decode(path)?;
         Ok(document.into())
     }
 
+    fn try_read_flavor_record(&self, path: &str) -> Result<FlavorRecord, Self::Error> {
+        let document: FlavorDocument = try_decode(path)?;
+        FlavorRecord::try_from(document).map_err(|source| Error {
+            path: path.to_owned(),
+            description: source.to_string(),
+        })
+    }
+
     fn try_read_manifest(&self, path: &str) -> Result<Manifest, Self::Error> {
-        let documents: Vec<ManifestDocument> = try_decode(path)?;
-        let entries: Vec<ManifestEntry> = documents.into_iter().map(Into::into).collect();
-        Ok(Manifest::from(entries))
+        let document: ManifestDocument = try_decode(path)?;
+        Manifest::try_from(document).map_err(|source| Error {
+            path: path.to_owned(),
+            description: source.to_string(),
+        })
     }
 }

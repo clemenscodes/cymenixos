@@ -1,34 +1,28 @@
+pub mod parts;
+
 use crate::cost::Cost;
+use parts::ManifestEntryParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ManifestEntry {
-    port_name: String,
+    instance_path: String,
     adapter_name: String,
     digest: String,
     adapter_cost: Cost,
     setting_costs: Vec<Cost>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ManifestEntryParts {
-    pub port_name: String,
-    pub adapter_name: String,
-    pub digest: String,
-    pub adapter_cost: Cost,
-    pub setting_costs: Vec<Cost>,
-}
-
 impl From<ManifestEntryParts> for ManifestEntry {
     fn from(parts: ManifestEntryParts) -> Self {
         let ManifestEntryParts {
-            port_name,
+            instance_path,
             adapter_name,
             digest,
             adapter_cost,
             setting_costs,
         } = parts;
         Self {
-            port_name,
+            instance_path,
             adapter_name,
             digest,
             adapter_cost,
@@ -39,8 +33,8 @@ impl From<ManifestEntryParts> for ManifestEntry {
 
 impl ManifestEntry {
     #[must_use]
-    pub fn port_name(&self) -> &str {
-        &self.port_name
+    pub fn instance_path(&self) -> &str {
+        &self.instance_path
     }
 
     #[must_use]

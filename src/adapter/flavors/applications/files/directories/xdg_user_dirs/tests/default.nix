@@ -1,0 +1,227 @@
+{ core, platform }:
+let
+  inherit (builtins) attrNames;
+  inherit (core.module_system) contribution;
+  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (fixture)
+    entry_paths
+    instance
+    program_names
+    session_variables
+    ;
+  key = "files.directories";
+  directories = settings: {
+    files.directories = {
+      adapter = "xdg_user_dirs";
+    }
+    // settings;
+  };
+  stated =
+    settings:
+    instance {
+      applications = directories settings;
+      inherit key;
+    };
+  default_assembly = stated { };
+  variable_name = variable: variable.name;
+  variable_value = variable: variable.value;
+  home_variables = settings: session_variables (stated settings).contributions;
+  plain_variables = session_variables default_assembly.contributions;
+  persistent_directories = contribution.values [
+    "persistence"
+    "directories"
+  ] default_assembly.contributions;
+  chosen = instance {
+    applications = directories { };
+    inherit key;
+    alice.applications.files.directories.places.music = "Audio";
+  };
+  bob = instance {
+    applications = directories { };
+    inherit key;
+    alice.applications.files.directories.places.music = "Audio";
+    user = "bob";
+  };
+in
+[
+  {
+    name = "a machine with the directories of xdg_user_dirs assembles";
+    outcome = default_assembly.errors;
+    expectation = [ ];
+  }
+  {
+    name = "xdg_user_dirs places its files in the home";
+    outcome = entry_paths "files" default_assembly.contributions;
+    expectation = [
+      ".config/user-dirs.dirs"
+      ".config/user-dirs.conf"
+    ];
+  }
+  {
+    name = "xdg_user_dirs installs its program";
+    outcome = program_names default_assembly.contributions;
+    expectation = [ "xdg-user-dirs" ];
+  }
+  {
+    name = "xdg_user_dirs creates every place and every collection";
+    outcome = entry_paths "directories" default_assembly.contributions;
+    expectation = [
+      "Desktop"
+      "Public/isos"
+      "Documents"
+      "Downloads"
+      "Music"
+      "Documents/notes"
+      "Pictures"
+      ".local/bin"
+      "Projects"
+      "Public"
+      "Pictures/screenshots"
+      "Pictures/svg"
+      "Videos"
+      "Pictures/wallpaper"
+    ];
+  }
+  {
+    name = "only the places persist across starts";
+    outcome = persistent_directories;
+    expectation = [
+      "Desktop"
+      "Documents"
+      "Downloads"
+      "Music"
+      "Pictures"
+      "Projects"
+      "Public"
+      "Videos"
+    ];
+  }
+  {
+    name = "xdg_user_dirs names every directory in a variable of the session";
+    outcome = map variable_name plain_variables;
+    expectation = [
+      "XDG_DESKTOP_DIR"
+      "XDG_ISO_DIR"
+      "XDG_DOCUMENTS_DIR"
+      "XDG_DOWNLOAD_DIR"
+      "XDG_MUSIC_DIR"
+      "XDG_NOTE_DIR"
+      "XDG_PICTURES_DIR"
+      "XDG_BIN_HOME"
+      "XDG_PROJECTS_DIR"
+      "XDG_PUBLICSHARE_DIR"
+      "XDG_PUBLIC_DIR"
+      "XDG_SCREENSHOT_DIR"
+      "XDG_SVG_DIR"
+      "XDG_VIDEOS_DIR"
+      "XDG_WALLPAPER_DIR"
+      "XDG_CACHE_HOME"
+      "XDG_CONFIG_HOME"
+      "XDG_DATA_HOME"
+      "XDG_STATE_HOME"
+    ];
+  }
+  {
+    name = "a directory xdg_user_dirs does not know is a variable of its name";
+    outcome = map variable_name (home_variables {
+      places = { };
+      collections.games = "Games";
+    });
+    expectation = [
+      "XDG_GAMES_DIR"
+      "XDG_CACHE_HOME"
+      "XDG_CONFIG_HOME"
+      "XDG_DATA_HOME"
+      "XDG_STATE_HOME"
+    ];
+  }
+  {
+    name = "every variable of a directory names it below the home";
+    outcome = map variable_value (home_variables {
+      places.downloads = "Downloads";
+      collections = { };
+    });
+    expectation = [
+      "/home/alice/Downloads"
+      "/home/alice/.cache"
+      "/home/alice/.config"
+      "/home/alice/.local/share"
+      "/home/alice/.local/state"
+    ];
+  }
+  {
+    name = "xdg_user_dirs offers every place and every collection by its name";
+    outcome = attrNames default_assembly.interface.paths;
+    expectation = [
+      "desktop"
+      "disk_images"
+      "documents"
+      "downloads"
+      "music"
+      "notes"
+      "pictures"
+      "programs"
+      "projects"
+      "public_share"
+      "screenshots"
+      "vector_graphics"
+      "videos"
+      "wallpapers"
+    ];
+  }
+  {
+    name = "a path that two names share is created once";
+    outcome =
+      entry_paths "directories"
+        (stated {
+          places.public_share = "Public";
+          collections.disk_images = "Public";
+        }).contributions;
+    expectation = [ "Public" ];
+  }
+  {
+    name = "a path that a content fills is no directory of its own";
+    outcome =
+      entry_paths "directories"
+        (stated {
+          places = { };
+          collections.notes = "notes";
+          contents = [
+            {
+              path = "notes";
+              source = "/nix/store/notes";
+            }
+          ];
+        }).contributions;
+    expectation = [ ];
+  }
+  {
+    name = "a content is a file of the home beside the files of xdg";
+    outcome =
+      entry_paths "files"
+        (stated {
+          contents = [
+            {
+              path = "notes";
+              source = "/nix/store/notes";
+            }
+          ];
+        }).contributions;
+    expectation = [
+      ".config/user-dirs.dirs"
+      ".config/user-dirs.conf"
+      "notes"
+    ];
+  }
+  {
+    name = "alice keeps her music elsewhere, and bob keeps the flavor";
+    outcome = {
+      alice = chosen.interface.paths.music;
+      bob = bob.interface.paths.music;
+    };
+    expectation = {
+      alice = "Audio";
+      bob = "Music";
+    };
+  }
+]

@@ -1,0 +1,155 @@
+{ core, platform }:
+let
+  inherit (core.module_system)
+    cost
+    filling
+    port
+    type
+    ;
+  inherit (core.authority) account_marker;
+  ports = {
+    system.users = port { adapter_cost = cost.migration; } // {
+      key = "system.users";
+    };
+    flavors = port { adapter_cost = cost.reboot; } // {
+      key = "flavors.(flavor)";
+    };
+  };
+  preferences = import ../. { inherit core platform ports; };
+  home_errors =
+    value:
+    map (stated_error: stated_error.variant) (
+      type.errors {
+        type = preferences.reception.structure;
+        inherit value;
+      }
+    );
+  filled_home =
+    value:
+    filling {
+      type = preferences.reception.structure;
+      inherit value;
+    };
+in
+[
+  {
+    name = "the preferences belong to an account and are an option";
+    outcome = {
+      markers = map (marker: marker.name) preferences.markers;
+      presence = preferences.presence.name;
+      inherit (preferences) entry;
+    };
+    expectation = {
+      markers = [ "authority.account" ];
+      presence = "option";
+      entry = "user";
+    };
+  }
+  {
+    name = "the accounts of the users admit the entries of the preferences";
+    outcome = {
+      inherit (preferences.admission.port) key;
+      inherit (preferences.admission) setting;
+    };
+    expectation = {
+      key = "system.users";
+      setting = "accounts";
+    };
+  }
+  {
+    name = "the preferences bind the roles of the flavors";
+    outcome = {
+      inherit (preferences.binding.port) key;
+      marker = preferences.binding.marker;
+    };
+    expectation = {
+      key = "flavors.(flavor)";
+      marker = account_marker;
+    };
+  }
+  {
+    name = "a file of a home has its path, its source and the mode 0644";
+    outcome =
+      (filled_home {
+        files = [
+          {
+            path = ".config/kitty/kitty.conf";
+            source = "/kitty.conf";
+          }
+        ];
+      }).files;
+    expectation = [
+      {
+        path = ".config/kitty/kitty.conf";
+        source = "/kitty.conf";
+        mode = "0644";
+      }
+    ];
+  }
+  {
+    name = "a directory of a home has the mode 0755";
+    outcome =
+      (filled_home {
+        directories = [ { path = ".local/share/kitty"; } ];
+      }).directories;
+    expectation = [
+      {
+        path = ".local/share/kitty";
+        mode = "0755";
+      }
+    ];
+  }
+  {
+    name = "a program of a home is a package and never a text";
+    outcome = home_errors { programs = [ "kitty" ]; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name =
+      "a home has no variable, no service, no step and no persistent "
+      + "path by default";
+    outcome = {
+      inherit (filled_home { }) session activation persistence;
+    };
+    expectation = {
+      session = {
+        variables = [ ];
+        services = {
+          login = [ ];
+          graphical_session = [ ];
+        };
+      };
+      activation.steps = [ ];
+      persistence = {
+        directories = [ ];
+        files = [ ];
+      };
+    };
+  }
+  {
+    name = "a variable of the session of a user states its name and its value";
+    outcome = home_errors {
+      session.variables = [
+        {
+          name = "MPD_HOST";
+          value = "/run/user/1000/mpd/socket";
+        }
+      ];
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a step of the activation of a home is a step of a plan";
+    outcome = home_errors {
+      activation.steps = [
+        (core.process.program_step "keys" "/sops" [ "--decrypt" ] [ ])
+      ];
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a persistent path of a home is a text";
+    outcome = home_errors { persistence.directories = [ 1 ]; };
+    expectation = [ "type_mismatch" ];
+  }
+]

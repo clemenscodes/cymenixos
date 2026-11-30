@@ -1,0 +1,9 @@
+use crate::composition::Composition;
+
+pub(crate) struct SynchronizerParts<'ports, C: Composition> {
+    pub file_system: &'ports C::FileSystem,
+    pub record_reader: &'ports C::RecordReader,
+    pub state_store: &'ports C::StateStore,
+    pub profile_store: &'ports C::ProfileStore,
+    pub plan_runner: &'ports C::PlanRunner,
+}

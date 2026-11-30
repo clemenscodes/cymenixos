@@ -1,0 +1,176 @@
+{
+  core,
+  ports,
+  packages,
+  plan_file,
+  ...
+}:
+let
+  inherit (builtins) catAttrs;
+  inherit (packages)
+    busybox
+    coreutils
+    emptyDirectory
+    kmod
+    lib
+    makeInitrdNG
+    makeModulesClosure
+    util-linux
+    ;
+  inherit (lib) unique;
+  inherit (core.module_system) adapter contribution;
+  inherit (core) process;
+  inherit (process) program_step;
+  inherit (contribution) values;
+  step_names = catAttrs "name";
+  marker = process.marker_step "${coreutils}/bin/true";
+  device_mount_arguments = [
+    "--types"
+    "devtmpfs"
+    "devtmpfs"
+    "/dev"
+  ];
+  proc_mount_arguments = [
+    "--types"
+    "proc"
+    "proc"
+    "/proc"
+  ];
+  sysfs_mount_arguments = [
+    "--types"
+    "sysfs"
+    "sysfs"
+    "/sys"
+  ];
+  mount_predecessors = [ "mount_points" ];
+  mount_point_arguments = [
+    "--parents"
+    "/dev"
+    "/proc"
+    "/sys"
+    "/run"
+    "/mnt-root"
+  ];
+  mount =
+    name: arguments: predecessors:
+    program_step name "${util-linux}/bin/mount" arguments predecessors;
+  module_program = "${kmod}/bin/modprobe";
+  directory_program = "${coreutils}/bin/mkdir";
+  content_source = content: { source = content; };
+in
+adapter {
+  port = ports.flavors.startup.initramfs;
+  name = "cpio";
+  implementation =
+    {
+      node,
+      dependencies,
+      contributions,
+      ...
+    }:
+    let
+      contributed_modules = kind: values [ "modules" kind ] contributions;
+      start_modules = node.modules.start ++ contributed_modules "start";
+      demand_modules = node.modules.demand ++ contributed_modules "demand";
+      module_names = unique start_modules;
+      demand_module_names = unique demand_modules;
+      early_steps = kind: values [ "steps" kind ] contributions;
+      console_steps = early_steps "console";
+      block_device_steps = early_steps "block_device";
+      resumption_steps = early_steps "resumption";
+      device_steps = early_steps "devices";
+      completion_steps = early_steps "completion";
+      root_steps = early_steps "root";
+      contributed_steps =
+        console_steps
+        ++ device_steps
+        ++ block_device_steps
+        ++ resumption_steps
+        ++ root_steps;
+      modules_closure = makeModulesClosure {
+        kernel = dependencies.kernel.modules;
+        rootModules = module_names ++ demand_module_names;
+        firmware = emptyDirectory;
+        allowMissing = false;
+      };
+      module_step =
+        module_name:
+        let
+          arguments = [
+            "--dirname"
+            "${modules_closure}"
+            module_name
+          ];
+        in
+        program_step "module ${module_name}" module_program arguments [ "system" ];
+      module_steps = map module_step module_names;
+      resumption_names = step_names resumption_steps;
+      resumption_predecessors = [ "block_devices" ] ++ resumption_names;
+      base_steps = [
+        (program_step "mount_points" directory_program mount_point_arguments [ ])
+        (mount "devices" device_mount_arguments mount_predecessors)
+        (mount "processes" proc_mount_arguments mount_predecessors)
+        (mount "system" sysfs_mount_arguments mount_predecessors)
+        (marker "modules" ([ "system" ] ++ step_names module_steps))
+        (marker "console" ([ "devices" ] ++ step_names console_steps))
+        (marker "device_preparation" ([ "modules" ] ++ step_names device_steps))
+        (marker "block_devices" (
+          [ "device_preparation" ] ++ step_names block_device_steps
+        ))
+        (marker "resumption" resumption_predecessors)
+      ];
+      steps_before_exit = base_steps ++ module_steps ++ contributed_steps;
+      exit_predecessors = step_names steps_before_exit;
+      completion_step =
+        completing_step:
+        completing_step
+        // {
+          predecessors = completing_step.predecessors ++ exit_predecessors;
+        };
+      plan = {
+        steps = steps_before_exit ++ map completion_step completion_steps;
+        handoff = {
+          program = "${util-linux}/bin/switch_root";
+          arguments = [
+            (process.argument.text "/mnt-root")
+            (process.argument.kernel_parameter "init")
+          ];
+        };
+        rescue = process.invocation "${busybox}/bin/busybox" [ "sh" ];
+      };
+      fixed_contents = [
+        {
+          source = plan_file.executable "init" plan;
+          target = "/init";
+        }
+        { source = plan_file.program; }
+        { source = coreutils; }
+        { source = util-linux; }
+        { source = kmod; }
+        { source = busybox; }
+        { source = modules_closure; }
+        {
+          source = "${modules_closure}/lib/modules";
+          target = "/lib/modules";
+        }
+        {
+          source = module_program;
+          target = "/sbin/modprobe";
+        }
+      ];
+      step_content = contributed_step: {
+        source = contributed_step.invocation.program;
+      };
+      step_contents = map step_content (contributed_steps ++ completion_steps);
+      content_paths = values [ "contents" ] contributions;
+      contributed_contents = map content_source content_paths;
+      initrd = makeInitrdNG {
+        compressor = "zstd";
+        prepend = values [ "prepended_archives" ] contributions;
+        contents = fixed_contents ++ step_contents ++ contributed_contents;
+      };
+    in
+    {
+      interface.image = "${initrd}/initrd";
+    };
+}

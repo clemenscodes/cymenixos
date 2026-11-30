@@ -1,6 +1,8 @@
 # transition_core_account
 
-The domain of the accounts of a machine: every account with its name, its home and the source of
-its password, and the allocation of their identifiers. An identifier is allocated once and kept,
-so a new allocation keeps the identifier of every account the previous one knows and gives every
-new account the lowest free identifier from 1000 on.
+The domain of the accounts of a machine: every account with its name, its home, the source of its
+password and the groups it is a member of, and the allocation of their identifiers. An identifier is
+allocated once and kept, so a new allocation keeps the identifier of every account the previous one
+knows, gives every new account of a person the lowest free identifier from 1000 on, and every new
+account of a service, then every new group that is not the personal group of an account, the highest
+free identifier below 1000.

@@ -1,0 +1,29 @@
+# Bind mount
+
+The adapter `bind_mount` of the port `system.storage.persistence`. The mount point of its location
+is the mount point of the file system it names, or of its subvolume, and a location that reaches no
+mounted file system is an error. For every persisted directory, the initramfs creates the
+directory with its mode below that mount point and mounts it at its path in the root, once the root
+and that file system are mounted, so the activation already finds the state of the machine in
+place. For every persisted file, it creates the directory of the file with its mode below that
+mount point, the file itself on both sides where it is missing, without touching its content, and
+mounts the kept file over the file in the root. A directory or a file below another persisted
+directory is mounted after it, so the outer mount never hides the inner one.
+
+Every directory above a persisted path in the root, such as `/home/clemens` and `~/.config` above
+`~/.config/qBittorrent`, receives the owner and the mode of the same directory below the mount
+point, so an account owns its home and every directory of it that
+contains no mount of its own.
+
+The paths of a home come from the persistence of the homes the port reads, every flavor and every
+user, each path below the home that `account_home` of the platform names for its user. A path
+that a user persists in several flavors is kept once, and every flavor mounts the paths of every
+user, so a boot into another flavor hides nothing a user keeps. The initramfs creates the home of
+every user that persists a path below the mount point with the mode 0700, then every directory of
+that home it keeps and the directory of every file it keeps with the mode 0700, so no other account
+reads what a user keeps. Once the activation has realized the accounts, the step
+`persistence owner <user>` of the start gives the user its home, every directory between the home
+and a kept path, and every kept path, in the root and below the mount point, through `chown` with
+the name of the user and its own group. The identifier of an account is only known once the
+activation has allocated it, so the initramfs cannot set it, and from the next boot on the
+directories in the root take that owner from the mount point.

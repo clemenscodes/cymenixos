@@ -1,0 +1,8 @@
+OBS_DIR="$HOME/.config/obs-studio"
+echo "Removing OBS seeded config files..."
+rm -f "$OBS_DIR/plugin_config/obs-websocket/config.json"
+rm -f "$OBS_DIR/basic/profiles/Default/basic.ini"
+rm -f "$OBS_DIR/basic/profiles/Default/recordEncoder.json"
+rm -f "$OBS_DIR/basic/profiles/Default/streamEncoder.json"
+rm -f "$OBS_DIR/basic/scenes/Default.json"
+echo "Done. Run 'sudo nixos-rebuild switch' to re-apply Nix defaults."

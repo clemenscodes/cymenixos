@@ -1,18 +1,14 @@
+pub mod parts;
+
 use crate::argument::Argument;
 use crate::environment_variable::EnvironmentVariable;
+use parts::InvocationParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Invocation {
     program: String,
     arguments: Vec<Argument>,
     environment: Vec<EnvironmentVariable>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct InvocationParts {
-    pub program: String,
-    pub arguments: Vec<Argument>,
-    pub environment: Vec<EnvironmentVariable>,
 }
 
 impl From<InvocationParts> for Invocation {

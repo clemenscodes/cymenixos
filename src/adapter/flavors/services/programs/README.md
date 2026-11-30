@@ -1,0 +1,8 @@
+# Programs
+
+The port `flavors.(flavor).services.programs.(program)`: a program a machine runs as a service of
+its own, beside the services of its adapters. Every entry is a service of the name of its entry,
+a plan of its `steps` with its `handoff`, the invocation the plan ends in, its `rescue`, the
+invocation that runs where a step fails, and its `output`: `log`, by default, keeps what the program
+writes in the logging of its flavor, and `console` leaves it on the console of the init, as the
+probe of a gate that reports there does.

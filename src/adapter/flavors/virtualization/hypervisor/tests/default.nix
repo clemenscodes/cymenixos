@@ -1,0 +1,192 @@
+{ core }:
+let
+  inherit (builtins) head;
+  inherit (core.module_system) filling type;
+  hypervisor = import ../. { inherit core; };
+  marker_names = map (marker: marker.name) hypervisor.markers;
+  filled =
+    value:
+    filling {
+      type = hypervisor.settings;
+      inherit value;
+    };
+  error_place = settings_error: {
+    inherit (settings_error) variant path;
+  };
+  error_places =
+    value:
+    map error_place (
+      type.errors {
+        type = hypervisor.settings;
+        inherit value;
+      }
+    );
+  mismatch_places = path: [
+    {
+      variant = "type_mismatch";
+      inherit path;
+    }
+  ];
+  invocation = core.process.invocation "/usr/bin/lighting" [ "pause" ];
+  hook = {
+    name = "lighting";
+    devices = [ "0000:03:00.0" ];
+    start = invocation;
+  };
+  hook_places =
+    value:
+    let
+      arguments = {
+        type = hypervisor.reception.structure;
+        value.hooks = [ value ];
+      };
+      type_errors = type.errors arguments;
+      specification_errors = type.specification_errors arguments;
+      type_conformity = type_errors == [ ];
+      reception_errors =
+        if type_conformity then specification_errors else type_errors;
+    in
+    map error_place reception_errors;
+  filled_hook =
+    head
+      (filling {
+        type = hypervisor.reception.structure;
+        value.hooks = [ { name = "lighting"; } ];
+      }).hooks;
+in
+[
+  {
+    name = "the hypervisor is an option a flavor may leave out";
+    outcome = hypervisor.presence.name;
+    expectation = "option";
+  }
+  {
+    name = "replacing the hypervisor costs an activation";
+    outcome = hypervisor.adapter_cost.name;
+    expectation = "activation";
+  }
+  {
+    name = "the hypervisor belongs to the authority of the machine";
+    outcome = marker_names;
+    expectation = [ "authority.machine" ];
+  }
+  {
+    name = "a flavor has one hypervisor and no entries of it";
+    outcome = hypervisor.entry;
+    expectation = null;
+  }
+  {
+    name = "the guests run with the authority of the account by default";
+    outcome = (filled { }).authority;
+    expectation = "account";
+  }
+  {
+    name = "a hypervisor offers its guests every device by default";
+    outcome = (filled { }).guests;
+    expectation = {
+      trusted_platform_module = "presence";
+      directory_sharing = "presence";
+      device_redirection = "presence";
+    };
+  }
+  {
+    name = "guests without redirection keep the other offers";
+    outcome = (filled { guests.device_redirection = "absence"; }).guests;
+    expectation = {
+      trusted_platform_module = "presence";
+      directory_sharing = "presence";
+      device_redirection = "absence";
+    };
+  }
+  {
+    name = "the authority of the machine and of the account conform";
+    outcome = map (authority: error_places { inherit authority; }) [
+      "machine"
+      "account"
+    ];
+    expectation = [
+      [ ]
+      [ ]
+    ];
+  }
+  {
+    name = "an authority beside the machine and the account is refused";
+    outcome = error_places { authority = "root"; };
+    expectation = mismatch_places [ "authority" ];
+  }
+  {
+    name = "an offer beside presence and absence is refused";
+    outcome = error_places { guests.trusted_platform_module = "emulation"; };
+    expectation = mismatch_places [
+      "guests"
+      "trusted_platform_module"
+    ];
+  }
+  {
+    name = "a hook of another port names no device and no moment by default";
+    outcome = filled_hook;
+    expectation = {
+      name = "lighting";
+      devices = [ ];
+      start = null;
+      stop = null;
+    };
+  }
+  {
+    name = "a hook that names a device by its bus address conforms";
+    outcome = hook_places hook;
+    expectation = [ ];
+  }
+  {
+    name = "a device beside a bus address is refused";
+    outcome = hook_places (hook // { devices = [ "03:00.0" ]; });
+    expectation = mismatch_places [
+      "hooks"
+      0
+      "devices"
+      0
+    ];
+  }
+  {
+    name = "a hook whose argument is a parameter of the kernel is refused";
+    outcome = hook_places (
+      hook
+      // {
+        stop = invocation // {
+          arguments = [ (core.process.argument.kernel_parameter "root") ];
+        };
+      }
+    );
+    expectation = mismatch_places [
+      "hooks"
+      0
+      "stop"
+      "arguments"
+      0
+    ];
+  }
+  {
+    name = "a hook without its name misses a field";
+    outcome = hook_places { inherit (hook) devices start; };
+    expectation = [
+      {
+        variant = "field_absence";
+        path = [
+          "hooks"
+          0
+          "name"
+        ];
+      }
+    ];
+  }
+  {
+    name = "a setting that the hypervisor does not declare is refused";
+    outcome = error_places { memory = 4096; };
+    expectation = [
+      {
+        variant = "field_excess";
+        path = [ "memory" ];
+      }
+    ];
+  }
+]

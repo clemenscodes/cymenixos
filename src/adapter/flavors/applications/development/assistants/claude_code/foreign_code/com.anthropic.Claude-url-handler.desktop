@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Claude URL Handler
+Exec=@handler@ %u
+Type=Application
+NoDisplay=true
+MimeType=x-scheme-handler/claude;

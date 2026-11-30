@@ -6,9 +6,10 @@
 stdenvNoCC.mkDerivation {
   name = "readme";
   src = source;
-  nativeBuildInputs = [findutils];
+  nativeBuildInputs = [ findutils ];
   buildPhase = ''
-    find . -type f \( -name default.nix -or -name Cargo.toml \) -print0 | sort --zero-terminated > "$NIX_BUILD_TOP/modules"
+    find . -type f \( -name default.nix -or -name Cargo.toml \) -print0 \
+      | sort --zero-terminated > "$NIX_BUILD_TOP/modules"
     absence_count=0
     while IFS= read -r -d "" module; do
       directory=$(dirname "$module")

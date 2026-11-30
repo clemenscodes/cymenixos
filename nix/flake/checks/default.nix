@@ -2,48 +2,133 @@
   callPackage,
   lib,
   packages,
-}: let
-  source = lib.fileset.toSource {
-    root = ../../..;
-    fileset = lib.fileset.unions (map (name: lib.fileset.maybeMissing (../../.. + "/${name}")) ["adapter" "application" "core" "crates" "docs" "nix" "platform"]);
+}:
+let
+  inherit (builtins)
+    concatMap
+    filter
+    functionArgs
+    intersectAttrs
+    toString
+    ;
+  inherit (lib)
+    hasInfix
+    hasSuffix
+    removePrefix
+    removeSuffix
+    ;
+  inherit (lib.filesystem) listFilesRecursive;
+  inherit (lib.fileset) maybeMissing toSource unions;
+  repository = ../../..;
+  repository_path = name: repository + "/${name}";
+  source_names = [
+    "crates"
+    "docs"
+    "nix"
+    "src"
+  ];
+  source_part = name: maybeMissing (repository_path name);
+  source = toSource {
+    root = repository;
+    fileset = unions (map source_part source_names);
   };
-  core = import ../../../core;
+  core = import (repository_path "src/core");
   inherit (core) module_system;
-  platform = import ../../../platform/linux {inherit core packages;};
-  platform_cases = import ../../../platform/linux/tests {inherit core platform;};
-  plan = callPackage ../packages/plan {};
-  module_system_cases = builtins.concatMap (name: import (../../.. + "/${name}/tests") {inherit module_system;}) [
-    "core/module_system/error"
-    "core/module_system/cost"
-    "core/module_system/type"
-    "core/module_system/structure"
-    "core/module_system/record"
-    "core/module_system/filling"
-    "core/module_system/adapter"
-    "core/module_system/membership"
-    "application/assembly"
-  ];
-  core_cases = builtins.concatMap (name: import (../../.. + "/${name}/tests") {inherit core;}) [
-    "core/authority"
-    "core/authentication"
-    "core/permission"
-    "core/composition"
-    "application/machine_assembly"
-    "application/environment_assembly"
-    "core/generation"
-  ];
-in {
-  comment = callPackage ./comment {inherit source;};
-  core = callPackage ./core {inherit source;};
-  deadnix = callPackage ./deadnix {inherit source;};
-  boot = callPackage ./boot {inherit core platform;};
-  clippy = callPackage ./clippy {inherit plan;};
-  evaluation = callPackage ./evaluation {cases = module_system_cases ++ core_cases ++ platform_cases;};
-  rust = plan;
-  rustfmt = callPackage ./rustfmt {inherit source;};
-  transition = callPackage ./transition {inherit core packages platform;};
-  format = callPackage ./format {inherit source;};
-  readme = callPackage ./readme {inherit source;};
-  statix = callPackage ./statix {inherit source;};
-  word = callPackage ./word {inherit source;};
+  platform = import (repository_path "src/adapter/platform/linux") {
+    inherit core packages;
+  };
+  inherit (platform) plan_program;
+  machine_run = callPackage ./machine_run { inherit core; };
+  case_arguments = {
+    inherit
+      core
+      module_system
+      packages
+      platform
+      ;
+  };
+  directory_cases =
+    name:
+    let
+      cases = import (repository_path "${name}/tests");
+      declared_arguments = intersectAttrs (functionArgs cases) case_arguments;
+    in
+    cases declared_arguments;
+  case_suffix = "/tests/default.nix";
+  repository_text = toString repository;
+  repository_name = file: removePrefix "${repository_text}/" (toString file);
+  case_directory = file: removeSuffix case_suffix (repository_name file);
+  nested_case = file: hasInfix "/tests/" (case_directory file);
+  foreign_case = file: hasInfix "/foreign_code/" (repository_name file);
+  case_file =
+    file:
+    hasSuffix case_suffix (toString file)
+    && !(nested_case file)
+    && !(foreign_case file);
+  source_files = listFilesRecursive (repository_path "src");
+  case_files = filter case_file source_files;
+  case_directories = map case_directory case_files;
+in
+{
+  comment = callPackage ./comment { inherit source; };
+  core = callPackage ./core { inherit source; };
+  deadnix = callPackage ./deadnix { inherit source; };
+  bios_boot = callPackage ./bios_boot {
+    inherit machine_run packages platform;
+  };
+  boot = callPackage ./boot { inherit machine_run platform; };
+  btrfs_root = callPackage ./btrfs_root {
+    inherit
+      core
+      machine_run
+      packages
+      platform
+      ;
+  };
+  consumer = callPackage ./consumer { inherit machine_run platform; };
+  desktop = callPackage ./desktop {
+    inherit
+      core
+      machine_run
+      packages
+      platform
+      ;
+  };
+  clippy = callPackage ./clippy { plan = plan_program; };
+  evaluation = callPackage ./evaluation {
+    cases = concatMap directory_cases case_directories;
+  };
+  rust = plan_program;
+  rustfmt = callPackage ./rustfmt { inherit source; };
+  preferences = callPackage ./preferences {
+    inherit
+      core
+      machine_run
+      platform
+      ;
+  };
+  session = callPackage ./session {
+    inherit
+      core
+      machine_run
+      packages
+      platform
+      ;
+  };
+  transition = callPackage ./transition {
+    inherit
+      core
+      machine_run
+      packages
+      platform
+      ;
+  };
+  format = callPackage ./format {
+    inherit source;
+    formatter = callPackage ../formatter { };
+  };
+  line = callPackage ./line { inherit source; };
+  readme = callPackage ./readme { inherit source; };
+  statix = callPackage ./statix { inherit source; };
+  word = callPackage ./word { inherit source; };
 }

@@ -1,0 +1,158 @@
+{
+  core,
+  platform,
+  ports,
+  packages,
+  account_home,
+  ...
+}:
+let
+  inherit (builtins) readFile replaceStrings;
+  inherit (packages)
+    gnupg
+    lib
+    pinentry-curses
+    writeText
+    ;
+  inherit (lib)
+    concatMapStrings
+    getExe
+    optionals
+    toLower
+    ;
+  inherit (core.module_system)
+    adapter
+    contribution
+    structure
+    type
+    ;
+  inherit (structure) field;
+  inherit (core) process;
+  inherit (ports) preferences;
+  inherit (ports.flavors.session) shell;
+  passphrase = structure "gnupg passphrase" {
+    prompt = field type.derivation { default = pinentry-curses; };
+  };
+  smart_card = structure "gnupg smart card" {
+    options = field (type.list type.text) {
+      default = [
+        "disable-ccid"
+        "pcsc-shared"
+      ];
+    };
+  };
+  private_directory = platform.private_directory ".gnupg";
+  option_line = option: "${option}\n";
+  trust_line = key: "${key.fingerprint}:6:\n";
+  import_step_name = key: "gnupg_key_${toLower key.fingerprint}";
+  ownertrust_step_name = "gnupg_ownertrust";
+  agent_template = readFile ./foreign_code/gpg-agent.conf;
+  prompt_placeholders = [ "@pinentry@" ];
+  shell_initialization = readFile ./foreign_code/initialization.zsh;
+in
+adapter {
+  port = ports.flavors.applications.keys.agent;
+  name = "gnupg";
+  receivers = [
+    shell
+    preferences
+  ];
+  settings = structure "gnupg" {
+    package = field type.derivation { default = gnupg; };
+    passphrase = field passphrase { default = { }; };
+    smart_card = field smart_card { default = { }; };
+  };
+  implementation =
+    {
+      node,
+      settings,
+      entries,
+      ...
+    }:
+    let
+      inherit (node) trusted_keys;
+      inherit (settings) package;
+      home = account_home entries.user;
+      program = "${package}/bin/gpg";
+      batch_arguments = [
+        "--homedir"
+        "${home}/${private_directory.path}"
+        "--batch"
+        "--quiet"
+      ];
+      invocation =
+        options:
+        let
+          arguments = batch_arguments ++ options;
+        in
+        process.invocation program arguments;
+      prompt_program = getExe settings.passphrase.prompt;
+      prompt_programs = [ prompt_program ];
+      agent_text = replaceStrings prompt_placeholders prompt_programs agent_template;
+      agent_configuration = writeText "gpg-agent.conf" agent_text;
+      card_text = concatMapStrings option_line settings.smart_card.options;
+      card_configuration = writeText "scdaemon.conf" card_text;
+      ownertrust_text = concatMapStrings trust_line trusted_keys;
+      ownertrust = writeText "ownertrust" ownertrust_text;
+      import_invocation =
+        key:
+        invocation [
+          "--import"
+          key.file
+        ];
+      import_step =
+        key: process.step (import_step_name key) (import_invocation key) { };
+      ownertrust_invocation = invocation [
+        "--import-ownertrust"
+        "${ownertrust}"
+      ];
+      ownertrust_predecessors.predecessors = map import_step_name trusted_keys;
+      ownertrust_step =
+        process.step ownertrust_step_name ownertrust_invocation
+          ownertrust_predecessors;
+      trust_database_invocation = invocation [ "--check-trustdb" ];
+      trust_database_step =
+        process.step "gnupg_trust_database" trust_database_invocation
+          {
+            predecessors = [ ownertrust_step_name ];
+          };
+      trust_steps = optionals (trusted_keys != [ ]) [
+        ownertrust_step
+        trust_database_step
+      ];
+      agent_invocation = process.invocation "${package}/bin/gpg-agent" [
+        "--daemon"
+        "--no-detach"
+      ];
+    in
+    {
+      interface.signing_program = "${package}/bin/gpg2";
+      contributions = [
+        (contribution shell {
+          initialization.body.zsh = shell_initialization;
+        })
+        (contribution preferences {
+          programs = [ package ];
+          directories = [ private_directory ];
+          files = [
+            {
+              path = ".gnupg/gpg-agent.conf";
+              source = "${agent_configuration}";
+            }
+            {
+              path = ".gnupg/scdaemon.conf";
+              source = "${card_configuration}";
+            }
+          ];
+          session.services.login = [
+            {
+              name = "gpg_agent";
+              invocation = agent_invocation;
+            }
+          ];
+          activation.steps = map import_step trusted_keys ++ trust_steps;
+          persistence.directories = [ ".gnupg" ];
+        })
+      ];
+    };
+}

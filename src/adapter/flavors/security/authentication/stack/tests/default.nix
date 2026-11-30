@@ -1,0 +1,107 @@
+{ core }:
+let
+  inherit (builtins) head;
+  inherit (core.module_system) filling type;
+  stack = import ../. { inherit core; };
+  work = stack.reception.structure;
+  errors =
+    value:
+    map (work_error: work_error.variant) (
+      type.errors {
+        type = work;
+        inherit value;
+      }
+    );
+  filled = filling {
+    type = work;
+    value.services = [ { name = "login"; } ];
+  };
+  marker_name = marker: marker.name;
+in
+[
+  {
+    name = "the stack of authentication is a requirement of its flavor";
+    outcome = stack.presence.name;
+    expectation = "requirement";
+  }
+  {
+    name = "the stack of authentication belongs to the machine";
+    outcome = map marker_name stack.markers;
+    expectation = [ "authority.machine" ];
+  }
+  {
+    name = "the stack receives the work of authentication";
+    outcome = work.name;
+    expectation = "authentication work";
+  }
+  {
+    name = "a service of the stack opens a login session by default";
+    outcome = (head filled.services).session;
+    expectation = "login";
+  }
+  {
+    name = "a service of the stack refuses the empty password by default";
+    outcome = (head filled.services).empty_password;
+    expectation = "refusal";
+  }
+  {
+    name = "a service asks the authentication of the machine authority by default";
+    outcome = (head filled.services).machine_authority;
+    expectation = "authentication";
+  }
+  {
+    name = "a service without a name misses a field";
+    outcome = errors { services = [ { } ]; };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a service refuses a session beside login and none";
+    outcome = errors {
+      services = [
+        {
+          name = "login";
+          session = "remote";
+        }
+      ];
+    };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a participant refuses a phase beside the three phases";
+    outcome = errors {
+      participants = [
+        {
+          kind = "keyring";
+          kinds.keyring = { };
+          phase = "account";
+        }
+      ];
+    };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a factor of its kind with the settings of its kind conforms";
+    outcome = errors {
+      factors = [
+        {
+          kind = "u2f";
+          kinds.u2f.key_file = "/etc/u2f_keys";
+        }
+      ];
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a factor that names a module instead of its kind is an error";
+    outcome = errors { factors = [ { module = "pam_example.so"; } ]; };
+    expectation = [
+      "field_excess"
+      "field_absence"
+    ];
+  }
+  {
+    name = "the stack receives no list of registrations beside the participants";
+    outcome = errors { registrations = [ "/pam_elogind.so" ]; };
+    expectation = [ "field_excess" ];
+  }
+]

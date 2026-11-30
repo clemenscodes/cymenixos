@@ -1,0 +1,1 @@
+macro index,pager i@index@ "<sync-mailbox><enter-command>source $HOME/@account_file@<enter><change-folder>!<enter>;<check-stats>"

@@ -1,0 +1,10 @@
+account @address@
+auth on
+from @address@
+host @submission_host@
+passwordeval "@password_command@"
+port @submission_port@
+tls on
+tls_starttls off
+tls_trust_file /etc/ssl/certs/ca-certificates.crt
+user @user_name@

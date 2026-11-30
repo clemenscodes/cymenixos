@@ -1,0 +1,21 @@
+{
+  "palette": {
+    "background": "#4A3C63",
+    "foreground": "#ffffff",
+    "accent": "#D8C1C4",
+    "selection": "#58505E",
+    "border": "#6272a4",
+    "shadow": "#58505E",
+    "subtext": "#6272a4",
+    "highlight": "#D8C1C4",
+    "states": {
+      "error": "#ff5555",
+      "success": "#50fa7b",
+      "warning": "#f1fa8c"
+    }
+  },
+  "font": {
+    "family": "monospace",
+    "size": 16
+  }
+}

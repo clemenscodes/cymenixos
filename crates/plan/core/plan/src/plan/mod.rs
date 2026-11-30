@@ -1,3 +1,5 @@
+pub mod parts;
+
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
@@ -5,19 +7,13 @@ use crate::Error;
 use crate::invocation::Invocation;
 use crate::step::Step;
 use crate::step::name::Name;
+use parts::PlanParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Plan {
     steps: Vec<Step>,
     handoff: Option<Invocation>,
     rescue: Option<Invocation>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct PlanParts {
-    pub steps: Vec<Step>,
-    pub handoff: Option<Invocation>,
-    pub rescue: Option<Invocation>,
 }
 
 impl From<PlanParts> for Plan {
@@ -113,8 +109,8 @@ impl Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::invocation::InvocationParts;
-    use crate::step::StepParts;
+    use crate::invocation::parts::InvocationParts;
+    use crate::step::parts::StepParts;
 
     mod fixture {
         use super::*;
@@ -148,19 +144,19 @@ mod tests {
     }
 
     #[test]
-    fn a_step_follows_its_predecessors_whatever_their_order_in_the_plan() {
+    fn a_step_follows_its_predecessors_whatever_their_order_in_the_plan() -> Result<(), Error> {
         let mount = fixture::step_factory("mount", &["modules"]);
         let modules = fixture::step_factory("modules", &[]);
         let plan = fixture::plan_factory(vec![mount, modules]);
 
-        let ordered_steps = plan.try_order_steps();
+        let ordered_steps = plan.try_order_steps()?;
 
         let ordered_names: Vec<String> = ordered_steps
             .iter()
-            .flatten()
             .map(|step| step.name().to_string())
             .collect();
         assert_eq!(ordered_names, vec!["modules", "mount"]);
+        Ok(())
     }
 
     #[test]

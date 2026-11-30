@@ -1,0 +1,13 @@
+[package]
+name = "wrapper_adapter_capability_controller_linux"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+wrapper_application.workspace = true
+wrapper_core_handoff.workspace = true
+rustix.workspace = true
+
+[lints]
+workspace = true

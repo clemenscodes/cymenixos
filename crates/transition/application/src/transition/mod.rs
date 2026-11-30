@@ -1,30 +1,43 @@
+pub mod parts;
+
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use transition_core_account::account::Account;
 use transition_core_account::allocation::Allocation;
-use transition_core_account::allocation::AllocationParts;
+use transition_core_account::allocation::parts::AllocationParts;
 use transition_core_account::identifier_source::IdentifierSource;
 use transition_core_account::password_source::PasswordSource;
 use transition_core_generation::cost::Cost;
-use transition_core_link::operation::Operation;
-use transition_core_link::synchronization::Synchronization;
-use transition_core_link::synchronization::SynchronizationParts;
 use transition_core_menu::boot_entry::BootEntry;
-use transition_core_menu::boot_entry::BootEntryParts;
+use transition_core_menu::boot_entry::parts::BootEntryParts;
 use transition_core_menu::menu::Menu;
-use transition_core_menu::menu::MenuParts;
+use transition_core_menu::menu::parts::MenuParts;
 
 use crate::Error;
+use crate::account_kind::AccountKind;
 use crate::composition::Composition;
 use crate::current_generation::CurrentGeneration;
+use crate::database_account::DatabaseAccount;
+use crate::database_account::parts::DatabaseAccountParts;
+use crate::database_group::DatabaseGroup;
+use crate::database_group::parts::DatabaseGroupParts;
+use crate::error::file_system_error;
+use crate::error::profile_error;
+use crate::error::record_error;
+use crate::error::state_error;
+use crate::flavor_generation::FlavorGeneration;
+use crate::flavor_generation::parts::FlavorGenerationParts;
+use crate::flavor_record::FlavorRecord;
 use crate::port::account_database::AccountDatabase;
 use crate::port::file_system::FileSystem;
-use crate::port::plan_runner::PlanRunner;
 use crate::port::profile_store::ProfileStore;
 use crate::port::record_reader::RecordReader;
 use crate::port::state_store::StateStore;
-use crate::realized_account::RealizedAccount;
-use crate::realized_account::RealizedAccountParts;
+use crate::synchronizer::Synchronizer;
+use crate::synchronizer::parts::SynchronizerParts;
+use crate::synchronizer::record_path;
+use parts::TransitionParts;
 
 pub struct Transition<C: Composition> {
     file_system: C::FileSystem,
@@ -33,15 +46,6 @@ pub struct Transition<C: Composition> {
     account_database: C::AccountDatabase,
     profile_store: C::ProfileStore,
     plan_runner: C::PlanRunner,
-}
-
-pub struct TransitionParts<C: Composition> {
-    pub file_system: C::FileSystem,
-    pub record_reader: C::RecordReader,
-    pub state_store: C::StateStore,
-    pub account_database: C::AccountDatabase,
-    pub profile_store: C::ProfileStore,
-    pub plan_runner: C::PlanRunner,
 }
 
 impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
@@ -65,30 +69,6 @@ impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
     }
 }
 
-fn record_path(generation: &str, record_name: &str) -> String {
-    format!("{generation}/{record_name}")
-}
-
-fn record_error(path: &str, description: &impl core::fmt::Display) -> Error {
-    Error::Record {
-        path: path.to_owned(),
-        description: description.to_string(),
-    }
-}
-
-fn file_system_error(path: &str, description: &impl core::fmt::Display) -> Error {
-    Error::FileSystem {
-        path: path.to_owned(),
-        description: description.to_string(),
-    }
-}
-
-fn state_error(description: &impl core::fmt::Display) -> Error {
-    Error::State {
-        description: description.to_string(),
-    }
-}
-
 fn base_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
@@ -107,126 +87,145 @@ fn menu_relative_path(system_path: &str, mount_point: &str) -> String {
 
 impl<C: Composition> Transition<C> {
     pub fn try_activate(&self, generation: &str) -> Result<(), Error> {
-        self.try_synchronize_configuration(generation)?;
+        let synchronizer = self.synchronizer();
+        let stated_entries = synchronizer.try_read_stated_entries(generation)?;
+        synchronizer.try_synchronize_entries(&stated_entries)?;
         self.try_realize_accounts(generation)?;
-        self.state_store
-            .try_mark_current_generation(generation)
-            .map_err(|error| state_error(&error))
+        synchronizer.try_mark_current_generation(generation)
     }
 
-    pub fn try_boot(&self, generation: &str) -> Result<(), Error> {
+    pub fn try_boot(&self, machine_generation: &str) -> Result<(), Error> {
         self.profile_store
-            .try_add_generation(generation)
-            .map_err(|error| Error::Profile {
-                description: error.to_string(),
-            })?;
-        let generations =
-            self.profile_store
-                .try_list_generations()
-                .map_err(|error| Error::Profile {
-                    description: error.to_string(),
-                })?;
-        let newest_record_path = record_path(generation, "boot.json");
+            .try_add_generation(machine_generation)
+            .map_err(|error| profile_error(&error))?;
+        let machine_generations = self
+            .profile_store
+            .try_list_generations()
+            .map_err(|error| profile_error(&error))?;
+        let newest_flavor_record = self.try_read_flavor_record(machine_generation)?;
+        let newest_flavor_generation_parts = FlavorGenerationParts {
+            machine_generation: machine_generation.to_owned(),
+            flavor: newest_flavor_record.default_flavor().to_owned(),
+        };
+        let newest_flavor_generation = FlavorGeneration::from(newest_flavor_generation_parts);
+        let newest_generation = newest_flavor_generation.to_string();
+        let newest_record_path = record_path(&newest_generation, "boot.json");
         let newest_record = self
             .record_reader
             .try_read_boot_record(&newest_record_path)
             .map_err(|error| record_error(&newest_record_path, &error))?;
         let mut entries = Vec::new();
-        let generation_count = generations.len();
-        for (position, generation_path) in generations.iter().enumerate().rev() {
-            let entry = self.try_install_boot_files(generation_path, position, generation_count)?;
-            entries.push(entry);
+        let generation_count = machine_generations.len();
+        for (position, machine_generation_path) in machine_generations.iter().enumerate().rev() {
+            let flavor_record = self.try_read_flavor_record(machine_generation_path)?;
+            for flavor in flavor_record.menu_flavors() {
+                let flavor_generation_parts = FlavorGenerationParts {
+                    machine_generation: machine_generation_path.clone(),
+                    flavor: flavor.to_owned(),
+                };
+                let flavor_generation = FlavorGeneration::from(flavor_generation_parts);
+                let entry =
+                    self.try_install_boot_files(&flavor_generation, position, generation_count)?;
+                entries.push(entry);
+            }
         }
+        let record_menu = newest_record.menu();
         let menu_parts = MenuParts {
-            header: newest_record.menu_header().to_owned(),
-            entry_template: newest_record.entry_template().to_owned(),
+            header: record_menu.header().to_owned(),
+            entry_template: record_menu.entry_template().to_owned(),
             entries,
         };
         let menu = Menu::from(menu_parts);
         let menu_text = menu.to_string();
-        let menu_path = newest_record.menu_path();
+        let menu_path = record_menu.path();
         self.file_system
             .try_write_text(menu_path, &menu_text)
             .map_err(|error| file_system_error(menu_path, &error))
     }
 
-    pub fn try_switch(&self, generation: &str) -> Result<Cost, Error> {
-        let next_manifest_path = record_path(generation, "manifest.json");
-        let next_manifest = self
-            .record_reader
-            .try_read_manifest(&next_manifest_path)
-            .map_err(|error| record_error(&next_manifest_path, &error))?;
-        let current = self
-            .state_store
-            .try_read_current_generation()
-            .map_err(|error| state_error(&error))?;
-        let cost = match current {
-            CurrentGeneration::Absence => Cost::Activation,
-            CurrentGeneration::Presence { path } => {
-                let current_manifest_path = record_path(&path, "manifest.json");
-                let current_manifest = self
-                    .record_reader
-                    .try_read_manifest(&current_manifest_path)
-                    .map_err(|error| record_error(&current_manifest_path, &error))?;
-                current_manifest.change_cost(&next_manifest)
-            }
-        };
+    pub fn try_switch(&self, machine_generation: &str) -> Result<Cost, Error> {
+        let flavor_generation = self.try_select_flavor_generation(machine_generation)?;
+        let generation = flavor_generation.to_string();
+        let synchronizer = self.synchronizer();
+        let cost = synchronizer.try_read_change_cost(&generation)?;
         if cost > Cost::Activation {
             return Err(Error::CostExcess {
                 cost: cost.to_string(),
             });
         }
-        self.try_boot(generation)?;
-        self.try_activate(generation)?;
-        let plan_path = record_path(generation, "switch");
-        self.plan_runner
-            .try_follow_plan(&plan_path)
-            .map_err(|error| Error::Plan {
-                path: plan_path.clone(),
-                description: error.to_string(),
-            })?;
+        self.try_activate(&generation)?;
+        self.try_boot(machine_generation)?;
+        synchronizer.try_follow_switch_plan(&generation)?;
         Ok(cost)
     }
 
     pub fn try_roll_back(&self) -> Result<Cost, Error> {
-        let generations =
-            self.profile_store
-                .try_list_generations()
-                .map_err(|error| Error::Profile {
-                    description: error.to_string(),
-                })?;
-        let current = self
-            .state_store
-            .try_read_current_generation()
-            .map_err(|error| state_error(&error))?;
+        let synchronizer = self.synchronizer();
+        let current = synchronizer.try_read_current_generation()?;
         let CurrentGeneration::Presence { path } = current else {
             return Err(Error::PreviousGenerationAbsence);
         };
-        let maybe_current_position = generations
-            .iter()
-            .rposition(|generation| *generation == path);
-        let maybe_previous = maybe_current_position
-            .and_then(|position| position.checked_sub(1))
-            .and_then(|position| generations.get(position));
-        let Some(previous) = maybe_previous else {
-            return Err(Error::PreviousGenerationAbsence);
-        };
-        let previous_generation = previous.clone();
+        let flavor_generation = FlavorGeneration::try_from(path.as_str())?;
+        let machine_generation = flavor_generation.machine_generation();
+        let previous_generation = synchronizer.try_find_previous_generation(machine_generation)?;
         self.try_switch(&previous_generation)
+    }
+
+    fn synchronizer(&self) -> Synchronizer<'_, C> {
+        let parts = SynchronizerParts {
+            file_system: &self.file_system,
+            record_reader: &self.record_reader,
+            state_store: &self.state_store,
+            profile_store: &self.profile_store,
+            plan_runner: &self.plan_runner,
+        };
+        Synchronizer::from(parts)
+    }
+
+    fn try_read_flavor_record(&self, machine_generation: &str) -> Result<FlavorRecord, Error> {
+        let path = record_path(machine_generation, "flavors.json");
+        self.record_reader
+            .try_read_flavor_record(&path)
+            .map_err(|error| record_error(&path, &error))
+    }
+
+    fn try_select_flavor_generation(
+        &self,
+        machine_generation: &str,
+    ) -> Result<FlavorGeneration, Error> {
+        let flavor_record = self.try_read_flavor_record(machine_generation)?;
+        let current = self.synchronizer().try_read_current_generation()?;
+        let flavor = match &current {
+            CurrentGeneration::Absence => flavor_record.default_flavor(),
+            CurrentGeneration::Presence { path } => {
+                let current_flavor = base_name(path);
+                flavor_record.select_flavor(current_flavor)
+            }
+        };
+        let parts = FlavorGenerationParts {
+            machine_generation: machine_generation.to_owned(),
+            flavor: flavor.to_owned(),
+        };
+        Ok(FlavorGeneration::from(parts))
     }
 
     fn try_install_boot_files(
         &self,
-        generation: &str,
+        flavor_generation: &FlavorGeneration,
         position: usize,
         generation_count: usize,
     ) -> Result<BootEntry, Error> {
-        let path = record_path(generation, "boot.json");
+        let generation = flavor_generation.to_string();
+        let path = record_path(&generation, "boot.json");
         let record = self
             .record_reader
             .try_read_boot_record(&path)
             .map_err(|error| record_error(&path, &error))?;
-        let directory = format!("{}/{}", record.boot_directory(), base_name(generation));
+        let machine_generation_name = base_name(flavor_generation.machine_generation());
+        let flavor = flavor_generation.flavor();
+        let files = record.files();
+        let boot_directory = files.directory();
+        let directory = format!("{boot_directory}/{machine_generation_name}/{flavor}");
         let kernel_path = format!("{directory}/kernel");
         let initramfs_path = format!("{directory}/initramfs");
         self.file_system
@@ -235,12 +234,12 @@ impl<C: Composition> Transition<C> {
         self.file_system
             .try_copy_file(record.initramfs(), &initramfs_path)
             .map_err(|error| file_system_error(&initramfs_path, &error))?;
-        let mount_point = record.boot_mount_point();
-        let number = position + 1;
-        let title = if number == generation_count {
-            format!("cymenixos {number}")
+        let mount_point = files.mount_point();
+        let ordinal = position + 1;
+        let title = if ordinal == generation_count {
+            format!("cymenixos {ordinal} {flavor}")
         } else {
-            format!("cymenixos {number} of {generation_count}")
+            format!("cymenixos {ordinal} of {generation_count} {flavor}")
         };
         let mut parameters = record.parameters().to_vec();
         let init_parameter = format!("init={generation}/activation");
@@ -254,55 +253,6 @@ impl<C: Composition> Transition<C> {
         Ok(BootEntry::from(parts))
     }
 
-    fn try_synchronize_configuration(&self, generation: &str) -> Result<(), Error> {
-        let path = record_path(generation, "configuration.json");
-        let desired_links = self
-            .record_reader
-            .try_read_links(&path)
-            .map_err(|error| record_error(&path, &error))?;
-        let previous_links = self
-            .state_store
-            .try_read_managed_links()
-            .map_err(|error| state_error(&error))?;
-        let mut presences = BTreeMap::new();
-        for link in desired_links.iter().chain(previous_links.iter()) {
-            let link_path = link.path();
-            let presence = self
-                .file_system
-                .try_read_presence(link_path)
-                .map_err(|error| file_system_error(link_path, &error))?;
-            presences.insert(link_path.to_owned(), presence);
-        }
-        let stored_links = desired_links.clone();
-        let parts = SynchronizationParts {
-            desired_links,
-            previous_links,
-            presences,
-        };
-        let synchronization = Synchronization::try_from(parts).map_err(|errors| Error::Drift {
-            descriptions: errors.iter().map(ToString::to_string).collect(),
-        })?;
-        for operation in synchronization.operations() {
-            self.try_apply_operation(operation)?;
-        }
-        self.state_store
-            .try_write_managed_links(&stored_links)
-            .map_err(|error| state_error(&error))
-    }
-
-    fn try_apply_operation(&self, operation: &Operation) -> Result<(), Error> {
-        match operation {
-            Operation::Creation { link } | Operation::Replacement { link } => self
-                .file_system
-                .try_place_link(link)
-                .map_err(|error| file_system_error(link.path(), &error)),
-            Operation::Removal { path } => self
-                .file_system
-                .try_remove_entry(path)
-                .map_err(|error| file_system_error(path, &error)),
-        }
-    }
-
     fn try_realize_accounts(&self, generation: &str) -> Result<(), Error> {
         let path = record_path(generation, "accounts.json");
         let accounts = self
@@ -313,30 +263,48 @@ impl<C: Composition> Transition<C> {
             .state_store
             .try_read_allocation()
             .map_err(|error| state_error(&error))?;
-        let account_names = accounts
-            .iter()
-            .map(|account| account.name().to_owned())
-            .collect();
+        let mut account_names = Vec::new();
+        let mut service_account_names = Vec::new();
         let mut fixed_identifiers = BTreeMap::new();
         for account in &accounts {
-            if let IdentifierSource::Fixed { number } = account.identifier_source() {
-                let account_name = account.name().to_owned();
-                fixed_identifiers.insert(account_name, number);
+            let account_name = account.name().to_owned();
+            match account.identifier_source() {
+                IdentifierSource::Allocation => account_names.push(account_name),
+                IdentifierSource::ServiceAllocation => service_account_names.push(account_name),
+                IdentifierSource::Fixed { identifier } => {
+                    fixed_identifiers.insert(account_name, identifier);
+                }
             }
         }
+        let groups_path = record_path(generation, "groups.json");
+        let declared_group_names = self
+            .record_reader
+            .try_read_group_names(&groups_path)
+            .map_err(|error| record_error(&groups_path, &error))?;
+        let named_accounts: BTreeSet<&str> = accounts.iter().map(Account::name).collect();
+        let group_names: BTreeSet<String> = accounts
+            .iter()
+            .flat_map(Account::group_names)
+            .chain(&declared_group_names)
+            .filter(|group_name| !named_accounts.contains(group_name.as_str()))
+            .cloned()
+            .collect();
         let allocation_parts = AllocationParts {
             previous_allocation,
             account_names,
+            service_account_names,
+            group_names: group_names.iter().cloned().collect(),
             fixed_identifiers,
         };
         let allocation = Allocation::from(allocation_parts);
-        let mut realized_accounts = Vec::new();
+        let mut database_accounts = Vec::new();
         for account in &accounts {
-            let realized_account = self.try_realize_account(account, &allocation)?;
-            realized_accounts.push(realized_account);
+            let database_account = self.try_realize_account(account, &allocation)?;
+            database_accounts.push(database_account);
         }
+        let database_groups = try_realize_groups(&accounts, &group_names, &allocation)?;
         self.account_database
-            .try_write_accounts(&realized_accounts)
+            .try_write_accounts(&database_accounts, &database_groups)
             .map_err(|error| Error::AccountDatabase {
                 description: error.to_string(),
             })?;
@@ -349,7 +317,7 @@ impl<C: Composition> Transition<C> {
         &self,
         account: &Account,
         allocation: &Allocation,
-    ) -> Result<RealizedAccount, Error> {
+    ) -> Result<DatabaseAccount, Error> {
         let name = account.name();
         let identifier =
             allocation
@@ -368,521 +336,531 @@ impl<C: Composition> Transition<C> {
                 Some(hash)
             }
         };
-        let parts = RealizedAccountParts {
+        let kind = match account.identifier_source() {
+            IdentifierSource::ServiceAllocation => AccountKind::Service,
+            IdentifierSource::Allocation | IdentifierSource::Fixed { .. } => AccountKind::Person,
+        };
+        let parts = DatabaseAccountParts {
+            kind,
             name: name.to_owned(),
             identifier,
             home: account.home().to_owned(),
             shell: account.shell().to_owned(),
             password_hash,
         };
-        Ok(RealizedAccount::from(parts))
+        Ok(DatabaseAccount::from(parts))
     }
+}
+
+fn try_realize_groups(
+    accounts: &[Account],
+    group_names: &BTreeSet<String>,
+    allocation: &Allocation,
+) -> Result<Vec<DatabaseGroup>, Error> {
+    let personal_names = accounts.iter().map(|account| account.name().to_owned());
+    let mut groups = Vec::new();
+    for name in personal_names.chain(group_names.iter().cloned()) {
+        let identifier =
+            allocation
+                .maybe_identifier(&name)
+                .ok_or_else(|| Error::IdentifierAbsence {
+                    account_name: name.clone(),
+                })?;
+        let member_names = accounts
+            .iter()
+            .filter(|account| account.group_names().contains(&name))
+            .map(|account| account.name().to_owned())
+            .collect();
+        let parts = DatabaseGroupParts {
+            name,
+            identifier,
+            member_names,
+        };
+        groups.push(DatabaseGroup::from(parts));
+    }
+    Ok(groups)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use core::fmt;
-    use std::sync::Mutex;
-    use transition_core_account::account::AccountParts;
-    use transition_core_generation::manifest::Manifest;
-    use transition_core_generation::manifest_entry::ManifestEntry;
-    use transition_core_generation::manifest_entry::ManifestEntryParts;
-    use transition_core_link::link::Link;
-    use transition_core_link::link::LinkParts;
-    use transition_core_link::presence::Presence;
+    use transition_core_entry::content::Content;
+    use transition_core_entry::entry::Entry;
 
     use crate::boot_record::BootRecord;
-    use crate::boot_record::BootRecordParts;
-
-    mod fixture {
-        use super::*;
-
-        #[derive(Debug)]
-        pub struct FixtureError {
-            pub description: String,
-        }
-
-        impl fmt::Display for FixtureError {
-            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str(&self.description)
-            }
-        }
-
-        impl core::error::Error for FixtureError {}
-
-        pub fn absence_error(path: &str) -> FixtureError {
-            FixtureError {
-                description: format!("{path} is absent"),
-            }
-        }
-
-        #[derive(Default)]
-        pub struct FileSystemFixture {
-            pub links: Mutex<BTreeMap<String, String>>,
-            pub texts: Mutex<BTreeMap<String, String>>,
-            pub copies: Mutex<Vec<String>>,
-        }
-
-        impl FileSystem for FileSystemFixture {
-            type Error = FixtureError;
-
-            fn try_read_presence(&self, path: &str) -> Result<Presence, Self::Error> {
-                let links = self.links.lock().map_err(|_| absence_error(path))?;
-                let texts = self.texts.lock().map_err(|_| absence_error(path))?;
-                let presence = match (links.get(path), texts.contains_key(path)) {
-                    (Some(target), _) => Presence::Link {
-                        target: target.clone(),
-                    },
-                    (None, true) => Presence::Entry,
-                    (None, false) => Presence::Absence,
-                };
-                Ok(presence)
-            }
-
-            fn try_place_link(&self, link: &Link) -> Result<(), Self::Error> {
-                let mut links = self.links.lock().map_err(|_| absence_error(link.path()))?;
-                links.insert(link.path().to_owned(), link.target().to_owned());
-                Ok(())
-            }
-
-            fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error> {
-                let mut links = self.links.lock().map_err(|_| absence_error(path))?;
-                links.remove(path);
-                Ok(())
-            }
-
-            fn try_read_text(&self, path: &str) -> Result<String, Self::Error> {
-                let texts = self.texts.lock().map_err(|_| absence_error(path))?;
-                texts.get(path).cloned().ok_or_else(|| absence_error(path))
-            }
-
-            fn try_copy_file(&self, source: &str, target: &str) -> Result<(), Self::Error> {
-                let mut copies = self.copies.lock().map_err(|_| absence_error(target))?;
-                copies.push(format!("{source} {target}"));
-                Ok(())
-            }
-
-            fn try_write_text(&self, path: &str, text: &str) -> Result<(), Self::Error> {
-                let mut texts = self.texts.lock().map_err(|_| absence_error(path))?;
-                texts.insert(path.to_owned(), text.to_owned());
-                Ok(())
-            }
-        }
-
-        #[derive(Default)]
-        pub struct RecordReaderFixture {
-            pub links: BTreeMap<String, Vec<Link>>,
-            pub accounts: BTreeMap<String, Vec<Account>>,
-            pub boot_records: BTreeMap<String, BootRecord>,
-            pub manifests: BTreeMap<String, Manifest>,
-        }
-
-        impl RecordReader for RecordReaderFixture {
-            type Error = FixtureError;
-
-            fn try_read_links(&self, path: &str) -> Result<Vec<Link>, Self::Error> {
-                self.links
-                    .get(path)
-                    .cloned()
-                    .ok_or_else(|| absence_error(path))
-            }
-
-            fn try_read_accounts(&self, path: &str) -> Result<Vec<Account>, Self::Error> {
-                self.accounts
-                    .get(path)
-                    .cloned()
-                    .ok_or_else(|| absence_error(path))
-            }
-
-            fn try_read_boot_record(&self, path: &str) -> Result<BootRecord, Self::Error> {
-                self.boot_records
-                    .get(path)
-                    .cloned()
-                    .ok_or_else(|| absence_error(path))
-            }
-
-            fn try_read_manifest(&self, path: &str) -> Result<Manifest, Self::Error> {
-                self.manifests
-                    .get(path)
-                    .cloned()
-                    .ok_or_else(|| absence_error(path))
-            }
-        }
-
-        #[derive(Default)]
-        pub struct StateStoreFixture {
-            pub managed_links: Mutex<Vec<Link>>,
-            pub allocation: Mutex<Allocation>,
-            pub current_generation: Mutex<Option<String>>,
-        }
-
-        impl StateStore for StateStoreFixture {
-            type Error = FixtureError;
-
-            fn try_read_managed_links(&self) -> Result<Vec<Link>, Self::Error> {
-                self.managed_links
-                    .lock()
-                    .map(|links| links.clone())
-                    .map_err(|_| absence_error("links"))
-            }
-
-            fn try_write_managed_links(&self, links: &[Link]) -> Result<(), Self::Error> {
-                let mut managed_links = self
-                    .managed_links
-                    .lock()
-                    .map_err(|_| absence_error("links"))?;
-                *managed_links = links.to_vec();
-                Ok(())
-            }
-
-            fn try_read_allocation(&self) -> Result<Allocation, Self::Error> {
-                self.allocation
-                    .lock()
-                    .map(|allocation| allocation.clone())
-                    .map_err(|_| absence_error("allocation"))
-            }
-
-            fn try_write_allocation(&self, allocation: &Allocation) -> Result<(), Self::Error> {
-                let mut stored_allocation = self
-                    .allocation
-                    .lock()
-                    .map_err(|_| absence_error("allocation"))?;
-                *stored_allocation = allocation.clone();
-                Ok(())
-            }
-
-            fn try_read_current_generation(&self) -> Result<CurrentGeneration, Self::Error> {
-                let current = self
-                    .current_generation
-                    .lock()
-                    .map_err(|_| absence_error("current"))?;
-                let generation = match current.as_ref() {
-                    Some(path) => CurrentGeneration::Presence { path: path.clone() },
-                    None => CurrentGeneration::Absence,
-                };
-                Ok(generation)
-            }
-
-            fn try_mark_current_generation(&self, path: &str) -> Result<(), Self::Error> {
-                let mut current = self
-                    .current_generation
-                    .lock()
-                    .map_err(|_| absence_error("current"))?;
-                *current = Some(path.to_owned());
-                Ok(())
-            }
-        }
-
-        #[derive(Default)]
-        pub struct AccountDatabaseFixture {
-            pub accounts: Mutex<Vec<RealizedAccount>>,
-        }
-
-        impl AccountDatabase for AccountDatabaseFixture {
-            type Error = FixtureError;
-
-            fn try_write_accounts(&self, accounts: &[RealizedAccount]) -> Result<(), Self::Error> {
-                let mut stored_accounts = self
-                    .accounts
-                    .lock()
-                    .map_err(|_| absence_error("accounts"))?;
-                *stored_accounts = accounts.to_vec();
-                Ok(())
-            }
-        }
-
-        #[derive(Default)]
-        pub struct ProfileStoreFixture {
-            pub generations: Mutex<Vec<String>>,
-        }
-
-        impl ProfileStore for ProfileStoreFixture {
-            type Error = FixtureError;
-
-            fn try_add_generation(&self, path: &str) -> Result<(), Self::Error> {
-                let mut generations = self
-                    .generations
-                    .lock()
-                    .map_err(|_| absence_error("profile"))?;
-                if generations.last().map(String::as_str) != Some(path) {
-                    generations.push(path.to_owned());
-                }
-                Ok(())
-            }
-
-            fn try_list_generations(&self) -> Result<Vec<String>, Self::Error> {
-                self.generations
-                    .lock()
-                    .map(|generations| generations.clone())
-                    .map_err(|_| absence_error("profile"))
-            }
-        }
-
-        #[derive(Default)]
-        pub struct PlanRunnerFixture {
-            pub plans: Mutex<Vec<String>>,
-        }
-
-        impl PlanRunner for PlanRunnerFixture {
-            type Error = FixtureError;
-
-            fn try_follow_plan(&self, path: &str) -> Result<(), Self::Error> {
-                let mut plans = self.plans.lock().map_err(|_| absence_error(path))?;
-                plans.push(path.to_owned());
-                Ok(())
-            }
-        }
-
-        pub struct CompositionFixture;
-
-        impl Composition for CompositionFixture {
-            type FileSystem = FileSystemFixture;
-            type RecordReader = RecordReaderFixture;
-            type StateStore = StateStoreFixture;
-            type AccountDatabase = AccountDatabaseFixture;
-            type ProfileStore = ProfileStoreFixture;
-            type PlanRunner = PlanRunnerFixture;
-        }
-
-        pub fn link_factory(path: &str, target: &str) -> Link {
-            let parts = LinkParts {
-                path: path.to_owned(),
-                target: target.to_owned(),
-            };
-            Link::from(parts)
-        }
-
-        pub fn manifest_factory(kernel_digest: &str) -> Manifest {
-            let parts = ManifestEntryParts {
-                port_name: "startup.kernel".to_owned(),
-                adapter_name: "linux".to_owned(),
-                digest: kernel_digest.to_owned(),
-                adapter_cost: Cost::Reboot,
-                setting_costs: vec![Cost::Reboot],
-            };
-            Manifest::from(vec![ManifestEntry::from(parts)])
-        }
-
-        pub fn boot_record_factory(generation: &str) -> BootRecord {
-            let parts = BootRecordParts {
-                kernel: format!("{generation}/kernel"),
-                initramfs: format!("{generation}/initramfs"),
-                parameters: Vec::new(),
-                menu_path: "/boot/grub/grub.cfg".to_owned(),
-                menu_header: "set timeout=1\n".to_owned(),
-                entry_template: "entry @title@ @kernel@ @parameters@\n".to_owned(),
-                boot_directory: "/boot/cymenixos".to_owned(),
-                boot_mount_point: "/".to_owned(),
-            };
-            BootRecord::from(parts)
-        }
-
-        pub fn records_factory(generations: &[(&str, &str)]) -> RecordReaderFixture {
-            let mut records = RecordReaderFixture::default();
-            for (generation, kernel_digest) in generations {
-                let generation_text = (*generation).to_owned();
-                records.links.insert(
-                    format!("{generation_text}/configuration.json"),
-                    vec![link_factory(
-                        "/etc/hostname",
-                        &format!("{generation_text}/hostname"),
-                    )],
-                );
-                let account_parts = AccountParts {
-                    name: "clemens".to_owned(),
-                    home: "/home/clemens".to_owned(),
-                    shell: "/bin/zsh".to_owned(),
-                    identifier_source: IdentifierSource::Allocation,
-                    password_source: PasswordSource::HashFile {
-                        path: "/persist/password".to_owned(),
-                    },
-                };
-                records.accounts.insert(
-                    format!("{generation_text}/accounts.json"),
-                    vec![Account::from(account_parts)],
-                );
-                records.boot_records.insert(
-                    format!("{generation_text}/boot.json"),
-                    boot_record_factory(&generation_text),
-                );
-                records.manifests.insert(
-                    format!("{generation_text}/manifest.json"),
-                    manifest_factory(kernel_digest),
-                );
-            }
-            records
-        }
-
-        pub fn transition_factory(records: RecordReaderFixture) -> Transition<CompositionFixture> {
-            let file_system = FileSystemFixture::default();
-            if let Ok(mut texts) = file_system.texts.lock() {
-                texts.insert("/persist/password".to_owned(), "$y$hash\n".to_owned());
-            }
-            let parts = TransitionParts {
-                file_system,
-                record_reader: records,
-                state_store: StateStoreFixture::default(),
-                account_database: AccountDatabaseFixture::default(),
-                profile_store: ProfileStoreFixture::default(),
-                plan_runner: PlanRunnerFixture::default(),
-            };
-            Transition::from(parts)
-        }
-    }
+    use crate::boot_record::files::Files;
+    use crate::boot_record::files::parts::FilesParts;
+    use crate::boot_record::menu::Menu as RecordMenu;
+    use crate::boot_record::menu::parts::MenuParts as RecordMenuParts;
+    use crate::boot_record::parts::BootRecordParts;
+    use crate::fixture;
+    use crate::fixture::record_reader::RecordReaderFixture;
 
     #[test]
-    fn an_activation_links_the_configuration_realizes_the_accounts_and_marks_the_generation() {
-        let records = fixture::records_factory(&[("/nix/store/a-generation", "a")]);
+    fn an_activation_writes_the_personal_group_every_declared_group_and_every_group_of_a_membership()
+     {
+        let records = fixture::records_factory("/nix/store/a-generation", "a");
         let transition = fixture::transition_factory(records);
 
         let outcome = transition.try_activate("/nix/store/a-generation");
 
-        let links = transition
-            .file_system
-            .links
-            .lock()
-            .map(|links| links.clone())
-            .unwrap_or_default();
-        let accounts = transition
-            .account_database
-            .accounts
-            .lock()
-            .map(|accounts| accounts.clone())
-            .unwrap_or_default();
-        let current = transition
-            .state_store
-            .current_generation
-            .lock()
-            .map(|current| current.clone())
-            .unwrap_or_default();
+        let groups = transition.account_database.groups();
+        let personal_group = DatabaseGroup::from(DatabaseGroupParts {
+            name: "clemens".to_owned(),
+            identifier: 1000,
+            member_names: Vec::new(),
+        });
+        let input = DatabaseGroup::from(DatabaseGroupParts {
+            name: "input".to_owned(),
+            identifier: 999,
+            member_names: Vec::new(),
+        });
+        let wheel = DatabaseGroup::from(DatabaseGroupParts {
+            name: "wheel".to_owned(),
+            identifier: 998,
+            member_names: vec!["clemens".to_owned()],
+        });
         assert_eq!(outcome, Ok(()));
+        assert_eq!(groups, vec![personal_group, input, wheel]);
+    }
+
+    #[test]
+    fn an_activation_places_the_entries_realizes_the_accounts_and_marks_the_generation() {
+        let records = fixture::records_factory("/nix/store/a-generation", "a");
+        let transition = fixture::transition_factory(records);
+
+        let outcome = transition.try_activate("/nix/store/a-generation");
+
+        let entries = transition.file_system.entries();
+        let accounts = transition.account_database.accounts();
+        let current = transition.state_store.maybe_current_generation();
+        let hostname = fixture::link_factory("/etc/hostname", "/nix/store/a-generation/hostname");
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(entries.get("/etc/hostname"), Some(&hostname));
         assert_eq!(
-            links.get("/etc/hostname").map(String::as_str),
-            Some("/nix/store/a-generation/hostname")
-        );
-        assert_eq!(
-            accounts.first().map(RealizedAccount::identifier),
+            accounts.first().map(DatabaseAccount::identifier),
             Some(1000)
         );
         assert_eq!(
             accounts
                 .first()
-                .and_then(RealizedAccount::maybe_password_hash),
+                .and_then(DatabaseAccount::maybe_password_hash),
             Some("$y$hash")
         );
         assert_eq!(current.as_deref(), Some("/nix/store/a-generation"));
     }
 
     #[test]
-    fn an_activation_refuses_a_managed_path_changed_by_hand() {
-        let records = fixture::records_factory(&[("/nix/store/b-generation", "b")]);
+    fn an_activation_expands_every_mirror_and_records_the_expansion() {
+        let records = fixture::records_factory("/nix/store/a-generation", "a");
         let transition = fixture::transition_factory(records);
-        if let Ok(mut managed_links) = transition.state_store.managed_links.lock() {
-            managed_links.push(fixture::link_factory(
-                "/etc/hostname",
-                "/nix/store/a-generation/hostname",
-            ));
-        }
-        if let Ok(mut texts) = transition.file_system.texts.lock() {
-            texts.insert("/etc/hostname".to_owned(), "edited".to_owned());
-        }
 
-        let outcome = transition.try_activate("/nix/store/b-generation");
+        let outcome = transition.try_activate("/nix/store/a-generation");
 
-        assert!(matches!(outcome, Err(Error::Drift { .. })));
+        let entries = transition.file_system.entries();
+        let managed_entries = transition.state_store.managed_entries();
+        let env = fixture::link_factory("/usr/bin/env", "/nix/store/a-generation/bin/env");
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(entries.get("/usr/bin/env"), Some(&env));
+        assert!(managed_entries.contains(&env));
+        assert!(
+            managed_entries
+                .iter()
+                .all(|entry| !matches!(entry.content(), Content::Mirror { .. }))
+        );
     }
 
     #[test]
-    fn a_boot_writes_the_menu_with_every_generation_newest_first() {
-        let records = fixture::records_factory(&[
-            ("/nix/store/a-generation", "a"),
-            ("/nix/store/b-generation", "b"),
-        ]);
+    fn an_activation_expands_a_mirror_into_a_nested_mirror_below_an_explicit_entry() {
+        let mut records = fixture::records_factory("/nix/store/a-generation", "a");
+        let entries = vec![
+            fixture::mirror_factory("/usr/lib", "/nix/store/a-lib"),
+            fixture::file_factory("/usr/lib/polkit-1/helper", "/nix/store/b-polkit/helper"),
+        ];
+        records.insert_entries("/nix/store/a-generation/configuration.json", entries);
+        let mut transition = fixture::transition_factory(records);
+        transition
+            .file_system
+            .insert_entry_names("/nix/store/a-lib", &["libc.so.6", "polkit-1"]);
+        transition
+            .file_system
+            .insert_entry_names("/nix/store/a-lib/polkit-1", &["helper", "polkitd"]);
+
+        let outcome = transition.try_activate("/nix/store/a-generation");
+
+        let entries = transition.file_system.entries();
+        let paths: Vec<&str> = entries.keys().map(String::as_str).collect();
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            paths,
+            vec![
+                "/usr/lib",
+                "/usr/lib/libc.so.6",
+                "/usr/lib/polkit-1",
+                "/usr/lib/polkit-1/helper",
+                "/usr/lib/polkit-1/polkitd",
+            ]
+        );
+        assert!(matches!(
+            entries.get("/usr/lib/polkit-1/helper").map(Entry::content),
+            Some(Content::File { .. })
+        ));
+    }
+
+    #[test]
+    fn an_activation_replaces_a_managed_path_changed_by_hand() {
+        let records = fixture::records_factory("/nix/store/b-generation", "b");
+        let transition = fixture::transition_factory(records);
+        let previous_hostname =
+            fixture::link_factory("/etc/hostname", "/nix/store/a-generation/hostname");
+        transition.state_store.push_managed_entry(previous_hostname);
+        transition
+            .file_system
+            .insert_text("/etc/hostname", "edited");
+
+        let outcome = transition.try_activate("/nix/store/b-generation");
+
+        let entries = transition.file_system.entries();
+        let hostname = fixture::link_factory("/etc/hostname", "/nix/store/b-generation/hostname");
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(entries.get("/etc/hostname"), Some(&hostname));
+    }
+
+    #[test]
+    fn an_activation_removes_a_file_the_generation_no_longer_states_and_keeps_a_directory() {
+        let records = fixture::records_factory("/nix/store/b-generation", "b");
+        let transition = fixture::transition_factory(records);
+        let motd = fixture::file_factory("/etc/motd", "/nix/store/a-motd");
+        let old_directory = fixture::directory_factory("/var/lib/old");
+        transition.state_store.push_managed_entry(motd);
+        transition.state_store.push_managed_entry(old_directory);
+        transition.file_system.insert_text("/etc/motd", "edited");
+
+        let outcome = transition.try_activate("/nix/store/b-generation");
+
+        let operations = transition.file_system.operations();
+        assert_eq!(outcome, Ok(()));
+        assert!(operations.contains(&"remove /etc/motd".to_owned()));
+        assert!(!operations.contains(&"remove /var/lib/old".to_owned()));
+    }
+
+    #[test]
+    fn an_activation_removes_before_it_places_and_places_parents_first() {
+        let records = fixture::records_factory("/nix/store/b-generation", "b");
+        let transition = fixture::transition_factory(records);
+        let motd = fixture::file_factory("/etc/motd", "/nix/store/a-motd");
+        transition.state_store.push_managed_entry(motd);
+
+        let outcome = transition.try_activate("/nix/store/b-generation");
+
+        let operations = transition.file_system.operations();
+        let expectation = vec![
+            "remove /etc/motd",
+            "place /etc/hostname",
+            "place /root",
+            "place /usr/bin",
+            "place /usr/bin/env",
+            "place /usr/bin/sh",
+        ];
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(operations, expectation);
+    }
+
+    #[test]
+    fn an_activation_of_a_link_already_in_place_places_nothing_for_it() {
+        let records = fixture::records_factory("/nix/store/b-generation", "b");
+        let transition = fixture::transition_factory(records);
+        let hostname = fixture::link_factory("/etc/hostname", "/nix/store/b-generation/hostname");
+        transition.file_system.insert_entry(hostname);
+
+        let outcome = transition.try_activate("/nix/store/b-generation");
+
+        let operations = transition.file_system.operations();
+        assert_eq!(outcome, Ok(()));
+        assert!(!operations.contains(&"place /etc/hostname".to_owned()));
+    }
+
+    #[test]
+    fn a_boot_writes_an_entry_for_every_flavor_of_every_generation_newest_first() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        records.insert_machine_generation("/nix/store/b-generation", "b");
         let transition = fixture::transition_factory(records);
 
         let first = transition.try_boot("/nix/store/a-generation");
         let second = transition.try_boot("/nix/store/b-generation");
 
-        let texts = transition
-            .file_system
-            .texts
-            .lock()
-            .map(|texts| texts.clone())
-            .unwrap_or_default();
-        let menu = texts
-            .get("/boot/grub/grub.cfg")
-            .cloned()
-            .unwrap_or_default();
-        let expectation = "set timeout=1\nentry cymenixos 2 /boot/cymenixos/b-generation/kernel init=/nix/store/b-generation/activation\nentry cymenixos 1 of 2 /boot/cymenixos/a-generation/kernel init=/nix/store/a-generation/activation\n";
+        let texts = transition.file_system.texts();
+        let expectation = concat!(
+            "set timeout=1\n",
+            "entry cymenixos 2 desktop /boot/cymenixos/b-generation/desktop/kernel init=/nix/store/b-generation/flavors/desktop/activation\n",
+            "entry cymenixos 2 gaming /boot/cymenixos/b-generation/gaming/kernel init=/nix/store/b-generation/flavors/gaming/activation\n",
+            "entry cymenixos 1 of 2 desktop /boot/cymenixos/a-generation/desktop/kernel init=/nix/store/a-generation/flavors/desktop/activation\n",
+            "entry cymenixos 1 of 2 gaming /boot/cymenixos/a-generation/gaming/kernel init=/nix/store/a-generation/flavors/gaming/activation\n",
+        );
         assert_eq!(first, Ok(()));
         assert_eq!(second, Ok(()));
-        assert_eq!(menu, expectation);
+        assert_eq!(
+            texts.get("/boot/grub/grub.cfg").map(String::as_str),
+            Some(expectation)
+        );
+    }
+
+    #[test]
+    fn a_boot_installs_the_kernel_and_the_initramfs_of_every_flavor_in_a_directory_of_its_own() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        let transition = fixture::transition_factory(records);
+
+        let outcome = transition.try_boot("/nix/store/a-generation");
+
+        let copies = transition.file_system.copies();
+        let expectation = vec![
+            "/nix/store/a-generation/flavors/desktop/kernel /boot/cymenixos/a-generation/desktop/kernel",
+            "/nix/store/a-generation/flavors/desktop/initramfs /boot/cymenixos/a-generation/desktop/initramfs",
+            "/nix/store/a-generation/flavors/gaming/kernel /boot/cymenixos/a-generation/gaming/kernel",
+            "/nix/store/a-generation/flavors/gaming/initramfs /boot/cymenixos/a-generation/gaming/initramfs",
+        ];
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(copies, expectation);
+    }
+
+    #[test]
+    fn a_boot_offers_the_default_flavor_first_in_the_menu_of_the_default_flavor_of_the_newest_generation()
+     {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        records.insert_machine_generation("/nix/store/b-generation", "b");
+        let flavor_record_parts =
+            fixture::flavor_record_parts_factory("gaming", &["desktop", "gaming"]);
+        records.insert_flavor_record("/nix/store/b-generation/flavors.json", flavor_record_parts);
+        let gaming_menu_parts = RecordMenuParts {
+            path: "/boot/grub/gaming.cfg".to_owned(),
+            header: "set timeout=5\n".to_owned(),
+            entry_template: "gaming @title@ @parameters@\n".to_owned(),
+        };
+        let gaming_files_parts = FilesParts {
+            directory: "/boot/cymenixos".to_owned(),
+            mount_point: "/".to_owned(),
+        };
+        let gaming_record_parts = BootRecordParts {
+            kernel: "/nix/store/b-generation/flavors/gaming/kernel".to_owned(),
+            initramfs: "/nix/store/b-generation/flavors/gaming/initramfs".to_owned(),
+            parameters: vec!["mitigations=off".to_owned()],
+            menu: RecordMenu::from(gaming_menu_parts),
+            files: Files::from(gaming_files_parts),
+        };
+        let gaming_record = BootRecord::from(gaming_record_parts);
+        records.insert_boot_record(
+            "/nix/store/b-generation/flavors/gaming/boot.json",
+            gaming_record,
+        );
+        let transition = fixture::transition_factory(records);
+        let first = transition.try_boot("/nix/store/a-generation");
+
+        let second = transition.try_boot("/nix/store/b-generation");
+
+        let texts = transition.file_system.texts();
+        let expectation = concat!(
+            "set timeout=5\n",
+            "gaming cymenixos 2 gaming mitigations=off init=/nix/store/b-generation/flavors/gaming/activation\n",
+            "gaming cymenixos 2 desktop init=/nix/store/b-generation/flavors/desktop/activation\n",
+            "gaming cymenixos 1 of 2 desktop init=/nix/store/a-generation/flavors/desktop/activation\n",
+            "gaming cymenixos 1 of 2 gaming init=/nix/store/a-generation/flavors/gaming/activation\n",
+        );
+        assert_eq!(first, Ok(()));
+        assert_eq!(second, Ok(()));
+        assert_eq!(
+            texts.get("/boot/grub/gaming.cfg").map(String::as_str),
+            Some(expectation)
+        );
+    }
+
+    #[test]
+    fn a_boot_refuses_a_generation_whose_default_flavor_is_none_of_its_flavors() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        let flavor_record_parts =
+            fixture::flavor_record_parts_factory("server", &["desktop", "gaming"]);
+        records.insert_flavor_record("/nix/store/a-generation/flavors.json", flavor_record_parts);
+        let transition = fixture::transition_factory(records);
+
+        let outcome = transition.try_boot("/nix/store/a-generation");
+
+        let expectation = Err(Error::Record {
+            path: "/nix/store/a-generation/flavors.json".to_owned(),
+            description: "the default flavor server is none of the flavors desktop, gaming"
+                .to_owned(),
+        });
+        assert_eq!(outcome, expectation);
     }
 
     #[test]
     fn a_switch_refuses_a_change_that_costs_a_reboot() {
-        let records = fixture::records_factory(&[
-            ("/nix/store/a-generation", "a"),
-            ("/nix/store/b-generation", "b"),
-        ]);
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        records.insert_machine_generation("/nix/store/b-generation", "b");
         let transition = fixture::transition_factory(records);
-        let activation = transition.try_activate("/nix/store/a-generation");
+        let activation = transition.try_activate("/nix/store/a-generation/flavors/desktop");
 
         let outcome = transition.try_switch("/nix/store/b-generation");
 
         let expectation = Err(Error::CostExcess {
             cost: "a reboot".to_owned(),
         });
+        let current = transition.state_store.maybe_current_generation();
+        assert_eq!(activation, Ok(()));
+        assert_eq!(outcome, expectation);
+        assert_eq!(
+            current.as_deref(),
+            Some("/nix/store/a-generation/flavors/desktop")
+        );
+    }
+
+    #[test]
+    fn a_switch_keeps_the_flavor_that_runs_now_and_follows_its_plan() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        records.insert_machine_generation("/nix/store/b-generation", "a");
+        let transition = fixture::transition_factory(records);
+        let activation = transition.try_activate("/nix/store/a-generation/flavors/gaming");
+
+        let outcome = transition.try_switch("/nix/store/b-generation");
+
+        let generations = transition.profile_store.generations();
+        let plans = transition.plan_runner.plans();
+        let current = transition.state_store.maybe_current_generation();
+        assert_eq!(activation, Ok(()));
+        assert_eq!(outcome, Ok(Cost::Sameness));
+        assert_eq!(generations, vec!["/nix/store/b-generation"]);
+        assert_eq!(plans, vec!["/nix/store/b-generation/flavors/gaming/switch"]);
+        assert_eq!(
+            current.as_deref(),
+            Some("/nix/store/b-generation/flavors/gaming")
+        );
+    }
+
+    #[test]
+    fn a_switch_to_a_generation_without_the_flavor_that_runs_now_takes_its_default_flavor() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        records.insert_machine_generation("/nix/store/b-generation", "a");
+        let flavor_record_parts = fixture::flavor_record_parts_factory("desktop", &["desktop"]);
+        records.insert_flavor_record("/nix/store/b-generation/flavors.json", flavor_record_parts);
+        let transition = fixture::transition_factory(records);
+        let activation = transition.try_activate("/nix/store/a-generation/flavors/gaming");
+
+        let outcome = transition.try_switch("/nix/store/b-generation");
+
+        let plans = transition.plan_runner.plans();
+        let current = transition.state_store.maybe_current_generation();
+        assert_eq!(activation, Ok(()));
+        assert_eq!(outcome, Ok(Cost::Sameness));
+        assert_eq!(
+            plans,
+            vec!["/nix/store/b-generation/flavors/desktop/switch"]
+        );
+        assert_eq!(
+            current.as_deref(),
+            Some("/nix/store/b-generation/flavors/desktop")
+        );
+    }
+
+    #[test]
+    fn a_switch_whose_activation_fails_leaves_the_profile_and_the_menu_alone() {
+        let mut records = RecordReaderFixture::default();
+        let flavor_record_parts = fixture::flavor_record_parts_factory("desktop", &["desktop"]);
+        records.insert_flavor_record("/nix/store/b-generation/flavors.json", flavor_record_parts);
+        let boot_record = fixture::boot_record_factory("/nix/store/b-generation/flavors/desktop");
+        records.insert_boot_record(
+            "/nix/store/b-generation/flavors/desktop/boot.json",
+            boot_record,
+        );
+        let manifest = fixture::manifest_factory("b");
+        records.insert_manifest(
+            "/nix/store/b-generation/flavors/desktop/manifest.json",
+            manifest,
+        );
+        let transition = fixture::transition_factory(records);
+
+        let outcome = transition.try_switch("/nix/store/b-generation");
+
+        let generations = transition.profile_store.generations();
+        let current = transition.state_store.maybe_current_generation();
+        let no_generations: Vec<String> = Vec::new();
+        assert!(outcome.is_err());
+        assert_eq!(generations, no_generations);
+        assert_eq!(current, None);
+    }
+
+    #[test]
+    fn a_switch_without_a_current_generation_takes_the_default_flavor() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        let transition = fixture::transition_factory(records);
+
+        let outcome = transition.try_switch("/nix/store/a-generation");
+
+        let plans = transition.plan_runner.plans();
+        let current = transition.state_store.maybe_current_generation();
+        assert_eq!(outcome, Ok(Cost::Activation));
+        assert_eq!(
+            plans,
+            vec!["/nix/store/a-generation/flavors/desktop/switch"]
+        );
+        assert_eq!(
+            current.as_deref(),
+            Some("/nix/store/a-generation/flavors/desktop")
+        );
+    }
+
+    #[test]
+    fn a_rollback_switches_to_the_generation_before_the_current_one_with_the_same_flavor() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        records.insert_machine_generation("/nix/store/b-generation", "a");
+        let transition = fixture::transition_factory(records);
+        let first_boot = transition.try_boot("/nix/store/a-generation");
+        let second_boot = transition.try_boot("/nix/store/b-generation");
+        let activation = transition.try_activate("/nix/store/b-generation/flavors/gaming");
+
+        let outcome = transition.try_roll_back();
+
+        let plans = transition.plan_runner.plans();
+        let current = transition.state_store.maybe_current_generation();
+        assert_eq!(first_boot, Ok(()));
+        assert_eq!(second_boot, Ok(()));
+        assert_eq!(activation, Ok(()));
+        assert_eq!(outcome, Ok(Cost::Sameness));
+        assert_eq!(plans, vec!["/nix/store/a-generation/flavors/gaming/switch"]);
+        assert_eq!(
+            current.as_deref(),
+            Some("/nix/store/a-generation/flavors/gaming")
+        );
+    }
+
+    #[test]
+    fn a_rollback_from_a_generation_that_is_no_flavor_generation_is_an_error() {
+        let records = fixture::records_factory("/nix/store/a-generation", "a");
+        let transition = fixture::transition_factory(records);
+        let activation = transition.try_activate("/nix/store/a-generation");
+
+        let outcome = transition.try_roll_back();
+
+        let expectation = Err(Error::FlavorGenerationForm {
+            path: "/nix/store/a-generation".to_owned(),
+        });
         assert_eq!(activation, Ok(()));
         assert_eq!(outcome, expectation);
     }
 
     #[test]
-    fn a_switch_of_an_equal_kernel_follows_the_plan_of_the_generation() {
-        let records = fixture::records_factory(&[
-            ("/nix/store/a-generation", "a"),
-            ("/nix/store/b-generation", "a"),
-        ]);
+    fn a_rollback_without_a_current_generation_is_an_error() {
+        let records = RecordReaderFixture::default();
         let transition = fixture::transition_factory(records);
-        let activation = transition.try_activate("/nix/store/a-generation");
-
-        let outcome = transition.try_switch("/nix/store/b-generation");
-
-        let plans = transition
-            .plan_runner
-            .plans
-            .lock()
-            .map(|plans| plans.clone())
-            .unwrap_or_default();
-        assert_eq!(activation, Ok(()));
-        assert_eq!(outcome, Ok(Cost::Sameness));
-        assert_eq!(plans, vec!["/nix/store/b-generation/switch"]);
-    }
-
-    #[test]
-    fn a_rollback_switches_to_the_generation_before_the_current_one() {
-        let records = fixture::records_factory(&[
-            ("/nix/store/a-generation", "a"),
-            ("/nix/store/b-generation", "a"),
-        ]);
-        let transition = fixture::transition_factory(records);
-        let first_boot = transition.try_boot("/nix/store/a-generation");
-        let second_boot = transition.try_boot("/nix/store/b-generation");
-        let activation = transition.try_activate("/nix/store/b-generation");
 
         let outcome = transition.try_roll_back();
 
-        let plans = transition
-            .plan_runner
-            .plans
-            .lock()
-            .map(|plans| plans.clone())
-            .unwrap_or_default();
-        assert_eq!(first_boot, Ok(()));
-        assert_eq!(second_boot, Ok(()));
-        assert_eq!(activation, Ok(()));
-        assert_eq!(outcome, Ok(Cost::Sameness));
-        assert_eq!(plans, vec!["/nix/store/a-generation/switch"]);
+        assert_eq!(outcome, Err(Error::PreviousGenerationAbsence));
     }
 }

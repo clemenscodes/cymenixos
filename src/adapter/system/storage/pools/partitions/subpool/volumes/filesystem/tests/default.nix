@@ -1,0 +1,66 @@
+{ core }:
+let
+  inherit (builtins) attrNames;
+  inherit (core.module_system) filling type;
+  filesystem = import ../. {
+    inherit core;
+    ports.system.storage.pools.partitions.subpool = { };
+  };
+  errors =
+    type_value: value:
+    map (entry: entry.variant) (
+      type.errors {
+        type = type_value;
+        inherit value;
+      }
+    );
+in
+[
+  {
+    name = "a change of the adapter of the file system of a volume installs";
+    outcome = filesystem.adapter_cost.name;
+    expectation = "installation";
+  }
+  {
+    name = "the file system of a volume depends on its subpool and the storage";
+    outcome = attrNames filesystem.dependencies;
+    expectation = [
+      "storage"
+      "subpool"
+    ];
+  }
+  {
+    name = "the file system of a volume has no mount point unless it states one";
+    outcome = filling {
+      type = filesystem.settings;
+      value = { };
+    };
+    expectation = {
+      mount_point = null;
+      options = [ ];
+    };
+  }
+  {
+    name = "a mount point that is a list is a type mismatch";
+    outcome = errors filesystem.settings { mount_point = [ "/home" ]; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a label is no setting of the file system of a volume";
+    outcome = errors filesystem.settings { label = "home"; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "an interface with its format and device conforms";
+    outcome = errors filesystem.interface {
+      format = "ext4";
+      device = "/dev/mapper/vault-root";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "an interface without its device misses a field";
+    outcome = errors filesystem.interface { format = "ext4"; };
+    expectation = [ "field_absence" ];
+  }
+]

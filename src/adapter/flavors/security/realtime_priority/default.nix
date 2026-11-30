@@ -1,0 +1,23 @@
+{ core, ... }:
+let
+  inherit (core.module_system)
+    cost
+    port
+    structure
+    type
+    ;
+  inherit (structure) field;
+  inherit (core.process.structures) duration;
+in
+port {
+  adapter_cost = cost.activation;
+  markers = [ core.authority.machine_marker ];
+  settings = structure "realtime priority" {
+    ceiling = field type.integer { default = 20; };
+    time_bound = field duration { default.milliseconds = 200; };
+  };
+  interface = structure "realtime priority interface" {
+    ceiling = field type.integer { };
+    time_bound = field duration { };
+  };
+}

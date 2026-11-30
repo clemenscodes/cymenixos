@@ -1,0 +1,9 @@
+
+[[open.prepend_rules]]
+mime = "video/*"
+use = "player"
+
+[[opener.player]]
+desc = "Play with the media player"
+orphan = true
+run = "@player@ %s"

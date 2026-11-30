@@ -1,0 +1,4 @@
+
+[[plugin.prepend_previewers]]
+run = 'piper -- @highlighter@ "$1"'
+url = "*.csv"

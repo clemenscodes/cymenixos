@@ -1,0 +1,25 @@
+{ core, ports, ... }:
+let
+  inherit (core.module_system)
+    cost
+    port
+    structure
+    type
+    ;
+  inherit (structure) field;
+  inherit (ports.flavors) session;
+  timeout = structure "idle timeout" {
+    seconds = field type.integer { default = 3000; };
+  };
+in
+port {
+  adapter_cost = cost.activation;
+  markers = [ core.authority.account_marker ];
+  dependencies = {
+    login = type.adapter session.login;
+    screen = type.adapter session.desktop.lock.screen;
+  };
+  settings = structure "idle" {
+    timeout = field timeout { default = { }; };
+  };
+}

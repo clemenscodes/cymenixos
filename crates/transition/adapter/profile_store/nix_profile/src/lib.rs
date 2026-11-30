@@ -1,4 +1,5 @@
 mod error;
+mod profile_link;
 
 use std::fs;
 use std::io::ErrorKind;
@@ -8,12 +9,8 @@ use std::path::PathBuf;
 use transition_application::port::profile_store;
 
 pub use error::Error;
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-struct ProfileLink {
-    number: u64,
-    target: String,
-}
+use profile_link::ProfileLink;
+use profile_link::parts::ProfileLinkParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ProfileStore {
@@ -27,17 +24,11 @@ impl From<()> for ProfileStore {
     }
 }
 
-impl From<PathBuf> for ProfileStore {
-    fn from(directory: PathBuf) -> Self {
-        Self { directory }
-    }
-}
-
 impl ProfileStore {
-    fn directory_error(&self, source: &std::io::Error) -> Error {
+    fn directory_error(&self, description: &impl core::fmt::Display) -> Error {
         Error {
             path: self.directory.display().to_string(),
-            description: source.to_string(),
+            description: description.to_string(),
         }
     }
 
@@ -51,23 +42,32 @@ impl ProfileStore {
         for entry in entries {
             let entry = entry.map_err(|source| self.directory_error(&source))?;
             let file_name = entry.file_name().to_string_lossy().to_string();
-            let Some(number_text) = file_name
+            let Some(ordinal_text) = file_name
                 .strip_prefix("machine-")
                 .and_then(|remainder| remainder.strip_suffix("-link"))
             else {
                 continue;
             };
-            let Ok(number) = number_text.parse::<u64>() else {
+            let ordinal_form = !ordinal_text.is_empty()
+                && ordinal_text
+                    .chars()
+                    .all(|character| character.is_ascii_digit());
+            if !ordinal_form {
                 continue;
-            };
+            }
+            let ordinal = ordinal_text.parse::<u64>().map_err(|source| {
+                let description = format!("the link {file_name} has no ordinal: {source}");
+                self.directory_error(&description)
+            })?;
             let entry_path = entry.path();
             let target =
                 fs::read_link(&entry_path).map_err(|source| self.directory_error(&source))?;
             let target_text = target.display().to_string();
-            profile_links.push(ProfileLink {
-                number,
+            let parts = ProfileLinkParts {
+                ordinal,
                 target: target_text,
-            });
+            };
+            profile_links.push(ProfileLink::from(parts));
         }
         profile_links.sort();
         Ok(profile_links)
@@ -81,15 +81,16 @@ impl profile_store::ProfileStore for ProfileStore {
         let profile_links = self.try_read_profile_links()?;
         let newest_presence = profile_links
             .last()
-            .is_some_and(|profile_link| profile_link.target == path);
+            .is_some_and(|profile_link| profile_link.target() == path);
         if newest_presence {
             return Ok(());
         }
-        let next_number = profile_links
+        let next_ordinal = profile_links
             .last()
-            .map_or(1, |profile_link| profile_link.number + 1);
+            .map_or(1, |profile_link| profile_link.ordinal() + 1);
         fs::create_dir_all(&self.directory).map_err(|source| self.directory_error(&source))?;
-        let link_path = self.directory.join(format!("machine-{next_number}-link"));
+        let link_name = format!("machine-{next_ordinal}-link");
+        let link_path = self.directory.join(&link_name);
         symlink(path, &link_path).map_err(|source| self.directory_error(&source))?;
         let temporary_path = self.directory.join("machine.cymenixos-link");
         match fs::remove_file(&temporary_path) {
@@ -97,7 +98,6 @@ impl profile_store::ProfileStore for ProfileStore {
             Err(source) if source.kind() == ErrorKind::NotFound => {}
             Err(source) => return Err(self.directory_error(&source)),
         }
-        let link_name = format!("machine-{next_number}-link");
         symlink(&link_name, &temporary_path).map_err(|source| self.directory_error(&source))?;
         let profile_path = self.directory.join("machine");
         fs::rename(&temporary_path, &profile_path).map_err(|source| self.directory_error(&source))
@@ -105,9 +105,82 @@ impl profile_store::ProfileStore for ProfileStore {
 
     fn try_list_generations(&self) -> Result<Vec<String>, Self::Error> {
         let profile_links = self.try_read_profile_links()?;
-        Ok(profile_links
-            .into_iter()
-            .map(|profile_link| profile_link.target)
-            .collect())
+        let generations = profile_links
+            .iter()
+            .map(ProfileLink::target)
+            .map(str::to_owned)
+            .collect();
+        Ok(generations)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use profile_store::ProfileStore as _;
+
+    fn try_create_store(name: &str) -> Result<ProfileStore, Error> {
+        let process_identifier = std::process::id();
+        let directory_name = format!("cymenixos_profile_store_{process_identifier}_{name}");
+        let temporary_directory = std::env::temp_dir();
+        let directory = temporary_directory.join(directory_name);
+        let store = ProfileStore { directory };
+        match fs::remove_dir_all(&store.directory) {
+            Ok(()) => Ok(store),
+            Err(source) if source.kind() == ErrorKind::NotFound => Ok(store),
+            Err(source) => Err(store.directory_error(&source)),
+        }
+    }
+
+    #[test]
+    fn every_generation_is_a_numbered_link_and_the_profile_names_the_newest() -> Result<(), Error> {
+        let store = try_create_store("numbering")?;
+
+        let first = store.try_add_generation("/nix/store/a-generation");
+        let second = store.try_add_generation("/nix/store/b-generation");
+
+        let profile_path = store.directory.join("machine");
+        let profile =
+            fs::read_link(&profile_path).map_err(|source| store.directory_error(&source))?;
+        let expectation = vec![
+            "/nix/store/a-generation".to_owned(),
+            "/nix/store/b-generation".to_owned(),
+        ];
+        assert_eq!(first, Ok(()));
+        assert_eq!(second, Ok(()));
+        assert_eq!(store.try_list_generations(), Ok(expectation));
+        assert_eq!(profile, PathBuf::from("machine-2-link"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_generation_equal_to_the_newest_adds_no_link() -> Result<(), Error> {
+        let store = try_create_store("sameness")?;
+        let first = store.try_add_generation("/nix/store/a-generation");
+
+        let second = store.try_add_generation("/nix/store/a-generation");
+
+        let expectation = vec!["/nix/store/a-generation".to_owned()];
+        assert_eq!(first, Ok(()));
+        assert_eq!(second, Ok(()));
+        assert_eq!(store.try_list_generations(), Ok(expectation));
+        Ok(())
+    }
+
+    #[test]
+    fn a_link_whose_ordinal_does_not_fit_is_an_error() -> Result<(), Error> {
+        let store = try_create_store("ordinal")?;
+        let first = store.try_add_generation("/nix/store/a-generation");
+        let link_path = store.directory.join("machine-99999999999999999999999-link");
+        symlink("/nix/store/b-generation", &link_path)
+            .map_err(|source| store.directory_error(&source))?;
+
+        let generations = store.try_list_generations();
+
+        let description = "the link machine-99999999999999999999999-link has no ordinal: number too large to fit in target type";
+        let expectation = Err(store.directory_error(&description));
+        assert_eq!(first, Ok(()));
+        assert_eq!(generations, expectation);
+        Ok(())
     }
 }

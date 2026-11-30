@@ -1,0 +1,12 @@
+[package]
+name = "lighting_adapter_lighting_server_openrgb_sdk"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+lighting_application.workspace = true
+lighting_core_lighting.workspace = true
+
+[lints]
+workspace = true

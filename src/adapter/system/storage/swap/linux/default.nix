@@ -1,0 +1,182 @@
+{
+  core,
+  ports,
+  packages,
+  ...
+}:
+let
+  inherit (packages)
+    btrfs-progs
+    coreutils
+    e2fsprogs
+    gawk
+    lib
+    runtimeShellPackage
+    util-linux
+    writeShellApplication
+    ;
+  inherit (lib) optional optionals;
+  inherit (core.module_system) adapter contribution;
+  inherit (core) process;
+  location_file = "/var/lib/swap/resumption";
+  early_location_file = "/swap/resumption";
+  location_program = writeShellApplication {
+    name = "swap-location";
+    runtimeInputs = [
+      util-linux
+      btrfs-progs
+      e2fsprogs
+      coreutils
+      gawk
+    ];
+    text = ''
+      swap_file="$1"
+      location_file="$2"
+      if [ ! -e "$swap_file" ]; then
+        exit 0
+      fi
+      identifier="$(findmnt --noheadings --output UUID --target "$swap_file")"
+      file_system_format="$(findmnt --noheadings --output FSTYPE \
+        --target "$swap_file")"
+      if [ "$file_system_format" = "btrfs" ]; then
+        offset="$(btrfs inspect-internal map-swapfile --resume-offset \
+          "$swap_file")"
+      else
+        offset="$(filefrag -v "$swap_file" |
+          awk '$1 == "0:" { sub(/[.][.]$/, "", $4); print $4 }')"
+      fi
+      if [ -z "$identifier" ]; then
+        echo "swap-location: the file system of $swap_file has no identifier" >&2
+        exit 1
+      fi
+      if [ -z "$offset" ]; then
+        echo "swap-location: $swap_file has no first extent" >&2
+        exit 1
+      fi
+      install --directory --mode=0700 "$(dirname "$location_file")"
+      printf '%s\n%s\n' "$identifier" "$offset" > "$location_file.draft"
+      mv --force "$location_file.draft" "$location_file"
+    '';
+  };
+  file_program = writeShellApplication {
+    name = "swap-file";
+    runtimeInputs = [
+      util-linux
+      btrfs-progs
+      coreutils
+    ];
+    text = ''
+      swap_file="$1"
+      size="$2"
+      if [ ! -e "$swap_file" ]; then
+        directory="$(dirname "$swap_file")"
+        install --directory "$directory"
+        file_system_format="$(findmnt --noheadings --output FSTYPE \
+          --target "$directory")"
+        if [ "$file_system_format" = "btrfs" ]; then
+          btrfs filesystem mkswapfile --size "$size" "$swap_file"
+        else
+          fallocate --length "$size" "$swap_file"
+          chmod 0600 "$swap_file"
+          mkswap "$swap_file"
+        fi
+      fi
+    '';
+  };
+  resumption_program = writeShellApplication {
+    name = "swap-resumption";
+    runtimeInputs = [ coreutils ];
+    text = ''
+      location_file="$1"
+      if [ -e "$location_file" ]; then
+        {
+          IFS= read -r identifier
+          IFS= read -r offset
+        } < "$location_file"
+        device="/dev/disk/by-uuid/$identifier"
+        device_identity="$(stat --dereference --format '%t %T' "$device")"
+        read -r major minor <<< "$device_identity"
+        printf '%s' "$offset" > /sys/power/resume_offset
+        printf '%d:%d' "0x$major" "0x$minor" > /sys/power/resume
+      fi
+    '';
+  };
+in
+adapter {
+  port = ports.system.storage.swap;
+  name = "linux";
+  receivers = [
+    ports.flavors.base.hierarchy
+    ports.flavors.startup.initramfs
+    ports.system.startup.bootloader
+  ];
+  implementation =
+    { node, ... }:
+    let
+      inherit (node.file) path size;
+      size_presence = size != null;
+      file_step =
+        process.step "swap ${path} file"
+          (process.invocation "${file_program}/bin/swap-file" [
+            path
+            size
+          ])
+          {
+            predecessors = [ "activation" ];
+          };
+      file_steps = optional size_presence file_step;
+      swap_step =
+        process.step "swap ${path}"
+          (process.invocation "${util-linux}/bin/swapon" [ path ])
+          {
+            predecessors = [ "activation" ] ++ optional size_presence file_step.name;
+          };
+      location_step =
+        process.step "resumption ${path} location"
+          (process.invocation "${location_program}/bin/swap-location" [
+            path
+            location_file
+          ])
+          {
+            predecessors = [ "runtime" ];
+          };
+      resumption_step =
+        file: predecessors:
+        process.step "resumption ${path}" (process.invocation
+          "${resumption_program}/bin/swap-resumption"
+          [
+            file
+          ]
+        ) { inherit predecessors; };
+      resumption_contributions = [
+        (contribution ports.flavors.base.hierarchy {
+          steps = {
+            preparation = [ location_step ];
+            start = [ (resumption_step location_file [ swap_step.name ]) ];
+          };
+        })
+        (contribution ports.system.startup.bootloader {
+          early_files = [
+            {
+              path = early_location_file;
+              source = location_file;
+            }
+          ];
+        })
+        (contribution ports.flavors.startup.initramfs {
+          steps.resumption = [
+            (resumption_step early_location_file [ "block_devices" ])
+          ];
+          contents = [ "${runtimeShellPackage}" ];
+        })
+      ];
+    in
+    {
+      contributions = [
+        (contribution ports.flavors.base.hierarchy {
+          steps.start = file_steps ++ [ swap_step ];
+        })
+      ]
+      ++ optionals (node.resumption == "attempt") resumption_contributions;
+    };
+}

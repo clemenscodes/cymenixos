@@ -1,0 +1,62 @@
+# Claude Code
+
+The adapter `claude_code` of the port
+`flavors.(flavor).applications.development.assistants.(assistant)`: Claude Code of its `package`
+for a base account and every further account its setting `accounts` names, each on a directory of
+its own, `.config/claude` for the base account and `.config/claude2` for the account `2`, so no two
+accounts share credentials or sessions. Every account has its program among the programs of the
+person, `claude` and `claude2`, `foreign_code/claude.sh`, which runs Claude Code on its directory
+without prompts for permissions, with an empty list of servers of the Model Context Protocol, and
+with bash as `SHELL`, since the login shell zsh splits no words.
+
+Every directory receives `CLAUDE.md` with the `instructions` of the role, where the role states
+them, and the skills of superpowers 6.0.3, whose references to the namespace `superpowers:` resolve
+as personal skills. Its `settings.json` sets the effort to high, switches agent teams on, takes the
+mode of permissions its setting `permission_mode` names, `confirmation` by default, which asks
+before every action as Claude Code does by itself, `edit_acceptance`, `planning`, or
+`permission_bypass`, which bypasses every prompt for permissions and its warning, and before every
+command
+of Bash runs the hooks of `foreign_code`: they refuse a command that bypasses the signing of
+commits, one that matches processes by their full command line or polls them in a loop, and every
+command or call of a server that would send an attribution of Claude out of the machine, and a
+write to Azure DevOps ends every session. Every file is a real file, which Claude Code may rewrite
+until the next switch, and the directories of every account and `.config/mcp-remote` persist
+across a boot of an ephemeral root.
+
+The `project_sharing` of the accounts is `separation` by default, which gives every account a
+directory `projects` of its own, or `sharing`, where the directory `projects` of the base account
+serves every account, so every account sees the memory of every project and resumes the sessions
+of the others.
+
+Its interface states its `agent_server`, the server of the Agent Client Protocol that an editor
+such as Zed starts: the program `claude-agent-acp` of the `package` of its setting `agent_server`,
+`claude-agent-acp` of nixpkgs by default, which runs the program `claude` of the base account as
+its `CLAUDE_CODE_EXECUTABLE`, so a session in the editor has the directory, the hooks and the
+servers of the base account.
+
+The multiplexer of the shell receives two labels of the agent `claude`: `claude-account-label`,
+whose text, `foreign_code/claude-account-name.sh`, is the name of the account, and
+`claude-usage-label`, whose text, `foreign_code/claude-usage-text.sh`, is the name, the weekly usage
+and the hours until the usage resets. At the start of every session a hook runs the command of the
+account label, and the status line of Claude Code runs the command of the usage label every minute,
+so the pane every account runs in shows its account and its usage. Each runs only where the
+multiplexer offers the command, so a flavor without one changes nothing.
+
+Its other settings are options, none by default:
+
+- `announcement` names the package of peon-ping. Every account then has the program, the skills,
+  the configuration and the sound packs of peon-ping below `hooks/peon-ping` of its directory, and
+  `settings.json` plays a sound at every event of a session.
+- `desktop` names the package of Claude Desktop. Every account then has a launcher,
+  `claude-desktop` and `claude-desktop2`, with a profile of its own in `.config/Claude` and
+  `.config/Claude2`, whose Code tab runs the program of its account and whose Cowork receives
+  superpowers as a plugin at every launch. A link `claude://` opens in the account launched last,
+  the one whose login is in progress. A step of every activation empties the list of servers in
+  `claude_desktop_config.json` of every profile, through `foreign_code/claude-desktop-servers.sh`.
+- `token_file` names the file of a token, with which `claude-headless` runs Claude Code without a
+  login in the browser.
+
+Every script is a `writeShellApplication`, so shellcheck reads it as it is built.
+
+The scripts and the entries of the desktop are files of their own formats in
+`foreign_code`, the hook `block-commit-attribution.py` among them, kept as they are.

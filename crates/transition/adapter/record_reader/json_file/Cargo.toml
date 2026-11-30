@@ -8,7 +8,8 @@ publish.workspace = true
 transition_application.workspace = true
 transition_core_account.workspace = true
 transition_core_generation.workspace = true
-transition_core_link.workspace = true
+transition_core_entry.workspace = true
+transition_core_permission.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

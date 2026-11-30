@@ -1,0 +1,9 @@
+[Desktop Entry]
+Exec=swayimg %U
+GenericName=Image Viewer
+Icon=swayimg
+MimeType=@media_types@
+Name=Swayimg
+Terminal=false
+Type=Application
+Version=1.5

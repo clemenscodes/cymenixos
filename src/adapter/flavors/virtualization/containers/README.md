@@ -1,0 +1,27 @@
+# Containers
+
+The port `flavors.(flavor).virtualization.containers.(engine)`, an `Option`: the engines of
+containers of a flavor, any number of them, each an entry with its adapter, such as an engine
+`docker` with the adapter `docker` beside an engine `podman` with the adapter `podman`. An engine
+runs containers from images, each in namespaces of its own on the kernel of the machine, and pulls
+the images from registries. It needs the namespaces and the control groups of the kernel, a
+network for its containers and a directory for its images.
+
+The setting `authority` of an engine states whose authority its containers run with.
+
+| Authority | What it means |
+|---|---|
+| `account` | the default: every account runs the engine with its own authority, and its containers reach nothing the account cannot reach |
+| `machine` | one service of the machine runs the containers with the authority of the machine; its endpoint is the resource `container_engine` of `src/core/permission`, whose action `administer`, an escalation, runs and removes the containers of the machine |
+
+Whoever administers the engine of the machine can start a container with every directory and
+every device of the machine, so the action `administer` equals the authority of the machine, and
+an adapter that hands its endpoint to the accounts of a group requires the acknowledgement of the
+operator.
+
+The setting `pruning` of an engine is none, as by default, or the time of day, its `hour` and
+its `minute`, three in the morning unless it states another, at which the engine removes every
+container that has stopped, every network no container uses and every image no container needs,
+through a task of `flavors.(flavor).services.task_scheduler`. An hour beyond 23 and a minute beyond
+59 are refused. Only an engine of the machine prunes, so a pruning of an engine of the accounts is
+an error. Replacing the adapter of an engine, or changing a setting, costs an activation.

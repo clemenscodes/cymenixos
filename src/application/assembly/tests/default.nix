@@ -1,0 +1,1131 @@
+{ module_system }:
+let
+  inherit (builtins)
+    attrNames
+    elemAt
+    filter
+    ;
+  inherit (module_system)
+    adapter
+    contribution
+    cost
+    port
+    presence
+    structure
+    type
+    ;
+  assembly = import ../. { inherit module_system; };
+  fixture = import ../../../core/module_system/tree/tests/fixture {
+    inherit module_system;
+  };
+  inherit (fixture) directory scope;
+  machine_assembly =
+    configuration:
+    assembly {
+      inherit (fixture) tree;
+      inherit configuration;
+      keys = [
+        "system"
+        "flavors"
+      ];
+    };
+  machine = machine_assembly fixture.machine;
+  menu_entries = "desktop:vmlinuz-6.18 gaming:cachyos-6.19";
+  init_interface = flavor: machine.interfaces."flavors.${flavor}.startup.init";
+  kernel_image = flavor: (init_interface flavor).kernel_image;
+  editor_machine = machine_assembly (
+    fixture.machine
+    // {
+      system = fixture.machine.system // fixture.editors.system;
+    }
+  );
+  single_flavor = {
+    default_flavor = "desktop";
+    desktop.startup = {
+      kernel.adapter = "linux";
+      init.adapter = "runit";
+    };
+  };
+  cycle_tree =
+    let
+      inherit (dependency_loop) ports;
+      producer_port = port {
+        adapter_cost = cost.activation;
+        dependencies.consumer = type.adapter ports.consumer;
+      };
+      consumer_port = port {
+        adapter_cost = cost.activation;
+        dependencies.producer = type.adapter ports.producer;
+      };
+      dependency_loop = module_system.tree (scope {
+        producer = directory producer_port {
+          generator = directory (adapter {
+            port = ports.producer;
+            name = "generator";
+            implementation = _: { };
+          }) { };
+        };
+        consumer = directory consumer_port {
+          reader = directory (adapter {
+            port = ports.consumer;
+            name = "reader";
+            implementation = _: { };
+          }) { };
+        };
+      });
+    in
+    dependency_loop;
+  stray_tree =
+    let
+      inherit (stray) ports;
+      stray = module_system.tree (scope {
+        log = directory (port { adapter_cost = cost.activation; }) {
+          svlogd = directory (adapter {
+            port = ports.log;
+            name = "svlogd";
+            implementation = _: {
+              contributions = [ (contribution ports.sink { line = "x"; }) ];
+            };
+          }) { };
+        };
+        sink =
+          directory
+            (port {
+              adapter_cost = cost.activation;
+              reception.structure = structure "sink contribution" {
+                line = structure.field type.text { };
+              };
+            })
+            {
+              file = directory (adapter {
+                port = ports.sink;
+                name = "file";
+                implementation = _: { };
+              }) { };
+            };
+      });
+    in
+    stray;
+  filling_tree =
+    let
+      inherit (filling) ports;
+      sink_contribution = structure "sink contribution" {
+        line = structure.field type.text { };
+        level = structure.field type.text { default = "info"; };
+      };
+      filling = module_system.tree (scope {
+        log = directory (port { adapter_cost = cost.activation; }) {
+          svlogd = directory (adapter {
+            port = ports.log;
+            name = "svlogd";
+            receivers = [ ports.sink ];
+            implementation = _: {
+              contributions = [ (contribution ports.sink { line = "x"; }) ];
+            };
+          }) { };
+        };
+        sink =
+          directory
+            (port {
+              adapter_cost = cost.activation;
+              reception.structure = sink_contribution;
+              interface = structure "sink interface" {
+                lines = structure.field (type.list sink_contribution) { };
+              };
+            })
+            {
+              file = directory (adapter {
+                port = ports.sink;
+                name = "file";
+                implementation =
+                  { contributions, ... }:
+                  {
+                    interface.lines = contributions;
+                  };
+              }) { };
+            };
+      });
+    in
+    filling;
+  specification_tree =
+    let
+      inherit (specification) ports;
+      sink_contribution =
+        structure.specification
+          (structure "sink contribution" {
+            line = structure.field type.text { };
+          })
+          {
+            errors =
+              { value, path, ... }:
+              if value.line == "" then
+                [
+                  (module_system.error.mismatch.type {
+                    inherit path;
+                    expectation = "a line with text";
+                    finding = "an empty line";
+                  })
+                ]
+              else
+                [ ];
+          };
+      specification = module_system.tree (scope {
+        log = directory (port { adapter_cost = cost.activation; }) {
+          svlogd = directory (adapter {
+            port = ports.log;
+            name = "svlogd";
+            receivers = [ ports.sink ];
+            implementation = _: {
+              contributions = [ (contribution ports.sink { line = ""; }) ];
+            };
+          }) { };
+        };
+        sink =
+          directory
+            (port {
+              adapter_cost = cost.activation;
+              reception.structure = sink_contribution;
+            })
+            {
+              file = directory (adapter {
+                port = ports.sink;
+                name = "file";
+                implementation = _: { };
+              }) { };
+            };
+      });
+    in
+    specification;
+  record_tree =
+    let
+      inherit (records) ports;
+      contributor_path = record: record.path;
+      records = module_system.tree (scope {
+        log = directory (port { adapter_cost = cost.activation; }) {
+          svlogd = directory (adapter {
+            port = ports.log;
+            name = "svlogd";
+            receivers = [ ports.sink ];
+            implementation = _: {
+              contributions = [ (contribution ports.sink { line = "x"; }) ];
+            };
+          }) { };
+        };
+        sink =
+          directory
+            (port {
+              adapter_cost = cost.activation;
+              reception.structure = structure "sink contribution" {
+                line = structure.field type.text { };
+              };
+              interface = structure "sink interface" {
+                contributors = structure.field (type.list (type.list type.text)) { };
+              };
+            })
+            {
+              file = directory (adapter {
+                port = ports.sink;
+                name = "file";
+                implementation =
+                  { contribution_records, ... }:
+                  {
+                    interface.contributors = map contributor_path contribution_records;
+                  };
+              }) { };
+            };
+      });
+    in
+    records;
+  refusal_tree =
+    let
+      inherit (refusal) ports;
+      refusal = module_system.tree (scope {
+        log = directory (port { adapter_cost = cost.activation; }) {
+          auditor = directory (adapter {
+            port = ports.log;
+            name = "auditor";
+            implementation = _: {
+              errors = [
+                (module_system.error.absence.entry {
+                  path = [ "target" ];
+                  key = "log";
+                  entry_name = "journal";
+                })
+              ];
+            };
+          }) { };
+        };
+      });
+    in
+    refusal;
+  role_fixture = import ./fixture { inherit module_system; };
+  role_machine = assembly {
+    inherit (role_fixture) tree;
+    configuration = role_fixture.machine;
+    keys = [
+      "system"
+      "flavors"
+      "preferences"
+    ];
+  };
+  bound_terminal =
+    user_name:
+    let
+      terminal_path = "flavors.desktop.applications.terminal";
+    in
+    role_machine.interfaces."preferences.${user_name}.${terminal_path}";
+  desktop_interface = key: role_machine.interfaces."flavors.desktop.${key}";
+  home_presence = record: record.receiver_path == [ "preferences" ];
+  delivery_tree =
+    let
+      inherit (delivery) ports;
+      source_port = port {
+        adapter_cost = cost.activation;
+        settings = structure "source" {
+          flavor_name = structure.field type.text { };
+        };
+      };
+      line_reception = structure "line" {
+        line = structure.field type.text { };
+      };
+      delivery = module_system.tree (scope {
+        system = scope {
+          source = directory source_port {
+            writer = directory (adapter {
+              port = ports.system.source;
+              name = "writer";
+              receivers = [ ports.flavors.sink ];
+              implementation =
+                { node, ... }:
+                {
+                  contributions = [
+                    (contribution ports.flavors.sink { line = "every flavor"; })
+                    (contribution.addressed_contribution ports.flavors.sink {
+                      flavor = node.flavor_name;
+                    } { line = "one flavor"; })
+                  ];
+                };
+            }) { };
+          };
+        };
+        flavors =
+          directory
+            (port {
+              adapter_cost = cost.reboot;
+              entry = "flavor";
+              collection = structure "flavors" {
+                default_flavor = structure.field type.entry { };
+              };
+            })
+            {
+              sink =
+                directory
+                  (port {
+                    adapter_cost = cost.activation;
+                    reception.structure = line_reception;
+                    reception.presence = presence.requirement;
+                    interface = structure "sink interface" {
+                      lines = structure.list_field type.text;
+                    };
+                  })
+                  {
+                    file = directory (adapter {
+                      port = ports.flavors.sink;
+                      name = "file";
+                      implementation =
+                        { contributions, ... }:
+                        {
+                          interface.lines = map (line: line.line) contributions;
+                        };
+                    }) { };
+                  };
+            };
+      });
+    in
+    delivery;
+  delivery_machine =
+    flavor_name: flavors:
+    assembly {
+      tree = delivery_tree;
+      configuration = {
+        system.source = {
+          adapter = "writer";
+          inherit flavor_name;
+        };
+        inherit flavors;
+      };
+      keys = [
+        "system"
+        "flavors"
+      ];
+    };
+  sink_flavors = {
+    default_flavor = "desktop";
+    desktop.sink.adapter = "file";
+    gaming.sink.adapter = "file";
+  };
+  bare_gaming = sink_flavors // {
+    gaming = { };
+  };
+  sink_lines =
+    flavor:
+    (delivery_machine "desktop" sink_flavors)
+    .interfaces."flavors.${flavor}.sink".lines;
+  editor_tree =
+    let
+      inherit (editors) ports;
+      editors = module_system.tree (scope {
+        system = scope {
+          editors =
+            directory
+              (port {
+                adapter_cost = cost.activation;
+                entry = "editor";
+                collection = structure "editors" {
+                  default_editor = structure.field type.entry { };
+                };
+                interface = structure "editor interface" {
+                  command = structure.field type.text { };
+                  desktop_entry = structure.field (type.option type.text) {
+                    default = null;
+                  };
+                };
+              })
+              {
+                zed = directory (adapter {
+                  port = ports.system.editors;
+                  name = "zed";
+                  implementation = _: { interface.command = "zed"; };
+                }) { };
+              };
+          git =
+            directory
+              (port {
+                adapter_cost = cost.activation;
+                dependencies.editors = type.collection ports.system.editors;
+                interface = structure "git interface" {
+                  editor_command = structure.field type.text { };
+                };
+              })
+              {
+                git = directory (adapter {
+                  port = ports.system.git;
+                  name = "git";
+                  implementation =
+                    { dependencies, ... }:
+                    let
+                      inherit (dependencies) editors;
+                      editor_name = editors.settings.default_editor;
+                      default_editor = editors.interfaces.${editor_name};
+                    in
+                    {
+                      interface.editor_command = default_editor.command;
+                    };
+                }) { };
+              };
+        };
+      });
+    in
+    editors;
+  shared_setting_tree = module_system.tree (scope {
+    system = scope {
+      clock =
+        directory
+          (port {
+            adapter_cost = cost.activation;
+            settings = structure "clock" {
+              package = structure.field type.text {
+                default = "clock";
+                cost = cost.reboot;
+              };
+            };
+          })
+          {
+            chrony = directory (adapter {
+              port = shared_setting_tree.ports.system.clock;
+              name = "chrony";
+              settings = structure "chrony" {
+                package = structure.field type.text { default = "chrony"; };
+              };
+              implementation = _: { };
+            }) { };
+          };
+    };
+  });
+  shared_setting_machine = assembly {
+    tree = shared_setting_tree;
+    configuration.system.clock.adapter = "chrony";
+  };
+  interface_machine = assembly {
+    tree = editor_tree;
+    configuration.system = {
+      editors = {
+        default_editor = "zed";
+        zed.adapter = "zed";
+      };
+      git.adapter = "git";
+    };
+  };
+  reception_cycle_tree =
+    let
+      inherit (reception_loop) ports;
+      role_marker = module_system.marker "role";
+      reception_loop = module_system.tree (scope {
+        system = scope {
+          users = directory (port {
+            adapter_cost = cost.migration;
+            settings = structure "users" {
+              accounts = structure.field (type.map (structure "account" { })) {
+                default = { };
+              };
+            };
+          }) { };
+        };
+        flavors =
+          directory
+            (port {
+              adapter_cost = cost.reboot;
+              entry = "flavor";
+              collection = structure "flavors" {
+                default_flavor = structure.field type.entry { };
+              };
+            })
+            {
+              terminal =
+                directory
+                  (port {
+                    adapter_cost = cost.activation;
+                    markers = [ role_marker ];
+                    dependencies.services = type.adapter ports.flavors.services;
+                  })
+                  {
+                    kitty = directory (adapter {
+                      port = ports.flavors.terminal;
+                      name = "kitty";
+                      receivers = [ ports.preferences ];
+                      implementation = _: {
+                        contributions = [
+                          (contribution ports.preferences {
+                            files = [ "kitty" ];
+                          })
+                        ];
+                      };
+                    }) { };
+                  };
+              services =
+                directory
+                  (port {
+                    adapter_cost = cost.activation;
+                    dependencies.homes = type.reception ports.preferences;
+                  })
+                  {
+                    runner = directory (adapter {
+                      port = ports.flavors.services;
+                      name = "runner";
+                      implementation = _: { };
+                    }) { };
+                  };
+            };
+        preferences = directory (port {
+          adapter_cost = cost.activation;
+          entry = "user";
+          markers = [ role_marker ];
+          admission = {
+            port = ports.system.users;
+            setting = "accounts";
+          };
+          binding = {
+            port = ports.flavors;
+            marker = role_marker;
+          };
+          reception.structure = structure "home" {
+            files = structure.list_field type.text;
+          };
+        }) { };
+      });
+    in
+    reception_loop;
+  reception_cycle = assembly {
+    tree = reception_cycle_tree;
+    configuration = {
+      system.users.accounts.alice = { };
+      flavors = {
+        default_flavor = "desktop";
+        desktop = {
+          terminal.adapter = "kitty";
+          services.adapter = "runner";
+        };
+      };
+    };
+    keys = [
+      "system"
+      "flavors"
+      "preferences"
+    ];
+  };
+  bound_manifest_presence = entry: entry.adapter_name == "kitty";
+in
+[
+  {
+    name = "the configuration of the fixture assembles without errors";
+    outcome = machine.errors ++ editor_machine.errors;
+    expectation = [ ];
+  }
+  {
+    name = "a dependency of type map reads every entry the dependent lacks";
+    outcome = machine.interfaces."system.startup.bootloader".menu;
+    expectation = "timeout=3 default=desktop ${menu_entries}";
+  }
+  {
+    name = "a dependency below a placeholder reads the node of the same entry";
+    outcome = map kernel_image [
+      "desktop"
+      "gaming"
+    ];
+    expectation = [
+      "vmlinuz-6.18"
+      "cachyos-6.19"
+    ];
+  }
+  {
+    name = "a contribution of system reaches its receiver in every flavor";
+    outcome =
+      map (flavor: machine.interfaces."flavors.${flavor}.startup.init".programs)
+        [
+          "desktop"
+          "gaming"
+        ];
+    expectation = [
+      [ "grub-menu-writer" ]
+      [ "grub-menu-writer" ]
+    ];
+  }
+  {
+    name = "an implementation receives the names of the entries on its path";
+    outcome =
+      map (flavor: machine.interfaces."flavors.${flavor}.startup.init".flavor)
+        [
+          "desktop"
+          "gaming"
+        ];
+    expectation = [
+      "desktop"
+      "gaming"
+    ];
+  }
+  {
+    name = "an implementation receives the settings of its collection";
+    outcome = {
+      inherit (editor_machine.interfaces)
+        "system.text.editors.neovim"
+        "system.text.editors.zed"
+        ;
+    };
+    expectation = {
+      "system.text.editors.neovim" = {
+        command = "neovim";
+        default = true;
+      };
+      "system.text.editors.zed" = {
+        command = "zed --wait";
+        default = false;
+      };
+    };
+  }
+  {
+    name =
+      "the manifest records every node with an adapter, "
+      + "its costs and the digest of its settings";
+    outcome = map (entry: {
+      inherit (entry)
+        path
+        adapter_name
+        adapter_cost
+        setting_costs
+        ;
+    }) machine.manifest;
+    expectation = [
+      {
+        path = [
+          "flavors"
+          "desktop"
+          "startup"
+          "init"
+        ];
+        adapter_name = "runit";
+        adapter_cost = "reboot";
+        setting_costs = {
+          port = { };
+          adapter = { };
+        };
+      }
+      {
+        path = [
+          "flavors"
+          "desktop"
+          "startup"
+          "kernel"
+        ];
+        adapter_name = "linux";
+        adapter_cost = "reboot";
+        setting_costs = {
+          port.version = "activation";
+          adapter = { };
+        };
+      }
+      {
+        path = [
+          "flavors"
+          "gaming"
+          "startup"
+          "init"
+        ];
+        adapter_name = "runit";
+        adapter_cost = "reboot";
+        setting_costs = {
+          port = { };
+          adapter = { };
+        };
+      }
+      {
+        path = [
+          "flavors"
+          "gaming"
+          "startup"
+          "kernel"
+        ];
+        adapter_name = "cachyos";
+        adapter_cost = "reboot";
+        setting_costs = {
+          port.version = "activation";
+          adapter = { };
+        };
+      }
+      {
+        path = [
+          "system"
+          "startup"
+          "bootloader"
+        ];
+        adapter_name = "grub";
+        adapter_cost = "migration";
+        setting_costs = {
+          port.menu_timeout = "activation";
+          adapter = { };
+        };
+      }
+    ];
+  }
+  {
+    name = "two nodes with the same settings have the same digest";
+    outcome =
+      let
+        runit_entry = entry: entry.adapter_name == "runit";
+        runit_entries = filter runit_entry machine.manifest;
+        digests = map (entry: entry.digest) runit_entries;
+      in
+      elemAt digests 0 == elemAt digests 1;
+    expectation = true;
+  }
+  {
+    name = "a dependency on a node that is left out is a dependency absence";
+    outcome =
+      (assembly {
+        inherit (fixture) tree;
+        configuration = {
+          flavors = {
+            default_flavor = "desktop";
+            desktop.startup = {
+              kernel = { };
+              init.adapter = "runit";
+            };
+          };
+        };
+        keys = [
+          "system"
+          "flavors"
+        ];
+      }).errors;
+    expectation = [
+      {
+        variant = "dependency_absence";
+        path = [
+          "flavors"
+          "desktop"
+          "startup"
+          "init"
+        ];
+        dependency_name = "kernel";
+        key = "flavors.(flavor).startup.kernel";
+      }
+    ];
+  }
+  {
+    name = "a bootloader reads a single flavor as a map of one entry";
+    outcome =
+      (machine_assembly {
+        system.startup.bootloader.adapter = "grub";
+        flavors = single_flavor;
+      }).interfaces."system.startup.bootloader".menu;
+    expectation = "timeout=5 default=desktop desktop:vmlinuz-6.18";
+  }
+  {
+    name = "two nodes that depend on each other are a cycle";
+    outcome =
+      (assembly {
+        tree = cycle_tree;
+        configuration = {
+          producer.adapter = "generator";
+          consumer.adapter = "reader";
+        };
+      }).errors;
+    expectation = [
+      {
+        variant = "cycle";
+        paths = [
+          [ "producer" ]
+          [ "consumer" ]
+        ];
+      }
+    ];
+  }
+  {
+    name =
+      "a contribution to a port that is not among the receivers of "
+      + "its adapter is a receiver absence";
+    outcome =
+      (assembly {
+        tree = stray_tree;
+        configuration = {
+          log.adapter = "svlogd";
+          sink.adapter = "file";
+        };
+      }).errors;
+    expectation = [
+      {
+        variant = "receiver_absence";
+        path = [
+          "log"
+          "contributions"
+          0
+        ];
+        key = "sink";
+      }
+    ];
+  }
+  {
+    name = "a contribution reaches its receiver filled with its defaults";
+    outcome =
+      (assembly {
+        tree = filling_tree;
+        configuration = {
+          log.adapter = "svlogd";
+          sink.adapter = "file";
+        };
+      }).interfaces.sink.lines;
+    expectation = [
+      {
+        line = "x";
+        level = "info";
+      }
+    ];
+  }
+  {
+    name = "a contribution that breaks a specification of its reception is an error at it";
+    outcome =
+      map
+        (assembly_error: {
+          inherit (assembly_error) variant path;
+        })
+        (assembly {
+          tree = specification_tree;
+          configuration = {
+            log.adapter = "svlogd";
+            sink.adapter = "file";
+          };
+        }).errors;
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "log"
+          "contributions"
+          0
+        ];
+      }
+    ];
+  }
+  {
+    name = "an implementation receives the record of every contribution with its contributor";
+    outcome =
+      (assembly {
+        tree = record_tree;
+        configuration = {
+          log.adapter = "svlogd";
+          sink.adapter = "file";
+        };
+      }).interfaces.sink.contributors;
+    expectation = [ [ "log" ] ];
+  }
+  {
+    name = "the assembly returns the errors an implementation yields";
+    outcome =
+      (assembly {
+        tree = refusal_tree;
+        configuration.log.adapter = "auditor";
+      }).errors;
+    expectation = [
+      {
+        variant = "entry_absence";
+        path = [
+          "log"
+          "target"
+        ];
+        key = "log";
+        entry_name = "journal";
+      }
+    ];
+  }
+  {
+    name = "a configuration error stops the assembly before any implementation";
+    outcome =
+      map (assembly_error: assembly_error.variant)
+        (machine_assembly { flavors.default_flavor = "desktop"; }).errors;
+    expectation = [
+      "entry_absence"
+      "node_absence"
+    ];
+  }
+  {
+    name = "a required port is a presence that the fixture states";
+    outcome = fixture.kernel_port.presence == presence.requirement;
+    expectation = true;
+  }
+  {
+    name = "an optional collection that the configuration lacks is nothing";
+    outcome =
+      let
+        inherit (optional_tree) ports;
+        factor_place = type.option (type.collection ports.factors);
+        optional_texts = type.option (type.list type.text);
+        optional_tree = module_system.tree (scope {
+          policy =
+            directory
+              (port {
+                adapter_cost = cost.activation;
+                dependencies.factors = factor_place;
+                interface = structure "policy interface" {
+                  factor_names = structure.field optional_texts { };
+                };
+              })
+              {
+                auditor = directory (adapter {
+                  port = ports.policy;
+                  name = "auditor";
+                  implementation =
+                    { dependencies, ... }:
+                    {
+                      interface.factor_names =
+                        if dependencies.factors == null then
+                          null
+                        else
+                          attrNames dependencies.factors.entries;
+                    };
+                }) { };
+              };
+          factors = directory (port {
+            adapter_cost = cost.activation;
+            entry = "factor";
+          }) { };
+        });
+        factor_names =
+          configuration:
+          (assembly {
+            tree = optional_tree;
+            inherit configuration;
+          }).interfaces.policy.factor_names;
+      in
+      {
+        unstated_factors = factor_names { policy.adapter = "auditor"; };
+        stated_factors = factor_names {
+          policy.adapter = "auditor";
+          factors.phrase = { };
+        };
+      };
+    expectation = {
+      unstated_factors = null;
+      stated_factors = [ "phrase" ];
+    };
+  }
+  {
+    name = "the roles of a user assemble without errors";
+    outcome = role_machine.errors;
+    expectation = [ ];
+  }
+  {
+    name = "a role depends on the role of the same flavor and the same user";
+    outcome = map (user_name: (bound_terminal user_name).theme_name) [
+      "alice"
+      "bob"
+    ];
+    expectation = [
+      "alice:latte"
+      "bob:mocha"
+    ];
+  }
+  {
+    name = "a port of the machine receives the role of every user by its name";
+    outcome = (desktop_interface "session.greeter").user_names;
+    expectation = [
+      "alice"
+      "bob"
+    ];
+  }
+  {
+    name =
+      "a port of the machine receives what the roles of every user "
+      + "contribute to a port, by the name of the user";
+    outcome = (desktop_interface "session.services").user_files;
+    expectation = {
+      alice = [ ".config/kitty/kitty.conf" ];
+      bob = [ ".config/kitty/kitty.conf" ];
+    };
+  }
+  {
+    name =
+      "a port of system receives what the roles of every user contribute "
+      + "to a port, below the names of the flavor and the user";
+    outcome = role_machine.interfaces."system.archive".user_files;
+    expectation = {
+      "desktop.alice" = [ ".config/kitty/kitty.conf" ];
+      "desktop.bob" = [ ".config/kitty/kitty.conf" ];
+    };
+  }
+  {
+    name =
+      "a role that depends on a port which receives the contributions "
+      + "of that role is a cycle";
+    outcome = map module_system.error.description reception_cycle.errors;
+    expectation = [
+      (
+        "the nodes at preferences.alice.flavors.desktop.terminal -> "
+        + "flavors.desktop.services depend on each other in a cycle"
+      )
+    ];
+  }
+  {
+    name =
+      "a contribution record names its contributor, its entries, "
+      + "its receiver and its value";
+    outcome = filter home_presence role_machine.contribution_records;
+    expectation = [
+      {
+        path = [
+          "preferences"
+          "alice"
+          "flavors"
+          "desktop"
+          "applications"
+          "terminal"
+        ];
+        entry_names = {
+          flavor = "desktop";
+          user = "alice";
+        };
+        receiver_path = [ "preferences" ];
+        value.files = [ ".config/kitty/kitty.conf" ];
+      }
+      {
+        path = [
+          "preferences"
+          "bob"
+          "flavors"
+          "desktop"
+          "applications"
+          "terminal"
+        ];
+        entry_names = {
+          flavor = "desktop";
+          user = "bob";
+        };
+        receiver_path = [ "preferences" ];
+        value.files = [ ".config/kitty/kitty.conf" ];
+      }
+    ];
+  }
+  {
+    name = "the manifest records the entries of every node";
+    outcome = map (entry: entry.entry_names) (
+      filter bound_manifest_presence role_machine.manifest
+    );
+    expectation = [
+      {
+        flavor = "desktop";
+        user = "alice";
+      }
+      {
+        flavor = "desktop";
+        user = "bob";
+      }
+    ];
+  }
+  {
+    name =
+      "a contribution reaches every node of its receiver whose entries "
+      + "agree, and an addressed one the node of its address alone";
+    outcome = {
+      desktop = sink_lines "desktop";
+      gaming = sink_lines "gaming";
+    };
+    expectation = {
+      desktop = [
+        "every flavor"
+        "one flavor"
+      ];
+      gaming = [ "every flavor" ];
+    };
+  }
+  {
+    name =
+      "a contribution that reaches no node of a port that loses none "
+      + "is a delivery absence";
+    outcome =
+      let
+        inherit (delivery_machine "gaming" bare_gaming) errors;
+      in
+      map module_system.error.description errors;
+    expectation = [
+      (
+        "system.source.contributions[1]: the port flavors.(flavor).sink "
+        + "loses no contribution, and the configuration states no node "
+        + "of it that this one reaches"
+      )
+    ];
+  }
+  {
+    name =
+      "a dependency on a collection receives the interface of every "
+      + "entry, filled with the defaults of its structure";
+    outcome = {
+      inherit (interface_machine.interfaces."system.git") editor_command;
+      zed = interface_machine.interfaces."system.editors.zed";
+    };
+    expectation = {
+      editor_command = "zed";
+      zed = {
+        command = "zed";
+        desktop_entry = null;
+      };
+    };
+  }
+  {
+    name = "a setting of the port and one of the adapter of the same name keep both costs";
+    outcome = map (entry: entry.setting_costs) shared_setting_machine.manifest;
+    expectation = [
+      {
+        port.package = "reboot";
+        adapter.package = "activation";
+      }
+    ];
+  }
+]

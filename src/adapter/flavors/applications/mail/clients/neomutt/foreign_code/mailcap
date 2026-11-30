@@ -1,0 +1,10 @@
+text/plain; $EDITOR %s ;
+text/html; @zathura@ %s ; nametemplate=%s.html
+text/html; @lynx@ -assume_charset=%{charset} -display_charset=utf-8 -dump -width=1024 %s; nametemplate=%s.html; copiousoutput;
+image/*; @zathura@ %s ;
+video/*; @setsid@ @mpv@ --quiet %s &; copiousoutput
+audio/*; @mpv@ %s ;
+application/pdf; @zathura@ %s ;
+application/pgp-encrypted; @gpg@ -d '%s'; copiousoutput;
+application/pgp-keys; @gpg@ --import '%s'; copiousoutput;
+application/x-subrip; $EDITOR %s ;

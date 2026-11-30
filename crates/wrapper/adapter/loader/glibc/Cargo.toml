@@ -1,0 +1,11 @@
+[package]
+name = "wrapper_adapter_loader_glibc"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+wrapper_application.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,10 @@
+{
+  "name": "@name@",
+  "remap": {
+    "@key@": {
+      "held": "@modifier_key@",
+      "alone": "@tap_key@",
+      "alone_timeout_millis": "@tap_timeout_milliseconds@"
+    }
+  }
+}

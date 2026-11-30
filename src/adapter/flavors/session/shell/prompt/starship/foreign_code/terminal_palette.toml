@@ -1,0 +1,7 @@
+
+[palettes.appearance]
+accent = "purple"
+error = "red"
+highlight = "cyan"
+success = "green"
+warning = "yellow"

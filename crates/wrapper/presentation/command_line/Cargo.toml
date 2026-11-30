@@ -1,0 +1,21 @@
+[package]
+name = "wrapper_presentation_command_line"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cymenixos-wrapper"
+path = "src/main.rs"
+
+[dependencies]
+wrapper_adapter_capability_controller_linux.workspace = true
+wrapper_adapter_loader_glibc.workspace = true
+wrapper_adapter_process_replacement_execve.workspace = true
+wrapper_adapter_session_source_etc_environment.workspace = true
+wrapper_adapter_target_source_executable_trailer.workspace = true
+wrapper_application.workspace = true
+wrapper_core_handoff.workspace = true
+
+[lints]
+workspace = true

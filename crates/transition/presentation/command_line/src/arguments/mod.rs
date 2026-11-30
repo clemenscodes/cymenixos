@@ -1,5 +1,8 @@
+pub mod request;
+
 use clap::Parser;
-use clap::Subcommand;
+
+use request::Request;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Parser)]
 #[command(
@@ -9,14 +12,6 @@ use clap::Subcommand;
 pub struct Arguments {
     #[command(subcommand)]
     request: Request,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Subcommand)]
-pub enum Request {
-    Activate { entry: String },
-    Boot { generation: String },
-    Switch { generation: String },
-    RollBack,
 }
 
 impl Arguments {

@@ -1,0 +1,5 @@
+# The cases of the concern
+
+Every case binds an interface of a concern with an exception and compares the bound interface
+with its expectation: a stated field wins, a field left out keeps the concern, a nested set and a
+map are bound key by key, and a concern the role does not receive stays absent.

@@ -1,0 +1,12 @@
+[package]
+name = "wrapper_adapter_process_replacement_execve"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+wrapper_application.workspace = true
+wrapper_core_handoff.workspace = true
+
+[lints]
+workspace = true

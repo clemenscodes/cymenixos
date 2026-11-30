@@ -1,0 +1,29 @@
+# CUPS
+
+The adapter `cups` of the port `flavors.(flavor).hardware.peripherals.printing`. It runs the print
+server `cupsd` as the service `cups` and writes `/etc/cups`: `cupsd.conf` from the settings of
+the port, the `addresses` its server listens on and those of its clients, its `browsing` and its
+`default_sharing`, with the policy `default` of `foreign_code/policy.conf`, which lets the owner
+of a job or the system group change or cancel it and lets the system group alone administer the
+printers, `cups-files.conf` of `foreign_code/cups-files.conf`, `client.conf`, `snmp.conf` and
+every file below `etc/cups` of the `drivers` of its settings, HPLIP by default. The programs of
+the server, the backends `smb` of Samba and `https`, the filters, Ghostscript and the drivers form
+one environment, which the server reads through `ServerBin` and `DataDir`, whose `share/cups` every
+session finds through `CUPS_DATADIR`, and whose filters and programs are the `PATH` of every filter.
+
+The system group is `root` alone, so no group administers the server beside the grants, and the
+server runs its filters and backends as the service account `cups` in the group `lp`, which the
+rules of the devices give the printers. Its authentication is the service `cups`, and the mechanism
+of `cups-pk-helper`, a service of the init and a provider of the bus and of the authorization,
+administers the printers through polkit for whom the authorization admits. The server writes its
+access, error and page logs to its standard error, which the log of its service keeps. The device
+manager receives the rules of the drivers, and the kernel never loads `usblp` by itself, since the
+server reaches a printer on USB through libusb.
+
+The state of the server, its printers and its certificates, lives below `/var/lib/cups`, which
+`cups-files.conf` names as its `ServerRoot`. At every activation, the program of `server_root.sh`
+replaces the links there by a link to every file of `/etc/cups`, beside the files the server writes,
+so the server reads the types and conversions of its drivers there. Once the flavor has a discovery
+of names, `flavors.(flavor).network.names.discovery`, the service `cups-browsed` adds the printers
+it announces, with its empty `/etc/cups/cups-browsed.conf`. Where its `firewall` is `opening`
+instead of `closure`, its default, the adapter opens TCP port 631 of the server in the firewall.

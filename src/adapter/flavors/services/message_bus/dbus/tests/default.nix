@@ -1,0 +1,248 @@
+{
+  core,
+  packages,
+  platform,
+}:
+let
+  inherit (builtins)
+    concatStringsSep
+    elemAt
+    filter
+    head
+    isList
+    length
+    match
+    split
+    tail
+    ;
+  stub_packages = {
+    callPackage = _: _: "/session.conf";
+    coreutils = "/coreutils";
+    dbus = "/dbus";
+    inherit (packages) lib;
+    writeText = _: text: text;
+  };
+  dbus = import ../. {
+    inherit core;
+    packages = stub_packages;
+    inherit (platform.tree) ports;
+  };
+  init_key = "flavors.(flavor).startup.init";
+  hierarchy_key = "flavors.(flavor).base.hierarchy";
+  account_services_key = "flavors.(flavor).session.account_services";
+  contributions =
+    stated_contributions:
+    (dbus.implementation {
+      node = { };
+      contributions = stated_contributions;
+    }).contributions;
+  receiver_key = contribution: contribution.receiver.key;
+  keyed_value =
+    key: stated_contributions:
+    let
+      keyed = contribution: receiver_key contribution == key;
+      matching = filter keyed (contributions stated_contributions);
+    in
+    (head matching).value;
+  argument_text = argument: argument.text;
+  service =
+    provided_contributions:
+    head (keyed_value init_key provided_contributions).services;
+  arguments =
+    provided_contributions:
+    map argument_text (service provided_contributions).invocation.arguments;
+  configuration =
+    provided_contributions: elemAt (arguments provided_contributions) 0;
+  system_includes = "<includedir>/dbus/share/dbus-1/system.d</includedir>";
+  provider_includes = "<includedir>/elogind/share/dbus-1/system.d</includedir>";
+  provider_directory = "/elogind/share/dbus-1/system-services";
+  provider_services = "<servicedir>${provider_directory}</servicedir>";
+  configuration_header = "--config-file=<!DOCTYPE busconfig.*";
+  occurrences =
+    pattern: text:
+    let
+      pieces = split pattern text;
+    in
+    length (filter isList pieces);
+  hierarchy = keyed_value hierarchy_key [ ];
+  step_name = step: step.name;
+  provided = [ { providers = [ "/elogind" ]; } ];
+  bluez_message = interface: member: {
+    destination = "org.bluez";
+    inherit interface member;
+  };
+  connection = bluez_message "org.bluez.Device1" "Connect";
+  bluez = bluez_message null null;
+  access = accounts: messages: { inherit accounts messages; };
+  granted = [
+    {
+      access = [
+        (access [ "alice" ] [ connection ])
+        (access
+          [
+            "alice"
+            "bob"
+          ]
+          [ bluez ]
+        )
+      ];
+    }
+  ];
+  connection_attributes = concatStringsSep " " [
+    ''send_destination="org.bluez"''
+    ''send_interface="org.bluez.Device1"''
+    ''send_member="Connect"''
+  ];
+  alice_policy = ''
+    <policy user="alice">
+        <allow ${connection_attributes}/>
+        <allow send_destination="org.bluez"/>
+      </policy>'';
+  bob_policy = ''
+    <policy user="bob">
+        <allow send_destination="org.bluez"/>
+      </policy>'';
+in
+[
+  {
+    name = "D-Bus contributes to the init, the account services and the hierarchy";
+    outcome = map receiver_key (contributions [ ]);
+    expectation = [
+      init_key
+      account_services_key
+      hierarchy_key
+    ];
+  }
+  {
+    name = "D-Bus starts the session bus of every account from /etc/dbus-1";
+    outcome =
+      let
+        session_bus = head (keyed_value account_services_key [ ]).services.login;
+      in
+      {
+        inherit (session_bus) name;
+        inherit (session_bus.invocation) program;
+        arguments = map argument_text session_bus.invocation.arguments;
+      };
+    expectation = {
+      name = "session_bus";
+      program = "/dbus/bin/dbus-daemon";
+      arguments = [
+        "--config-file=/etc/dbus-1/session.conf"
+        "--nofork"
+        "--nopidfile"
+        "--nosyslog"
+      ];
+    };
+  }
+  {
+    name = "D-Bus runs its daemon in the foreground as the service dbus";
+    outcome = {
+      inherit (service [ ]) name;
+      program = (service [ ]).invocation.program;
+      flags = tail (arguments [ ]);
+    };
+    expectation = {
+      name = "dbus";
+      program = "/dbus/bin/dbus-daemon";
+      flags = [
+        "--nofork"
+        "--nopidfile"
+        "--nosyslog"
+      ];
+    };
+  }
+  {
+    name = "the daemon of D-Bus reads its system configuration first";
+    outcome = match configuration_header (head (arguments [ ])) != null;
+    expectation = true;
+  }
+  {
+    name = "the system bus listens on its socket for its own user";
+    outcome = [
+      (occurrences "<listen>unix:path=/run/dbus/system_bus_socket</listen>" (
+        configuration [ ]
+      ))
+      (occurrences "<user>messagebus</user>" (configuration [ ]))
+    ];
+    expectation = [
+      1
+      1
+    ];
+  }
+  {
+    name = "the system bus includes the policies of its own package";
+    outcome = occurrences system_includes (configuration [ ]);
+    expectation = 1;
+  }
+  {
+    name = "a provider of another adapter adds its policies and its services";
+    outcome = [
+      (occurrences provider_includes (configuration provided))
+      (occurrences provider_services (configuration provided))
+    ];
+    expectation = [
+      1
+      1
+    ];
+  }
+  {
+    name = "no provider leaves the directories of D-Bus alone";
+    outcome = occurrences "<servicedir>" (configuration [ ]);
+    expectation = 1;
+  }
+  {
+    name = "an access of the authorization is a policy of each of its accounts";
+    outcome = [
+      (occurrences alice_policy (configuration granted))
+      (occurrences bob_policy (configuration granted))
+    ];
+    expectation = [
+      1
+      1
+    ];
+  }
+  {
+    name = "no access leaves the bus without a policy of an account";
+    outcome = occurrences "<policy user=" (configuration [ ]);
+    expectation = 0;
+  }
+  {
+    name = "D-Bus keeps the account messagebus with its runtime directory";
+    outcome = hierarchy.service_accounts;
+    expectation = [
+      {
+        name = "messagebus";
+        home = "/run/dbus";
+      }
+    ];
+  }
+  {
+    name = "D-Bus links the machine identifier of its state to /etc/machine-id";
+    outcome = hierarchy.links;
+    expectation = [
+      {
+        path = "/var/lib/dbus/machine-id";
+        target = "/etc/machine-id";
+      }
+    ];
+  }
+  {
+    name = "D-Bus links the session configuration into /etc/dbus-1";
+    outcome = hierarchy.configuration_files;
+    expectation = [
+      {
+        path = "/etc/dbus-1/session.conf";
+        source = "/session.conf";
+      }
+    ];
+  }
+  {
+    name = "D-Bus creates its directory and its identifier in the transition";
+    outcome = map step_name hierarchy.steps.transition;
+    expectation = [
+      "bus_directory"
+      "machine_identifier"
+    ];
+  }
+]

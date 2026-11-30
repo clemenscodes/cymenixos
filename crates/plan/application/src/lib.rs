@@ -7,5 +7,7 @@ pub mod port;
 pub mod program_outcome;
 
 mod error;
+#[cfg(test)]
+mod fixture;
 
 pub use error::Error;

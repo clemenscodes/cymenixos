@@ -1,0 +1,101 @@
+{ core }:
+let
+  inherit (builtins) attrNames mapAttrs typeOf;
+  concept_types = mapAttrs (_: typeOf) core;
+  module_system_names = attrNames core.module_system;
+  step = core.process.program_step "mount" "/mount" [ "--all" ] [ "root" ];
+in
+[
+  {
+    name = "the core gathers the module system and seventeen concepts";
+    outcome = attrNames core;
+    expectation = [
+      "appearance"
+      "applications"
+      "authentication"
+      "authority"
+      "composition"
+      "concern"
+      "error"
+      "generation"
+      "login"
+      "module_system"
+      "network"
+      "permission"
+      "process"
+      "secrets"
+      "security"
+      "services"
+      "startup"
+      "storage"
+    ];
+  }
+  {
+    name = "every concept of the core is a set, and the composition a function";
+    outcome = concept_types;
+    expectation = {
+      appearance = "set";
+      applications = "set";
+      authentication = "set";
+      authority = "set";
+      composition = "lambda";
+      concern = "set";
+      error = "set";
+      generation = "set";
+      login = "set";
+      module_system = "set";
+      network = "set";
+      permission = "set";
+      process = "set";
+      secrets = "set";
+      security = "set";
+      services = "set";
+      startup = "set";
+      storage = "set";
+    };
+  }
+  {
+    name = "the module system of the core states its concepts as directories";
+    outcome = module_system_names;
+    expectation = [
+      "adapter"
+      "configuration"
+      "contribution"
+      "cost"
+      "error"
+      "filling"
+      "marker"
+      "overlay"
+      "port"
+      "presence"
+      "record"
+      "structure"
+      "table"
+      "tree"
+      "type"
+    ];
+  }
+  {
+    name = "the error of the core describes an error of the module system";
+    outcome = core.error.description (
+      core.module_system.error.absence.node {
+        path = [
+          "a"
+          "b"
+        ];
+        key = "k";
+      }
+    );
+    expectation = "a.b: the port k is required, and the configuration states no node of it";
+  }
+  {
+    name = "a step of the process is plain data with its name and predecessors";
+    outcome = {
+      inherit (step) name predecessors;
+    };
+    expectation = {
+      name = "mount";
+      predecessors = [ "root" ];
+    };
+  }
+]

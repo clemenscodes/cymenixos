@@ -1,0 +1,206 @@
+{
+  core,
+  ports,
+  packages,
+}:
+let
+  inherit (builtins)
+    attrNames
+    catAttrs
+    concatMap
+    concatStringsSep
+    filter
+    head
+    length
+    mapAttrs
+    ;
+  inherit (packages) btrfs-progs lib util-linux;
+  inherit (lib) optional optionals;
+  inherit (core.module_system)
+    contribution
+    cost
+    error
+    structure
+    type
+    ;
+  inherit (core) process;
+  inherit (process) program_step;
+  inherit (structure) field;
+  mount = "${util-linux}/bin/mount";
+  checksum_modules = [
+    "crc32c"
+    "xxhash64"
+    "sha256"
+    "blake2b-256"
+  ];
+  btrfs = "${btrfs-progs}/bin/btrfs";
+  subvolume = structure "subvolume" {
+    mount_point = field type.text { cost = cost.reboot; };
+    options = field (type.list type.text) {
+      default = [ ];
+      cost = cost.reboot;
+    };
+    lifetime =
+      field
+        (type.enumeration [
+          "installation"
+          "start"
+        ])
+        {
+          default = "installation";
+          cost = cost.reboot;
+        };
+  };
+  target =
+    mount_point:
+    if mount_point == "/" then "/mnt-root" else "/mnt-root${mount_point}";
+  mount_predecessors =
+    mount_point: if mount_point == "/" then [ "resumption" ] else [ "root" ];
+  subvolume_mount = subvolume_settings: {
+    inherit (subvolume_settings) mount_point;
+  };
+in
+{
+  receivers = [
+    ports.flavors.startup.initramfs
+    ports.flavors.base.hierarchy
+  ];
+  settings = structure "btrfs" {
+    subvolumes = field (type.map subvolume) {
+      default = { };
+      cost = cost.installation;
+    };
+  };
+  implementation =
+    {
+      node,
+      settings,
+      device,
+      ...
+    }:
+    let
+      mount_step =
+        mount_point: options: predecessors:
+        let
+          arguments = [
+            "--mkdir"
+            "--types"
+            "btrfs"
+            "--options"
+            (concatStringsSep "," options)
+            device.path
+            (target mount_point)
+          ];
+          name = core.storage.mount_step_name mount_point;
+          invocation = process.invocation mount arguments;
+        in
+        process.step name invocation {
+          inherit predecessors;
+          retry = core.storage.device_retry;
+        };
+      subvolume_steps =
+        name:
+        let
+          inherit (settings.subvolumes.${name}) mount_point options lifetime;
+          top_level = "/mnt-renewal-${name}";
+          renewal_step = action: program_step "renewal ${name} ${action}";
+          renewal_steps = optionals (lifetime == "start") [
+            (renewal_step "mount" mount [
+              "--mkdir"
+              "--types"
+              "btrfs"
+              "--options"
+              "subvolid=5"
+              device.path
+              top_level
+            ] (mount_predecessors mount_point))
+            (renewal_step "deletion" btrfs
+              [
+                "subvolume"
+                "delete"
+                "--recursive"
+                "--commit-after"
+                "${top_level}/${name}"
+              ]
+              [ "renewal ${name} mount" ]
+            )
+            (renewal_step "creation" btrfs
+              [
+                "subvolume"
+                "create"
+                "${top_level}/${name}"
+              ]
+              [ "renewal ${name} deletion" ]
+            )
+            (renewal_step "unmount" "${util-linux}/bin/umount"
+              [ top_level ]
+              [
+                "renewal ${name} creation"
+              ]
+            )
+          ];
+          mount_options = [ "subvol=${name}" ] ++ node.options ++ options;
+          renewal_names = catAttrs "name" renewal_steps;
+          predecessors = mount_predecessors mount_point ++ renewal_names;
+          subvolume_step = mount_step mount_point mount_options predecessors;
+        in
+        renewal_steps ++ [ subvolume_step ];
+      subvolume_names = attrNames settings.subvolumes;
+      root_subvolume = name: settings.subvolumes.${name}.mount_point == "/";
+      root_subvolume_names = filter root_subvolume subvolume_names;
+      subvolume_root = root_subvolume_names != [ ];
+      root_file_system = node.mount_point == "/";
+      top_level_mount_point = if subvolume_root then null else node.mount_point;
+      top_level_options = [ "subvolid=5" ] ++ node.options;
+      top_level_steps = optional (top_level_mount_point != null) (
+        mount_step top_level_mount_point top_level_options (
+          mount_predecessors top_level_mount_point
+        )
+      );
+      steps = top_level_steps ++ concatMap subvolume_steps subvolume_names;
+      first_root_subvolume = head root_subvolume_names;
+      subvolume_error =
+        expectation: name:
+        error.mismatch.type {
+          path = [
+            "adapters"
+            "btrfs"
+            "subvolumes"
+            name
+            "mount_point"
+          ];
+          expectation = "a mount point other than /, ${expectation}";
+          finding = "/";
+        };
+      root_absence = "since the storage states another file system as the root";
+      root_collision = "which the subvolume ${first_root_subvolume} states";
+      excess_subvolume = name: name != first_root_subvolume;
+      excess_names = filter excess_subvolume root_subvolume_names;
+      subvolume_errors =
+        if !root_file_system then
+          map (subvolume_error root_absence) root_subvolume_names
+        else if length root_subvolume_names > 1 then
+          map (subvolume_error root_collision) excess_names
+        else
+          [ ];
+      hierarchy_contribution = contribution ports.flavors.base.hierarchy {
+        programs = [ btrfs-progs ];
+      };
+    in
+    {
+      errors = subvolume_errors;
+      interface = {
+        format = "btrfs";
+        device = device.path;
+        mount_point = top_level_mount_point;
+        subvolumes = mapAttrs (_: subvolume_mount) settings.subvolumes;
+      };
+      contributions = [
+        hierarchy_contribution
+        (contribution ports.flavors.startup.initramfs {
+          modules.start = checksum_modules ++ [ "btrfs" ];
+          steps.root = steps;
+        })
+      ];
+    };
+}

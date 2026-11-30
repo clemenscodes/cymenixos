@@ -6,7 +6,8 @@ publish.workspace = true
 
 [dependencies]
 transition_application.workspace = true
-transition_core_link.workspace = true
+transition_core_entry.workspace = true
+rustix.workspace = true
 
 [lints]
 workspace = true

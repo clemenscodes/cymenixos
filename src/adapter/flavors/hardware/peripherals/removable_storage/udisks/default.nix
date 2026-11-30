@@ -1,0 +1,48 @@
+{
+  core,
+  ports,
+  packages,
+  ...
+}:
+let
+  inherit (packages) udisks2;
+  inherit (core.module_system) adapter contribution;
+  inherit (core) process;
+  service = {
+    name = "udisks";
+    log.name = "udisks";
+    invocation = process.invocation "${udisks2}/libexec/udisks2/udisksd" [ ];
+  };
+in
+adapter {
+  port = ports.flavors.hardware.peripherals.removable_storage;
+  name = "udisks";
+  receivers = [
+    ports.flavors.startup.init
+    ports.flavors.services.message_bus
+    ports.flavors.hardware.devices
+    ports.flavors.security.authorization
+    ports.flavors.base.hierarchy
+  ];
+  implementation = _: {
+    contributions = [
+      (contribution ports.flavors.startup.init { services = [ service ]; })
+      (contribution ports.flavors.services.message_bus {
+        providers = [ udisks2 ];
+      })
+      (contribution ports.flavors.hardware.devices {
+        rules.files = [ "${udisks2}/lib/udev/rules.d/80-udisks2.rules" ];
+      })
+      (contribution ports.flavors.security.authorization {
+        providers = [ udisks2 ];
+      })
+      (contribution ports.flavors.base.hierarchy {
+        programs = [ udisks2 ];
+        directories = [
+          { path = "/var/lib/udisks2"; }
+          { path = "/run/udisks2"; }
+        ];
+      })
+    ];
+  };
+}

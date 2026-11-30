@@ -1,21 +1,14 @@
+pub mod parts;
+pub mod variable;
+
+use parts::CommandParts;
+use variable::CommandVariable;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Command {
     program: String,
     arguments: Vec<String>,
     environment: Vec<CommandVariable>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct CommandVariable {
-    pub name: String,
-    pub value: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct CommandParts {
-    pub program: String,
-    pub arguments: Vec<String>,
-    pub environment: Vec<CommandVariable>,
 }
 
 impl From<CommandParts> for Command {

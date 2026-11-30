@@ -1,0 +1,54 @@
+let
+  error = import ./error;
+  cost = import ./cost;
+  presence = import ./presence;
+  type = import ./type { inherit error table; };
+  structure = import ./structure { inherit cost type; };
+  record = import ./record { inherit filling type; };
+  table = import ./table;
+  marker = import ./marker;
+  port = import ./port { inherit presence structure; };
+  adapter = import ./adapter { inherit error structure; };
+  contribution = import ./contribution;
+  collection = import ./collection;
+  filling = import ./filling { inherit table type; };
+  overlay = import ./overlay { inherit table type; };
+  tree = import ./tree { inherit error port table; };
+  configuration = import ./configuration {
+    inherit
+      error
+      marker
+      filling
+      overlay
+      table
+      type
+      ;
+    inherit (tree)
+      identifier
+      node_keys
+      key_text
+      port_presence
+      binding_presence
+      ;
+  };
+in
+{
+  inherit
+    error
+    cost
+    presence
+    type
+    structure
+    record
+    table
+    marker
+    filling
+    overlay
+    port
+    adapter
+    contribution
+    collection
+    tree
+    configuration
+    ;
+}

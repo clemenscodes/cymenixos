@@ -6,7 +6,7 @@
 stdenvNoCC.mkDerivation {
   name = "deadnix";
   src = source;
-  nativeBuildInputs = [deadnix];
+  nativeBuildInputs = [ deadnix ];
   buildPhase = ''
     deadnix --fail .
   '';

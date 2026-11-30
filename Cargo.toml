@@ -1,8 +1,16 @@
 [workspace]
 resolver = "3"
 members = [
+  "crates/lighting/core/lighting",
+  "crates/lighting/application",
+  "crates/lighting/adapter/configuration_source/json_file",
+  "crates/lighting/adapter/lighting_server/openrgb_sdk",
+  "crates/lighting/adapter/pause/thread",
+  "crates/lighting/adapter/state_store/json_file",
+  "crates/lighting/presentation/command_line",
   "crates/plan/core/plan",
   "crates/plan/application",
+  "crates/plan/adapter/failure_report/standard_error",
   "crates/plan/adapter/kernel_parameter_reader/proc_file_system",
   "crates/plan/adapter/pause/thread",
   "crates/plan/adapter/plan_source/json_file",
@@ -18,9 +26,18 @@ members = [
   "crates/transition/application",
   "crates/transition/core/account",
   "crates/transition/core/generation",
-  "crates/transition/core/link",
+  "crates/transition/core/entry",
   "crates/transition/core/menu",
+  "crates/transition/core/permission",
   "crates/transition/presentation/command_line",
+  "crates/wrapper/core/handoff",
+  "crates/wrapper/application",
+  "crates/wrapper/adapter/capability_controller/linux",
+  "crates/wrapper/adapter/loader/glibc",
+  "crates/wrapper/adapter/process_replacement/execve",
+  "crates/wrapper/adapter/session_source/etc_environment",
+  "crates/wrapper/adapter/target_source/executable_trailer",
+  "crates/wrapper/presentation/command_line",
 ]
 
 [workspace.package]
@@ -29,6 +46,14 @@ version = "0.1.0"
 publish = false
 
 [workspace.dependencies]
+lighting_adapter_configuration_source_json_file = { path = "crates/lighting/adapter/configuration_source/json_file" }
+lighting_adapter_lighting_server_openrgb_sdk = { path = "crates/lighting/adapter/lighting_server/openrgb_sdk" }
+lighting_adapter_pause_thread = { path = "crates/lighting/adapter/pause/thread" }
+lighting_adapter_state_store_json_file = { path = "crates/lighting/adapter/state_store/json_file" }
+lighting_application = { path = "crates/lighting/application" }
+lighting_core_lighting = { path = "crates/lighting/core/lighting" }
+lighting_presentation_command_line = { path = "crates/lighting/presentation/command_line" }
+plan_adapter_failure_report_standard_error = { path = "crates/plan/adapter/failure_report/standard_error" }
 plan_adapter_kernel_parameter_reader_proc_file_system = { path = "crates/plan/adapter/kernel_parameter_reader/proc_file_system" }
 plan_adapter_pause_thread = { path = "crates/plan/adapter/pause/thread" }
 plan_adapter_plan_source_json_file = { path = "crates/plan/adapter/plan_source/json_file" }
@@ -45,9 +70,18 @@ transition_adapter_state_store_file_system = { path = "crates/transition/adapter
 transition_application = { path = "crates/transition/application" }
 transition_core_account = { path = "crates/transition/core/account" }
 transition_core_generation = { path = "crates/transition/core/generation" }
-transition_core_link = { path = "crates/transition/core/link" }
+transition_core_entry = { path = "crates/transition/core/entry" }
 transition_core_menu = { path = "crates/transition/core/menu" }
+transition_core_permission = { path = "crates/transition/core/permission" }
+wrapper_adapter_capability_controller_linux = { path = "crates/wrapper/adapter/capability_controller/linux" }
+wrapper_adapter_loader_glibc = { path = "crates/wrapper/adapter/loader/glibc" }
+wrapper_adapter_process_replacement_execve = { path = "crates/wrapper/adapter/process_replacement/execve" }
+wrapper_adapter_session_source_etc_environment = { path = "crates/wrapper/adapter/session_source/etc_environment" }
+wrapper_adapter_target_source_executable_trailer = { path = "crates/wrapper/adapter/target_source/executable_trailer" }
+wrapper_application = { path = "crates/wrapper/application" }
+wrapper_core_handoff = { path = "crates/wrapper/core/handoff" }
 clap = { version = "=4.6.10", features = ["derive"] }
+rustix = { version = "=1.1.6", features = ["fs", "thread"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 

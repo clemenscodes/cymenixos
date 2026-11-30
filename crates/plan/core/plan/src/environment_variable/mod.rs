@@ -1,13 +1,11 @@
+pub mod parts;
+
+use parts::EnvironmentVariableParts;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct EnvironmentVariable {
     name: String,
     value: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct EnvironmentVariableParts {
-    pub name: String,
-    pub value: String,
 }
 
 impl From<EnvironmentVariableParts> for EnvironmentVariable {

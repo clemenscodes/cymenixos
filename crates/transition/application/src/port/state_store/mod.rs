@@ -1,14 +1,14 @@
 use transition_core_account::allocation::Allocation;
-use transition_core_link::link::Link;
+use transition_core_entry::entry::Entry;
 
 use crate::current_generation::CurrentGeneration;
 
 pub trait StateStore {
     type Error: core::error::Error;
 
-    fn try_read_managed_links(&self) -> Result<Vec<Link>, Self::Error>;
+    fn try_read_managed_entries(&self) -> Result<Vec<Entry>, Self::Error>;
 
-    fn try_write_managed_links(&self, links: &[Link]) -> Result<(), Self::Error>;
+    fn try_write_managed_entries(&self, entries: &[Entry]) -> Result<(), Self::Error>;
 
     fn try_read_allocation(&self) -> Result<Allocation, Self::Error>;
 

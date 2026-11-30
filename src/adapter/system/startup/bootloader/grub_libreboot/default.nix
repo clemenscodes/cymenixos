@@ -1,0 +1,51 @@
+{
+  core,
+  ports,
+  packages,
+  platform,
+  ...
+}:
+let
+  inherit (packages.lib) optional;
+  inherit (core.module_system)
+    adapter
+    error
+    structure
+    type
+    ;
+  menu = platform.grub_menu { inherit core ports packages; };
+  start_error =
+    start:
+    error.mismatch.type {
+      path = [ "adapter" ];
+      expectation = "a firmware that starts the grub_configuration, as Libreboot";
+      finding = "a firmware that starts the ${start}";
+    };
+in
+adapter {
+  port = ports.system.startup.bootloader;
+  name = "grub_libreboot";
+  receivers = [ ports.flavors.base.hierarchy ];
+  dependencies.firmware = type.adapter ports.system.hardware.firmware.platform;
+  settings = structure "grub_libreboot" menu.settings_fields;
+  implementation =
+    {
+      node,
+      settings,
+      contributions,
+      dependencies,
+      ...
+    }:
+    let
+      inherit (dependencies.firmware) start;
+      errors = optional (start != "grub_configuration") (start_error start);
+      menu_outcome = menu.outcome { inherit node settings contributions; };
+      outcome = {
+        interface = menu_outcome.interface // {
+          installation = null;
+        };
+        inherit (menu_outcome) contributions;
+      };
+    in
+    if errors == [ ] then outcome else { inherit errors; };
+}

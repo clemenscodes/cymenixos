@@ -1,0 +1,24 @@
+[Desktop Entry]
+Name=@name@
+Comment=Desktop application for Claude.ai
+GenericName=AI Assistant
+Keywords=AI;Chat;Assistant;Claude;Code;LLM;
+Exec=@launcher@ %U
+Icon=claude-desktop
+Type=Application
+StartupNotify=true
+# Matches the Wayland app_id / X11 WM_CLASS Chromium derives from
+# package.json desktopName, so docks group windows under this entry.
+StartupWMClass=com.anthropic.Claude
+# second-instance just focuses mainWindow; suppress GNOME's default "New Window" item
+SingleMainWindow=true
+Categories=Utility;Development;
+Actions=NewChat;NewCode;
+
+[Desktop Action NewChat]
+Name=New Chat
+Exec=@launcher@ "claude://claude.ai/new?surface=chat&source=desktop_action"
+
+[Desktop Action NewCode]
+Name=New Claude Code Session
+Exec=@launcher@ "claude://code/new?source=desktop_action"

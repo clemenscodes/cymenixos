@@ -1,7 +1,18 @@
 # transition_presentation_command_line
 
-The program `cymenixos`. `cymenixos activate <entry>` activates the generation of an entry, a
-generation or a file directly inside it such as its plan `activation`, while the machine starts; `cymenixos boot <generation>` makes a generation the one the machine
-boots next; `cymenixos switch <generation>` switches the running machine to a generation whose
-change costs at most an activation; `cymenixos roll-back` switches to the generation before the
-current one. Every error reaches the standard error with its reason.
+The program `cymenixos`. A machine generation contains every flavor of the machine, each a flavor
+generation `<machine generation>/flavors/<flavor>`. `cymenixos activate <entry>` activates the
+flavor generation of an entry, a flavor generation or a file directly inside it such as its plan
+`activation`, while the machine starts; `cymenixos boot <generation>` makes a machine generation
+the one the machine boots next, with an entry in the menu for every flavor of every machine
+generation of the profile and its default flavor as the first; `cymenixos switch <generation>`
+switches the running machine to a machine generation whose change costs at most an activation, in
+the flavor that runs now where the generation has it and in its default flavor where it does not;
+`cymenixos roll-back` switches to the machine generation before the current one, with the same
+choice of flavor; `cymenixos place <home generation> <state directory>` places the generation of
+a home with the rights of whoever runs it, writing every file beside its path and renaming it over
+the path, and removes every link and file of the home that the record in the state directory names
+and the home generation no longer states; `cymenixos rights <account>` lists every grant the account has in the current
+generation, and `cymenixos rights --resource <resource>` every grant that reaches the resource,
+each with its role, its condition and its mechanisms, as the manifest of the current
+flavor generation states them. Every error reaches the standard error with its reason.

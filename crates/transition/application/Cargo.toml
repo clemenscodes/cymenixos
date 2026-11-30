@@ -7,8 +7,9 @@ publish.workspace = true
 [dependencies]
 transition_core_account.workspace = true
 transition_core_generation.workspace = true
-transition_core_link.workspace = true
+transition_core_entry.workspace = true
 transition_core_menu.workspace = true
+transition_core_permission.workspace = true
 
 [lints]
 workspace = true

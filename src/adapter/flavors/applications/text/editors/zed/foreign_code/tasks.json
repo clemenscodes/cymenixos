@@ -1,0 +1,59 @@
+[
+  {
+    "allow_concurrent_runs": true,
+    "command": "@editor@ \"$(@television@ files)\"",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "hide": "always",
+    "label": "file_finder",
+    "reveal": "always",
+    "shell": {
+      "with_arguments": {
+        "args": [
+          "--noediting",
+          "--norc",
+          "--noprofile"
+        ],
+        "program": "sh"
+      }
+    },
+    "use_new_terminal": true
+  },
+  {
+    "allow_concurrent_runs": true,
+    "command": "@editor@ \"$(@television@ text)\"",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "hide": "always",
+    "label": "fulltext_search",
+    "reveal": "always",
+    "shell": {
+      "with_arguments": {
+        "args": [
+          "--noediting",
+          "--norc",
+          "--noprofile"
+        ],
+        "program": "sh"
+      }
+    },
+    "use_new_terminal": true
+  },
+  {
+    "allow_concurrent_runs": true,
+    "command": "@editor@ \"$(@television@ text -i \"$ZED_SELECTED_TEXT\")\"",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "hide": "always",
+    "label": "find_selected_text",
+    "reveal": "always",
+    "shell": {
+      "with_arguments": {
+        "args": [
+          "--noediting",
+          "--norc",
+          "--noprofile"
+        ],
+        "program": "sh"
+      }
+    },
+    "use_new_terminal": true
+  }
+]

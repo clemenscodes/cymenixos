@@ -1,5 +1,11 @@
 # transition_adapter_account_database_etc_files
 
-The adapter of the port `account_database` that writes `/etc/passwd`, `/etc/group` and
-`/etc/shadow`, every account with its own group of its identifier, a locked password where it has
-no hash, and creates the home of every account that lacks one, owned by it.
+The adapter of the port `account_database` that writes `/etc/passwd`, `/etc/group`,
+`/etc/shadow`, `/etc/subuid` and `/etc/subgid`: every account with its own group of its
+identifier, every group with its members, and a locked password where it has no hash. Every
+account of a person from the identifier 1000 on receives its `subordinate_range`, the 65536
+identifiers of users and of groups its user namespaces map, such as those of a rootless engine of
+containers: the range of the identifier 1000 starts at 100000, and each following one starts where
+the range of the identifier before it ends, so a range stays the same as long as its identifier
+does. The adapter also creates the home of every account of a person that lacks one, owned by it;
+the home of a service is never created, since it names a directory its service owns or none.

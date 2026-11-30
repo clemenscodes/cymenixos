@@ -1,0 +1,32 @@
+# Startup
+
+The structures that the ports of the start of a machine receive, which the kernel at
+`flavors.(flavor).startup.kernel`, the initramfs at `flavors.(flavor).startup.initramfs` and the
+bootloader at `system.startup.bootloader` declare as their reception: `work.kernel`,
+`work.early` and `work.boot`.
+
+The work of a kernel is its `parameters` and the `blacklisted_modules`, the modules of the kernel
+that nothing loads by their alias, and its `tunables`, the values of the tunables of the kernel by
+their names.
+
+The early work of an initramfs is:
+
+- `modules`, the modules of the kernel: `modules.start`, those it loads at its start, and
+  `modules.demand`, those the image contains, which the device manager loads as their hardware
+  appears and the kernel loads when it requests them;
+- `steps`, its steps: `steps.devices`, which start the device manager and settle the devices after
+  the modules; `steps.console`, which prepare the console, such as the layout of its
+  keyboard, before any step requests a passphrase; `steps.block_device`, which make block devices
+  present, such as the unlock of an encrypted volume or the activation of a volume group;
+  `steps.resumption`, which resume a hibernation once every block device is present;
+  `steps.root`, which mount the root and its file systems; and `steps.completion`, which follow
+  every other step before the handoff, such as the stop of the device manager;
+- `contents`, the paths the image contains beside the program of every step;
+- `prepended_archives`, the paths of uncompressed archives of cpio that the image starts with,
+  ahead of its own, such as the update of the microcode of the processor.
+
+The work of a bootloader is its `early_files`, each an `early_file`, a `path` in the initramfs
+and a `source` on the machine, a file of the machine itself that the initramfs reads, such as a
+key file or the location of the swap to resume from. The bootloader hands them to the initramfs
+beside its image, readable with the authority of the machine alone, since an early file may be a
+secret, so that none enters the store.

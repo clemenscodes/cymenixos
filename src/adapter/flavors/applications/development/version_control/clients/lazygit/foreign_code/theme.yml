@@ -1,0 +1,30 @@
+gui:
+  theme:
+    activeBorderColor:
+      - '@accent@'
+      - bold
+    inactiveBorderColor:
+      - '@subtext@'
+    searchingActiveBorderColor:
+      - '@warning@'
+      - bold
+    optionsTextColor:
+      - '@accent@'
+    selectedLineBgColor:
+      - '@selection@'
+    inactiveViewSelectedLineBgColor:
+      - bold
+    cherryPickedCommitFgColor:
+      - '@accent@'
+    cherryPickedCommitBgColor:
+      - '@border@'
+    markedBaseCommitFgColor:
+      - '@accent@'
+    markedBaseCommitBgColor:
+      - '@warning@'
+    unstagedChangesColor:
+      - '@error@'
+    defaultFgColor:
+      - '@foreground@'
+  authorColors:
+    '*': '@highlight@'

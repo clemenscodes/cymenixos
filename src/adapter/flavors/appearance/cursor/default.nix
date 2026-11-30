@@ -1,0 +1,21 @@
+{ core, ... }:
+let
+  inherit (core.module_system)
+    cost
+    port
+    structure
+    type
+    ;
+  inherit (structure) field;
+in
+port {
+  adapter_cost = cost.activation;
+  markers = [ core.authority.account_marker ];
+  settings = structure "cursor" {
+    size = field type.integer { default = 16; };
+  };
+  interface = structure "cursor interface" {
+    name = field type.text { };
+    size = field type.integer { };
+  };
+}

@@ -2,14 +2,28 @@ mod error;
 
 use std::fs;
 use std::io::ErrorKind;
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
+use rustix::fs::XattrFlags;
 use transition_application::port::file_system;
-use transition_core_link::link::Link;
-use transition_core_link::presence::Presence;
+use transition_core_entry::capabilities::Capabilities;
+use transition_core_entry::content::Content;
+use transition_core_entry::entry::Entry;
+use transition_core_entry::presence::Presence;
 
 pub use error::Error;
+
+const TREE_DIRECTORY_MODE: u32 = 0o755;
+const TREE_EXECUTABLE_MODE: u32 = 0o755;
+const TREE_FILE_MODE: u32 = 0o644;
+const OWNER_EXECUTION_BIT: u32 = 0o100;
+const CAPABILITY_ATTRIBUTE_NAME: &str = "security.capability";
+const CAPABILITY_REVISION_SHIFT: u32 = 24;
+const CAPABILITY_REVISION: u32 = 2 << CAPABILITY_REVISION_SHIFT;
+const CAPABILITY_EFFECTIVE_FLAG: u32 = 1;
+const CAPABILITY_WORD_LENGTH: usize = 4;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub struct FileSystem;
@@ -35,11 +49,182 @@ fn try_create_parent(path: &str) -> Result<(), Error> {
     }
 }
 
-fn try_remove_leftover(path: &str) -> Result<(), Error> {
-    match fs::remove_file(path) {
+fn try_remove_path(path: &str) -> Result<(), Error> {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(source) if source.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(source) => return Err(path_error(path, &source)),
+    };
+    let removal = if metadata.is_dir() {
+        fs::remove_dir_all(path)
+    } else {
+        fs::remove_file(path)
+    };
+    match removal {
         Ok(()) => Ok(()),
         Err(source) if source.kind() == ErrorKind::NotFound => Ok(()),
         Err(source) => Err(path_error(path, &source)),
+    }
+}
+
+fn try_remove_directory(path: &str) -> Result<(), Error> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() => {
+            fs::remove_dir_all(path).map_err(|source| path_error(path, &source))
+        }
+        Ok(_) => Ok(()),
+        Err(source) if source.kind() == ErrorKind::NotFound => Ok(()),
+        Err(source) => Err(path_error(path, &source)),
+    }
+}
+
+fn try_set_mode(path: &str, mode: u32) -> Result<(), Error> {
+    fs::set_permissions(path, fs::Permissions::from_mode(mode))
+        .map_err(|source| path_error(path, &source))
+}
+
+fn encode_capabilities(capabilities: &Capabilities) -> Vec<u8> {
+    let revision = if capabilities.effective() == 0 {
+        CAPABILITY_REVISION
+    } else {
+        CAPABILITY_REVISION | CAPABILITY_EFFECTIVE_FLAG
+    };
+    let permitted = capabilities.permitted().to_le_bytes();
+    let inheritable = capabilities.inheritable().to_le_bytes();
+    let mut attribute = revision.to_le_bytes().to_vec();
+    for word_start in [0, CAPABILITY_WORD_LENGTH] {
+        attribute.extend(
+            permitted
+                .iter()
+                .skip(word_start)
+                .take(CAPABILITY_WORD_LENGTH),
+        );
+        attribute.extend(
+            inheritable
+                .iter()
+                .skip(word_start)
+                .take(CAPABILITY_WORD_LENGTH),
+        );
+    }
+    attribute
+}
+
+fn try_set_capabilities(path: &str, capabilities: &Capabilities) -> Result<(), Error> {
+    let attribute = encode_capabilities(capabilities);
+    let flags = XattrFlags::empty();
+    rustix::fs::setxattr(path, CAPABILITY_ATTRIBUTE_NAME, &attribute, flags).map_err(|source| {
+        Error {
+            path: path.to_owned(),
+            description: format!("the capabilities {capabilities} cannot be set: {source}"),
+        }
+    })
+}
+
+fn tree_path(root: &str, relative: &str) -> String {
+    if relative.is_empty() {
+        root.to_owned()
+    } else {
+        format!("{root}/{relative}")
+    }
+}
+
+fn try_copy_tree(source: &str, target: &str) -> Result<(), Error> {
+    fs::create_dir(target).map_err(|error| path_error(target, &error))?;
+    try_set_mode(target, TREE_DIRECTORY_MODE)?;
+    let mut pending = vec![String::new()];
+    while let Some(relative_directory) = pending.pop() {
+        let source_directory = tree_path(source, &relative_directory);
+        let reader = fs::read_dir(&source_directory)
+            .map_err(|error| path_error(&source_directory, &error))?;
+        for item in reader {
+            let item = item.map_err(|error| path_error(&source_directory, &error))?;
+            let name = item.file_name().to_string_lossy().into_owned();
+            let relative_path = tree_path(&relative_directory, &name);
+            let source_path = tree_path(source, &relative_path);
+            let target_path = tree_path(target, &relative_path);
+            let metadata =
+                fs::metadata(&source_path).map_err(|error| path_error(&source_path, &error))?;
+            if metadata.is_dir() {
+                fs::create_dir(&target_path).map_err(|error| path_error(&target_path, &error))?;
+                try_set_mode(&target_path, TREE_DIRECTORY_MODE)?;
+                pending.push(relative_path);
+            } else {
+                fs::copy(&source_path, &target_path)
+                    .map_err(|error| path_error(&source_path, &error))?;
+                let mode = if metadata.permissions().mode() & OWNER_EXECUTION_BIT == 0 {
+                    TREE_FILE_MODE
+                } else {
+                    TREE_EXECUTABLE_MODE
+                };
+                try_set_mode(&target_path, mode)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+impl FileSystem {
+    fn try_place_link(path: &str, target: &str) -> Result<(), Error> {
+        let temporary_path = format!("{path}.cymenixos-entry");
+        try_remove_path(&temporary_path)?;
+        symlink(target, &temporary_path).map_err(|source| path_error(&temporary_path, &source))?;
+        try_remove_directory(path)?;
+        fs::rename(&temporary_path, path).map_err(|source| path_error(path, &source))
+    }
+
+    fn try_place_file(
+        path: &str,
+        source: &str,
+        mode: u32,
+        maybe_capabilities: Option<&Capabilities>,
+    ) -> Result<(), Error> {
+        let temporary_path = format!("{path}.cymenixos-entry");
+        try_remove_path(&temporary_path)?;
+        let metadata = fs::metadata(source).map_err(|error| path_error(source, &error))?;
+        if metadata.is_dir() {
+            if let Some(capabilities) = maybe_capabilities {
+                return Err(Error {
+                    path: path.to_owned(),
+                    description: format!(
+                        "the capabilities {capabilities} apply to a regular file, and the source {source} is a directory"
+                    ),
+                });
+            }
+            return Self::try_place_tree(path, source, &temporary_path);
+        }
+        fs::copy(source, &temporary_path).map_err(|error| path_error(source, &error))?;
+        try_set_mode(&temporary_path, mode)?;
+        if let Some(capabilities) = maybe_capabilities {
+            try_set_capabilities(&temporary_path, capabilities)?;
+        }
+        try_remove_directory(path)?;
+        fs::rename(&temporary_path, path).map_err(|error| path_error(path, &error))
+    }
+
+    fn try_place_tree(path: &str, source: &str, temporary_path: &str) -> Result<(), Error> {
+        let previous_path = format!("{path}.cymenixos-previous");
+        try_copy_tree(source, temporary_path)?;
+        try_remove_path(&previous_path)?;
+        match fs::symlink_metadata(path) {
+            Ok(_) => fs::rename(path, &previous_path).map_err(|error| path_error(path, &error))?,
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(path_error(path, &error)),
+        }
+        fs::rename(temporary_path, path).map_err(|error| path_error(path, &error))?;
+        try_remove_path(&previous_path)
+    }
+
+    fn try_place_directory(path: &str, mode: u32) -> Result<(), Error> {
+        let directory_presence = match fs::symlink_metadata(path) {
+            Ok(metadata) => metadata.is_dir(),
+            Err(source) if source.kind() == ErrorKind::NotFound => false,
+            Err(source) => return Err(path_error(path, &source)),
+        };
+        if !directory_presence {
+            try_remove_path(path)?;
+            fs::create_dir_all(path).map_err(|source| path_error(path, &source))?;
+        }
+        try_set_mode(path, mode)
     }
 }
 
@@ -60,18 +245,41 @@ impl file_system::FileSystem for FileSystem {
         Ok(Presence::Link { target })
     }
 
-    fn try_place_link(&self, link: &Link) -> Result<(), Self::Error> {
-        let path = link.path();
-        let target = link.target();
-        let temporary_path = format!("{path}.cymenixos-link");
+    fn try_place_entry(&self, entry: &Entry) -> Result<(), Self::Error> {
+        let path = entry.path();
         try_create_parent(path)?;
-        try_remove_leftover(&temporary_path)?;
-        symlink(target, &temporary_path).map_err(|source| path_error(&temporary_path, &source))?;
-        fs::rename(&temporary_path, path).map_err(|source| path_error(path, &source))
+        match entry.content() {
+            Content::Link { target } => Self::try_place_link(path, target),
+            Content::File {
+                source,
+                mode,
+                capabilities,
+            } => Self::try_place_file(path, source, mode.value(), capabilities.as_ref()),
+            Content::Directory { mode } => Self::try_place_directory(path, mode.value()),
+            Content::Mirror { .. } => Err(Error {
+                path: path.to_owned(),
+                description: "a mirror is expanded before it is placed".to_owned(),
+            }),
+        }
     }
 
     fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error> {
-        try_remove_leftover(path)
+        try_remove_path(path)
+    }
+
+    fn try_read_entry_names(&self, directory: &str) -> Result<Vec<String>, Self::Error> {
+        let reader = fs::read_dir(directory).map_err(|source| path_error(directory, &source))?;
+        let mut names = Vec::new();
+        for item in reader {
+            let item = item.map_err(|source| path_error(directory, &source))?;
+            let name = item.file_name().into_string().map_err(|raw| Error {
+                path: directory.to_owned(),
+                description: format!("the name {} is not text", raw.display()),
+            })?;
+            names.push(name);
+        }
+        names.sort();
+        Ok(names)
     }
 
     fn try_read_text(&self, path: &str) -> Result<String, Self::Error> {
@@ -79,7 +287,7 @@ impl file_system::FileSystem for FileSystem {
     }
 
     fn try_copy_file(&self, source: &str, target: &str) -> Result<(), Self::Error> {
-        let target_presence = Path::new(target).exists();
+        let target_presence = fs::exists(target).map_err(|source| path_error(target, &source))?;
         if target_presence {
             return Ok(());
         }
@@ -94,5 +302,458 @@ impl file_system::FileSystem for FileSystem {
         try_create_parent(path)?;
         fs::write(&temporary_path, text).map_err(|source| path_error(&temporary_path, &source))?;
         fs::rename(&temporary_path, path).map_err(|source| path_error(path, &source))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use file_system::FileSystem as _;
+    use transition_core_entry::entry::parts::EntryParts;
+    use transition_core_entry::mode::Mode;
+
+    mod fixture {
+        use super::*;
+
+        pub fn try_create_root(name: &str) -> Result<String, Error> {
+            let process_identifier = std::process::id();
+            let directory_name =
+                format!("cymenixos_file_system_standard_{process_identifier}_{name}");
+            let temporary_directory = std::env::temp_dir();
+            let root = temporary_directory.join(directory_name);
+            let root_text = root.display().to_string();
+            try_remove_path(&root_text)?;
+            fs::create_dir_all(&root).map_err(|source| path_error(&root_text, &source))?;
+            Ok(root_text)
+        }
+
+        pub fn try_place_text(path: &str, text: &str) -> Result<(), Error> {
+            try_create_parent(path)?;
+            fs::write(path, text).map_err(|source| path_error(path, &source))
+        }
+
+        pub fn try_read_mode(path: &str) -> Result<u32, Error> {
+            let metadata = fs::metadata(path).map_err(|source| path_error(path, &source))?;
+            let mode = metadata.permissions().mode() & 0o7777;
+            Ok(mode)
+        }
+
+        pub fn link_factory(path: &str, target: &str) -> Entry {
+            Entry::from(EntryParts {
+                path: path.to_owned(),
+                content: Content::Link {
+                    target: target.to_owned(),
+                },
+            })
+        }
+
+        pub fn file_factory(path: &str, source: &str, mode: u32) -> Entry {
+            Entry::from(EntryParts {
+                path: path.to_owned(),
+                content: Content::File {
+                    source: source.to_owned(),
+                    mode: Mode::from(mode),
+                    capabilities: None,
+                },
+            })
+        }
+
+        pub fn directory_factory(path: &str, mode: u32) -> Entry {
+            Entry::from(EntryParts {
+                path: path.to_owned(),
+                content: Content::Directory {
+                    mode: Mode::from(mode),
+                },
+            })
+        }
+    }
+
+    #[test]
+    fn a_link_is_placed_with_its_parents_and_a_relative_target()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("link_absent")?;
+        let path = format!("{root}/etc/deep/bin");
+        let entry = fixture::link_factory(&path, "usr/bin");
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let presence = FileSystem.try_read_presence(&path);
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            presence,
+            Ok(Presence::Link {
+                target: "usr/bin".to_owned()
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_link_replaces_another_link() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("link_over_link")?;
+        let path = format!("{root}/bin");
+        symlink("old", &path)?;
+        let entry = fixture::link_factory(&path, "new");
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let presence = FileSystem.try_read_presence(&path);
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            presence,
+            Ok(Presence::Link {
+                target: "new".to_owned()
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_link_replaces_a_file() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("link_over_file")?;
+        let path = format!("{root}/hostname");
+        fixture::try_place_text(&path, "edited")?;
+        let entry = fixture::link_factory(&path, "target");
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let presence = FileSystem.try_read_presence(&path);
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            presence,
+            Ok(Presence::Link {
+                target: "target".to_owned()
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_link_replaces_a_real_directory_with_its_tree() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("link_over_directory")?;
+        let path = format!("{root}/bin");
+        let inner_path = format!("{path}/inner/file");
+        fixture::try_place_text(&inner_path, "content")?;
+        let entry = fixture::link_factory(&path, "usr/bin");
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let presence = FileSystem.try_read_presence(&path);
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            presence,
+            Ok(Presence::Link {
+                target: "usr/bin".to_owned()
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_is_a_real_copy_with_its_mode() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("file_copy")?;
+        let source = format!("{root}/store/helper");
+        fixture::try_place_text(&source, "binary")?;
+        let path = format!("{root}/usr/bin/helper");
+        let entry = fixture::file_factory(&path, &source, 0o750);
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let presence = FileSystem.try_read_presence(&path);
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(presence, Ok(Presence::Entry));
+        assert_eq!(fs::read_to_string(&path)?, "binary");
+        assert_eq!(fixture::try_read_mode(&path)?, 0o750);
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_replaces_a_link_without_touching_its_target()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("file_over_link")?;
+        let source = format!("{root}/store/hostname");
+        fixture::try_place_text(&source, "new")?;
+        let path = format!("{root}/etc/hostname");
+        try_create_parent(&path)?;
+        symlink(&source, &path)?;
+        let entry = fixture::file_factory(&path, &source, 0o644);
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let presence = FileSystem.try_read_presence(&path);
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(presence, Ok(Presence::Entry));
+        assert_eq!(fs::read_to_string(&source)?, "new");
+        assert_eq!(fs::read_to_string(&path)?, "new");
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_replaces_a_file_that_a_person_edited() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("file_over_file")?;
+        let source = format!("{root}/store/hostname");
+        fixture::try_place_text(&source, "generated")?;
+        let path = format!("{root}/etc/hostname");
+        fixture::try_place_text(&path, "edited")?;
+        let entry = fixture::file_factory(&path, &source, 0o644);
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(fs::read_to_string(&path)?, "generated");
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_is_written_beside_its_path_and_renamed_over_it()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("file_renamed_over")?;
+        let source = format!("{root}/store/kitty.conf");
+        fixture::try_place_text(&source, "generated")?;
+        let path = format!("{root}/home/alice/.config/kitty/kitty.conf");
+        fixture::try_place_text(&path, "edited")?;
+        let previous_file = fs::File::open(&path)?;
+        let entry = fixture::file_factory(&path, &source, 0o644);
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let previous_text = std::io::read_to_string(previous_file)?;
+        let temporary_path = format!("{path}.cymenixos-entry");
+        let temporary_presence = fs::exists(&temporary_path)?;
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(fs::read_to_string(&path)?, "generated");
+        assert_eq!(previous_text, "edited");
+        assert!(!temporary_presence);
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_whose_source_is_a_directory_is_copied_as_a_tree()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("tree")?;
+        let source = format!("{root}/store/stage");
+        let text_source = format!("{source}/text");
+        let script_source = format!("{source}/nested/run");
+        let alias_source = format!("{source}/alias");
+        fixture::try_place_text(&text_source, "plain")?;
+        fixture::try_place_text(&script_source, "script")?;
+        let script_permissions = fs::Permissions::from_mode(0o500);
+        fs::set_permissions(&script_source, script_permissions)?;
+        symlink(&text_source, &alias_source)?;
+        let path = format!("{root}/etc/stage");
+        let stale_path = format!("{path}/stale");
+        fixture::try_place_text(&stale_path, "stale")?;
+        let entry = fixture::file_factory(&path, &source, 0o600);
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let alias_path = format!("{path}/alias");
+        let alias_presence = FileSystem.try_read_presence(&alias_path);
+        let previous_path = format!("{path}.cymenixos-previous");
+        let temporary_path = format!("{path}.cymenixos-entry");
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(alias_presence, Ok(Presence::Entry));
+        assert_eq!(fs::read_to_string(&alias_path)?, "plain");
+        assert_eq!(fixture::try_read_mode(&format!("{path}/text"))?, 0o644);
+        assert_eq!(
+            fixture::try_read_mode(&format!("{path}/nested/run"))?,
+            0o755
+        );
+        assert_eq!(fixture::try_read_mode(&format!("{path}/nested"))?, 0o755);
+        assert_eq!(fixture::try_read_mode(&path)?, 0o755);
+        assert!(!fs::exists(&stale_path)?);
+        assert!(!fs::exists(&previous_path)?);
+        assert!(!fs::exists(&temporary_path)?);
+        Ok(())
+    }
+
+    #[test]
+    fn capabilities_raised_into_the_effective_set_become_the_attribute_setcap_writes() {
+        let capabilities = Capabilities::try_from("cap_net_raw+ep");
+
+        let attribute = capabilities.map(|value| encode_capabilities(&value));
+
+        let expectation = vec![
+            0x01, 0, 0, 0x02, 0, 0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ];
+        assert_eq!(attribute, Ok(expectation));
+    }
+
+    #[test]
+    fn capabilities_outside_the_effective_set_and_above_the_first_word_fill_the_second_word() {
+        let capabilities = Capabilities::try_from("cap_sys_nice,cap_checkpoint_restore+p");
+
+        let attribute = capabilities.map(|value| encode_capabilities(&value));
+
+        let expectation = vec![
+            0, 0, 0, 0x02, 0, 0, 0x80, 0, 0, 0, 0, 0, 0, 0x01, 0, 0, 0, 0, 0, 0,
+        ];
+        assert_eq!(attribute, Ok(expectation));
+    }
+
+    #[test]
+    fn capabilities_of_a_file_whose_source_is_a_directory_are_an_error()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("capabilities_tree")?;
+        let source = format!("{root}/store/stage");
+        let text_source = format!("{source}/text");
+        fixture::try_place_text(&text_source, "plain")?;
+        let path = format!("{root}/usr/bin/stage");
+        let capabilities = Capabilities::try_from("cap_sys_nice+ep")?;
+        let entry = Entry::from(EntryParts {
+            path: path.clone(),
+            content: Content::File {
+                source: source.clone(),
+                mode: Mode::from(0o755),
+                capabilities: Some(capabilities),
+            },
+        });
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let presence = FileSystem.try_read_presence(&path);
+        let expectation = Err(Error {
+            path: path.clone(),
+            description: format!(
+                "the capabilities cap_sys_nice=ep apply to a regular file, and the source {source} is a directory"
+            ),
+        });
+        assert_eq!(outcome, expectation);
+        assert_eq!(presence, Ok(Presence::Absence));
+        Ok(())
+    }
+
+    #[test]
+    fn a_directory_is_created_with_its_parents_and_its_mode()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("directory_absent")?;
+        let path = format!("{root}/var/lib/state");
+        let entry = fixture::directory_factory(&path, 0o700);
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(fixture::try_read_mode(&path)?, 0o700);
+        Ok(())
+    }
+
+    #[test]
+    fn a_directory_that_exists_keeps_its_content_and_receives_its_mode()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("directory_present")?;
+        let path = format!("{root}/root");
+        let notes_path = format!("{path}/notes");
+        fixture::try_place_text(&notes_path, "state")?;
+        let entry = fixture::directory_factory(&path, 0o700);
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(fixture::try_read_mode(&path)?, 0o700);
+        assert_eq!(fs::read_to_string(&notes_path)?, "state");
+        Ok(())
+    }
+
+    #[test]
+    fn a_directory_replaces_a_link() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("directory_over_link")?;
+        let path = format!("{root}/usr/bin");
+        try_create_parent(&path)?;
+        symlink("elsewhere", &path)?;
+        let entry = fixture::directory_factory(&path, 0o755);
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let presence = FileSystem.try_read_presence(&path);
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(presence, Ok(Presence::Entry));
+        assert!(fs::metadata(&path)?.is_dir());
+        Ok(())
+    }
+
+    #[test]
+    fn a_mirror_is_never_placed() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("mirror")?;
+        let path = format!("{root}/usr/bin");
+        let entry = Entry::from(EntryParts {
+            path: path.clone(),
+            content: Content::Mirror {
+                source: "/nix/store/a-programs/bin".to_owned(),
+            },
+        });
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let expectation = Err(Error {
+            path,
+            description: "a mirror is expanded before it is placed".to_owned(),
+        });
+        assert_eq!(outcome, expectation);
+        Ok(())
+    }
+
+    #[test]
+    fn a_removal_deletes_a_link_a_file_and_a_whole_tree() -> Result<(), Box<dyn core::error::Error>>
+    {
+        let root = fixture::try_create_root("removal")?;
+        let link_path = format!("{root}/link");
+        let file_path = format!("{root}/file");
+        let tree_path = format!("{root}/tree");
+        let inner_path = format!("{tree_path}/inner/file");
+        symlink("target", &link_path)?;
+        fixture::try_place_text(&file_path, "content")?;
+        fixture::try_place_text(&inner_path, "content")?;
+
+        let link = FileSystem.try_remove_entry(&link_path);
+        let file = FileSystem.try_remove_entry(&file_path);
+        let tree = FileSystem.try_remove_entry(&tree_path);
+
+        assert_eq!(link, Ok(()));
+        assert_eq!(file, Ok(()));
+        assert_eq!(tree, Ok(()));
+        assert_eq!(
+            FileSystem.try_read_entry_names(&root),
+            Ok(Vec::<String>::new())
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_removal_of_an_absent_path_succeeds() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("removal_absent")?;
+        let path = format!("{root}/absent");
+
+        let outcome = FileSystem.try_remove_entry(&path);
+
+        assert_eq!(outcome, Ok(()));
+        Ok(())
+    }
+
+    #[test]
+    fn the_entry_names_of_a_directory_come_sorted() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("names")?;
+        let shell_path = format!("{root}/sh");
+        let environment_path = format!("{root}/env");
+        let alias_path = format!("{root}/alias");
+        fixture::try_place_text(&shell_path, "")?;
+        fixture::try_place_text(&environment_path, "")?;
+        symlink("env", &alias_path)?;
+
+        let names = FileSystem.try_read_entry_names(&root);
+
+        let expectation = vec!["alias".to_owned(), "env".to_owned(), "sh".to_owned()];
+        assert_eq!(names, Ok(expectation));
+        Ok(())
+    }
+
+    #[test]
+    fn a_path_that_is_absent_shows_its_absence() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("presence")?;
+        let path = format!("{root}/absent");
+
+        let presence = FileSystem.try_read_presence(&path);
+
+        assert_eq!(presence, Ok(Presence::Absence));
+        Ok(())
     }
 }

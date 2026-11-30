@@ -1,10 +1,20 @@
+pub mod account_kind;
 pub mod boot_record;
 pub mod composition;
 pub mod current_generation;
+pub mod database_account;
+pub mod database_group;
+pub mod flavor_generation;
+pub mod flavor_record;
+pub mod home_placement;
 pub mod port;
-pub mod realized_account;
+pub mod rights;
 pub mod transition;
 
+mod entry_placement;
 mod error;
+#[cfg(test)]
+mod fixture;
+mod synchronizer;
 
 pub use error::Error;

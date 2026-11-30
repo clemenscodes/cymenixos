@@ -1,0 +1,18 @@
+%YAML 1.1
+---
+theme:
+  colors:
+    background:
+      selected: '@selection@'
+    border:
+      faint: '@selection@'
+      primary: '@accent@'
+      secondary: '@border@'
+    text:
+      error: '@error@'
+      faint: '@subtext@'
+      inverted: '@shadow@'
+      primary: '@foreground@'
+      secondary: '@accent@'
+      success: '@success@'
+      warning: '@warning@'

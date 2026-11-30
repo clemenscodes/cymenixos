@@ -1,0 +1,77 @@
+typeset -U path cdpath fpath manpath
+for data_directory in ${(s/:/)XDG_DATA_DIRS}; do
+  fpath+=($data_directory/zsh/site-functions $data_directory/zsh/$ZSH_VERSION/functions $data_directory/zsh/vendor-completions)
+done
+
+HELPDIR="@zsh@/share/zsh/$ZSH_VERSION/help"
+
+source @zsh_autosuggestions@/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+ZSH_AUTOSUGGEST_STRATEGY=(history)
+
+plugins=(@plugins@)
+
+source $ZSH/oh-my-zsh.sh
+
+# History options should be set in .zshrc and after oh-my-zsh sourcing.
+# See https://github.com/nix-community/home-manager/issues/177.
+HISTSIZE="@history_size@"
+SAVEHIST="@history_size@"
+
+HISTFILE="$HOME/.local/share/zsh/zsh_history"
+[[ -d ${HISTFILE:h} ]] || mkdir -p "${HISTFILE:h}"
+
+@highlighting_styles@
+
+# Set shell options
+set_opts=(
+  HIST_FCNTL_LOCK HIST_IGNORE_DUPS HIST_IGNORE_SPACE SHARE_HISTORY autocd
+  NO_APPEND_HISTORY NO_EXTENDED_HISTORY NO_HIST_EXPIRE_DUPS_FIRST
+  NO_HIST_FIND_NO_DUPS NO_HIST_IGNORE_ALL_DUPS NO_HIST_SAVE_NO_DUPS
+)
+for opt in "${set_opts[@]}"; do
+  setopt "$opt"
+done
+unset opt set_opts
+
+autoload -U colors && colors
+zstyle ':completion*' menu select
+bindkey -v
+bindkey -M menuselect 'h' vi-backward-char
+bindkey -M menuselect 'k' vi-up-line-or-history
+bindkey -M menuselect 'l' vi-forward-char
+bindkey -M menuselect 'j' vi-down-line-or-history
+bindkey -v '^?' backward-delete-char
+function zle-keymap-select () {
+    case $KEYMAP in
+        vicmd) echo -ne '\e[1 q';;
+        viins|main) echo -ne '\e[5 q';;
+    esac
+}
+zle -N zle-keymap-select
+zle-line-init() {
+    zle -K viins
+    echo -ne "\e[5 q"
+}
+zle -N zle-line-init
+echo -ne '\e[5 q'
+preexec() { echo -ne '\e[5 q' ;}
+autoload edit-command-line; zle -N edit-command-line
+bindkey '^e' edit-command-line
+bindkey -M vicmd '^[[P' vi-delete-char
+bindkey -M vicmd '^e' edit-command-line
+bindkey -M visual '^[[P' vi-delete
+export ZSH_CACHE_DIR
+
+@initializations@
+
+@initialization@
+
+@aliases@
+source @zsh_syntax_highlighting@/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+ZSH_HIGHLIGHT_HIGHLIGHTERS=(main)
+
+source @zsh_history_substring_search@/share/zsh-history-substring-search/zsh-history-substring-search.zsh
+bindkey "^[[A" history-substring-search-up
+bindkey "^[[B" history-substring-search-down
+
+@closing_initializations@

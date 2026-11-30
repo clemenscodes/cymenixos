@@ -1,0 +1,7 @@
+
+[palettes.appearance]
+accent = "@accent@"
+error = "@error@"
+highlight = "@highlight@"
+success = "@success@"
+warning = "@warning@"

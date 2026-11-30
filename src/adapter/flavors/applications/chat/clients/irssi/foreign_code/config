@@ -1,0 +1,30 @@
+settings = {
+  core = {
+    settings_autosave = "no";
+  };
+};
+
+aliases = {
+};
+
+chatnets = {
+  liberachat = {
+    type = "IRC";
+    nick = "@nick@";
+    autosendcmd = "";
+  };
+};
+
+servers = (
+  {
+    chatnet = "liberachat";
+    address = "irc.libera.chat";
+    port = "6697";
+    use_ssl = "yes";
+    ssl_verify = "yes";
+    autoconnect = "yes";
+  }
+);
+
+channels = (
+);

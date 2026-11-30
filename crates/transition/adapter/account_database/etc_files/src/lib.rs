@@ -1,4 +1,5 @@
 mod error;
+mod subordinate_range;
 
 use std::fs;
 use std::io::ErrorKind;
@@ -7,10 +8,14 @@ use std::os::unix::fs::chown;
 use std::path::Path;
 use std::path::PathBuf;
 
+use transition_application::account_kind::AccountKind;
+use transition_application::database_account::DatabaseAccount;
+use transition_application::database_group::DatabaseGroup;
 use transition_application::port::account_database;
-use transition_application::realized_account::RealizedAccount;
 
 pub use error::Error;
+use subordinate_range::FIRST_PERSON_IDENTIFIER;
+use subordinate_range::SubordinateRange;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AccountDatabase {
@@ -49,7 +54,7 @@ impl AccountDatabase {
     }
 }
 
-fn try_create_home(account: &RealizedAccount) -> Result<(), Error> {
+fn try_create_home(account: &DatabaseAccount) -> Result<(), Error> {
     let home = Path::new(account.home());
     if let Some(parent) = home.parent() {
         fs::create_dir_all(parent).map_err(|source| path_error(parent, &source))?;
@@ -68,10 +73,14 @@ fn try_create_home(account: &RealizedAccount) -> Result<(), Error> {
 impl account_database::AccountDatabase for AccountDatabase {
     type Error = Error;
 
-    fn try_write_accounts(&self, accounts: &[RealizedAccount]) -> Result<(), Self::Error> {
+    fn try_write_accounts(
+        &self,
+        accounts: &[DatabaseAccount],
+        groups: &[DatabaseGroup],
+    ) -> Result<(), Self::Error> {
         let mut passwd_lines = Vec::new();
-        let mut group_lines = Vec::new();
         let mut shadow_lines = Vec::new();
+        let mut subordinate_lines = Vec::new();
         for account in accounts {
             let name = account.name();
             let identifier = account.identifier();
@@ -81,17 +90,35 @@ impl account_database::AccountDatabase for AccountDatabase {
             passwd_lines.push(format!(
                 "{name}:x:{identifier}:{identifier}::{home}:{shell}\n"
             ));
-            group_lines.push(format!("{name}:x:{identifier}:\n"));
             shadow_lines.push(format!("{name}:{password}:1::::::\n"));
+            let person = account.kind() == AccountKind::Person;
+            if person && identifier >= FIRST_PERSON_IDENTIFIER {
+                let range = SubordinateRange::from(identifier);
+                subordinate_lines.push(format!("{name}:{range}\n"));
+            }
         }
+        let group_lines: Vec<String> = groups
+            .iter()
+            .map(|group| {
+                let name = group.name();
+                let identifier = group.identifier();
+                let members = group.member_names().join(",");
+                format!("{name}:x:{identifier}:{members}\n")
+            })
+            .collect();
         let passwd = passwd_lines.concat();
         let group = group_lines.concat();
         let shadow = shadow_lines.concat();
+        let subordinate = subordinate_lines.concat();
         self.try_write_file("passwd", &passwd, 0o644)?;
         self.try_write_file("group", &group, 0o644)?;
         self.try_write_file("shadow", &shadow, 0o600)?;
+        self.try_write_file("subuid", &subordinate, 0o644)?;
+        self.try_write_file("subgid", &subordinate, 0o644)?;
         for account in accounts {
-            try_create_home(account)?;
+            if account.kind() == AccountKind::Person {
+                try_create_home(account)?;
+            }
         }
         Ok(())
     }

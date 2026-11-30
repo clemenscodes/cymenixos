@@ -1,51 +1,78 @@
+pub mod parts;
+
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
+use transition_core_permission::grant::Grant;
+
 use crate::cost::Cost;
+use crate::home::Home;
 use crate::manifest_entry::ManifestEntry;
+use parts::ManifestParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub struct Manifest {
     entries: Vec<ManifestEntry>,
+    grants: Vec<Grant>,
+    homes: Vec<Home>,
 }
 
-impl From<Vec<ManifestEntry>> for Manifest {
-    fn from(entries: Vec<ManifestEntry>) -> Self {
-        Self { entries }
+impl From<ManifestParts> for Manifest {
+    fn from(parts: ManifestParts) -> Self {
+        let ManifestParts {
+            entries,
+            grants,
+            homes,
+        } = parts;
+        Self {
+            entries,
+            grants,
+            homes,
+        }
     }
 }
 
 impl Manifest {
     #[must_use]
+    pub fn grants(&self) -> &[Grant] {
+        &self.grants
+    }
+
+    #[must_use]
+    pub fn homes(&self) -> &[Home] {
+        &self.homes
+    }
+
+    #[must_use]
     pub fn change_cost(&self, next: &Self) -> Cost {
-        let current_ports = self.port_entries();
-        let next_ports = next.port_entries();
-        let port_names: BTreeSet<&str> = current_ports
+        let current_instances = self.instance_entries();
+        let next_instances = next.instance_entries();
+        let instance_paths: BTreeSet<&str> = current_instances
             .keys()
-            .chain(next_ports.keys())
+            .chain(next_instances.keys())
             .copied()
             .collect();
         let mut highest_cost = Cost::Sameness;
-        for port_name in port_names {
+        for instance_path in instance_paths {
             let empty: Vec<&ManifestEntry> = Vec::new();
-            let current_entries = current_ports.get(port_name).unwrap_or(&empty);
-            let next_entries = next_ports.get(port_name).unwrap_or(&empty);
-            let cost = Self::port_change_cost(current_entries, next_entries);
+            let current_entries = current_instances.get(instance_path).unwrap_or(&empty);
+            let next_entries = next_instances.get(instance_path).unwrap_or(&empty);
+            let cost = Self::instance_change_cost(current_entries, next_entries);
             highest_cost = highest_cost.max(cost);
         }
         highest_cost
     }
 
-    fn port_entries(&self) -> BTreeMap<&str, Vec<&ManifestEntry>> {
+    fn instance_entries(&self) -> BTreeMap<&str, Vec<&ManifestEntry>> {
         let mut entries: BTreeMap<&str, Vec<&ManifestEntry>> = BTreeMap::new();
         for entry in &self.entries {
-            let port_name = entry.port_name();
-            entries.entry(port_name).or_default().push(entry);
+            let instance_path = entry.instance_path();
+            entries.entry(instance_path).or_default().push(entry);
         }
         entries
     }
 
-    fn port_change_cost(
+    fn instance_change_cost(
         current_entries: &[&ManifestEntry],
         next_entries: &[&ManifestEntry],
     ) -> Cost {
@@ -81,26 +108,39 @@ impl Manifest {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::manifest_entry::ManifestEntryParts;
+    use transition_core_permission::grant::parts::GrantParts;
+    use transition_core_permission::principal::Principal;
+
+    use crate::home::parts::HomeParts;
+    use crate::manifest_entry::parts::ManifestEntryParts;
 
     mod fixture {
         use super::*;
 
         pub fn entry_factory(
-            port_name: &str,
+            instance_path: &str,
             adapter_name: &str,
             digest: &str,
             adapter_cost: Cost,
             setting_costs: Vec<Cost>,
         ) -> ManifestEntry {
             let parts = ManifestEntryParts {
-                port_name: port_name.to_owned(),
+                instance_path: instance_path.to_owned(),
                 adapter_name: adapter_name.to_owned(),
                 digest: digest.to_owned(),
                 adapter_cost,
                 setting_costs,
             };
             ManifestEntry::from(parts)
+        }
+
+        pub fn manifest_factory(entries: Vec<ManifestEntry>) -> Manifest {
+            let parts = ManifestParts {
+                entries,
+                grants: Vec::new(),
+                homes: Vec::new(),
+            };
+            Manifest::from(parts)
         }
     }
 
@@ -113,7 +153,7 @@ mod tests {
             Cost::Reboot,
             vec![Cost::Activation],
         );
-        let manifest = Manifest::from(vec![entry]);
+        let manifest = fixture::manifest_factory(vec![entry]);
 
         let cost = manifest.change_cost(&manifest);
 
@@ -136,8 +176,8 @@ mod tests {
             Cost::Reboot,
             vec![Cost::Reboot],
         );
-        let current_manifest = Manifest::from(vec![current]);
-        let next_manifest = Manifest::from(vec![next]);
+        let current_manifest = fixture::manifest_factory(vec![current]);
+        let next_manifest = fixture::manifest_factory(vec![next]);
 
         let cost = current_manifest.change_cost(&next_manifest);
 
@@ -160,8 +200,8 @@ mod tests {
             Cost::Migration,
             Vec::new(),
         );
-        let current_manifest = Manifest::from(vec![current]);
-        let next_manifest = Manifest::from(vec![next]);
+        let current_manifest = fixture::manifest_factory(vec![current]);
+        let next_manifest = fixture::manifest_factory(vec![next]);
 
         let cost = current_manifest.change_cost(&next_manifest);
 
@@ -169,21 +209,65 @@ mod tests {
     }
 
     #[test]
-    fn a_new_text_editor_costs_an_activation() {
+    fn a_new_audio_server_costs_an_activation() {
         let kernel =
             fixture::entry_factory("startup.kernel", "linux", "a", Cost::Reboot, Vec::new());
-        let editor = fixture::entry_factory(
-            "environment.text_editor",
-            "zed",
-            "z",
+        let audio_server = fixture::entry_factory(
+            "audio.server",
+            "pipewire",
+            "p",
             Cost::Activation,
             Vec::new(),
         );
-        let current_manifest = Manifest::from(vec![kernel.clone()]);
-        let next_manifest = Manifest::from(vec![kernel, editor]);
+        let current_manifest = fixture::manifest_factory(vec![kernel.clone()]);
+        let next_manifest = fixture::manifest_factory(vec![kernel, audio_server]);
 
         let cost = current_manifest.change_cost(&next_manifest);
 
         assert_eq!(cost, Cost::Activation);
+    }
+
+    #[test]
+    fn a_manifest_records_its_grants() {
+        let principal = Principal::Account {
+            name: "alice".to_owned(),
+        };
+        let grant_parts = GrantParts {
+            principal,
+            resource_name: "kvm".to_owned(),
+            kind_name: "kvm".to_owned(),
+            action_names: vec!["use".to_owned()],
+            condition_description: None,
+            role_name: None,
+            mechanism_names: vec!["device_group".to_owned()],
+        };
+        let grant = Grant::from(grant_parts);
+        let parts = ManifestParts {
+            entries: Vec::new(),
+            grants: vec![grant.clone()],
+            homes: Vec::new(),
+        };
+
+        let manifest = Manifest::from(parts);
+
+        assert_eq!(manifest.grants(), [grant]);
+    }
+
+    #[test]
+    fn a_manifest_records_the_home_of_every_account() {
+        let home_parts = HomeParts {
+            account_name: "alice".to_owned(),
+            entries: Vec::new(),
+        };
+        let home = Home::from(home_parts);
+        let parts = ManifestParts {
+            entries: Vec::new(),
+            grants: Vec::new(),
+            homes: vec![home.clone()],
+        };
+
+        let manifest = Manifest::from(parts);
+
+        assert_eq!(manifest.homes(), [home]);
     }
 }

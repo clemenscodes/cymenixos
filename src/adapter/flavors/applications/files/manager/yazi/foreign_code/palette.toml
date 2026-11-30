@@ -1,0 +1,120 @@
+[mgr]
+cwd = { fg = "@highlight@" }
+
+hovered         = { fg = "@background@", bg = "@accent@" }
+preview_hovered = { fg = "@background@", bg = "@foreground@" }
+
+find_keyword  = { fg = "@warning@", italic = true }
+find_position = { fg = "@highlight@", bg = "reset", italic = true }
+
+marker_copied   = { fg = "@success@", bg = "@success@" }
+marker_cut      = { fg = "@error@", bg = "@error@" }
+marker_marked   = { fg = "@highlight@", bg = "@highlight@" }
+marker_selected = { fg = "@accent@", bg = "@accent@" }
+
+tab_active   = { fg = "@background@", bg = "@foreground@" }
+tab_inactive = { fg = "@foreground@", bg = "@border@" }
+tab_width    = 1
+
+count_copied   = { fg = "@background@", bg = "@success@" }
+count_cut      = { fg = "@background@", bg = "@error@" }
+count_selected = { fg = "@background@", bg = "@accent@" }
+
+border_symbol = "│"
+border_style  = { fg = "@border@" }
+
+
+[mode]
+normal_main = { fg = "@background@", bg = "@accent@", bold = true }
+normal_alt  = { fg = "@accent@", bg = "@selection@"}
+
+select_main = { fg = "@background@", bg = "@success@", bold = true }
+select_alt  = { fg = "@success@", bg = "@selection@"}
+
+unset_main  = { fg = "@background@", bg = "@highlight@", bold = true }
+unset_alt   = { fg = "@highlight@", bg = "@selection@"}
+
+[status]
+separator_open  = ""
+separator_close = ""
+
+progress_label  = { fg = "@foreground@", bold = true }
+progress_normal = { fg = "@accent@", bg = "@border@" }
+progress_error  = { fg = "@error@", bg = "@border@" }
+
+perm_type  = { fg = "@accent@" }
+perm_read  = { fg = "@warning@" }
+perm_write = { fg = "@error@" }
+perm_exec  = { fg = "@success@" }
+perm_sep   = { fg = "@border@" }
+
+[input]
+border   = { fg = "@accent@" }
+title    = {}
+value    = {}
+selected = { reversed = true }
+
+[pick]
+border   = { fg = "@accent@" }
+active   = { fg = "@highlight@" }
+inactive = {}
+
+[confirm]
+border     = { fg = "@accent@" }
+title      = { fg = "@accent@" }
+content    = {}
+list       = {}
+btn_yes    = { reversed = true }
+btn_no     = {}
+
+[cmp]
+border = { fg = "@accent@" }
+
+[tasks]
+border  = { fg = "@accent@" }
+title   = {}
+hovered = { underline = true }
+
+[which]
+mask            = { bg = "@selection@" }
+cand            = { fg = "@highlight@" }
+rest            = { fg = "@subtext@" }
+desc            = { fg = "@highlight@" }
+separator       = "  "
+separator_style = { fg = "@border@" }
+
+[help]
+on      = { fg = "@highlight@" }
+run     = { fg = "@highlight@" }
+desc    = { fg = "@subtext@" }
+hovered = { bg = "@border@", bold = true }
+footer  = { fg = "@foreground@", bg = "@border@" }
+
+[notify]
+title_info  = { fg = "@highlight@" }
+title_warn  = { fg = "@warning@" }
+title_error = { fg = "@error@" }
+
+[filetype]
+rules = [
+	# Media
+	{ mime = "image/*", fg = "@highlight@" },
+	{ mime = "{audio,video}/*", fg = "@warning@" },
+
+	# Archives
+	{ mime = "application/*zip", fg = "@highlight@" },
+	{ mime = "application/x-{tar,bzip*,7z-compressed,xz,rar}", fg = "@highlight@" },
+
+	# Documents
+	{ mime = "application/{pdf,doc,rtf}", fg = "@success@" },
+
+	# Fallback
+	{ url = "*", fg = "@foreground@" },
+	{ url = "*/", fg = "@accent@" }
+]
+
+[spot]
+border = { fg = "@accent@" }
+title  = { fg = "@accent@" }
+tbl_cell = { fg = "@accent@", reversed = true }
+tbl_col = { bold = true }

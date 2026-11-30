@@ -1,0 +1,5 @@
+## register account @address@
+mailboxes "$HOME/@account_directory@/Inbox"
+
+folder-hook $HOME/@account_directory@/ " \
+          source $HOME/@account_file@ "

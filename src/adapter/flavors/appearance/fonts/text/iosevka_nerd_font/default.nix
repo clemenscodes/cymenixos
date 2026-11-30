@@ -1,0 +1,12 @@
+{
+  core,
+  ports,
+  packages,
+  ...
+}:
+core.appearance.font_adapter {
+  port = ports.flavors.appearance.fonts.text;
+  name = "iosevka_nerd_font";
+  family = "Iosevka Nerd Font";
+  package = packages.nerd-fonts.iosevka;
+}

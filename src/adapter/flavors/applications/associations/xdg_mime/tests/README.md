@@ -1,0 +1,11 @@
+# The cases of xdg_mime
+
+Every case assembles a machine whose flavor has the associations of `xdg_mime` with the media
+player, the image viewer and the document viewer, or with three chat clients, or calls the adapter
+with the interfaces of roles a case states: the file of the associations and xdg-utils in the home,
+the media types every role opens, both sections of the file, no file where no role claims a media
+type, a default that adds a media type no role claims, the errors of a default that names a role
+alice does not state or one without a desktop entry, the error of a media type two roles claim and
+the default that decides it, the default editor and the single editor, every chat client with its
+own links, and two browsers of one person, which the default browser decides and which are a
+collision without one.

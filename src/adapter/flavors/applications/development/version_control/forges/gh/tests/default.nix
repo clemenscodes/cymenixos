@@ -1,0 +1,156 @@
+{ core, platform }:
+let
+  inherit (builtins) match readFile;
+  inherit (core.module_system) filling type;
+  fixture = import ../../../../../../tests/fixture { inherit core platform; };
+  inherit (fixture) instance program_names entry_paths;
+  key = "development.version_control.forges.github";
+  port_node =
+    platform.tree.nodes."flavors/applications/development/version_control/forges";
+  adapter = port_node.adapters.gh;
+  version_control = {
+    adapter = "git";
+    forges.github.adapter = "gh";
+  };
+  plain_instance = instance {
+    applications.development = { inherit version_control; };
+    inherit key;
+  };
+  themed_instance = instance {
+    applications.development = { inherit version_control; };
+    flavor.appearance.theme.adapter = "catppuccin";
+    inherit key;
+  };
+  exception_instance = instance {
+    applications.development.version_control = version_control // {
+      forges.github = {
+        adapter = "gh";
+        appearance.theme.palette.accent = "#ff0000";
+      };
+    };
+    flavor.appearance.theme.adapter = "catppuccin";
+    inherit key;
+  };
+  primary_color =
+    assembly:
+    match ".*\n    border:\n      faint: '[^']*'\n      primary: '([^']*)'\n.*" (
+      readFile (
+        fixture.file_source ".config/gh-dash/config.yml" assembly.contributions
+      )
+    );
+  credential_address = credential: credential.address;
+  credential_program = credential: credential.invocation.program;
+  argument_text = argument: argument.text;
+  credential_arguments =
+    credential: map argument_text credential.invocation.arguments;
+  inherit (plain_instance.interface) credentials;
+  program_pattern = "/nix/store/[a-z0-9]+-gh-[0-9.]+/bin/gh";
+  program_match =
+    credential: match program_pattern (credential_program credential);
+  settings_errors =
+    value:
+    map (stated_error: stated_error.variant) (
+      type.errors {
+        type = adapter.settings;
+        inherit value;
+      }
+    );
+  filled_settings = filling {
+    type = adapter.settings;
+    value = { };
+  };
+in
+[
+  {
+    name = "a flavor with gh assembles without an error";
+    outcome = plain_instance.errors;
+    expectation = [ ];
+  }
+  {
+    name = "gh and its dashboard are programs of the person";
+    outcome = program_names plain_instance.contributions;
+    expectation = [
+      "gh"
+      "gh-dash"
+    ];
+  }
+  {
+    name = "gh places its configuration in the home without a theme";
+    outcome = entry_paths "files" plain_instance.contributions;
+    expectation = [ ".config/gh/config.yml" ];
+  }
+  {
+    name = "gh places the configuration of its dashboard with a theme";
+    outcome = entry_paths "files" themed_instance.contributions;
+    expectation = [
+      ".config/gh/config.yml"
+      ".config/gh-dash/config.yml"
+    ];
+  }
+  {
+    name = "the accent of the palette is the primary color of the borders of the dashboard";
+    outcome = primary_color themed_instance;
+    expectation = [ "#8aadf4" ];
+  }
+  {
+    name = "the exception of the appearance of the forge wins over the theme";
+    outcome = primary_color exception_instance;
+    expectation = [ "#ff0000" ];
+  }
+  {
+    name = "gh links its dashboard as an extension";
+    outcome = entry_paths "links" plain_instance.contributions;
+    expectation = [ ".local/share/gh/extensions/gh-dash" ];
+  }
+  {
+    name = "gh offers the credentials of github and of its gists";
+    outcome = map credential_address credentials;
+    expectation = [
+      "https://github.com"
+      "https://gist.github.com"
+    ];
+  }
+  {
+    name = "a credential of gh invokes gh of its package";
+    outcome = map program_match credentials;
+    expectation = [
+      [ ]
+      [ ]
+    ];
+  }
+  {
+    name = "a credential of gh requests the credential of git from gh";
+    outcome = map credential_arguments credentials;
+    expectation = [
+      [
+        "auth"
+        "git-credential"
+      ]
+      [
+        "auth"
+        "git-credential"
+      ]
+    ];
+  }
+  {
+    name = "gh uses the packages gh and gh-dash by default";
+    outcome = {
+      command_line = filled_settings.packages.command_line.pname;
+      dashboard = filled_settings.packages.dashboard.pname;
+    };
+    expectation = {
+      command_line = "gh";
+      dashboard = "gh-dash";
+    };
+  }
+  {
+    name = "a package of gh is a derivation, never a text";
+    outcome = settings_errors { packages.command_line = "gh"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "an editor is no setting of gh, which starts that of the session";
+    outcome = settings_errors { editor = "nvim"; };
+    expectation = [ "field_excess" ];
+  }
+]

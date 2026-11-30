@@ -1,0 +1,82 @@
+# /etc/zshrc: DO NOT EDIT -- this file has been generated automatically.
+# This file is read for interactive shells.
+#
+# Note that generated /etc/zprofile and /etc/zshrc files do a lot of
+# non-standard setup to make zsh usable with no configuration by default.
+#
+# Which means that unless you explicitly meticulously override everything
+# generated, interactions between your ~/.zshrc and these files are likely
+# to be rather surprising.
+#
+# Note however, that you can disable loading of the generated /etc/zprofile
+# and /etc/zshrc (you can't disable loading of /etc/zshenv, but it is
+# designed to not set anything surprising) by setting `no_global_rcs` option
+# in ~/.zshenv:
+#
+#   echo setopt no_global_rcs >> ~/.zshenv
+#
+# See "STARTUP/SHUTDOWN FILES" section of zsh(1) for more info.
+
+
+# Only execute this file once per shell.
+if [ -n "$__ETC_ZSHRC_SOURCED" -o -n "$NOSYSZSHRC" ]; then return; fi
+__ETC_ZSHRC_SOURCED=1
+
+# Set zsh options.
+setopt HIST_IGNORE_DUPS SHARE_HISTORY HIST_FCNTL_LOCK
+
+
+# Determine current fqdn hostname
+HOST=$(@hostname@ --fqdn)
+
+# Setup command line history.
+# Don't export these, otherwise other shells (bash) will try to use same HISTFILE.
+SAVEHIST=2000
+HISTSIZE=2000
+HISTFILE=$HOME/.zsh_history
+
+# Configure sane keyboard defaults.
+. /etc/zinputrc
+
+# Enable autocompletion.
+autoload -U compinit && compinit
+
+
+
+
+# Setup custom interactive shell init stuff.
+# Bind gpg-agent to this TTY if gpg commands are used.
+export GPG_TTY=$(tty)
+
+
+
+
+# Extra colors for directory listings.
+eval "$(@coreutils@/bin/dircolors -b)"
+
+
+# Setup aliases.
+alias -- l='ls -alh'
+alias -- ll='ls -l'
+alias -- ls='ls --color=tty'
+
+# Setup prompt.
+# Note that to manually override this in ~/.zshrc you should run `prompt off`
+# before setting your PS1 and etc. Otherwise this will likely to interact with
+# your ~/.zshrc configuration in unexpected ways as the default prompt sets
+# a lot of different prompt variables.
+autoload -U promptinit && promptinit && prompt suse && setopt prompt_sp
+
+
+# Disable some features to support TRAMP.
+if [ "$TERM" = dumb ]; then
+    unsetopt zle prompt_cr prompt_subst
+    unset RPS1 RPROMPT
+    PS1='$ '
+    PROMPT='$ '
+fi
+
+# Read system-wide modifications.
+if test -f /etc/zshrc.local; then
+    . /etc/zshrc.local
+fi

@@ -1,0 +1,156 @@
+{ core, platform }:
+let
+  inherit (platform.tree) nodes;
+  inherit (builtins) attrNames;
+  inherit (core.module_system) filling type;
+  catppuccin = nodes."flavors/appearance/theme".adapters.catppuccin;
+  error_variant = stated_error: stated_error.variant;
+  settings_errors =
+    value:
+    map error_variant (
+      type.errors {
+        type = catppuccin.settings;
+        inherit value;
+      }
+    );
+  filled_settings =
+    value:
+    filling {
+      type = catppuccin.settings;
+      inherit value;
+    };
+  outcome =
+    value: catppuccin.implementation { settings = filled_settings value; };
+  interface = value: (outcome value).interface;
+  flavor_interface = flavor: interface { inherit flavor; };
+  flavor_names = [
+    "latte"
+    "frappe"
+    "macchiato"
+    "mocha"
+  ];
+  interface_name = flavor: (flavor_interface flavor).name;
+  interface_mode = flavor: (flavor_interface flavor).mode;
+  background = flavor: (flavor_interface flavor).palette.background;
+  fixture = import ../../../../tests/fixture { inherit core platform; };
+  theme_flavor.appearance.theme.adapter = "catppuccin";
+  latte_theme.appearance.theme.adapters.catppuccin.flavor = "latte";
+  theme_instance =
+    arguments:
+    fixture.instance (
+      {
+        flavor = theme_flavor;
+        scope = "appearance";
+        key = "theme";
+      }
+      // arguments
+    );
+  alice_mode =
+    user:
+    (theme_instance {
+      alice = latte_theme;
+      inherit user;
+    }).interface.mode;
+in
+[
+  {
+    name = "catppuccin is macchiato with the accent blue by default";
+    outcome = filled_settings { };
+    expectation = {
+      flavor = "macchiato";
+      accent = "blue";
+    };
+  }
+  {
+    name = "a flavor that catppuccin does not know is no setting";
+    outcome = settings_errors { flavor = "espresso"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "an accent that catppuccin does not know is no setting";
+    outcome = settings_errors { accent = "black"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the interface of catppuccin conforms to the port of the theme";
+    outcome = type.errors {
+      type = catppuccin.port.interface;
+      value = interface { };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "the name of the theme states the flavor";
+    outcome = map interface_name flavor_names;
+    expectation = [
+      "Catppuccin Latte"
+      "Catppuccin Frappe"
+      "Catppuccin Macchiato"
+      "Catppuccin Mocha"
+    ];
+  }
+  {
+    name = "latte is the one light flavor";
+    outcome = map interface_mode flavor_names;
+    expectation = [
+      "light_mode"
+      "dark_mode"
+      "dark_mode"
+      "dark_mode"
+    ];
+  }
+  {
+    name = "the background of the palette is the base of the flavor";
+    outcome = map background flavor_names;
+    expectation = [
+      "#eff1f5"
+      "#303446"
+      "#24273a"
+      "#1e1e2e"
+    ];
+  }
+  {
+    name = "the accent of the palette is the color the setting names";
+    outcome = (interface { accent = "mauve"; }).palette.accent;
+    expectation = "#c6a0f6";
+  }
+  {
+    name = "the states of the palette are red, green and yellow";
+    outcome = (flavor_interface "mocha").palette.states;
+    expectation = {
+      error = "#f38ba8";
+      success = "#a6e3a1";
+      warning = "#f9e2af";
+    };
+  }
+  {
+    name = "catppuccin offers its name, its mode and its palette alone";
+    outcome = attrNames (interface { });
+    expectation = [
+      "mode"
+      "name"
+      "palette"
+    ];
+  }
+  {
+    name = "catppuccin contributes to no port";
+    outcome = (outcome { }).contributions or [ ];
+    expectation = [ ];
+  }
+  {
+    name = "a machine with catppuccin as the theme of alice and bob assembles";
+    outcome = (theme_instance { }).errors;
+    expectation = [ ];
+  }
+  {
+    name = "the flavor alice prefers wins, and bob keeps macchiato";
+    outcome = {
+      alice = alice_mode "alice";
+      bob = alice_mode "bob";
+    };
+    expectation = {
+      alice = "light_mode";
+      bob = "dark_mode";
+    };
+  }
+]

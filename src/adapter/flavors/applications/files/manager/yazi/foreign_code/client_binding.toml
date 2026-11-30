@@ -1,0 +1,5 @@
+
+[[mgr.prepend_keymap]]
+desc = "run @client@"
+on = ["g", "i"]
+run = "plugin version-control"

@@ -1,0 +1,6 @@
+{
+  "group": "docker",
+  "hosts": ["unix:///run/docker.sock"],
+  "live-restore": true,
+  "log-driver": "json-file"
+}

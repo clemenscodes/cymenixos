@@ -1,143 +1,130 @@
 {
   core,
-  grub2,
-  mtools,
+  machine_run,
   packages,
   platform,
-  qemu_kvm,
-  stdenvNoCC,
-  writeText,
-  xorriso,
-}: let
-  inherit (platform) adapters transition_program;
+}:
+let
+  inherit (builtins) concatStringsSep;
+  inherit (packages)
+    callPackage
+    coreutils
+    lib
+    replaceVarsWith
+    ;
+  inherit (platform) transition_program;
   inherit (core) process;
-  echo = text: process.invocation "${packages.busybox}/bin/busybox" ["echo" text];
-  rest = process.invocation "${packages.busybox}/bin/busybox" ["sleep" "2147483647"];
+  inherit (machine_run) report_invocation rest_invocation successor_step;
   marker_path = "/var/lib/cymenixos-gate/rollback";
-  configuration = program_services: {
-    hardware = {
-      firmware = "libreboot";
-      model = adapters.hardware_model.qemu {};
+  second_text = "[TRANSITION] the transition reached generation 2";
+  second_report = report_invocation second_text;
+  rollback_witness_text = "[TRANSITION] the rollback reached generation 1";
+  rollback_report = report_invocation rollback_witness_text;
+  marker_directory = process.invocation "${coreutils}/bin/mkdir" [
+    "--parents"
+    (dirOf marker_path)
+  ];
+  marker_touch = process.invocation "${coreutils}/bin/touch" [ marker_path ];
+  rollback_text = "rolled back to generation 1";
+  switch_report = "the machine switched to generation 2 and ${rollback_text}.";
+  quoted_report = text: "\"${text}\"";
+  foreign_program = callPackage ./foreign_program { };
+  check_script =
+    name: replacements:
+    replaceVarsWith {
+      src = ./${name}.sh;
+      inherit replacements;
+      isExecutable = true;
     };
-    startup = {
-      bootloader = adapters.bootloader.grub_libreboot {menu_timeout = 1;};
-      kernel = adapters.kernel.linux {};
-      initramfs = adapters.initramfs.cpio {};
-    };
-    services = {
-      service_manager = adapters.service_manager.runit {};
-      terminal_login = adapters.terminal_login.agetty {terminals = ["ttyS0"];};
-      device_manager = adapters.device_manager.eudev {};
-      inherit program_services;
-    };
-    storage.root = adapters.file_system.ext4 {
-      mount_point = "/";
-      label = "root";
-    };
-    identity = adapters.identity.linux {host_name = "cymenixos";};
+  first_pass_check = check_script "first_pass_check" { inherit marker_path; };
+  hierarchy_check = check_script "hierarchy_check" { inherit foreign_program; };
+  replacement_check = check_script "replacement_check" { };
+  first_pass_invocation = program_invocation first_pass_check;
+  hierarchy_invocation = program_invocation hierarchy_check;
+  replacement_invocation = program_invocation replacement_check;
+  cymenixos_program = "${transition_program}/bin/cymenixos";
+  cymenixos = arguments: process.invocation cymenixos_program arguments;
+  program_invocation = program: process.invocation "${program}" [ ];
+  program_service = steps: {
+    adapter = "plan";
+    output = "console";
+    inherit steps;
+    handoff = rest_invocation;
+    rescue = rest_invocation;
   };
-  second = platform.machine (configuration [
-    (adapters.program_service.plan_service {
-      name = "transition_probe";
-      steps = [
-        (process.step "report" (echo "[TRANSITION] the transition reached generation 2") {})
-        (process.step "marker_directory" (process.invocation "${packages.coreutils}/bin/mkdir" ["-p" (dirOf marker_path)]) {})
-        (process.step "marker" (process.invocation "${packages.coreutils}/bin/touch" [marker_path]) {predecessors = ["marker_directory" "report"];})
-        (process.step "rollback" (process.invocation "${transition_program}/bin/cymenixos" ["roll-back"]) {predecessors = ["marker"];})
-      ];
-      handoff = rest;
-    })
-  ]);
-  first = platform.machine (configuration [
-    (adapters.program_service.plan_service {
-      name = "transition_probe";
-      steps = [
-        (process.step "first_pass" (process.invocation "${packages.coreutils}/bin/test" ["!" "-e" marker_path]) {})
-        (process.step "switch" (process.invocation "${transition_program}/bin/cymenixos" ["switch" second.generation.path]) {predecessors = ["first_pass"];})
-      ];
-      handoff = rest;
-      rescue = rest;
-    })
-    (adapters.program_service.plan_service {
-      name = "rollback_witness";
-      steps = [
-        (process.step "marker" (process.invocation "${packages.coreutils}/bin/test" ["-e" marker_path]) {
-          retry = {
-            interval_milliseconds = 500;
-            time_bound_milliseconds = 300000;
-          };
-        })
-        (process.step "report" (echo "[TRANSITION] the rollback reached generation 1") {predecessors = ["marker"];})
-      ];
-      handoff = rest;
-    })
-  ]);
-  machine_errors = first.errors ++ second.errors;
-  disk = platform.disk_image {
-    inherit (first) generation bootloader;
-    label = "root";
-    size = "3G";
-    extra_paths = [second.generation.path];
+  machine =
+    programs:
+    platform.machine {
+      inherit (machine_run) system;
+      flavors = {
+        default_flavor = "console";
+        console = lib.recursiveUpdate machine_run.console_flavor {
+          services.programs = programs;
+        };
+      };
+    };
+  second_machine = machine {
+    transition_probe = program_service [
+      (successor_step "report" second_report [ ])
+      (successor_step "replacement" replacement_invocation [ "report" ])
+      (successor_step "marker_directory" marker_directory [ ])
+      (successor_step "marker" marker_touch [
+        "marker_directory"
+        "replacement"
+      ])
+      (successor_step "rollback" (cymenixos [ "roll-back" ]) [ "marker" ])
+    ];
   };
-  payload_menu = writeText "payload.cfg" ''
-    serial --unit=0 --speed=115200
-    terminal_input serial
-    terminal_output serial
-    set root=(hd0)
-    configfile /boot/grub/grub.cfg
-  '';
-  payload = stdenvNoCC.mkDerivation {
-    name = "payload.iso";
-    dontUnpack = true;
-    nativeBuildInputs = [grub2 mtools xorriso];
-    buildPhase = ''
-      mkdir -p iso/boot/grub
-      cp ${payload_menu} iso/boot/grub/grub.cfg
-      grub-mkrescue --output payload.iso iso
-    '';
-    installPhase = ''
-      cp payload.iso "$out"
-    '';
+  marker_test = process.invocation "${coreutils}/bin/test" [
+    "-e"
+    marker_path
+  ];
+  first_machine = machine {
+    transition_probe = program_service [
+      (successor_step "first_pass" first_pass_invocation [ ])
+      (successor_step "hierarchy" hierarchy_invocation [ "first_pass" ])
+      (successor_step "switch" (cymenixos [
+        "switch"
+        "${second_machine.generation}"
+      ]) [ "hierarchy" ])
+    ];
+    rollback_witness = program_service [
+      (process.step "marker" marker_test {
+        retry = {
+          interval.milliseconds = 250;
+          time_bound.milliseconds = 15000;
+        };
+      })
+      (successor_step "report" rollback_report [
+        "marker"
+      ])
+    ];
   };
+  reports = [
+    "the transition reached generation 2"
+    "a program built elsewhere runs"
+    "the file hierarchy of generation 1 is in place"
+    "the switch replaced the edited /etc/hostname"
+  ];
+  quoted_reports = concatStringsSep " " (map quoted_report reports);
+  second_errors = map core.error.description second_machine.errors;
 in
-  if machine_errors != []
-  then throw (builtins.concatStringsSep "\n" (map core.error.description machine_errors))
-  else
-    stdenvNoCC.mkDerivation {
-      name = "transition";
-      dontUnpack = true;
-      nativeBuildInputs = [qemu_kvm];
-      requiredSystemFeatures = ["kvm"];
-      buildPhase = ''
-        cp ${disk} disk.raw
-        chmod u+w disk.raw
-        touch serial.log
-        qemu-system-x86_64 -machine accel=kvm:tcg -m 1024 -display none -no-reboot -serial file:serial.log -drive file=disk.raw,if=virtio,format=raw -cdrom ${payload} -boot d &
-        qemu=$!
-        rollback_presence=absence
-        for second in $(seq 240); do
-          if grep --quiet "the rollback reached generation 1" serial.log; then
-            rollback_presence=presence
-            break
-          fi
-          sleep 1
-        done
-        if kill "$qemu"; then
-          wait "$qemu" || echo "[TRANSITION] QEMU ended on its signal."
-        fi
-        grep "TRANSITION\|cymenixos:" serial.log || echo "[TRANSITION] the console shows no line of the transition."
-        if [ "$rollback_presence" = absence ]; then
-          tail --lines 60 serial.log
-          echo "[TRANSITION] the machine showed no rollback within 240 seconds."
+if second_machine.errors != [ ] then
+  throw (concatStringsSep "\n" second_errors)
+else
+  machine_run.gate {
+    name = "transition";
+    machine = first_machine;
+    boot_source = "kernel";
+    report_tag = "TRANSITION";
+    success_report = "the rollback reached generation 1";
+    success_commands = ''
+      for report in ${quoted_reports}; do
+        if ! grep --quiet --text "$report" serial.log; then
+          echo "[TRANSITION] the console lacks the report: $report."
           exit 1
         fi
-        if ! grep --quiet "the transition reached generation 2" serial.log; then
-          echo "[TRANSITION] the machine rolled back without reaching generation 2."
-          exit 1
-        fi
-        echo "[TRANSITION] the machine switched to generation 2 and rolled back to generation 1."
-      '';
-      installPhase = ''
-        touch "$out"
-      '';
-    }
+      done
+      echo "[TRANSITION] ${switch_report}"
+    '';
+  }

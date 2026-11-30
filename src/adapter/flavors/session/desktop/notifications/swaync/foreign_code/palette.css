@@ -1,0 +1,11 @@
+@define-color cc-bg @background@;
+@define-color noti-border-color @border@;
+@define-color noti-bg @shadow@;
+@define-color noti-bg-darker @selection@;
+@define-color noti-bg-hover @selection@;
+@define-color noti-bg-focus @selection@;
+@define-color noti-close-bg @selection@;
+@define-color noti-close-bg-hover @border@;
+@define-color text-color @foreground@;
+@define-color text-color-disabled @subtext@;
+@define-color bg-selected @accent@;

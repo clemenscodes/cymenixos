@@ -6,7 +6,7 @@
 stdenvNoCC.mkDerivation {
   name = "statix";
   src = source;
-  nativeBuildInputs = [statix];
+  nativeBuildInputs = [ statix ];
   buildPhase = ''
     statix check .
   '';

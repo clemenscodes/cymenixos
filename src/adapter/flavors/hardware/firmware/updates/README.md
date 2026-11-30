@@ -1,0 +1,12 @@
+# Updates
+
+The port `flavors.(flavor).hardware.firmware.updates`: the service that finds new firmware for the
+devices of a flavor in the catalogs of their vendors and installs it, such as a new firmware of
+the system board, of a disk or of a dock. Its `catalog` states the `stage` of the firmware it
+offers: `stable_release` by default, the firmware its vendors released, or `testing_release`,
+which adds the firmware its vendors still test.
+
+The service is a resource of the kind `service_endpoint` of the machine. Its action `use` lists
+the devices and the firmware the catalog offers for them, and its action `administer` installs
+firmware, an escalation, since firmware runs beneath the operating system with the authority of
+the machine.

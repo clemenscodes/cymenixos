@@ -1,0 +1,33 @@
+{ core, ... }:
+let
+  inherit (core.module_system)
+    cost
+    port
+    structure
+    type
+    ;
+  file = structure "swap file" {
+    path = structure.field type.text { cost = cost.reboot; };
+    size = structure.field (type.option type.text) {
+      default = null;
+      cost = cost.installation;
+    };
+  };
+in
+port {
+  adapter_cost = cost.reboot;
+  markers = [ core.authority.machine_marker ];
+  settings = structure "swap" {
+    file = structure.field file { cost = cost.reboot; };
+    resumption =
+      structure.field
+        (type.enumeration [
+          "attempt"
+          "omission"
+        ])
+        {
+          default = "omission";
+          cost = cost.reboot;
+        };
+  };
+}

@@ -1,0 +1,14 @@
+# Btop
+
+The adapter `btop` of the port `flavors.(flavor).applications.monitoring.resources`: btop of its
+`package` among the programs of the person. Its file `.config/btop/btop.conf`, filled from
+`foreign_code/btop.conf`, moves through btop with the keys of vi.
+
+Where the flavor has a theme, `foreign_code/palette.theme`, filled with its palette, is
+`.config/btop/themes/palette.theme`, and `btop.conf` makes it the theme of btop. Without one, btop
+shows its theme `Default`. The theme colors the boxes with the accent, the success and the warning,
+and every meter from the success over the warning to the error.
+
+The theme it reads is the theme of the flavor, in which the exception of the appearance of its node
+replaces every field it states, through `core.concern.binding`, so a person states another theme for
+btop alone at the node of the role or in `preferences`.

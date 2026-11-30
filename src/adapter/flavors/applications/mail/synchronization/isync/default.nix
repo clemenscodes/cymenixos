@@ -1,0 +1,262 @@
+{
+  core,
+  platform,
+  ports,
+  packages,
+  account_home,
+  ...
+}:
+let
+  inherit (builtins)
+    attrValues
+    concatStringsSep
+    div
+    filter
+    readFile
+    replaceStrings
+    toJSON
+    toString
+    ;
+  inherit (packages)
+    bat
+    coreutils
+    goimapnotify
+    isync
+    lib
+    libnotify
+    mailcap
+    msmtp
+    notmuch
+    openssl
+    writeShellApplication
+    writeText
+    ;
+  inherit (lib)
+    escapeShellArg
+    getExe
+    nameValuePair
+    optionalString
+    ;
+  inherit (core.module_system) adapter contribution;
+  inherit (core.process) invocation;
+  inherit (ports) preferences;
+  inherit (ports.flavors.applications.mail) synchronization;
+  password_arguments = account: [
+    "${bat}/bin/bat"
+    account.login.password_file
+    "--style=plain"
+  ];
+  password_command =
+    account:
+    let
+      arguments = map escapeShellArg (password_arguments account);
+    in
+    concatStringsSep " " arguments;
+  name_characters = [
+    "@"
+    ":"
+    "\\"
+    "["
+    "]"
+  ];
+  name_replacements = [
+    "-"
+    "-"
+    "-"
+    ""
+    ""
+  ];
+  service_name =
+    account: replaceStrings name_characters name_replacements account.address;
+  account_placeholders = [
+    "@address@"
+    "@user_name@"
+    "@password_command@"
+    "@retrieval_host@"
+    "@retrieval_port@"
+    "@submission_host@"
+    "@submission_port@"
+    "@account_directory@"
+  ];
+  index_placeholders = [
+    "@mailbox_directory@"
+    "@real_name@"
+    "@other_addresses@"
+    "@primary_address@"
+  ];
+  account_address = account: account.address;
+  notification_name = account: "imapnotify-${service_name account}-config.json";
+  arrival = writeShellApplication {
+    name = "mail_arrival";
+    runtimeInputs = [
+      notmuch
+      libnotify
+    ];
+    text = ''
+      notmuch new
+      notify-send "===> 📬 <===" "Mail received"
+    '';
+  };
+  notification_configuration =
+    account:
+    writeText (notification_name account) (toJSON {
+      boxes = [ "Inbox" ];
+      host = account.servers.retrieval.host;
+      onNewMail = "${isync}/bin/mbsync --all";
+      onNewMailPost = "${arrival}/bin/mail_arrival";
+      passwordCmd = password_command account;
+      inherit (account.servers.retrieval) port;
+      tls = true;
+      tlsOptions.starttls = false;
+      username = account.login.name;
+    });
+  notification_file = account: {
+    path = ".config/imapnotify/${notification_name account}";
+    source = "${notification_configuration account}";
+  };
+  notification_service = account: {
+    name = "imapnotify_${service_name account}";
+    invocation =
+      invocation "${goimapnotify}/bin/goimapnotify" [
+        "--conf"
+        "${notification_configuration account}"
+      ]
+      // {
+        environment.PATH = "${notmuch}/bin:${isync}/bin";
+      };
+  };
+  index_path = ".config/notmuch/default/config";
+  synchronization_template = readFile ./foreign_code/account.isyncrc;
+  submission_template = readFile ./foreign_code/account.msmtprc;
+  index_template = readFile ./foreign_code/notmuch.ini;
+  configuration_file = core.generation.directory_file ".config";
+in
+adapter {
+  port = synchronization;
+  name = "isync";
+  receivers = [ preferences ];
+  implementation =
+    {
+      node,
+      dependencies,
+      entries,
+      ...
+    }:
+    let
+      inherit (node) mailbox_directory;
+      home_path = account_home entries.user;
+      mail_entries = dependencies.accounts.entries;
+      inherit (dependencies.accounts.settings) default_account;
+      accounts = attrValues mail_entries;
+      primary_account = mail_entries.${default_account};
+      secondary_presence = account: account.address != primary_account.address;
+      secondary_accounts = filter secondary_presence accounts;
+      seconds = div node.interval.milliseconds 1000;
+      interval = toString seconds;
+      account_directory = account: "${mailbox_directory}/${account.address}";
+      account_text =
+        template: account:
+        replaceStrings account_placeholders [
+          account.address
+          account.login.name
+          (password_command account)
+          account.servers.retrieval.host
+          (toString account.servers.retrieval.port)
+          account.servers.submission.host
+          (toString account.servers.submission.port)
+          (account_directory account)
+        ] template;
+      synchronization_text = concatStringsSep "\n\n" (
+        map (account_text synchronization_template) accounts
+      );
+      synchronization_configuration = writeText "isyncrc" synchronization_text;
+      default_line =
+        account:
+        optionalString (
+          account.address == primary_account.address
+        ) "account default : ${account.address}";
+      submission_text =
+        account:
+        let
+          account_lines = account_text submission_template account;
+        in
+        account_lines + default_line account;
+      submission_configuration = writeText "msmtp-config" (
+        concatStringsSep "\n" (map submission_text accounts)
+      );
+      secondary_addresses = map account_address secondary_accounts;
+      index_text = replaceStrings index_placeholders [
+        mailbox_directory
+        primary_account.display_name
+        (concatStringsSep ";" secondary_addresses)
+        primary_account.address
+      ] index_template;
+      index_file = writeText "notmuch-config" index_text;
+      next_start = "the next synchronization starts in ${interval} seconds";
+      error_report = "mbsync failed, ${next_start}";
+      synchronization_program = writeShellApplication {
+        name = "mail_synchronization";
+        runtimeInputs = [
+          isync
+          coreutils
+        ];
+        text = ''
+          while true; do
+            if ! mbsync --all --verbose --config "$HOME/.config/isyncrc"; then
+              echo "${error_report}" >&2
+            fi
+            sleep ${interval}
+          done
+        '';
+      };
+      synchronization_path = getExe synchronization_program;
+      account_private_directory =
+        account: platform.private_directory (account_directory account);
+      synchronization_service = {
+        name = "mail_synchronization";
+        invocation = invocation synchronization_path [ ];
+      };
+      home = {
+        programs = [
+          isync
+          msmtp
+          notmuch
+          openssl
+          mailcap
+        ];
+        directories = [
+          { path = mailbox_directory; }
+        ]
+        ++ map account_private_directory accounts;
+        files = [
+          (configuration_file "isyncrc" "${synchronization_configuration}")
+          (configuration_file "msmtp/config" "${submission_configuration}")
+          {
+            path = index_path;
+            source = "${index_file}";
+          }
+        ]
+        ++ map notification_file accounts;
+        session = {
+          variables = [
+            (nameValuePair "MSMTPQ_Q" "${home_path}/.local/share/msmtp/queue")
+            (nameValuePair "MSMTPQ_LOG" "${home_path}/.local/share/msmtp/queue.log")
+            (nameValuePair "NOTMUCH_CONFIG" "${home_path}/${index_path}")
+            (nameValuePair "NMBGIT" "${home_path}/.local/share/notmuch/nmbug")
+          ];
+          services.login = [
+            synchronization_service
+          ]
+          ++ map notification_service accounts;
+        };
+        persistence.directories = [ mailbox_directory ];
+      };
+    in
+    {
+      interface = {
+        inherit mailbox_directory;
+        submission_program = "${msmtp}/bin/msmtp";
+      };
+      contributions = [ (contribution preferences home) ];
+    };
+}

@@ -1,0 +1,56 @@
+{
+  core,
+  ports,
+  ...
+}:
+let
+  inherit (core.module_system)
+    cost
+    port
+    structure
+    type
+    ;
+  inherit (ports.system.storage.pools) partitions;
+  location = structure "persistence location" {
+    pool = structure.field type.text { };
+    partition = structure.field type.text { };
+    volume = structure.field (type.option type.text) { default = null; };
+    subvolume = structure.field (type.option type.text) { default = null; };
+  };
+  persisted_directory = structure "persisted directory" {
+    path = structure.field type.text { };
+    mode = structure.field type.text { default = "0755"; };
+  };
+  persisted_file = structure "persisted file" {
+    path = structure.field type.text { };
+    directory_mode = structure.field type.text { default = "0755"; };
+  };
+in
+port {
+  adapter_cost = cost.reboot;
+  markers = [ core.authority.machine_marker ];
+  dependencies = {
+    partition_file_systems = type.map (type.adapter partitions.filesystem);
+    volume_file_systems = type.map (
+      type.adapter partitions.subpool.volumes.filesystem
+    );
+    preferences = type.reception ports.preferences;
+  };
+  reception.structure = structure "persistence work" {
+    directories = structure.field (type.list persisted_directory) {
+      default = [ ];
+    };
+    files = structure.field (type.list persisted_file) { default = [ ]; };
+  };
+  settings = structure "persistence" {
+    location = structure.field location { cost = cost.reboot; };
+    directories = structure.field (type.list persisted_directory) {
+      default = [ ];
+      cost = cost.reboot;
+    };
+    files = structure.field (type.list persisted_file) {
+      default = [ ];
+      cost = cost.reboot;
+    };
+  };
+}

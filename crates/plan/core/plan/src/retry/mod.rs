@@ -1,15 +1,13 @@
+pub mod parts;
+
 use core::time::Duration;
+
+use parts::RetryParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
 pub struct Retry {
     interval: Duration,
     time_bound: Duration,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
-pub struct RetryParts {
-    pub interval: Duration,
-    pub time_bound: Duration,
 }
 
 impl From<RetryParts> for Retry {

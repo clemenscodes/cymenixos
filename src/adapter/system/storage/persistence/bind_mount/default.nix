@@ -1,0 +1,320 @@
+{
+  core,
+  ports,
+  packages,
+  account_home,
+  ...
+}:
+let
+  inherit (builtins)
+    attrNames
+    catAttrs
+    concatMap
+    elem
+    filter
+    isString
+    split
+    ;
+  inherit (packages) coreutils lib util-linux;
+  inherit (lib)
+    hasPrefix
+    last
+    optional
+    splitString
+    unique
+    ;
+  inherit (core.module_system) adapter contribution error;
+  inherit (contribution) values;
+  inherit (core) process storage;
+  inherit (process) program_step;
+  inherit (storage) ancestor_directories;
+  install = "${coreutils}/bin/install";
+  mkdir = "${coreutils}/bin/mkdir";
+  chown = "${coreutils}/bin/chown";
+  chmod = "${coreutils}/bin/chmod";
+  touch = "${coreutils}/bin/touch";
+  mount = "${util-linux}/bin/mount";
+  home_mode = "0700";
+  persisted_path = persisted: persisted.path;
+  bind_step_name = path: "persistence ${path}";
+  ancestor_step_name = path: "persistence ancestor ${path} mode";
+  ancestor_names = path: map ancestor_step_name (ancestor_directories path);
+  persisted_ancestors = persisted: ancestor_directories persisted.path;
+  absent_subvolume = {
+    mount_point = null;
+  };
+  location_error = error.mismatch.type {
+    path = [ "location" ];
+    expectation = "a mounted file system or a mounted subvolume of it";
+    finding = "a location that reaches none";
+  };
+  account_name = key: last (splitString "." key);
+  path_component = component: isString component && component != "";
+  path_components = path: filter path_component (split "/" path);
+  home_escape =
+    relative: hasPrefix "/" relative || elem ".." (path_components relative);
+  escape_error =
+    name: kind: relative:
+    error.mismatch.type {
+      path = [
+        "preferences"
+        name
+        "persistence"
+        kind
+      ];
+      expectation = "a path below the home, without .. and without a leading /";
+      finding = relative;
+    };
+  escape_errors =
+    name: kind: relatives:
+    map (escape_error name kind) (filter home_escape relatives);
+  persisted_account =
+    preferences: name:
+    let
+      account_key = key: account_name key == name;
+      keys = filter account_key (attrNames preferences);
+      key_homes = key: preferences.${key};
+      homes = concatMap key_homes keys;
+      home = account_home name;
+      home_path = relative: "${home}/${relative}";
+      persisted_paths = field: values [ "persistence" field ] homes;
+      stated_directory_paths = unique (persisted_paths "directories");
+      stated_file_paths = unique (persisted_paths "files");
+      home_path_presence = relative: !(home_escape relative);
+      directory_paths = filter home_path_presence stated_directory_paths;
+      file_paths = filter home_path_presence stated_file_paths;
+      directory = relative: {
+        path = home_path relative;
+        mode = home_mode;
+      };
+      file = relative: {
+        path = home_path relative;
+        directory_mode = home_mode;
+      };
+    in
+    {
+      inherit name home;
+      directories = map directory directory_paths;
+      files = map file file_paths;
+      errors =
+        escape_errors name "directories" stated_directory_paths
+        ++ escape_errors name "files" stated_file_paths;
+    };
+  persistence_presence = account: account.directories ++ account.files != [ ];
+  stated_accounts =
+    preferences:
+    let
+      names = unique (map account_name (attrNames preferences));
+    in
+    map (persisted_account preferences) names;
+  account_errors = account: account.errors;
+  account_directories = account: account.directories;
+  account_files = account: account.files;
+in
+adapter {
+  port = ports.system.storage.persistence;
+  name = "bind_mount";
+  receivers = [
+    ports.flavors.startup.initramfs
+    ports.flavors.base.hierarchy
+  ];
+  implementation =
+    {
+      node,
+      dependencies,
+      contributions ? [ ],
+      ...
+    }:
+    let
+      inherit (node) location;
+      received_directories = values [ "directories" ] contributions;
+      received_files = values [ "files" ] contributions;
+      inherit (location) subvolume;
+      inherit (dependencies)
+        partition_file_systems
+        volume_file_systems
+        preferences
+        ;
+      account_records = stated_accounts preferences;
+      accounts = filter persistence_presence account_records;
+      home_errors = concatMap account_errors account_records;
+      directories =
+        node.directories
+        ++ received_directories
+        ++ concatMap account_directories accounts;
+      files = node.files ++ received_files ++ concatMap account_files accounts;
+      partition_name = "${location.pool}.${location.partition}";
+      volume_name = "${partition_name}.${location.volume}";
+      file_system =
+        if location.volume == null then
+          partition_file_systems.${partition_name} or null
+        else
+          volume_file_systems.${volume_name} or null;
+      subvolume_mount = file_system.subvolumes.${subvolume} or absent_subvolume;
+      mount_point =
+        if file_system == null then
+          null
+        else if subvolume == null then
+          file_system.mount_point
+        else
+          subvolume_mount.mount_point;
+      errors = optional (mount_point == null) location_error ++ home_errors;
+      storage_step_name = storage.mount_step_name mount_point;
+      location_prefix = if mount_point == "/" then "" else mount_point;
+      running_location_path = path: "${location_prefix}${path}";
+      location_path = path: "/mnt-root${running_location_path path}";
+      root = path: "/mnt-root${path}";
+      home_step =
+        account:
+        program_step "persistence home ${account.name}" install
+          [
+            "--directory"
+            "--mode=${home_mode}"
+            (location_path account.home)
+          ]
+          [ storage_step_name ];
+      home_steps = map home_step accounts;
+      creation_predecessors = [ storage_step_name ] ++ catAttrs "name" home_steps;
+      directory_creation_step =
+        directory:
+        program_step "persistence ${directory.path} directory" install [
+          "--directory"
+          "--mode=${directory.mode}"
+          (location_path directory.path)
+        ] creation_predecessors;
+      file_directory_step =
+        file:
+        program_step "persistence ${file.path} directories" install [
+          "--directory"
+          "--mode=${file.directory_mode}"
+          (dirOf (location_path file.path))
+        ] creation_predecessors;
+      directory_creation_steps = map directory_creation_step directories;
+      file_directory_steps = map file_directory_step files;
+      creation_steps = directory_creation_steps ++ file_directory_steps;
+      creation_names = catAttrs "name" creation_steps;
+      directory_paths = map persisted_path directories;
+      enclosing_names =
+        path:
+        let
+          ancestors = ancestor_directories path;
+          enclosing = directory_path: elem directory_path ancestors;
+          enclosing_paths = filter enclosing directory_paths;
+        in
+        map bind_step_name enclosing_paths;
+      directory_ancestors = concatMap persisted_ancestors directories;
+      file_ancestors = concatMap persisted_ancestors files;
+      ancestor_paths = unique (directory_ancestors ++ file_ancestors);
+      ancestor_steps =
+        path:
+        let
+          reference = "--reference=${location_path path}";
+          creation =
+            program_step "persistence ancestor ${path}" mkdir
+              [
+                "--parents"
+                (root path)
+              ]
+              [ "root" ];
+          ownership = program_step "persistence ancestor ${path} owner" chown [
+            reference
+            (root path)
+          ] ([ creation.name ] ++ creation_names);
+          permission =
+            program_step (ancestor_step_name path) chmod
+              [
+                reference
+                (root path)
+              ]
+              [ ownership.name ];
+        in
+        [
+          creation
+          ownership
+          permission
+        ];
+      directory_steps =
+        directory:
+        let
+          inherit (directory) path;
+          predecessors = [
+            "root"
+            (directory_creation_step directory).name
+          ]
+          ++ ancestor_names path
+          ++ enclosing_names path;
+          bind_step = program_step (bind_step_name path) mount [
+            "--bind"
+            "--mkdir"
+            (location_path path)
+            (root path)
+          ] predecessors;
+        in
+        [ bind_step ];
+      file_steps =
+        file:
+        let
+          inherit (file) path;
+          predecessors = [
+            (file_directory_step file).name
+          ]
+          ++ ancestor_names path
+          ++ enclosing_names path;
+          creation_step = program_step "persistence ${path} files" touch [
+            (location_path path)
+            (root path)
+          ] predecessors;
+          bind_step =
+            program_step (bind_step_name path) mount
+              [
+                "--bind"
+                (location_path path)
+                (root path)
+              ]
+              [ creation_step.name ];
+        in
+        [
+          creation_step
+          bind_step
+        ];
+      steps =
+        home_steps
+        ++ creation_steps
+        ++ concatMap ancestor_steps ancestor_paths
+        ++ concatMap directory_steps directories
+        ++ concatMap file_steps files;
+      owned_paths =
+        account:
+        let
+          persisted = map persisted_path (account.directories ++ account.files);
+          home_presence = path: hasPrefix "${account.home}/" path;
+          ancestors = concatMap ancestor_directories persisted;
+          home_ancestors = filter home_presence ancestors;
+          root_paths = unique ([ account.home ] ++ home_ancestors ++ persisted);
+          location_paths = map running_location_path root_paths;
+        in
+        unique (root_paths ++ location_paths);
+      ownership_step =
+        account:
+        program_step "persistence owner ${account.name}" chown (
+          [
+            "--no-dereference"
+            "${account.name}:"
+          ]
+          ++ owned_paths account
+        ) [ "activation" ];
+      ownership_steps = map ownership_step accounts;
+      initramfs_contribution = contribution ports.flavors.startup.initramfs {
+        steps.root = steps;
+      };
+      hierarchy_contribution = contribution ports.flavors.base.hierarchy {
+        steps.start = ownership_steps;
+      };
+      persistence_contributions = [
+        initramfs_contribution
+      ]
+      ++ optional (accounts != [ ]) hierarchy_contribution;
+      outcome.contributions = persistence_contributions;
+    in
+    if errors == [ ] then outcome else { inherit errors; };
+}

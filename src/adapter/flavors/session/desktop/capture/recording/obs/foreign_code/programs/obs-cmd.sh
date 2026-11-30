@@ -1,0 +1,1 @@
+exec obs-cmd "$@"

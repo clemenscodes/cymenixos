@@ -1,0 +1,117 @@
+[
+  {
+    "bindings": {
+      "ctrl-d": "pane::CloseActiveItem"
+    },
+    "context": "Terminal"
+  },
+  {
+    "bindings": {
+      "space": null
+    },
+    "context": "(VimControl && !menu)"
+  },
+  {
+    "bindings": {
+      "ctrl-h": [
+        "workspace::ActivatePaneInDirection",
+        "Left"
+      ],
+      "ctrl-j": [
+        "workspace::ActivatePaneInDirection",
+        "Down"
+      ],
+      "ctrl-k": [
+        "workspace::ActivatePaneInDirection",
+        "Up"
+      ],
+      "ctrl-l": [
+        "workspace::ActivatePaneInDirection",
+        "Right"
+      ]
+    },
+    "context": "Dock || Terminal || Editor || ProjectPanel || AssistantPanel || CollabPanel || OutlinePanel || ChatPanel || VimControl || EmptyPane || SharedScreen || MarkdownPreview || KeyContextView || Diagnostics"
+  },
+  {
+    "bindings": {
+      "c a": "editor::ToggleCodeActions",
+      "g r": "editor::FindAllReferences",
+      "space e": "workspace::ToggleLeftDock",
+      "space f f": "file_finder::Toggle",
+      "space f g": "project_search::ToggleFocus",
+      "space g g": [
+        "task::Spawn",
+        {
+          "task_name": "lazygit"
+        }
+      ],
+      "space i": "workspace::Save",
+      "space space": "terminal_panel::Toggle"
+    },
+    "context": "ProjectPanel || EmptyPane || (Editor && VimControl && !VimWaiting && !menu)"
+  },
+  {
+    "bindings": {
+      "shift-tab": "editor::ContextMenuPrev",
+      "tab": "editor::ContextMenuNext"
+    },
+    "context": "Editor && showing_completions"
+  },
+  {
+    "bindings": {
+      "space q": "pane::CloseActiveItem"
+    },
+    "context": "Editor && vim_mode == normal && (vim_operator == none || vim_operator == n) && !VimWaiting"
+  },
+  {
+    "bindings": {
+      "a": "project_panel::NewFile",
+      "d": "project_panel::Delete",
+      "l": "project_panel::Open",
+      "p": "project_panel::Paste",
+      "r": "project_panel::Rename",
+      "shift-d": [
+        "project_panel::Trash",
+        {
+          "skip_prompt": true
+        }
+      ],
+      "space e": "workspace::ToggleLeftDock",
+      "space space": "terminal_panel::Toggle",
+      "x": "project_panel::Cut",
+      "y": "project_panel::Copy"
+    },
+    "context": "ProjectPanel && not_editing"
+  },
+  {
+    "bindings": {
+      "ctrl-/": "workspace::ToggleBottomDock",
+      "ctrl-l": [
+        "terminal::SendKeystroke",
+        "ctrl-l"
+      ]
+    },
+    "context": "Terminal"
+  },
+  {
+    "bindings": {
+      "ctrl-h": [
+        "workspace::ActivatePaneInDirection",
+        "Left"
+      ],
+      "ctrl-j": [
+        "workspace::ActivatePaneInDirection",
+        "Down"
+      ],
+      "ctrl-k": [
+        "workspace::ActivatePaneInDirection",
+        "Up"
+      ],
+      "ctrl-l": [
+        "workspace::ActivatePaneInDirection",
+        "Right"
+      ]
+    },
+    "context": "Dock"
+  }
+]

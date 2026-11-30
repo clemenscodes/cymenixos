@@ -1,5 +1,8 @@
+pub mod parts;
+
 use crate::identifier_source::IdentifierSource;
 use crate::password_source::PasswordSource;
+use parts::AccountParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Account {
@@ -8,15 +11,7 @@ pub struct Account {
     shell: String,
     identifier_source: IdentifierSource,
     password_source: PasswordSource,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct AccountParts {
-    pub name: String,
-    pub home: String,
-    pub shell: String,
-    pub identifier_source: IdentifierSource,
-    pub password_source: PasswordSource,
+    group_names: Vec<String>,
 }
 
 impl From<AccountParts> for Account {
@@ -27,6 +22,7 @@ impl From<AccountParts> for Account {
             shell,
             identifier_source,
             password_source,
+            group_names,
         } = parts;
         Self {
             name,
@@ -34,6 +30,7 @@ impl From<AccountParts> for Account {
             shell,
             identifier_source,
             password_source,
+            group_names,
         }
     }
 }
@@ -62,5 +59,10 @@ impl Account {
     #[must_use]
     pub fn password_source(&self) -> &PasswordSource {
         &self.password_source
+    }
+
+    #[must_use]
+    pub fn group_names(&self) -> &[String] {
+        &self.group_names
     }
 }

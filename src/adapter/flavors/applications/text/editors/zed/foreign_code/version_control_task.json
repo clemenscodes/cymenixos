@@ -1,0 +1,19 @@
+{
+  "allow_concurrent_runs": false,
+  "command": "@client@",
+  "cwd": "$ZED_DIRNAME",
+  "hide": "always",
+  "label": "lazygit",
+  "reveal": "always",
+  "shell": {
+    "with_arguments": {
+      "args": [
+        "--noediting",
+        "--norc",
+        "--noprofile"
+      ],
+      "program": "sh"
+    }
+  },
+  "use_new_terminal": false
+}

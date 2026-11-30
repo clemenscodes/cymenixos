@@ -1,0 +1,11 @@
+[Desktop Entry]
+Categories=AudioVideo;Recorder
+Comment=Free and Open Source Streaming/Recording Software
+Exec=@obs_toggle@
+GenericName=Streaming/Recording Software
+Icon=com.obsproject.Studio
+Name=OBS Studio
+StartupNotify=true
+Terminal=false
+Type=Application
+Version=1.5

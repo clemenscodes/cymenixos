@@ -1,0 +1,114 @@
+{
+  core,
+  platform,
+}:
+let
+  inherit (builtins)
+    elemAt
+    filter
+    head
+    match
+    ;
+  inherit (core.module_system) filling type;
+  node = platform.tree.nodes."flavors/hardware/peripherals/removable_storage";
+  inherit (node.adapters) udisks;
+  settings = filling {
+    type = udisks.settings;
+    value = { };
+  };
+  outcome = udisks.implementation {
+    node = { };
+    inherit settings;
+    contributions = [ ];
+    dependencies = { };
+    collection = { };
+    entries = { };
+    manifest = { };
+    context = { };
+  };
+  receiver_key = contribution: contribution.receiver.key;
+  receiver_match = key: contribution: receiver_key contribution == key;
+  port_key = key: "flavors.(flavor).${key}";
+  received_value =
+    key:
+    let
+      matches = filter (receiver_match (port_key key)) outcome.contributions;
+    in
+    (head matches).value;
+  store_parts =
+    path: match "/nix/store/[a-z0-9]+-(.*)-[0-9][^/-]*(/.*)?" "${path}";
+  package_name = path: head (store_parts path);
+  package_file = path: elemAt (store_parts path) 1;
+  service = head (received_value "startup.init").services;
+  setting_variants =
+    value:
+    map (settings_error: settings_error.variant) (
+      type.errors {
+        type = udisks.settings;
+        inherit value;
+      }
+    );
+in
+[
+  {
+    name = "udisks contributes to five ports of the flavor";
+    outcome = map receiver_key outcome.contributions;
+    expectation = [
+      "flavors.(flavor).startup.init"
+      "flavors.(flavor).services.message_bus"
+      "flavors.(flavor).hardware.devices"
+      "flavors.(flavor).security.authorization"
+      "flavors.(flavor).base.hierarchy"
+    ];
+  }
+  {
+    name = "udisks runs its daemon without an argument as the service udisks";
+    outcome = {
+      inherit (service) name;
+      inherit (service.invocation) arguments;
+      package = package_name service.invocation.program;
+      file = package_file service.invocation.program;
+    };
+    expectation = {
+      name = "udisks";
+      arguments = [ ];
+      package = "udisks";
+      file = "/libexec/udisks2/udisksd";
+    };
+  }
+  {
+    name = "the devices receive the rule file of udisks";
+    outcome = map package_file (received_value "hardware.devices").rules.files;
+    expectation = [ "/lib/udev/rules.d/80-udisks2.rules" ];
+  }
+  {
+    name = "the bus and the authorization receive the policies of udisks";
+    outcome = map (map package_name) [
+      (received_value "services.message_bus").providers
+      (received_value "security.authorization").providers
+    ];
+    expectation = [
+      [ "udisks" ]
+      [ "udisks" ]
+    ];
+  }
+  {
+    name = "the hierarchy installs udisks and keeps its two directories";
+    outcome = {
+      programs = map package_name (received_value "base.hierarchy").programs;
+      inherit (received_value "base.hierarchy") directories;
+    };
+    expectation = {
+      programs = [ "udisks" ];
+      directories = [
+        { path = "/var/lib/udisks2"; }
+        { path = "/run/udisks2"; }
+      ];
+    };
+  }
+  {
+    name = "a setting of udisks is refused because it declares none";
+    outcome = setting_variants { unknown = true; };
+    expectation = [ "field_excess" ];
+  }
+]

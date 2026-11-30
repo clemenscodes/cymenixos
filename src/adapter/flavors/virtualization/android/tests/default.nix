@@ -1,0 +1,91 @@
+{ core }:
+let
+  inherit (core.module_system) filling type;
+  android = import ../. { inherit core; };
+  marker_names = map (marker: marker.name) android.markers;
+  filled =
+    value:
+    filling {
+      type = android.settings;
+      inherit value;
+    };
+  error_place = settings_error: {
+    inherit (settings_error) variant path;
+  };
+  error_places =
+    value:
+    map error_place (
+      type.errors {
+        type = android.settings;
+        inherit value;
+      }
+    );
+in
+[
+  {
+    name = "android is an option a flavor may leave out";
+    outcome = android.presence.name;
+    expectation = "option";
+  }
+  {
+    name = "replacing the container of android costs an activation";
+    outcome = android.adapter_cost.name;
+    expectation = "activation";
+  }
+  {
+    name = "android belongs to the authority of the machine";
+    outcome = marker_names;
+    expectation = [ "authority.machine" ];
+  }
+  {
+    name = "a flavor has one android and no entries of it";
+    outcome = android.entry;
+    expectation = null;
+  }
+  {
+    name = "the display of android leaves its density and its size to android";
+    outcome = (filled { }).display;
+    expectation = {
+      density = null;
+      size = {
+        width = null;
+        height = null;
+      };
+    };
+  }
+  {
+    name = "a display that states its width keeps the height of android";
+    outcome = (filled { display.size.width = 3840; }).display.size;
+    expectation = {
+      width = 3840;
+      height = null;
+    };
+  }
+  {
+    name = "a density that is a text is refused";
+    outcome = error_places { display.density = "320"; };
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "display"
+          "density"
+        ];
+      }
+    ];
+  }
+  {
+    name = "a size beside its width and its height is refused";
+    outcome = error_places { display.size.depth = 24; };
+    expectation = [
+      {
+        variant = "field_excess";
+        path = [
+          "display"
+          "size"
+          "depth"
+        ];
+      }
+    ];
+  }
+]

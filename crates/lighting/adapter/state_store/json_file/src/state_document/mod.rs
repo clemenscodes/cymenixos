@@ -1,0 +1,43 @@
+pub mod appearance_document;
+
+use lighting_core_lighting::Error;
+use lighting_core_lighting::appearance::Appearance;
+use lighting_core_lighting::lighting_state::LightingState;
+use lighting_core_lighting::lighting_state::parts::LightingStateParts;
+use lighting_core_lighting::percentage::Percentage;
+use serde::Deserialize;
+use serde::Serialize;
+
+use appearance_document::AppearanceDocument;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StateDocument {
+    appearance: AppearanceDocument,
+    brightness_percent: i64,
+}
+
+impl TryFrom<StateDocument> for LightingState {
+    type Error = Error;
+
+    fn try_from(document: StateDocument) -> Result<Self, Self::Error> {
+        let StateDocument {
+            appearance,
+            brightness_percent,
+        } = document;
+        let parts = LightingStateParts {
+            appearance: Appearance::from(appearance),
+            brightness: Percentage::try_from(brightness_percent)?,
+        };
+        Ok(Self::from(parts))
+    }
+}
+
+impl From<&LightingState> for StateDocument {
+    fn from(state: &LightingState) -> Self {
+        Self {
+            appearance: AppearanceDocument::from(state.appearance()),
+            brightness_percent: i64::from(state.brightness().value()),
+        }
+    }
+}

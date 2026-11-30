@@ -1,8 +1,10 @@
 pub mod name;
+pub mod parts;
 
 use crate::invocation::Invocation;
 use crate::retry::Retry;
 use name::Name;
+use parts::StepParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Step {
@@ -10,14 +12,6 @@ pub struct Step {
     invocation: Invocation,
     predecessors: Vec<Name>,
     retry: Option<Retry>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct StepParts {
-    pub name: Name,
-    pub invocation: Invocation,
-    pub predecessors: Vec<Name>,
-    pub retry: Option<Retry>,
 }
 
 impl From<StepParts> for Step {

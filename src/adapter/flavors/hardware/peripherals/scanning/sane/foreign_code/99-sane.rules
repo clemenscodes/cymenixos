@@ -1,0 +1,1 @@
+ENV{DEVNAME}!="", ENV{libsane_matched}=="yes", RUN+="@acl@/bin/setfacl -m g:scanner:rw $env{DEVNAME}"
