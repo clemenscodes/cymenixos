@@ -101,6 +101,14 @@ in {
               break
             done
           fi
+          # hyprctl finds Hyprland by its instance signature, the name of the
+          # directory of its socket. Take the newest one.
+          if [[ -n "$HERDR_PANE_ID" && -z "$HYPRLAND_INSTANCE_SIGNATURE" ]]; then
+            for socket in "$XDG_RUNTIME_DIR"/hypr/*/.socket.sock(N=om); do
+              export HYPRLAND_INSTANCE_SIGNATURE=$socket:h:t
+              break
+            done
+          fi
 
           # A new graphical terminal attaches the running session. When the
           # session already runs, it gets a workspace of its own in the
