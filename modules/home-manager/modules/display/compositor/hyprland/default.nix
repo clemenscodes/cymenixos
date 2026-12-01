@@ -91,6 +91,18 @@ in {
       (lib.mkIf isLaptop (import ./lidhandle {inherit inputs pkgs lib;}))
       random-wallpaper
     ];
+    # The Mullvad GUI started below opens its window unless its own startMinimized is set; it
+    # also stays in the tray with a monochrome icon and sends no notifications. It writes
+    # gui_settings.json itself, so only these keys are set here, the rest stays.
+    home.activation.mullvadGuiSettings = lib.mkIf useTorrent (inputs.home-manager.lib.hm.dag.entryAfter ["writeBoundary"] ''
+      run ${pkgs.writeShellScript "mullvad-gui-settings" ''
+        settings="$HOME/.config/Mullvad VPN/gui_settings.json"
+        mkdir -p "''${settings%/*}"
+        [[ -s "$settings" ]] || printf '{}' > "$settings"
+        ${lib.getExe pkgs.jq} -c '.startMinimized = true | .monochromaticIcon = true | .enableSystemNotifications = false' "$settings" > "$settings.tmp"
+        mv "$settings.tmp" "$settings"
+      ''}
+    '');
     wayland.windowManager.hyprland = {
       inherit (cfg.hyprland) enable;
       configType = "lua";
