@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  updates = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  updates = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) updates.markers;
   filled_settings =
     value:

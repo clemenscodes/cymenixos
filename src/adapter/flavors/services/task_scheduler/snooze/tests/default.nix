@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     elemAt
@@ -8,15 +8,16 @@ let
     match
     toJSON
     ;
-  inherit (core) process;
+  inherit (cymenixos) process;
   packages = {
     coreutils = "/coreutils";
     snooze = "/snooze";
   };
   plan_file.executable = name: plan: "/plan/${name}/${toJSON plan}";
   snooze = import ../. {
-    inherit core packages plan_file;
-    inherit (platform.tree) ports;
+    cymenixos = cymenixos // {
+      inherit packages plan_file;
+    };
   };
   invocation = process.invocation "/usr/bin/fstrim" [ "--all" ];
   task = {

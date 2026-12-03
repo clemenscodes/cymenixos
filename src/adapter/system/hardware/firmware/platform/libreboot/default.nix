@@ -1,10 +1,11 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) adapter structure type;
+  inherit (cymenixos)
+    adapter
+    ports
+    structure
+    type
+    ;
   payload_starts = {
     grub = "grub_configuration";
     seabios = "boot_sector";

@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  disks = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  disks = import ../. { inherit cymenixos; };
   errors =
     value:
     map (entry: entry.variant) (
@@ -24,7 +24,7 @@ in
       entry = "disk";
       presence = "requirement";
       cost = "installation";
-      markers = [ core.authority.machine_marker.name ];
+      markers = [ cymenixos.authority.machine_marker.name ];
     };
   }
   {

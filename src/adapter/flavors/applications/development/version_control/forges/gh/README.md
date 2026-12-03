@@ -20,5 +20,10 @@ Its interface offers a credential for `https://github.com` and `https://gist.git
 invocation of `gh auth git-credential`, which the version control writes into its configuration.
 
 The theme it reads is the theme of the flavor, in which the exception of the appearance of its node
-replaces every field it states, through `core.concern.binding`, so a person states another theme for
+replaces every field it states, through `core.concern`, so a person states another theme for
 gh alone at the node of the role or in `preferences`.
+
+Where its setting `token_file` names the file of a token of GitHub, such as a secret the person
+decrypts, every interactive zsh of its user exports the token as `GH_TOKEN` while the file is
+readable, through `foreign_code/token.zsh`, so gh and every other program of the shell reach GitHub
+with it, and no other shell and no service of the person sees it.

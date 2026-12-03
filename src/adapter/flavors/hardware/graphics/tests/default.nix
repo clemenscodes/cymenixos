@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  graphics = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  graphics = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) graphics.markers;
   setting_variants =
     value:

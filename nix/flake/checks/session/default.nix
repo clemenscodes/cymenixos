@@ -9,15 +9,13 @@ let
   inherit (packages)
     coreutils
     dbus
-    elogind
     gnugrep
-    hyprland
     lib
-    polkit
     procps
     replaceVars
     writeShellApplication
     ;
+  inherit (platform.packages) elogind hyprland polkit;
   inherit (core) permission process;
   inherit (permission) condition resources;
   inherit (platform) transition_program;
@@ -29,14 +27,27 @@ let
     successor_step
     ;
   marker_path = "/tmp/cymenixos-hyprland";
-  alice_session = "the session of alice";
-  elogind_text = "[SESSION] elogind knows ${alice_session}";
+  elogind_text = "probe: elogind knows session of alice";
   elogind_report = report_invocation elogind_text;
-  hyprland_report = report_invocation "[SESSION] Hyprland runs for alice";
-  authorization_report = report_invocation "[SESSION] polkit answers";
-  action_report = report_invocation "[SESSION] the login offers its actions";
-  grant_report = report_invocation "[SESSION] the grant of alice takes effect";
-  rights_text = "[SESSION] cymenixos lists the rights of alice";
+  state_text = "probe: elogind state only below /run/elogind";
+  state_report = report_invocation state_text;
+  state_probe = writeShellApplication {
+    name = "state-probe";
+    text = ''
+      if [ ! -d /run/elogind/sessions ]; then
+        exit 1
+      fi
+      if [ -e /run/systemd ]; then
+        exit 1
+      fi
+    '';
+  };
+  state_invocation = process.invocation "${state_probe}/bin/state-probe" [ ];
+  hyprland_report = report_invocation "probe: hyprland running for alice";
+  authorization_report = report_invocation "probe: polkit responding";
+  action_report = report_invocation "probe: login actions present";
+  grant_report = report_invocation "probe: grants of alice effective";
+  rights_text = "probe: rights of alice listed by cymenixos";
   rights_report = report_invocation rights_text;
   present_grant =
     resource: actions:
@@ -65,12 +76,14 @@ let
   session_condition = "in an active local session";
   rights_lines = [
     (concatStringsSep ", " [
-      "the account alice has graphics.use through a grant of its own"
+      "cymenixos: account alice: graphics.use"
+      "own grant"
       session_condition
       "by session_access_control_list"
     ])
     (concatStringsSep ", " [
-      "the account alice has power.reboot through a grant of its own"
+      "cymenixos: account alice: power.reboot"
+      "own grant"
       session_condition
       "by polkit_rule"
     ])
@@ -94,7 +107,6 @@ let
     '';
   };
   rights_invocation = process.invocation "${rights_probe}/bin/rights-probe" [ ];
-  session_success = "Hyprland runs for alice, elogind knows ${alice_session},";
   session_log = "/home/alice/session.log";
   hyprland_configuration = replaceVars ./foreign_code/hyprland.lua {
     touch = "${coreutils}/bin/touch";
@@ -140,9 +152,12 @@ let
     };
     display.manager = {
       adapter = "greetd";
-      adapters.greetd.initial_session = {
+      automatic_login = {
         account = "alice";
-        command = session_command;
+        session = {
+          desktop_entry = "hyprland.desktop";
+          command = session_command;
+        };
       };
     };
   };
@@ -166,7 +181,9 @@ let
     ])
     (successor_step "elogind" elogind_probe [ "hyprland_report" ])
     (successor_step "elogind_report" elogind_report [ "elogind" ])
-    (successor_step "authorization" authorization_probe [ "elogind_report" ])
+    (successor_step "state" state_invocation [ "elogind_report" ])
+    (successor_step "state_report" state_report [ "state" ])
+    (successor_step "authorization" authorization_probe [ "state_report" ])
     (successor_step "authorization_report" authorization_report [
       "authorization"
     ])
@@ -192,20 +209,14 @@ machine_run.gate {
   name = "session";
   inherit machine;
   boot_source = "kernel";
-  report_tag = "SESSION";
+  report_tag = "session";
   error_reports = [
     "error: check_children"
     "error: authentication error"
     "unable to start greeter"
   ];
-  success_report = "\\[SESSION\\] cymenixos lists the rights of alice";
+  success_report = rights_text;
   memory = "2048";
   display_arguments = "-vga none -device virtio-vga";
-  error_commands = session_output_commands "SESSION" session_log;
-  success_commands = ''
-    echo "[SESSION] ${session_success}" \
-      "polkit answers, the login offers its actions," \
-      "the grant of alice takes effect," \
-      "and cymenixos lists her rights from the manifest."
-  '';
+  error_commands = session_output_commands "session" session_log;
 }

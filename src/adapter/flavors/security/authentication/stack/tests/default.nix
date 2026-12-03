@@ -1,8 +1,8 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (builtins) head;
-  inherit (core.module_system) filling type;
-  stack = import ../. { inherit core; };
+  inherit (builtins) attrNames head;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree.ports.flavors.security.authentication) stack;
   work = stack.reception.structure;
   errors =
     value:
@@ -45,7 +45,7 @@ in
     expectation = "refusal";
   }
   {
-    name = "a service asks the authentication of the machine authority by default";
+    name = "a service requests the authentication of the machine authority by default";
     outcome = (head filled.services).machine_authority;
     expectation = "authentication";
   }
@@ -103,5 +103,10 @@ in
     name = "the stack receives no list of registrations beside the participants";
     outcome = errors { registrations = [ "/pam_elogind.so" ]; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "the stack reads no home of a user, which the user can change";
+    outcome = attrNames stack.dependencies;
+    expectation = [ ];
   }
 ]

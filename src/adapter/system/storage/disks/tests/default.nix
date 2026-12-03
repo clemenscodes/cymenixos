@@ -1,19 +1,20 @@
-{ core, packages }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames removeAttrs;
-  inherit (core.module_system) type;
+  inherit (cymenixos) type;
   disks = import ../. {
-    inherit core;
-    ports = {
-      system = {
-        hardware.disks = { };
-        startup.bootloader = { };
-        storage.pools.partitions = {
-          filesystem = { };
-          subpool.volumes.filesystem = { };
+    cymenixos = cymenixos // {
+      ports = {
+        system = {
+          hardware.disks = { };
+          startup.bootloader = { };
+          storage.pools.partitions = {
+            filesystem = { };
+            subpool.volumes.filesystem = { };
+          };
         };
+        flavors.base.hierarchy = { };
       };
-      flavors.base.hierarchy = { };
     };
   };
   errors =
@@ -28,6 +29,7 @@ let
     role = "system";
     serial = "cymenixos-system";
     file = "disk.raw";
+    medium = "fixed_disk";
   };
 in
 [
@@ -43,7 +45,7 @@ in
     };
   }
   {
-    name = "the disks read the storage, the hardware, the boot and the flavors";
+    name = "the disks read the storage, the unlocking, the hardware, the boot and the flavors";
     outcome = attrNames disks.dependencies;
     expectation = [
       "bootloader"
@@ -53,13 +55,15 @@ in
       "partition_file_systems"
       "pools"
       "storage"
+      "subpools"
+      "unlocking"
       "volume_file_systems"
     ];
   }
   {
     name = "an interface with its writer and every disk it writes conforms";
     outcome = errors {
-      writer = packages.hello;
+      writer = cymenixos.packages.hello;
       disks = [ disk ];
     };
     expectation = [ ];
@@ -75,9 +79,33 @@ in
   {
     name = "a disk of the interface without its serial misses a field";
     outcome = errors {
-      writer = packages.hello;
+      writer = cymenixos.packages.hello;
       disks = [ (removeAttrs disk [ "serial" ]) ];
     };
     expectation = [ "field_absence" ];
+  }
+  {
+    name = "a disk of the interface on an optical disc conforms";
+    outcome = errors {
+      writer = cymenixos.packages.hello;
+      disks = [
+        (
+          disk
+          // {
+            file = "disk.iso";
+            medium = "optical_disc";
+          }
+        )
+      ];
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a medium beside a fixed disk and an optical disc is a type mismatch";
+    outcome = errors {
+      writer = cymenixos.packages.hello;
+      disks = [ (disk // { medium = "tape"; }) ];
+    };
+    expectation = [ "type_mismatch" ];
   }
 ]

@@ -1,4 +1,4 @@
-{ platform, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -11,7 +11,7 @@ let
     split
     ;
   node_path = "flavors/network/time/synchronization";
-  chrony = platform.tree.nodes.${node_path}.adapters.chrony;
+  chrony = cymenixos.tree.nodes.${node_path}.adapters.chrony;
   implementation = chrony.implementation {
     node.servers = [ "time.example.org" ];
     settings = { };
@@ -23,14 +23,14 @@ let
     context = { };
   };
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  contribution_of =
+  receiver_contribution =
     receiver:
     let
       receiver_presence = contribution: receiver_name contribution == receiver;
     in
     (head (filter receiver_presence implementation.contributions)).value;
-  hierarchy = contribution_of "flavors.base.hierarchy";
-  service = head (contribution_of "flavors.startup.init").services;
+  hierarchy = receiver_contribution "flavors.base.hierarchy";
+  service = head (receiver_contribution "flavors.startup.init").services;
   step = head hierarchy.steps.transition;
   argument_text = argument: argument.text;
   configuration_source = (head hierarchy.configuration_files).source;
@@ -100,7 +100,7 @@ in
     };
   }
   {
-    name = "a chrony asks every server as a pool";
+    name = "a chrony queries every server as a pool";
     outcome = source_lines;
     expectation = [ "pool time.example.org iburst" ];
   }

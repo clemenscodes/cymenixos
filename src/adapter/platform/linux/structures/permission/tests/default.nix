@@ -37,7 +37,7 @@ in
     expectation = [ ];
   }
   {
-    name = "a realization names a group or the messages of the bus";
+    name = "a realization names a group, the messages of the bus or an elevation";
     outcome = map core.error.description (
       type.specification_errors {
         type = work;
@@ -52,8 +52,8 @@ in
     );
     expectation = [
       (
-        "realizations[0]: the realization states exactly one of group and "
-        + "messages, and it states none"
+        "realizations[0]: realization needs exactly one of group, messages "
+        + "and elevation, found none"
       )
     ];
   }
@@ -64,6 +64,42 @@ in
       actions = [ "use" ];
       group = "bluetooth";
       messages = [ { destination = "org.bluez"; } ];
+    };
+    expectation = [ "alternative_excess" ];
+  }
+  {
+    name = "a realization through an elevation conforms with the group of each condition";
+    outcome = realization_errors {
+      resource_name = "machine_authority";
+      actions = [ "act" ];
+      elevation = {
+        mechanism = {
+          name = "sudo";
+          requirements = [ "authentication" ];
+        };
+        groups = {
+          passage = "sudo_passage";
+          confirmation = "wheel";
+          conjunction = "sudo_conjunction";
+        };
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a realization names no group beside its elevation";
+    outcome = realization_errors {
+      resource_name = "machine_authority";
+      actions = [ "act" ];
+      group = "wheel";
+      elevation = {
+        mechanism.name = "sudo";
+        groups = {
+          passage = "sudo_passage";
+          confirmation = "wheel";
+          conjunction = "sudo_conjunction";
+        };
+      };
     };
     expectation = [ "alternative_excess" ];
   }

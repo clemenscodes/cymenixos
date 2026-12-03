@@ -1,8 +1,8 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) head;
-  inherit (core.module_system) filling type;
-  hypervisor = import ../. { inherit core; };
+  inherit (cymenixos) filling process type;
+  hypervisor = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) hypervisor.markers;
   filled =
     value:
@@ -27,7 +27,7 @@ let
       inherit path;
     }
   ];
-  invocation = core.process.invocation "/usr/bin/lighting" [ "pause" ];
+  invocation = process.invocation "/usr/bin/lighting" [ "pause" ];
   hook = {
     name = "lighting";
     devices = [ "0000:03:00.0" ];
@@ -153,7 +153,7 @@ in
       hook
       // {
         stop = invocation // {
-          arguments = [ (core.process.argument.kernel_parameter "root") ];
+          arguments = [ (cymenixos.process.argument.kernel_parameter "root") ];
         };
       }
     );

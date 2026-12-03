@@ -1,9 +1,9 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  locale = import ../locale { inherit core; };
-  time_zone = import ../time_zone { inherit core; };
-  console = import ../console { inherit core; };
+  inherit (cymenixos) type;
+  locale = import ../locale { inherit cymenixos; };
+  time_zone = import ../time_zone { inherit cymenixos; };
+  console = import ../console { inherit cymenixos; };
   error_paths =
     structure: value:
     map (settings_error: settings_error.path) (

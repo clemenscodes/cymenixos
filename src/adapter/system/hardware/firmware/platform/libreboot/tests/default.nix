@@ -1,11 +1,15 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
+  inherit (cymenixos) filling type;
   ports.system.hardware.firmware.platform = {
     key = "system.hardware.firmware.platform";
     dependencies = { };
   };
-  libreboot = import ../. { inherit core ports; };
+  libreboot = import ../. {
+    cymenixos = cymenixos // {
+      inherit ports;
+    };
+  };
   settings_value =
     value:
     filling {

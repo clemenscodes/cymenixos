@@ -1,19 +1,16 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) screen weechat weechatScripts;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;
+  inherit (packages) screen weechat weechatScripts;
   inherit (structure) field;
-  inherit (core.process) invocation;
+  inherit (cymenixos.process) invocation;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.chat) clients;
   default_scripts = [
@@ -53,7 +50,7 @@ adapter {
       };
     in
     {
-      interface = {
+      interface.application = {
         command = "weechat";
         desktop_entry = "weechat.desktop";
         media_types = [

@@ -1,25 +1,21 @@
-{
-  core,
-  ports,
-  platform,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
   settings = structure "viewer" {
-    appearance = structure.field core.appearance.structures.exception {
+    appearance = structure.field cymenixos.appearance.structures.exception {
       default = { };
     };
   };
-  interface = platform.structures.applications.application;
+  inherit (cymenixos.linux.structures.applications) interface;
 }

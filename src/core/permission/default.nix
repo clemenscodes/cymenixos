@@ -190,7 +190,7 @@ let
   need_specification_errors =
     { value, path, ... }:
     let
-      variant = value.principal.variant;
+      inherit (value.principal) variant;
       role_key = value.role_key or null;
       mechanisms = value.mechanisms or [ ];
       field_arguments = field_name: {
@@ -259,16 +259,21 @@ let
       inherit name;
       actions = [ "use" ];
     };
-  use_kind_names = [
+  device_use_kind_names = [
     "audio"
     "camera"
     "game_controller"
     "smart_card"
     "serial_port"
-    "kvm"
+    "hardware_virtualization"
     "trusted_platform_module"
   ];
-  device_kind_names = [ "graphics" ] ++ use_kind_names;
+  service_use_kind_names = [
+    "lighting_controller"
+    "realtime_scheduling"
+  ];
+  use_kind_names = device_use_kind_names ++ service_use_kind_names;
+  device_kind_names = [ "graphics" ] ++ device_use_kind_names;
   use_kinds = table identity use_kind use_kind_names;
   resource_kinds = use_kinds // {
     graphics = resource_kind {
@@ -279,12 +284,11 @@ let
       ];
       escalations = [ "capture" ];
     };
-    uinput = resource_kind {
-      name = "uinput";
+    input_device_creation = resource_kind {
+      name = "input_device_creation";
       actions = [ "create" ];
       escalations = [ "create" ];
     };
-    lighting_controller = use_kind "lighting_controller";
     inter_integrated_circuit_bus = resource_kind {
       name = "inter_integrated_circuit_bus";
       actions = [ "use" ];
@@ -354,8 +358,9 @@ let
     };
   };
   kind_names = device_kind_names ++ [
-    "uinput"
+    "input_device_creation"
     "lighting_controller"
+    "realtime_scheduling"
     "inter_integrated_circuit_bus"
     "network"
     "removable_storage"
@@ -370,6 +375,7 @@ let
     "container_engine"
     "bluetooth"
     "package_store"
+    "seat"
   ];
   kind_resource =
     name:
@@ -682,6 +688,7 @@ let
     condition = placed_grant.grant.condition or null;
     mechanisms = placed_grant.mechanisms or [ ];
     resource_path = placed_grant.grant.resource.path or null;
+    resource_owner = placed_grant.grant.resource.owner or machine_owner;
   };
   effective_grants =
     {

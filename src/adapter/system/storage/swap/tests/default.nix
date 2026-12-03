@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  swap = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  swap = import ../. { inherit cymenixos; };
   errors =
     value:
     map (entry: entry.variant) (

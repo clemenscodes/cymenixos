@@ -1,13 +1,9 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     head
     mapAttrs
+    match
     replaceStrings
     split
     ;
@@ -18,9 +14,12 @@ let
     nameValuePair
     optional
     ;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    error
+    packages
+    ports
     structure
     type
     ;
@@ -83,8 +82,16 @@ adapter {
         ++ format_variables
         ++ zone_variables
         ++ [ archive_variable ];
+      locale_pattern = "C([.]UTF-8)?|POSIX|[a-z]{2,3}(_[A-Z]{2})?([.][A-Za-z0-9-]+)?(@[a-z]+)?";
+      language_error = error.mismatch.type {
+        path = [ "language" ];
+        expectation = "a locale of glibc, such as de_DE.UTF-8";
+        finding = language;
+      };
+      errors = optional (match locale_pattern language == null) language_error;
     in
     {
+      inherit errors;
       interface = {
         language = language_interface;
         inherit formats time_zone;

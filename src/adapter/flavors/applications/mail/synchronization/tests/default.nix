@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system) filling type;
-  inherit (platform.tree.ports.flavors.applications.mail) accounts;
-  synchronization = platform.tree.ports.flavors.applications.mail.synchronization;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree.ports.flavors.applications.mail) accounts;
+  inherit (cymenixos.tree.ports.flavors.applications.mail) synchronization;
   variants = errors: map (stated_error: stated_error.variant) errors;
   filled_settings = filling {
     type = synchronization.settings;

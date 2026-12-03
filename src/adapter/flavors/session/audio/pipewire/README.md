@@ -8,7 +8,8 @@ requests the realtime scheduling of its threads.
 The server runs as three services of its user alone, which start at the first login of that user:
 `pipewire`, `wireplumber` and `pipewire_pulse`, which offers the interface of Pulse. The home of
 its user receives the programs of the server: pipewire, wireplumber, the client of Pulse and
-`pavucontrol`. The `clock` of the port, its `rate`, its `allowed_rates` and its `quantum`, fills
+`pavucontrol`. Its interface states the socket of `pipewire_pulse`, `pulse/native` below the
+runtime directory of the user, of the protocol `pulseaudio`. The `clock` of the port, its `rate`, its `allowed_rates` and its `quantum`, fills
 `foreign_code/10-clock.conf`, which goes to `.config/pipewire/pipewire.conf.d/10-clock.conf`, so
 pipewire reads it after the configuration of the machine.
 
@@ -21,4 +22,4 @@ the `package` of its setting `compatibility` names the pipewire of 32 bits, ever
 library for the programs of 32 bits as well, through `foreign_code/compatibility_plugin.conf`.
 
 Programs of JACK play through the server when `pw-jack` of pipewire starts them, which names the
-libraries of JACK for that program alone, so no session carries a library path.
+libraries of JACK for that program alone, so no session names a library path of its own.

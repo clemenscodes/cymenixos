@@ -35,8 +35,6 @@ let
     (sample "character.rs" "fn main() { let a = '/'; let b = r#\"/* a\"#; }\n")
     (sample "string.sh" "#!/bin/sh\necho \"# a text\" \"\${#}\"\n")
   ];
-  refusal_start = "the lines above are comments, and";
-  code_refusal = "${refusal_start} code contains no comments.";
 in
 stdenvNoCC.mkDerivation {
   name = "comment";
@@ -47,21 +45,19 @@ stdenvNoCC.mkDerivation {
   ];
   buildPhase = ''
     for comment_sample in ${comment_samples}; do
-      echo "[COMMENT] the sample $comment_sample is refused:"
-      if comment-search "$comment_sample"; then
-        echo "[COMMENT] the search misses the comment of $comment_sample."
+      if sample_findings=$(comment-search "$comment_sample"); then
+        echo "error: comment: comment of $comment_sample missed"
         exit 1
       fi
     done
     for code_sample in ${code_samples}; do
       if ! comment-search "$code_sample"; then
-        echo "[COMMENT] the search refuses $code_sample, which has no comment."
+        echo "error: comment: $code_sample refused without a comment"
         exit 1
       fi
     done
     if ! find . -type f \( -name '*.nix' -or -name '*.sh' -or -name '*.rs' \) \
       -not -path '*/foreign_code/*' -exec comment-search {} +; then
-      echo "[COMMENT] ${code_refusal}"
       exit 1
     fi
   '';

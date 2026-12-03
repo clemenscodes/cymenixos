@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
@@ -33,15 +28,17 @@ let
     optional
     optionalString
     ;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
     error
+    packages
+    ports
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core.generation.structures) session_variable;
+  inherit (cymenixos.generation.structures) session_variable;
   inherit (ports) preferences;
   configuration_directory = ".config/zsh";
   default_aliases = {
@@ -107,12 +104,12 @@ let
     map collision_error (filter difference entries);
   entry_name = entry: entry.name;
   alias_value = _: entries: (head entries).value;
-  inherit (core.generation) directory_file;
+  inherit (cymenixos.generation) directory_file;
   configuration_file = directory_file configuration_directory;
   highlighting_text =
     theme:
     optionalString (theme != null) (
-      core.appearance.palette_text theme.palette highlighting_template
+      cymenixos.appearance.palette_text theme.palette highlighting_template
     );
 in
 adapter {
@@ -138,19 +135,16 @@ adapter {
     }:
     let
       inherit (settings) package variables;
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       alias_entries = concatLists (map record_aliases contribution_records);
       alias_groups = groupBy entry_name alias_entries;
       contributed_aliases = mapAttrs alias_value alias_groups;
@@ -180,9 +174,13 @@ adapter {
       run_commands = writeText "zshrc" run_command_text;
     in
     {
-      interface.program = "${package}/bin/zsh";
+      interface = {
+        login_path = "/usr/bin/zsh";
+        inherit package;
+      };
       errors =
-        theme_errors ++ concatLists (mapAttrsToList alias_errors contested_groups);
+        theme_concern.errors
+        ++ concatLists (mapAttrsToList alias_errors contested_groups);
       contributions = [
         (contribution preferences {
           programs = [ package ];

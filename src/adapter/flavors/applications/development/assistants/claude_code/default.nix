@@ -1,10 +1,14 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    process
+    structure
+    type
+    ;
   inherit (builtins)
     attrNames
     attrValues
@@ -41,14 +45,7 @@ let
     optionals
     zipAttrsWith
     ;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field list_field option_field;
-  inherit (core) process;
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
   foreign_file = name: ./foreign_code + "/${name}";

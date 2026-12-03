@@ -6,3 +6,4 @@ function y() {
   fi
   rm -f -- "$tmp"
 }
+bindkey -s '^o' 'y\n'

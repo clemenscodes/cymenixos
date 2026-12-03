@@ -1,9 +1,9 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system) filling type;
-  inherit (platform.tree.ports.flavors.applications.mail) accounts;
-  inherit (platform.tree.ports.flavors.appearance) theme;
-  clients = platform.tree.ports.flavors.applications.mail.clients;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree.ports.flavors.applications.mail) accounts;
+  inherit (cymenixos.tree.ports.flavors.appearance) theme;
+  inherit (cymenixos.tree.ports.flavors.applications.mail) clients;
   filled_settings = filling {
     type = clients.settings;
     value.appearance.theme.palette.accent = "#ed8796";

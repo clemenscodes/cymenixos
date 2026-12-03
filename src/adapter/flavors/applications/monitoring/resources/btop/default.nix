@@ -1,21 +1,17 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) readFile replaceStrings;
-  inherit (packages) lib writeText;
-  inherit (lib) optional;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;
+  inherit (builtins) readFile replaceStrings;
+  inherit (packages) lib writeText;
+  inherit (lib) optional;
   inherit (ports) preferences;
-  inherit (core.concern) binding;
   template = readFile ./foreign_code/btop.conf;
   palette_template = readFile ./foreign_code/palette.theme;
   default_theme_name = "Default";
@@ -37,19 +33,16 @@ adapter {
       ...
     }:
     let
-      theme = binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       theme_presence = theme != null;
       theme_name = if theme_presence then palette_theme_name else default_theme_name;
       configuration_text = replaceStrings placeholders [ theme_name ] template;
@@ -59,7 +52,7 @@ adapter {
         source = "${configuration}";
       };
       theme_file = writeText palette_theme_name (
-        core.appearance.palette_text theme.palette palette_template
+        cymenixos.appearance.palette_text theme.palette palette_template
       );
       theme_entries = optional theme_presence {
         path = ".config/btop/themes/${palette_theme_name}";
@@ -67,7 +60,7 @@ adapter {
       };
     in
     {
-      errors = theme_errors;
+      inherit (theme_concern) errors;
       contributions = [
         (contribution preferences {
           programs = [ settings.package ];

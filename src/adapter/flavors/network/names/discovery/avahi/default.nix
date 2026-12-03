@@ -1,19 +1,18 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) elem;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
+  inherit (cymenixos.packages)
     avahi
     formats
     nsncd
     nssmdns
     ;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
   ini = formats.ini { };
   boolean_text = value: if value then "yes" else "no";
   daemon_program = "${avahi}/bin/avahi-daemon";

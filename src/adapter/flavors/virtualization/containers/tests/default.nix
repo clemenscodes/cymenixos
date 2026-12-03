@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  containers = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  containers = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) containers.markers;
   error_place = settings_error: {
     inherit (settings_error) variant path;
@@ -147,5 +147,37 @@ in
       pruning = { };
     };
     expectation = [ ];
+  }
+  {
+    name = "the port builds the task of pruning of every engine from its program";
+    outcome =
+      let
+        task = containers.pruning_task {
+          program = "/engine/bin/engine";
+          engine = "docker";
+          pruning = {
+            hour = 3;
+            minute = 0;
+          };
+        };
+      in
+      {
+        inherit (task) name time;
+        inherit (task.invocation) program;
+        arguments = map (argument: argument.text) task.invocation.arguments;
+      };
+    expectation = {
+      name = "container_pruning_docker";
+      time = {
+        hour = 3;
+        minute = 0;
+      };
+      program = "/engine/bin/engine";
+      arguments = [
+        "system"
+        "prune"
+        "--force"
+      ];
+    };
   }
 ]

@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos }:
 let
+  inherit (cymenixos) filling type;
   inherit (builtins) attrNames;
-  inherit (core.module_system) filling type;
-  player = platform.tree.ports.flavors.applications.media.player;
+  inherit (cymenixos.tree.ports.flavors.applications.media) player;
   inherit (player.dependencies) theme;
   filled_settings = filling {
     type = player.settings;
@@ -27,7 +27,7 @@ let
     );
   filled_interface = filling {
     type = player.interface;
-    value.command = "program";
+    value.application.command = "program";
   };
 in
 [
@@ -70,11 +70,11 @@ in
     expectation = null;
   }
   {
-    name = "an exception names the file of a theme by its format";
+    name = "an exception names no file of a theme, since the theme knows no program";
     outcome = settings_errors {
       appearance.theme.files.mpv = "/home/alice/theme.conf";
     };
-    expectation = [ ];
+    expectation = [ "field_excess" ];
   }
   {
     name = "an exception outside its structure is an excess";
@@ -83,7 +83,7 @@ in
   }
   {
     name = "the player of media states the command of its program";
-    outcome = interface_errors { command = "program"; };
+    outcome = interface_errors { application.command = "program"; };
     expectation = [ ];
   }
   {
@@ -94,7 +94,7 @@ in
   {
     name = "the player of media has no entry and no media type by default";
     outcome = {
-      inherit (filled_interface) desktop_entry media_types;
+      inherit (filled_interface.application) desktop_entry media_types;
     };
     expectation = {
       desktop_entry = null;

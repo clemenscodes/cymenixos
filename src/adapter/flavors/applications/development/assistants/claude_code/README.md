@@ -12,8 +12,8 @@ with bash as `SHELL`, since the login shell zsh splits no words.
 Every directory receives `CLAUDE.md` with the `instructions` of the role, where the role states
 them, and the skills of superpowers 6.0.3, whose references to the namespace `superpowers:` resolve
 as personal skills. Its `settings.json` sets the effort to high, switches agent teams on, takes the
-mode of permissions its setting `permission_mode` names, `confirmation` by default, which asks
-before every action as Claude Code does by itself, `edit_acceptance`, `planning`, or
+mode of permissions its setting `permission_mode` names, `confirmation` by default, which requests
+consent before every action as Claude Code does by itself, `edit_acceptance`, `planning`, or
 `permission_bypass`, which bypasses every prompt for permissions and its warning, and before every
 command
 of Bash runs the hooks of `foreign_code`: they refuse a command that bypasses the signing of

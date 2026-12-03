@@ -1,18 +1,28 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
-  inherit (builtins) attrNames baseNameOf;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (builtins)
+    attrNames
+    baseNameOf
+    match
+    readFile
+    ;
+  inherit (cymenixos)
+    contribution
+    filling
+    type
+    ;
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     shell_work
     program_names
     entry_paths
     implementation_values
+    file_source
     ;
-  multiplexer_port = import ../.. { inherit core; };
+  multiplexer_port = import ../.. { inherit cymenixos; };
   adapter =
-    platform.tree.nodes."flavors/session/shell/multiplexer".adapters.herdr;
+    cymenixos.tree.nodes."flavors/session/shell/multiplexer".adapters.herdr;
   herdr_instance =
     settings:
     instance {
@@ -27,6 +37,22 @@ let
       };
     };
   herdr = herdr_instance { };
+  themed_herdr = instance {
+    key = "shell.multiplexer";
+    scope = "session";
+    flavor = {
+      session.shell = {
+        adapter = "zsh";
+        multiplexer.adapter = "herdr";
+      };
+      appearance.theme.adapter = "catppuccin";
+    };
+  };
+  configuration_path = ".config/herdr/config.toml";
+  configuration_text =
+    outcome: readFile (file_source configuration_path outcome.contributions);
+  theme_value =
+    pattern: outcome: match ".*${pattern}.*" (configuration_text outcome);
   inherit (herdr) contributions;
   work = shell_work contributions;
   step_name = step: step.name;
@@ -63,6 +89,7 @@ let
   };
   label_outcome = adapter.implementation {
     settings = filled_settings;
+    dependencies.theme = null;
     contributions = [ label_work ];
   };
   label_programs = program_names (implementation_values label_outcome);
@@ -70,7 +97,7 @@ in
 [
   {
     name = "a machine whose shell multiplexes with herdr assembles";
-    outcome = map core.error.description herdr.errors;
+    outcome = map cymenixos.error.description herdr.errors;
     expectation = [ ];
   }
   {
@@ -151,5 +178,25 @@ in
       "herdr-ls"
       "claude-account-label"
     ];
+  }
+  {
+    name = "herdr without a theme of its user names no theme of its own";
+    outcome = theme_value "([[]theme).*" herdr;
+    expectation = null;
+  }
+  {
+    name = "the palette of the theme of its user colors herdr";
+    outcome = {
+      name = theme_value "\n[[]theme[]]\nname = \"([^\"]*)\"\n" themed_herdr;
+      accent = theme_value "\naccent = \"([^\"]*)\"\n" themed_herdr;
+      panel = theme_value "\npanel_bg = \"([^\"]*)\"\n" themed_herdr;
+      error = theme_value "\nred = \"([^\"]*)\"\n" themed_herdr;
+    };
+    expectation = {
+      name = [ "catppuccin" ];
+      accent = [ "#8aadf4" ];
+      panel = [ "#24273a" ];
+      error = [ "#ed8796" ];
+    };
   }
 ]

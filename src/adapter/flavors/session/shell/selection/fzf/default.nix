@@ -1,14 +1,14 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) readFile replaceStrings;
   inherit (packages) fzf lib;
   inherit (lib) optional;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    ;
   inherit (ports.flavors.session) shell;
   inherit (ports) preferences;
   template_text = readFile ./foreign_code/initialization.zsh;
@@ -25,20 +25,17 @@ adapter {
   implementation =
     { node, dependencies, ... }:
     let
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
-      color_text = core.appearance.palette_text theme.palette color_template;
+      theme = theme_concern.value;
+      color_text = cymenixos.appearance.palette_text theme.palette color_template;
       color_variable = {
         name = "FZF_DEFAULT_OPTS";
         value = "--color ${color_text}";
@@ -46,7 +43,7 @@ adapter {
       color_variables = optional (theme != null) color_variable;
     in
     {
-      errors = theme_errors;
+      inherit (theme_concern) errors;
       contributions = [
         (contribution shell { initialization.body.zsh = initialization; })
         (contribution preferences {

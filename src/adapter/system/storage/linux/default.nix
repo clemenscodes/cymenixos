@@ -1,10 +1,6 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) adapter;
+  inherit (cymenixos) adapter ports;
   inherit (ports.system.storage) pools;
   keys = {
     pool = pools.key;
@@ -19,7 +15,7 @@ adapter {
     { node, dependencies, ... }:
     {
       interface = { inherit (node) root; };
-      errors = core.storage.root_errors {
+      errors = cymenixos.storage.root_errors {
         inherit (node) root;
         inherit (dependencies) pools subpools;
         inherit keys;

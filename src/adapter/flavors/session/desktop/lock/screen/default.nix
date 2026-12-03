@@ -1,8 +1,9 @@
-{ core, ports, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
@@ -12,13 +13,13 @@ let
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   dependencies = {
     theme = type.option (type.adapter theme);
     directories = type.option (type.adapter directories);
   };
   settings = structure "lock screen" {
-    appearance = field core.appearance.structures.exception { default = { }; };
+    appearance = field cymenixos.appearance.structures.exception { default = { }; };
   };
   interface = structure "lock screen interface" {
     command = field type.text { };

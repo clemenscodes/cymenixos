@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
-  inherit (platform.tree) nodes;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree) nodes;
   inherit (builtins) parseDrvName;
-  inherit (core.module_system) filling type;
   font = nodes."flavors/appearance/fonts/symbols".adapters.noto_color_emoji;
   error_variant = stated_error: stated_error.variant;
   settings_errors =
@@ -25,7 +25,7 @@ let
     interface
     ;
   package_name = (parseDrvName interface.package.name).name;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   font_flavor.appearance.fonts.symbols = {
     adapter = "noto_color_emoji";
     size = 11;

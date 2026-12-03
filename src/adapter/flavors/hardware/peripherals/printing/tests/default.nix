@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  printing = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  printing = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) printing.markers;
   error_places =
     value:

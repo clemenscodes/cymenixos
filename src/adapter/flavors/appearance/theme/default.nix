@@ -1,17 +1,18 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
     port
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core.appearance) mode structures;
+  inherit (cymenixos.appearance) mode structures;
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ authority.account_marker ];
   interface = structure "theme interface" {
     name = field type.text { };
     mode = field mode { };

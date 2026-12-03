@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep;
   inherit (packages)
@@ -12,19 +7,18 @@ let
     tuigreet
     writeText
     ;
-  inherit (lib) optionalString;
-  inherit (core.module_system)
+  inherit (lib) optional optionalString;
+  inherit (cymenixos)
     adapter
     contribution
+    error
+    packages
+    ports
+    process
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core) process;
-  initial_session_settings = structure "greetd initial session" {
-    account = field type.text { };
-    command = field type.text { };
-  };
   greeting_command = concatStringsSep " " [
     "${tuigreet}/bin/tuigreet"
     "--time"
@@ -33,12 +27,20 @@ let
     "--sessions"
     "/usr/share/wayland-sessions"
   ];
-  initial_session_section = session: ''
+  initial_session_section = automatic_login: ''
 
     [initial_session]
-    user = "${session.account}"
-    command = "${session.command}"
+    user = "${automatic_login.account}"
+    command = "${automatic_login.session.command}"
   '';
+  repetition_error = error.mismatch.type {
+    path = [
+      "automatic_login"
+      "repetition"
+    ];
+    expectation = "a single login, the one initial session greetd starts";
+    finding = "repeated_login";
+  };
 in
 adapter {
   port = ports.flavors.display.manager;
@@ -48,21 +50,32 @@ adapter {
     ports.flavors.security.authentication.stack
     ports.flavors.base.hierarchy
   ];
+  dependencies = {
+    seat = type.option (type.adapter ports.flavors.session.seat);
+    login = type.option (type.adapter ports.flavors.session.login);
+  };
   settings = structure "greetd" {
     terminal = field type.integer { default = 1; };
     greeting_command = field type.text { default = greeting_command; };
-    initial_session = field (type.option initial_session_settings) {
-      default = null;
-    };
   };
   implementation =
-    { settings, ... }:
+    {
+      node,
+      settings,
+      dependencies,
+      ...
+    }:
     let
-      inherit (settings) initial_session;
-      session_presence = initial_session != null;
-      initial_session_text = optionalString session_presence (
-        initial_session_section initial_session
+      inherit (node) automatic_login;
+      seat_presence = dependencies.seat != null;
+      seat_ports = optional seat_presence ports.flavors.session.seat;
+      login_ports = optional (dependencies.login != null) ports.flavors.session.login;
+      login_presence = automatic_login != null;
+      initial_session_text = optionalString login_presence (
+        initial_session_section automatic_login
       );
+      repetition_presence =
+        login_presence && automatic_login.repetition == "repeated_login";
       configuration = writeText "greetd.toml" ''
         [terminal]
         vt = ${toString settings.terminal}
@@ -75,6 +88,7 @@ adapter {
       service = {
         name = "greetd";
         log.name = "greetd";
+        dependencies = seat_ports ++ login_ports;
         invocation = process.invocation "${greetd}/bin/greetd" [
           "--config"
           "${configuration}"
@@ -82,6 +96,7 @@ adapter {
       };
     in
     {
+      errors = optional repetition_presence repetition_error;
       contributions = [
         (contribution ports.flavors.startup.init { services = [ service ]; })
         (contribution ports.flavors.security.authentication.stack {

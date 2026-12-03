@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  shell = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  shell = import ../. { inherit cymenixos; };
   variant = stated_error: stated_error.variant;
   errors =
     value:
@@ -34,6 +34,21 @@ in
     name = "a remote shell authorizes no key by default";
     outcome = filled.authorized_keys;
     expectation = { };
+  }
+  {
+    name = "a remote shell refuses every password by default";
+    outcome = filled.login;
+    expectation.password = "refusal";
+  }
+  {
+    name = "a remote shell that accepts passwords conforms";
+    outcome = errors { login.password = "acceptance"; };
+    expectation = [ ];
+  }
+  {
+    name = "a password policy that the port does not name is refused";
+    outcome = errors { login.password = "tolerance"; };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a remote shell with ports and keys of an account conforms";

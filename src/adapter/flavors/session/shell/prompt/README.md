@@ -7,4 +7,4 @@ such as a manager of files, shows the same prompt in its own header.
 
 It reads the theme of the appearance of its user, `flavors.(flavor).appearance.theme`, where the
 flavor has one, and its setting `appearance` is the exception of the appearance of
-`core.appearance` for it alone, which its adapter lays over the theme through `core.concern.binding`.
+`core.appearance` for it alone, which its adapter lays over the theme through `core.concern`.

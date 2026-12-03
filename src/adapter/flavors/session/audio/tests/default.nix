@@ -1,7 +1,11 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  audio = import ../. { inherit core; };
+  inherit (builtins) attrNames;
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  audio = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
   filled_settings =
     value:
@@ -91,5 +95,26 @@ in
     name = "a setting the clock does not declare is refused";
     outcome = errors { clock.latency = 5; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "the sound server offers its socket by its protocol and its path";
+    outcome = attrNames audio.interface.fields.socket.type.fields;
+    expectation = [
+      "path"
+      "protocol"
+    ];
+  }
+  {
+    name = "a socket of a protocol the port does not know is refused";
+    outcome = map error_variant (
+      type.errors {
+        type = audio.interface;
+        value.socket = {
+          protocol = "jack";
+          path = "jack/default";
+        };
+      }
+    );
+    expectation = [ "type_mismatch" ];
   }
 ]

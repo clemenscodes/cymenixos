@@ -1,12 +1,18 @@
-{ platform, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
     elemAt
     map
     ;
-  adapter = platform.tree.nodes."flavors/virtualization/hardware".adapters.qemu;
-  outcome = adapter.implementation { };
+  inherit (cymenixos) filling;
+  adapter = cymenixos.tree.nodes."flavors/virtualization/hardware".adapters.qemu;
+  implementation =
+    consoles:
+    adapter.implementation {
+      settings = { inherit consoles; };
+    };
+  outcome = implementation [ "ttyS0,115200" ];
   contributed = position: (elemAt outcome.contributions position).value;
 in
 [
@@ -29,13 +35,32 @@ in
     ];
   }
   {
-    name = "qemu demands no module of the initramfs";
-    outcome = (contributed 0).modules.demand or [ ];
-    expectation = [ ];
+    name = "qemu demands the controller of its optical drive";
+    outcome = (contributed 0).modules.demand;
+    expectation = [ "ata_piix" ];
   }
   {
-    name = "qemu puts the console on the first serial line";
-    outcome = (contributed 1).parameters;
-    expectation = [ "console=ttyS0,115200" ];
+    name = "qemu puts the console on the first serial line by default";
+    outcome =
+      (filling {
+        type = adapter.settings;
+        value = { };
+      }).consoles;
+    expectation = [ "ttyS0,115200" ];
+  }
+  {
+    name = "every console of the settings becomes a parameter, in its order";
+    outcome =
+      (elemAt
+        (implementation [
+          "ttyS0,115200"
+          "tty0"
+        ]).contributions
+        1
+      ).value.parameters;
+    expectation = [
+      "console=ttyS0,115200"
+      "console=tty0"
+    ];
   }
 ]

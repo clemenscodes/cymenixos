@@ -1,9 +1,11 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos)
+    contribution
+    filling
+    packages
+    type
+    ;
   inherit (builtins)
     fromJSON
     length
@@ -13,9 +15,8 @@ let
     ;
   inherit (packages) lib writeText;
   inherit (lib) const genAttrs recursiveUpdate;
-  inherit (core.module_system) contribution filling type;
-  inherit (core.process) argument;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos.process) argument;
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     implementation_values
@@ -24,7 +25,7 @@ let
     file_source
     session_variables
     ;
-  adapter = platform.tree.nodes."flavors/applications/text/editors".adapters.zed;
+  adapter = cymenixos.tree.nodes."flavors/applications/text/editors".adapters.zed;
   applications.text.editors = {
     default_editor = "code_editor";
     code_editor.adapter = "zed";
@@ -62,8 +63,10 @@ let
       collection.default_editor = null;
       entries.editor = "code_editor";
       dependencies = {
-        monospace = null;
-        text = null;
+        fonts = {
+          monospace = null;
+          text = null;
+        };
         theme = null;
         clients = null;
         assistants = null;
@@ -97,17 +100,21 @@ let
     size = 20;
   };
   large_font_outcome = direct_outcome {
-    monospace = large_font;
-    text = large_font;
+    fonts = {
+      monospace = large_font;
+      text = large_font;
+    };
   };
   exception_large_font_outcome = node_outcome exception_node {
-    monospace = large_font;
-    text = large_font;
+    fonts = {
+      monospace = large_font;
+      text = large_font;
+    };
   };
   client_outcome = direct_outcome {
     clients = {
       settings.default_client = "daily_client";
-      interfaces.daily_client.command = "lazygit";
+      interfaces.daily_client.application.command = "lazygit";
     };
   };
   foreign_settings = fromJSON (readFile ../foreign_code/settings.json);
@@ -200,7 +207,7 @@ in
 [
   {
     name = "a machine whose flavor names zed assembles without errors";
-    outcome = map core.error.description default_editor.errors;
+    outcome = map cymenixos.error.description default_editor.errors;
     expectation = [ ];
   }
   {
@@ -222,8 +229,19 @@ in
     ];
   }
   {
-    name = "zed leaves EDITOR to the associations of the person";
+    name = "zed as the default editor states zeditor in EDITOR";
     outcome = session_variables contributions;
+    expectation = [
+      {
+        name = "EDITOR";
+        value = "zeditor";
+        separator = null;
+      }
+    ];
+  }
+  {
+    name = "zed beside another default editor states no EDITOR";
+    outcome = session_variables (implementation_values default_outcome);
     expectation = [ ];
   }
   {
@@ -344,7 +362,7 @@ in
   }
   {
     name = "a machine with zed, claude_code and catppuccin assembles without errors";
-    outcome = map core.error.description applications_instance.errors;
+    outcome = map cymenixos.error.description applications_instance.errors;
     expectation = [ ];
   }
   {

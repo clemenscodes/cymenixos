@@ -1,12 +1,7 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) readFile replaceStrings;
-  inherit (packages)
+  inherit (cymenixos.packages)
     buildEnv
     coreutils
     cups-browsed
@@ -23,15 +18,16 @@ let
     xdg-utils
     ;
   inherit (lib) concatMapStrings concatMapStringsSep optional;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    ports
+    process
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core) process;
-  cups = packages.cups.out;
+  cups = cymenixos.packages.cups.out;
   browsing_texts = {
     activity = "Yes";
     inactivity = "No";

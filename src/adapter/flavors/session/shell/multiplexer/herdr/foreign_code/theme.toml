@@ -1,0 +1,17 @@
+
+[theme]
+name = "@theme_name@"
+
+[theme.custom]
+accent = "@accent@"
+active_row_bg = "@selection@"
+green = "@success@"
+panel_bg = "@background@"
+red = "@error@"
+selection_bg = "@selection@"
+sidebar_bg = "@shadow@"
+subtext0 = "@subtext@"
+surface0 = "@selection@"
+surface1 = "@border@"
+text = "@foreground@"
+yellow = "@warning@"

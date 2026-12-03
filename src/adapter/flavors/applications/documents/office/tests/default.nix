@@ -1,15 +1,15 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     filling
     presence
     type
     ;
-  office = import ../. { inherit core platform; };
+  office = import ../. { inherit cymenixos; };
   filled_interface = filling {
     type = office.interface;
-    value.command = "tool";
+    value.application.command = "tool";
   };
   variant = stated_error: stated_error.variant;
   interface_errors =
@@ -53,7 +53,7 @@ in
   {
     name = "the office of documents states its command and nothing else by default";
     outcome = filled_interface;
-    expectation = {
+    expectation.application = {
       command = "tool";
       desktop_entry = null;
       media_types = [ ];

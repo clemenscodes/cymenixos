@@ -1,13 +1,13 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     filling
     presence
     type
     ;
-  inherit (core.process) invocation;
-  editors = platform.tree.ports.flavors.applications.text.editors;
+  inherit (cymenixos.process) invocation;
+  inherit (cymenixos.tree.ports.flavors.applications.text) editors;
   filled_collection = filling {
     type = editors.collection;
     value = { };
@@ -67,12 +67,12 @@ in
   {
     name = "an editor states an exception of the appearance at its node";
     outcome = editors.settings.fields.appearance.type;
-    expectation = core.appearance.structures.exception;
+    expectation = cymenixos.appearance.structures.exception;
   }
   {
     name = "the application of an editor is the application of every role";
     outcome = editors.interface.fields.application.type;
-    expectation = platform.structures.applications.application;
+    expectation = cymenixos.linux.structures.applications.application;
   }
   {
     name = "an editor compares no files by default";

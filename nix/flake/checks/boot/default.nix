@@ -18,9 +18,6 @@ in
 machine_run.gate {
   name = "boot";
   inherit machine;
-  report_tag = "BOOT";
+  report_tag = "boot";
   success_report = "cymenixos login:";
-  success_commands = ''
-    echo "[BOOT] the machine reached the login prompt."
-  '';
 }

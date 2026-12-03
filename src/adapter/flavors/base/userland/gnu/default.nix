@@ -1,23 +1,35 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages)
+  inherit (cymenixos) adapter ports process;
+  inherit (cymenixos.packages)
+    acl
+    attr
     bashInteractive
+    bzip2
     coreutils-full
+    cpio
+    diffutils
     findutils
+    gawk
+    getconf
+    getent
     gnugrep
+    gnupatch
     gnused
+    gnutar
+    gzip
     kmod
+    less
+    libcap
+    ncurses
     procps
     shadow
+    time
     util-linux
+    which
+    xz
+    zstd
     ;
-  inherit (core.module_system) adapter;
-  inherit (core) process;
   coreutils_program = name: "${coreutils-full}/bin/${name}";
   privileged_program = path: source: { inherit path source; };
   capability_program = path: source: capabilities: {
@@ -32,12 +44,15 @@ adapter {
     interface = {
       shell = {
         program = "${bashInteractive}/bin/sh";
-        login_paths = [
-          "/bin/sh"
-          "/bin/bash"
-          "/usr/bin/bash"
-        ];
-        refusal = "${shadow}/bin/nologin";
+        login = {
+          default_path = "/bin/bash";
+          paths = [
+            "/bin/sh"
+            "/bin/bash"
+            "/usr/bin/bash"
+          ];
+        };
+        refusal = "/usr/bin/nologin";
       };
       packages = [
         bashInteractive
@@ -49,6 +64,24 @@ adapter {
         findutils
         shadow
         kmod
+        gawk
+        diffutils
+        gnupatch
+        gnutar
+        cpio
+        gzip
+        bzip2
+        xz
+        zstd
+        less
+        which
+        time
+        acl
+        attr
+        libcap
+        ncurses
+        getconf
+        getent
       ];
       privileged_programs = [
         (privileged_program "/usr/bin/mount" "${util-linux.bin}/bin/mount")

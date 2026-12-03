@@ -1,19 +1,18 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
+  inherit (cymenixos.packages)
     lib
     openresolv
     writeShellApplication
     writeText
     ;
   inherit (lib) concatMapStrings;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
   record_program = "${openresolv}/bin/resolvconf";
   configuration = writeText "resolvconf.conf" ''
     interface_order='lo lo[0-9]*'

@@ -1,4 +1,4 @@
-{ platform, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -6,7 +6,7 @@ let
     map
     parseDrvName
     ;
-  adapter = platform.tree.nodes."flavors/identity/time_zone".adapters.tzdata;
+  adapter = cymenixos.tree.nodes."flavors/identity/time_zone".adapters.tzdata;
   outcome = adapter.implementation { node.name = "Europe/Berlin"; };
   hierarchy = (elemAt outcome.contributions 0).value;
   program_name = program: (parseDrvName program.name).name;
@@ -20,9 +20,17 @@ in
     expectation = [ "flavors.base.hierarchy" ];
   }
   {
-    name = "the time zone brings the database tzdata as a program";
-    outcome = map program_name hierarchy.programs;
-    expectation = [ "tzdata" ];
+    name = "the time zone brings the database of tzdata alone, without the tools glibc has";
+    outcome = map (program: {
+      name = program_name program;
+      inherit (program) outputName;
+    }) hierarchy.programs;
+    expectation = [
+      {
+        name = "tzdata";
+        outputName = "out";
+      }
+    ];
   }
   {
     name = "the time zone links the local time to the zone of the node";

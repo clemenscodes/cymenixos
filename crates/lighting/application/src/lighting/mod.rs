@@ -178,9 +178,9 @@ impl<C: Composition> Lighting<C> {
                     };
                     match self.try_realize_round(&mut connection, planner, round) {
                         Ok(pending) => maybe_pending = Some(pending),
-                        Err(description) => findings.push(Finding::ServerExchange {
+                        Err(error) => findings.push(Finding::ServerExchange {
                             server: server_text.clone(),
-                            description,
+                            description: error.to_string(),
                         }),
                     }
                 }
@@ -213,7 +213,7 @@ impl<C: Composition> Lighting<C> {
         connection: &mut <C::LightingServer as LightingServer>::Connection,
         planner: &P,
         round: Round<'_>,
-    ) -> Result<BTreeSet<usize>, String>
+    ) -> Result<BTreeSet<usize>, Error>
     where
         P: Fn(&Controller) -> Result<ControllerPlan, lighting_core_lighting::Error>,
     {
@@ -223,9 +223,12 @@ impl<C: Composition> Lighting<C> {
             findings,
             attempt,
         } = round;
-        let controllers = connection
-            .try_read_controllers()
-            .map_err(|error| error.to_string())?;
+        let controllers =
+            connection
+                .try_read_controllers()
+                .map_err(|error| Error::Controllers {
+                    description: error.to_string(),
+                })?;
         let mut checks: BTreeMap<usize, Option<Check>> = BTreeMap::new();
         for (controller_index, controller) in controllers.iter().enumerate() {
             let pending_presence =
@@ -259,10 +262,10 @@ impl<C: Composition> Lighting<C> {
                 Ok(()) => {
                     checks.insert(controller_index, Some(check.clone()));
                 }
-                Err(description) => {
+                Err(error) => {
                     findings.push(Finding::ControllerUpdate {
                         controller_name,
-                        description,
+                        description: error.to_string(),
                     });
                     checks.insert(controller_index, None);
                 }
@@ -274,9 +277,12 @@ impl<C: Composition> Lighting<C> {
             LATER_SETTLEMENT
         };
         self.pause.pause(settlement);
-        let refreshed_controllers = connection
-            .try_read_controllers()
-            .map_err(|error| error.to_string())?;
+        let refreshed_controllers =
+            connection
+                .try_read_controllers()
+                .map_err(|error| Error::Controllers {
+                    description: error.to_string(),
+                })?;
         let mut pending = BTreeSet::new();
         for (controller_index, maybe_check) in &checks {
             let maybe_conformity = maybe_check.as_ref().and_then(|check| {
@@ -295,7 +301,7 @@ impl<C: Composition> Lighting<C> {
         connection: &mut <C::LightingServer as LightingServer>::Connection,
         controller_index: usize,
         plan: &ControllerPlan,
-    ) -> Result<(), String> {
+    ) -> Result<(), Error> {
         for action in plan.actions() {
             let realization = match action {
                 Action::ZoneResize { zone_index, size } => {
@@ -313,7 +319,9 @@ impl<C: Composition> Lighting<C> {
                     Ok(())
                 }
             };
-            realization.map_err(|error| error.to_string())?;
+            realization.map_err(|error| Error::Request {
+                description: error.to_string(),
+            })?;
         }
         Ok(())
     }
@@ -345,6 +353,7 @@ mod tests {
     use crate::fixture::composition::Composition as FixtureComposition;
     use crate::fixture::configuration_source::ConfigurationSource as FixtureSource;
     use crate::fixture::lighting_server::LightingServer as FixtureServer;
+    use crate::fixture::lighting_server::parts::LightingServerParts;
     use crate::fixture::pause::Pause as FixturePause;
     use crate::fixture::reachability::Reachability;
     use crate::fixture::server_record::ServerRecord;
@@ -393,10 +402,9 @@ mod tests {
     }
 
     fn server_record() -> Rc<RefCell<ServerRecord>> {
-        Rc::new(RefCell::new(ServerRecord {
-            controllers: vec![memory_controller()],
-            requests: Vec::new(),
-        }))
+        let controllers = vec![memory_controller()];
+        let record = ServerRecord::from(controllers);
+        Rc::new(RefCell::new(record))
     }
 
     fn lighting(
@@ -412,21 +420,20 @@ mod tests {
             servers: vec![server],
             devices: vec![memory_device()],
         });
+        let server_parts = LightingServerParts {
+            reachability,
+            record: Rc::clone(record),
+        };
         let parts = LightingParts {
-            configuration_source: FixtureSource { configuration },
-            state_store: FixtureStore {
-                state: RefCell::new(state),
-            },
-            server: FixtureServer {
-                reachability,
-                record: Rc::clone(record),
-            },
+            configuration_source: FixtureSource::from(configuration),
+            state_store: FixtureStore::from(state),
+            server: FixtureServer::from(server_parts),
             pause: FixturePause,
         };
         Lighting::from(parts)
     }
 
-    fn darkness_state() -> Result<LightingState, lighting_core_lighting::Error> {
+    fn try_create_darkness_state() -> Result<LightingState, lighting_core_lighting::Error> {
         let brightness = Percentage::try_from(40)?;
         Ok(LightingState::from(LightingStateParts {
             appearance: Appearance::Darkness,
@@ -437,13 +444,13 @@ mod tests {
     #[test]
     fn switching_on_sets_the_look_of_every_device_at_the_brightness_of_the_state()
     -> Result<(), Box<dyn core::error::Error>> {
-        let state = darkness_state()?;
+        let state = try_create_darkness_state()?;
         let record = server_record();
         let lighting = lighting(Reachability::Reachable, state, &record);
 
         let outcome = lighting.try_switch_on()?;
 
-        let requests = record.borrow().requests.clone();
+        let requests = record.borrow().requests().to_vec();
         assert_eq!(requests, vec!["mode 0 1 Some(40)".to_owned()]);
         assert_eq!(outcome.state().appearance(), Appearance::Illumination);
         assert_eq!(outcome.completion(), Completion::Entirety);
@@ -458,7 +465,7 @@ mod tests {
 
         let outcome = lighting.try_switch_off()?;
 
-        let requests = record.borrow().requests.clone();
+        let requests = record.borrow().requests().to_vec();
         assert_eq!(requests, vec!["mode 0 0 None".to_owned()]);
         assert_eq!(outcome.state().appearance(), Appearance::Darkness);
         Ok(())
@@ -483,14 +490,14 @@ mod tests {
     #[test]
     fn a_change_of_brightness_in_darkness_only_stores_the_brightness()
     -> Result<(), Box<dyn core::error::Error>> {
-        let state = darkness_state()?;
+        let state = try_create_darkness_state()?;
         let record = server_record();
         let lighting = lighting(Reachability::Reachable, state, &record);
         let adjustment = BrightnessAdjustment::try_from("+20")?;
 
         let outcome = lighting.try_adjust_brightness(adjustment)?;
 
-        let requests = record.borrow().requests.clone();
+        let requests = record.borrow().requests().to_vec();
         assert_eq!(requests, Vec::<String>::new());
         assert_eq!(outcome.state().brightness().value(), 60);
         Ok(())

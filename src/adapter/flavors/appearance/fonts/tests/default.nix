@@ -1,7 +1,7 @@
-{ platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames mapAttrs;
-  fonts = platform.tree.ports.flavors.appearance.fonts;
+  inherit (cymenixos.tree.ports.flavors.appearance) fonts;
   marker_name = marker: marker.name;
   dependency_summary = _: dependency: {
     inherit (dependency) variant;
@@ -26,7 +26,7 @@ in
   }
   {
     name = "the fonts depend on the font of every use";
-    outcome = attrNames fonts.dependencies;
+    outcome = attrNames fonts.dependencies.fonts;
     expectation = [
       "monospace"
       "symbols"
@@ -35,7 +35,7 @@ in
   }
   {
     name = "every use of a font is an option of the fonts";
-    outcome = mapAttrs dependency_summary fonts.dependencies;
+    outcome = mapAttrs dependency_summary fonts.dependencies.fonts;
     expectation = {
       monospace = {
         variant = "option";

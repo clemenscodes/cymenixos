@@ -1,4 +1,4 @@
-{ platform, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -7,7 +7,7 @@ let
     map
     parseDrvName
     ;
-  adapter = platform.tree.nodes."flavors/identity/locale".adapters.glibc;
+  adapter = cymenixos.tree.nodes."flavors/identity/locale".adapters.glibc;
   outcome = adapter.implementation { node.language_tag = "de_DE.UTF-8"; };
   hierarchy = (elemAt outcome.contributions 0).value;
   program_name = program: (parseDrvName program.name).name;

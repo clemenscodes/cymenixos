@@ -1,13 +1,8 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) glibcLocales lib writeText;
+  inherit (cymenixos.packages) glibcLocales lib writeText;
   inherit (lib) concatLines;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos) adapter contribution ports;
   category_names = [
     "LANG"
     "LC_ADDRESS"

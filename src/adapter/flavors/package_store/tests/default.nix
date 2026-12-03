@@ -1,11 +1,12 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling;
-  package_store = import ../. { inherit core; };
+  inherit (cymenixos) filling;
+  package_store = import ../. { inherit cymenixos; };
   nix = import ../nix {
-    inherit core;
-    ports = { };
-    packages = { };
+    cymenixos = cymenixos // {
+      ports = { };
+      packages = { };
+    };
   };
   store_settings = filling {
     type = package_store.settings;

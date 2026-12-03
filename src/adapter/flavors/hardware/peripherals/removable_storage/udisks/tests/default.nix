@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     elemAt
@@ -9,8 +6,8 @@ let
     head
     match
     ;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/hardware/peripherals/removable_storage";
+  inherit (cymenixos) filling type;
+  node = cymenixos.tree.nodes."flavors/hardware/peripherals/removable_storage";
   inherit (node.adapters) udisks;
   settings = filling {
     type = udisks.settings;

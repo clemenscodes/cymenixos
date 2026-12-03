@@ -1,12 +1,16 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep genList toJSON;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    permission
+    ports
+    process
+    structure
+    type
+    ;
+  inherit (cymenixos.packages)
     gzip
     lib
     linkFarm
@@ -23,14 +27,7 @@ let
     filterAttrs
     optional
     ;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field list_field;
-  inherit (core) permission process;
   group_names = {
     use = "package_store";
     administer = "package_store_administration";
@@ -39,7 +36,6 @@ let
     resource_name = permission.resources.package_store.name;
     actions = [ action ];
     group = group_names.${action};
-    messages = [ ];
   };
   realizations = map group_realization [
     "use"

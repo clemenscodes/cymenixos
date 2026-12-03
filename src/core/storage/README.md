@@ -7,15 +7,20 @@ The structures and the decisions that the ports of `system.storage` share.
   partition in which a bootloader keeps the code its firmware starts from the disk.
 - `block_device` is the device beneath a file system or a subpool: its path and the early step
   after which it exists, or none where the device is there once the devices are settled.
+- `partition_reference` is how a machine finds a partition on its disk: by its `identifier` or by
+  its `label`, the name of the partition, as a disk another installer partitioned keeps it.
 - `encrypted_partition` is a partition that the unlocking opens: the names of its pool and of the
-  partition and its identifier.
+  partition, its identifier and its `partition_reference`, `identifier` by default.
 - `subvolume_mount` is the mount point of a subvolume of a file system.
 - `root` is the root of a machine: the names of its pool and of its partition, and the name of
   the volume where the root is the file system of a volume of the subpool of that partition.
 - `file_system.settings` and `file_system.interface` are the settings and the interface of the
   file system of a partition and of the file system of a volume: the mount point, none where only
   parts of the file system are mounted, the options of every mount, the format, the device, and
-  the `subvolume_mount` of every subvolume by its name.
+  the `subvolume_mount` of every subvolume by its name, and the `writer`, none where the format
+  writes no image, the program that writes the file system with the tree of a directory, its first
+  argument, into a file, its second, of the size that file has, or of its own size where the format
+  is read only, run by root or under fakeroot, so a writer of a disk knows no tool of a format.
 
 `mount_step_name` names the step that mounts a mount point:
 `root` for the root and `mount` followed by the mount point for every other one. `device_retry` is

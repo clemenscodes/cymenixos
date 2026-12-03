@@ -14,6 +14,7 @@ use transition_application::database_group::DatabaseGroup;
 use transition_application::port::account_database;
 
 pub use error::Error;
+use error::parts::ErrorParts;
 use subordinate_range::FIRST_PERSON_IDENTIFIER;
 use subordinate_range::SubordinateRange;
 
@@ -36,10 +37,10 @@ impl From<PathBuf> for AccountDatabase {
 }
 
 fn path_error(path: &Path, source: &std::io::Error) -> Error {
-    Error {
+    Error::from(ErrorParts {
         path: path.display().to_string(),
         description: source.to_string(),
-    }
+    })
 }
 
 impl AccountDatabase {

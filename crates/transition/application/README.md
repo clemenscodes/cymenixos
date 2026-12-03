@@ -11,7 +11,9 @@ entries, realizes the accounts with identifiers that never change, together with
 of every account and every group a membership names, each with its members, and marks the flavor
 generation as the current generation. `boot` adds a machine generation to the profile, copies the
 boot files of every flavor of every machine generation of the profile into
-`<boot directory>/<machine generation>/<flavor>`, and writes the menu of the bootloader, newest
+`<boot directory>/<machine generation>/<flavor>`, follows the plan `boot` of the default flavor of
+that machine generation, such as the archive of the early files its menu loads, and then writes
+the menu of the bootloader, newest
 first and the default flavor first inside every machine generation, every entry titled with its
 generation and its flavor, such as `cymenixos 3 of 5 gaming`, with the parameters of its record and
 `init`, the activation of its flavor generation. The header and the template of the menu come from
@@ -28,8 +30,20 @@ generation states, replaces every managed path completely, whatever the person c
 removes every link and file that the record kept in the state directory of the home names and the
 home generation no longer states, keeps every directory, and then keeps the record of the home
 generation in that state directory, so the next placement knows what this one managed. A home
-without a kept record, such as the first one, removes nothing. The driven ports are `file_system`, `record_reader`,
-`state_store`, `account_database`, `profile_store` and `plan_runner`, which a `composition` names.
+without a kept record, such as the first one, removes nothing. `home_transition` chooses the
+generation of a home an account runs, with the rights of that account, and keeps its choice in the
+state directory of the home: `homes/machine_home` links the home of the machine, every generation
+the account switched to is a link `homes/home-<ordinal>-link` that the package store roots,
+`homes/current_home` names the link of the generation of the account that runs now, or is absent
+while the home of the machine runs, as `current_home` states it, and `home`
+links the generation placed last. `activate` links the home of the machine and places the current
+generation, `switch` realises a generation through the package store at the next link, places it
+and makes it current, and `roll_back` places the generation before the current one, or the home
+of the machine after the first one, which removes `homes/current_home`; a roll back while the home
+of the machine runs is an error. Every placement follows the plan `activation` of the generation.
+The driven ports are `file_system`, `record_reader`,
+`state_store`, `account_database`, `profile_store`, `plan_runner` and `package_store`, which
+realises a generation and roots it at a link, and a `composition` names them.
 The synchronizer of the transition places the entries, reads the cost of a change, follows the plan
 of a switch and finds the generation before a given one in the profile. The placement of entries,
 which the synchronizer and the placement of a home share, reads what is at the path of every link,

@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     elemAt
@@ -9,8 +6,8 @@ let
     head
     match
     ;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/hardware/devices";
+  inherit (cymenixos) filling type;
+  node = cymenixos.tree.nodes."flavors/hardware/devices";
   inherit (node.adapters) eudev;
   settings = filling {
     type = eudev.settings;
@@ -71,9 +68,9 @@ let
       "/nix/store/cccccccccccccccccccccccccccccccc-printer-1.0"
     ];
   };
-  kvm_access.access = [
+  virtualization_access.access = [
     {
-      kind_name = "kvm";
+      kind_name = "hardware_virtualization";
       accounts = [ "alice" ];
       session_marker = null;
     }
@@ -163,7 +160,8 @@ in
   }
   {
     name = "a static access makes its accounts members of the groups of its kind";
-    outcome = (received_value [ kvm_access ] "base.hierarchy").memberships;
+    outcome =
+      (received_value [ virtualization_access ] "base.hierarchy").memberships;
     expectation = [
       {
         group = "kvm";
@@ -182,7 +180,7 @@ in
     expectation = [ "printer" ];
   }
   {
-    name = "the init starts the daemon, then the trigger, then the settlement";
+    name = "the init starts the daemon, then the triggers, then the settlement";
     outcome = map step_summary start_steps;
     expectation = [
       {
@@ -197,21 +195,33 @@ in
         arguments = [
           "trigger"
           "--action=add"
+          "--attr-nomatch=dm/name"
+        ];
+        program = "/bin/udevadm";
+      }
+      {
+        name = "device_mapper_trigger";
+        predecessors = [ "device_trigger" ];
+        arguments = [
+          "trigger"
+          "--action=change"
+          "--attr-match=dm/name"
         ];
         program = "/bin/udevadm";
       }
       {
         name = "device_settlement";
-        predecessors = [ "device_trigger" ];
+        predecessors = [ "device_mapper_trigger" ];
         arguments = [ "settle" ];
         program = "/bin/udevadm";
       }
     ];
   }
   {
-    name = "the daemon and the trigger come from the package eudev";
+    name = "the daemon and the triggers come from the package eudev";
     outcome = map (step: package_name step.invocation.program) start_steps;
     expectation = [
+      "eudev"
       "eudev"
       "eudev"
       "eudev"

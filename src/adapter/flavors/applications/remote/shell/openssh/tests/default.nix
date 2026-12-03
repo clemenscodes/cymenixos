@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution;
   inherit (builtins) filter readFile;
-  inherit (core.module_system) contribution;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     file_source
@@ -77,7 +77,7 @@ in
 [
   {
     name = "a machine whose remote shell is openssh assembles";
-    outcome = map core.error.description default_instance.errors;
+    outcome = map cymenixos.error.description default_instance.errors;
     expectation = [ ];
   }
   {

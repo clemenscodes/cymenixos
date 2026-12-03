@@ -1,9 +1,9 @@
-{ core, ports, ... }:
+{ cymenixos, ... }:
 let
-  inherit (builtins) attrNames filter match;
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
@@ -11,42 +11,47 @@ let
   inherit (ports.flavors) applications;
   inherit (applications)
     browsers
+    chat
+    development
     documents
     files
     images
     media
     text
     ;
-  inherit (applications.development.version_control) clients;
-  chat_clients = applications.chat.clients;
-  collection = role_port: type.option (type.collection role_port);
-  entries = role_port: type.map (type.adapter role_port);
-  dependencies = {
-    browsers = collection browsers;
-    "browsers.(browser)" = entries browsers;
-    "chat.clients" = collection chat_clients;
-    "chat.clients.(client)" = entries chat_clients;
-    "development.version_control.clients" = collection clients;
-    "development.version_control.clients.(client)" = entries clients;
-    "documents.office" = type.option (type.adapter documents.office);
-    "documents.viewer" = type.option (type.adapter documents.viewer);
-    "files.manager" = type.option (type.adapter files.manager);
-    "images.editor" = type.option (type.adapter images.editor);
-    "images.viewer" = type.option (type.adapter images.viewer);
-    "media.player" = type.option (type.adapter media.player);
-    package_manager = type.option (type.adapter applications.package_manager);
-    terminal = type.option (type.adapter applications.terminal);
-    "text.editors" = collection text.editors;
-    "text.editors.(editor)" = entries text.editors;
-    "text.viewer" = type.option (type.adapter text.viewer);
+  role = role_port: type.option (type.adapter role_port);
+  entry_role = role_port: {
+    collection = type.option (type.collection role_port);
+    entries = type.map (type.adapter role_port);
   };
-  role_presence = name: match ".*\\(.*" name == null;
-  role_names = filter role_presence (attrNames dependencies);
+  dependencies = {
+    browsers = entry_role browsers;
+    chat.clients = entry_role chat.clients;
+    development.version_control.clients = entry_role development.version_control.clients;
+    documents = {
+      office = role documents.office;
+      viewer = role documents.viewer;
+    };
+    files.manager = role files.manager;
+    images = {
+      editor = role images.editor;
+      viewer = role images.viewer;
+    };
+    media.player = role media.player;
+    package_manager = role applications.package_manager;
+    terminal = role applications.terminal;
+    text = {
+      editors = entry_role text.editors;
+      viewer = role text.viewer;
+    };
+  };
+  role_name = stated_role: stated_role.name;
+  role_names = map role_name (cymenixos.applications.roles dependencies);
   defaults = type.map (type.enumeration role_names);
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   inherit dependencies;
   settings = structure "associations" {
     defaults = field defaults { default = { }; };

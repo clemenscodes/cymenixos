@@ -28,6 +28,7 @@ let
     toJSON
     ;
   inherit (module_system)
+    dependency
     error
     filling
     record
@@ -175,8 +176,14 @@ let
       entry_instances = concatMap collection_entry_instances candidates;
       errors = resolution_errors dependency candidates;
     };
+  place_name = place: place.name;
   instance_resolutions =
-    instance: mapAttrs (resolution instance) instance.adapter.dependencies;
+    instance:
+    let
+      place_resolution = place: resolution instance place.name place.type;
+      places = dependency.places instance.adapter.dependencies;
+    in
+    table place_name place_resolution places;
   resolutions = mapAttrs (_: instance_resolutions) instances;
   dependency_errors =
     let
@@ -382,13 +389,14 @@ let
   implementation_outcome =
     text: instance:
     let
-      resolved_dependency = _: dependency_value instance;
+      place_resolutions = resolutions.${text};
+      resolved_dependency = name: dependency_value instance place_resolutions.${name};
     in
     instance.adapter.implementation {
       inherit (instance) node settings collection;
       inherit manifest;
       entries = instance.entry_names;
-      dependencies = mapAttrs resolved_dependency resolutions.${text};
+      dependencies = dependency.nesting instance.adapter.dependencies resolved_dependency;
       contributions = received_contributions instance;
       contribution_records = received_records instance;
     };
@@ -506,6 +514,7 @@ let
   result_contributions = _: entry: map filled_contribution entry.contributions;
   contribution_record = instance: contribution: {
     inherit (instance) path entry_names;
+    inherit (instance.port) key;
     receiver_path = contribution.receiver.path;
     value = filled_contribution contribution;
   };

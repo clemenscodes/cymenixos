@@ -39,7 +39,7 @@ let
       concatStringsSep "" names
     else
       "${leading_text} and ${elemAt names (count - 1)}";
-  key_location = key: if key == "" then "at its root" else "below ${key}";
+  key_location = key: if key == "" then "at the root" else "below ${key}";
   descriptions = {
     type_mismatch =
       error:
@@ -48,144 +48,123 @@ let
       in
       "${place error}: expected ${expectation}, found ${finding}";
     field_excess =
-      error:
-      let
-        inherit (error) structure_name;
-      in
-      "${place error}: the structure ${structure_name} has no such field";
+      error: "${place error}: no field of structure ${error.structure_name}";
     field_absence =
       error:
-      let
-        inherit (error) structure_name;
-      in
-      "${place error}: the field is missing, "
-      + "and the structure ${structure_name} states no default for it";
+      "${place error}: field missing, "
+      + "structure ${error.structure_name} has no default";
     field_collision =
       error:
       let
         inherit (error) structure_name field_name;
       in
-      "the structure ${structure_name} receives the field ${field_name} twice";
-    key_absence =
-      error:
-      "${place error}: the tree declares no such key " + key_location error.key;
+      "structure ${structure_name}: field ${field_name} stated twice";
+    key_absence = error: "${place error}: no such key " + key_location error.key;
     key_exclusion =
       error:
-      "${place error}: the start of the configuration admits "
-      + "the keys ${name_listing error.keys} alone";
+      "${place error}: start of the configuration admits only "
+      + name_listing error.keys;
     node_absence =
-      error:
-      "${place error}: the port ${error.key} is required, "
-      + "and the configuration states no node of it";
+      error: "${place error}: port ${error.key} required, no node of it";
     adapter_absence =
       error:
       let
         inherit (error) key adapter_name;
       in
-      "${place error}: the port ${key} has no adapter ${adapter_name}";
+      "${place error}: port ${key} has no adapter ${adapter_name}";
     entry_collision =
       error:
       let
         inherit (error) key entry_name;
       in
-      "${place error}: an entry of the port ${key} "
-      + "cannot be named ${entry_name}, "
-      + "the name of a key of its node";
+      "${place error}: entry ${entry_name} of port ${key} "
+      + "collides with a key of its node";
     entry_absence =
       error:
       let
         inherit (error) key entry_name;
       in
-      "${place error}: the collection of the port ${key} "
-      + "has no entry ${entry_name}";
+      "${place error}: collection of port ${key} has no entry ${entry_name}";
     admission_absence =
       error:
       let
         inherit (error) key entry_name admission_key;
       in
-      "${place error}: the port ${key} admits only the entries "
-      + "that ${admission_key} names, and it names no ${entry_name}";
+      "${place error}: port ${key} admits only entries of ${admission_key}, "
+      + "not ${entry_name}";
     marker_absence =
       error:
       let
         inherit (error) key entry_key marker_name;
       in
-      "${place error}: an entry of ${entry_key} states only ports "
-      + "with the marker ${marker_name}, and ${key} contains none";
+      "${place error}: no port with marker ${marker_name} in ${key}, "
+      + "required by an entry of ${entry_key}";
     adapter_placement =
-      error:
-      "${directory error}: an adapter lives directly beneath its port, "
-      + "and this one names the port ${error.key}";
+      error: "${directory error}: adapter not directly below its port ${error.key}";
     name_mismatch =
       error:
-      "${directory error}: the adapter is named ${error.adapter_name}, "
-      + "and a configuration selects it by the name of its directory";
+      "${directory error}: adapter named ${error.adapter_name}, "
+      + "not after its directory";
     declaration_mismatch =
       error:
       let
         location = directory error;
       in
-      "${location}: the declaration is neither a port nor an adapter";
+      "${location}: neither port nor adapter";
     declaration_collision =
       error:
       let
         location = directory error;
       in
-      "${location}: two sources of the tree declare this directory";
+      "${location}: declared by two sources";
     name_collision =
       error:
       let
         location = directory error;
       in
-      "${location}: the name is a key of the node "
-      + "of its port ${error.key} already";
+      "${location}: name already a key of the node of port ${error.key}";
     collection_absence =
-      error:
-      "${directory error}: the port states settings of a collection, "
-      + "and it has no entry";
+      error: "${directory error}: settings of a collection, no entry";
     dependency_shape =
       error:
-      "${directory error}: the dependency ${error.dependency_name} "
-      + "is no place of adapters, no collection and no reception";
+      "${directory error}: dependency ${error.dependency_name} "
+      + "is no place of adapters, collection or reception";
     dependency_absence =
       error:
       let
         inherit (error) dependency_name key;
       in
-      "${place error}: the dependency ${dependency_name} "
-      + "needs a node of the port ${key} "
-      + "with an adapter, and the configuration states none";
+      "${place error}: dependency ${dependency_name} "
+      + "needs a node of port ${key} with an adapter";
     dependency_excess =
       error:
       let
         inherit (error) dependency_name key count;
       in
-      "${place error}: the dependency ${dependency_name} "
-      + "takes no more than a single node "
-      + "of the port ${key}, and the configuration states ${toString count}";
+      "${place error}: dependency ${dependency_name} "
+      + "takes one node of port ${key}, found ${toString count}";
     receiver_absence =
       error:
-      "${place error}: the adapter contributes to the port ${error.key}, "
-      + "which is not among its receivers";
+      "${place error}: contribution to port ${error.key}, "
+      + "not a receiver of the adapter";
     reception_absence =
-      error: "${place error}: the port ${error.key} receives no contributions";
+      error: "${place error}: port ${error.key} receives no contributions";
     delivery_absence =
       error:
-      "${place error}: the port ${error.key} loses no contribution, "
-      + "and the configuration states no node of it that this one reaches";
+      "${place error}: contribution lost, "
+      + "no reachable node of port ${error.key}";
     contribution_collision =
       error:
       let
         contributor_texts = map path_text error.contributors;
       in
-      "${place error}: the contributors ${name_listing contributor_texts} "
-      + "state it with different values";
+      "${place error}: different values from " + name_listing contributor_texts;
     cycle =
       error:
       let
         paths = concatStringsSep " -> " (map path_text error.paths);
       in
-      "the nodes at ${paths} depend on each other in a cycle";
+      "${paths}: cycle of dependencies";
   };
   error_field = arguments: name: {
     inherit name;

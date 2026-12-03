@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  firmware_devices = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  firmware_devices = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) firmware_devices.markers;
   setting_variants =
     value:

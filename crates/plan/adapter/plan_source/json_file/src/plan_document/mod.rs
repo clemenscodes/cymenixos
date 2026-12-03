@@ -8,7 +8,7 @@ use serde::Deserialize;
 use invocation::InvocationDocument;
 use step::StepDocument;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlanDocument {
     #[serde(default)]

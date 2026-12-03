@@ -1,9 +1,9 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system) filling type;
-  inherit (platform.tree.ports.flavors.applications.development) version_control;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree.ports.flavors.applications.development) version_control;
   clients =
-    platform.tree.ports.flavors.applications.development.version_control.clients;
+    cymenixos.tree.ports.flavors.applications.development.version_control.clients;
   version_control_dependency = clients.dependencies.version_control;
   marker_name = marker: marker.name;
   structure_errors =
@@ -20,7 +20,7 @@ let
   };
   interface = filling {
     type = clients.interface;
-    value.command = "lazygit";
+    value.application.command = "lazygit";
   };
 in
 [
@@ -67,7 +67,7 @@ in
   {
     name = "a client is an application with its command alone by default";
     outcome = interface;
-    expectation = {
+    expectation.application = {
       command = "lazygit";
       desktop_entry = null;
       media_types = [ ];

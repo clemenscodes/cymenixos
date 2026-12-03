@@ -1,13 +1,13 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
     head
     parseDrvName
     ;
-  inherit (core.module_system) filling type;
-  priority = platform.tree.nodes."flavors/security/realtime_priority";
-  rtkit = priority.adapters.rtkit;
+  inherit (cymenixos) filling type;
+  priority = cymenixos.tree.nodes."flavors/security/realtime_priority";
+  inherit (priority.adapters) rtkit;
   filled_node =
     value:
     filling {
@@ -46,7 +46,7 @@ let
       service = head (contributed value init_key).services;
     in
     map argument_text service.invocation.arguments;
-  error_texts = value: map core.error.description (yielded value).errors;
+  error_texts = value: map cymenixos.error.description (yielded value).errors;
 in
 [
   {
@@ -166,6 +166,21 @@ in
     expectation = {
       programs = [ "rtkit" ];
       service_accounts = [ { name = "rtkit"; } ];
+    };
+  }
+  {
+    name = "rtkit starts only once the services of the bus of the system are ready";
+    outcome =
+      let
+        service = head init.services;
+      in
+      {
+        dependencies = map (port: port.key) service.dependencies;
+        inherit (service.invocation) program;
+      };
+    expectation = {
+      dependencies = [ "flavors.(flavor).services.message_bus" ];
+      program = "${cymenixos.packages.rtkit}/libexec/rtkit-daemon";
     };
   }
 ]

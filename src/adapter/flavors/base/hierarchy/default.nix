@@ -1,13 +1,11 @@
-{
-  core,
-  platform,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
+    generation
     port
+    ports
     presence
     structure
     type
@@ -16,7 +14,7 @@ in
 port {
   adapter_cost = cost.activation;
   presence = presence.requirement;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
   dependencies = {
     kernel = type.adapter ports.flavors.startup.kernel;
     initramfs = type.adapter ports.flavors.startup.initramfs;
@@ -24,16 +22,17 @@ port {
     userland = type.adapter ports.flavors.base.userland;
     bootloader = type.option (type.adapter ports.system.startup.bootloader);
   };
-  reception.structure = platform.structures.generation.activation_work;
+  reception.structure = cymenixos.linux.structures.generation.activation_work;
   settings = structure "hierarchy" {
     programs = structure.list_field type.derivation;
     configuration_files =
-      structure.field (type.list platform.structures.generation.configuration_file)
+      structure.field
+        (type.list cymenixos.linux.structures.generation.configuration_file)
         { default = [ ]; };
   };
   interface = structure "hierarchy interface" {
     entries =
-      structure.field (type.list core.generation.structures.generation_entry)
+      structure.field (type.list generation.structures.generation_entry)
         { };
     kernel = structure.field type.text { };
     initramfs = structure.field type.text { };

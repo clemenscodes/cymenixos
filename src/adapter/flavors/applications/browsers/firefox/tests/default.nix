@@ -1,5 +1,6 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution filling type;
   inherit (builtins)
     attrNames
     fromJSON
@@ -9,8 +10,7 @@ let
     readFile
     unsafeDiscardStringContext
     ;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
@@ -18,7 +18,7 @@ let
     program_names
     session_variables
     ;
-  browser_node = platform.tree.nodes."flavors/applications/browsers";
+  browser_node = cymenixos.tree.nodes."flavors/applications/browsers";
   adapter = browser_node.adapters.firefox;
   variants = errors: map (stated_error: stated_error.variant) errors;
   default_settings = filling {
@@ -74,11 +74,11 @@ let
   preference_value =
     name: stated_contributions:
     let
-      found = match ".*user_pref[(]\"${name}\", ([^)]*)[)];.*" (
+      captures = match ".*user_pref[(]\"${name}\", ([^)]*)[)];.*" (
         preference_text stated_contributions
       );
     in
-    if found == null then null else head found;
+    if captures == null then null else head captures;
   policies =
     stated_contributions:
     let
@@ -144,7 +144,7 @@ in
 [
   {
     name = "a machine whose flavor names firefox assembles without errors";
-    outcome = map core.error.description (browser { }).errors;
+    outcome = map cymenixos.error.description (browser { }).errors;
     expectation = [ ];
   }
   {
@@ -175,8 +175,8 @@ in
   {
     name = "firefox names its command, its desktop entry and its media types";
     outcome = {
-      inherit ((browser { }).interface) command desktop_entry;
-      media_types = length (browser { }).interface.media_types;
+      inherit ((browser { }).interface.application) command desktop_entry;
+      media_types = length (browser { }).interface.application.media_types;
     };
     expectation = {
       command = "firefox";
@@ -305,8 +305,19 @@ in
     expectation = true;
   }
   {
-    name = "firefox sets no variable of the session";
+    name = "the default browser firefox states firefox in BROWSER";
     outcome = session_variables (contributions { });
+    expectation = [
+      {
+        name = "BROWSER";
+        value = "firefox";
+        separator = null;
+      }
+    ];
+  }
+  {
+    name = "a browser the collection does not name default states no BROWSER";
+    outcome = session_variables (themed_contributions { });
     expectation = [ ];
   }
   {

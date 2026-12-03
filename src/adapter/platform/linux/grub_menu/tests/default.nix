@@ -1,0 +1,125 @@
+{ cymenixos, platform }:
+let
+  inherit (builtins) attrNames match;
+  inherit (cymenixos) filling structure;
+  grub_menu = platform.grub_menu { inherit cymenixos; };
+  settings_structure = structure "grub menu" grub_menu.settings_fields;
+  fill =
+    value:
+    filling {
+      type = settings_structure;
+      inherit value;
+    };
+  node = {
+    files = {
+      directory = "/boot/cymenixos";
+      mount_point = "/boot/";
+    };
+    menu.timeout = 3;
+  };
+  outcome =
+    value: contributions:
+    grub_menu.outcome {
+      inherit node contributions;
+      settings = fill value;
+    };
+  plain_outcome = outcome { } [ ];
+  inherit (plain_outcome.interface) menu;
+  submenu_outcome = outcome {
+    submenus = [
+      {
+        title = "NixOS";
+        menu_path = "/boot/nixos/grub.cfg";
+      }
+    ];
+  } [ ];
+  early_file = {
+    path = "/etc/secret.key";
+    source = "/secret.key";
+  };
+  early_outcome = outcome { } [ { early_files = [ early_file ]; } ];
+  presence = pattern: text: match pattern text != null;
+in
+[
+  {
+    name = "the menu of GRUB states its submenus, its appearance and its entry commands";
+    outcome = attrNames grub_menu.settings_fields;
+    expectation = [
+      "appearance"
+      "entry_commands"
+      "submenus"
+    ];
+  }
+  {
+    name = "the menu lives at the path of GRUB and the boot files keep their node";
+    outcome = {
+      inherit (menu) path;
+      inherit (plain_outcome.interface) files;
+    };
+    expectation = {
+      path = "/boot/grub/grub.cfg";
+      inherit (node) files;
+    };
+  }
+  {
+    name = "GRUB searches its menu below the mount point of the boot files";
+    outcome = plain_outcome.menu_search_path;
+    expectation = "/grub/grub.cfg";
+  }
+  {
+    name = "a menu without submenus states its timeout and no default";
+    outcome = menu.header;
+    expectation = "set timeout=3\n";
+  }
+  {
+    name = "a submenu loads its menu and the first entry after the submenus is the default";
+    outcome = submenu_outcome.interface.menu.header;
+    expectation = ''
+      set timeout=3
+      set default=1
+      submenu "NixOS" {
+        configfile /boot/nixos/grub.cfg
+      }
+    '';
+  }
+  {
+    name = "an entry without early files loads the initramfs alone";
+    outcome = menu.entry_template;
+    expectation = ''
+      menuentry "@title@" {
+        set gfxpayload=keep
+        linux @kernel@ @parameters@
+        initrd @initramfs@
+      }
+    '';
+  }
+  {
+    name = "a menu without appearance and early files contributes nothing";
+    outcome = plain_outcome.contributions;
+    expectation = [ ];
+  }
+  {
+    name = "an entry with early files loads their archive where it exists";
+    outcome = presence (
+      ".*if \\[ -f /cymenixos/early_files/initramfs.cpio ];.*"
+      + "initrd @initramfs@ /cymenixos/early_files/initramfs.cpio.*"
+    ) early_outcome.interface.menu.entry_template;
+    expectation = true;
+  }
+  {
+    name = "early files contribute the steps of their archive to the hierarchy";
+    outcome = map (record: record.receiver.key) early_outcome.contributions;
+    expectation = [ "flavors.(flavor).base.hierarchy" ];
+  }
+  {
+    name = "the interface states the writer of the archive only where early files exist";
+    outcome = {
+      plain = plain_outcome.interface.early_archive;
+      early = early_outcome.interface.early_archive.writer != null;
+    };
+    expectation = {
+      plain = null;
+      early = true;
+    };
+  }
+]

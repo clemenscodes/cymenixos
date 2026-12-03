@@ -26,6 +26,9 @@ let
   derivation_presence =
     value: isAttrs value && (value.type or null) == "derivation";
   attribute_set_presence = value: isAttrs value && !(derivation_presence value);
+  port_presence =
+    value:
+    attribute_set_presence value && (value.module_system_variant or null) == "port";
   member =
     current: name:
     if attribute_set_presence current then current.${name} or null else null;
@@ -52,8 +55,7 @@ let
     else
       "an attribute set";
   port_key = type: type.port.key or "without a key";
-  dependency_note = "which only a dependency names";
-  dependency_port = type: "the port ${port_key type}, ${dependency_note}";
+  dependency_port = type: "port ${port_key type} of a dependency";
   expectations = {
     text = _: "a text";
     integer = _: "an integer";
@@ -65,6 +67,7 @@ let
     enumeration = type: "a text among ${concatStringsSep ", " type.names}";
     structure = type: "a structure ${type.name}";
     entry = _: "the name of an entry";
+    port = _: "a port";
     adapter = type: "an adapter of ${dependency_port type}";
     collection = type: "the collection of ${dependency_port type}";
     reception = type: "the contributions of ${dependency_port type}";
@@ -82,6 +85,7 @@ let
     enumeration = type: value: isString value && elem value type.names;
     structure = _: attribute_set_presence;
     entry = _: isString;
+    port = _: port_presence;
     adapter = refusal;
     collection = refusal;
     reception = refusal;
@@ -154,6 +158,7 @@ let
     derivation = leaf_listing;
     enumeration = leaf_listing;
     entry = leaf_listing;
+    port = leaf_listing;
     adapter = leaf_listing;
     collection = leaf_listing;
     reception = leaf_listing;
@@ -301,6 +306,9 @@ in
   };
   entry = {
     variant = "entry";
+  };
+  port = {
+    variant = "port";
   };
   list = element: {
     variant = "list";

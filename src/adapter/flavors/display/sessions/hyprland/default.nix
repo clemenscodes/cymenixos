@@ -1,21 +1,39 @@
-{
-  core,
-  ports,
-  packages,
-  capability_wrapper,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (packages)
     hyprland
     hyprlock
     lib
+    runCommand
+    writeTextFile
     xwayland
     ;
-  inherit (lib) optional;
-  inherit (core.module_system)
+  inherit (lib) hiPrio optional;
+  session_entry = hiPrio (writeTextFile {
+    name = "hyprland-session";
+    destination = "/share/wayland-sessions/hyprland.desktop";
+    text = ''
+      [Desktop Entry]
+      Name=Hyprland
+      Comment=An intelligent dynamic tiling Wayland compositor
+      Exec=/usr/bin/start-hyprland --no-nixgl --path /usr/bin/Hyprland
+      Type=Application
+      DesktopNames=Hyprland
+    '';
+  });
+  session_free_package =
+    package:
+    runCommand "${package.name}-without-sessions" { } ''
+      cp --recursive --symbolic-link ${package} "$out"
+      chmod --recursive u+w "$out/share"
+      rm --recursive "$out/share/wayland-sessions"
+    '';
+  inherit (cymenixos)
     adapter
+    capability_wrapper
     contribution
+    packages
+    ports
     structure
     type
     ;
@@ -56,7 +74,8 @@ adapter {
       contributions = [
         (contribution ports.flavors.base.hierarchy {
           programs = [
-            package
+            session_entry
+            (session_free_package package)
             xwayland
           ]
           ++ screen_locks;

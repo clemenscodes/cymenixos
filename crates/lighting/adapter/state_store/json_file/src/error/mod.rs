@@ -11,21 +11,15 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::DirectoryAbsence => write!(
-                formatter,
-                "neither XDG_STATE_HOME nor HOME names the state directory of the account"
-            ),
+            Self::DirectoryAbsence => write!(formatter, "neither XDG_STATE_HOME nor HOME set"),
             Self::Read { path, description } => {
-                write!(formatter, "{path} cannot be read: {description}")
+                write!(formatter, "{path}: unreadable: {description}")
             }
             Self::Decode { path, description } => {
-                write!(
-                    formatter,
-                    "{path} is no state of the lighting: {description}"
-                )
+                write!(formatter, "{path}: invalid state: {description}")
             }
             Self::Write { path, description } => {
-                write!(formatter, "{path} cannot be written: {description}")
+                write!(formatter, "{path}: unwritable: {description}")
             }
         }
     }

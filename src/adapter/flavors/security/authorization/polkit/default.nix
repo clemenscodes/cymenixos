@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     any
@@ -15,12 +10,13 @@ let
     filter
     zipAttrsWith
     ;
-  inherit (packages)
+  inherit (cymenixos.packages)
     acl
     coreutils
     findutils
     lib
     polkit
+    util-linux
     writeShellApplication
     writeText
     ;
@@ -30,9 +26,15 @@ let
     optionals
     unique
     ;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) error permission process;
-  rules = import ./rules { inherit core lib; };
+  inherit (cymenixos)
+    adapter
+    contribution
+    error
+    permission
+    ports
+    process
+    ;
+  rules = import ./rules { inherit cymenixos lib; };
   action_table = import ./actions { inherit lib; };
   tree_script = import ./trees { inherit lib; };
   tree_mechanism = permission.mechanism { name = "file_access_control_list"; };
@@ -53,6 +55,8 @@ let
   realization_messages = realization: realization.messages;
   group_realization = realization: realization.group != null;
   message_realization = realization: realization.messages != [ ];
+  elevation_realization = realization: realization.elevation != null;
+  authority_presence = record: record.kind_name == "machine_authority";
   group_mechanism = permission.mechanism { name = "group"; };
   bus_mechanism = permission.mechanism { name = "bus_policy"; };
   grant_record =
@@ -87,6 +91,7 @@ let
   daemon_invocation = process.invocation "${polkit.out}/lib/polkit-1/polkitd" [
     "--no-debug"
   ];
+  daemon_readiness = cymenixos.linux.bus_name_readiness "org.freedesktop.PolicyKit1";
 in
 adapter {
   port = ports.flavors.security.authorization;
@@ -106,7 +111,7 @@ adapter {
       ...
     }:
     let
-      inherit (dependencies) factors login privilege_elevation;
+      inherit (dependencies) factors login;
       factor_names = optionals (factors != null) (attrNames factors.entries);
       providers = contribution.values [ "providers" ] contributions;
       needs = contribution.values [ "needs" ] contributions;
@@ -114,7 +119,6 @@ adapter {
       session_presence = login != null && login.presence != null;
       session_marker =
         if session_presence then login.presence.device_marker else null;
-      elevation_presence = privilege_elevation != null;
       polkit_mechanism = permission.mechanism {
         name = "polkit";
         predicates = optionals session_presence session_predicates;
@@ -138,15 +142,14 @@ adapter {
       rule_translation =
         record: identities:
         let
-          authority = record.kind_name == "machine_authority";
           action_identities = action: identities.${action};
           identity_list = concatMap action_identities record.actions;
-          rule_presence = authority || identity_list != [ ];
+          rule_presence = authority_presence record || identity_list != [ ];
           mechanism_name = if rule_presence then "polkit_rule" else "open_service";
           rule_errors = condition_errors polkit_mechanism record;
           grant_rule = {
             principal_name = record.principal.name;
-            identities = if authority then null else identity_list;
+            identities = if authority_presence record then null else identity_list;
             inherit (record) condition;
           };
         in
@@ -159,9 +162,9 @@ adapter {
           );
         };
       elevation_translation =
-        record:
+        record: elevation:
         let
-          inherit (privilege_elevation) mechanism groups;
+          inherit (elevation) mechanism groups;
           variant_names = permission.condition.variant_names record.condition;
           confirmation = elem "authentication" variant_names;
           combination = permission.condition.factor_combination record.condition;
@@ -246,16 +249,22 @@ adapter {
           action_realizations = concatMap (covering_realizations record) realized_actions;
           group_presence = any group_realization action_realizations;
           message_presence = any message_realization action_realizations;
+          elevation_realizations = filter elevation_realization action_realizations;
+          realization_elevation = realization: realization.elevation;
+          elevations = unique (map realization_elevation elevation_realizations);
         in
         optional group_presence (group_translation record action_realizations)
-        ++ optional message_presence (bus_translation record action_realizations);
+        ++ optional message_presence (bus_translation record action_realizations)
+        ++ map (elevation_translation record) elevations;
       tree_translation =
         record:
         let
           permissions = concatMapStrings tree_permission record.actions;
+          owner_account = record.resource_owner.account_name or "root";
           tree_access = {
             path = record.resource_path;
             account = record.principal.name;
+            owner = owner_account;
             inherit permissions;
           };
         in
@@ -283,16 +292,13 @@ adapter {
           identities = action_table.resource_identities {
             inherit (record) resource_name kind_name;
           };
-          authority = record.kind_name == "machine_authority";
           device = elem record.kind_name permission.resource.kind.device_names;
-          rule_presence = authority || identities != null;
+          rule_presence = authority_presence record || identities != null;
           device_presence = device && identities == null;
           tree_presence = record.kind_name == "file_tree" && record.resource_path != null;
           absence_presence = !(rule_presence || device_presence || tree_presence);
-          elevation_part = authority && elevation_presence;
         in
         optional rule_presence (rule_translation record identities)
-        ++ optional elevation_part (elevation_translation record)
         ++ optional device_presence (device_translation record)
         ++ optional tree_presence (tree_translation record)
         ++ optional absence_presence (absence_translation record);
@@ -302,7 +308,8 @@ adapter {
           stated_mechanisms = record.mechanisms or [ ];
           service_realization = stated_mechanisms != [ ];
           realized_action = action: covering_realizations record action != [ ];
-          remaining_action = action: !(realized_action action);
+          remaining_action =
+            action: authority_presence record || !(realized_action action);
           realized_actions = filter realized_action record.actions;
           remaining_actions = filter remaining_action record.actions;
           remaining_record = record // {
@@ -344,6 +351,7 @@ adapter {
           acl
           coreutils
           findutils
+          util-linux
         ];
         text = tree_script.text tree_accesses;
       };
@@ -366,6 +374,8 @@ adapter {
               name = "polkit";
               log.name = "polkit";
               invocation = daemon_invocation;
+              dependencies = [ ports.flavors.services.message_bus ];
+              readiness = daemon_readiness;
             }
           ];
         })

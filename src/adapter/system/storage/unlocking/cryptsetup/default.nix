@@ -1,14 +1,9 @@
-{
-  core,
-  ports,
-  packages,
-  plan_file,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
     concatMap
+    concatStringsSep
     elemAt
     filter
     foldl'
@@ -18,18 +13,28 @@ let
     listToAttrs
     tail
     ;
-  inherit (packages) coreutils cryptsetup lib;
-  inherit (lib) optional;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
+    authentication
     contribution
     cost
     error
+    packages
+    plan_file
+    ports
+    process
     structure
     type
     ;
-  inherit (core) authentication process;
-  inherit (core.storage) error_outcome;
+  inherit (packages)
+    coreutils
+    cryptsetup
+    device_mapper_rules
+    lib
+    writeShellApplication
+    ;
+  inherit (lib) optional;
+  inherit (cymenixos.storage) error_outcome;
   inherit (structure) field;
   cryptsetup_program = "${cryptsetup.bin}/bin/cryptsetup";
   device_mapper_environment = {
@@ -44,6 +49,7 @@ let
     cipher = "aes-xts-plain64";
     hash = "sha512";
     key = key_default;
+    identifier = null;
   };
   installation_field =
     field_type: default:
@@ -67,6 +73,7 @@ let
     cipher = installation_field type.text format_default.cipher;
     hash = installation_field type.text format_default.hash;
     key = installation_field key key_default;
+    identifier = installation_field (type.option type.text) format_default.identifier;
   };
   factor_arguments = {
     file = factor_key: [
@@ -75,7 +82,7 @@ let
     ];
     console = _: [ ];
   };
-  retry = core.storage.device_retry;
+  retry = cymenixos.storage.device_retry;
   lock_step = process.step "unlocking locks" (process.invocation
     "${coreutils}/bin/mkdir"
     [
@@ -88,6 +95,78 @@ let
     name = unlocking.identifier;
     value = unlocking.device;
   };
+  partition_devices = {
+    identifier = partition: "/dev/disk/by-partuuid/${partition.identifier}";
+    label = partition: "/dev/disk/by-partlabel/${partition.partition}";
+  };
+  key_protection_modules = [ "cbc" ];
+  overhead_mebibytes = 32;
+  minimal_derivation = [
+    "--pbkdf-memory"
+    "32"
+    "--pbkdf-parallel"
+    "1"
+    "--pbkdf-force-iterations"
+    "4"
+  ];
+  derivation_arguments = {
+    argon2id = minimal_derivation;
+    argon2i = minimal_derivation;
+    pbkdf2 = [
+      "--pbkdf-force-iterations"
+      "1000"
+    ];
+  };
+  identifier_arguments =
+    identifier:
+    if identifier == null then
+      [ ]
+    else
+      [
+        "--uuid"
+        identifier
+      ];
+  writer_program =
+    stated_format:
+    let
+      format_arguments = [
+        "--type"
+        stated_format.version
+        "--cipher"
+        stated_format.cipher
+        "--hash"
+        stated_format.hash
+        "--key-size"
+        (toString stated_format.key.size)
+        "--pbkdf"
+        stated_format.key.derivation
+      ]
+      ++ derivation_arguments.${stated_format.key.derivation}
+      ++ identifier_arguments stated_format.identifier;
+      slot_arguments = [
+        "--pbkdf"
+        stated_format.key.derivation
+      ]
+      ++ derivation_arguments.${stated_format.key.derivation};
+    in
+    writeShellApplication {
+      name = "luks-writer";
+      runtimeInputs = [ cryptsetup ];
+      text = ''
+        partition_file="$1"
+        key_file="$2"
+        passphrase_file="''${3-}"
+        cryptsetup reencrypt --encrypt --batch-mode --disable-locks --resilience none \
+          --reduce-device-size ${toString overhead_mebibytes}M \
+          ${concatStringsSep " " format_arguments} \
+          --key-file "$key_file" "$partition_file"
+        if [ -n "$passphrase_file" ]; then
+          cryptsetup luksAddKey --batch-mode --disable-locks \
+            ${concatStringsSep " " slot_arguments} \
+            --key-file "$key_file" "$partition_file" "$passphrase_file"
+        fi
+      '';
+    };
 in
 adapter {
   port = ports.system.storage.unlocking;
@@ -96,6 +175,7 @@ adapter {
     ports.flavors.startup.initramfs
     ports.flavors.startup.kernel
     ports.flavors.base.hierarchy
+    ports.flavors.hardware.devices
   ];
   settings = structure "cryptsetup" {
     format = installation_field format format_default;
@@ -155,8 +235,36 @@ adapter {
       unrealized_policies = filter realization_absence policies;
       factor_errors = concatMap name_errors policies;
       realization_errors = map realization_error unrealized_policies;
-      errors = factor_errors ++ realization_errors;
+      identifier_errors =
+        optional (settings.format.identifier != null && length partitions > 1)
+          (
+            error.mismatch.type {
+              path = [
+                "format"
+                "identifier"
+              ];
+              expectation = "one encrypted partition, since the identifier names one header";
+              finding = "${toString (length partitions)} encrypted partitions";
+            }
+          );
+      errors = factor_errors ++ realization_errors ++ identifier_errors;
       alternatives = concatMap policy_alternatives policies;
+      file_factor =
+        factor_name:
+        let
+          factor = dependencies.factors.${factor_name} or null;
+        in
+        factor != null
+        && factor.key.origin == "file"
+        && (factor.key.source or null) != null;
+      file_factor_names = filter file_factor alternatives;
+      factor_source = factor_name: dependencies.factors.${factor_name}.key.source;
+      key_sources = map factor_source file_factor_names;
+      writer = {
+        program = "${writer_program settings.format}/bin/luks-writer";
+        overhead = overhead_mebibytes * 1048576;
+        key_source = if key_sources == [ ] then null else head key_sources;
+      };
       discard_arguments = optional (
         settings.discard_requests == "forwarding"
       ) "--allow-discards";
@@ -166,7 +274,7 @@ adapter {
         let
           name = "${partition.pool}-${partition.partition}";
           step_name = "unlocking ${name}";
-          device = "/dev/disk/by-partuuid/${partition.identifier}";
+          device = partition_devices.${partition.reference} partition;
           attempt =
             factor_name:
             let
@@ -246,7 +354,10 @@ adapter {
         "firewire_sbp2"
       ];
       outcome = {
-        interface.devices = listToAttrs (map unlocking_device unlockings);
+        interface = {
+          devices = listToAttrs (map unlocking_device unlockings);
+          inherit writer;
+        };
         contributions = [
           (contribution ports.flavors.startup.kernel {
             blacklisted_modules = firewire_modules;
@@ -255,6 +366,7 @@ adapter {
             programs = [ cryptsetup ];
           })
           (contribution ports.flavors.startup.initramfs {
+            modules.demand = key_protection_modules;
             modules.start = [
               "dm_mod"
               "dm_crypt"
@@ -262,6 +374,9 @@ adapter {
             ++ settings.cipher_modules;
             steps.block_device = [ lock_step ] ++ partition_steps;
             contents = [ cryptsetup_program ];
+          })
+          (contribution ports.flavors.hardware.devices {
+            rules.derivations = [ device_mapper_rules ];
           })
         ];
       };

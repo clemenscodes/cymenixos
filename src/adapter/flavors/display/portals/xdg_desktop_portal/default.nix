@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep;
   inherit (packages)
@@ -14,9 +9,11 @@ let
     xdg-desktop-portal-hyprland
     ;
   inherit (lib) concatStrings mapAttrsToList optional;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;

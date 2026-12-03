@@ -1,11 +1,12 @@
-{
-  core,
-  platform,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    process
+    ;
   inherit (builtins) concatStringsSep filter;
   inherit (packages)
     coreutils
@@ -20,8 +21,6 @@ let
     nameValuePair
     optional
     ;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
   socket_name = "ssh-agent";
   agent_service_program = writeShellApplication {
     name = "ssh_agent_service";
@@ -70,7 +69,7 @@ let
     name: host:
     optional (host.fallback != null) (fallback_block name host)
     ++ [ (host_block name host) ];
-  inherit (platform) private_directory;
+  inherit (cymenixos.linux) private_directory;
 in
 adapter {
   port = ports.flavors.applications.remote.shell;

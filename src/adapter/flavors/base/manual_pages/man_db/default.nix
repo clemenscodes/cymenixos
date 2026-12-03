@@ -1,12 +1,7 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) man-db writeText;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos.packages) man-db writeText;
   configuration = writeText "man_db.conf" ''
     MANPATH_MAP /usr/bin /usr/share/man
   '';

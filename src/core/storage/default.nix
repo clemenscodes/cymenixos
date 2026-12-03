@@ -34,10 +34,15 @@ let
     path = field type.text { };
     step = field (type.option type.text) { default = null; };
   };
+  partition_reference = type.enumeration [
+    "identifier"
+    "label"
+  ];
   encrypted_partition = structure "encrypted partition" {
     pool = field type.text { };
     partition = field type.text { };
     identifier = field type.text { };
+    reference = field partition_reference { default = "identifier"; };
   };
   subvolume_mount = structure "subvolume mount" {
     mount_point = field type.text { };
@@ -62,6 +67,7 @@ let
     device = field type.text { };
     mount_point = field (type.option type.text) { default = null; };
     subvolumes = field (type.map subvolume_mount) { default = { }; };
+    writer = field (type.option type.text) { default = null; };
   };
   device_retry = {
     interval.milliseconds = 250;
@@ -314,6 +320,7 @@ in
     inherit
       partition_purpose
       partition_record
+      partition_reference
       block_device
       encrypted_partition
       subvolume_mount

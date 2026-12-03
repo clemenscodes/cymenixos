@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system) filling type;
-  resources = platform.tree.ports.flavors.applications.monitoring.resources;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree.ports.flavors.applications.monitoring) resources;
   errors =
     value:
     map (stated_error: stated_error.variant) (

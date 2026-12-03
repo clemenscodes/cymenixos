@@ -2,13 +2,15 @@
 
 The adapter `polkit` of the port `flavors.(flavor).security.authorization`, the translation of the
 grants of the platform Linux. It runs `polkitd` as a service on the bus of the system, as the
-account `polkituser`. It and every provider it receives are programs of the generation, so their
+account `polkituser`, once the bus runs, and the service is ready once `polkitd` owns its name
+`org.freedesktop.PolicyKit1` on the bus, so a service that waits for it never makes the bus start a
+second `polkitd` that fails. It and every provider it receives are programs of the generation, so their
 actions appear at `/usr/share/polkit-1/actions` and their rules at `/usr/share/polkit-1/rules.d`,
 where the polkit of the platform reads them. Its agent helper is a privileged program at
 `/usr/lib/polkit-1/polkit-agent-helper-1`, and so is `pkexec` at `/usr/bin/pkexec`, which runs a
 program as another account once polkit allows it.
 
-It depends on the factors, the login and the privilege elevation of its flavor, and it
+It depends on the factors and the login of its flavor, and it
 contributes the access to devices to the device manager and the memberships of groups to the
 hierarchy. It translates every effective grant of the flavor, every grant of an account and every
 need a service contributes for its service identity, and the interface records each with its
@@ -16,21 +18,21 @@ principal, its resource, its kind, its actions, the role it comes from, the desc
 condition and its mechanisms:
 
 - `polkit_rule`: a grant of `power`, `removable_storage`, `network_connections`, `time`,
-  `smart_card` or the service endpoint `hypervisor` allows the actions of polkit that `actions`
+  `realtime_scheduling`, `smart_card` or the service endpoint `hypervisor` allows the actions of polkit that `actions`
   names for its actions to the account of its principal, and a grant of `machine_authority.act`
   allows every action. Its condition becomes the test of the rule: `presence` an active local
   session of the subject, `origin_seat` a local one, `origin_network` one that is not local, and
-  an `authentication` asks the subject to authenticate itself, through the service `polkit-1` of
+  an `authentication` requests that the subject authenticate itself, through the service `polkit-1` of
   the stack, before polkit allows the action. Where the policy of an `authentication` of a rule
   requires two factors or more, the service `polkit-1` requires every factor that applies to it
   beside the password, for every rule, and otherwise either suffices. polkit tests `presence` and both origins only where
   the login of the flavor states that it knows the active local session; an `authentication`
   is enforced only where the whole grant requires it, alone or in conjunctions. Every other
   condition is an enforcement absence that names polkit.
-- `open_service`: an action whose service answers every caller, `observe` of the connections and
+- `open_service`: an action whose service responds to every caller, `observe` of the connections and
   of the time, needs no rule.
 - `device_group`: a grant without a condition of a device kind of `src/core/permission` that
-  polkit does not govern, such as `graphics`, `audio` or `kvm`, becomes an access of its account
+  polkit does not govern, such as `graphics`, `audio` or `hardware_virtualization`, becomes an access of its account
   to the devices of that kind, which the adapter contributes to the device manager of the flavor;
   the device manager makes the account a member of the group of those devices.
 - `session_access_control_list`: such a grant bound to `presence` becomes an access with the
@@ -39,13 +41,14 @@ condition and its mechanisms:
   that one account reaches through `presence` is reached by every account that has an active
   local session; a login that states no presence, and every other condition, is an enforcement
   absence that names this mechanism.
-- the mechanism of the privilege elevation: a grant of `machine_authority.act` makes its account
-  a member of the group `confirmation` of the interface of
-  `flavors.(flavor).security.privilege_elevation` where its condition names an `authentication`,
-  of its group `conjunction` where the policy of that `authentication` requires two factors or
-  more, and of its group `passage` where it names none, beside its rule of polkit, and every condition
-  the mechanism of the elevation cannot enforce is an enforcement absence that names it, such as
-  `sudo`.
+- the mechanism of an elevation: a grant of `machine_authority.act` that a realization through an
+  elevation covers, such as the one `sudo` of `flavors.(flavor).security.privilege_elevation`
+  contributes, makes its account a member of the group `confirmation` of that elevation where its
+  condition names an `authentication`, of its group `conjunction` where the policy of that
+  `authentication` requires two factors or more, and of its group `passage` where it names none,
+  beside its rule of polkit, which the machine authority keeps whatever realizes it, and every
+  condition the mechanism of the elevation cannot enforce is an enforcement absence that names it,
+  such as `sudo`.
 
 - `group`: an action of a resource that a realization the adapter of an endpoint contributes
   covers through a group, such as `container_engine.administer` through the group `docker`, makes
@@ -61,7 +64,8 @@ condition and its mechanisms:
 - `file_access_control_list`: a grant of a tree of files, a resource of `file_tree` with its path,
   becomes an access of the account of its principal to that tree, `rX` for `read`, `w` for
   `write` and `x` for `execute`, which the step `file_tree_access` of every activation places as
-  POSIX ACLs through the script of `trees`; every condition of such a grant is an enforcement
+  POSIX ACLs through the script of `trees` with the rights of the owner of the tree, the account
+  that owns it or root for a tree of the machine; every condition of such a grant is an enforcement
   absence that names this mechanism.
 
 A need whose service realizes it itself names its mechanisms, such as `capability` or

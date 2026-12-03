@@ -2,7 +2,13 @@ use core::fmt;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Error {
-    pub(crate) description: String,
+    description: String,
+}
+
+impl From<String> for Error {
+    fn from(description: String) -> Self {
+        Self { description }
+    }
 }
 
 impl fmt::Display for Error {

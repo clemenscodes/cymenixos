@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  authorities = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  authorities = import ../. { inherit cymenixos; };
   errors =
     value:
     map (settings_error: settings_error.variant) (

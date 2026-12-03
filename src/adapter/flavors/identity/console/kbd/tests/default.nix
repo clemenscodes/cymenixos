@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -8,8 +8,8 @@ let
     match
     parseDrvName
     ;
-  inherit (core.module_system) filling type;
-  adapter = platform.tree.nodes."flavors/identity/console".adapters.kbd;
+  inherit (cymenixos) filling type;
+  adapter = cymenixos.tree.nodes."flavors/identity/console".adapters.kbd;
   settings_for =
     value:
     filling {
@@ -90,6 +90,17 @@ in
       baseNameOf (elemAt xkb_start_arguments 1)
     );
     expectation = [ ];
+  }
+  {
+    name = "the initramfs contains the console keymap of xkb, which it loads before the store";
+    outcome = {
+      xkb = (contributed "xkb" 1).contents == [ (elemAt xkb_start_arguments 1) ];
+      kbd = (contributed "kbd" 1).contents;
+    };
+    expectation = {
+      xkb = true;
+      kbd = [ ];
+    };
   }
   {
     name = "the console keymap of xkb has the flag of unicode in front";

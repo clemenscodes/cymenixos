@@ -22,5 +22,5 @@ while [ "$attempt" -lt 50 ]; do
   attempt=$((attempt + 1))
   sleep 0.2
 done
-echo "the pane $HERDR_PANE_ID does not show the label $text of the agent $LABEL_AGENT." >&2
+echo "error: ${0##*/}: no label $text on pane $HERDR_PANE_ID after 50 attempts" >&2
 exit 1

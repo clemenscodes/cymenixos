@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -6,8 +6,8 @@ let
     map
     parseDrvName
     ;
-  inherit (core.module_system) filling;
-  adapter = platform.tree.nodes."flavors/base/manual_pages".adapters.man_db;
+  inherit (cymenixos) filling;
+  adapter = cymenixos.tree.nodes."flavors/base/manual_pages".adapters.man_db;
   outcome = adapter.implementation { };
   hierarchy = (elemAt outcome.contributions 0).value;
   program_name = program: (parseDrvName program.name).name;

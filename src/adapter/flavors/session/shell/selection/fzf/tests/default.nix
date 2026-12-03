@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins) attrNames head match;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     shell_work
@@ -35,7 +35,7 @@ in
 [
   {
     name = "a machine whose shell selects with fzf assembles without errors";
-    outcome = map core.error.description fzf.errors;
+    outcome = map cymenixos.error.description fzf.errors;
     expectation = [ ];
   }
   {

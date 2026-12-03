@@ -1,10 +1,13 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins)
     attrNames
     attrValues
@@ -21,12 +24,6 @@ let
     writeText
     ;
   inherit (lib) concatMapStrings optionalAttrs;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.mail) clients;
@@ -111,19 +108,16 @@ adapter {
       };
       account_set = foldl' merged_preferences base_preferences accounts;
       default_set = default_preferences entries.${default_account};
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       theme_set = optionalAttrs (theme != null) {
         "browser.theme.content-theme" = theme_modes.${theme.mode};
         "browser.theme.toolbar-theme" = theme_modes.${theme.mode};
@@ -168,7 +162,7 @@ adapter {
       };
     in
     {
-      errors = theme_errors;
+      inherit (theme_concern) errors;
       contributions = [
         (contribution desktop { key_bindings = [ binding ]; })
         (contribution preferences home)

@@ -1,4 +1,4 @@
-{ platform, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -9,7 +9,7 @@ let
     tail
     ;
   node_path = "flavors/network/names/discovery";
-  avahi = platform.tree.nodes.${node_path}.adapters.avahi;
+  avahi = cymenixos.tree.nodes.${node_path}.adapters.avahi;
   implementation = avahi.implementation {
     node.publications = [ "addresses" ];
     settings = { };
@@ -21,14 +21,14 @@ let
     context = { };
   };
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  contribution_of =
+  receiver_contribution =
     receiver:
     let
       receiver_presence = contribution: receiver_name contribution == receiver;
     in
     (head (filter receiver_presence implementation.contributions)).value;
-  hierarchy = contribution_of "flavors.base.hierarchy";
-  init_work = contribution_of "flavors.startup.init";
+  hierarchy = receiver_contribution "flavors.base.hierarchy";
+  init_work = receiver_contribution "flavors.startup.init";
   inherit (init_work) services;
   cache_service = head (tail services);
   cache_library = cache_service.invocation.environment.LD_LIBRARY_PATH;
@@ -73,7 +73,8 @@ in
   }
   {
     name = "an avahi opens the port 5353 of UDP in the firewall";
-    outcome = (contribution_of "flavors.network.protection.firewall").openings;
+    outcome =
+      (receiver_contribution "flavors.network.protection.firewall").openings;
     expectation = [
       {
         protocol = "user_datagram_protocol";

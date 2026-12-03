@@ -7,5 +7,5 @@ checks its rules: the files in the home, the program of its user, the editor of 
 steps of its activation, the directories that persist, the alias of the shell, the interface with
 the surface of a window and no comparison, the defaults of its extensions, the link of an
 extension below its identifier and to its package, the effect of a binding of which-key, of the
-program of neovim, of a keyring and of the monospace font of the appearance, and the values its
-settings refuse.
+program of neovim, of a keyring, of a desktop of Wayland and of the monospace font of the
+appearance, and the values its settings refuse.

@@ -1,4 +1,4 @@
-{ platform, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -7,7 +7,7 @@ let
     head
     ;
   node_path = "flavors/network/names/resolution";
-  openresolv = platform.tree.nodes.${node_path}.adapters.openresolv;
+  openresolv = cymenixos.tree.nodes.${node_path}.adapters.openresolv;
   implementation =
     nameservers:
     openresolv.implementation {
@@ -21,19 +21,21 @@ let
       context = { };
     };
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  contribution_of =
+  receiver_contribution =
     nameservers: receiver:
     let
       receiver_presence = contribution: receiver_name contribution == receiver;
     in
     (head (filter receiver_presence (implementation nameservers).contributions))
     .value;
-  hierarchy = nameservers: contribution_of nameservers "flavors.base.hierarchy";
-  step_of = nameservers: head (hierarchy nameservers).steps.transition;
+  hierarchy =
+    nameservers: receiver_contribution nameservers "flavors.base.hierarchy";
+  transition_step = nameservers: head (hierarchy nameservers).steps.transition;
   argument_text = argument: argument.text;
-  step_invocation = nameservers: (step_of nameservers).invocation;
+  step_invocation = nameservers: (transition_step nameservers).invocation;
   step_arguments =
-    nameservers: map argument_text (step_of nameservers).invocation.arguments;
+    nameservers:
+    map argument_text (transition_step nameservers).invocation.arguments;
   step_program = nameservers: baseNameOf (step_invocation nameservers).program;
 in
 [
@@ -55,7 +57,7 @@ in
   {
     name = "an openresolv registers its nameservers after the activation";
     outcome = {
-      inherit (step_of [ "1.1.1.1" ]) name predecessors;
+      inherit (transition_step [ "1.1.1.1" ]) name predecessors;
       program = step_program [ "1.1.1.1" ];
     };
     expectation = {

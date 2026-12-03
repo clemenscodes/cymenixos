@@ -1,15 +1,15 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
-  inherit (builtins) filter match;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos) contribution filling type;
+  inherit (builtins) filter match readFile;
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
     file_source
     program_names
     ;
-  client_node = platform.tree.nodes."flavors/applications/mail/clients";
+  client_node = cymenixos.tree.nodes."flavors/applications/mail/clients";
   adapter = client_node.adapters.neomutt;
   account = address: {
     inherit address;
@@ -76,11 +76,21 @@ let
   binding_command = binding: binding.command;
   account_presence = path: match ".config/neomutt/.*@.*" path != null;
   configuration_path = ".config/neomutt/neomuttrc";
+  viewer_roles = {
+    documents.viewer.adapter = "zathura";
+    media.player.adapter = "mpv";
+  };
+  mailcap_line =
+    pattern: outcome:
+    match ".*\n(${pattern}[^\n]*)\n.*" (
+      readFile (file_source ".config/neomutt/mailcap" outcome.contributions)
+    );
+  role_mailcap = client { terminal = viewer_roles; };
 in
 [
   {
     name = "a machine whose flavor names neomutt assembles without errors";
-    outcome = map core.error.description default_assembly.errors;
+    outcome = map cymenixos.error.description default_assembly.errors;
     expectation = [ ];
   }
   {
@@ -211,5 +221,29 @@ in
       file_source theme_path (themed_contributions { })
       == file_source theme_path (themed_contributions red_accent);
     expectation = false;
+  }
+  {
+    name = "the mailcap of neomutt opens documents and media in the roles of its user";
+    outcome = {
+      document = mailcap_line "application/pdf;" role_mailcap;
+      audio = mailcap_line "audio/[*];" role_mailcap;
+    };
+    expectation = {
+      document = [ "application/pdf; zathura %s ;" ];
+      audio = [ "audio/*; mpv %s ;" ];
+    };
+  }
+  {
+    name = "the mailcap of neomutt leaves out a role its user does not have";
+    outcome = {
+      document = mailcap_line "application/pdf;" default_assembly;
+      audio = mailcap_line "audio/[*];" default_assembly;
+      key = mailcap_line "application/pgp-keys;" default_assembly != null;
+    };
+    expectation = {
+      document = null;
+      audio = null;
+      key = true;
+    };
   }
 ]

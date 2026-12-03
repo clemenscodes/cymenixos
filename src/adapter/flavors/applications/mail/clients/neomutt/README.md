@@ -14,8 +14,11 @@ newest first, shows HTML through the mailcap and colors the index, the headers a
 The file of every account, `.config/neomutt/<address>`, reads its maildir below the mailbox
 directory, submits through the program of the synchronization for its address, shows the sidebar
 and offers the inbox of notmuch as a virtual mailbox. `.config/neomutt/mailcap` opens text in
-`$EDITOR`, HTML, images and PDF in zathura or as text in lynx, video and audio in mpv, and
-encrypted mail and keys in GnuPG. On the desktop of its user, `SUPER` with `E` opens NeoMutt in the
+`$EDITOR`, HTML, images and PDF in the command of the viewer of documents of its user,
+`flavors.(flavor).applications.documents.viewer`, or HTML as text in lynx, video and audio in the
+command of the media player of its user, `flavors.(flavor).applications.media.player`, and
+encrypted mail and keys in GnuPG. A line whose role its user does not have is left out, so the
+client knows no viewer and no player itself. On the desktop of its user, `SUPER` with `E` opens NeoMutt in the
 `terminal_command` its settings name, or else in the command of the terminal of its user, the role
 `flavors.(flavor).applications.terminal`, and without either the desktop binds no key for it.
 

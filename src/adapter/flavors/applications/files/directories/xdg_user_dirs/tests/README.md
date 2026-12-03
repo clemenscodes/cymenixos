@@ -6,3 +6,7 @@ where two names share a path and never over a content, the places that persist, 
 the session with the names XDG gives them, a name XDG does not know, the paths the interface
 offers, and the music of alice, which she keeps elsewhere, beside that of bob, who keeps the
 directories of the flavor.
+
+The last cases call the adapter with a directory another role contributes: its path is in the
+interface, the adapter neither creates it nor names it in a variable, and a collection of the same
+name keeps its own path.

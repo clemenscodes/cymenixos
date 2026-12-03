@@ -1,6 +1,7 @@
 {
   module_system,
   process,
+  error,
 }:
 let
   inherit (module_system) structure type;
@@ -9,10 +10,43 @@ let
   service_log = structure "service log" {
     name = field type.text { };
   };
+  readiness_variants = type.enumeration [
+    "execution"
+    "notification"
+    "probe"
+  ];
+  readiness_errors =
+    { value, path, ... }:
+    let
+      variant = value.variant or "execution";
+      probe = value.probe or null;
+      field_arguments = {
+        path = path ++ [ "probe" ];
+        structure_name = "service readiness";
+        variant_name = variant;
+      };
+      probe_absence = error.absence.variant_field field_arguments;
+      probe_excess = error.excess.variant_field field_arguments;
+    in
+    if variant == "probe" && probe == null then
+      [ probe_absence ]
+    else if variant != "probe" && probe != null then
+      [ probe_excess ]
+    else
+      [ ];
+  plain_readiness = structure "service readiness" {
+    variant = field readiness_variants { default = "execution"; };
+    probe = field (type.option invocation) { default = null; };
+  };
+  service_readiness = structure.specification plain_readiness {
+    errors = readiness_errors;
+  };
   service = structure "service" {
     name = field type.text { };
     invocation = field invocation { };
     log = field (type.option service_log) { default = null; };
+    dependencies = list_field type.port;
+    readiness = field service_readiness { default = { }; };
   };
   system_work = structure "system work" {
     services = list_field service;
@@ -44,7 +78,12 @@ in
     invocation = process.invocation program [ ];
   };
   structures = {
-    inherit service device_rules device_access;
+    inherit
+      service
+      service_readiness
+      device_rules
+      device_access
+      ;
     work = {
       system = system_work;
       account = account_work;

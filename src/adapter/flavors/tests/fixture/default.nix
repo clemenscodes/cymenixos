@@ -1,9 +1,10 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
   inherit (builtins)
     appendContext
     attrNames
     concatStringsSep
+    elemAt
     filter
     getContext
     hasAttr
@@ -17,8 +18,7 @@ let
     split
     storeDir
     ;
-  inherit (core.module_system) contribution;
-  inherit (core) permission;
+  inherit (cymenixos) contribution permission;
   desktop_role = permission.role "desktop" [
     (permission.grant permission.resources.graphics [ "use" ] { })
   ];
@@ -193,6 +193,7 @@ let
       file_context = listToAttrs (map context_entry derivation_paths);
     in
     readFile (appendContext path file_context);
+  second_capture = captures: if captures == null then null else elemAt captures 1;
 in
 {
   inherit
@@ -208,5 +209,6 @@ in
     entry_paths
     session_variables
     file_source
+    second_capture
     ;
 }

@@ -1,8 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (builtins) elemAt head;
-  inherit (core) authentication;
-  inherit (core.module_system) cost port;
+  inherit (builtins) elemAt head match;
+  inherit (cymenixos) authentication cost port;
   factors_port = port { adapter_cost = cost.activation; } // {
     key = "system.storage.unlocking.factors.(factor)";
   };
@@ -17,6 +16,7 @@ let
         kernel = receiver;
       };
       base.hierarchy = receiver;
+      hardware.devices = receiver;
     };
   };
   lib = {
@@ -30,22 +30,32 @@ let
       outPath = "/cryptsetup";
     };
     coreutils = "/coreutils";
+    device_mapper_rules = "/device-mapper-rules";
+    writeShellApplication = program: "/${program.name}\n${program.text}";
   };
   plan_file.executable = name: plan: "${name} ${(head plan.steps).name}";
   cryptsetup = import ../. {
-    inherit
-      core
-      ports
-      packages
-      plan_file
-      ;
+    cymenixos = cymenixos // {
+      inherit ports packages plan_file;
+    };
   };
   identifier = "5f39a1fb-7219-4124-8f2e-f5ee1ed3e2ca";
-  outcome =
-    policy: recovery:
+  referenced_outcome = header_outcome null;
+  header_outcome =
+    header: reference: policy: recovery:
     cryptsetup.implementation {
       node = { inherit policy recovery; };
       settings = {
+        format = {
+          version = "luks2";
+          cipher = "aes-xts-plain64";
+          hash = "sha512";
+          key = {
+            size = 512;
+            derivation = "argon2id";
+          };
+          identifier = header;
+        };
         cipher_modules = [ "xts" ];
         discard_requests = "refusal";
       };
@@ -53,6 +63,7 @@ let
         key.key = {
           origin = "file";
           path = "/luks.key";
+          source = "/persist/luks.key";
         };
         phrase.key = {
           origin = "console";
@@ -65,12 +76,16 @@ let
             {
               pool = "system";
               partition = "vault";
-              inherit identifier;
+              inherit identifier reference;
             }
           ];
         }
       ];
     };
+  outcome = referenced_outcome "identifier";
+  label_steps =
+    (elemAt (referenced_outcome "label" key_policy null).contributions 2)
+    .value.steps.block_device;
   key_policy = authentication.factor "key";
   conjunction = authentication.conjunction [
     key_policy
@@ -81,15 +96,57 @@ let
     predecessors = step.predecessors or [ ];
   };
   error_place = entry: { inherit (entry) variant path; };
+  phrase_policy = authentication.factor "phrase";
+  key_writer = (outcome key_policy null).interface.writer;
+  header_writer =
+    (header_outcome identifier "identifier" key_policy null).interface.writer;
+  phrase_writer = (outcome phrase_policy null).interface.writer;
+  writer_presence = pattern: match pattern key_writer.program != null;
   early_steps =
     policy: recovery:
     (elemAt (outcome policy recovery).contributions 2).value.steps.block_device;
 in
 [
   {
+    name = "the writer gives the header the identifier the format states, and none of its own else";
+    outcome = map (writer: match ".*--uuid ([0-9a-f-]+) .*" writer.program) [
+      header_writer
+      key_writer
+    ];
+    expectation = [
+      [ identifier ]
+      null
+    ];
+  }
+  {
+    name = "the writer encrypts in place with the key file and adds a passphrase it receives";
+    outcome = {
+      inherit (key_writer) overhead key_source;
+      phrase_source = phrase_writer.key_source;
+      encryption = writer_presence (
+        ".*cryptsetup reencrypt --encrypt --batch-mode --disable-locks.*"
+        + "--reduce-device-size 32M.*--type luks2 --cipher aes-xts-plain64.*"
+        + "--pbkdf argon2id --pbkdf-memory 32.*"
+      );
+      passphrase = writer_presence (
+        ".*passphrase_file=\"[$][{]3-[}]\".*"
+        + "cryptsetup luksAddKey --batch-mode --disable-locks.*"
+        + "--pbkdf argon2id --pbkdf-memory 32.*"
+        + "--key-file \"[$]key_file\" \"[$]partition_file\" \"[$]passphrase_file\".*"
+      );
+    };
+    expectation = {
+      overhead = 33554432;
+      key_source = "/persist/luks.key";
+      phrase_source = null;
+      encryption = true;
+      passphrase = true;
+    };
+  }
+  {
     name = "an encrypted partition opens as /dev/mapper/<pool>-<partition>";
-    outcome = (outcome key_policy null).interface;
-    expectation.devices.${identifier} = {
+    outcome = (outcome key_policy null).interface.devices;
+    expectation.${identifier} = {
       path = "/dev/mapper/system-vault";
       step = "unlocking system-vault";
     };
@@ -142,6 +199,21 @@ in
     ];
   }
   {
+    name = "a partition found by its label opens through its label";
+    outcome =
+      map (argument: argument.text)
+        (elemAt label_steps 2).invocation.arguments;
+    expectation = [
+      "open"
+      "--type"
+      "luks"
+      "--key-file"
+      "/luks.key"
+      "/dev/disk/by-partlabel/vault"
+      "system-vault"
+    ];
+  }
+  {
     name = "a factor that is no entry of the factors is an entry absence";
     outcome = (outcome (authentication.factor "token") null).errors;
     expectation = [
@@ -155,6 +227,11 @@ in
         entry_name = "token";
       }
     ];
+  }
+  {
+    name = "the devices receive the rules of the device mapper";
+    outcome = (elemAt (outcome key_policy null).contributions 3).value;
+    expectation.rules.derivations = [ "/device-mapper-rules" ];
   }
   {
     name = "a conjunction is a policy cryptsetup cannot realize";

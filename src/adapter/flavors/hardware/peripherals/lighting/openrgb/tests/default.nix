@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -9,8 +6,8 @@ let
     head
     match
     ;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/hardware/peripherals/lighting";
+  inherit (cymenixos) filling type;
+  node = cymenixos.tree.nodes."flavors/hardware/peripherals/lighting";
   inherit (node.adapters) openrgb;
   memory = {
     controller.name = "Corsair Dominator Titanium RGB DDR5";

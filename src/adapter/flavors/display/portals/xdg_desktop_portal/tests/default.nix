@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
@@ -7,7 +7,10 @@ let
     head
     length
     ;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos)
+    filling
+    type
+    ;
   lib = {
     concatStrings = concatStringsSep "";
     mapAttrsToList =
@@ -23,8 +26,9 @@ let
     xdg-desktop-portal-hyprland = "/portal-hyprland";
   };
   portals = import ../. {
-    inherit core packages;
-    inherit (platform.tree) ports;
+    cymenixos = cymenixos // {
+      inherit packages;
+    };
   };
   fill =
     value:
@@ -122,7 +126,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the portals open files through the portal when told to";
+    name = "the portals open files through the portal when their preference requests it";
     outcome = (hierarchy { opening = "portal"; }).session_variables;
     expectation = [
       {

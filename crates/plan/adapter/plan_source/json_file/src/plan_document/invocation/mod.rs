@@ -10,7 +10,7 @@ use serde::Deserialize;
 
 use argument::ArgumentDocument;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct InvocationDocument {
     program: String,

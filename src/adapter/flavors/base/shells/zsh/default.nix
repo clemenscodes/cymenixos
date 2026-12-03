@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
@@ -12,7 +7,15 @@ let
     readFile
     replaceStrings
     ;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    structure
+    type
+    ;
+  inherit (cymenixos.packages)
     coreutils
     lib
     nix-zsh-completions
@@ -20,12 +23,6 @@ let
     writeText
     ;
   inherit (lib) optionalString;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field;
   template =
     file: replacements:

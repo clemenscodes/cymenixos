@@ -5,11 +5,12 @@ which kinds of devices it manages. `managed_device_kinds` names the kinds among 
 and `wwan`, all three unless it states fewer.
 
 `wifi.networks` states every wifi network by the name of its profile, each with its `name`, which
-is the SSID it broadcasts, its `passphrase_file`, the path of the file that contains its passphrase,
+is the SSID it broadcasts, its `passphrase`, from exactly one source, the `file` that contains it or
+the `variable` of `wifi.secret_file` that names it,
 its `priority` and the `addressing` of `internet_protocol_version_4` and
 `internet_protocol_version_6`, `automatic` for both unless it states `link_local`, `shared` or
 `disabled`.
-The passphrase is read from its file at run time, so it never enters the store.
+The passphrase is read from its source at run time, so it never enters the store.
 `wifi.secret_file` names the file whose lines `name=value` give the variables that the name of a
 network may name as `$name`, so that no name reaches the store either. The state of the
 connection survives a start through the persistence of the machine alone.

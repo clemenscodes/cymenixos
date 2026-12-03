@@ -39,7 +39,7 @@ impl From<ConnectionParts> for Connection {
 impl Connection {
     fn try_device_index(controller_index: usize) -> Result<u32, Error> {
         u32::try_from(controller_index).map_err(|_| Error::Magnitude {
-            subject: "the index of a controller".to_owned(),
+            subject: "controller index".to_owned(),
         })
     }
 
@@ -90,7 +90,7 @@ impl lighting_connection::LightingConnection for Connection {
         let mut records = Vec::new();
         for device_index in 0..count {
             let controller_index = usize::try_from(device_index).map_err(|_| Error::Magnitude {
-                subject: "the count of the controllers".to_owned(),
+                subject: "controller count".to_owned(),
             })?;
             let version_bytes = self.version.to_le_bytes().to_vec();
             self.try_send(controller_index, PacketKind::ControllerData, version_bytes)?;
@@ -118,10 +118,10 @@ impl lighting_connection::LightingConnection for Connection {
         size: u32,
     ) -> Result<(), Self::Error> {
         let zone = i32::try_from(zone_index).map_err(|_| Error::Magnitude {
-            subject: "the index of a zone".to_owned(),
+            subject: "zone index".to_owned(),
         })?;
         let zone_size = i32::try_from(size).map_err(|_| Error::Magnitude {
-            subject: "the size of a zone".to_owned(),
+            subject: "zone size".to_owned(),
         })?;
         let mut writer = Writer::from(());
         writer.push_i32(zone);

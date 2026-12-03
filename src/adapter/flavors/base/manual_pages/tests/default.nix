@@ -1,8 +1,9 @@
-{ core }:
+{ cymenixos, ... }:
 let
   manual_pages = import ../. {
-    inherit core;
-    ports = { };
+    cymenixos = cymenixos // {
+      ports = { };
+    };
   };
 in
 [

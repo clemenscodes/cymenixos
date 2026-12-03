@@ -1,7 +1,9 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) elemAt head;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos)
+    type
+    ;
   packages = {
     elogind = "/elogind";
     shadow = "/shadow";
@@ -10,28 +12,18 @@ let
     writeShellApplication = application: "/${application.name}";
   };
   elogind = import ../. {
-    inherit core packages platform;
-    inherit (platform.tree) ports;
-  };
-  fill =
-    value:
-    filling {
-      type = elogind.settings;
-      inherit value;
+    cymenixos = cymenixos // {
+      inherit packages;
     };
-  errors =
-    value:
-    map (settings_error: settings_error.variant) (
-      type.errors {
-        type = elogind.settings;
-        inherit value;
-      }
-    );
+  };
   yielded =
     terminals: value:
     elogind.implementation {
-      node = { inherit terminals; };
-      settings = fill value;
+      node = {
+        inherit terminals;
+        actions = null;
+      }
+      // value;
     };
   contributions = value: (yielded [ "ttyS0" ] value).contributions;
   receiver_key = contribution: contribution.receiver.key;
@@ -39,7 +31,7 @@ let
     position: value: (elemAt (contributions value) position).value;
   hierarchy = value: contribution_value 5 value;
   stack = contribution_value 3 { };
-  stack_port = platform.tree.ports.flavors.security.authentication.stack;
+  stack_port = cymenixos.tree.ports.flavors.security.authentication.stack;
   stack_arguments = {
     type = stack_port.reception.structure;
     value = stack;
@@ -182,8 +174,13 @@ in
   }
   {
     name = "elogind hands a device to the active session through the marker uaccess";
-    outcome = (yielded [ ] { }).interface.presence;
-    expectation.device_marker = "uaccess";
+    outcome = (yielded [ ] { }).interface.presence.device_marker;
+    expectation = "uaccess";
+  }
+  {
+    name = "elogind names the program that prints the account of the active session";
+    outcome = (yielded [ ] { }).interface.presence.account_program;
+    expectation = "/active-account/bin/active-account";
   }
   {
     name = "elogind creates the runtime directories of the accounts";
@@ -191,12 +188,17 @@ in
     expectation = "creation";
   }
   {
+    name = "elogind manages the seats itself";
+    outcome = (yielded [ ] { }).interface.seats;
+    expectation = "management";
+  }
+  {
     name = "elogind places no link of an action in the hierarchy";
     outcome = (hierarchy { }) ? links;
     expectation = false;
   }
   {
-    name = "elogind suspends on the lid and ignores the lid on a dock";
+    name = "elogind without actions suspends on the lid and ignores the lid on a dock";
     outcome = configuration { };
     expectation = ''
       [Login]
@@ -206,7 +208,7 @@ in
     '';
   }
   {
-    name = "the actions of elogind reach the file of its configuration";
+    name = "the actions of the login reach the file of the configuration of elogind";
     outcome = configuration {
       actions = {
         lid_switch = {
@@ -239,18 +241,8 @@ in
     expectation = [ "/elogind" ];
   }
   {
-    name = "an action of elogind that it does not know is a mismatch";
-    outcome = errors { actions.power_key = "explosion"; };
-    expectation = [ "type_mismatch" ];
-  }
-  {
-    name = "a known action of the dock conforms";
-    outcome = errors { actions.lid_switch.dock = "hybrid_sleep"; };
-    expectation = [ ];
-  }
-  {
-    name = "a setting of elogind that is unknown is an error";
-    outcome = errors { actions.sleep_key = "inaction"; };
-    expectation = [ "field_excess" ];
+    name = "the actions of the login are no setting of elogind";
+    outcome = elogind.settings.fields;
+    expectation = { };
   }
 ]

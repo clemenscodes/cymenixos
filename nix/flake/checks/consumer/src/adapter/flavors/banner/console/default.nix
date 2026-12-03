@@ -1,13 +1,12 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) busybox;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
+  inherit (cymenixos.packages) busybox;
   activation_order.predecessors = [ "activation" ];
 in
 adapter {

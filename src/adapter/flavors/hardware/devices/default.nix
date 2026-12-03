@@ -1,10 +1,10 @@
-{ core, platform, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) cost port structure;
+  inherit (cymenixos) cost port structure;
 in
 port {
   adapter_cost = cost.reboot;
-  markers = [ core.authority.machine_marker ];
-  reception.structure = platform.structures.services.device_work;
+  markers = [ cymenixos.authority.machine_marker ];
+  reception.structure = cymenixos.linux.structures.services.device_work;
   interface = structure "devices interface" { };
 }

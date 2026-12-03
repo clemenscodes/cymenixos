@@ -1,11 +1,11 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    ;
   inherit (ports) preferences;
   variable = name: value: { inherit name value; };
 in

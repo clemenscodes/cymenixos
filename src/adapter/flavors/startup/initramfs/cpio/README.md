@@ -23,6 +23,9 @@ step of `steps.block_device`, and `resumption` follows `block_devices` and every
 `steps.resumption`. A contributed step,
 such as a step of `steps.root` that mounts the root, follows the markers and the steps it needs,
 and the image contains the program of every step and every contributed content. Every step of
-`steps.completion` follows every other step. Once every step has
+`steps.completion` follows every other step. Before them, the step `root_mount_points` creates
+`dev`, `proc`, `sys` and `run` below `/mnt-root` once every step of the root has mounted it, since
+`switch_root` moves its mounts there and a root that every start renews begins empty. Once every
+step has
 succeeded, `switch_root` moves to `/mnt-root` and starts the program the kernel parameter `init`
 names; when a step fails, a shell opens on the console.

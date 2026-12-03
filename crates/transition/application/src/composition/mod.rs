@@ -1,5 +1,6 @@
 use crate::port::account_database::AccountDatabase;
 use crate::port::file_system::FileSystem;
+use crate::port::package_store::PackageStore;
 use crate::port::plan_runner::PlanRunner;
 use crate::port::profile_store::ProfileStore;
 use crate::port::record_reader::RecordReader;
@@ -12,4 +13,5 @@ pub trait Composition {
     type AccountDatabase: AccountDatabase;
     type ProfileStore: ProfileStore;
     type PlanRunner: PlanRunner;
+    type PackageStore: PackageStore;
 }

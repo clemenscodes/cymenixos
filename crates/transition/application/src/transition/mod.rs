@@ -129,6 +129,8 @@ impl<C: Composition> Transition<C> {
                 entries.push(entry);
             }
         }
+        self.synchronizer()
+            .try_follow_plan(&newest_generation, "boot")?;
         let record_menu = newest_record.menu();
         let menu_parts = MenuParts {
             header: record_menu.header().to_owned(),
@@ -155,7 +157,7 @@ impl<C: Composition> Transition<C> {
         }
         self.try_activate(&generation)?;
         self.try_boot(machine_generation)?;
-        synchronizer.try_follow_switch_plan(&generation)?;
+        synchronizer.try_follow_plan(&generation, "switch")?;
         Ok(cost)
     }
 
@@ -626,6 +628,28 @@ mod tests {
     }
 
     #[test]
+    fn a_boot_follows_the_plan_boot_of_the_default_flavor_of_the_newest_generation() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        records.insert_machine_generation("/nix/store/b-generation", "b");
+        let transition = fixture::transition_factory(records);
+        let first = transition.try_boot("/nix/store/a-generation");
+
+        let second = transition.try_boot("/nix/store/b-generation");
+
+        let plans = transition.plan_runner.plans();
+        assert_eq!(first, Ok(()));
+        assert_eq!(second, Ok(()));
+        assert_eq!(
+            plans,
+            vec![
+                "/nix/store/a-generation/flavors/desktop/boot",
+                "/nix/store/b-generation/flavors/desktop/boot",
+            ]
+        );
+    }
+
+    #[test]
     fn a_boot_offers_the_default_flavor_first_in_the_menu_of_the_default_flavor_of_the_newest_generation()
      {
         let mut records = RecordReaderFixture::default();
@@ -689,8 +713,7 @@ mod tests {
 
         let expectation = Err(Error::Record {
             path: "/nix/store/a-generation/flavors.json".to_owned(),
-            description: "the default flavor server is none of the flavors desktop, gaming"
-                .to_owned(),
+            description: "default flavor server not among desktop, gaming".to_owned(),
         });
         assert_eq!(outcome, expectation);
     }
@@ -733,7 +756,13 @@ mod tests {
         assert_eq!(activation, Ok(()));
         assert_eq!(outcome, Ok(Cost::Sameness));
         assert_eq!(generations, vec!["/nix/store/b-generation"]);
-        assert_eq!(plans, vec!["/nix/store/b-generation/flavors/gaming/switch"]);
+        assert_eq!(
+            plans,
+            vec![
+                "/nix/store/b-generation/flavors/desktop/boot",
+                "/nix/store/b-generation/flavors/gaming/switch",
+            ]
+        );
         assert_eq!(
             current.as_deref(),
             Some("/nix/store/b-generation/flavors/gaming")
@@ -758,7 +787,10 @@ mod tests {
         assert_eq!(outcome, Ok(Cost::Sameness));
         assert_eq!(
             plans,
-            vec!["/nix/store/b-generation/flavors/desktop/switch"]
+            vec![
+                "/nix/store/b-generation/flavors/desktop/boot",
+                "/nix/store/b-generation/flavors/desktop/switch",
+            ]
         );
         assert_eq!(
             current.as_deref(),
@@ -806,7 +838,10 @@ mod tests {
         assert_eq!(outcome, Ok(Cost::Activation));
         assert_eq!(
             plans,
-            vec!["/nix/store/a-generation/flavors/desktop/switch"]
+            vec![
+                "/nix/store/a-generation/flavors/desktop/boot",
+                "/nix/store/a-generation/flavors/desktop/switch",
+            ]
         );
         assert_eq!(
             current.as_deref(),
@@ -832,7 +867,15 @@ mod tests {
         assert_eq!(second_boot, Ok(()));
         assert_eq!(activation, Ok(()));
         assert_eq!(outcome, Ok(Cost::Sameness));
-        assert_eq!(plans, vec!["/nix/store/a-generation/flavors/gaming/switch"]);
+        assert_eq!(
+            plans,
+            vec![
+                "/nix/store/a-generation/flavors/desktop/boot",
+                "/nix/store/b-generation/flavors/desktop/boot",
+                "/nix/store/a-generation/flavors/desktop/boot",
+                "/nix/store/a-generation/flavors/gaming/switch",
+            ]
+        );
         assert_eq!(
             current.as_deref(),
             Some("/nix/store/a-generation/flavors/gaming")

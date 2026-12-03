@@ -1,11 +1,11 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) filling;
   inherit (builtins)
     match
     readFile
     ;
-  inherit (core.module_system) filling;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     file_source
@@ -55,28 +55,34 @@ let
   text_presence = pattern: text: match ".*${pattern}.*" text != null;
   plain_text = association_text default_assembly;
   chosen_text = association_text chosen;
-  descriptions = assembly: map core.error.description assembly.errors;
+  descriptions = assembly: map cymenixos.error.description assembly.errors;
   alice_place = "preferences.alice.flavors.console.applications.associations";
   xdg_mime =
-    platform.tree.nodes."flavors/applications/associations".adapters.xdg_mime;
+    cymenixos.tree.nodes."flavors/applications/associations".adapters.xdg_mime;
+  absent_entries = {
+    collection = null;
+    entries = { };
+  };
   absent_roles = {
-    browsers = null;
-    "browsers.(browser)" = { };
-    "chat.clients" = null;
-    "chat.clients.(client)" = { };
-    "development.version_control.clients" = null;
-    "development.version_control.clients.(client)" = { };
-    "documents.office" = null;
-    "documents.viewer" = null;
-    "files.manager" = null;
-    "images.editor" = null;
-    "images.viewer" = null;
-    "media.player" = null;
+    browsers = absent_entries;
+    chat.clients = absent_entries;
+    development.version_control.clients = absent_entries;
+    documents = {
+      office = null;
+      viewer = null;
+    };
+    files.manager = null;
+    images = {
+      editor = null;
+      viewer = null;
+    };
+    media.player = null;
     package_manager = null;
     terminal = null;
-    "text.editors" = null;
-    "text.editors.(editor)" = { };
-    "text.viewer" = null;
+    text = {
+      editors = absent_entries;
+      viewer = null;
+    };
   };
   application = desktop_entry: {
     command = "program";
@@ -85,8 +91,10 @@ let
   };
   editor_application = application "editor.desktop";
   rivals = absent_roles // {
-    "media.player" = application "player.desktop";
-    "images.viewer" = application "viewer.desktop";
+    media.player.application = application "player.desktop";
+    images = absent_roles.images // {
+      viewer.application = application "viewer.desktop";
+    };
   };
   node =
     defaults:
@@ -108,11 +116,15 @@ let
   editors = xdg_mime.implementation {
     node = node { };
     dependencies = absent_roles // {
-      "text.editors" = {
-        settings.default_editor = "daily_editor";
-        entries = { };
+      text = absent_roles.text // {
+        editors = {
+          collection = {
+            settings.default_editor = "daily_editor";
+            entries = { };
+          };
+          entries.daily_editor.application = editor_application;
+        };
       };
-      "text.editors.(editor)".daily_editor.application = editor_application;
     };
   };
   editor_text = readFile (
@@ -121,11 +133,15 @@ let
   undecided = xdg_mime.implementation {
     node = node { };
     dependencies = absent_roles // {
-      "text.editors" = {
-        settings.default_editor = null;
-        entries = { };
+      text = absent_roles.text // {
+        editors = {
+          collection = {
+            settings.default_editor = null;
+            entries = { };
+          };
+          entries.daily_editor.application = editor_application;
+        };
       };
-      "text.editors.(editor)".daily_editor.application = editor_application;
     };
   };
   chatting = stated {
@@ -152,12 +168,14 @@ let
       node = node { };
       dependencies = absent_roles // {
         browsers = {
-          settings = { inherit default_browser; };
-          entries = { };
-        };
-        "browsers.(browser)" = {
-          daily_browser = browser_application "daily.desktop";
-          spare_browser = browser_application "spare.desktop";
+          collection = {
+            settings = { inherit default_browser; };
+            entries = { };
+          };
+          entries = {
+            daily_browser.application = browser_application "daily.desktop";
+            spare_browser.application = browser_application "spare.desktop";
+          };
         };
       };
     };
@@ -240,9 +258,9 @@ in
     outcome = descriptions absent;
     expectation = [
       (
-        "${alice_place}.defaults.text/plain: the dependency terminal "
-        + "needs a node of the port flavors.(flavor).applications.terminal "
-        + "with an adapter, and the configuration states none"
+        "${alice_place}.defaults.text/plain: dependency terminal "
+        + "needs a node of port flavors.(flavor).applications.terminal "
+        + "with an adapter"
       )
     ];
   }
@@ -311,55 +329,22 @@ in
   }
   {
     name = "two entries of one role without a default entry are a collision";
-    outcome = map core.error.description undecided_browsing.errors;
+    outcome = map cymenixos.error.description undecided_browsing.errors;
     expectation = [
       (
-        "defaults.text/html: the contributors browsers.daily_browser and "
-        + "browsers.spare_browser state it with different values"
+        "defaults.text/html: different values from browsers.daily_browser "
+        + "and browsers.spare_browser"
       )
     ];
   }
   {
-    name = "the command of the default editor is EDITOR in every session";
-    outcome = variables editors;
-    expectation = [
-      {
-        name = "EDITOR";
-        value = "program";
-      }
-    ];
-  }
-  {
-    name = "the command of the default browser is BROWSER in every session";
-    outcome = variables chosen_browsing;
-    expectation = [
-      {
-        name = "BROWSER";
-        value = "browser";
-      }
-    ];
-  }
-  {
-    name = "entries without a default entry name no command";
-    outcome = variables undecided_browsing ++ variables undecided;
+    name = "the associations name neither EDITOR nor BROWSER";
+    outcome =
+      variables editors
+      ++ variables chosen_browsing
+      ++ fixture.session_variables (
+        daily_editor.contributions ++ daily_browser.contributions
+      );
     expectation = [ ];
-  }
-  {
-    name = "the default editor and browser of the assembly name nvim and firefox";
-    outcome = fixture.session_variables (
-      daily_editor.contributions ++ daily_browser.contributions
-    );
-    expectation = [
-      {
-        name = "EDITOR";
-        value = "nvim";
-        separator = null;
-      }
-      {
-        name = "BROWSER";
-        value = "firefox";
-        separator = null;
-      }
-    ];
   }
 ]

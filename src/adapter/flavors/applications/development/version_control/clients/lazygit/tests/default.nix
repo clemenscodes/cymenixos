@@ -1,12 +1,14 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution type;
   inherit (builtins) head match readFile;
-  inherit (core.module_system) contribution type;
-  fixture = import ../../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../../tests/fixture {
+    inherit cymenixos platform;
+  };
   inherit (fixture) instance program_names entry_paths;
   key = "development.version_control.clients.daily_client";
   port_node =
-    platform.tree.nodes."flavors/applications/development/version_control/clients";
+    cymenixos.tree.nodes."flavors/applications/development/version_control/clients";
   adapter = port_node.adapters.lazygit;
   version_control = {
     adapter = "git";
@@ -49,7 +51,9 @@ let
     fixture.referenced_text "theme[.]yml" (head (variable_values contributions));
   active_border =
     contributions:
-    match ".*\n    activeBorderColor:\n      - '([^']*)'\n.*" (theme_text contributions);
+    match ".*\n    activeBorderColor:\n      - '([^']*)'\n.*" (
+      theme_text contributions
+    );
   settings_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -78,8 +82,8 @@ in
   {
     name = "lazygit offers its program as the command of its application";
     outcome = {
-      command = match command_pattern plain_instance.interface.command;
-      inherit (plain_instance.interface) desktop_entry media_types;
+      command = match command_pattern plain_instance.interface.application.command;
+      inherit (plain_instance.interface.application) desktop_entry media_types;
     };
     expectation = {
       command = [ ];
@@ -91,6 +95,11 @@ in
     name = "lazygit gives the shell the alias g";
     outcome = (shell_work plain_instance.contributions).aliases;
     expectation.g = "lazygit";
+  }
+  {
+    name = "control and g run lazygit through its alias in every zsh";
+    outcome = (shell_work plain_instance.contributions).initialization.body.zsh;
+    expectation = "bindkey -s '^g' 'g\\n'\n";
   }
   {
     name = "lazygit sets no variable of the session without a theme";

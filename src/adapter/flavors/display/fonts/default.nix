@@ -1,13 +1,15 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
+    packages
     port
     presence
     structure
     type
     ;
   inherit (structure) field list_field;
+  inherit (packages) nerd-fonts;
   families = structure "font families" {
     monospace = field type.text { };
     sans_serif = field type.text { };
@@ -22,8 +24,15 @@ in
 port {
   adapter_cost = cost.activation;
   presence = presence.option;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   settings = structure "fonts" {
+    packages = field (type.list type.derivation) {
+      default = [
+        nerd-fonts.iosevka
+        nerd-fonts.victor-mono
+        nerd-fonts.lilex
+      ];
+    };
     families = field families { };
     replacement = field replacement { };
   };

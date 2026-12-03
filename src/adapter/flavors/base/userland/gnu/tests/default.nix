@@ -1,4 +1,4 @@
-{ platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -8,8 +8,8 @@ let
     match
     parseDrvName
     ;
-  inherit (platform.tree.ports.flavors.base) userland;
-  adapter = platform.tree.nodes."flavors/base/userland".adapters.gnu;
+  inherit (cymenixos.tree.ports.flavors.base) userland;
+  adapter = cymenixos.tree.nodes."flavors/base/userland".adapters.gnu;
   inherit (adapter.implementation { }) interface;
   inherit (interface) commands shell;
   program_name = program: (parseDrvName program.name).name;
@@ -26,7 +26,6 @@ let
     in
     elemAt matching 0;
   store_pattern = "/nix/store/[a-z0-9]+-bash-interactive-[0-9a-z.]+/bin/sh";
-  nologin_pattern = "/nix/store/[a-z0-9]+-shadow-[0-9.]+/bin/nologin";
 in
 [
   {
@@ -46,7 +45,7 @@ in
   }
   {
     name = "the gnu userland names bash at its paths as a login shell";
-    outcome = shell.login_paths;
+    outcome = shell.login.paths;
     expectation = [
       "/bin/sh"
       "/bin/bash"
@@ -54,9 +53,9 @@ in
     ];
   }
   {
-    name = "an account of a service logs in to nologin of shadow";
-    outcome = match nologin_pattern shell.refusal;
-    expectation = [ ];
+    name = "an account of a service logs in to nologin of the hierarchy, no path of the store";
+    outcome = shell.refusal;
+    expectation = "/usr/bin/nologin";
   }
   {
     name = "the packages of the gnu userland are the base of the hierarchy";
@@ -71,6 +70,24 @@ in
       "findutils"
       "shadow"
       "kmod"
+      "gawk"
+      "diffutils"
+      "patch"
+      "gnutar"
+      "cpio"
+      "gzip"
+      "bzip2"
+      "xz"
+      "zstd"
+      "less"
+      "which"
+      "time"
+      "acl"
+      "attr"
+      "libcap"
+      "ncurses"
+      "getconf-glibc"
+      "getent-glibc"
     ];
   }
   {
@@ -135,5 +152,10 @@ in
     name = "the privileged source of su is the program su of its package";
     outcome = baseNameOf (privileged_program "/usr/bin/su").source;
     expectation = "su";
+  }
+  {
+    name = "an account of the gnu userland logs in with /bin/bash of the hierarchy";
+    outcome = shell.login.default_path;
+    expectation = "/bin/bash";
   }
 ]

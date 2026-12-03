@@ -1,10 +1,13 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins)
     fromJSON
     readFile
@@ -30,19 +33,15 @@ let
     optionalAttrs
     recursiveUpdate
     ;
-  inherit (core.module_system.collection) default_interface;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
+  inherit (cymenixos.collection) default_interface;
   inherit (structure) field;
-  inherit (core.process) invocation;
-  inherit (core.concern) binding;
+  inherit (cymenixos.process) invocation;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.development) assistants;
   inherit (ports.flavors.applications.development.version_control) clients;
+  default_variables = cymenixos.linux.applications.default_variables {
+    inherit packages;
+  };
   command = "zeditor";
   configuration_directory = ".config/zed";
   default_extensions = [
@@ -109,7 +108,7 @@ let
       server_interfaces = filterAttrs server_presence interfaces;
     in
     mapAttrs server_settings server_interfaces;
-  configuration_file = core.generation.directory_file configuration_directory;
+  configuration_file = cymenixos.generation.directory_file configuration_directory;
   difference_files = [
     "original"
     "revision"
@@ -118,37 +117,16 @@ let
     dark_mode = "dark";
     light_mode = "light";
   };
+  theme_template = readFile ./foreign_code/theme.json;
   palette_settings =
     theme:
     let
-      inherit (theme) palette;
-      inherit (palette) states;
+      theme_mode = theme_modes.${theme.mode};
+      palette_template =
+        replaceStrings [ "@theme_mode@" ] [ theme_mode ]
+          theme_template;
     in
-    {
-      theme = {
-        mode = theme_modes.${theme.mode};
-        dark = "One Dark";
-        light = "One Light";
-      };
-      "experimental.theme_overrides" = {
-        background = palette.background;
-        "editor.background" = palette.background;
-        "editor.foreground" = palette.foreground;
-        "editor.active_line.background" = palette.selection;
-        text = palette.foreground;
-        "text.muted" = palette.subtext;
-        "text.accent" = palette.accent;
-        border = palette.border;
-        "element.selected" = palette.selection;
-        "panel.background" = palette.shadow;
-        "status_bar.background" = palette.shadow;
-        "title_bar.background" = palette.shadow;
-        "tab_bar.background" = palette.shadow;
-        error = states.error;
-        success = states.success;
-        warning = states.warning;
-      };
-    };
+    fromJSON (cymenixos.appearance.palette_text theme.palette palette_template);
 in
 adapter {
   port = ports.flavors.applications.text.editors;
@@ -173,6 +151,8 @@ adapter {
     {
       node,
       settings,
+      collection,
+      entries,
       dependencies,
       ...
     }:
@@ -188,43 +168,35 @@ adapter {
         '';
       };
       program = "${editor_package}/bin/${command}";
-      font_exceptions = node.appearance.fonts;
-      monospace_font = binding {
-        interface = dependencies.monospace;
-        exception = font_exceptions.monospace;
-      };
-      text_font = binding {
-        interface = dependencies.text;
-        exception = font_exceptions.text;
-      };
-      font_errors =
+      font_concern =
         name:
-        core.concern.errors {
-          interface = dependencies.${name};
-          exception = font_exceptions.${name};
+        cymenixos.concern {
+          port = ports.flavors.appearance.fonts.${name};
+          interface = dependencies.fonts.${name};
+          exception = node.appearance.fonts.${name};
           path = [
             "appearance"
             "fonts"
             name
           ];
-          key = ports.flavors.appearance.fonts.${name}.key;
         };
+      monospace_concern = font_concern "monospace";
+      text_concern = font_concern "text";
+      monospace_font = monospace_concern.value;
+      text_font = text_concern.value;
       monospace_part = monospace_settings monospace_font;
       text_part = text_settings text_font;
       font_settings = monospace_part // text_part;
-      bound_theme = binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      bound_theme_errors = core.concern.errors {
+      bound_theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      bound_theme = bound_theme_concern.value;
       theme_settings = optionalAttrs (bound_theme != null) (
         palette_settings bound_theme
       );
@@ -236,7 +208,7 @@ adapter {
         font_settings // extension_settings // theme_settings // server_part;
       user_settings = recursiveUpdate foreign_settings adapter_settings;
       client = default_interface dependencies.clients "default_client";
-      client_command = client.command or "";
+      client_command = client.application.command or "";
       tasks = fromJSON task_template ++ client_tasks client;
       placeholders = [
         "@editor@"
@@ -251,9 +223,15 @@ adapter {
       task_text = replaceStrings placeholders replacements (toJSON tasks);
       settings_file = writeText "settings.json" (toJSON user_settings);
       tasks_file = writeText "tasks.json" task_text;
+      variables = default_variables {
+        placeholder = "editor";
+        variable_name = "EDITOR";
+        inherit collection entries command;
+      };
     in
     {
-      errors = bound_theme_errors ++ font_errors "monospace" ++ font_errors "text";
+      errors =
+        bound_theme_concern.errors ++ monospace_concern.errors ++ text_concern.errors;
       interface = {
         application = {
           inherit command;
@@ -278,6 +256,7 @@ adapter {
             editor_package
             television
           ];
+          session = { inherit variables; };
           files = [
             (configuration_file "settings.json" "${settings_file}")
             (configuration_file "keymap.json" "${./foreign_code/keymap.json}")

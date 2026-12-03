@@ -1,10 +1,14 @@
-{ core }:
+{ cymenixos, ... }:
 let
   ports.system.hardware.firmware.platform = {
     key = "system.hardware.firmware.platform";
     dependencies = { };
   };
-  bios = import ../. { inherit core ports; };
+  bios = import ../. {
+    cymenixos = cymenixos // {
+      inherit ports;
+    };
+  };
 in
 [
   {

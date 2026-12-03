@@ -235,7 +235,7 @@ PanelWindow {
                             text: "← Back"
                             color: backHover.containsMouse ? Theme.activeTextColor : Theme.textColor
                             font.family: Theme.fontFamily
-                            font.pixelSize: 13
+                            font.pixelSize: Theme.fontSize
                             font.bold: backHover.containsMouse
                         }
 
@@ -253,7 +253,7 @@ PanelWindow {
                     visible: subMenu.isSubMenu
                     width: parent.width
                     height: visible ? 1 : 0
-                    color: "#555"
+                    color: Theme.mutedColor
                 }
 
                 // ----- Menu items -----
@@ -271,7 +271,7 @@ PanelWindow {
                             anchors.centerIn: parent
                             width: parent.width - 12
                             height: 1
-                            color: "#555"
+                            color: Theme.mutedColor
                         }
 
                         Rectangle {
@@ -310,7 +310,7 @@ PanelWindow {
                                     ? Theme.mutedColor
                                     : (itemHover.containsMouse ? Theme.activeTextColor : Theme.textColor)
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 13
+                                font.pixelSize: Theme.fontSize
                                 font.bold: itemHover.containsMouse
                                 elide: Text.ElideRight
                             }
@@ -324,7 +324,7 @@ PanelWindow {
                                 text: "▸"
                                 color: itemHover.containsMouse ? Theme.activeTextColor : Theme.textColor
                                 font.family: Theme.fontFamily
-                                font.pixelSize: 12
+                                font.pixelSize: Theme.fontSize - 1
                             }
 
                             MouseArea {

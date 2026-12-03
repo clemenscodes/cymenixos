@@ -1,9 +1,11 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos)
+    contribution
+    filling
+    packages
+    type
+    ;
   inherit (builtins)
     attrNames
     filter
@@ -11,16 +13,15 @@ let
     match
     readFile
     ;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     file_source
     program_names
     shell_work
     ;
-  agent_node = platform.tree.nodes."flavors/applications/keys/agent";
-  gnupg = agent_node.adapters.gnupg;
+  agent_node = cymenixos.tree.nodes."flavors/applications/keys/agent";
+  inherit (agent_node.adapters) gnupg;
   key = {
     file = "/keys/alice.asc";
     fingerprint = "ABCD1234";
@@ -85,9 +86,12 @@ let
   agent_source = file_source ".gnupg/gpg-agent.conf";
   pinentry_program =
     stated_contributions:
-    match "pinentry-program [^\n]*/bin/(pinentry-[a-z]+)\n.*" (
-      readFile (agent_source stated_contributions)
-    );
+    let
+      captures = match "pinentry-program [^\n]*-(pinentry-[a-z]+)-[0-9][^\n]*(\n.*)?" (
+        readFile (agent_source stated_contributions)
+      );
+    in
+    if captures == null then null else head captures;
   signing_pattern = "/nix/store/[a-z0-9]{32}-gnupg-[0-9.]+/bin/gpg2";
   prompt_instance = agent_instance {
     agent.adapters.gnupg.passphrase.prompt = packages.pinentry-tty;
@@ -96,7 +100,7 @@ in
 [
   {
     name = "a machine whose agent of the keys is gnupg assembles";
-    outcome = map core.error.description default_instance.errors;
+    outcome = map cymenixos.error.description default_instance.errors;
     expectation = [ ];
   }
   {
@@ -128,6 +132,25 @@ in
     expectation = [ "gpg_agent" ];
   }
   {
+    name =
+      "the agent of gnupg lives as long as the program its supervisor keeps,"
+      + " whoever moves its socket";
+    outcome =
+      let
+        service = head (home_values [ "session" "services" "login" ] default_instance);
+        argument_text = argument: argument.text;
+      in
+      map argument_text service.invocation.arguments;
+    expectation = [
+      "--daemon"
+      "--no-detach"
+      "--disable-check-own-socket"
+      "--"
+      "${packages.coreutils}/bin/sleep"
+      "infinity"
+    ];
+  }
+  {
     name = "gnupg initializes zsh in the body of its initialization";
     outcome = attrNames (shell_work contributions).initialization.body;
     expectation = [ "zsh" ];
@@ -152,8 +175,8 @@ in
       prompt_instance.contributions
     ];
     expectation = [
-      [ "pinentry-curses" ]
-      [ "pinentry-tty" ]
+      "pinentry-curses"
+      "pinentry-tty"
     ];
   }
   {
@@ -194,6 +217,7 @@ in
         "/home/alice/.gnupg"
         "--batch"
         "--quiet"
+        "--no-autostart"
         "--import"
         "/keys/alice.asc"
       ];
@@ -202,6 +226,7 @@ in
         "/home/bob/.gnupg"
         "--batch"
         "--quiet"
+        "--no-autostart"
         "--import"
         "/keys/alice.asc"
       ];

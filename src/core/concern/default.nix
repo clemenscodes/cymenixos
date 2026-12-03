@@ -10,12 +10,11 @@ let
     ;
   inherit (module_system) overlay table type;
   inherit (table) identity item_key path_item;
-  inherit (type) attribute_set_presence;
-  strict_member = current: name: current.${name};
+  inherit (type) attribute_set_presence member;
   stated_values =
     exception:
     let
-      value = path: foldl' strict_member exception path;
+      value = path: foldl' member exception path;
       set_names =
         path:
         let
@@ -55,29 +54,31 @@ let
       compositions = table item_key composed_value items;
     in
     compositions.${toJSON [ ]};
-  binding =
-    { interface, exception }:
+in
+{
+  port,
+  interface,
+  exception,
+  path,
+}:
+let
+  stated_exception = stated_values exception;
+  exception_presence = stated_exception != { };
+  absence_error = error.absence.concern {
+    inherit path;
+    inherit (port) key;
+  };
+  value =
     if interface == null then
       null
     else
       overlay {
         base = interface;
-        value = stated_values exception;
+        value = stated_exception;
       };
-  binding_errors =
-    {
-      interface,
-      exception,
-      path,
-      key,
-    }:
-    let
-      exception_presence = stated_values exception != { };
-      absence_error = error.absence.concern { inherit path key; };
-    in
+  errors =
     if interface == null && exception_presence then [ absence_error ] else [ ];
 in
 {
-  inherit binding;
-  errors = binding_errors;
+  inherit value errors;
 }

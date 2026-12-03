@@ -1,8 +1,8 @@
-{ core }:
+{ cymenixos, ... }:
 let
   shutdown = import ../. {
     coreutils = "/coreutils";
-    inherit (core) process;
+    inherit (cymenixos) process;
     util-linux = "/util-linux";
   };
   argument_text = argument: argument.text;

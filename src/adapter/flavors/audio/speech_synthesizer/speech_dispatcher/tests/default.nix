@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -7,8 +7,8 @@ let
     map
     parseDrvName
     ;
-  inherit (core.module_system) filling type;
-  inherit (platform.tree) nodes;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree) nodes;
   port_path = "flavors/audio/speech_synthesizer";
   adapter = nodes.${port_path}.adapters.speech_dispatcher;
   settings = filling {

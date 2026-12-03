@@ -1,7 +1,11 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  fonts = import ../. { inherit core; };
+  inherit (builtins) length;
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  fonts = cymenixos.tree.nodes."flavors/display/fonts".port;
   families = {
     monospace = "Iosevka";
     sans_serif = "Iosevka";
@@ -56,6 +60,34 @@ in
       emoji = "Noto Color Emoji";
       families = [ ];
     };
+  }
+  {
+    name = "the fonts install three families of fonts by default";
+    outcome =
+      length
+        (filled {
+          inherit families;
+          replacement.family = "Iosevka";
+        }).packages;
+    expectation = 3;
+  }
+  {
+    name = "a list of derivations conforms as the packages of the fonts";
+    outcome = errors {
+      inherit families;
+      replacement.family = "Iosevka";
+      packages = [ ];
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a package of the fonts that is no derivation is a mismatch";
+    outcome = errors {
+      inherit families;
+      replacement.family = "Iosevka";
+      packages = [ "Iosevka" ];
+    };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "families and a replacement conform";

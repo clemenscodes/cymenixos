@@ -1,12 +1,17 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) readFile;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    permission
+    ports
+    process
+    structure
+    type
+    ;
+  inherit (cymenixos.packages)
     callPackage
     coreutils
     lib
@@ -26,16 +31,9 @@ let
     optional
     optionals
     ;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field;
-  inherit (core) permission process;
-  inherit (core.module_system.contribution) values;
-  type_mismatch = core.module_system.error.mismatch.type;
+  inherit (cymenixos.contribution) values;
+  type_mismatch = cymenixos.error.mismatch.type;
   state_directory = "/var/lib/libvirt";
   configuration_file = name: {
     path = "${state_directory}/${name}";
@@ -135,9 +133,9 @@ let
     name = "qemu-libvirtd";
     groups = [ "kvm" ];
   };
-  kvm_need = permission.need {
+  hardware_virtualization_need = permission.need {
     principal = permission.principal.service_identity emulator_account.name;
-    resource = permission.resources.kvm;
+    resource = permission.resources.hardware_virtualization;
     actions = [ "use" ];
     mechanisms = [ "group" ];
   };
@@ -173,7 +171,7 @@ let
         })
         (contribution ports.flavors.security.authorization {
           providers = [ libvirt ] ++ offers.authorization;
-          needs = [ kvm_need ];
+          needs = [ hardware_virtualization_need ];
         })
         (contribution ports.flavors.network.protection.firewall {
           bridges = [ "virbr0" ];

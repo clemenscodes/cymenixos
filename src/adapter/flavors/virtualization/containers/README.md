@@ -25,3 +25,6 @@ container that has stopped, every network no container uses and every image no c
 through a task of `flavors.(flavor).services.task_scheduler`. An hour beyond 23 and a minute beyond
 59 are refused. Only an engine of the machine prunes, so a pruning of an engine of the accounts is
 an error. Replacing the adapter of an engine, or changing a setting, costs an activation.
+
+The port also builds the task of pruning of an engine, `pruning_task`, from the program of the
+engine, its name and its time, so every adapter of an engine hands the scheduler the same task.

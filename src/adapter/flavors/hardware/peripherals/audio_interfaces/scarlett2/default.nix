@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrValues
@@ -12,7 +7,7 @@ let
     readFile
     toString
     ;
-  inherit (packages)
+  inherit (cymenixos.packages)
     alsa-utils
     coreutils
     lib
@@ -20,7 +15,7 @@ let
     writeTextDir
     ;
   inherit (lib) concatStrings optional;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos) adapter contribution ports;
   controls_program = writeShellApplication {
     name = "scarlett2-controls";
     runtimeInputs = [

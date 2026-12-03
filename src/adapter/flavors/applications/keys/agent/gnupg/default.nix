@@ -1,14 +1,18 @@
-{
-  core,
-  platform,
-  ports,
-  packages,
-  account_home,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    account_home
+    adapter
+    contribution
+    packages
+    ports
+    process
+    structure
+    type
+    ;
   inherit (builtins) readFile replaceStrings;
   inherit (packages)
+    coreutils
     gnupg
     lib
     pinentry-curses
@@ -20,14 +24,7 @@ let
     optionals
     toLower
     ;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field;
-  inherit (core) process;
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
   passphrase = structure "gnupg passphrase" {
@@ -41,7 +38,7 @@ let
       ];
     };
   };
-  private_directory = platform.private_directory ".gnupg";
+  private_directory = cymenixos.linux.private_directory ".gnupg";
   option_line = option: "${option}\n";
   trust_line = key: "${key.fingerprint}:6:\n";
   import_step_name = key: "gnupg_key_${toLower key.fingerprint}";
@@ -79,6 +76,7 @@ adapter {
         "${home}/${private_directory.path}"
         "--batch"
         "--quiet"
+        "--no-autostart"
       ];
       invocation =
         options:
@@ -123,6 +121,10 @@ adapter {
       agent_invocation = process.invocation "${package}/bin/gpg-agent" [
         "--daemon"
         "--no-detach"
+        "--disable-check-own-socket"
+        "--"
+        "${coreutils}/bin/sleep"
+        "infinity"
       ];
     in
     {

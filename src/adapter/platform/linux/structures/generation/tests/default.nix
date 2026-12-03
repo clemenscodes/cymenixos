@@ -31,6 +31,7 @@ in
       "accounts"
       "configuration_files"
       "directories"
+      "graphical_session_programs"
       "groups"
       "host_names"
       "links"
@@ -55,6 +56,7 @@ in
       start = [ ];
       transition = [ ];
       completion = [ ];
+      boot = [ ];
     };
   }
   {

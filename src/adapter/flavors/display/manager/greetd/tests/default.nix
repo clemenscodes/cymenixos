@@ -1,8 +1,14 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) elemAt head;
-  inherit (core.module_system) filling type;
-  lib.optionalString = condition: text: if condition then text else "";
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  lib = {
+    optional = condition: value: if condition then [ value ] else [ ];
+    optionalString = condition: text: if condition then text else "";
+  };
   packages = {
     inherit lib;
     greetd = "/greetd";
@@ -10,8 +16,9 @@ let
     writeText = _: text: text;
   };
   greetd = import ../. {
-    inherit core packages;
-    inherit (platform.tree) ports;
+    cymenixos = cymenixos // {
+      inherit packages;
+    };
   };
   settings = filling {
     type = greetd.settings;
@@ -25,12 +32,43 @@ let
         inherit value;
       }
     );
-  outcome =
-    stated_settings:
+  node.automatic_login = null;
+  seated_outcome =
+    seat:
     greetd.implementation {
-      node = { };
-      settings = stated_settings;
+      inherit node;
+      inherit settings;
+      dependencies = {
+        inherit seat;
+        login = null;
+      };
     };
+  logged_service =
+    head
+      (head
+        (greetd.implementation {
+          inherit node;
+          inherit settings;
+          dependencies = {
+            seat = null;
+            login = { };
+          };
+        }).contributions
+      ).value.services;
+  login_outcome =
+    stated_node: stated_settings:
+    greetd.implementation {
+      node = stated_node;
+      settings = stated_settings;
+      dependencies = {
+        seat = null;
+        login = null;
+      };
+    };
+  outcome = login_outcome node;
+  port_key = port: port.key;
+  seated_service =
+    seat: head (head (seated_outcome seat).contributions).value.services;
   inherit (outcome settings) contributions;
   contribution_value = contribution: contribution.value;
   contribution_values = map contribution_value contributions;
@@ -38,33 +76,41 @@ let
   contribution_receivers = map contribution_receiver contributions;
   argument_text = argument: argument.text;
   service_arguments =
-    stated_settings:
+    stated_node: stated_settings:
     let
-      first_value = (head (outcome stated_settings).contributions).value;
+      stated_outcome = login_outcome stated_node stated_settings;
+      first_value = (head stated_outcome.contributions).value;
     in
     (head first_value.services).invocation.arguments;
   service = head (head contribution_values).services;
   configuration_text =
-    stated_settings:
-    elemAt (map argument_text (service_arguments stated_settings)) 1;
-  session_settings = settings // {
-    terminal = 2;
-    initial_session = {
-      account = "alice";
+    stated_node: stated_settings:
+    elemAt (map argument_text (service_arguments stated_node stated_settings)) 1;
+  automatic_login = {
+    account = "alice";
+    session = {
+      desktop_entry = "hyprland.desktop";
       command = "/usr/bin/Hyprland";
     };
+    repetition = "single_login";
+  };
+  login_node.automatic_login = automatic_login;
+  repeated_node.automatic_login = automatic_login // {
+    repetition = "repeated_login";
+  };
+  terminal_settings = settings // {
+    terminal = 2;
+  };
+  repeated_outcome = login_outcome repeated_node settings;
+  error_summary = stated_error: {
+    inherit (stated_error) variant path;
   };
 in
 [
   {
-    name = "greetd runs on the first terminal and has no initial session";
-    outcome = {
-      inherit (settings) terminal initial_session;
-    };
-    expectation = {
-      terminal = 1;
-      initial_session = null;
-    };
+    name = "greetd runs on the first terminal";
+    outcome = settings.terminal;
+    expectation = 1;
   }
   {
     name = "greetd greets with tuigreet and remembers the session by default";
@@ -87,7 +133,7 @@ in
     name = "greetd starts its binary with its configuration as one service";
     outcome = {
       inherit (service) name;
-      program = service.invocation.program;
+      inherit (service.invocation) program;
     };
     expectation = {
       name = "greetd";
@@ -96,7 +142,7 @@ in
   }
   {
     name = "the configuration of greetd without a session has its greeter only";
-    outcome = configuration_text settings;
+    outcome = configuration_text node settings;
     expectation = ''
       [terminal]
       vt = 1
@@ -108,8 +154,8 @@ in
     '';
   }
   {
-    name = "an initial session adds its account and its command";
-    outcome = configuration_text session_settings;
+    name = "an automatic login adds its account and the command of its session";
+    outcome = configuration_text login_node terminal_settings;
     expectation = ''
       [terminal]
       vt = 2
@@ -143,23 +189,46 @@ in
     ];
   }
   {
-    name = "an initial session without its command misses a field";
-    outcome = errors { initial_session.account = "alice"; };
-    expectation = [ "field_absence" ];
+    name = "an automatic login that greetd starts once yields no error";
+    outcome = (login_outcome login_node settings).errors;
+    expectation = [ ];
   }
   {
-    name = "an initial session with its account and its command conforms";
-    outcome = errors {
-      initial_session = {
-        account = "alice";
-        command = "/usr/bin/Hyprland";
-      };
-    };
-    expectation = [ ];
+    name = "a repeated automatic login is an error at greetd, which starts it once";
+    outcome = map error_summary repeated_outcome.errors;
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "automatic_login"
+          "repetition"
+        ];
+      }
+    ];
+  }
+  {
+    name = "the initial session is no setting of greetd but of its port";
+    outcome = errors { initial_session.account = "alice"; };
+    expectation = [ "field_excess" ];
   }
   {
     name = "a terminal of greetd that is no integer is a mismatch";
     outcome = errors { terminal = "tty1"; };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "greetd starts no sooner than the seat of its flavor";
+    outcome = map port_key (seated_service { }).dependencies;
+    expectation = [ "flavors.(flavor).session.seat" ];
+  }
+  {
+    name = "greetd starts no sooner than the login of its flavor is ready";
+    outcome = map port_key logged_service.dependencies;
+    expectation = [ "flavors.(flavor).session.login" ];
+  }
+  {
+    name = "greetd waits for no seat where its flavor has none";
+    outcome = (seated_service null).dependencies;
+    expectation = [ ];
   }
 ]

@@ -1,12 +1,7 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) cacert;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos.packages) cacert;
+  inherit (cymenixos) adapter contribution ports;
   bundle_paths = [
     "/etc/ssl/certs/ca-certificates.crt"
     "/etc/ssl/certs/ca-bundle.crt"

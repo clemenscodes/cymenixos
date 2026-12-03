@@ -16,6 +16,7 @@ use transition_core_entry::entry::Entry;
 
 use entry_document::EntryDocument;
 pub use error::Error;
+use error::parts::ErrorParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct StateStore {
@@ -35,10 +36,10 @@ impl From<()> for StateStore {
 }
 
 fn path_error(path: &std::path::Path, description: &impl core::fmt::Display) -> Error {
-    Error {
+    Error::from(ErrorParts {
         path: path.display().to_string(),
         description: description.to_string(),
-    }
+    })
 }
 
 impl StateStore {
@@ -233,10 +234,10 @@ mod tests {
 
         let writing = store.try_write_managed_entries(&entries);
 
-        let expectation = Err(Error {
+        let expectation = Err(Error::from(ErrorParts {
             path: "/usr/bin".to_owned(),
-            description: "a mirror is never recorded, only its expansion".to_owned(),
-        });
+            description: "mirror not expanded".to_owned(),
+        }));
         assert_eq!(writing, expectation);
         Ok(())
     }

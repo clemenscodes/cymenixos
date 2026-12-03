@@ -18,9 +18,8 @@ impl From<()> for CapabilityController {
 }
 
 fn try_read_sets() -> Result<CapabilitySets, Error> {
-    rustix::thread::capabilities(None).map_err(|source| Error {
-        description: format!("the capabilities of the process cannot be read: {source}"),
-    })
+    rustix::thread::capabilities(None)
+        .map_err(|source| Error::from(format!("capabilities unreadable: {source}")))
 }
 
 impl capability_controller::CapabilityController for CapabilityController {
@@ -40,11 +39,11 @@ impl capability_controller::CapabilityController for CapabilityController {
             permitted: sets.permitted,
             inheritable: sets.inheritable | raised,
         };
-        rustix::thread::set_capabilities(None, raised_sets).map_err(|source| Error {
-            description: format!(
-                "the capabilities {:#x} cannot be raised into the inheritable set: {source}",
+        rustix::thread::set_capabilities(None, raised_sets).map_err(|source| {
+            Error::from(format!(
+                "capabilities {:#x} not raised into the inheritable set: {source}",
                 capabilities.bits()
-            ),
+            ))
         })?;
         for position in 0..CAPABILITY_POSITION_LIMIT {
             let bit = 1u64 << position;
@@ -53,10 +52,10 @@ impl capability_controller::CapabilityController for CapabilityController {
             }
             let capability = rustix::thread::CapabilitySet::from_bits_retain(bit);
             rustix::thread::configure_capability_in_ambient_set(capability, true).map_err(
-                |source| Error {
-                    description: format!(
-                        "the capability {position} cannot be raised into the ambient set: {source}"
-                    ),
+                |source| {
+                    Error::from(format!(
+                        "capability {position} not raised into the ambient set: {source}"
+                    ))
                 },
             )?;
         }

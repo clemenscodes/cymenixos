@@ -1,7 +1,8 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system) filling type;
-  forges = platform.tree.ports.flavors.applications.development.version_control.forges;
+  inherit (cymenixos) filling type;
+  forges =
+    cymenixos.tree.ports.flavors.applications.development.version_control.forges;
   errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -23,7 +24,7 @@ let
     value = { };
   };
   marker_name = marker: marker.name;
-  invocation = core.process.invocation "/usr/bin/gh" [
+  invocation = cymenixos.process.invocation "/usr/bin/gh" [
     "auth"
     "git-credential"
   ];

@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -9,9 +6,9 @@ let
     head
     length
     ;
-  inherit (core.module_system) type;
+  inherit (cymenixos) type;
   cacert =
-    platform.tree.nodes."flavors/security/certificate_authorities".adapters.cacert;
+    cymenixos.tree.nodes."flavors/security/certificate_authorities".adapters.cacert;
   implementation_for =
     exclusions:
     cacert.implementation {

@@ -1,102 +1,76 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) concatStringsSep;
+  inherit (builtins)
+    concatStringsSep
+    readFile
+    replaceStrings
+    ;
   inherit (packages)
     callPackage
     fontconfig
     linkFarm
-    nerd-fonts
     symlinkJoin
     writeText
     ;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
-    structure
-    type
+    packages
+    ports
     ;
-  inherit (structure) field;
-  header = ''
-    <?xml version="1.0"?>
-    <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-  '';
-  preference = generic_family: family: ''
-    <alias binding="same">
-      <family>${generic_family}</family>
-      <prefer><family>${family}</family></prefer>
-    </alias>
-  '';
-  assignment = ''<edit name="family" mode="assign" binding="same">'';
-  replacement_match = default_family: family: ''
-    <match target="pattern">
-      <test name="family"><string>${family}</string></test>
-      ${assignment}<string>${default_family}</string></edit>
-    </match>
-  '';
-  entry_point = writeText "fonts.conf" ''
-    ${header}
-    <fontconfig>
-      <dir>/usr/share/fonts</dir>
-      <cachedir>/var/cache/fontconfig</cachedir>
-      <include ignore_missing="yes">conf.d</include>
-    </fontconfig>
-  '';
+  inherit (cymenixos.linux.font_configuration) preference;
+  inherit (cymenixos.linux.paths) font_cache;
+  foreign_text = name: readFile (./foreign_code + "/${name}");
+  replacement_rule =
+    default_family: family:
+    replaceStrings [ "@family@" "@default_family@" ] [ family default_family ] (
+      foreign_text "replacement.conf"
+    );
 in
 adapter {
   port = ports.flavors.display.fonts;
   name = "fontconfig";
   receivers = [ ports.flavors.base.hierarchy ];
-  settings = structure "fontconfig" {
-    packages = field (type.list type.derivation) {
-      default = [
-        nerd-fonts.iosevka
-        nerd-fonts.victor-mono
-        nerd-fonts.lilex
-      ];
-    };
-  };
   implementation =
-    {
-      node,
-      settings,
-      ...
-    }:
+    { node, ... }:
     let
       inherit (node) families replacement;
-      replacement_rule = replacement_match replacement.family;
-      replacement_rules = map replacement_rule replacement.families;
-      default_file = writeText "52-default-fonts.conf" ''
-        ${header}
-        <fontconfig>
-        ${preference "sans-serif" families.sans_serif}
-        ${preference "serif" families.serif}
-        ${preference "monospace" families.monospace}
-        ${preference "emoji" families.emoji}
-        </fontconfig>
-      '';
-      local_file = writeText "local.conf" ''
-        ${header}
-        <fontconfig>
-        ${concatStringsSep "\n" replacement_rules}
-        </fontconfig>
-      '';
+      replacement_rules = map (replacement_rule replacement.family) replacement.families;
+      preferences = concatStringsSep "" [
+        (preference families.sans_serif "sans-serif")
+        (preference families.serif "serif")
+        (preference families.monospace "monospace")
+        (preference families.emoji "emoji")
+      ];
+      default_file = writeText "52-default-fonts.conf" (
+        replaceStrings [ "@preferences@" ] [ preferences ] (
+          foreign_text "52-default-fonts.conf"
+        )
+      );
+      local_file = writeText "local.conf" (
+        replaceStrings [ "@replacements@" ] [ (concatStringsSep "" replacement_rules) ]
+          (foreign_text "local.conf")
+      );
       default_files = linkFarm "fontconfig-default-files" [
         {
           name = "52-default-fonts.conf";
           path = default_file;
         }
       ];
+      package_files = "${fontconfig.out}/etc/fonts/conf.d";
       configuration_files = symlinkJoin {
         name = "fontconfig-conf.d";
         paths = [
-          "${fontconfig.out}/etc/fonts/conf.d"
+          package_files
           default_files
         ];
+        postBuild = ''
+          for link in "$out"/*; do
+            if [ ! -e "$link" ]; then
+              ln --symbolic --force "${package_files}/$(basename "$link")" "$link"
+            fi
+          done
+        '';
       };
       configuration_directory = linkFarm "fontconfig-configuration" [
         {
@@ -112,14 +86,17 @@ adapter {
           path = configuration_files;
         }
       ];
+      entry_point = writeText "fonts.conf" (
+        replaceStrings [ "@cache@" ] [ font_cache ] (foreign_text "fonts.conf")
+      );
       x11_font_directory = callPackage ./x11_font_directory {
-        font_packages = settings.packages;
+        font_packages = node.packages;
       };
     in
     {
       contributions = [
         (contribution ports.flavors.base.hierarchy {
-          programs = settings.packages ++ [
+          programs = node.packages ++ [
             fontconfig
             x11_font_directory
           ];

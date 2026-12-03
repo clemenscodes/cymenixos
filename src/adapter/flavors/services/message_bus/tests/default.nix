@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  message_bus = import ../. { inherit core platform; };
+  inherit (cymenixos) type;
+  message_bus = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
   errors =
     stated_type: value:

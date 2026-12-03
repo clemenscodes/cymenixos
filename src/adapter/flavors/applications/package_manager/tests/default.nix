@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  package_manager = import ../. { inherit core platform; };
-  inherit (platform.structures.applications) application;
+  package_manager = import ../. { inherit cymenixos; };
+  inherit (cymenixos.linux.structures.applications) interface;
   marker_name = marker: marker.name;
 in
 [
@@ -27,7 +27,7 @@ in
   }
   {
     name = "the package manager offers the interface of an application";
-    outcome = package_manager.interface == application;
+    outcome = package_manager.interface == interface;
     expectation = true;
   }
 ]

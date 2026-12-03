@@ -1,46 +1,28 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) kmod lib;
-  inherit (lib) optional;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    permission
+    ports
+    process
     structure
     type
     ;
+  inherit (cymenixos.packages) kmod lib;
+  inherit (lib) optional;
   inherit (structure) field;
-  inherit (core) permission process;
   inherit (permission.resources) container_engine;
   group_realization = {
     resource_name = container_engine.name;
     actions = [ "administer" ];
     group = "docker";
-    messages = [ ];
   };
   daemon_file = {
     path = "/etc/docker/daemon.json";
     source = "${./foreign_code/daemon.json}";
   };
-  pruning_task =
-    {
-      docker,
-      engine,
-      pruning,
-    }:
-    {
-      name = "container_pruning_${engine}";
-      invocation = process.invocation "${docker}/bin/docker" [
-        "system"
-        "prune"
-        "--force"
-      ];
-      time = { inherit (pruning) hour minute; };
-    };
   state_directory = {
     path = "/var/lib/docker";
     mode = "0710";
@@ -71,7 +53,10 @@ let
     }:
     let
       pruning_presence = pruning != null;
-      task = pruning_task { inherit docker engine pruning; };
+      task = ports.flavors.virtualization.containers.pruning_task {
+        program = "${docker}/bin/docker";
+        inherit engine pruning;
+      };
       task_contribution = contribution ports.flavors.services.task_scheduler {
         tasks = [ task ];
       };

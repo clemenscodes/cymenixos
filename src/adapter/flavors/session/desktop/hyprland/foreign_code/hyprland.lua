@@ -43,7 +43,7 @@ hl.config({
 
 @colors@
 hl.on("hyprland.start", function()
-  hl.exec_cmd("@dbus@/bin/dbus-update-activation-environment DISPLAY HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE && @graphical_session_program@")
+  hl.exec_cmd("@graphical_session_program@")
 end)
 
 -- Wake the display from NightLight's display off on any key or mouse movement

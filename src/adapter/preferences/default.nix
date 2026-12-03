@@ -1,25 +1,22 @@
-{
-  core,
-  platform,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
+    linux
     port
+    ports
     structure
     type
     ;
   inherit (structure) field list_field;
-  inherit (core.authority) account_marker;
-  inherit (platform.structures.generation) configuration_file managed_directory;
-  inherit (core.generation.structures)
+  inherit (cymenixos.authority) account_marker;
+  inherit (linux.structures.generation) configuration_file managed_directory;
+  inherit (cymenixos.generation.structures)
     managed_link
     session_variable
     ;
-  inherit (core.process.structures) step;
-  inherit (core.services.structures.work.account.fields) services;
+  inherit (cymenixos.process.structures) step;
+  inherit (cymenixos.services.structures.work.account.fields) services;
   home_session = structure "home session" {
     variables = list_field session_variable;
     inherit services;

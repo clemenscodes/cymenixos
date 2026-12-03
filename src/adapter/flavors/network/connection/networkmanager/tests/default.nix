@@ -1,19 +1,26 @@
-{ platform, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
     concatStringsSep
+    elem
     filter
     head
     elemAt
     genList
+    match
     parseDrvName
     ;
+  inherit (cymenixos) packages;
+  inherit (cymenixos.packages.lib) unique;
   node_path = "flavors/network/connection";
-  networkmanager = platform.tree.nodes.${node_path}.adapters.networkmanager;
+  networkmanager = cymenixos.tree.nodes.${node_path}.adapters.networkmanager;
   home_network = {
     name = "home";
-    passphrase_file = "/run/secrets/home";
+    passphrase = {
+      file = "/run/secrets/home";
+      variable = null;
+    };
     priority = 0;
     addressing = {
       internet_protocol_version_4 = "automatic";
@@ -24,6 +31,7 @@ let
     {
       managed_device_kinds,
       networks,
+      manifest,
     }:
     networkmanager.implementation {
       node = {
@@ -37,8 +45,8 @@ let
       dependencies.name_resolution = null;
       contributions = [ ];
       collection = { };
-      entries = { };
-      manifest = { };
+      entries.flavor = "desktop";
+      inherit manifest;
       context = { };
     };
   everything = implementation {
@@ -48,36 +56,123 @@ let
       "ethernet"
     ];
     networks = { };
+    manifest = [ ];
   };
   without_modem = implementation {
     managed_device_kinds = [ "ethernet" ];
     networks = { };
+    manifest = [ ];
   };
   with_network = implementation {
     managed_device_kinds = [ "wifi" ];
     networks.home = home_network;
+    manifest = [ ];
   };
+  authorization_entry = flavor: {
+    path = [
+      "flavors"
+      flavor
+      "security"
+      "authorization"
+    ];
+    entry_names = { inherit flavor; };
+    adapter_name = "polkit";
+  };
+  authorization_outcome =
+    flavor:
+    implementation {
+      managed_device_kinds = [ "wwan" ];
+      networks = { };
+      manifest = [ (authorization_entry flavor) ];
+    };
+  dependency_key = port: port.key;
+  service_dependencies = service: {
+    inherit (service) name;
+    keys = map dependency_key service.dependencies;
+  };
+  dependency_table = outcome: map service_dependencies (services outcome);
+  bus_key = "flavors.(flavor).services.message_bus";
+  authorization_key = "flavors.(flavor).security.authorization";
+  manager_service = head (filter manager_presence (services everything));
+  manager_presence = service: service.name == "network_manager";
+  inherit (cymenixos.packages.lib.generators) toINI;
+  script_packages = packages // {
+    writeShellApplication = program: "/${program.name}\n${program.text}";
+    formats.ini = _: { generate = name: value: "/${name}\n${toINI { } value}"; };
+  };
+  script_adapter = import ../. {
+    cymenixos = cymenixos // {
+      packages = script_packages;
+    };
+  };
+  variable_network = home_network // {
+    passphrase = {
+      file = null;
+      variable = "home_psk";
+    };
+  };
+  profile_program =
+    network:
+    let
+      outcome = script_adapter.implementation {
+        node = {
+          managed_device_kinds = [ "wifi" ];
+          wifi = {
+            networks.home = network;
+            secret_file = "/run/secrets/wifi";
+          };
+        };
+        settings = { };
+        dependencies.name_resolution = null;
+        contributions = [ ];
+        collection = { };
+        entries.flavor = "desktop";
+        manifest = [ ];
+      };
+      steps =
+        (receiver_contribution outcome "flavors.base.hierarchy").steps.transition;
+      profile_presence = step: step.name == "network_manager_profiles";
+    in
+    (head (filter profile_presence steps)).invocation.program;
+  file_pattern = ".*wifi_passphrase=\"[$][(]cat \"/run/secrets/home\"[)]\".*";
+  profile_pattern =
+    network: pattern: match pattern (profile_program network) != null;
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  contribution_of =
+  receiver_contribution =
     outcome: receiver:
     let
       receiver_presence = contribution: receiver_name contribution == receiver;
     in
     (head (filter receiver_presence outcome.contributions)).value;
-  services = outcome: (contribution_of outcome "flavors.startup.init").services;
+  services =
+    outcome: (receiver_contribution outcome "flavors.startup.init").services;
   service_name = service: service.name;
-  hierarchy = outcome: contribution_of outcome "flavors.base.hierarchy";
+  hierarchy = outcome: receiver_contribution outcome "flavors.base.hierarchy";
   authorization =
-    outcome: contribution_of outcome "flavors.security.authorization";
+    outcome: receiver_contribution outcome "flavors.security.authorization";
   provider_name = provider: (parseDrvName provider.name).name;
   step_name = step: step.name;
   step_names = outcome: map step_name (hierarchy outcome).steps.transition;
   argument_text = argument: argument.text;
-  steps_of = outcome: (hierarchy outcome).steps.transition;
-  state_step = outcome: head (steps_of outcome);
+  transition_steps = outcome: (hierarchy outcome).steps.transition;
+  state_step = outcome: head (transition_steps outcome);
   file_path = file: file.path;
   supplicant = head (services everything);
   supplicant_arguments = map argument_text supplicant.invocation.arguments;
+  manager_package = head (hierarchy everything).programs;
+  manager_flags = concatStringsSep " " manager_package.mesonFlags;
+  agent_helper_flag = "-Dpolkit_agent_helper_1=/usr/lib/polkit-1/polkit-agent-helper-1";
+  flag_presence = pattern: match ".*${pattern}.*" manager_flags != null;
+  input_name = input: (parseDrvName input.name).name;
+  input_names = map input_name manager_package.buildInputs;
+  input_presence = name: elem name input_names;
+  package_references = [
+    (receiver_contribution everything "flavors.services.message_bus").providers
+    (receiver_contribution everything "flavors.hardware.devices").rules.derivations
+    (authorization everything).providers
+    (hierarchy everything).programs
+  ];
+  package_path = references: (head references).drvPath;
 in
 [
   {
@@ -177,8 +272,33 @@ in
     ];
   }
   {
+    name = "a profile reads its passphrase from its file into the variable of its key";
+    outcome = {
+      file = profile_pattern home_network file_pattern;
+      key = profile_pattern home_network ".*psk=[$]wifi_passphrase\n.*";
+    };
+    expectation = {
+      file = true;
+      key = true;
+    };
+  }
+  {
+    name = "a profile names the variable of the file of secrets as its key and reads no file";
+    outcome = {
+      file = profile_pattern variable_network ".*wifi_passphrase=.*";
+      key = profile_pattern variable_network ".*psk=[$]home_psk\n.*";
+      secrets = profile_pattern variable_network ".*done < \"/run/secrets/wifi\".*";
+    };
+    expectation = {
+      file = false;
+      key = true;
+      secrets = true;
+    };
+  }
+  {
     name = "a networkmanager hands its state to the persistence of the machine";
-    outcome = (contribution_of everything "system.storage.persistence").directories;
+    outcome =
+      (receiver_contribution everything "system.storage.persistence").directories;
     expectation = [
       {
         path = "/var/lib/NetworkManager";
@@ -201,6 +321,142 @@ in
     expectation = [
       "networkmanager"
       "modemmanager"
+    ];
+  }
+  {
+    name = "a networkmanager links no systemd and tracks sessions through elogind";
+    outcome = {
+      journal = flag_presence "-Dsystemd_journal=false";
+      units = flag_presence "-Dsystemdsystemunitdir=no";
+      session_tracking = flag_presence "-Dsession_tracking=elogind";
+      suspension = flag_presence "-Dsuspend_resume=elogind";
+      consolekit = flag_presence "-Dsession_tracking_consolekit=false";
+      elogind = input_presence "elogind";
+      eudev = input_presence "eudev";
+      systemd = input_presence "systemd-minimal";
+      systemd_libraries = input_presence "systemd-minimal-libs";
+    };
+    expectation = {
+      journal = true;
+      units = true;
+      session_tracking = true;
+      suspension = true;
+      consolekit = true;
+      elogind = true;
+      eudev = true;
+      systemd = false;
+      systemd_libraries = false;
+    };
+  }
+  {
+    name = "a networkmanager ships no cloud setup for its dispatcher to run";
+    outcome = flag_presence "-Dnm_cloud_setup=false";
+    expectation = true;
+  }
+  {
+    name = "a networkmanager names paths of the FHS and no path of NixOS";
+    outcome = {
+      firmware = flag_presence "-Dkernel_firmware_dir=/usr/lib/firmware";
+      agent_helper = flag_presence agent_helper_flag;
+      nixos = flag_presence "/run/(current-system|wrappers|booted-system)";
+    };
+    expectation = {
+      firmware = true;
+      agent_helper = true;
+      nixos = false;
+    };
+  }
+  {
+    name = "every contribution of a networkmanager names the same NetworkManager";
+    outcome = unique (map package_path package_references);
+    expectation = [ manager_package.drvPath ];
+  }
+  {
+    name = "network_manager and modem_manager wait for the authorization of their flavor";
+    outcome = dependency_table (authorization_outcome "desktop");
+    expectation = [
+      {
+        name = "wpa_supplicant";
+        keys = [ bus_key ];
+      }
+      {
+        name = "network_manager";
+        keys = [
+          bus_key
+          authorization_key
+        ];
+      }
+      {
+        name = "network_manager_dispatcher";
+        keys = [ bus_key ];
+      }
+      {
+        name = "modem_manager";
+        keys = [
+          bus_key
+          authorization_key
+        ];
+      }
+    ];
+  }
+  {
+    name = "a networkmanager waits for no authorization its flavor lacks";
+    outcome = {
+      absence = dependency_table everything;
+      foreign = dependency_table (authorization_outcome "gaming");
+    };
+    expectation = {
+      absence = [
+        {
+          name = "wpa_supplicant";
+          keys = [ bus_key ];
+        }
+        {
+          name = "network_manager";
+          keys = [ bus_key ];
+        }
+        {
+          name = "network_manager_dispatcher";
+          keys = [ bus_key ];
+        }
+        {
+          name = "modem_manager";
+          keys = [ bus_key ];
+        }
+      ];
+      foreign = [
+        {
+          name = "wpa_supplicant";
+          keys = [ bus_key ];
+        }
+        {
+          name = "network_manager";
+          keys = [ bus_key ];
+        }
+        {
+          name = "network_manager_dispatcher";
+          keys = [ bus_key ];
+        }
+        {
+          name = "modem_manager";
+          keys = [ bus_key ];
+        }
+      ];
+    };
+  }
+  {
+    name = "ModemManager logs to its standard error alone, never to the console";
+    outcome = map argument_text (elemAt (services everything) 3)
+    .invocation.arguments;
+    expectation = [ "--log-file=/dev/stderr" ];
+  }
+  {
+    name = "NetworkManager logs to its standard error, which its log records";
+    outcome = map argument_text manager_service.invocation.arguments;
+    expectation = [
+      "--config=/etc/NetworkManager/NetworkManager.conf"
+      "--no-daemon"
+      "--debug"
     ];
   }
 ]

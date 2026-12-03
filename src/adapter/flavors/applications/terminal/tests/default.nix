@@ -1,13 +1,13 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system) cost presence;
-  terminal = platform.tree.ports.flavors.applications.terminal;
+  inherit (cymenixos) cost presence;
+  inherit (cymenixos.tree.ports.flavors.applications) terminal;
 in
 [
   {
     name = "the terminal is a role, which belongs to an account";
     outcome = terminal.markers;
-    expectation = [ core.authority.account_marker ];
+    expectation = [ cymenixos.authority.account_marker ];
   }
   {
     name = "an adapter of the terminal costs an activation";
@@ -27,11 +27,11 @@ in
   {
     name = "the terminal states no exception of the appearance by default";
     outcome =
-      (core.module_system.filling {
+      (cymenixos.filling {
         type = terminal.settings;
         value = { };
-      }).appearance == core.module_system.filling {
-        type = core.appearance.structures.exception;
+      }).appearance == cymenixos.filling {
+        type = cymenixos.appearance.structures.exception;
         value = { };
       };
     expectation = true;
@@ -39,6 +39,6 @@ in
   {
     name = "the interface of the terminal is an application";
     outcome = terminal.interface;
-    expectation = platform.structures.applications.application;
+    expectation = cymenixos.linux.structures.applications.interface;
   }
 ]

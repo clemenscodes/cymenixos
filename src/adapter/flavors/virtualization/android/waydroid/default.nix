@@ -1,23 +1,20 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) readFile;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    process
+    structure
+    type
+    ;
+  inherit (cymenixos.packages)
     coreutils
     gnused
     writeShellApplication
     ;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
-  inherit (core) process;
   binder_file = {
     path = "/etc/gbinder.d/waydroid.conf";
     source = "${./foreign_code/waydroid.conf}";

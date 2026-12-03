@@ -1,7 +1,8 @@
 # Firefox
 
 The adapter `firefox` of the port `flavors.(flavor).applications.browsers.(browser)`: Firefox in the
-home of its user, started as `firefox` from `firefox.desktop`, with one profile, `default` below
+home of its user, started as `firefox` from `firefox.desktop`, which it states in `BROWSER` in
+every session of its user as the default browser of the collection, with one profile, `default` below
 `.config/mozilla/firefox`, under the `profile_name` its settings state. Its package receives the
 policies of the adapter, which turn off updates, studies, accounts, telemetry, Pocket, the import
 of profiles, the history of forms, the password manager and every suggestion and sponsored site,

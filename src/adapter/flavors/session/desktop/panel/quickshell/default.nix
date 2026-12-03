@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     fromJSON
@@ -14,20 +9,25 @@ let
   inherit (packages)
     brightnessctl
     callPackage
+    lib
     libappindicator-gtk3
     libdbusmenu-gtk3
     wl-clipboard
+    writeShellApplication
     writeText
     wtype
     ;
-  inherit (core.module_system)
+  inherit (lib) optional;
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
+    process
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core) process;
   inherit (ports.flavors.session) desktop;
   default_configuration = {
     name = "cymenix";
@@ -36,6 +36,10 @@ let
   configuration = structure "quickshell configuration" {
     name = field type.text { default = default_configuration.name; };
     directory = field type.text { default = default_configuration.directory; };
+    notification_service = field (type.enumeration [
+      "presence"
+      "absence"
+    ]) { default = "presence"; };
   };
   default_look = fromJSON (readFile ./foreign_code/default_look.json);
   theme_template = readFile ./foreign_code/cymenix/Theme.qml;
@@ -61,7 +65,7 @@ let
         font.family
         (toString font.size)
       ]
-      (core.appearance.palette_text palette theme_template);
+      (cymenixos.appearance.palette_text palette theme_template);
 in
 adapter {
   port = desktop.panel;
@@ -84,32 +88,40 @@ adapter {
     let
       inherit (settings) package;
       inherit (settings.configuration) name;
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
-      monospace_font = core.concern.binding {
-        interface = dependencies.monospace_font;
-        exception = node.appearance.fonts.monospace;
-      };
-      monospace_font_errors = core.concern.errors {
-        interface = dependencies.monospace_font;
+      theme = theme_concern.value;
+      monospace_font_concern = cymenixos.concern {
+        port = ports.flavors.appearance.fonts.monospace;
+        interface = dependencies.fonts.monospace;
         exception = node.appearance.fonts.monospace;
         path = [
           "appearance"
           "fonts"
           "monospace"
         ];
-        key = ports.flavors.appearance.fonts.monospace.key;
+      };
+      monospace_font = monospace_font_concern.value;
+      icons_concern = cymenixos.concern {
+        port = ports.flavors.appearance.icons;
+        interface = dependencies.icons;
+        exception = node.appearance.icons;
+        path = [
+          "appearance"
+          "icons"
+        ];
+      };
+      icons = icons_concern.value;
+      icons_variables = optional (icons != null) {
+        name = "QS_ICON_THEME";
+        value = icons.name;
       };
       palette = if theme == null then default_look.palette else theme.palette;
       font = if monospace_font == null then default_look.font else monospace_font;
@@ -138,9 +150,18 @@ adapter {
         key: function: night_light_binding key function "repeated_activation";
       switch_binding =
         key: function: night_light_binding key function "single_activation";
+      night_light_reset = writeShellApplication {
+        name = "night-light-reset";
+        text = ''
+          if ! ${night_light "reset"}; then
+            hyprctl hyprsunset identity
+            hyprctl hyprsunset gamma 100
+          fi
+        '';
+      };
       reset_binding = {
         chord = night_light_chord "BACKSPACE";
-        command = night_light "reset";
+        command = "${night_light_reset}/bin/night-light-reset";
       };
       key_bindings = [
         (super_binding "D" (request "launcher"))
@@ -162,7 +183,10 @@ adapter {
           name
         ];
       };
-      session.services.graphical_session = [ shell_service ];
+      session = {
+        services.graphical_session = [ shell_service ];
+        variables = icons_variables;
+      };
       programs = [
         package
         libappindicator-gtk3
@@ -180,7 +204,9 @@ adapter {
       ];
     in
     {
-      errors = theme_errors ++ monospace_font_errors;
+      errors =
+        theme_concern.errors ++ monospace_font_concern.errors ++ icons_concern.errors;
+      interface = { inherit (settings.configuration) notification_service; };
       contributions = [
         (contribution desktop { inherit key_bindings; })
         (contribution ports.preferences {

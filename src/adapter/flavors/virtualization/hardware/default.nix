@@ -1,8 +1,8 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) cost port;
+  inherit (cymenixos) authority cost port;
 in
 port {
   adapter_cost = cost.reboot;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
 }

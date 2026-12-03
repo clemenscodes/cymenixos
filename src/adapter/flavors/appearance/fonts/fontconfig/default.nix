@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrValues
@@ -11,7 +6,13 @@ let
     readFile
     replaceStrings
     ;
-  inherit (packages) fontconfig lib writeText;
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    ;
+  inherit (cymenixos.packages) fontconfig lib writeText;
   inherit (lib)
     concatMapStrings
     concatStrings
@@ -19,9 +20,7 @@ let
     optionalString
     unique
     ;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
-  inherit (ports) preferences;
+  inherit (cymenixos.ports) preferences;
   generic_families = {
     text = [
       "sans-serif"
@@ -31,11 +30,7 @@ let
     symbols = [ "emoji" ];
   };
   foreign_text = name: readFile (./foreign_code + "/${name}");
-  preference =
-    family: generic_family:
-    replaceStrings [ "@generic_family@" "@family@" ] [ generic_family family ] (
-      foreign_text "preference.conf"
-    );
+  inherit (cymenixos.linux.font_configuration) cache preference;
   font_directory =
     package:
     replaceStrings [ "@package@" ] [ "${package}" ] (foreign_text "directory.conf");
@@ -51,11 +46,6 @@ let
     );
   font_package = font: font.package;
   configuration_path = ".config/fontconfig/conf.d/50-appearance.conf";
-  cache_program = "${fontconfig.bin}/bin/fc-cache";
-  cache_arguments = [ "--force" ];
-  cache_step =
-    process.program_step "font_cache" cache_program cache_arguments
-      [ ];
 in
 adapter {
   port = ports.flavors.appearance.fonts;
@@ -64,16 +54,20 @@ adapter {
   implementation =
     { dependencies, ... }:
     let
-      stated_fonts = filter font_presence (attrValues dependencies);
+      inherit (dependencies) fonts;
+      stated_fonts = filter font_presence (attrValues fonts);
       font_packages = unique (map font_package stated_fonts);
       directories = concatMapStrings font_directory font_packages;
-      use_texts = mapAttrsToList use_preferences dependencies;
+      font_cache = cache packages font_packages;
+      cache_line = "<cachedir>${font_cache}</cachedir>";
+      use_texts = mapAttrsToList use_preferences fonts;
       preference_text = concatStrings use_texts;
       configuration = writeText "50-appearance.conf" (
         replaceStrings
-          [ "@directories@" "@preferences@" ]
+          [ "@directories@" "@cache@" "@preferences@" ]
           [
             directories
+            cache_line
             preference_text
           ]
           (foreign_text "50-appearance.conf")
@@ -83,7 +77,6 @@ adapter {
       contributions = [
         (contribution preferences {
           programs = [ fontconfig ];
-          activation.steps = [ cache_step ];
           files = [
             {
               path = configuration_path;

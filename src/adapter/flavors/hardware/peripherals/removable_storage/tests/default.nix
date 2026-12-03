@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  removable_storage = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  removable_storage = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) removable_storage.markers;
   setting_variants =
     value:

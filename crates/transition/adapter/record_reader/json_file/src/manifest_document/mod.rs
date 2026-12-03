@@ -15,7 +15,7 @@ use crate::entry_document::EntryDocument;
 use grant::GrantDocument;
 use instance::InstanceDocument;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ManifestDocument {
     instances: Vec<InstanceDocument>,
@@ -61,7 +61,7 @@ mod tests {
 
     const INSTANCES: &str = r#""instances": [{"instance_path": "flavors.console.startup.kernel", "adapter_name": "linux", "digest": "a", "adapter_cost": "reboot"}]"#;
     const GRANTS: &str = r#""grants": [{"principal": {"variant": "account", "name": "alice"}, "resource_name": "kvm", "kind_name": "kvm", "actions": ["use"], "condition_description": null, "role_name": null, "mechanisms": ["device_group"]}]"#;
-    const HOMES: &str = r#""homes": {"alice": [{"path": "/home/alice/.local/state/cymenixos/profile", "kind": "link", "target": "/nix/store/a-programs"}, {"path": "/home/alice/.local/state/cymenixos/environment", "kind": "file", "source": "/nix/store/a-environment", "mode": "0644"}], "bob": []}"#;
+    const HOMES: &str = r#""homes": {"alice": [{"path": "/home/alice/.local/state/cymenixos/profile", "kind": "link", "target": "/nix/store/a-programs"}], "bob": []}"#;
 
     fn try_decode_manifest(text: &str) -> Result<Manifest, String> {
         let document: ManifestDocument =
@@ -98,9 +98,7 @@ mod tests {
         assert_eq!(
             home_paths,
             Ok(vec![
-                "alice: /home/alice/.local/state/cymenixos/profile, \
-                 /home/alice/.local/state/cymenixos/environment"
-                    .to_owned(),
+                "alice: /home/alice/.local/state/cymenixos/profile".to_owned(),
                 "bob: ".to_owned(),
             ])
         );

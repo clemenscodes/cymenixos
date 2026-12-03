@@ -1,12 +1,24 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (builtins) map;
-  inherit (core) process;
-  adapter = platform.tree.nodes."flavors/base/hierarchy".adapters.linux;
+  inherit (builtins)
+    elem
+    elemAt
+    filter
+    length
+    fromJSON
+    head
+    map
+    match
+    readFile
+    split
+    unsafeDiscardStringContext
+    ;
+  inherit (cymenixos) process;
+  adapter = cymenixos.tree.nodes."flavors/base/hierarchy".adapters.linux;
   userland = {
     shell = {
       program = "/nix/store/a-shell/bin/sh";
-      login_paths = [ "/bin/sh" ];
+      login.paths = [ "/bin/sh" ];
       refusal = "/nix/store/a-shell/bin/nologin";
     };
     packages = [ ];
@@ -76,8 +88,100 @@ let
   without_bootloader = outcome null [ ];
   with_bootloader = outcome bootloader [ ];
   entry_names = result: map (entry: entry.name) result.interface.entries;
+  managed_entry =
+    contributions: path:
+    let
+      result = outcome null contributions;
+      configuration_presence = entry: entry.name == "configuration.json";
+      configuration = head (filter configuration_presence result.interface.entries);
+      managed_entries = fromJSON (
+        unsafeDiscardStringContext (readFile configuration.path)
+      );
+      path_presence = entry: entry.path == path;
+    in
+    head (filter path_presence managed_entries);
+  plan_steps =
+    result: plan_name:
+    let
+      plan_presence = entry: entry.name == plan_name;
+      plan = head (filter plan_presence result.interface.entries);
+      plan_text = unsafeDiscardStringContext (readFile plan.path);
+      plan_lines = split "\n" plan_text;
+    in
+    (fromJSON (elemAt plan_lines 2)).steps;
+  activation_steps = plan_steps without_bootloader "activation";
+  archive_step =
+    process.program_step "early_archive" "/nix/store/a-writer/bin/writer"
+      [ "" ]
+      [ "activation" ];
+  boot_contribution.steps.boot = [ archive_step ];
+  boot_steps = plan_steps (outcome bootloader [ boot_contribution ]) "boot";
+  step_order = step: {
+    inherit (step) name;
+    predecessors = step.predecessors or [ ];
+  };
+  mount_summary = step: {
+    inherit (step) name;
+    target =
+      (elemAt step.invocation.arguments (length step.invocation.arguments - 1)).text;
+    predecessors = step.predecessors or [ ];
+  };
+  memory_mount_presence =
+    step:
+    elem step.name [
+      "shared_memory_directory"
+      "shared_memory"
+    ];
+  terminal_mount_presence =
+    step:
+    elem step.name [
+      "terminal_directory"
+      "pseudo_terminals"
+    ];
+  session_program_text =
+    contributions:
+    let
+      inherit (cymenixos.linux.paths) graphical_session_program;
+      session_entry = managed_entry contributions graphical_session_program;
+    in
+    readFile session_entry.target;
+  profile_text = readFile (managed_entry [ ] "/etc/profile").source;
+  start_program = "/nix/store/a-start/bin/start";
+  start_line_presence = text: match ".*\n\"${start_program}\"\n.*" text != null;
 in
 [
+  {
+    name = "the activation creates /dev/shm and mounts the shared memory there in memory";
+    outcome = map mount_summary (filter memory_mount_presence activation_steps);
+    expectation = [
+      {
+        name = "shared_memory_directory";
+        target = "/dev/shm";
+        predecessors = [ ];
+      }
+      {
+        name = "shared_memory";
+        target = "/dev/shm";
+        predecessors = [ "shared_memory_directory" ];
+      }
+    ];
+  }
+  {
+    name = "the activation creates /dev/pts and mounts the pseudo terminals of devpts there";
+    outcome = map mount_summary (filter terminal_mount_presence activation_steps);
+    expectation = [
+      {
+        name = "terminal_directory";
+        target = "/dev/pts";
+        predecessors = [ ];
+      }
+      {
+        name = "pseudo_terminals";
+        target = "/dev/pts";
+        predecessors = [ "terminal_directory" ];
+      }
+    ];
+  }
   {
     name = "the hierarchy adapter receives no contribution";
     outcome = adapter.receivers;
@@ -108,6 +212,25 @@ in
       "accounts.json"
       "groups.json"
       "boot.json"
+      "boot"
+    ];
+  }
+  {
+    name = "the plan boot follows every step of the boot after its marked points";
+    outcome = map step_order boot_steps;
+    expectation = [
+      {
+        name = "runtime";
+        predecessors = [ ];
+      }
+      {
+        name = "activation";
+        predecessors = [ "runtime" ];
+      }
+      {
+        name = "early_archive";
+        predecessors = [ "activation" ];
+      }
     ];
   }
   {
@@ -129,5 +252,29 @@ in
     name = "contributed accounts, groups and variables keep the entries";
     outcome = entry_names (outcome null contributed);
     expectation = entry_names without_bootloader;
+  }
+  {
+    name = "the program of the graphical session does nothing without a contribution";
+    outcome = start_line_presence (session_program_text [ ]);
+    expectation = false;
+  }
+  {
+    name = "the program of the graphical session runs every contributed program";
+    outcome = start_line_presence (session_program_text [
+      { graphical_session_programs = [ start_program ]; }
+    ]);
+    expectation = true;
+  }
+  {
+    name =
+      "the profile reads the variables of the current home "
+      + "only where the account owns its home";
+    outcome = profile_text;
+    expectation = ''
+      export PATH="/usr/local/bin:/usr/bin"
+      if [ -O "$HOME" ] && [ -r "$HOME/.local/state/cymenixos/home/environment" ]; then
+        . "$HOME/.local/state/cymenixos/home/environment"
+      fi
+    '';
   }
 ]

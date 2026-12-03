@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep readFile replaceStrings;
   inherit (packages)
@@ -15,14 +10,16 @@ let
     writeText
     ;
   inherit (lib) concatMapStrings;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core.services) service;
+  inherit (cymenixos.services) service;
   login_services = [
     (service "pipewire" "${pipewire}/bin/pipewire")
     (service "wireplumber" "${wireplumber}/bin/wireplumber")
@@ -107,6 +104,10 @@ adapter {
       alsa_configuration = writeText "asoundrc" (alsa_plugins + alsa_devices);
     in
     {
+      interface.socket = {
+        protocol = "pulseaudio";
+        path = "pulse/native";
+      };
       contributions = [
         (contribution ports.preferences {
           programs = [

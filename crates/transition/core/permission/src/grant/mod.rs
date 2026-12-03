@@ -87,16 +87,13 @@ impl fmt::Display for Grant {
         let permission_list = permissions.join(", ");
         let principal = &self.principal;
         let basis = match &self.role_name {
-            Some(role_name) => format!("the role {role_name}"),
+            Some(role_name) => format!("role {role_name}"),
             None => match principal {
-                Principal::Account { .. } => "a grant of its own".to_owned(),
-                Principal::ServiceIdentity { .. } => "a need of its service".to_owned(),
+                Principal::Account { .. } => "own grant".to_owned(),
+                Principal::ServiceIdentity { .. } => "service need".to_owned(),
             },
         };
-        write!(
-            formatter,
-            "{principal} has {permission_list} through {basis}"
-        )?;
+        write!(formatter, "{principal}: {permission_list}, {basis}")?;
         if let Some(condition_description) = &self.condition_description {
             write!(formatter, ", {condition_description}")?;
         }
@@ -138,7 +135,7 @@ mod tests {
 
         assert_eq!(
             text,
-            "the account alice has audio.use through the role desktop, \
+            "account alice: audio.use, role desktop, \
              in an active local session, by session_access_control_list"
         );
     }
@@ -153,7 +150,7 @@ mod tests {
 
         let text = grant.to_string();
 
-        assert!(text.contains(" through a grant of its own, "));
+        assert!(text.contains(", own grant, "));
     }
 
     #[test]
@@ -166,7 +163,7 @@ mod tests {
 
         let text = grant.to_string();
 
-        assert!(text.starts_with("the service identity mpd has audio.use through a need"));
+        assert!(text.starts_with("service identity mpd: audio.use, service need"));
     }
 
     #[test]
@@ -188,8 +185,7 @@ mod tests {
 
         assert_eq!(
             text,
-            "the account alice has power.suspend, power.reboot through a grant of its own, \
-             by polkit_rule"
+            "account alice: power.suspend, power.reboot, own grant, by polkit_rule"
         );
     }
 }

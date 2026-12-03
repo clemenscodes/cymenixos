@@ -249,8 +249,8 @@ in
     );
     expectation = [
       (
-        "accounts.bob.grants[0].resource: the resource public belongs to "
-        + "the account alice, so the machine grants nothing of it"
+        "accounts.bob.grants[0].resource: resource public belongs to "
+        + "account alice, not the machine"
       )
     ];
   }
@@ -300,6 +300,7 @@ in
         role_name = null;
         mechanisms = [ ];
         resource_path = null;
+        resource_owner.variant = "machine";
         path = alice_path ++ [
           "grants"
           0
@@ -314,6 +315,7 @@ in
         role_name = "desktop";
         mechanisms = [ ];
         resource_path = null;
+        resource_owner.variant = "machine";
         path = alice_path ++ [
           "roles"
           0
@@ -524,11 +526,20 @@ in
   }
   {
     name = "the creation of an input device is an escalation";
-    outcome = permission.resources.uinput.kind;
+    outcome = permission.resources.input_device_creation.kind;
     expectation = {
-      name = "uinput";
+      name = "input_device_creation";
       actions = [ "create" ];
       escalations = [ "create" ];
+    };
+  }
+  {
+    name = "the realtime scheduling is a resource to use without escalation";
+    outcome = permission.resources.realtime_scheduling.kind;
+    expectation = {
+      name = "realtime_scheduling";
+      actions = [ "use" ];
+      escalations = [ ];
     };
   }
   {
@@ -577,8 +588,12 @@ in
       "hypervisor"
       "container_engine"
       "bluetooth"
+      "package_store"
+      "seat"
     ];
     expectation = [
+      "service_endpoint"
+      "service_endpoint"
       "service_endpoint"
       "service_endpoint"
       "service_endpoint"
@@ -868,8 +883,8 @@ in
     };
   }
   {
-    name = "an effective grant of a tree of files states its path";
-    outcome = map (record: record.resource_path) (
+    name = "an effective grant of a tree of files states its path and its owner";
+    outcome = map (record: { inherit (record) resource_path resource_owner; }) (
       permission.grant.effective_records {
         authorization.accounts.bob.grants = [
           (permission.grant (permission.resource.file_tree {
@@ -880,7 +895,15 @@ in
         ];
       }
     );
-    expectation = [ "/home/alice/public" ];
+    expectation = [
+      {
+        resource_path = "/home/alice/public";
+        resource_owner = {
+          variant = "account";
+          account_name = "alice";
+        };
+      }
+    ];
   }
   {
     name = "a condition of presence states nothing beside its variant";
@@ -906,7 +929,7 @@ in
       variant = "authentication";
     });
     expectation = [
-      "condition.policy: the condition of the variant authentication requires this field"
+      "condition.policy: condition of variant authentication requires this field"
     ];
   }
   {
@@ -934,8 +957,8 @@ in
     });
     expectation = [
       (
-        "condition.conditions: the condition of the variant negation combines "
-        + "exactly one condition, and it states 2"
+        "condition.conditions: condition of variant negation combines "
+        + "exactly one condition, found 2"
       )
     ];
   }
@@ -1026,7 +1049,7 @@ in
       }
     );
     expectation = [
-      "needs[0].role_key: the need of the variant account requires this field"
+      "needs[0].role_key: need of variant account requires this field"
     ];
   }
   {

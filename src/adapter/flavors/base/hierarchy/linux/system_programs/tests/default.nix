@@ -1,9 +1,9 @@
-{ packages, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins) match;
-  system_programs = import ../. { inherit packages; };
+  system_programs = import ../. { inherit cymenixos; };
   environment = system_programs {
-    paths = [ packages.hello ];
+    paths = [ cymenixos.packages.hello ];
     outputs = [ "man" ];
     directories = [
       "bin"
@@ -11,6 +11,8 @@ let
     ];
   };
   script = environment.postBuild;
+  font_pattern = "[^%]*fc-cache --sysroot \"\\$font_root\"[^%]*";
+  font_cache_pattern = "[^%]*mkdir --parents \"\\$font_root/usr/lib/fontconfig/cache\"[^%]*";
   link_pattern =
     "[^%]*ln --symbolic \"\\$\\(readlink \"\\$program\"\\)\" "
     + "\"\\$out/bin/\\$program_name\"[^%]*";
@@ -54,5 +56,16 @@ in
     name = "the environment merges sbin into bin";
     outcome = match "[^%]*rm --recursive \"\\$out/sbin\"[^%]*" script != null;
     expectation = true;
+  }
+  {
+    name = "the environment caches its fonts for /usr/share/fonts";
+    outcome = {
+      program = match font_pattern script != null;
+      cache = match font_cache_pattern script != null;
+    };
+    expectation = {
+      program = true;
+      cache = true;
+    };
   }
 ]

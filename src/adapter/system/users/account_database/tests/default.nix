@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) head;
-  inherit (core.module_system) cost port;
+  inherit (cymenixos) cost port;
   ports = {
     system.users = port { adapter_cost = cost.migration; } // {
       key = "system.users";
@@ -13,19 +13,22 @@ let
       }
       // {
         base.hierarchy = port { adapter_cost = cost.activation; };
+        base.userland = port { adapter_cost = cost.activation; };
         session.shell = port { adapter_cost = cost.activation; };
       };
   };
   lib.unique = elements: elements;
   packages = {
     inherit lib;
-    bashInteractive = "/bash";
     util-linux = "/util-linux";
   };
   account_database = import ../. {
-    inherit core ports packages;
-    account_home = name: if name == "root" then "/root" else "/home/${name}";
-    home_activation = name: "/generation/homes/${name}/activation";
+    cymenixos = cymenixos // {
+      inherit ports packages;
+      account_home = name: if name == "root" then "/root" else "/home/${name}";
+      machine_home = name: "/generation/homes/${name}";
+      transition_program = "/transition";
+    };
   };
   zsh = {
     type = "derivation";
@@ -38,6 +41,10 @@ let
       gaming = { };
     };
     shells = { };
+    userlands = {
+      desktop.shell.login.default_path = "/bin/bash";
+      gaming.shell.login.default_path = "/bin/bash";
+    };
   };
   outcome =
     dependencies: accounts:
@@ -53,7 +60,13 @@ let
     flavor_outcome.contributions;
   value = accounts: (head (contributions accounts)).value;
   fish_dependencies = flavor_dependencies // {
-    shells."desktop.alice".program = "/fish/bin/fish";
+    shells."desktop.alice" = {
+      login_path = "/usr/bin/fish";
+      package = {
+        type = "derivation";
+        outPath = "/fish";
+      };
+    };
   };
   flavor_shells =
     let
@@ -95,7 +108,7 @@ in
         name = "root";
         password_file = null;
         groups = [ ];
-        shell = "/bash/bin/bash";
+        shell = "/bin/bash";
         home = "/root";
         identifier = 0;
       }
@@ -117,7 +130,7 @@ in
         name = "root";
         password_file = null;
         groups = [ ];
-        shell = "/bash/bin/bash";
+        shell = "/bin/bash";
         home = "/root";
         identifier = 0;
       }
@@ -125,11 +138,11 @@ in
   }
   {
     name =
-      "the program of the shell role of a user is the login shell of "
-      + "the account in that flavor, and the shell of the account elsewhere";
+      "the login shell of the shell role of a user, a path of the hierarchy, "
+      + "is the shell of the account in that flavor, and its own elsewhere";
     outcome = flavor_shells;
     expectation = [
-      "/fish/bin/fish"
+      "/usr/bin/fish"
       "/usr/bin/zsh"
     ];
   }
@@ -140,7 +153,7 @@ in
   }
   {
     name =
-      "the home of every account follows the activation "
+      "the home of every account is activated after the machine "
       + "with the rights and the environment of the account";
     outcome = (value { inherit alice; }).steps.transition;
     expectation = [
@@ -148,14 +161,17 @@ in
         name = "home_alice";
         invocation = {
           program = "/util-linux/bin/setpriv";
-          arguments = map core.process.argument.text [
+          arguments = map cymenixos.process.argument.text [
             "--reuid"
             "alice"
             "--regid"
             "alice"
             "--init-groups"
             "--reset-env"
-            "/generation/homes/alice/activation"
+            "/transition/bin/cymenixos"
+            "home"
+            "activate"
+            "/generation/homes/alice"
           ];
         };
         predecessors = [ "activation" ];
@@ -166,5 +182,36 @@ in
     name = "root has no home of preferences";
     outcome = (value { }).steps.transition;
     expectation = [ ];
+  }
+  {
+    name = "an account without a shell takes the login shell of each userland";
+    outcome =
+      map (contribution: (head contribution.value.accounts).shell)
+        (outcome (
+          flavor_dependencies
+          // {
+            userlands = {
+              desktop.shell.login.default_path = "/bin/bash";
+              gaming.shell.login.default_path = "/bin/sh";
+            };
+          }
+        ) { }).contributions;
+    expectation = [
+      "/bin/bash"
+      "/bin/sh"
+    ];
+  }
+  {
+    name = "the package of the shell role of a user becomes a program of the hierarchy";
+    outcome =
+      let
+        fish_value =
+          (head (outcome fish_dependencies { inherit alice; }).contributions).value;
+      in
+      map (program: program.outPath) fish_value.programs;
+    expectation = [
+      "/zsh"
+      "/fish"
+    ];
   }
 ]

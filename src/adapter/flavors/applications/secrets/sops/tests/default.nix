@@ -1,13 +1,13 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution filling type;
   inherit (builtins)
     attrNames
     filter
     head
     ;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
-  sops = platform.tree.nodes."flavors/applications/secrets".adapters.sops;
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
+  sops = cymenixos.tree.nodes."flavors/applications/secrets".adapters.sops;
   identities.decryption = ".config/sops/age/keys.txt";
   sops_settings = {
     encrypted_file = "/home/alice/secrets.yaml";
@@ -70,11 +70,15 @@ let
       remote_shell = ".ssh/id_ed25519";
     };
   };
+  machine_key = secrets_instance {
+    secrets.names = [ "mail/password" ];
+    adapter_settings.identities.decryption = "/persist/keys/age.txt";
+  };
 in
 [
   {
     name = "a machine whose secrets of a person are sops assembles";
-    outcome = map core.error.description default_instance.errors;
+    outcome = map cymenixos.error.description default_instance.errors;
     expectation = [ ];
   }
   {
@@ -150,6 +154,18 @@ in
     name = "a step of sops reads the key of age from the home of its user";
     outcome = mail_step.invocation.environment;
     expectation.SOPS_AGE_KEY_FILE = "/home/alice/.config/sops/age/keys.txt";
+  }
+  {
+    name = "an absolute path of the key of age stays as it is, outside the home";
+    outcome = {
+      generation = argument_texts (named_step machine_key "age_key");
+      decryption =
+        (named_step machine_key "secret_mail_password").invocation.environment;
+    };
+    expectation = {
+      generation = [ "/persist/keys/age.txt" ];
+      decryption.SOPS_AGE_KEY_FILE = "/persist/keys/age.txt";
+    };
   }
   {
     name = "the identity of the remote shell adds its file to the environment of the decryption";

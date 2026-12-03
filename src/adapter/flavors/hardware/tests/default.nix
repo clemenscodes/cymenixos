@@ -1,11 +1,11 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) head;
-  inherit (core.module_system) filling type;
-  remapping = import ../peripherals/input/remapping { inherit core; };
-  printing = import ../peripherals/printing { inherit core; };
-  bluetooth = import ../radio/bluetooth { inherit core; };
-  graphics = import ../graphics { inherit core; };
+  inherit (cymenixos) filling type;
+  remapping = import ../peripherals/input/remapping { inherit cymenixos; };
+  printing = import ../peripherals/printing { inherit cymenixos; };
+  bluetooth = import ../radio/bluetooth { inherit cymenixos; };
+  graphics = import ../graphics { inherit cymenixos; };
   modifier_map = {
     name = "CapsLock to Control and Escape";
     key = "CAPSLOCK";

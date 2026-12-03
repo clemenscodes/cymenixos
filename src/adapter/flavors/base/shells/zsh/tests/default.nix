@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -9,8 +9,8 @@ let
     map
     parseDrvName
     ;
-  inherit (core.module_system) filling type;
-  adapter = platform.tree.nodes."flavors/base/shells".adapters.zsh;
+  inherit (cymenixos) filling type;
+  adapter = cymenixos.tree.nodes."flavors/base/shells".adapters.zsh;
   settings = filling {
     type = adapter.settings;
     value = { };
@@ -26,7 +26,7 @@ let
     (elemAt outcome.contributions 0).value;
   plain = hierarchy_value [ ];
   directed = hierarchy_value [ "/opt/bin" ];
-  source_of =
+  file_source =
     value: path:
     let
       matching = filter (file: file.path == path) value.configuration_files;
@@ -83,18 +83,18 @@ in
   {
     name = "the file zprofile is the file of the foreign code";
     outcome = match "[a-z0-9]+-zprofile" (
-      baseNameOf (source_of plain "/etc/zprofile")
+      baseNameOf (file_source plain "/etc/zprofile")
     );
     expectation = [ ];
   }
   {
     name = "a program directory changes the file zshenv";
-    outcome = source_of plain "/etc/zshenv" == source_of directed "/etc/zshenv";
+    outcome = file_source plain "/etc/zshenv" == file_source directed "/etc/zshenv";
     expectation = false;
   }
   {
     name = "a program directory leaves the file zshrc as it is";
-    outcome = source_of plain "/etc/zshrc" == source_of directed "/etc/zshrc";
+    outcome = file_source plain "/etc/zshrc" == file_source directed "/etc/zshrc";
     expectation = true;
   }
 ]

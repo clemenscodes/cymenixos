@@ -1,14 +1,14 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    ;
   inherit (packages) intel-gpu-tools microcode-intel;
-  inherit (core.module_system) adapter contribution;
   early_work = {
-    modules.start = [ "kvm_intel" ];
+    modules.demand = [ "kvm_intel" ];
     prepended_archives = [ "${microcode-intel}/intel-ucode.img" ];
   };
   kernel_work = {

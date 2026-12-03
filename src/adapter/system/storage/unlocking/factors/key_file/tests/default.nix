@@ -1,6 +1,6 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
+  inherit (cymenixos) type;
   ports.system.startup.bootloader = {
     key = "system.startup.bootloader";
     dependencies = { };
@@ -9,7 +9,11 @@ let
     key = "system.storage.unlocking.factors.(factor)";
     dependencies = { };
   };
-  key_file = import ../. { inherit core ports; };
+  key_file = import ../. {
+    cymenixos = cymenixos // {
+      inherit ports;
+    };
+  };
   errors =
     value:
     map (entry: entry.variant) (
@@ -66,11 +70,12 @@ in
     };
   }
   {
-    name = "the key of a key file is a file at the path of the settings";
+    name = "the key of a key file is a file at the path of the settings, from its source";
     outcome = outcome.interface;
     expectation.key = {
       origin = "file";
       path = "/luks.key";
+      source = "/persist/secrets/luks.key";
     };
   }
   {

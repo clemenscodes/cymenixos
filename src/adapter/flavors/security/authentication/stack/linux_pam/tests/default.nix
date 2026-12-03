@@ -1,27 +1,20 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
-    concatStringsSep
     elemAt
     filter
     genList
     head
-    isString
     length
     match
     split
     ;
-  inherit (packages.lib) last;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos) filling type;
   linux_pam =
-    platform.tree.nodes."flavors/security/authentication/stack".adapters.linux_pam;
-  stack_port = platform.tree.ports.flavors.security.authentication.stack;
+    cymenixos.tree.nodes."flavors/security/authentication/stack".adapters.linux_pam;
+  stack_port = cymenixos.tree.ports.flavors.security.authentication.stack;
   text_packages = {
-    inherit (packages) lib;
+    inherit (cymenixos.packages) lib;
     elogind = "/elogind";
     gnome-keyring = "/gnome-keyring";
     linux-pam = "/linux-pam";
@@ -31,11 +24,11 @@ let
     writeText = _: text: text;
     yubico-pam = "/yubico-pam";
   };
-  environment_path = ".local/state/cymenixos/environment";
   text_pam = import ../. {
-    inherit core environment_path;
-    inherit (platform.tree) ports;
-    packages = text_packages;
+    cymenixos = cymenixos // {
+      inherit (cymenixos.tree) ports;
+      packages = text_packages;
+    };
   };
   work =
     value:
@@ -170,19 +163,12 @@ let
   u2f_module = "/pam_u2f/lib/security/pam_u2f.so";
   u2f_line = "auth sufficient ${u2f_module} authfile=/etc/u2f_keys cue";
   passwd_text = file_text session_work "/etc/pam.d/passwd";
-  home_environment_line = concatStringsSep " " [
-    "session required ${pam_module "pam_env"}"
-    "readenv=0 user_readenv=1 user_envfile=${environment_path}"
-  ];
   passage_text = file_text [
     {
       services = [ (login_service // { admission.rule = "passage"; }) ];
       participants = [ registration ];
     }
   ] "/etc/pam.d/login";
-  text_presence = line: line != "";
-  text_lines = text: filter text_presence (filter isString (split "\n" text));
-  last_line = text: last (text_lines text);
   hierarchy = contributions: (head (yielded contributions).contributions).value;
   service_paths =
     contributions:
@@ -202,7 +188,7 @@ let
       factors = [ (factor [ ]) ];
     }
   ];
-  with_other_factor = [
+  second_factor_stack = [
     {
       services = [ login_service ];
       factors = [ (factor [ "other_service" ]) ];
@@ -316,7 +302,7 @@ in
   }
   {
     name = "a factor for another service leaves the stack of a service as it is";
-    outcome = service_source with_other_factor == service_source plain;
+    outcome = service_source second_factor_stack == service_source plain;
     expectation = true;
   }
   {
@@ -400,13 +386,12 @@ in
       session optional /elogind/lib/security/pam_elogind.so
       session optional ${turnstile_module}
       session optional ${keyring_module} auto_start
-      ${home_environment_line}
     '';
   }
   {
-    name = "a passage that opens a login session reads the variables of the home last";
-    outcome = last_line passage_text;
-    expectation = home_environment_line;
+    name = "no service of the stack reads a variable of a home";
+    outcome = length (split "conffile" passage_text);
+    expectation = 1;
   }
   {
     name = "a factor of u2f is pam_u2f with the file of its keys and the cue";
@@ -520,5 +505,27 @@ in
           }
         ]).errors;
     expectation = [ "factor_absence" ];
+  }
+  {
+    name = "runuser --login opens a login session, which the account services join";
+    outcome =
+      let
+        text = file_text [
+          { participants = [ account_services ]; }
+        ] "/etc/pam.d/runuser-l";
+      in
+      length (split "pam_turnstile" text);
+    expectation = 3;
+  }
+  {
+    name = "runuser without --login opens no login session";
+    outcome =
+      let
+        text = file_text [
+          { participants = [ account_services ]; }
+        ] "/etc/pam.d/runuser";
+      in
+      length (split "pam_turnstile" text);
+    expectation = 1;
   }
 ]

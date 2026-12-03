@@ -38,10 +38,12 @@ let
     inherit core packages;
   };
   inherit (platform) plan_program;
-  machine_run = callPackage ./machine_run { inherit core; };
+  machine_run = callPackage ../machine_run { inherit core; };
   case_arguments = {
+    inherit (platform) cymenixos;
     inherit
       core
+      machine_run
       module_system
       packages
       platform
@@ -67,7 +69,10 @@ let
     && !(foreign_case file);
   source_files = listFilesRecursive (repository_path "src");
   case_files = filter case_file source_files;
-  case_directories = map case_directory case_files;
+  source_case_directories = map case_directory case_files;
+  case_directories = source_case_directories ++ [
+    "nix/flake/machine_run"
+  ];
 in
 {
   comment = callPackage ./comment { inherit source; };
@@ -95,8 +100,24 @@ in
       ;
   };
   clippy = callPackage ./clippy { plan = plan_program; };
+  environment = callPackage ./environment {
+    inherit
+      core
+      machine_run
+      packages
+      platform
+      ;
+  };
   evaluation = callPackage ./evaluation {
     cases = concatMap directory_cases case_directories;
+  };
+  optical_boot = callPackage ./optical_boot {
+    inherit
+      core
+      machine_run
+      packages
+      platform
+      ;
   };
   rust = plan_program;
   rustfmt = callPackage ./rustfmt { inherit source; };
@@ -104,6 +125,22 @@ in
     inherit
       core
       machine_run
+      platform
+      ;
+  };
+  remote_stream = callPackage ./remote_stream {
+    inherit
+      core
+      machine_run
+      packages
+      platform
+      ;
+  };
+  seat = callPackage ./seat {
+    inherit
+      core
+      machine_run
+      packages
       platform
       ;
   };

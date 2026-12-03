@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     head
@@ -10,8 +7,8 @@ let
     readFile
     split
     ;
-  inherit (core.module_system) filling type;
-  sops = platform.tree.nodes."flavors/security/secrets".adapters.sops;
+  inherit (cymenixos) filling type;
+  sops = cymenixos.tree.nodes."flavors/security/secrets".adapters.sops;
   errors =
     value:
     map (settings_error: settings_error.variant) (
@@ -110,13 +107,15 @@ in
     };
   }
   {
-    name = "the decryption names the file, the path, the destination, the owner and the mode";
+    name =
+      "the decryption names the file, the path, the destination,"
+      + " the owner by its identifier and the mode";
     outcome = step_arguments preparation;
     expectation = [
       "/etc/secrets.yaml"
       "[\"mail\"][\"password\"]"
       "/run/secrets/mail/password"
-      "root"
+      "0:0"
       "0400"
     ];
   }

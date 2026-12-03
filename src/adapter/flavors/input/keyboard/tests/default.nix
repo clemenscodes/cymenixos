@@ -1,7 +1,10 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  keyboard = import ../. { inherit core; };
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  keyboard = import ../. { inherit cymenixos; };
   error_variant = stated_error: stated_error.variant;
   errors =
     structure: value:

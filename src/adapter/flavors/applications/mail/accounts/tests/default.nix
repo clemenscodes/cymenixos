@@ -1,20 +1,20 @@
-{ core }:
+{ cymenixos, module_system }:
 let
-  inherit (core.module_system)
-    configuration
-    filling
-    tree
-    type
-    ;
+  inherit (module_system) configuration tree;
+  inherit (cymenixos) filling type;
   ports = { };
-  accounts = import ../. { inherit core; };
+  accounts = import ../. { inherit cymenixos; };
   scope = children: {
     declaration = null;
     inherit children;
   };
   ports_tree = tree (scope {
     flavors = {
-      declaration = import ../../../../. { inherit core ports; };
+      declaration = import ../../../../. {
+        cymenixos = cymenixos // {
+          inherit ports;
+        };
+      };
       children.applications = scope {
         mail = scope {
           accounts = {

@@ -1,12 +1,12 @@
-{ core }:
+{ cymenixos }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     filling
     presence
     type
     ;
-  search = import ../. { inherit core; };
+  search = import ../. { inherit cymenixos; };
   filled_settings = filling {
     type = search.settings;
     value = { };
@@ -53,7 +53,7 @@ in
     };
   }
   {
-    name = "a search tells capitals apart once the pattern has one by default";
+    name = "a search distinguishes capitals once the pattern has one by default";
     outcome = filled_settings.case;
     expectation = "capital_distinction";
   }

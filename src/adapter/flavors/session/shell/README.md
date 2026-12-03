@@ -8,12 +8,14 @@ replaces the shell, each under the name of the language it is written in. The po
 languages, `zsh` alone so far, so a text under another name is an error, and the shell runs the
 text of its own language. Two contributions that state one alias with different values are an error
 that names both contributors, and an alias of the settings of the shell wins over every
-contribution. Its interface offers its `program`, which becomes the login shell of the account of
-its user in its flavor.
+contribution. Its interface offers its `login_path`, a path of the Filesystem Hierarchy Standard
+such as `/usr/bin/zsh`, which becomes the login shell of the account of its user in its flavor, and
+its `package`, which the account database hands to the hierarchy as a program, so that path
+exists and `/etc/passwd` names no path of the store.
 
 It reads the theme of the appearance of its user, `flavors.(flavor).appearance.theme`, where the
 flavor has one, and its setting `appearance` is the exception of the appearance of
-`core.appearance` for it alone, which its adapter lays over the theme through `core.concern.binding`.
+`core.appearance` for it alone, which its adapter lays over the theme through `core.concern`.
 
 The tools of the shell are ports below it, each with its own adapter: the `prompt` every
 interactive shell shows, the `navigation` into a directory by a part of its name, the `selection`

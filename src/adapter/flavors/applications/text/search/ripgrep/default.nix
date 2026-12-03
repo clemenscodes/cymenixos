@@ -1,20 +1,17 @@
-{
-  core,
-  ports,
-  packages,
-  account_home,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) attrNames toString;
-  inherit (packages) lib writeText;
-  inherit (lib) concatLines optional optionals;
-  inherit (core.module_system)
+  inherit (cymenixos)
+    account_home
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;
+  inherit (builtins) attrNames toString;
+  inherit (packages) lib writeText;
+  inherit (lib) concatLines optional optionals;
   inherit (structure) field;
   inherit (ports) preferences;
   configuration_path = ".config/ripgrep/ripgreprc";

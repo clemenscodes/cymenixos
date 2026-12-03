@@ -1,10 +1,8 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system) filling type;
-  inherit (platform.tree.ports.flavors.applications.development.version_control)
-    forges
-    ;
-  version_control = platform.tree.ports.flavors.applications.development.version_control;
+  inherit (cymenixos) filling type;
+  version_control =
+    cymenixos.tree.ports.flavors.applications.development.version_control;
   forge_dependency = version_control.dependencies.forges;
   errors =
     value:

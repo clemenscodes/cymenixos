@@ -1,6 +1,7 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
     port
     structure
@@ -13,7 +14,7 @@ let
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
   settings = structure "discovery" {
     publications = structure.list_field publication;
   };

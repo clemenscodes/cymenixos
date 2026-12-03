@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (core.module_system) filling type;
-  devices = import ../. { inherit core platform; };
+  inherit (cymenixos) filling type;
+  devices = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) devices.markers;
   rules = filling {
     type = devices.reception.structure;

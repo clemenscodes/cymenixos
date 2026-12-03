@@ -8,7 +8,7 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unreachability => write!(formatter, "the server refuses the connection"),
+            Self::Unreachability => write!(formatter, "connection refused"),
         }
     }
 }

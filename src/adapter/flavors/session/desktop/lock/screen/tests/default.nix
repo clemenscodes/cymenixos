@@ -1,7 +1,9 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  screen = platform.tree.ports.flavors.session.desktop.lock.screen;
+  inherit (cymenixos)
+    type
+    ;
+  inherit (cymenixos.tree.ports.flavors.session.desktop.lock) screen;
   inherit (screen.dependencies) theme;
   marker_name = marker: marker.name;
   errors =
@@ -43,7 +45,7 @@ in
     name = "the lock screen reads the theme of the appearance where the flavor has one";
     outcome = {
       inherit (theme) variant;
-      key = theme.element.port.key;
+      inherit (theme.element.port) key;
     };
     expectation = {
       variant = "option";

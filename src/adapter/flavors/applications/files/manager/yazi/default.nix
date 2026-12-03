@@ -1,12 +1,22 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    error
+    filling
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins)
+    attrNames
+    attrValues
+    hasAttr
+    mapAttrs
     readFile
+    removeAttrs
     replaceStrings
     ;
   inherit (packages)
@@ -36,17 +46,12 @@ let
     ;
   inherit (lib)
     concatStrings
+    filterAttrs
     getExe
     optional
     optionals
     ;
-  inherit (core.module_system.collection) default_interface;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
+  inherit (cymenixos.collection) default_interface;
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
   inherit (ports.flavors.applications)
@@ -57,7 +62,13 @@ let
     text
     ;
   inherit (development.version_control) clients;
+  manager_settings = filling {
+    type = ports.flavors.applications.files.manager.settings;
+    value = { };
+  };
+  default_shortcuts = manager_settings.shortcuts;
   configuration_directory = ".config/yazi";
+  command = "y";
   plugin_names = [
     "full-border"
     "git"
@@ -85,7 +96,7 @@ let
     eza
     rsync
   ];
-  configuration_file = core.generation.directory_file configuration_directory;
+  configuration_file = cymenixos.generation.directory_file configuration_directory;
   foreign_text = name: readFile (./foreign_code + "/${name}");
   plugin_file =
     plugin_name:
@@ -198,27 +209,49 @@ adapter {
     }:
     let
       inherit (settings) package;
-      inherit (dependencies)
-        player
-        viewer
-        highlighter
-        prompt
-        ;
-      client = default_interface dependencies.clients "default_client";
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      inherit (dependencies) prompt;
+      player = dependencies.player.application or null;
+      viewer = dependencies.viewer.application or null;
+      highlighter = dependencies.highlighter.application or null;
+      terminal = dependencies.terminal.application or null;
+      client_interface = default_interface dependencies.clients "default_client";
+      client = client_interface.application or null;
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
-      theme_text = core.appearance.palette_text theme.palette palette_template;
+      theme = theme_concern.value;
+      inherit (node) shortcuts;
+      directory_paths = dependencies.directories.paths or { };
+      directory_presence = dependencies.directories != null;
+      shortcut_presence = _: directory_name: hasAttr directory_name directory_paths;
+      shortcut_alias =
+        _: directory_name: "${command} \"$HOME/${directory_paths.${directory_name}}\"";
+      known_shortcuts = filterAttrs shortcut_presence shortcuts;
+      aliases = mapAttrs shortcut_alias known_shortcuts;
+      stated_shortcut_presence =
+        alias: directory_name: default_shortcuts.${alias} or null != directory_name;
+      unknown_shortcuts = filterAttrs stated_shortcut_presence (
+        removeAttrs shortcuts (attrNames known_shortcuts)
+      );
+      shortcut_error =
+        alias: directory_name:
+        error.mismatch.type {
+          path = [
+            "shortcuts"
+            alias
+          ];
+          expectation = "the name of a directory of the person";
+          finding = directory_name;
+        };
+      shortcut_errors = attrValues (mapAttrs shortcut_error unknown_shortcuts);
+      directory_errors = optionals directory_presence shortcut_errors;
+      theme_text = cymenixos.appearance.palette_text theme.palette palette_template;
       theme_files = optional (theme != null) (
         configuration_file "theme.toml" "${writeText "theme.toml" theme_text}"
       );
@@ -242,16 +275,16 @@ adapter {
       role_plugins =
         role_plugin_files client_plugin client
         ++ role_plugin_files prompt_plugin prompt;
-      terminal_presence = dependencies.terminal != null;
+      terminal_presence = terminal != null;
       file_chooser_files = optional terminal_presence (
-        file_chooser_entry package dependencies.terminal
+        file_chooser_entry package terminal
       );
       file_chooser_programs = optional terminal_presence file_chooser_portal;
     in
     {
-      errors = theme_errors;
-      interface = {
-        command = "y";
+      errors = theme_concern.errors ++ directory_errors;
+      interface.application = {
+        inherit command;
         desktop_entry = "yazi.desktop";
         media_types = [ ];
       };
@@ -274,6 +307,7 @@ adapter {
           ++ theme_files;
         })
         (contribution shell {
+          inherit aliases;
           initialization.body.zsh = foreign_text "initialization.zsh";
         })
       ];

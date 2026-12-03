@@ -102,8 +102,8 @@ impl<C: Composition> Synchronizer<'_, C> {
         }
     }
 
-    pub(crate) fn try_follow_switch_plan(&self, generation: &str) -> Result<(), Error> {
-        let plan_path = record_path(generation, "switch");
+    pub(crate) fn try_follow_plan(&self, generation: &str, plan_name: &str) -> Result<(), Error> {
+        let plan_path = record_path(generation, plan_name);
         self.plan_runner
             .try_follow_plan(&plan_path)
             .map_err(|error| Error::Plan {

@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     derivation
@@ -9,8 +6,8 @@ let
     head
     match
     ;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/hardware/peripherals/scanning";
+  inherit (cymenixos) filling type;
+  node = cymenixos.tree.nodes."flavors/hardware/peripherals/scanning";
   inherit (node.adapters) sane;
   backend = derivation {
     name = "backend-1.0";

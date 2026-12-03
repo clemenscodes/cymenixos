@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     fromJSON
@@ -11,19 +6,21 @@ let
     replaceStrings
     toJSON
     ;
-  inherit (packages) util-linux writeText;
-  inherit (core.module_system)
+  inherit (cymenixos.packages) util-linux writeText;
+  inherit (cymenixos)
     adapter
     contribution
+    permission
+    ports
+    process
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core) permission process;
   service_account = "xremap";
-  uinput_need = permission.need {
+  input_device_creation_need = permission.need {
     principal = permission.principal.service_identity service_account;
-    resource = permission.resources.uinput;
+    resource = permission.resources.input_device_creation;
     actions = [ "create" ];
     mechanisms = [
       "group"
@@ -84,7 +81,7 @@ adapter {
     ports.flavors.base.hierarchy
   ];
   settings = structure "xremap" {
-    package = field type.derivation { default = packages.xremap; };
+    package = field type.derivation { default = cymenixos.packages.xremap; };
   };
   implementation =
     {
@@ -112,7 +109,7 @@ adapter {
         (contribution ports.flavors.security.authorization {
           needs = [
             input_need
-            uinput_need
+            input_device_creation_need
           ];
         })
         (contribution ports.flavors.hardware.devices {

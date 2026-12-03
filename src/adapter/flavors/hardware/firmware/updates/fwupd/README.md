@@ -5,7 +5,7 @@ its `package`, that of nixpkgs by default. It runs the daemon of fwupd as the se
 the init, gives the message bus its policy and the authorization its actions and rules, and its
 programs, `fwupdmgr`, `fwupdtool` and `dbxtool`, appear below `/usr/bin`. The rules of the package
 let a member of the group `wheel` in an active local session update the firmware of the internal
-devices without a password, and every other action asks for an administrator.
+devices without a password, and every other action requests an administrator.
 
 `/etc/fwupd` contains `fwupd.conf` with the mode `0640`, which the daemon demands and sets
 itself on a file with any other mode, and the remotes of the package, the catalogs fwupd reads

@@ -1,12 +1,12 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    ;
   inherit (packages) fractal;
-  inherit (core.module_system) adapter contribution;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.chat) clients;
 in
@@ -15,7 +15,7 @@ adapter {
   name = "fractal";
   receivers = [ preferences ];
   implementation = _: {
-    interface = {
+    interface.application = {
       command = "fractal";
       desktop_entry = "org.gnome.Fractal.desktop";
       media_types = [ ];

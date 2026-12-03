@@ -9,27 +9,36 @@ and its `session_environment`, the text of the variables of the sessions of the 
 Every managed path of the home is an entry of the kinds `directory`, `link` and `file`, as
 "Managed entries" in `docs/ARCHITECTURE.md` describes them, at its path below the home of the user,
 `/home/<name>`: every contributed directory with its mode, every contributed link, the link of the
-profile at `.local/state/cymenixos/profile`, every contributed file as a real copy with its mode,
-which the user can edit, and the file `.local/state/cymenixos/environment`, which states every
-variable of the sessions of the user in the syntax of `pam_env.conf`, a line `NAME DEFAULT="value"`
-for every name, merged by the session environment of the platform: two different values of a
-single valued variable are a collision that names both roles, a variable whose roles state a
-`separator` joins their values with it in
-their order, and a backslash or a quote of a value is escaped. A value names another variable as
-`${NAME}`, such as `${XDG_RUNTIME_DIR}/ssh-agent`,
-which the stack of the session expands when it reads the file, and a role states the home as an
-absolute path, never as `$HOME`. The profile is one environment of
-every program the roles of the user contribute.
+profile at `.local/state/cymenixos/profile`, and every contributed file as a real copy with its
+mode, which the user can edit. The generation of the home also contains the file `environment`,
+which states every variable of the sessions of the user as a line of a shell,
+`export NAME="value"` for every name, merged by the session environment of the platform: two
+different values of a single valued variable are a collision that names both roles, a variable
+whose roles state a `separator` joins their values with it in their order, and a backslash, a
+quote or a backtick of a value is escaped. A value names another variable as `${NAME}`, such as
+`${XDG_RUNTIME_DIR}/ssh-agent`, which the shell expands when it reads the file, and a role states
+the home as an absolute path, never as `$HOME`. The profile is one environment of every program
+the roles of the user contribute. Where the account services of its flavor name a directory of
+the services of the user, the generation links it as `services`, so the services of the user
+follow the generation of the home the user runs.
 
 The generation of the home contains `configuration.json`, which records every managed path of the
-home in the format of the entries of a generation, the `profile`, and the plan `activation`, which
-places the entries with the rights of whoever follows it. Its step `placement` hands the record to
-`cymenixos place` together with the state directory of the home, `.local/state/cymenixos`: the
-program replaces every managed path completely, whatever the user changed by hand, writes every
-file beside its path and renames it over the path, so no file of the home is ever half written,
-removes every link and every file that the record of the previous placement in the state
-directory names and this home no longer states, keeps every directory, since its content is state,
-and keeps the record for the next placement. The plan then follows every step the roles contribute
-to `activation.steps`, each after `placement` and after the steps it names. The platform places the
-generation at `homes/<name>` of the generation of its flavor, and the adapter of `system.users`
-follows the plan with the rights of the user at every activation and at every switch.
+home in the format of the entries of a generation, the `profile`, the file `environment`, and the
+plan `activation`, which places the entries with the rights of whoever follows it. Its step
+`placement` hands the record to `cymenixos place` together with the state directory of the home,
+`.local/state/cymenixos`: the program replaces every managed path completely, whatever the user
+changed by hand, writes every file beside its path and renames it over the path, so no file of
+the home is ever half written, removes every link and every file that the record of the previous
+placement in the state directory names and this home no longer states, keeps every directory,
+since its content is state, and keeps the record for the next placement. The plan then follows
+every step the roles contribute to `activation.steps`, each after `placement` and after the steps
+it names. The platform places the generation at `homes/<name>` of the generation of its flavor,
+the home of the machine, and builds it for a configuration an account owns through `account`.
+
+`cymenixos home` follows the plan with the rights of the account and keeps, in the state
+directory, the link `home` to the generation it placed last, whose `environment` the file
+`/etc/profile` of the hierarchy reads for every login shell of the account and only where the
+account owns its home, so root never reads a file an account can change. The adapter of
+`system.users` runs `cymenixos home activate` with the home of the machine at every activation
+and at every switch of the machine, and the account runs `cymenixos home switch` and
+`cymenixos home roll-back` itself, without privilege, to choose a generation of its own.

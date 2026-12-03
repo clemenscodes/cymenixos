@@ -1,4 +1,4 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatMap
@@ -7,7 +7,8 @@ let
     length
     match
     ;
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
     error
     port
@@ -16,7 +17,7 @@ let
     type
     ;
   inherit (structure) field list_field;
-  inherit (core.process.structures) invocation;
+  inherit (cymenixos.process.structures) invocation;
   authorities = type.enumeration [
     "account"
     "machine"
@@ -97,7 +98,7 @@ in
 port {
   adapter_cost = cost.activation;
   presence = presence.option;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
   settings = structure "hypervisor" {
     authority = field authorities { default = "account"; };
     guests = field guests { default = { }; };

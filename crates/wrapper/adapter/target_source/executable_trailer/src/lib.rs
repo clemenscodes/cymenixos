@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use wrapper_application::port::target_source;
 
 pub use error::Error;
+use error::parts::ErrorParts;
 
 const TARGET_MARKER: &str = "cymenixos-wrapper-target ";
 const TRAILER_LIMIT: u64 = 4096 + 64;
@@ -33,10 +34,10 @@ impl From<PathBuf> for TargetSource {
 
 impl TargetSource {
     fn executable_error(&self, description: &impl core::fmt::Display) -> Error {
-        Error {
+        Error::from(ErrorParts {
             path: self.executable.display().to_string(),
             description: description.to_string(),
-        }
+        })
     }
 
     fn try_read_tail(&self) -> Result<Vec<u8>, Error> {
@@ -56,11 +57,7 @@ impl TargetSource {
     }
 
     fn try_parse_trailer(&self, tail: &[u8]) -> Result<String, Error> {
-        let absence = || {
-            self.executable_error(&format!(
-                "the wrapper does not end with the line {TARGET_MARKER}<program>"
-            ))
-        };
+        let absence = || self.executable_error(&format!("last line not {TARGET_MARKER}<program>"));
         let content = tail.strip_suffix(b"\n").ok_or_else(absence)?;
         let line_start = content
             .iter()
@@ -73,9 +70,7 @@ impl TargetSource {
         let target =
             core::str::from_utf8(target_bytes).map_err(|source| self.executable_error(&source))?;
         if !target.starts_with('/') {
-            return Err(self.executable_error(&format!(
-                "the program {target} of the wrapper is no absolute path"
-            )));
+            return Err(self.executable_error(&format!("target {target} not absolute")));
         }
         Ok(target.to_owned())
     }
@@ -154,10 +149,10 @@ mod tests {
 
         let target = source.try_read_target();
 
-        let description = target.map_err(|error| error.description);
+        let description = target.map_err(|error| error.description().to_owned());
         assert_eq!(
             description,
-            Err("the program bin/Hyprland of the wrapper is no absolute path".to_owned())
+            Err("target bin/Hyprland not absolute".to_owned())
         );
         Ok(())
     }

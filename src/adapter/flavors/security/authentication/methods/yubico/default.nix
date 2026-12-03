@@ -1,13 +1,8 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) yubico-pam;
-  inherit (core.module_system) adapter contribution;
-  inherit (core.security.structures.authentication.kinds.factor) yubico_otp;
+  inherit (cymenixos.packages) yubico-pam;
+  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos.security.structures.authentication.kinds.factor) yubico_otp;
   hierarchy_work = {
     programs = [ yubico-pam ];
   };

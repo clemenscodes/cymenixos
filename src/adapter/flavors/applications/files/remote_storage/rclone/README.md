@@ -13,8 +13,9 @@ program, so a flavor without it is an error.
 Two services of the person use the storage, and each runs `configure-<name>` before anything
 else, which reads the secrets at that moment and writes `.config/rclone/<name>.conf`, readable by
 the person alone, so no secret reaches the store or the arguments of a process, and neither
-service waits for the other. `rclone_<name>` runs `mount-<name>`, which mounts the decrypted
-storage at `.local/share/storage/<name>`; when the service manager stops it, rclone unmounts the
+service waits for the other. `rclone_<name>` runs `mount-<name>`, which asks the storage for its size every
+30 seconds until it responds, so a start without the network waits for it instead of ending, and
+then mounts the decrypted storage at `.local/share/storage/<name>`; when the service manager stops it, rclone unmounts the
 storage. `rclone_<name>_synchronization` runs `sync-<name>`, which copies the decrypted storage to
 `.local/share/sync/<name>` every ten minutes, and goes on after a copy fails. The program
 `unmount-<name>` ends every process that uses the mount and unmounts it with `fusermount3`.

@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatMap
@@ -14,14 +9,18 @@ let
     replaceStrings
     sort
     ;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
+  inherit (cymenixos.packages)
     lib
     nftables
     writeText
     ;
   inherit (lib) unique;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
   ruleset_template = readFile ./foreign_code/nftables.conf;
   protocol_names = {
     transmission_control_protocol = "tcp";

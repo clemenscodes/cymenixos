@@ -29,8 +29,8 @@ in
     ];
   }
   {
-    name = "a backslash and a quote are escaped";
-    outcome = (session_environment [ ]).escaped_value "a\\b\"c";
-    expectation = "a\\\\b\\\"c";
+    name = "a backslash, a quote and a backtick are escaped";
+    outcome = (session_environment [ ]).escaped_value "a\\b\"c`d";
+    expectation = "a\\\\b\\\"c\\`d";
   }
 ]

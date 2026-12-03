@@ -1,6 +1,6 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     presence
@@ -24,12 +24,20 @@ let
     directory = field type.text { };
     mount_point = field type.text { };
   };
+  early_archive_interface = structure "bootloader early archive" {
+    path = field type.text { };
+    writer = field type.text { };
+  };
+  installation_interface = structure "bootloader installation" {
+    disk = field (type.option type.text) { default = null; };
+    optical_disc = field (type.option type.text) { default = null; };
+  };
 in
 port {
   adapter_cost = cost.migration;
   presence = presence.requirement;
-  markers = [ core.authority.machine_marker ];
-  reception.structure = core.startup.structures.work.boot;
+  markers = [ cymenixos.authority.machine_marker ];
+  reception.structure = cymenixos.startup.structures.work.boot;
   settings = structure "bootloader" {
     menu = field menu_settings { default = { }; };
     files = field file_settings { default = { }; };
@@ -37,6 +45,9 @@ port {
   interface = structure "bootloader interface" {
     menu = field menu_interface { };
     files = field file_interface { };
-    installation = field (type.option type.text) { default = null; };
+    installation = field installation_interface { default = { }; };
+    early_archive = field (type.option early_archive_interface) {
+      default = null;
+    };
   };
 }

@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  synchronization = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  synchronization = import ../. { inherit cymenixos; };
   variant = stated_error: stated_error.variant;
   errors =
     value:
@@ -18,7 +18,7 @@ let
 in
 [
   {
-    name = "a synchronization asks the public pool of NTP by default";
+    name = "a synchronization queries the public pool of NTP by default";
     outcome = filled.servers;
     expectation = [ "pool.ntp.org" ];
   }

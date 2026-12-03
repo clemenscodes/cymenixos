@@ -1,10 +1,8 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
-core.appearance.font_adapter {
+{ cymenixos, ... }:
+let
+  inherit (cymenixos) appearance packages ports;
+in
+appearance.font_adapter {
   port = ports.flavors.appearance.fonts.monospace;
   name = "iosevka_nerd_font";
   family = "Iosevka Nerd Font Mono";

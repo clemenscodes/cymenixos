@@ -1,8 +1,8 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) removeAttrs;
-  inherit (core.module_system) filling type;
-  bootloader = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  bootloader = import ../. { inherit cymenixos; };
   errors =
     type_value: value:
     map (entry: entry.variant) (
@@ -30,7 +30,7 @@ in
     };
     expectation = {
       presence = "requirement";
-      markers = [ core.authority.machine_marker.name ];
+      markers = [ cymenixos.authority.machine_marker.name ];
     };
   }
   {
@@ -89,16 +89,42 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a bootloader installs no code on the disk unless it states its installation";
-    outcome = bootloader.interface.fields.installation.default;
-    expectation = null;
+    name = "a bootloader installs no code on a disk unless it states its installation";
+    outcome = filling {
+      type = bootloader.interface;
+      value = { inherit menu files; };
+    };
+    expectation = {
+      inherit menu files;
+      installation = {
+        disk = null;
+        optical_disc = null;
+      };
+      early_archive = null;
+    };
   }
   {
     name = "an interface with the program of its installation conforms";
     outcome = errors bootloader.interface {
       inherit menu files;
-      installation = "/grub/bin/grub-bios-installation";
+      installation.disk = "/grub/bin/grub-bios-installation";
     };
     expectation = [ ];
+  }
+  {
+    name = "an interface with the image of its optical disc conforms";
+    outcome = errors bootloader.interface {
+      inherit menu files;
+      installation.optical_disc = "/grub/grub-optical-disc.img";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "an installation that is the text of one program is a type mismatch";
+    outcome = errors bootloader.interface {
+      inherit menu files;
+      installation = "/grub/bin/grub-bios-installation";
+    };
+    expectation = [ "type_mismatch" ];
   }
 ]

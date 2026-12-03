@@ -7,5 +7,6 @@ the value of every variable by its name, and `errors`. A variable that several c
 single valued unless one of them states its `separator`, such as `:` for a list of directories:
 then every value joins with that separator in the order of the contributors. Two different values
 of a single valued variable are a `contribution_collision` that names the variable and both
-contributors, and two equal values are one. `escaped_value` escapes the backslash and the quote of
-a value, so a value is written inside quotes as it is.
+contributors, and two equal values are one. `escaped_value` escapes the backslash, the quote and
+the backtick of a value, so a value is written inside the double quotes of a shell as it is, while
+a reference such as `${XDG_RUNTIME_DIR}` still expands.

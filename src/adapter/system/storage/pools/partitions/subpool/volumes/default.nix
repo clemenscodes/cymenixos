@@ -1,20 +1,21 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     presence
     structure
     type
     ;
+  inherit (structure) field;
 in
 port {
   adapter_cost = cost.installation;
   entry = "volume";
   presence = presence.requirement;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   settings = structure "volume" {
-    size = structure.field (type.option type.text) {
+    size = field (type.option type.text) {
       default = null;
       cost = cost.installation;
     };

@@ -1,4 +1,4 @@
-{ platform, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -7,7 +7,7 @@ let
     head
     ;
   node_path = "flavors/network/protection/firewall";
-  nftables = platform.tree.nodes.${node_path}.adapters.nftables;
+  nftables = cymenixos.tree.nodes.${node_path}.adapters.nftables;
   implementation =
     connection_tracking:
     opened implementation_openings {
@@ -68,14 +68,14 @@ let
     (head (hierarchy outcome).configuration_files).source;
   tolerant = implementation "tolerance";
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  contribution_of =
+  receiver_contribution =
     outcome: receiver:
     let
       receiver_presence = contribution: receiver_name contribution == receiver;
     in
     (head (filter receiver_presence outcome.contributions)).value;
-  hierarchy = outcome: contribution_of outcome "flavors.base.hierarchy";
-  kernel_work = outcome: contribution_of outcome "flavors.startup.kernel";
+  hierarchy = outcome: receiver_contribution outcome "flavors.base.hierarchy";
+  kernel_work = outcome: receiver_contribution outcome "flavors.startup.kernel";
   steps = outcome: (hierarchy outcome).steps.transition;
   step_name = step: step.name;
   argument_text = argument: argument.text;

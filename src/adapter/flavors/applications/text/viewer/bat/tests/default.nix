@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution filling type;
   inherit (builtins) match readFile;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     program_names
@@ -10,14 +10,14 @@ let
     file_source
     implementation_values
     ;
-  adapter = platform.tree.nodes."flavors/applications/text/viewer".adapters.bat;
+  adapter = cymenixos.tree.nodes."flavors/applications/text/viewer".adapters.bat;
   applications.text.viewer.adapter = "bat";
   key = "text.viewer";
   default_viewer = instance { inherit applications key; };
   inherit (default_viewer) contributions;
   step_summary = step: {
     inherit (step) name;
-    inherit (step.invocation) program;
+    program = builtins.match ".*/bin/bat-cache" step.invocation.program != null;
   };
   filled_settings = filling {
     type = adapter.settings;
@@ -65,7 +65,7 @@ in
 [
   {
     name = "a machine whose flavor names bat assembles without errors";
-    outcome = map core.error.description default_viewer.errors;
+    outcome = map cymenixos.error.description default_viewer.errors;
     expectation = [ ];
   }
   {
@@ -76,7 +76,7 @@ in
   {
     name = "bat shows a file of text with its syntax in color, also in a pipe";
     outcome = default_viewer.interface;
-    expectation = {
+    expectation.application = {
       command = "bat --color=always";
       desktop_entry = null;
       media_types = [ "text/plain" ];
@@ -93,7 +93,7 @@ in
     expectation = [
       {
         name = "bat_cache";
-        program = "${filled_settings.package}/bin/bat";
+        program = true;
       }
     ];
   }

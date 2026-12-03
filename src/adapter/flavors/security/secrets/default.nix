@@ -1,6 +1,6 @@
-{ core, platform, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     structure
@@ -9,9 +9,9 @@ let
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   settings = structure "secrets" {
-    files = structure.field (type.list platform.structures.secrets.secret) {
+    files = structure.field (type.list cymenixos.linux.structures.secrets.secret) {
       default = [ ];
     };
   };

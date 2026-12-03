@@ -1,11 +1,11 @@
-{
-  core,
-  ports,
-  plan_file,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos)
+    adapter
+    contribution
+    plan_file
+    ports
+    ;
 in
 adapter {
   port = ports.flavors.services.programs;

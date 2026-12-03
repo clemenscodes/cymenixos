@@ -1,6 +1,6 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     structure
@@ -25,7 +25,7 @@ in
 port {
   adapter_cost = cost.activation;
   entry = "account";
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   collection = structure "mail accounts" {
     default_account = field type.entry { };
   };

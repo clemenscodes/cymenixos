@@ -2,9 +2,7 @@
 let
   inherit (module_system) structure type;
   inherit (structure) field;
-  dependency_note = "which only a dependency names";
-  kernel_port = "the port startup.kernel";
-  kernel_expectation = "an adapter of ${kernel_port}, ${dependency_note}";
+  kernel_expectation = "an adapter of port startup.kernel of a dependency";
   disk = structure "disk" {
     label = field type.text { };
     size = field type.integer { default = 5; };
@@ -42,6 +40,29 @@ in
         variant = "type_mismatch";
         path = [ ];
         expectation = kernel_expectation;
+        finding = "a text";
+      }
+    ];
+  }
+  {
+    name = "a port conforms to the type port";
+    outcome = type.errors {
+      type = type.port;
+      value = module_system.port { adapter_cost = null; };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "the key of a port is no port";
+    outcome = type.errors {
+      type = type.port;
+      value = "flavors.(flavor).services.message_bus";
+    };
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [ ];
+        expectation = "a port";
         finding = "a text";
       }
     ];

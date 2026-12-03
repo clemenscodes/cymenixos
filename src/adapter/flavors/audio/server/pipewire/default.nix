@@ -1,14 +1,9 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) alsa-utils pipewire;
-  inherit (core.module_system) adapter contribution type;
-  inherit (ports.flavors) audio base hardware;
-  inherit (ports.flavors.security) realtime_priority;
+  inherit (cymenixos) adapter contribution type;
+  inherit (cymenixos.packages) alsa-utils pipewire;
+  inherit (cymenixos.ports.flavors) audio base hardware;
+  inherit (cymenixos.ports.flavors.security) realtime_priority;
 in
 adapter {
   port = audio.server;

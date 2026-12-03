@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins) attrNames;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance shell_work program_names;
   zoxide = instance {
     key = "shell.navigation";
@@ -17,7 +17,7 @@ in
 [
   {
     name = "a machine whose shell navigates with zoxide assembles";
-    outcome = map core.error.description zoxide.errors;
+    outcome = map cymenixos.error.description zoxide.errors;
     expectation = [ ];
   }
   {
@@ -38,7 +38,7 @@ in
     };
     expectation = {
       aliases = { };
-      conclusion = { };
+      conclusion.zsh = null;
     };
   }
 ]

@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  bluetooth = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  bluetooth = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) bluetooth.markers;
   error_places =
     value:

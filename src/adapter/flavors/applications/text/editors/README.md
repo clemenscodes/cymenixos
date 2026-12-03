@@ -4,8 +4,10 @@ The port `flavors.(flavor).applications.text.editors.(editor)`, a role of an acc
 `Option`: every editor of text a person runs, each an entry with its adapter, such as `zed`,
 `vscode` and `neovim` side by side, each for its own use. The collection names the
 `default_editor`, one of the entries or none: the place of the one editor every program starts to
-edit a text, which the associations of the person name in `EDITOR`, and the program that opens the types of files
-it names.
+edit a text, and the program that opens the types of files it names. The editor this place names
+states its command in `EDITOR` in every session of its user, through `default_variables` of
+`platform.applications`, which every adapter of an editor calls with its entry; every other entry
+states none.
 
 Every editor reads the theme and the monospace and text fonts of the appearance of its user, each
 where the flavor has one. The setting `appearance` of an editor is the exception of the appearance

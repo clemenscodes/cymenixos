@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (core.module_system) type;
-  init = platform.tree.ports.flavors.startup.init;
+  inherit (cymenixos) type;
+  inherit (cymenixos.tree.ports.flavors.startup) init;
   inherit (init.dependencies) logging;
   interface_errors =
     value:

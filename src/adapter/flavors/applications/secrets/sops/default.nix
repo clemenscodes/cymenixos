@@ -1,17 +1,21 @@
-{
-  core,
-  platform,
-  ports,
-  packages,
-  account_home,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    account_home
+    adapter
+    contribution
+    packages
+    ports
+    process
+    structure
+    type
+    ;
   inherit (builtins)
     filter
     isString
     replaceStrings
     split
+    substring
     ;
   inherit (packages)
     age
@@ -21,15 +25,8 @@ let
     writeShellApplication
     ;
   inherit (lib) concatMapStrings optionalAttrs toLower;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field;
-  inherit (core) process;
-  inherit (platform.structures.secrets) identities;
+  inherit (cymenixos.linux.structures.secrets) identities;
   key_program = writeShellApplication {
     name = "age_key";
     runtimeInputs = [
@@ -39,9 +36,9 @@ let
     text = ''
       key_file="$1"
       if [ ! -f "$key_file" ]; then
-        echo "generating the age key $key_file"
         mkdir --parents "$(dirname "$key_file")"
         age-keygen --output "$key_file"
+        echo "age_key: created $key_file"
       fi
     '';
   };
@@ -116,11 +113,13 @@ adapter {
       inherit (settings) directory encrypted_file;
       home = account_home entries.user;
       home_path = path: "${home}/${path}";
+      identity_path =
+        path: if substring 0 1 path == "/" then path else home_path path;
       inherit (settings.identities) decryption remote_shell;
-      age_key_file = home_path decryption;
+      age_key_file = identity_path decryption;
       ssh_key_presence = remote_shell != null;
       ssh_key_environment = optionalAttrs ssh_key_presence {
-        SOPS_AGE_SSH_PRIVATE_KEY_FILE = home_path remote_shell;
+        SOPS_AGE_SSH_PRIVATE_KEY_FILE = identity_path remote_shell;
       };
       key_environment = {
         SOPS_AGE_KEY_FILE = age_key_file;

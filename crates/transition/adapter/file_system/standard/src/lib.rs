@@ -14,6 +14,7 @@ use transition_core_entry::entry::Entry;
 use transition_core_entry::presence::Presence;
 
 pub use error::Error;
+use error::parts::ErrorParts;
 
 const TREE_DIRECTORY_MODE: u32 = 0o755;
 const TREE_EXECUTABLE_MODE: u32 = 0o755;
@@ -35,10 +36,10 @@ impl From<()> for FileSystem {
 }
 
 fn path_error(path: &str, source: &std::io::Error) -> Error {
-    Error {
+    Error::from(ErrorParts {
         path: path.to_owned(),
         description: source.to_string(),
-    }
+    })
 }
 
 fn try_create_parent(path: &str) -> Result<(), Error> {
@@ -113,10 +114,10 @@ fn try_set_capabilities(path: &str, capabilities: &Capabilities) -> Result<(), E
     let attribute = encode_capabilities(capabilities);
     let flags = XattrFlags::empty();
     rustix::fs::setxattr(path, CAPABILITY_ATTRIBUTE_NAME, &attribute, flags).map_err(|source| {
-        Error {
+        Error::from(ErrorParts {
             path: path.to_owned(),
-            description: format!("the capabilities {capabilities} cannot be set: {source}"),
-        }
+            description: format!("capabilities {capabilities} not set: {source}"),
+        })
     })
 }
 
@@ -183,12 +184,10 @@ impl FileSystem {
         let metadata = fs::metadata(source).map_err(|error| path_error(source, &error))?;
         if metadata.is_dir() {
             if let Some(capabilities) = maybe_capabilities {
-                return Err(Error {
+                return Err(Error::from(ErrorParts {
                     path: path.to_owned(),
-                    description: format!(
-                        "the capabilities {capabilities} apply to a regular file, and the source {source} is a directory"
-                    ),
-                });
+                    description: format!("capabilities {capabilities} on directory {source}"),
+                }));
             }
             return Self::try_place_tree(path, source, &temporary_path);
         }
@@ -256,10 +255,10 @@ impl file_system::FileSystem for FileSystem {
                 capabilities,
             } => Self::try_place_file(path, source, mode.value(), capabilities.as_ref()),
             Content::Directory { mode } => Self::try_place_directory(path, mode.value()),
-            Content::Mirror { .. } => Err(Error {
+            Content::Mirror { .. } => Err(Error::from(ErrorParts {
                 path: path.to_owned(),
-                description: "a mirror is expanded before it is placed".to_owned(),
-            }),
+                description: "mirror not expanded".to_owned(),
+            })),
         }
     }
 
@@ -272,9 +271,11 @@ impl file_system::FileSystem for FileSystem {
         let mut names = Vec::new();
         for item in reader {
             let item = item.map_err(|source| path_error(directory, &source))?;
-            let name = item.file_name().into_string().map_err(|raw| Error {
-                path: directory.to_owned(),
-                description: format!("the name {} is not text", raw.display()),
+            let name = item.file_name().into_string().map_err(|raw| {
+                Error::from(ErrorParts {
+                    path: directory.to_owned(),
+                    description: format!("name {} not UTF-8", raw.display()),
+                })
             })?;
             names.push(name);
         }
@@ -612,12 +613,10 @@ mod tests {
         let outcome = FileSystem.try_place_entry(&entry);
 
         let presence = FileSystem.try_read_presence(&path);
-        let expectation = Err(Error {
+        let expectation = Err(Error::from(ErrorParts {
             path: path.clone(),
-            description: format!(
-                "the capabilities cap_sys_nice=ep apply to a regular file, and the source {source} is a directory"
-            ),
-        });
+            description: format!("capabilities cap_sys_nice=ep on directory {source}"),
+        }));
         assert_eq!(outcome, expectation);
         assert_eq!(presence, Ok(Presence::Absence));
         Ok(())
@@ -684,10 +683,10 @@ mod tests {
 
         let outcome = FileSystem.try_place_entry(&entry);
 
-        let expectation = Err(Error {
+        let expectation = Err(Error::from(ErrorParts {
             path,
-            description: "a mirror is expanded before it is placed".to_owned(),
-        });
+            description: "mirror not expanded".to_owned(),
+        }));
         assert_eq!(outcome, expectation);
         Ok(())
     }

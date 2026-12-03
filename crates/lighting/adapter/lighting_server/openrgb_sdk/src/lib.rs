@@ -1,4 +1,5 @@
-mod connection;
+pub mod connection;
+
 mod controller_record;
 mod error;
 mod mode_record;
@@ -16,7 +17,7 @@ use std::net::TcpStream;
 use lighting_application::port::lighting_server;
 use lighting_core_lighting::server_address::ServerAddress;
 
-pub use connection::Connection;
+use connection::Connection;
 use connection::parts::ConnectionParts;
 pub use error::Error;
 use packet::Packet;

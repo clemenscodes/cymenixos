@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
@@ -8,7 +8,10 @@ let
     match
     toJSON
     ;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos)
+    filling
+    type
+    ;
   lib = {
     boolToString = condition: if condition then "true" else "false";
     optionalAttrs = condition: set: if condition then set else { };
@@ -25,13 +28,13 @@ let
       generate = _: toJSON;
     };
     kdePackages.sddm = sddm_package;
-    shadow = "/shadow";
     weston = "/weston";
     xorg.xorgserver = "/xorg-server";
   };
   sddm = import ../. {
-    inherit core packages;
-    inherit (platform.tree) ports;
+    cymenixos = cymenixos // {
+      inherit packages;
+    };
   };
   fill =
     value:
@@ -53,24 +56,29 @@ let
     shutdown = "/session-shutdown";
     restart = "/session-restart";
   };
+  node.automatic_login = null;
   yielded =
-    actions: value:
+    actions: stated_node: value:
     sddm.implementation {
-      node = { };
+      node = stated_node;
       settings = fill value;
-      dependencies.login = { inherit actions; };
+      dependencies = {
+        login = { inherit actions; };
+        userland.shell.refusal = "/usr/bin/nologin";
+      };
     };
-  outcome = yielded login_actions;
-  action_errors = (yielded null { }).errors;
+  outcome = yielded login_actions node;
+  action_errors = (yielded null node { }).errors;
   receiver_key = contribution: contribution.receiver.key;
   receivers = map receiver_key (outcome { }).contributions;
-  contribution_value =
-    value: key:
+  outcome_value =
+    stated_outcome: key:
     let
       keyed = contribution: receiver_key contribution == key;
-      matching = filter keyed (outcome value).contributions;
+      matching = filter keyed stated_outcome.contributions;
     in
     (head matching).value;
+  contribution_value = value: outcome_value (outcome value);
   hierarchy_key = "flavors.(flavor).base.hierarchy";
   hierarchy = value: contribution_value value hierarchy_key;
   configuration_files = value: (hierarchy value).configuration_files;
@@ -81,12 +89,19 @@ let
   wayland_login = {
     server = "wayland";
     pixel_density = "high_density";
-    automatic_login = {
-      account = "alice";
-      session = "hyprland";
-      repetition = "repeated_login";
-    };
   };
+  login_node.automatic_login = {
+    account = "alice";
+    session = {
+      desktop_entry = "hyprland.desktop";
+      command = "/usr/bin/Hyprland";
+    };
+    repetition = "repeated_login";
+  };
+  login_outcome = yielded login_actions login_node wayland_login;
+  login_hierarchy = outcome_value login_outcome hierarchy_key;
+  login_configuration = fromJSON (head login_hierarchy.configuration_files)
+    .source;
   x11_login.server = "x11";
   service_key = "flavors.(flavor).startup.init";
   stack_key = "flavors.(flavor).security.authentication.stack";
@@ -104,14 +119,13 @@ let
 in
 [
   {
-    name = "SDDM serves Wayland at the normal density without a login by default";
+    name = "SDDM serves Wayland at the normal density by default";
     outcome = {
-      inherit (fill { }) server pixel_density automatic_login;
+      inherit (fill { }) server pixel_density;
     };
     expectation = {
       server = "wayland";
       pixel_density = "normal_density";
-      automatic_login = null;
     };
   }
   {
@@ -216,13 +230,18 @@ in
     ];
   }
   {
-    name = "an automatic login states its account, session and repetition";
-    outcome = (configuration wayland_login).Autologin;
+    name = "an automatic login states its account, its desktop entry and its repetition";
+    outcome = login_configuration.Autologin;
     expectation = {
       User = "alice";
-      Session = "hyprland";
+      Session = "hyprland.desktop";
       Relogin = "true";
     };
+  }
+  {
+    name = "SDDM without an automatic login states none";
+    outcome = (configuration { }) ? Autologin;
+    expectation = false;
   }
   {
     name = "the compositor of the greeter on Wayland is a kiosk of Weston";
@@ -235,25 +254,24 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "an automatic login without its session misses a field";
+    name = "the automatic login is no setting of SDDM but of its port";
     outcome = errors { automatic_login.account = "alice"; };
-    expectation = [ "field_absence" ];
-  }
-  {
-    name = "a repetition of the login that is unknown is a mismatch";
-    outcome = errors {
-      automatic_login = {
-        account = "alice";
-        session = "hyprland";
-        repetition = "twice";
-      };
-    };
-    expectation = [ "type_mismatch" ];
+    expectation = [ "field_excess" ];
   }
   {
     name = "SDDM depends on the login of its flavor";
     outcome = sddm.dependencies.login.port.key;
     expectation = "flavors.(flavor).session.login";
+  }
+  {
+    name = "SDDM depends on the userland of its flavor";
+    outcome = sddm.dependencies.userland.port.key;
+    expectation = "flavors.(flavor).base.userland";
+  }
+  {
+    name = "SDDM hides every account whose shell is the refusal of the userland";
+    outcome = (configuration { }).Users.HideShells;
+    expectation = "/usr/bin/nologin";
   }
   {
     name = "SDDM halts and reboots through the actions of the login";
@@ -279,7 +297,7 @@ in
   }
   {
     name = "a login without actions leaves SDDM without contributions";
-    outcome = (yielded null { }) ? contributions;
+    outcome = (yielded null node { }) ? contributions;
     expectation = false;
   }
   {
@@ -288,20 +306,14 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "SDDM installs the display server it serves";
+    name = "SDDM runs its display server from the store, so the greeter lists no session of it";
     outcome = map (value: (hierarchy value).programs) [
       { }
       x11_login
     ];
     expectation = [
-      [
-        "/sddm"
-        "/weston"
-      ]
-      [
-        "/sddm"
-        "/xorg-server"
-      ]
+      [ "/sddm" ]
+      [ "/sddm" ]
     ];
   }
 ]

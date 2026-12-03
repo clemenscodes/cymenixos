@@ -1,10 +1,9 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins) match;
+  inherit (cymenixos) authentication;
+  unlocking_node =
+    unlocking: if unlocking == null then { } else { inherit unlocking; };
   flavor = {
     startup = {
       kernel.adapter = "linux";
@@ -43,6 +42,7 @@ let
       roles ? [ "system" ],
       firmware ? "libreboot",
       bootloader ? "grub_libreboot",
+      unlocking ? null,
     }:
     platform.machine {
       system = {
@@ -62,14 +62,16 @@ let
             inherit partitions;
           };
           disks.adapter = "image";
-        };
+        }
+        // unlocking_node unlocking;
       };
       flavors = {
         default_flavor = "console";
         console = flavor;
       };
     };
-  descriptions = arguments: map core.error.description (machine arguments).errors;
+  descriptions =
+    arguments: map cymenixos.error.description (machine arguments).errors;
   disks_interface =
     arguments: (machine arguments).outcome.interfaces."system.storage.disks";
   writer_text = arguments: (disks_interface arguments).writer.text;
@@ -123,23 +125,57 @@ let
       };
     };
   };
+  volume_arguments = {
+    partitions = root_volume;
+    root = root_partition // {
+      volume = "root";
+    };
+  };
+  volume_text = writer_text volume_arguments;
+  encrypted_arguments = {
+    partitions.root = ext4_root // {
+      encryption = "ciphertext";
+    };
+    unlocking = {
+      adapter = "cryptsetup";
+      factors = {
+        key = {
+          adapter = "key_file";
+          adapters.key_file = {
+            path = "/luks.key";
+            source = "/persist/luks.key";
+          };
+        };
+        phrase.adapter = "passphrase";
+      };
+      policy = authentication.disjunction [
+        (authentication.factor "key")
+        (authentication.factor "phrase")
+      ];
+    };
+  };
+  encrypted_text = writer_text encrypted_arguments;
   interfaces = (machine { }).outcome.interfaces;
   image = import ../. {
-    inherit core packages;
-    ports.system.storage.disks.key = "system.storage.disks";
+    cymenixos = cymenixos // {
+      ports.system.storage.disks.key = "system.storage.disks";
+    };
   };
   file_system_key = "system.storage.pools.system.partitions.root.filesystem";
   xfs_errors =
-    map core.error.description
+    map cymenixos.error.description
       (image.implementation {
         dependencies = {
           storage = interfaces."system.storage";
           disks.entries.system.serial = "cymenixos-system";
           pools.system = interfaces."system.storage.pools.system";
           partition_file_systems."system.root" = interfaces.${file_system_key} // {
+            writer = null;
             format = "xfs";
           };
           volume_file_systems = { };
+          subpools = { };
+          unlocking = null;
           bootloader = interfaces."system.startup.bootloader";
           hierarchies.console = interfaces."flavors.console.base.hierarchy";
           flavors.settings.default_flavor = "console";
@@ -148,10 +184,14 @@ let
 in
 [
   {
-    name = "a root partition of ext4 is written with mke2fs";
+    name = "a root partition of ext4 is written under fakeroot by the writer of ext4";
     outcome = {
       errors = descriptions { };
-      creation = text_presence ext4_text ''mke2fs -q -t ext4 -d "\$root" '';
+      creation = ext4_presence (
+        ''truncate --size "\$content_bytes" content.raw''
+        + "\nfakeroot -- /nix/store/[a-z0-9]+-ext4-writer/bin/ext4-writer "
+        + ''"\$root" content.raw''
+      );
     };
     expectation = {
       errors = [ ];
@@ -166,6 +206,7 @@ in
         role = "system";
         serial = "cymenixos-system";
         file = "disk.raw";
+        medium = "fixed_disk";
       }
     ];
   }
@@ -183,46 +224,137 @@ in
     };
   }
   {
-    name = "a root of a format the image cannot write is an error";
+    name =
+      "the writer runs the program of its fifth argument with the tree of the "
+      + "root before it writes the file system";
+    outcome = ext4_presence (
+      ''preparation_program="[$][{]5-[}]"''
+      + "\n"
+      + ''if [[] -n "[$]preparation_program" []]; then''
+      + "\n"
+      + "  \"[$]preparation_program\" \"[$]root\""
+      + "\nfi\n"
+      + "echo \"disk-writer: writing file system\""
+      + "\ntruncate --size"
+    );
+    expectation = true;
+  }
+  {
+    name = "a root whose file system states no writer is an error";
     outcome = xfs_errors;
     expectation = [
+      "adapter: expected a root file system that states its writer, found xfs"
+    ];
+  }
+  {
+    name = "a root partition of btrfs is written by the writer of btrfs";
+    outcome = btrfs_presence (
+      "fakeroot -- /nix/store/[a-z0-9]+-btrfs-writer/bin/btrfs-writer "
+      + ''"\$root" content.raw''
+    );
+    expectation = true;
+  }
+  {
+    name = "the image names no tool of a format";
+    outcome = {
+      ext4 = ext4_presence "mke2fs|mkfs[.]btrfs|mksquashfs";
+      btrfs = btrfs_presence "mke2fs|mkfs[.]btrfs|mksquashfs";
+    };
+    expectation = {
+      ext4 = false;
+      btrfs = false;
+    };
+  }
+  {
+    name = "a root on a subvolume is written by the writer of btrfs";
+    outcome = descriptions {
+      partitions = btrfs_root { system.mount_point = "/"; };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a root on the only volume of a subpool is written into it by its writer";
+    outcome = {
+      errors = descriptions volume_arguments;
+      volume = text_presence volume_text (
+        "volume_bytes=[$][(][(]content_bytes - 5242880[)][)]\n.*"
+        + "fakeroot -- [^ ]+/bin/ext4-writer \"[$]root\" volume.raw\n.*"
+        + "/nix/store/[a-z0-9]+-lvm-writer/bin/lvm-writer content.raw root "
+        + "volume.raw"
+      );
+    };
+    expectation = {
+      errors = [ ];
+      volume = true;
+    };
+  }
+  {
+    name = "a root on a subpool with a further volume is an error";
+    outcome = descriptions (
+      volume_arguments
+      // {
+        partitions = root_volume // {
+          root = root_volume.root // {
+            subpool = root_volume.root.subpool // {
+              volumes = root_volume.root.subpool.volumes // {
+                home.size = "1G";
+              };
+            };
+          };
+        };
+      }
+    );
+    expectation = [
       (
-        "adapter: expected a root file system the image writes, btrfs, ext4, "
-        + "found xfs"
+        "system.storage.disks.adapter: expected a subpool whose only volume is "
+        + "the root, found the volumes home, root"
       )
     ];
   }
   {
-    name = "a root partition of btrfs is written with every subvolume";
+    name = "an encrypted root is formatted with a key the writer places at its source";
     outcome = {
-      creation = btrfs_presence "mkfs.btrfs --quiet --label root --rootdir";
-      subvolumes = btrfs_presence "--subvol rw:home --subvol rw:logs root.raw";
+      errors = descriptions encrypted_arguments;
+      key = text_presence encrypted_text (
+        "head --bytes 64 /dev/urandom > unlocking.key\n"
+        + "install -D --mode 0400 unlocking.key \"[$]root/persist/luks.key\""
+      );
+      encryption = text_presence encrypted_text (
+        "content_bytes=[$][(][(]partition_bytes - 33554432[)][)]\n.*"
+        + "truncate --size \"[$]partition_bytes\" content.raw\n"
+        + "/nix/store/[a-z0-9]+-luks-writer/bin/luks-writer content.raw "
+        + "unlocking.key \"[$]passphrase_file\"\n"
+      );
+      archive = text_presence encrypted_text (
+        "/nix/store/[a-z0-9]+-early-archive-writer/bin/early-archive-writer "
+        + "\"[$]root\"\ncp \"[$]root/boot/cymenixos/early_files/initramfs.cpio\" "
+        + "early_files.cpio"
+      );
+      inherit (disks_interface encrypted_arguments) early_archive;
     };
     expectation = {
-      creation = true;
-      subvolumes = true;
+      errors = [ ];
+      key = true;
+      encryption = true;
+      archive = true;
+      early_archive = "early_files.cpio";
     };
   }
   {
-    name = "a subvolume takes the content of its mount point";
-    outcome = {
-      logs = btrfs_presence ''mv "\$root/var/log" "\$root/logs"'';
-      home = btrfs_presence ''mv "\$root/home"'';
-    };
-    expectation = {
-      logs = true;
-      home = false;
-    };
-  }
-  {
-    name = "a root on a subvolume is an error";
-    outcome = descriptions {
-      partitions = btrfs_root { system.mount_point = "/"; };
-    };
+    name = "an encrypted root whose policy reads no file is an error";
+    outcome = descriptions (
+      encrypted_arguments
+      // {
+        unlocking = encrypted_arguments.unlocking // {
+          policy = authentication.factor "phrase";
+        };
+      }
+    );
     expectation = [
       (
-        "system.storage.disks.adapter: expected a root on the top level of "
-        + "its file system, found a root on a subvolume"
+        "system.storage.disks.adapter: expected an unlocking whose policy names a "
+        + "factor read from a file, found a policy whose factors no writer of a "
+        + "disk can fill"
       )
     ];
   }
@@ -230,25 +362,7 @@ in
     name = "a root whose partition has no file system is an error";
     outcome = descriptions { partitions.root.position = 1; };
     expectation = [
-      (
-        "system.storage.disks: expected a file system on the root that the "
-        + "storage states, found the partition root without one"
-      )
-    ];
-  }
-  {
-    name = "a root on a volume of a subpool is an error";
-    outcome = descriptions {
-      partitions = root_volume;
-      root = root_partition // {
-        volume = "root";
-      };
-    };
-    expectation = [
-      (
-        "system.storage.disks.adapter: expected a root file system on a "
-        + "partition, found the volume root of a subpool"
-      )
+      "system.storage.disks: root partition root has no file system"
     ];
   }
   {
@@ -260,8 +374,9 @@ in
     };
     expectation = [
       (
-        "system.storage.root.partition: the collection of the port "
-        + "system.storage.pools.(pool).partitions.(partition) has no entry vault"
+        "system.storage.root.partition: collection of port "
+        + "system.storage.pools.(pool).partitions.(partition) has no entry "
+        + "vault"
       )
     ];
   }
@@ -275,7 +390,7 @@ in
     };
     expectation = [
       (
-        "system.storage.pools.system.disks[1]: the collection of the port "
+        "system.storage.pools.system.disks[1]: collection of port "
         + "system.hardware.disks.(disk) has no entry data"
       )
     ];
@@ -284,10 +399,7 @@ in
     name = "a pool of the root without a disk is an error";
     outcome = descriptions { roles = [ ]; };
     expectation = [
-      (
-        "system.storage.disks: expected a disk of the pool system of the "
-        + "root, found none"
-      )
+      "system.storage.disks: root pool system has no disk"
     ];
   }
   {
@@ -319,8 +431,8 @@ in
     );
     expectation = [
       (
-        "system.storage.disks: expected a partition of the purpose boot_code "
-        + "in the pool system for the bootloader, found none"
+        "system.storage.disks: root pool system has no partition of purpose "
+        + "boot_code"
       )
     ];
   }

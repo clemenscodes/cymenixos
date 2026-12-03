@@ -28,7 +28,7 @@ impl TryFrom<RecordSource<'_, '_>> for ZoneRecord {
             let width = reader.try_u32()?;
             let cell_count = u64::from(height) * u64::from(width);
             let length = usize::try_from(cell_count * 4).map_err(|_| Error::Magnitude {
-                subject: "the matrix of a zone".to_owned(),
+                subject: "zone matrix".to_owned(),
             })?;
             reader.try_take(length)?;
         }

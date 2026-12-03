@@ -1,8 +1,4 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins)
     attrNames
@@ -11,9 +7,14 @@ let
     match
     readFile
     ;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
-  adapter = platform.tree.nodes."flavors/session/audio".adapters.pipewire;
+  inherit (cymenixos)
+    contribution
+    filling
+    packages
+    type
+    ;
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
+  adapter = cymenixos.tree.nodes."flavors/session/audio".adapters.pipewire;
   clock_path = ".config/pipewire/pipewire.conf.d/10-clock.conf";
   alsa_path = ".config/alsa/asoundrc";
   audio_flavor = {
@@ -125,7 +126,7 @@ in
   }
   {
     name = "a machine with pipewire as the sound server of its users assembles";
-    outcome = map core.error.description default_audio.errors;
+    outcome = map cymenixos.error.description default_audio.errors;
     expectation = [ ];
   }
   {
@@ -227,5 +228,13 @@ in
         path = audio_path "bob";
       }
     ];
+  }
+  {
+    name = "pipewire offers the socket of Pulse below the runtime directory of its user";
+    outcome = default_audio.interface.socket;
+    expectation = {
+      protocol = "pulseaudio";
+      path = "pulse/native";
+    };
   }
 ]

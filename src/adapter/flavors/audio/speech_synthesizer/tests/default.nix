@@ -1,8 +1,9 @@
-{ core }:
+{ cymenixos, ... }:
 let
   synthesizer = import ../. {
-    inherit core;
-    ports = { };
+    cymenixos = cymenixos // {
+      ports = { };
+    };
   };
 in
 [

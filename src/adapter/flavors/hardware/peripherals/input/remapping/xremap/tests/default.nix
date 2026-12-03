@@ -1,8 +1,4 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -11,8 +7,8 @@ let
     match
     readFile
     ;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/hardware/peripherals/input/remapping";
+  inherit (cymenixos) filling type;
+  node = cymenixos.tree.nodes."flavors/hardware/peripherals/input/remapping";
   inherit (node.adapters) xremap;
   modifier_map = {
     name = "CapsLock to Control and Escape";
@@ -62,7 +58,8 @@ let
   argument_text = argument: argument.text;
   hierarchy = modifier_maps: received_value modifier_maps "base.hierarchy";
   service = head (received_value [ modifier_map ] "startup.init").services;
-  needs = (received_value [ modifier_map ] "security.authorization").needs;
+  authorization_work = received_value [ modifier_map ] "security.authorization";
+  inherit (authorization_work) needs;
   need_summary = need: {
     identity = need.principal.name;
     kind = need.resource.kind.name;
@@ -110,7 +107,7 @@ in
     };
     expectation = {
       name = "xremap";
-      program = "${packages.util-linux}/bin/setpriv";
+      program = "${cymenixos.packages.util-linux}/bin/setpriv";
       arguments = [
         "--reuid=xremap"
         "--regid=xremap"
@@ -126,7 +123,7 @@ in
     };
   }
   {
-    name = "xremap needs to read the input devices and to create uinput devices";
+    name = "xremap needs to read the input devices and to create input devices";
     outcome = map need_summary needs;
     expectation = [
       {
@@ -140,7 +137,7 @@ in
       }
       {
         identity = "xremap";
-        kind = "uinput";
+        kind = "input_device_creation";
         actions = [ "create" ];
         mechanisms = [
           "group"

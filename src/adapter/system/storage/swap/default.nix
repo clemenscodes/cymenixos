@@ -1,6 +1,6 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     structure
@@ -16,7 +16,7 @@ let
 in
 port {
   adapter_cost = cost.reboot;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   settings = structure "swap" {
     file = structure.field file { cost = cost.reboot; };
     resumption =

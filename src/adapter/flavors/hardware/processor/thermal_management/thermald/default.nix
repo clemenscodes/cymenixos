@@ -1,13 +1,12 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) thermald;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (cymenixos.packages) thermald;
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
   service = {
     name = "thermald";
     log.name = "thermald";

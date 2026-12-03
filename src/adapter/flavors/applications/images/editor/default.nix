@@ -1,9 +1,9 @@
-{ core, platform, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) cost port;
+  inherit (cymenixos) cost port;
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
-  interface = platform.structures.applications.application;
+  markers = [ cymenixos.authority.account_marker ];
+  inherit (cymenixos.linux.structures.applications) interface;
 }

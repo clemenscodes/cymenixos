@@ -1,12 +1,15 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames concatStringsSep dirOf;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    structure
+    type
+    ;
+  inherit (cymenixos.packages)
     coreutils
     gnused
     iproute2
@@ -16,19 +19,8 @@ let
     writeShellApplication
     ;
   inherit (lib) optional;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
-  inherit (structure) field list_field;
-  inherit (core) process;
+  inherit (structure) list_field;
   inherit (process) program_step;
-  network_access = type.enumeration [
-    "isolation"
-    "access"
-  ];
   account_filter = "sed --quiet '/account:/s/.* //p'";
   content_options = {
     advertisements = "ads";
@@ -69,6 +61,7 @@ let
   ];
   daemon_program = "${mullvad}/bin/mullvad-daemon";
   daemon_invocation = process.invocation daemon_program daemon_arguments;
+  configuration_retry.seconds = 60;
 in
 adapter {
   port = ports.flavors.network.virtual_private_network;
@@ -78,11 +71,7 @@ adapter {
     ports.flavors.base.hierarchy
   ];
   settings = structure "mullvad" {
-    local_network = field network_access { default = "isolation"; };
     blocked_content = list_field content_kind;
-    graphical_package = field (type.option type.derivation) {
-      default = null;
-    };
   };
   implementation =
     {
@@ -93,7 +82,7 @@ adapter {
     }:
     let
       inherit (dependencies) name_resolution;
-      local_network_line = local_network_lines.${settings.local_network};
+      local_network_line = local_network_lines.${node.local_network};
       blocking_options = concatStringsSep " " (
         map blocking_option settings.blocked_content
       );
@@ -103,18 +92,14 @@ adapter {
       daemon_path = concatStringsSep ":" (
         [ "${iproute2}/bin" ] ++ resolution_directories
       );
-      setup_program = "${setup_script}/bin/mullvad-setup";
-      setup_script = writeShellApplication {
-        name = "mullvad-setup";
+      configuration_script = writeShellApplication {
+        name = "mullvad-configuration";
         runtimeInputs = [
           mullvad
           coreutils
           gnused
         ];
         text = ''
-          while ! mullvad status > /dev/null; do
-            sleep 1
-          done
           account="$(cat "${node.account_file}")"
           current_account="$(mullvad account get | ${account_filter})"
           if [ "$current_account" != "$account" ]; then
@@ -126,12 +111,26 @@ adapter {
           mullvad disconnect
           sleep 0.1
           mullvad connect
+        '';
+      };
+      configuration_program = "${configuration_script}/bin/mullvad-configuration";
+      setup_program = "${setup_script}/bin/mullvad-setup";
+      setup_script = writeShellApplication {
+        name = "mullvad-setup";
+        runtimeInputs = [
+          mullvad
+          coreutils
+        ];
+        text = ''
+          while ! mullvad status > /dev/null; do
+            sleep 1
+          done
+          while ! "${configuration_program}"; do
+            sleep ${toString configuration_retry.seconds}
+          done
           exec sleep infinity
         '';
       };
-      graphical_packages = optional (
-        settings.graphical_package != null
-      ) settings.graphical_package;
     in
     {
       contributions = [
@@ -152,7 +151,7 @@ adapter {
           ];
         })
         (contribution ports.flavors.base.hierarchy {
-          programs = [ mullvad ] ++ graphical_packages;
+          programs = [ mullvad ];
           privileged_programs = [
             {
               path = "/usr/bin/mullvad-exclude";

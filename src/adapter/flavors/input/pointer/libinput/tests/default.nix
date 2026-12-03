@@ -1,7 +1,10 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
-  inherit (platform.tree) nodes;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos.tree) nodes;
+  inherit (cymenixos)
+    filling
+    type
+    ;
   libinput = nodes."flavors/input/pointer".adapters.libinput;
   pointer =
     value:
@@ -15,9 +18,7 @@ let
     acceleration = "flat_profile";
     scrolling = "traditional_scrolling";
   };
-  fixture = import ../../../../tests/fixture {
-    inherit core platform;
-  };
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   pointer_flavor.input.pointer.adapter = "libinput";
   flat_preference.input.pointer.acceleration = "flat_profile";
   pointer_instance =

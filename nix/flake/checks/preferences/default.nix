@@ -21,13 +21,13 @@ let
     ;
   socket = "unix:/tmp/alice";
   configuration_path = "/home/alice/.config/kitty/kitty.conf";
-  report_text = text: report_invocation "[PREFERENCES] ${text}";
-  placement_report = report_text "the file of kitty is in the home of alice";
-  ownership_report = report_text "the file of kitty belongs to alice";
-  preference_report = report_text "the socket of alice wins";
-  agent_text = "the agent of the keys of alice";
-  agent_report = report_text "${agent_text} runs in her session";
-  absence_report = report_text "${agent_text} never runs for bob";
+  report_text = text: report_invocation "probe: ${text}";
+  placement_report = report_text "kitty configuration in home of alice";
+  ownership_report = report_text "kitty configuration owned by alice";
+  preference_report = report_text "socket of alice preferred";
+  agent_report = report_text "key agent of alice running";
+  absence_text = "key agent of alice absent for bob";
+  absence_report = report_text absence_text;
   placement_probe = process.invocation "${coreutils}/bin/test" [
     "-f"
     configuration_path
@@ -124,11 +124,6 @@ in
 machine_run.gate {
   name = "preferences";
   inherit machine;
-  report_tag = "PREFERENCES";
-  success_report = "\\[PREFERENCES\\] ${agent_text} never runs for bob";
-  success_commands = ''
-    echo "[PREFERENCES] the preferences of alice placed her file of kitty" \
-      "in her home, as her own, with her socket, and her agent of keys" \
-      "runs in her session and never in the session of bob."
-  '';
+  report_tag = "preferences";
+  success_report = "probe: ${absence_text}";
 }

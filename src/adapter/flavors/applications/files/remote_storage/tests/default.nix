@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos }:
 let
-  inherit (core.module_system) type;
-  remote_storage = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  remote_storage = import ../. { inherit cymenixos; };
   settings_errors =
     value:
     map (settings_error: settings_error.variant) (

@@ -1,5 +1,6 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution type;
   inherit (builtins)
     filter
     hashString
@@ -10,15 +11,14 @@ let
     readFile
     split
     ;
-  inherit (core.module_system) contribution type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
     file_source
     program_names
     ;
-  client_node = platform.tree.nodes."flavors/applications/mail/clients";
+  client_node = cymenixos.tree.nodes."flavors/applications/mail/clients";
   adapter = client_node.adapters.thunderbird;
   account = address: {
     inherit address;
@@ -108,7 +108,7 @@ in
 [
   {
     name = "a machine whose flavor names thunderbird assembles without errors";
-    outcome = map core.error.description default_client.errors;
+    outcome = map cymenixos.error.description default_client.errors;
     expectation = [ ];
   }
   {

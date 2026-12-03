@@ -3,7 +3,7 @@ use transition_application::Error;
 use transition_application::flavor_record::FlavorRecord;
 use transition_application::flavor_record::parts::FlavorRecordParts;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FlavorDocument {
     default_flavor: String,
@@ -54,8 +54,7 @@ mod tests {
 
         let record = try_decode_record(text);
 
-        let expectation =
-            Err("the default flavor server is none of the flavors desktop, gaming".to_owned());
+        let expectation = Err("default flavor server not among desktop, gaming".to_owned());
         assert_eq!(record, expectation);
     }
 

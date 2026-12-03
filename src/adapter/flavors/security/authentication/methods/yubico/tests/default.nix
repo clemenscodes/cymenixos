@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
@@ -9,9 +6,9 @@ let
     match
     parseDrvName
     ;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos) filling type;
   yubico =
-    platform.tree.nodes."flavors/security/authentication/methods".adapters.yubico;
+    cymenixos.tree.nodes."flavors/security/authentication/methods".adapters.yubico;
   errors =
     value:
     map (settings_error: settings_error.variant) (

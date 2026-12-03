@@ -1,6 +1,6 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     presence
@@ -13,7 +13,7 @@ port {
   adapter_cost = cost.installation;
   entry = "disk";
   presence = presence.requirement;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   settings = structure "disk" {
     serial = field type.text { cost = cost.installation; };
     namespace = field (type.option type.integer) {

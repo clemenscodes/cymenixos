@@ -4,9 +4,9 @@ The adapter `zed` of the port `flavors.(flavor).applications.text.editors.(edito
 Zed, from the package of its settings, `zed-editor` of nixpkgs by default, a program of the person
 beside television, started as `zeditor` from `dev.zed.Zed.desktop`. Its program finds the programs
 of the packages of its setting `path_programs` on its `PATH`, by default the language servers of
-Nix `nil` and `nixd` and television. As the default editor of the collection, its command
-`zeditor` is the one the associations of the person name in `EDITOR`. It shows a text in a window of its own and
-compares two files with `zeditor --wait --diff`, the original and the revision following it, and
+Nix `nil` and `nixd` and television. As the default editor of the collection, it states its
+command `zeditor` in `EDITOR` in every session of its user. It shows a text in a window of its own
+and compares two files with `zeditor --wait --diff`, the original and the revision following it, and
 offers no merge. `.local/share/zed` and `.config/zed` persist on a machine whose home is erased at
 every start.
 

@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import Quickshell
 import Quickshell.Io
 
 QtObject {
@@ -39,6 +40,9 @@ QtObject {
 
     property int _prevTotal: 0
     property int _prevIdle: 0
+    property string _mainTempPath: ""
+    property var _coreTempPaths: []
+    property var _coreTempLabels: ({})
 
     readonly property string cpuTooltip: {
         let s = stats.cpuModel || "CPU"
@@ -93,6 +97,8 @@ QtObject {
     }
 
     // -------- pollers --------
+    // Every value of the kernel is read in place through a FileView; only the disk usage and
+    // the search for the sensors of the temperature, both every 30 seconds, start a process.
 
     readonly property Timer _tick: Timer {
         running: true
@@ -100,9 +106,12 @@ QtObject {
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            cpuProc.running = true
-            memProc.running = true
-            tempProc.running = true
+            statFile.reload()
+            loadFile.reload()
+            memFile.reload()
+            if (stats._mainTempPath !== "") mainTempFile.reload()
+            const views = coreTempViews.instances
+            for (let i = 0; i < views.length; i++) views[i].reload()
         }
     }
 
@@ -113,92 +122,86 @@ QtObject {
         triggeredOnStart: true
         onTriggered: {
             diskProc.running = true
-            cpuInfoProc.running = true
+            cpuInfoFile.reload()
+            sensorProc.running = true
         }
     }
 
-    readonly property Process _cpuProc: Process {
-        id: cpuProc
-        command: ["sh", "-c", "head -1 /proc/stat; cat /proc/loadavg"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = this.text.split("\n")
-                if (lines.length < 1) return
-                const parts = lines[0].trim().split(/\s+/)
-                if (parts.length < 5) return
-                const user = parseInt(parts[1]) || 0
-                const nice = parseInt(parts[2]) || 0
-                const sys = parseInt(parts[3]) || 0
-                const idle = parseInt(parts[4]) || 0
-                const iowait = parseInt(parts[5]) || 0
-                const total = user + nice + sys + idle + iowait
-                const idleAll = idle + iowait
-                const dTotal = total - stats._prevTotal
-                const dIdle = idleAll - stats._prevIdle
-                if (stats._prevTotal > 0 && dTotal > 0) {
-                    stats.cpuPercent = Math.round(100 * (dTotal - dIdle) / dTotal)
-                }
-                stats._prevTotal = total
-                stats._prevIdle = idleAll
-
-                if (lines.length >= 2) {
-                    const lp = lines[1].trim().split(/\s+/)
-                    stats.loadAvg1 = parseFloat(lp[0]) || 0
-                    stats.loadAvg5 = parseFloat(lp[1]) || 0
-                    stats.loadAvg15 = parseFloat(lp[2]) || 0
-                }
+    readonly property FileView _statFile: FileView {
+        id: statFile
+        path: "/proc/stat"
+        onLoaded: {
+            const line = statFile.text().split("\n")[0]
+            const parts = line.trim().split(/\s+/)
+            if (parts.length < 5) return
+            const user = parseInt(parts[1]) || 0
+            const nice = parseInt(parts[2]) || 0
+            const sys = parseInt(parts[3]) || 0
+            const idle = parseInt(parts[4]) || 0
+            const iowait = parseInt(parts[5]) || 0
+            const total = user + nice + sys + idle + iowait
+            const idleAll = idle + iowait
+            const dTotal = total - stats._prevTotal
+            const dIdle = idleAll - stats._prevIdle
+            if (stats._prevTotal > 0 && dTotal > 0) {
+                stats.cpuPercent = Math.round(100 * (dTotal - dIdle) / dTotal)
             }
+            stats._prevTotal = total
+            stats._prevIdle = idleAll
         }
     }
 
-    readonly property Process _cpuInfoProc: Process {
-        id: cpuInfoProc
-        command: ["sh", "-c", "grep -m1 'model name' /proc/cpuinfo; grep -c '^processor' /proc/cpuinfo"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = this.text.split("\n")
-                if (lines.length >= 1) {
-                    const m = lines[0].match(/model name\s*:\s*(.+)/)
-                    if (m) stats.cpuModel = m[1].trim()
-                }
-                if (lines.length >= 2) {
-                    const n = parseInt(lines[1].trim())
-                    if (!isNaN(n)) stats.cpuCores = n
-                }
-            }
+    readonly property FileView _loadFile: FileView {
+        id: loadFile
+        path: "/proc/loadavg"
+        onLoaded: {
+            const lp = loadFile.text().trim().split(/\s+/)
+            stats.loadAvg1 = parseFloat(lp[0]) || 0
+            stats.loadAvg5 = parseFloat(lp[1]) || 0
+            stats.loadAvg15 = parseFloat(lp[2]) || 0
         }
     }
 
-    readonly property Process _memProc: Process {
-        id: memProc
-        command: ["sh", "-c", "cat /proc/meminfo"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let total = 0, avail = 0, cached = 0, free = 0
-                let swapTotal = 0, swapFree = 0
-                this.text.split("\n").forEach(function(l) {
-                    const m = l.match(/^(\w+):\s+(\d+)/)
-                    if (!m) return
-                    const v = parseInt(m[2])
-                    switch (m[1]) {
-                        case "MemTotal": total = v; break
-                        case "MemAvailable": avail = v; break
-                        case "MemFree": free = v; break
-                        case "Cached": cached = v; break
-                        case "SwapTotal": swapTotal = v; break
-                        case "SwapFree": swapFree = v; break
-                    }
-                })
-                if (total > 0) {
-                    const KiB_TO_GiB = 1.0 / (1024 * 1024)
-                    stats.memTotalGib = total * KiB_TO_GiB
-                    stats.memAvailGib = avail * KiB_TO_GiB
-                    stats.memCachedGib = cached * KiB_TO_GiB
-                    stats.memUsedGib = (total - avail) * KiB_TO_GiB
-                    stats.memPercent = Math.round(100 * (total - avail) / total)
-                    stats.swapTotalGib = swapTotal * KiB_TO_GiB
-                    stats.swapUsedGib = (swapTotal - swapFree) * KiB_TO_GiB
+    readonly property FileView _cpuInfoFile: FileView {
+        id: cpuInfoFile
+        path: "/proc/cpuinfo"
+        onLoaded: {
+            const text = cpuInfoFile.text()
+            const m = text.match(/^model name\s*:\s*(.+)$/m)
+            if (m) stats.cpuModel = m[1].trim()
+            const processors = text.match(/^processor/gm)
+            stats.cpuCores = processors ? processors.length : 0
+        }
+    }
+
+    readonly property FileView _memFile: FileView {
+        id: memFile
+        path: "/proc/meminfo"
+        onLoaded: {
+            let total = 0, avail = 0, cached = 0, free = 0
+            let swapTotal = 0, swapFree = 0
+            memFile.text().split("\n").forEach(function(l) {
+                const m = l.match(/^(\w+):\s+(\d+)/)
+                if (!m) return
+                const v = parseInt(m[2])
+                switch (m[1]) {
+                    case "MemTotal": total = v; break
+                    case "MemAvailable": avail = v; break
+                    case "MemFree": free = v; break
+                    case "Cached": cached = v; break
+                    case "SwapTotal": swapTotal = v; break
+                    case "SwapFree": swapFree = v; break
                 }
+            })
+            if (total > 0) {
+                const KiB_TO_GiB = 1.0 / (1024 * 1024)
+                stats.memTotalGib = total * KiB_TO_GiB
+                stats.memAvailGib = avail * KiB_TO_GiB
+                stats.memCachedGib = cached * KiB_TO_GiB
+                stats.memUsedGib = (total - avail) * KiB_TO_GiB
+                stats.memPercent = Math.round(100 * (total - avail) / total)
+                stats.swapTotalGib = swapTotal * KiB_TO_GiB
+                stats.swapUsedGib = (swapTotal - swapFree) * KiB_TO_GiB
             }
         }
     }
@@ -221,37 +224,81 @@ QtObject {
         }
     }
 
-    readonly property Process _tempProc: Process {
-        id: tempProc
+    // The sensors live below directories whose index the kernel picks at boot, so a shell
+    // expands their patterns; the timer above reads the files it finds.
+    readonly property Process _sensorProc: Process {
+        id: sensorProc
         command: ["sh", "-c",
-            "main=$(cat /sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon*/temp1_input 2>/dev/null | head -1); " +
-            "if [ -z \"$main\" ]; then main=$(cat /sys/class/hwmon/hwmon*/temp1_input 2>/dev/null | head -1); fi; " +
-            "echo \"main=$main\"; " +
+            "for f in /sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon*/temp1_input " +
+            "/sys/class/hwmon/hwmon*/temp1_input; do " +
+            "  if [ -r \"$f\" ]; then echo \"main=$f\"; fi; " +
+            "done; " +
             "for f in /sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon*/temp[0-9]_label; do " +
-            "  [ -f \"$f\" ] || continue; " +
-            "  label=$(cat \"$f\" 2>/dev/null); " +
-            "  inp=${f%_label}_input; " +
-            "  v=$(cat \"$inp\" 2>/dev/null); " +
-            "  [ -n \"$v\" ] && echo \"core $label=$v\"; " +
+            "  if [ -r \"$f\" ]; then echo \"core $(cat \"$f\")=${f%_label}_input\"; fi; " +
             "done"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = this.text.split("\n")
-                const cores = {}
+                let main = ""
+                const paths = []
+                const labels = {}
                 for (let i = 0; i < lines.length; i++) {
                     const line = lines[i].trim()
                     if (line.startsWith("main=")) {
-                        const v = parseInt(line.substring(5))
-                        if (!isNaN(v)) stats.tempC = Math.round(v / 1000)
+                        if (main === "") main = line.substring(5)
                     } else if (line.startsWith("core ")) {
-                        const m = line.match(/^core\s+(.+?)=(\d+)$/)
+                        const m = line.match(/^core\s+(.+?)=(\S+)$/)
                         if (m) {
-                            const c = Math.round(parseInt(m[2]) / 1000)
-                            cores[m[1]] = c
+                            labels[m[2]] = m[1]
+                            paths.push(m[2])
                         }
                     }
                 }
-                stats.perCoreTempC = cores
+                stats._coreTempLabels = labels
+                stats._coreTempPaths = paths
+                stats._mainTempPath = main
+            }
+        }
+    }
+
+    readonly property FileView _mainTempFile: FileView {
+        id: mainTempFile
+        path: stats._mainTempPath
+        onLoaded: {
+            const v = parseInt(mainTempFile.text().trim())
+            if (!isNaN(v)) stats.tempC = Math.round(v / 1000)
+        }
+    }
+
+    function _collectCoreTemps() {
+        const cores = {}
+        const views = coreTempViews.instances
+        for (let i = 0; i < views.length; i++) {
+            const view = views[i]
+            const label = stats._coreTempLabels[view.path]
+            if (label !== undefined && view.celsius !== null) cores[label] = view.celsius
+        }
+        stats.perCoreTempC = cores
+    }
+
+    readonly property Variants _coreTempViews: Variants {
+        id: coreTempViews
+        model: stats._coreTempPaths
+        onInstancesChanged: stats._collectCoreTemps()
+
+        FileView {
+            id: coreTempFile
+            required property string modelData
+            property var celsius: null
+            path: modelData
+            onLoaded: {
+                const v = parseInt(coreTempFile.text().trim())
+                celsius = isNaN(v) ? null : Math.round(v / 1000)
+                stats._collectCoreTemps()
+            }
+            onLoadFailed: {
+                celsius = null
+                stats._collectCoreTemps()
             }
         }
     }

@@ -1,21 +1,28 @@
-{ packages }:
+{ cymenixos }:
 {
   paths,
   outputs,
   directories,
 }:
 let
-  inherit (builtins) concatStringsSep;
-  inherit (packages)
+  inherit (builtins) concatStringsSep readFile replaceStrings;
+  inherit (cymenixos.linux.paths) font_cache;
+  inherit (cymenixos.packages)
     buildEnv
     desktop-file-utils
+    fontconfig
     gtk3
     shared-mime-info
+    writeText
     ;
   desktop_database = "${desktop-file-utils}/bin/update-desktop-database";
   icon_cache = "${gtk3.out}/bin/gtk-update-icon-cache";
   root_path = directory: "/${directory}";
   linked_directories = map root_path (directories ++ [ "sbin" ]);
+  font_cache_program = "${fontconfig.bin}/bin/fc-cache";
+  font_configuration = writeText "fonts.conf" (
+    replaceStrings [ "@cache@" ] [ font_cache ] (readFile ./foreign_code/fonts.conf)
+  );
 in
 buildEnv {
   name = "system-programs";
@@ -63,5 +70,16 @@ buildEnv {
         fi
       fi
     done
+    if [ -d "$out/share/fonts" ]; then
+      find "$out/share/fonts" -type d -exec touch --no-dereference \
+        --date=@1 '{}' '+'
+      font_root="$TMPDIR/font-root"
+      mkdir --parents "$font_root/etc/fonts"
+      ln --symbolic "$out" "$font_root/usr"
+      mkdir --parents "$font_root${font_cache}"
+      cp ${font_configuration} "$font_root/etc/fonts/fonts.conf"
+      HOME="$TMPDIR" FONTCONFIG_FILE="$font_root/etc/fonts/fonts.conf" \
+        ${font_cache_program} --sysroot "$font_root"
+    fi
   '';
 }

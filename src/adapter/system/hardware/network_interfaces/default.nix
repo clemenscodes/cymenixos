@@ -1,7 +1,7 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins) match;
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     error
     port
@@ -42,7 +42,7 @@ in
 port {
   adapter_cost = cost.reboot;
   entry = "interface";
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   settings = structure.specification interface_structure {
     errors = address_errors;
   };

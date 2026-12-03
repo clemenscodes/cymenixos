@@ -1,15 +1,12 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) storeDir substring stringLength;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
     cost
     error
+    ports
     structure
     type
     ;
@@ -40,7 +37,7 @@ adapter {
         [ ];
     interface.key = {
       origin = "file";
-      inherit (settings) path;
+      inherit (settings) path source;
     };
     contributions = [
       (contribution ports.system.startup.bootloader {

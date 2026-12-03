@@ -12,15 +12,19 @@ keyboard of its user, the concern `flavors.(flavor).input.keyboard`, the gaps, b
 master layout of cymenix, a rule for every display, and the variables a session of Wayland names.
 Where the user has a theme, with the exception of the appearance of the node laid over it,
 `foreign_code/colors.lua`, filled with its palette, colors the border of the active window with its
-accent and its highlight and that of every other window with its border. Where the user has a
+accent and its highlight and that of every other window with its border; a color of eight
+digits, such as `#33ccffee` in an exception of the node, keeps its last two as its opacity. Where
+the user has a
 cursor, with the same exception laid over it, Hyprland sets it with `hyprctl setcursor` at its
 start, by its name and its size; the variables of the cursor belong to the cursor alone. A key or a movement of the mouse wakes the display. Once Hyprland
-has started, the session hands its display to the session bus and starts the session services of
-the user with the program at the path of the platform, `platform.paths.graphical_session_program`,
-which the services of the account place, so the desktop names no other adapter. At its start, it also hands all its variables to the
-bus, starts `awww-daemon` and the rotation of the wallpapers, which shows a random wallpaper every
-hour from the directory `wallpapers` of the directories of the user, and then every start command
-of the node.
+has started, the session runs the program at the path of the platform,
+`cymenixos.linux.paths.graphical_session_program`, which the hierarchy owns and which hands the variables
+of the session to the bus and starts the session services of the user where the flavor has account
+services, so the desktop names no other adapter. At its start, it also starts `awww-daemon` and the
+rotation of the wallpapers, which shows a random wallpaper every
+hour from the directory `wallpapers` of the directories of the user and from the collection of
+the `wallpapers` of the port, then every start command
+its roles contribute, and then every start command of the node.
 
 It states every rule of its `window_rules`, each with its `class`, its `arrangement`,
 `tiled_window` or `floating_window`, its `position`, `free_position` or `centered_position`,

@@ -1,12 +1,7 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) tzdata;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos.packages) tzdata;
+  inherit (cymenixos) adapter contribution ports;
   zone_directory = "/usr/share/zoneinfo";
 in
 adapter {
@@ -18,7 +13,7 @@ adapter {
     {
       contributions = [
         (contribution ports.flavors.base.hierarchy {
-          programs = [ tzdata ];
+          programs = [ tzdata.out ];
           session_variables = [
             {
               name = "TZDIR";

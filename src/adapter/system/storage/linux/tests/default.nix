@@ -1,4 +1,4 @@
-{ core }:
+{ cymenixos, ... }:
 let
   partitions_key = "system.storage.pools.(pool).partitions.(partition)";
   ports.system.storage = {
@@ -11,7 +11,11 @@ let
       };
     };
   };
-  linux = import ../. { inherit core ports; };
+  linux = import ../. {
+    cymenixos = cymenixos // {
+      inherit ports;
+    };
+  };
   outcome =
     root:
     linux.implementation {
@@ -52,11 +56,14 @@ in
   }
   {
     name = "a root that names a partition its pool lacks is an error";
-    outcome = map core.error.description (outcome { partition = "boot"; }).errors;
+    outcome =
+      map cymenixos.error.description
+        (outcome { partition = "boot"; }).errors;
     expectation = [
       (
-        "root.partition: the collection of the port "
-        + "system.storage.pools.(pool).partitions.(partition) has no entry boot"
+        "root.partition: collection of port "
+        + "system.storage.pools.(pool).partitions.(partition) has no entry "
+        + "boot"
       )
     ];
   }

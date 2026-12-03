@@ -3,9 +3,9 @@ let
   inherit (builtins)
     concatStringsSep
     elem
-    elemAt
     foldl'
     head
+    match
     ;
   inherit (core) process storage;
   lib = {
@@ -25,7 +25,7 @@ let
       inherit lib;
       coreutils = "/coreutils";
       libarchive = "/libarchive";
-      writeText = name: text: "${name}\n${text}";
+      writeShellApplication = program: "/${program.name}\n${program.text}";
     };
   };
   outcome =
@@ -47,22 +47,23 @@ let
     path = "/swap/other";
     source = "/var/lib/swap/other";
   };
-  step_record = step: {
-    inherit (step) name predecessors;
-    inherit (step.invocation) program;
-    arguments = map (argument: argument.text) step.invocation.arguments;
-  };
   stated = outcome [
     resumption
     key
     neighbour
   ];
+  writer_presence = pattern: match pattern stated.writer != null;
 in
 [
   {
     name = "the archive of the early files is a file in the boot directory";
-    outcome = (outcome [ ]).menu_archive;
-    expectation = "/boot/cymenixos/early_files/initramfs.cpio";
+    outcome = {
+      inherit (outcome [ ]) menu_archive path;
+    };
+    expectation = {
+      menu_archive = "/boot/cymenixos/early_files/initramfs.cpio";
+      path = "/boot/cymenixos/early_files/initramfs.cpio";
+    };
   }
   {
     name = "the menu names the archive by the location the menu reads";
@@ -75,79 +76,59 @@ in
     expectation = "(hd0)/boot/cymenixos/early_files/initramfs.cpio";
   }
   {
-    name = "without early files no step packs an archive";
-    outcome = (outcome [ ]).steps;
-    expectation = [ ];
-  }
-  {
-    name = "the archive is packed in three steps, one after the other";
-    outcome = map (step: {
-      inherit (step) name predecessors;
-    }) stated.steps;
-    expectation = [
-      {
-        name = "early_directory";
-        predecessors = [ "activation" ];
-      }
-      {
-        name = "early_archive";
-        predecessors = [ "early_directory" ];
-      }
-      {
-        name = "early_archive_placement";
-        predecessors = [ "early_archive" ];
-      }
-    ];
-  }
-  {
-    name = "the directory of the archive is readable by root alone";
-    outcome = step_record (head stated.steps);
+    name = "without early files no step packs an archive and no writer exists";
+    outcome = {
+      inherit (outcome [ ]) steps writer;
+    };
     expectation = {
-      name = "early_directory";
+      steps = [ ];
+      writer = null;
+    };
+  }
+  {
+    name = "the transition runs the writer once with the root of the machine";
+    outcome =
+      let
+        step = head stated.steps;
+      in
+      {
+        inherit (step) name predecessors;
+        inherit (step.invocation) program;
+        arguments = map (argument: argument.text) step.invocation.arguments;
+      };
+    expectation = {
+      name = "early_archive";
       predecessors = [ "activation" ];
-      program = "/coreutils/bin/install";
-      arguments = [
-        "--directory"
-        "--mode=0700"
-        "/boot/cymenixos/early_files"
-      ];
+      program = stated.writer;
+      arguments = [ "" ];
     };
   }
   {
-    name = "the archive is written as a draft in the format newc from a list";
-    outcome = (step_record (elemAt stated.steps 1)).program;
-    expectation = "/libarchive/bin/bsdtar";
-  }
-  {
-    name = "the list names every ancestor once and every file at its path";
-    outcome = (step_record (elemAt stated.steps 1)).arguments;
-    expectation = [
-      "--create"
-      "--format=newc"
-      "--file=/boot/cymenixos/early_files/initramfs.cpio.cymenixos-draft"
-      (concatStringsSep "\n" [
-        "@initramfs-early-files.mtree"
-        "#mtree"
-        "./swap type=dir uid=0 gid=0 mode=0755"
-        "./swap/resumption type=file uid=0 gid=0 mode=0400 contents=/var/lib/swap/resumption"
-        "./luks.key type=file uid=0 gid=0 mode=0400 contents=/persist/luks.key"
-        "./swap/other type=file uid=0 gid=0 mode=0400 contents=/var/lib/swap/other"
-        ""
-      ])
-    ];
-  }
-  {
-    name = "the draft replaces the archive in one move";
-    outcome = step_record (elemAt stated.steps 2);
+    name = "the writer names every ancestor once and every file by its path and its source";
+    outcome = {
+      directories = writer_presence ".*echo '[.]/swap type=dir uid=0 gid=0 mode=0755'\n.*";
+      files = writer_presence (
+        ".*swap/resumption /var/lib/swap/resumption\n"
+        + "luks.key /persist/luks.key\n"
+        + "swap/other /var/lib/swap/other\nFILES.*"
+      );
+    };
     expectation = {
-      name = "early_archive_placement";
-      predecessors = [ "early_archive" ];
-      program = "/coreutils/bin/mv";
-      arguments = [
-        "--force"
-        "/boot/cymenixos/early_files/initramfs.cpio.cymenixos-draft"
-        "/boot/cymenixos/early_files/initramfs.cpio"
-      ];
+      directories = true;
+      files = true;
     };
+  }
+  {
+    name = "the writer leaves out a file whose source does not exist yet";
+    outcome = writer_presence ''.*if \[ -e "\$root\$source" ]; then.*'';
+    expectation = true;
+  }
+  {
+    name = "the writer packs a draft in the format newc and moves it over the archive";
+    outcome = writer_presence (
+      ''.*bsdtar --create --format=newc --file="\$draft".*''
+      + ''mv --force "\$draft" "\$archive".*''
+    );
+    expectation = true;
   }
 ]

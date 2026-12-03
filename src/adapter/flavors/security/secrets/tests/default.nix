@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) head;
-  inherit (core.module_system) filling type;
-  secrets = import ../. { inherit core platform; };
+  inherit (cymenixos) filling type;
+  secrets = import ../. { inherit cymenixos; };
   filled = filling {
     type = secrets.settings;
     value.files = [ { name = "mail/password"; } ];

@@ -1,6 +1,118 @@
+{ boot_menu }:
+{ cymenixos }:
+let
+  inherit (builtins) length;
+  inherit (cymenixos.packages) lib;
+  inherit (lib) concatMapStrings optional optionalString;
+  inherit (cymenixos) contribution structure type;
+  inherit (cymenixos) process storage;
+  inherit (structure) field list_field;
+  inherit (cymenixos) packages;
+  early_archive = import ./early_archive { inherit packages process storage; };
+  appearance = import ./appearance { inherit packages process; };
+  submenu = structure "submenu" {
+    title = field type.text { };
+    menu_path = field type.text { };
+  };
+  image_format = type.enumeration [
+    "png"
+    "jpeg"
+  ];
+  theme = structure "theme" {
+    directory = field type.text { };
+    fonts = list_field type.text;
+    image_formats = field (type.list image_format) { default = [ "png" ]; };
+  };
+  appearance_settings = structure "grub appearance" {
+    graphics_modes = list_field type.text;
+    font = field (type.option type.text) { default = null; };
+    background_image = field (type.option type.text) { default = null; };
+    theme = field (type.option theme) { default = null; };
+  };
+  submenu_text = entry: ''
+    submenu "${entry.title}" {
+      configfile ${entry.menu_path}
+    }
+  '';
+  indented_line = line: "  ${line}\n";
+  menu_path = "/boot/grub/grub.cfg";
+  outcome =
+    {
+      node,
+      settings,
+      contributions,
+    }:
+    let
+      inherit (node) files menu;
+      menu_location = boot_menu.location files.mount_point;
+      early_files = contribution.values [ "early_files" ] contributions;
+      archive_part = early_archive {
+        inherit early_files menu_location;
+        boot_directory = files.directory;
+      };
+      look = appearance {
+        inherit menu_location;
+        settings = settings.appearance;
+        boot_directory = files.directory;
+      };
+      default_line = optionalString (settings.submenus != [ ]) ''
+        set default=${toString (length settings.submenus)}
+      '';
+      entry_commands = concatMapStrings indented_line settings.entry_commands;
+      inherit (archive_part) menu_archive;
+      initrd_lines =
+        if early_files == [ ] then
+          [ "initrd @initramfs@" ]
+        else
+          [
+            "if [ -f ${menu_archive} ]; then"
+            "  initrd @initramfs@ ${menu_archive}"
+            "else"
+            "  initrd @initramfs@"
+            "fi"
+          ];
+      initrd_text = concatMapStrings indented_line initrd_lines;
+      transition_steps = look.steps ++ archive_part.steps;
+      transition_presence = transition_steps != [ ];
+      hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
+        steps = {
+          transition = transition_steps;
+          boot = transition_steps;
+        };
+      };
+    in
+    {
+      menu_search_path = menu_location menu_path;
+      interface = {
+        menu = {
+          path = menu_path;
+          header =
+            "set timeout=${toString menu.timeout}\n"
+            + default_line
+            + look.text
+            + concatMapStrings submenu_text settings.submenus;
+          entry_template = ''
+            menuentry "@title@" {
+              set gfxpayload=keep
+            ${entry_commands}  linux @kernel@ @parameters@
+            ${initrd_text}}
+          '';
+        };
+        inherit files;
+        early_archive =
+          if archive_part.writer == null then
+            null
+          else
+            { inherit (archive_part) writer path; };
+      };
+      contributions = optional transition_presence hierarchy_contribution;
+    };
+in
 {
-  core,
-  ports,
-  packages,
-}:
-import ./menu { inherit core ports packages; }
+  settings_fields = {
+    submenus = list_field submenu;
+    appearance = field appearance_settings { default = { }; };
+    entry_commands = list_field type.text;
+  };
+  inherit outcome;
+}

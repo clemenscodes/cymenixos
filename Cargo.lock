@@ -218,7 +218,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
-name = "plan_adapter_failure_report_standard_error"
+name = "plan_adapter_error_report_standard_error"
 version = "0.1.0"
 dependencies = [
  "plan_application",
@@ -278,7 +278,7 @@ name = "plan_presentation_command_line"
 version = "0.1.0"
 dependencies = [
  "clap",
- "plan_adapter_failure_report_standard_error",
+ "plan_adapter_error_report_standard_error",
  "plan_adapter_kernel_parameter_reader_proc_file_system",
  "plan_adapter_pause_thread",
  "plan_adapter_plan_source_json_file",
@@ -395,6 +395,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition_adapter_package_store_nix_daemon"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
 name = "transition_adapter_plan_runner_child_process"
 version = "0.1.0"
 dependencies = [
@@ -474,6 +481,7 @@ dependencies = [
  "clap",
  "transition_adapter_account_database_etc_files",
  "transition_adapter_file_system_standard",
+ "transition_adapter_package_store_nix_daemon",
  "transition_adapter_plan_runner_child_process",
  "transition_adapter_profile_store_nix_profile",
  "transition_adapter_record_reader_json_file",

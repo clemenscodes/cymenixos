@@ -1,8 +1,11 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) mapAttrs;
-  inherit (core.module_system) filling type;
-  idle = platform.tree.ports.flavors.session.desktop.lock.idle;
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  inherit (cymenixos.tree.ports.flavors.session.desktop.lock) idle;
   marker_name = marker: marker.name;
   dependency_key = _: dependency: dependency.port.key;
   errors =

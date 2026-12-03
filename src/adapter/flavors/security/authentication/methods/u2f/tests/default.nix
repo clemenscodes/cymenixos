@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -10,9 +7,9 @@ let
     match
     parseDrvName
     ;
-  inherit (core.module_system) type;
+  inherit (cymenixos) type;
   u2f =
-    platform.tree.nodes."flavors/security/authentication/methods".adapters.u2f;
+    cymenixos.tree.nodes."flavors/security/authentication/methods".adapters.u2f;
   errors =
     value:
     map (settings_error: settings_error.variant) (
@@ -117,7 +114,7 @@ in
     expectation = [ "70-u2f.rules" ];
   }
   {
-    name = "u2f places the file of the keys and asks for the group plugdev";
+    name = "u2f places the file of the keys and requests the group plugdev";
     outcome = {
       inherit (hierarchy) groups;
       inherit (key_file) path;

@@ -1,11 +1,6 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages)
+  inherit (cymenixos.packages)
     fetchurl
     gnupg
     linkFarm
@@ -15,8 +10,12 @@ let
     yubikey-touch-detector
     yubioath-flutter
     ;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
   debian_revision = "01898735a015541e3ffb43c7245ac1e612f40836";
   debian_project = "https://salsa.debian.org/debian/gnupg2";
   debian_repository = "${debian_project}/-/raw/${debian_revision}";

@@ -6,7 +6,7 @@ if [[ "$action" == "absence" ]]; then
   fi
   pauses=$(ls --almost-all "$pause_directory")
   if [[ -n "$pauses" ]]; then
-    echo "lighting-pause: a guest of the hypervisor uses the devices of the lighting: $pauses" >&2
+    echo "error: lighting-pause: devices in use by guests $pauses" >&2
     exit 1
   fi
   exit 0
@@ -24,7 +24,7 @@ if [[ "$action" == "begin" ]]; then
       sleep 0.1
       attempt=$((attempt + 1))
     done
-    echo "lighting-pause: the server of the lighting runs on after five seconds" >&2
+    echo "error: lighting-pause: openrgb still running after 5s" >&2
     exit 1
   fi
   exit 0
@@ -33,5 +33,5 @@ if [[ "$action" == "end" ]]; then
   rm --force "$pause_directory/$guest"
   exit 0
 fi
-echo "lighting-pause: the action $action is neither begin, end nor absence" >&2
+echo "error: lighting-pause: unknown action $action" >&2
 exit 1

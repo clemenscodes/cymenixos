@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatMap
@@ -13,7 +8,15 @@ let
     hashString
     head
     ;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    structure
+    type
+    ;
+  inherit (cymenixos.packages)
     bash
     coreutils
     dnsutils
@@ -25,13 +28,6 @@ let
     writeText
     ;
   inherit (lib) min optional;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
-  inherit (core) process;
   wg = "${wireguard-tools}/bin/wg";
   ip_program = "${iproute2}/bin/ip";
   route_line =

@@ -1,6 +1,6 @@
-{ platform }:
+{ cymenixos }:
 let
-  inherit (platform.tree.ports.flavors.applications.monitoring) resources;
+  inherit (cymenixos.tree.ports.flavors.applications.monitoring) resources;
 in
 [
   {
@@ -9,8 +9,8 @@ in
     expectation = "option";
   }
   {
-    name = "the monitor of the resources depends on no other port";
-    outcome = resources.dependencies;
-    expectation = { };
+    name = "the monitor of the resources depends on the theme alone";
+    outcome = builtins.attrNames resources.dependencies;
+    expectation = [ "theme" ];
   }
 ]

@@ -1,12 +1,18 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
-  inherit (builtins) match readFile;
-  inherit (core.module_system) filling type;
-  fixture = import ../../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos) filling type;
+  inherit (builtins)
+    any
+    match
+    readFile
+    ;
+  fixture = import ../../../../../../tests/fixture {
+    inherit cymenixos platform;
+  };
   inherit (fixture) instance program_names entry_paths;
   key = "development.version_control.forges.github";
   port_node =
-    platform.tree.nodes."flavors/applications/development/version_control/forges";
+    cymenixos.tree.nodes."flavors/applications/development/version_control/forges";
   adapter = port_node.adapters.gh;
   version_control = {
     adapter = "git";
@@ -38,6 +44,26 @@ let
         fixture.file_source ".config/gh-dash/config.yml" assembly.contributions
       )
     );
+  token_instance = instance {
+    applications.development.version_control = version_control // {
+      forges.github = {
+        adapter = "gh";
+        adapters.gh.token_file = "/run/token";
+      };
+    };
+    inherit key;
+  };
+  shell_key = "flavors.(flavor).session.shell";
+  token_text =
+    (fixture.receiver_work shell_key token_instance.records)
+    .initialization.body.zsh;
+  shell_path = [
+    "flavors"
+    "session"
+    "shell"
+  ];
+  shell_record_presence = record: (record.receiver_path or [ ]) == shell_path;
+  shell_absence = !(any shell_record_presence plain_instance.records);
   credential_address = credential: credential.address;
   credential_program = credential: credential.invocation.program;
   argument_text = argument: argument.text;
@@ -152,5 +178,17 @@ in
     name = "an editor is no setting of gh, which starts that of the session";
     outcome = settings_errors { editor = "nvim"; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "a token file of gh is exported as GH_TOKEN in every interactive zsh";
+    outcome = {
+      plain = shell_absence;
+      token =
+        match ".*export GH_TOKEN=\"[$][(]<\"/run/token\"[)]\".*" token_text != null;
+    };
+    expectation = {
+      plain = true;
+      token = true;
+    };
   }
 ]

@@ -1,6 +1,6 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  clients = import ../. { inherit core platform; };
+  clients = import ../. { inherit cymenixos; };
 in
 [
   {
@@ -25,7 +25,8 @@ in
   }
   {
     name = "a client of chat offers the interface of an application";
-    outcome = clients.interface == platform.structures.applications.application;
+    outcome =
+      clients.interface == cymenixos.linux.structures.applications.interface;
     expectation = true;
   }
 ]

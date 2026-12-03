@@ -2,7 +2,8 @@
 
 The types of values and places: `text`, `integer`, `boolean`, `derivation`, `list`, `map`,
 `option`, `enumeration`, a structure from `structure`, `entry`, the name of an entry of a
-collection, `adapter`, the place of
+collection, `port`, a port of the tree by its value, such as the port a service depends on,
+`adapter`, the place of
 exactly one adapter of a port, `collection`, the place of the collection of a port, and
 `reception`, the place of the contributions a port receives. `errors`
 checks a value against a type and returns every error with its path, and `specification_errors`
@@ -15,4 +16,4 @@ composes through it; `filled_composition` walks the defaults of a structure as c
 and the filling composes through it. `child_names` and `filled_child_names` yield the names of
 the fields of a structure in the order of each walk. `finding` describes what a value is, `member` reads a field of a set of keys and yields `null`
 for anything else, and
-`attribute_set_presence` tells a set of keys from a derivation.
+`attribute_set_presence` distinguishes a set of keys from a derivation.

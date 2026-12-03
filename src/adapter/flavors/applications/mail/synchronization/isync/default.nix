@@ -1,12 +1,12 @@
-{
-  core,
-  platform,
-  ports,
-  packages,
-  account_home,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    account_home
+    adapter
+    contribution
+    packages
+    ports
+    ;
   inherit (builtins)
     attrValues
     concatStringsSep
@@ -18,7 +18,6 @@ let
     toString
     ;
   inherit (packages)
-    bat
     coreutils
     goimapnotify
     isync
@@ -37,14 +36,12 @@ let
     nameValuePair
     optionalString
     ;
-  inherit (core.module_system) adapter contribution;
-  inherit (core.process) invocation;
+  inherit (cymenixos.process) invocation;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.mail) synchronization;
   password_arguments = account: [
-    "${bat}/bin/bat"
+    "${coreutils}/bin/cat"
     account.login.password_file
-    "--style=plain"
   ];
   password_command =
     account:
@@ -101,11 +98,10 @@ let
     account:
     writeText (notification_name account) (toJSON {
       boxes = [ "Inbox" ];
-      host = account.servers.retrieval.host;
+      inherit (account.servers.retrieval) host port;
       onNewMail = "${isync}/bin/mbsync --all";
       onNewMailPost = "${arrival}/bin/mail_arrival";
       passwordCmd = password_command account;
-      inherit (account.servers.retrieval) port;
       tls = true;
       tlsOptions.starttls = false;
       username = account.login.name;
@@ -129,7 +125,7 @@ let
   synchronization_template = readFile ./foreign_code/account.isyncrc;
   submission_template = readFile ./foreign_code/account.msmtprc;
   index_template = readFile ./foreign_code/notmuch.ini;
-  configuration_file = core.generation.directory_file ".config";
+  configuration_file = cymenixos.generation.directory_file ".config";
 in
 adapter {
   port = synchronization;
@@ -192,8 +188,7 @@ adapter {
         primary_account.address
       ] index_template;
       index_file = writeText "notmuch-config" index_text;
-      next_start = "the next synchronization starts in ${interval} seconds";
-      error_report = "mbsync failed, ${next_start}";
+      error_report = "error: mail_synchronization: mbsync failed, retry in ${interval}s";
       synchronization_program = writeShellApplication {
         name = "mail_synchronization";
         runtimeInputs = [
@@ -211,7 +206,7 @@ adapter {
       };
       synchronization_path = getExe synchronization_program;
       account_private_directory =
-        account: platform.private_directory (account_directory account);
+        account: cymenixos.linux.private_directory (account_directory account);
       synchronization_service = {
         name = "mail_synchronization";
         invocation = invocation synchronization_path [ ];

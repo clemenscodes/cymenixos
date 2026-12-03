@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  remapping = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  remapping = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) remapping.markers;
   modifier_map = {
     name = "CapsLock to Control and Escape";

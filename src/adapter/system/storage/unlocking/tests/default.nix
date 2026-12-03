@@ -1,10 +1,10 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core) authentication;
-  inherit (core.module_system) type;
+  inherit (cymenixos) authentication type;
   unlocking = import ../. {
-    inherit core;
-    ports = { };
+    cymenixos = cymenixos // {
+      ports = { };
+    };
   };
   errors =
     value:

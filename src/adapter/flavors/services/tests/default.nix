@@ -1,11 +1,10 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames head;
-  inherit (core.module_system) filling type;
-  inherit (core) process;
-  programs = import ../programs { inherit core; };
-  message_bus = import ../message_bus { inherit core platform; };
-  task_scheduler = import ../task_scheduler { inherit core; };
+  inherit (cymenixos) filling process type;
+  programs = import ../programs { inherit cymenixos; };
+  message_bus = import ../message_bus { inherit cymenixos; };
+  task_scheduler = import ../task_scheduler { inherit cymenixos; };
   task = {
     name = "trim";
     invocation = process.invocation "/usr/bin/fstrim" [ "--all" ];

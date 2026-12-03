@@ -1,19 +1,25 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) readFile;
-  inherit (packages)
+  inherit (builtins) attrNames filter readFile;
+  inherit (cymenixos)
+    adapter
+    contribution
+    error
+    permission
+    ports
+    process
+    ;
+  inherit (cymenixos.packages)
+    acl
     coreutils
+    lib
     sunshine
     util-linux
+    writeShellApplication
+    writeText
     writeTextFile
     ;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) permission process;
+  inherit (lib) concatStrings mapAttrsToList filterAttrs;
   inherit (permission) resources;
   need =
     resource: action: mechanisms:
@@ -31,12 +37,32 @@ let
       "group"
       "device_rule"
     ])
-    (need resources.uinput "create" [
+    (need resources.input_device_creation "create" [
       "group"
       "device_rule"
     ])
     (need resources.network "listen" [ "firewall_opening" ])
+    (need resources.audio "use" [ "file_access_control_list" ])
   ];
+  sound_error = error.absence.mechanism {
+    path = [ "login" ];
+    resource_name = resources.audio.name;
+    kind_name = resources.audio.kind.name;
+    action_name = "use";
+  };
+  sound_protocol = "pulseaudio";
+  protocol_error =
+    audio: user:
+    error.mismatch.type {
+      path = [
+        "audio"
+        user
+        "socket"
+        "protocol"
+      ];
+      expectation = "a sound socket of ${sound_protocol}, which PULSE_SERVER names";
+      finding = audio.${user}.socket.protocol;
+    };
   state_directory = "/var/lib/sunshine";
   capability = "+sys_admin";
   daemon_arguments = [
@@ -50,9 +76,85 @@ let
     "${sunshine}/bin/sunshine"
   ];
   setpriv_program = "${util-linux}/bin/setpriv";
-  daemon_invocation = process.invocation setpriv_program daemon_arguments // {
-    environment.HOME = state_directory;
-  };
+  socket_line = user: interface: "${user} ${interface.socket.path}\n";
+  sound_program =
+    { account_program, socket_table }:
+    writeShellApplication {
+      name = "sunshine-sound";
+      runtimeInputs = [
+        acl
+        coreutils
+      ];
+      text = ''
+        account_name=$(${account_program})
+        while [ -z "$account_name" ]; do
+          sleep 1
+          account_name=$(${account_program})
+        done
+        socket_path=""
+        while read -r socket_account socket_entry; do
+          if [ "$socket_account" = "$account_name" ]; then
+            socket_path="$socket_entry"
+          fi
+        done < ${socket_table}
+        if [ -n "$socket_path" ]; then
+          account_identifier=$(id --user "$account_name")
+          runtime_directory="${cymenixos.linux.paths.runtime_directory}/$account_identifier"
+          sound_socket="$runtime_directory/$socket_path"
+          socket_directory=$(dirname "$sound_socket")
+          while [ ! -S "$sound_socket" ]; do
+            sleep 1
+          done
+          grant_sound_access() {
+            ${setpriv_program} --reuid "$account_name" --regid "$account_name" \
+              --init-groups -- setfacl --physical --modify "$@"
+          }
+          grant_sound_access user:sunshine:x "$runtime_directory"
+          grant_sound_access user:sunshine:x "$socket_directory"
+          grant_sound_access user:sunshine:rw "$sound_socket"
+          export PULSE_SERVER="unix:$sound_socket"
+        fi
+        while IFS= read -r session_variable; do
+          variable_name=''${session_variable%%=*}
+          variable_value=''${session_variable#*=}
+          export "$variable_name=$variable_value"
+        done < /etc/environment
+        "$@" &
+        sunshine_process=$!
+        end_sunshine() {
+          if [ -e "/proc/$sunshine_process" ]; then
+            kill "$sunshine_process"
+            if ! wait "$sunshine_process"; then
+              echo "sunshine-sound: sunshine stopped"
+            fi
+          fi
+        }
+        trap end_sunshine EXIT
+        trap 'exit 0' TERM
+        while [ -e "/proc/$sunshine_process" ]; do
+          sleep 1
+          if ! active_account=$(${account_program}); then
+            echo "error: sunshine-sound: active account request failed, restarting" >&2
+            exit 1
+          fi
+          if [ "$active_account" != "$account_name" ]; then
+            echo "sunshine-sound: active account $active_account, restarting"
+            exit 0
+          fi
+        done
+        wait "$sunshine_process"
+      '';
+    };
+  daemon_invocation =
+    sound:
+    let
+      program = "${sound_program sound}/bin/sunshine-sound";
+      arguments = [ setpriv_program ] ++ daemon_arguments;
+    in
+    process.invocation program arguments
+    // {
+      environment.HOME = state_directory;
+    };
   state_arguments = [
     "--directory"
     "--owner=sunshine"
@@ -101,46 +203,63 @@ adapter {
     ports.flavors.startup.initramfs
     ports.flavors.base.hierarchy
   ];
-  implementation = _: {
-    contributions = [
-      (contribution ports.flavors.startup.init {
-        services = [
-          {
-            name = "sunshine";
-            log.name = "sunshine";
-            invocation = daemon_invocation;
-          }
-        ];
-      })
-      (contribution ports.flavors.security.authorization { inherit needs; })
-      (contribution ports.flavors.network.protection.firewall {
-        inherit openings;
-      })
-      (contribution ports.flavors.hardware.devices {
-        rules.derivations = [ device_rules ];
-      })
-      (contribution ports.flavors.startup.initramfs {
-        modules.start = [
-          "uinput"
-          "uhid"
-        ];
-      })
-      (contribution ports.flavors.base.hierarchy {
-        groups = [ "uinput" ];
-        service_accounts = [
-          {
-            name = "sunshine";
-            home = state_directory;
-            groups = [
-              "input"
-              "uinput"
-              "render"
-              "video"
-            ];
-          }
-        ];
-        steps.transition = [ state_step ];
-      })
-    ];
-  };
+  implementation =
+    { dependencies, ... }:
+    let
+      inherit (dependencies) login audio;
+      presence = if login == null then null else login.presence;
+      sound_presence = presence != null;
+      account_program = if sound_presence then presence.account_program else "";
+      protocol_presence = _: interface: interface.socket.protocol == sound_protocol;
+      sound_audio = filterAttrs protocol_presence audio;
+      foreign_presence = user: !(protocol_presence user audio.${user});
+      foreign_users = filter foreign_presence (attrNames audio);
+      protocol_errors = map (protocol_error audio) foreign_users;
+      socket_lines = mapAttrsToList socket_line sound_audio;
+      socket_table = writeText "sunshine-sound-sockets" (concatStrings socket_lines);
+      sound = { inherit account_program socket_table; };
+    in
+    {
+      errors = (if sound_presence then [ ] else [ sound_error ]) ++ protocol_errors;
+      contributions = [
+        (contribution ports.flavors.startup.init {
+          services = [
+            {
+              name = "sunshine";
+              log.name = "sunshine";
+              invocation = daemon_invocation sound;
+            }
+          ];
+        })
+        (contribution ports.flavors.security.authorization { inherit needs; })
+        (contribution ports.flavors.network.protection.firewall {
+          inherit openings;
+        })
+        (contribution ports.flavors.hardware.devices {
+          rules.derivations = [ device_rules ];
+        })
+        (contribution ports.flavors.startup.initramfs {
+          modules.start = [
+            "uinput"
+            "uhid"
+          ];
+        })
+        (contribution ports.flavors.base.hierarchy {
+          groups = [ "uinput" ];
+          service_accounts = [
+            {
+              name = "sunshine";
+              home = state_directory;
+              groups = [
+                "input"
+                "uinput"
+                "render"
+                "video"
+              ];
+            }
+          ];
+          steps.transition = [ state_step ];
+        })
+      ];
+    };
 }

@@ -1,6 +1,6 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  hardware = import ../. { inherit core; };
+  hardware = import ../. { inherit cymenixos; };
 in
 [
   {

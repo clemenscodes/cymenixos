@@ -7,7 +7,14 @@ use crate::port::state_store;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct StateStore {
-    pub state: RefCell<LightingState>,
+    state: RefCell<LightingState>,
+}
+
+impl From<LightingState> for StateStore {
+    fn from(lighting_state: LightingState) -> Self {
+        let state = RefCell::new(lighting_state);
+        Self { state }
+    }
 }
 
 impl state_store::StateStore for StateStore {

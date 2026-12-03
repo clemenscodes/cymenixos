@@ -2,7 +2,8 @@
 
 The adapter `lazygit` of the port
 `flavors.(flavor).applications.development.version_control.clients.(client)`: lazygit among the
-programs of the person, started by the alias `g` the shell receives. Its file
+programs of the person, started by the alias `g` the shell receives, which control and g run in every zsh of the person
+through `foreign_code/initialization.zsh`. Its file
 `.config/lazygit/config.yml`, the text of the person in `foreign_code/config.yml`, fetches nothing
 by itself, stages a resolved conflict, wraps a commit message at 72 columns, shows the graph of
 the log in topological order, treats `master` and `main` as the main branches, shows differences
@@ -16,5 +17,5 @@ of the panels, and the session of the person names that file first and the file 
 after it in `LG_CONFIG_FILE`, so lazygit merges both.
 
 The theme it reads is the theme of the flavor, in which the exception of the appearance of its node
-replaces every field it states, through `core.concern.binding`, so a person states another theme for
+replaces every field it states, through `core.concern`, so a person states another theme for
 lazygit alone at the node of the role or in `preferences`.

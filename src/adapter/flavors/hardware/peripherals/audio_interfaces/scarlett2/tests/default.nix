@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -10,8 +7,8 @@ let
     isString
     split
     ;
-  inherit (core.module_system) filling;
-  node = platform.tree.nodes."flavors/hardware/peripherals/audio_interfaces";
+  inherit (cymenixos) filling;
+  node = cymenixos.tree.nodes."flavors/hardware/peripherals/audio_interfaces";
   inherit (node.adapters) scarlett2;
   outcome =
     devices:

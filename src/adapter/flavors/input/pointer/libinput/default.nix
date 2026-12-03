@@ -1,6 +1,9 @@
-{ core, ports, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) adapter;
+  inherit (cymenixos)
+    adapter
+    ports
+    ;
 in
 adapter {
   port = ports.flavors.input.pointer;

@@ -1,11 +1,13 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames concatMap;
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
     error
     port
     presence
+    process
     structure
     type
     ;
@@ -56,13 +58,31 @@ let
     authority = field authorities { default = "account"; };
     pruning = field (type.option pruning) { default = null; };
   };
+  pruning_task =
+    {
+      program,
+      engine,
+      pruning,
+    }:
+    {
+      name = "container_pruning_${engine}";
+      invocation = process.invocation program [
+        "system"
+        "prune"
+        "--force"
+      ];
+      time = { inherit (pruning) hour minute; };
+    };
 in
 port {
   adapter_cost = cost.activation;
   entry = "engine";
   presence = presence.option;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
   settings = structure.specification engine {
     errors = authority_pruning_errors;
   };
+}
+// {
+  inherit pruning_task;
 }

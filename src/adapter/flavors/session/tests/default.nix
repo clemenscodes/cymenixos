@@ -1,21 +1,20 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (core.module_system) filling;
-  login = import ../login { inherit core; };
+  inherit (cymenixos)
+    filling
+    ;
+  login = import ../login { inherit cymenixos; };
   account_services = import ../account_services {
-    inherit core;
-    ports = { };
+    cymenixos = cymenixos // {
+      ports = { };
+    };
   };
-  elogind = import ../login/elogind {
-    inherit core platform;
-    ports = { };
-    packages = { };
-  };
-  elogind_settings = filling {
-    type = elogind.settings;
-    value = { };
-  };
+  stated_actions =
+    (filling {
+      type = login.settings;
+      value.actions = { };
+    }).actions;
 in
 [
   {
@@ -34,8 +33,8 @@ in
     ];
   }
   {
-    name = "elogind suspends on the lid and powers off on the key by default";
-    outcome = elogind_settings.actions;
+    name = "stated actions of the login suspend on the lid and power off on the key by default";
+    outcome = stated_actions;
     expectation = {
       lid_switch = {
         machine = "suspension";

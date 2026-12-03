@@ -1,20 +1,21 @@
-{ core, ports, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core.process.structures) invocation;
+  inherit (cymenixos.process.structures) invocation;
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
   settings = structure "prompt" {
-    appearance = field core.appearance.structures.exception { default = { }; };
+    appearance = field cymenixos.appearance.structures.exception { default = { }; };
   };
   interface = structure "prompt interface" {
     rendering = field invocation { };

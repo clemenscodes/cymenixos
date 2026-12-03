@@ -1,29 +1,34 @@
-{
-  core,
-  ports,
-  packages,
-  plan_file,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatMap
     concatStringsSep
+    elem
     filter
+    genericClosure
     hashString
     substring
     ;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    error
+    plan_file
+    ports
+    process
+    table
+    ;
+  inherit (cymenixos.packages)
     coreutils
     execline
     lib
     linkFarm
     runit
     util-linux
+    writeShellApplication
     ;
   inherit (lib) optional optionals;
-  inherit (core.module_system) adapter contribution error;
-  inherit (core) process;
+  inherit (table) identity item_key;
   inherit (contribution) values;
   shutdown = import ./shutdown { inherit coreutils process util-linux; };
   supervision_path = name: "/run/runit/supervise.${name}";
@@ -62,15 +67,48 @@ let
     // {
       arguments = recorder.arguments ++ [ directory_argument ];
     };
-  plan_identity =
-    plans:
+  file_identity =
+    files:
     let
-      plan_paths = concatStringsSep " " (map toString plans);
+      file_paths = concatStringsSep " " (map toString files);
     in
-    substring 0 12 (hashString "sha256" plan_paths);
+    substring 0 12 (hashString "sha256" file_paths);
+  restart_delay.seconds = 5;
+  finish_program = writeShellApplication {
+    name = "finish";
+    runtimeInputs = [ coreutils ];
+    text = ''
+      exit_status="$1"
+      if [ "$exit_status" -gt 0 ]; then
+        sleep ${toString restart_delay.seconds}
+      fi
+    '';
+  };
+  finish_file = "${finish_program}/bin/finish";
   farm_entry = name: path: { inherit name path; };
+  readiness_retry = {
+    interval.milliseconds = 100;
+    time_bound.milliseconds = 15000;
+  };
+  readiness_step =
+    dependency_service:
+    let
+      inherit (dependency_service) name;
+      check_invocation = process.invocation "${runit}/bin/sv" [
+        "-w"
+        "1"
+        "check"
+        "${service_path}/${name}"
+      ];
+    in
+    process.step "readiness ${name}" check_invocation {
+      retry = readiness_retry;
+    };
+  probe_presence = service: service.readiness.variant == "probe";
+  check_plan =
+    service: plan_file.executable "check" { handoff = service.readiness.probe; };
   supervision =
-    logging: service:
+    logging: dependency_services: service:
     let
       log_connection = logging != null && log_presence service;
       service_invocation =
@@ -79,22 +117,29 @@ let
         else
           service.invocation;
       service_plan = plan_file.executable "run" {
+        steps = map readiness_step (dependency_services service);
         handoff = service_invocation;
       };
+      check_plans = optional (probe_presence service) (check_plan service);
       log_plan = plan_file.executable "run" {
         handoff = recorder_invocation logging service;
       };
-      plans = [ service_plan ] ++ optional log_connection log_plan;
-      supervision_name = "${service.name}.${plan_identity plans}";
+      plans = [ service_plan ] ++ check_plans ++ optional log_connection log_plan;
+      supervision_name = "${service.name}.${
+        file_identity (plans ++ [ finish_file ])
+      }";
       log_supervision_name = "${supervision_name}.log";
       log_entries = [
         (farm_entry "log/run" log_plan)
         (farm_entry "log/supervise" (supervision_path log_supervision_name))
       ];
+      check_entries = map (farm_entry "check") check_plans;
       entries = [
         (farm_entry "run" service_plan)
+        (farm_entry "finish" finish_file)
         (farm_entry "supervise" (supervision_path supervision_name))
       ]
+      ++ check_entries
       ++ optionals log_connection log_entries;
       directory = linkFarm "service-${service.name}" entries;
       log_names = optional log_connection log_supervision_name;
@@ -128,10 +173,25 @@ let
     inherit name;
     path = plan_file.executable name plan;
   };
+  service_name = service: service.name;
+  service_error_path = service: [
+    "services"
+    service.name
+  ];
+  readiness_errors =
+    service:
+    let
+      notification_error = error.mismatch.type {
+        path = service_error_path service ++ [ "readiness" ];
+        expectation = "a readiness runit realizes, execution or probe";
+        finding = "notification";
+      };
+    in
+    optional (service.readiness.variant == "notification") notification_error;
   logging_error = error.absence.dependency {
     path = [ ];
     dependency_name = "logging";
-    inherit (ports.flavors.base.logging) key;
+    inherit (cymenixos.ports.flavors.base.logging) key;
   };
 in
 adapter {
@@ -139,9 +199,56 @@ adapter {
   name = "runit";
   receivers = [ ports.flavors.base.hierarchy ];
   implementation =
-    { contributions, dependencies, ... }:
+    {
+      contributions,
+      contribution_records,
+      dependencies,
+      ...
+    }:
     let
       inherit (dependencies) logging;
+      record_value = record: record.value;
+      port_services =
+        port:
+        let
+          key_presence = record: record.key == port.key;
+          port_records = filter key_presence contribution_records;
+        in
+        values [ "services" ] (map record_value port_records);
+      dependency_services = service: concatMap port_services service.dependencies;
+      dependency_errors =
+        service:
+        let
+          absence = port: port_services port == [ ];
+          service_error =
+            port:
+            error.absence.service {
+              path = service_error_path service;
+              inherit (port) key;
+            };
+        in
+        map service_error (filter absence service.dependencies);
+      name_item = name: { key = name; };
+      dependency_items =
+        service:
+        let
+          dependency_names = map service_name (dependency_services service);
+        in
+        map name_item dependency_names;
+      service_table = table service_name identity services;
+      successor_items = item: dependency_items service_table.${item.key};
+      reached_names =
+        service:
+        map item_key (genericClosure {
+          startSet = dependency_items service;
+          operator = successor_items;
+        });
+      cycle_presence = service: elem service.name (reached_names service);
+      cyclic_services = filter cycle_presence services;
+      cycle_error = error.cycle {
+        paths = map service_error_path cyclic_services;
+      };
+      cycle_errors = optional (cyclic_services != [ ]) cycle_error;
       logging_presence = logging != null;
       services = values [ "services" ] contributions;
       logging_services = filter log_presence services;
@@ -155,7 +262,7 @@ adapter {
         })
         (stage "3" shutdown)
       ];
-      supervisions = map (supervision logging) services;
+      supervisions = map (supervision logging dependency_services) services;
       supervision_names = concatMap (record: record.names) supervisions;
       supervision_steps = map supervision_step supervision_names;
       service_entries = map (record: record.entry) supervisions;
@@ -173,9 +280,9 @@ adapter {
         successor_path
         service_path
       ];
-      successor_step = process.step "service_successor" successor_invocation {
-        predecessors = [ "runtime" ];
-      };
+      successor_step =
+        process.step "service_successor" successor_invocation
+          runtime_succession;
       successor_order.predecessors = [ "service_successor" ];
       publication_step =
         process.step "service_publication" publication_invocation
@@ -206,6 +313,10 @@ adapter {
           };
         })
       ];
-      errors = optional logging_absence logging_error;
+      errors =
+        optional logging_absence logging_error
+        ++ concatMap dependency_errors services
+        ++ concatMap readiness_errors services
+        ++ cycle_errors;
     };
 }

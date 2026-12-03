@@ -17,9 +17,21 @@ in
       }
     );
     expectation =
-      "src/preferences/bootloader: the port preferences.(user).bootloader "
-      + "belongs to the machine, and its place admits only a port of "
-      + "an account";
+      "src/preferences/bootloader: port preferences.(user).bootloader "
+      + "belongs to the machine, place admits only an account";
+  }
+  {
+    name = "an account mismatch names the account whose entry alone it states";
+    outcome = error.description (
+      error.mismatch.account {
+        path = [
+          "preferences"
+          "bob"
+        ];
+        account_name = "alice";
+      }
+    );
+    expectation = "preferences.bob: account alice states only its own entry";
   }
   {
     name = "the domain describes an error of the module system too";
@@ -29,9 +41,7 @@ in
         key = "environment.profile";
       }
     );
-    expectation =
-      "profile: the port environment.profile is required, "
-      + "and the configuration states no node of it";
+    expectation = "profile: port environment.profile required, no node of it";
   }
   {
     name = "an enforcement absence names the mechanism and the condition";
@@ -49,8 +59,8 @@ in
       }
     );
     expectation =
-      "accounts.clemens.grants[0].condition: the mechanism sudo "
-      + "cannot enforce the condition origin_seat in its position";
+      "accounts.clemens.grants[0].condition: mechanism sudo cannot enforce "
+      + "condition origin_seat here";
   }
   {
     name = "a mechanism absence names the action and its resource";
@@ -68,9 +78,8 @@ in
       }
     );
     expectation =
-      "accounts.alice.grants[0]: no mechanism of the platform realizes "
-      + "the action use of the resource container_engine "
-      + "of the kind service_endpoint";
+      "accounts.alice.grants[0]: no mechanism for action use of resource "
+      + "container_engine of kind service_endpoint";
   }
   {
     name = "a grant absence names the account, its role and the grant";
@@ -88,9 +97,8 @@ in
       }
     );
     expectation =
-      "accounts.alice.grants: the role flavors.(flavor).session.desktop "
-      + "of the account alice needs the action use of the resource "
-      + "graphics, and no grant of the account states it";
+      "accounts.alice.grants: role flavors.(flavor).session.desktop of "
+      + "account alice needs action use of resource graphics, no grant";
   }
   {
     name = "a factor absence names the service that requires a factor";
@@ -104,8 +112,8 @@ in
       }
     );
     expectation =
-      "services.sudo-conjunction: the service sudo-conjunction requires a factor "
-      + "beside the password, and no factor of the stack applies to it";
+      "services.sudo-conjunction: service sudo-conjunction requires a "
+      + "factor beside the password, none applies";
   }
   {
     name = "a field a variant does not take names the structure and the variant";
@@ -119,9 +127,7 @@ in
         variant_name = "presence";
       }
     );
-    expectation =
-      "condition.policy: the condition of the variant presence "
-      + "states nothing in this field";
+    expectation = "condition.policy: condition of variant presence admits nothing here";
   }
   {
     name = "a structure that states two of its alternatives names them";
@@ -139,8 +145,8 @@ in
       }
     );
     expectation =
-      "realizations[0]: the realization states exactly one of group and "
-      + "messages, and it states more";
+      "realizations[0]: realization needs exactly one of group and "
+      + "messages, found several";
   }
   {
     name = "the domain offers the constructors of the module system";
@@ -150,5 +156,22 @@ in
         key = "environment.profile";
       }).variant;
     expectation = "node_absence";
+  }
+  {
+    name = "a collision of the notification service names the panel that serves them";
+    outcome = error.description (
+      error.collision.notification_service {
+        path = [
+          "preferences"
+          "alice"
+          "notifications"
+        ];
+        key = "flavors.(flavor).session.desktop.panel";
+      }
+    );
+    expectation =
+      "preferences.alice.notifications: panel of "
+      + "flavors.(flavor).session.desktop.panel already serves the "
+      + "notifications";
   }
 ]

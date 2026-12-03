@@ -1,8 +1,11 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
-  inherit (platform.tree) nodes;
+  inherit (cymenixos.tree) nodes;
   inherit (builtins) elemAt;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos)
+    filling
+    type
+    ;
   xkb = nodes."flavors/input/keyboard".adapters.xkb;
   keyboard =
     value:
@@ -27,9 +30,7 @@ let
   };
   us_keyboard.layout = "us";
   german_contribution = contribution german_keyboard;
-  fixture = import ../../../../tests/fixture {
-    inherit core platform;
-  };
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   keyboard_flavor.input.keyboard = {
     adapter = "xkb";
     layout = "us";

@@ -1,0 +1,147 @@
+# Machine run
+
+The run of a machine of the platform Linux in QEMU that the gates `bios_boot`, `boot`,
+`btrfs_root`, `consumer`, `desktop`, `environment`, `optical_boot`, `preferences`, `remote_stream`,
+`seat`, `session` and `transition` share, and which the flake offers as the output
+`machine_run.x86_64-linux`, so the flake of a machine boots its own configuration in a check of
+its own, with what it must change for QEMU stated in that check. `gate` takes the disks of the machine from the interface of its
+port
+`system.storage.disks`: it runs their writer in the build directory of the gate with the
+generation of the machine and the size of 1 GiB and names no paths of the store, so the image of
+the root has the boot files and the menu of the bootloader but no store, and attaches every disk
+the interface names by its file and its serial, a fixed disk on virtio and an optical disc as a
+CD-ROM on the controller of IDE. It boots the machine through GRUB as the payload of Libreboot,
+with the modules `part_gpt`, `ext2` and `btrfs`, as its `boot_source` `payload` states by
+default, from the disk through the BIOS of QEMU with `disk`, from the optical disc through the
+BIOS of QEMU with `optical_disc`, or directly with the kernel and the initramfs of its default
+flavor with `kernel`, and shares the store of the build with the machine over 9P, through the
+share `store_share`, which the initramfs mounts at `/nix/store`. No image of a disk ever reaches
+the store, and a machine with errors, its disks among them, ends the evaluation with their
+descriptions. It reads the serial console twenty times a second and ends the machine at once, on
+the report of success once the console states every report of `prerequisite_reports` as well, on
+the first report of a step in error, a panic of the kernel or a check in error, or at its bound of
+20 seconds from the start of QEMU, and shows the reports of the console and, on an error, the
+lines around the first one.
+
+A gate that tests the start of a real machine states how its machine differs from that default.
+`boot_payload` is the image of the GRUB the BIOS of QEMU starts with `payload`, such as the payload
+of the Libreboot of that machine. `firmware_image` is the image of a firmware QEMU runs in place of
+its BIOS with the `boot_source` `firmware`, such as coreboot with the payloads of a machine.
+`board` is the board QEMU emulates, `pc` by default or `q35`, the chipset ICH9 that coreboot
+supports. `disk_bus` attaches every fixed disk on `virtio` by default or on a controller of AHCI,
+as a laptop with SATA has it: with `ahci`, the board `pc` gains a controller of its own, and the
+board `q35` attaches the disk to the controller of its chipset.
+The gate writes its disks in a derivation of their own, `<name>-disk`, and places them in each run by
+a clone of that output, so a change of the probes, the inputs or the reports of a gate boots the
+same disks again without writing them, and only a change of the machine writes them anew.
+`disk_size` is the size of the image. Without it, the
+image is 1 GiB, and with `store_placement` `closure` it is sized from the closure, twice as large
+plus 8 GiB, so it has room for the store to spare and never more than it needs. The gate
+states the size before the writer starts, such as `boot: writing disk (1G)`, and the writer
+reports each of its phases, such as `disk-writer: partition encrypted (251s)`, so a long write is
+never silent. `store_placement` is `share` by default, the store of the build over 9P, or `closure`,
+with which the writer places the whole closure of the generation into the store of the root, so
+the machine starts from its disk alone, and `closure_roots` names further paths of the store
+whose closure the store of the root contains beside the generation, none by default.
+`disk_passphrase` is a passphrase the writer adds to the
+unlocking of the root as a slot of its own, none by default. `root_preparation` is a program
+the writer runs with the tree of the root once that tree is complete and before the writer
+formats it, none by default, such as a check that leaves the disk as another system left it
+before the switch to CymenixOS. `disk_preparation` is a program the gate runs with the file of
+every fixed disk once the writer wrote them and before the first boot, none by default, such as
+the installation of the bootloader of that other system, which needs the file systems of the disk
+itself. `console_inputs` lists inputs, each a
+`prompt` and a `text`: once the console states the prompt, the gate types the text and Enter
+on the serial console, a character every 20 milliseconds, as a person types a passphrase into
+GRUB or presses Enter in its menu, and reports when it typed it; the inputs follow one another in
+their order. `subsequent_boots` lists the boots that follow the first on the same disk, none by
+default, each with its own `console_inputs`, `prerequisite_reports`, `success_report`, `error_reports`, which add to the `error_reports` of the gate for that boot alone, and `error_exemptions`, the patterns of lines that match an error report and still fail nothing, each of which the gate that states it must explain, as a
+machine restarts after a step of its own; every boot starts QEMU anew, has its own bound of 20
+seconds from that start for its boot, which ends with its `boot_report` where it names one, such
+as the line that shows the desktop runs, and with its `success_report` otherwise; the probes after
+a `boot_report` have 60 seconds more, keeps its own serial console in `serial.log` and moves the console of
+the boot before it aside, and the gate reports the time of every boot, such as `nani: boot 2 ready after 9.4s (limit 20s),
+probes done after 16.7s`, and on an error its outcome, such as `error: boot: boot 1 timed out after
+20.0s (limit 20s)`. Every line of the gate starts with its `report_tag`, the name of the gate in
+lower case, and every report of a probe in the machine with `probe:`; a check in the machine that
+reports `error: probe:` ends the boot with an error. Once QEMU ends, the gate
+writes `console.txt`, the console without carriage returns, colors and empty lines, and prints
+from it, so the console a failure shows is readable in any terminal.
+
+`system` and `console_flavor` are the configuration every gate starts from, with the disk
+`system` and its serial, the firmware `libreboot` and the processor `amd`, since QEMU hands the
+machine the processor of its host, the root on the partition `root` of the pool `system`, whose
+file system is ext4, and the adapter `image` of its disks. `report_invocation`, `rest_invocation`
+and `successor_step` yield the invocation that reports a text on the console, the invocation that
+rests for good, and a step that follows the steps it names, for the plans of the probes of the
+gates. A report runs `report_program`, whose script is `report_script`: it opens `/dev/console`
+anew for every attempt and tries up to 40 times, 50 milliseconds apart, since agetty hangs up the
+serial console when it starts on `ttyS0`, and a write to a descriptor of the console opened before
+that hangup, such as the output a service inherits, ends with an error of input and output. The
+cases in `tests` state both.
+`retried_step` yields a step that follows the steps it names and is retried every 250
+milliseconds for up to 15 seconds, `account_process_probe` the invocation that finds a program by
+its exact name among the processes of an account, and `login_program` a program service that
+waits until elogind lists its sessions and the socket of turnstile exists, and then logs an account
+in on a terminal through agetty. `session_output_commands` yields the commands a gate runs on an
+error: they cut the root partition out of the image of the disk, check it, and show the end of the
+file of the session of alice on it. `machine_outcome` yields the outcome of the assembly of a
+machine, its interfaces among it, or ends the evaluation with the descriptions of its errors.
+Where the interface of the disks names an `early_archive`, the archive of the early files of the
+first start that the writer left beside the disk, such as the key file of an encrypted root, a
+start with the `kernel` hands the kernel that archive and the initramfs as one initial ramdisk,
+the archive first, as GRUB hands both to the kernel.
+
+`window` starts a machine in a window of QEMU on the host, to look at and use by hand, from the same
+disks the gate writes, and updates it the way a real machine is updated. It takes the name of its
+program, the machine, its `firmware_image` and its `remote_shell`, the `account` that receives the
+new generation over SSH, the `port` of the host that QEMU forwards to port 22 of the machine, and
+the `authorized_keys_file`, the path in the root of the disk where the window places its key, such
+as a file below a persisted home that the server of SSH of the machine reads. Optionally it takes
+its `memory`, `board`, `disk_bus`, `disk_passphrase`, the `passphrase_prompt` of the bootloader,
+`Enter passphrase for` by default, and its `display_arguments`, a virtio GPU with OpenGL in a
+window of GTK by default, or `-display none` for a start without a window.
+
+The program takes a directory and keeps there the disk, a key of SSH that it generates once,
+`access_key`, the generation the disk contains and the fingerprint
+of its storage. The fingerprint is `storage_fingerprint` of the manifest of the machine: a hash of
+the settings of `system.storage` itself, its `pools`, `disks` and `unlocking`, and of
+`system.hardware.disks`, so the partition layout, the encryption, the subpools, the file systems
+of the root and the disks change it, while the swap, the persistence, the shares and every flavor
+do not. Where no disk is there yet or the fingerprint differs, the program writes the disk of the
+closure with the phases of the writer on the terminal. The writer then registers the closure in
+the database of Nix of the root, as `nix-store --load-db` does with its registration, so the store
+of the machine knows which paths it contains, and places the public key at the
+`authorized_keys_file`. The disk has room for twice the closure and 1 GiB beside it, since the
+writer of btrfs, `mkfs.btrfs --rootdir`, needs about 1.9 times the size of the closure for its
+data and its metadata and grows an image that is smaller: for the closure of nani of 26.6 GB it
+grew an image of 35.2 GB, the closure and 8 GiB, to 49.7 GB. Twice the closure is therefore the
+least the disk can be, and the 8 GiB a gate adds beside it are 1 GiB here: for nani the disk is
+54.4 GB in place of 61.9 GB, and once written, its store occupies about 27 GB and leaves about 25
+GB to the generations that follow, so only a change that replaces most of the closure, such as a
+new revision of nixpkgs, writes the disk anew.
+
+The program then starts QEMU with a tablet of USB as the pointer, sound through PipeWire, a
+network of the user on slot 3 beside the display on slot 2 that forwards the `port` of the
+loopback address of the host to the server of SSH of the machine, and the serial console on a
+socket whose log it shows on the terminal. Whenever the console shows the `passphrase_prompt`, the
+program types the `disk_passphrase` and Enter on that socket, so a start and every restart of the
+machine unlock its disk without a person. Where the disk contains another generation than the one of
+the program, the program waits up to 300 seconds until the machine accepts its key over SSH, asks
+the machine through `sudo nix-store --check-validity --print-invalid` which paths of the closure it
+lacks, and compares their size with the free space of its store. Where they fit with 2 GiB to
+spare, it copies them with `nix copy --no-check-sigs --to ssh-ng://` and the remote program `sudo
+nix-daemon`, whose daemon trusts root and so takes the paths the host built without a signature, and
+which copies exactly the paths the machine lacks. It then runs `sudo cymenixos switch` with the generation,
+and, where the switch refuses since the change costs more than an activation, `sudo cymenixos
+boot` and `sudo reboot`. It waits until `/run/cymenixos/generation` of the machine is the default
+flavor of the new generation, records the generation and hands the window to the person. Where the
+paths do not fit, it ends QEMU, writes the disk anew and starts it again. An error of the
+deployment leaves the machine running its generation and the record as it was, so the next start
+deploys again. SSH accepts any host key of the machine, since the forward reaches the machine of
+the window alone, on the loopback address, and a machine whose root is renewed at every start may
+present a new host key at every start. The machine needs a server of SSH that reads the `authorized_keys_file` for the
+`account`, `sudo` without a password for it, and the daemon of Nix.
+The program reports each step with its name and the seconds since the start of QEMU, the
+generation by the first 12 characters of its hash, such as `nani-machine: copying 6 paths, 2.3 MiB
+(24.0 GiB free)` and `nani-machine: switched to p9wcz1dih7jw (23s)`.

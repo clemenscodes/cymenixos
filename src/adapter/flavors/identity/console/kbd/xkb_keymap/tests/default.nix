@@ -1,7 +1,7 @@
-{ packages, ... }:
+{ cymenixos, ... }:
 let
-  keymap = packages.callPackage ../. { layout = "de"; };
-  other_keymap = packages.callPackage ../. { layout = "us"; };
+  keymap = cymenixos.packages.callPackage ../. { layout = "de"; };
+  second_keymap = cymenixos.packages.callPackage ../. { layout = "us"; };
 in
 [
   {
@@ -16,7 +16,7 @@ in
   }
   {
     name = "another layout yields another keymap";
-    outcome = keymap.drvPath == other_keymap.drvPath;
+    outcome = keymap.drvPath == second_keymap.drvPath;
     expectation = false;
   }
   {

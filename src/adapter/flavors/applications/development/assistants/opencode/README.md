@@ -15,7 +15,7 @@ and removes. The file is `.config/opencode/themes/palette.json`, and
 OpenCode shows its own.
 
 The theme it reads is the theme of the flavor, in which the exception of the appearance of its node
-replaces every field it states, through `core.concern.binding`, so a person states another theme for
+replaces every field it states, through `core.concern`, so a person states another theme for
 OpenCode alone at the node of the role or in `preferences`.
 
 Where the role states its `instructions`, they are `.config/opencode/AGENTS.md`, which OpenCode

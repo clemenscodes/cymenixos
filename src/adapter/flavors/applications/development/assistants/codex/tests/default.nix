@@ -1,15 +1,16 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos)
+    contribution
+    filling
+    packages
+    type
+    ;
   inherit (builtins) match readFile;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   key = "development.assistants.daily_assistant";
-  port_node = platform.tree.nodes."flavors/applications/development/assistants";
+  port_node = cymenixos.tree.nodes."flavors/applications/development/assistants";
   adapter = port_node.adapters.codex;
   stub_package =
     name:

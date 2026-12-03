@@ -131,7 +131,7 @@ mod tests {
         })
     }
 
-    fn wave_look() -> Result<Look, Error> {
+    fn try_create_wave_look() -> Result<Look, Error> {
         let red = Color::try_from("FF0000")?;
         let blue = Color::try_from("0000FF")?;
         let half = Percentage::try_from(50)?;
@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn a_look_fills_every_color_slot_and_scales_speed_and_brightness() -> Result<(), Error> {
         let mode = wave_mode();
-        let look = wave_look()?;
+        let look = try_create_wave_look()?;
         let lighting_brightness = Percentage::try_from(50)?;
 
         let settings = mode.try_illumination_settings(&look, lighting_brightness)?;
@@ -170,7 +170,7 @@ mod tests {
             name: "Static".to_owned(),
             ..ModeParts::default()
         });
-        let look = wave_look()?;
+        let look = try_create_wave_look()?;
 
         let settings = mode.try_illumination_settings(&look, Percentage::FULL)?;
 

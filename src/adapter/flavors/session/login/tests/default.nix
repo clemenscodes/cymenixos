@@ -1,8 +1,11 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (core.module_system) filling type;
-  login = import ../. { inherit core; };
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  login = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
   variants =
     structure: value:
@@ -67,6 +70,45 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
+    name = "a login states no actions of the lid switch and the power key by default";
+    outcome =
+      (filling {
+        type = login.settings;
+        value = { };
+      }).actions;
+    expectation = null;
+  }
+  {
+    name = "stated actions suspend on the lid, ignore it at a dock and power off by default";
+    outcome =
+      (filling {
+        type = login.settings;
+        value.actions = { };
+      }).actions;
+    expectation = {
+      lid_switch = {
+        machine = "suspension";
+        dock = "inaction";
+      };
+      power_key = "power_off";
+    };
+  }
+  {
+    name = "a known action of the dock conforms";
+    outcome = errors { actions.lid_switch.dock = "hybrid_sleep"; };
+    expectation = [ ];
+  }
+  {
+    name = "an action of the power key that is unknown is a mismatch";
+    outcome = errors { actions.power_key = "explosion"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "an action of a key the login does not know is an error";
+    outcome = errors { actions.sleep_key = "inaction"; };
+    expectation = [ "field_excess" ];
+  }
+  {
     name = "a setting of the login that is unknown is an error";
     outcome = errors { speed = 9600; };
     expectation = [ "field_excess" ];
@@ -101,12 +143,24 @@ in
   }
   {
     name = "a login that knows the active session names the marker of its devices";
-    outcome = interface_errors { presence.device_marker = "uaccess"; };
+    outcome = interface_errors {
+      presence = {
+        device_marker = "uaccess";
+        account_program = "/active-account/bin/active-account";
+      };
+    };
     expectation = [ ];
   }
   {
     name = "a presence without the marker of its devices misses a field";
-    outcome = interface_errors { presence = { }; };
+    outcome = interface_errors {
+      presence.account_program = "/active-account/bin/active-account";
+    };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a presence without the program of the active account misses a field";
+    outcome = interface_errors { presence.device_marker = "uaccess"; };
     expectation = [ "field_absence" ];
   }
   {
@@ -156,6 +210,25 @@ in
   {
     name = "a runtime directory that a login lends is no state";
     outcome = interface_errors { runtime_directories = "loan"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a login manages no seat unless it states so";
+    outcome =
+      (filling {
+        type = login.interface;
+        value = { };
+      }).seats;
+    expectation = "omission";
+  }
+  {
+    name = "a login that manages the seats conforms";
+    outcome = interface_errors { seats = "management"; };
+    expectation = [ ];
+  }
+  {
+    name = "a seat that a login shares is no state";
+    outcome = interface_errors { seats = "sharing"; };
     expectation = [ "type_mismatch" ];
   }
 ]

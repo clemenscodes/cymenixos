@@ -1,124 +1,95 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
-    attrValues
     concatStringsSep
-    elem
     filter
-    hasAttr
     head
+    toString
+    ;
+  inherit (cymenixos)
+    adapter
+    error
+    linux
+    packages
+    ports
+    table
     ;
   inherit (packages) callPackage lib;
   inherit (lib)
     concatMapStrings
-    hasPrefix
     optional
     optionalString
-    removePrefix
-    removeSuffix
-    replaceStrings
     ;
-  inherit (core.module_system) adapter;
-  type_mismatch = core.module_system.error.mismatch.type;
+  image_writer = linux.image_writer { inherit cymenixos; };
+  type_mismatch = error.mismatch.type;
   disk_file = "disk.raw";
+  early_archive_file = "early_files.cpio";
   adapter_path = [ "adapter" ];
-  subvolume_root = subvolume: subvolume.mount_point == "/";
-  root_subvolumes =
-    file_system: filter subvolume_root (attrValues file_system.subvolumes);
-  subvolume_placement =
-    file_system: name:
-    let
-      inherit (file_system.subvolumes.${name}) mount_point;
-      mount_directory = "$root${mount_point}";
-      subvolume_directory = "$root/${name}";
-    in
-    if mount_directory == subvolume_directory then
-      ''
-        mkdir --parents "${subvolume_directory}"
-      ''
-    else
-      ''
-        mkdir --parents "${mount_directory}"
-        mv "${mount_directory}" "${subvolume_directory}"
-        mkdir "${mount_directory}"
-      '';
-  subvolume_argument = name: "--subvol rw:${name}";
   partition_types = {
     data = "0FC63DAF-8483-4772-8E79-3D69D8477DE4";
     boot_code = "21686148-6449-6E6F-744E-656564454649";
   };
   boot_code_presence = partition: partition.purpose == "boot_code";
   boot_code_partitions = pool: filter boot_code_presence pool.partitions;
-  formatters = {
-    ext4 = label: _: ''
-      chown --recursive 0:0 "$root"
-      mke2fs -q -t ext4 -d "$root" -L ${label} root.raw "$((root_sectors / 2))k"
-    '';
-    btrfs =
-      label: file_system:
-      let
-        subvolume_names = attrNames file_system.subvolumes;
-        placement = subvolume_placement file_system;
-        placements = concatMapStrings placement subvolume_names;
-        subvolume_arguments = concatStringsSep " " (
-          map subvolume_argument subvolume_names
-        );
-        btrfs_options = ''--quiet --label ${label} --rootdir "$root"'';
-      in
-      ''
-        chown --recursive 0:0 "$root"
-        ${placements}truncate --size "$((root_sectors * 512))" root.raw
-        mkfs.btrfs ${btrfs_options} ${subvolume_arguments} root.raw
-      '';
-  };
-  format_names = concatStringsSep ", " (attrNames formatters);
   format_error =
     file_system:
     type_mismatch {
       path = adapter_path;
-      expectation = "a root file system the image writes, ${format_names}";
+      expectation = "a root file system that states its writer";
       finding = file_system.format;
     };
-  volume_error =
-    root:
+  container_error =
+    expectation: finding:
     type_mismatch {
       path = adapter_path;
-      expectation = "a root file system on a partition";
-      finding = "the volume ${root.volume} of a subpool";
+      inherit expectation finding;
     };
-  subvolume_error = type_mismatch {
-    path = adapter_path;
-    expectation = "a root on the top level of its file system";
-    finding = "a root on a subvolume";
-  };
-  file_system_error =
-    root:
-    type_mismatch {
+  subpool_writer_expectation = "a subpool of the root that states its writer";
+  subpool_writer_finding = "a subpool its adapter cannot write without a running kernel";
+  subpool_writer_error = container_error subpool_writer_expectation subpool_writer_finding;
+  volume_excess_error =
+    stated_root:
+    let
+      volume_names = attrNames stated_root.subpool.devices;
+      volume_text = concatStringsSep ", " volume_names;
+    in
+    container_error "a subpool whose only volume is the root" (
+      "the volumes " + volume_text
+    );
+  unlocking_writer_expectation = "an unlocking of the root partition that states its writer";
+  unlocking_writer_finding = "an unlocking its adapter cannot write without a running kernel";
+  unlocking_writer_error = container_error unlocking_writer_expectation unlocking_writer_finding;
+  key_source_expectation = "an unlocking whose policy names a factor read from a file";
+  key_source_finding = "a policy whose factors no writer of a disk can fill";
+  key_source_error = container_error key_source_expectation key_source_finding;
+  container_errors =
+    stated_root:
+    let
+      inherit (stated_root) subpool encryption;
+      subpool_presence = stated_root.volume != null;
+      encryption_presence = encryption != null;
+      writer_absence = encryption_presence && encryption.writer == null;
+      key_source_absence =
+        encryption_presence && !writer_absence && encryption.writer.key_source == null;
+      subpool_errors =
+        if !subpool_presence || subpool == null then
+          [ ]
+        else if subpool.writer == null then
+          [ subpool_writer_error ]
+        else if attrNames subpool.devices != [ stated_root.volume ] then
+          [ (volume_excess_error stated_root) ]
+        else
+          [ ];
+    in
+    subpool_errors
+    ++ optional writer_absence unlocking_writer_error
+    ++ optional key_source_absence key_source_error;
+  boot_code_absence =
+    stated_root:
+    error.absence.boot_code {
       path = [ ];
-      expectation = "a file system on the root that the storage states";
-      finding = "the partition ${root.partition} without one";
-    };
-  disk_error =
-    root:
-    type_mismatch {
-      path = [ ];
-      expectation = "a disk of the pool ${root.pool} of the root";
-      finding = "none";
-    };
-  installation_error =
-    root:
-    type_mismatch {
-      path = [ ];
-      expectation =
-        "a partition of the purpose boot_code in the pool ${root.pool} "
-        + "for the bootloader";
-      finding = "none";
+      inherit (stated_root) pool_name;
     };
   partition_line =
     partition:
@@ -133,82 +104,59 @@ let
     "${concatStringsSep ", " fields}\n";
   partition_table_text =
     pool: "label: gpt\n" + concatMapStrings partition_line pool.partitions;
-  root_directory = directory: ''"$root/${directory}"'';
-  system_directories = [
-    "nix/store"
-    "proc"
-    "sys"
-    "dev"
-    "run"
-    "tmp"
-    "etc"
-    "var"
-  ];
-  mount_points = concatStringsSep " " (map root_directory system_directories);
-  writer_text =
+  key_text = writer: ''
+    head --bytes 64 /dev/urandom > unlocking.key
+    install -D --mode 0400 unlocking.key "$root${writer.key_source}"
+  '';
+  encryption_text = writer: ''
+    passphrase_file="''${4-}"
+    echo "disk-writer: encrypting partition"
+    truncate --size "$partition_bytes" content.raw
+    ${writer.program} content.raw unlocking.key "$passphrase_file"
+    rm unlocking.key
+    echo "disk-writer: partition encrypted (''${SECONDS}s)"
+  '';
+  subpool_text =
     {
-      root,
-      pool,
-      root_file_system,
+      stated_root,
+      writer,
+    }:
+    ''
+      volume_bytes=$((content_bytes - ${toString writer.overhead}))
+      echo "disk-writer: writing file system"
+      truncate --size "$volume_bytes" volume.raw
+      fakeroot -- ${stated_root.file_system.writer} "$root" volume.raw
+      truncate --size "$content_bytes" content.raw
+      ${writer.program} content.raw ${stated_root.volume} volume.raw
+      rm volume.raw
+    '';
+  partition_text = stated_root: ''
+    echo "disk-writer: writing file system"
+    truncate --size "$content_bytes" content.raw
+    fakeroot -- ${stated_root.file_system.writer} "$root" content.raw
+  '';
+  early_archive_text = early_archive: ''
+    ${early_archive.writer} "$root"
+    cp "$root${early_archive.path}" ${early_archive_file}
+  '';
+  preparation_text = ''
+    preparation_program="''${5-}"
+    if [ -n "$preparation_program" ]; then
+      "$preparation_program" "$root"
+    fi
+  '';
+  format_text =
+    {
+      stated_root,
       bootloader,
-      hierarchies,
-      flavor_order,
     }:
     let
-      root_member = partition: partition.name == root.partition;
-      root_partition = head (filter root_member pool.partitions);
-      root_position = toString root_partition.position;
-      boot_mount_point = removeSuffix "/" bootloader.files.mount_point;
-      menu_location =
-        system_path:
-        let
-          location = removePrefix boot_mount_point system_path;
-        in
-        if hasPrefix "/" location then location else "/${location}";
-      boot_directory = bootloader.files.directory;
-      generation_directory = "${boot_directory}/@generation_name@";
-      flavor_directory = flavor: "${generation_directory}/${flavor}";
-      entry =
-        flavor:
-        let
-          hierarchy = hierarchies.${flavor};
-          activation = "init=@generation@/flavors/${flavor}/activation";
-          parameters = hierarchy.parameters ++ [ activation ];
-          placeholders = [
-            "@title@"
-            "@kernel@"
-            "@initramfs@"
-            "@parameters@"
-          ];
-          values = [
-            "cymenixos 1 ${flavor}"
-            (menu_location "${flavor_directory flavor}/kernel")
-            (menu_location "${flavor_directory flavor}/initramfs")
-            (concatStringsSep " " parameters)
-          ];
-        in
-        replaceStrings placeholders values bootloader.menu.entry_template;
-      menu_text = bootloader.menu.header + concatMapStrings entry flavor_order;
-      boot_file_copy =
-        flavor:
-        let
-          directory = "$root${boot_directory}/$generation_name/${flavor}";
-          hierarchy = hierarchies.${flavor};
-        in
-        ''
-          mkdir --parents "${directory}"
-          cp ${hierarchy.kernel} "${directory}/kernel"
-          cp ${hierarchy.initramfs} "${directory}/initramfs"
-        '';
-      boot_file_copies = concatMapStrings boot_file_copy flavor_order;
-      menu_path = bootloader.menu.path;
-      menu_directory = ''"$root$(dirname ${menu_path})"'';
-      menu_expressions = concatStringsSep " " [
-        ''--expression "s|@generation_name@|$generation_name|g"''
-        ''--expression "s|@generation@|$generation|g"''
-      ];
+      inherit (stated_root) pool encryption subpool;
+      encryption_writer = if encryption == null then null else encryption.writer;
+      overhead = if encryption_writer == null then 0 else encryption_writer.overhead;
+      root_position = toString stated_root.partition.position;
       partition_selection = "--noheadings --nr ${root_position} ${disk_file}";
-      inherit (bootloader) installation;
+      installation = bootloader.installation.disk;
       core_partition = head (boot_code_partitions pool);
       core_position = toString core_partition.position;
       core_selection = "--noheadings --nr ${core_position} ${disk_file}";
@@ -217,119 +165,74 @@ let
         core_sectors=$(partx --show --output SECTORS ${core_selection})
         ${installation} ${disk_file} "$core_start" "$core_sectors"
       '';
-      root_label = root.partition;
-      formatter = formatters.${root_file_system.format};
-      file_system_creation = formatter root_label root_file_system;
+      content_commands =
+        if subpool == null then
+          partition_text stated_root
+        else
+          subpool_text {
+            inherit stated_root;
+            inherit (subpool) writer;
+          };
     in
     ''
-      generation="$1"
       size="$2"
-      store_paths="''${3-}"
-      generation_name=$(basename "$generation")
-      root="$PWD/root"
-      profile="$root/nix/var/nix/profiles/cymenixos"
-      mkdir --parents ${mount_points} ${menu_directory} "$profile"
-      if [ -n "$store_paths" ]; then
-        while read -r store_path; do
-          cp --archive "$store_path" "$root/nix/store/"
-        done < "$store_paths"
-      fi
-      ${boot_file_copies}sed ${menu_expressions} > "$root${menu_path}" <<'MENU'
-      ${menu_text}
-      MENU
-      ln --symbolic "$generation" "$profile/machine-1-link"
-      ln --symbolic machine-1-link "$profile/machine"
       truncate --size "$size" ${disk_file}
       sfdisk --quiet ${disk_file} <<'TABLE'
       ${partition_table_text pool}TABLE
       root_start=$(partx --show --output START ${partition_selection})
       root_sectors=$(partx --show --output SECTORS ${partition_selection})
-      fakeroot -- "$BASH" -e -s -- "$root" "$root_sectors" <<'FORMATTER'
-      root="$1"
-      root_sectors="$2"
-      ${file_system_creation}FORMATTER
-      dd if=root.raw of=${disk_file} bs=512 seek="$root_start" conv=notrunc \
+      partition_bytes=$((root_sectors * 512))
+      content_bytes=$((partition_bytes - ${toString overhead}))
+      ${optionalString (encryption_writer != null) (key_text encryption_writer)}${
+        optionalString (bootloader.early_archive != null) (
+          early_archive_text bootloader.early_archive
+        )
+      }${preparation_text}${content_commands}${
+        optionalString (encryption_writer != null) (encryption_text encryption_writer)
+      }dd if=content.raw of=${disk_file} bs=512 seek="$root_start" conv=notrunc \
         status=none
-      ${installation_commands}rm root.raw
+      ${installation_commands}rm content.raw
       chmod --recursive u+w "$root"
       rm --recursive "$root"
     '';
-  writer_program =
-    arguments: callPackage ./writer { text = writer_text arguments; };
-  record_name = record: record.name;
+  writer_program = text: callPackage ./writer { inherit text; };
   image =
     { dependencies, ... }:
     let
-      inherit (dependencies)
-        storage
-        disks
-        pools
-        bootloader
-        hierarchies
-        flavors
-        ;
-      inherit (storage) root;
-      pool = pools.${root.pool} or null;
-      partition_names = map record_name pool.partitions;
-      partition_presence = pool != null && elem root.partition partition_names;
-      file_systems =
-        if root.volume == null then
-          dependencies.partition_file_systems
-        else
-          dependencies.volume_file_systems;
-      root_place = concatStringsSep "." (
-        [
-          root.pool
-          root.partition
-        ]
-        ++ optional (root.volume != null) root.volume
-      );
-      root_file_system = file_systems.${root_place} or null;
-      inherit (flavors.settings) default_flavor;
-      flavor_names = attrNames hierarchies;
-      default_mismatch = flavor: flavor != default_flavor;
-      remaining_flavors = filter default_mismatch flavor_names;
-      default_presence = elem default_flavor flavor_names;
-      default_flavors = optional default_presence default_flavor;
-      flavor_order = default_flavors ++ remaining_flavors;
+      inherit (dependencies) bootloader disks;
+      stated_root = image_writer.root dependencies;
+      inherit (stated_root) pool file_system;
       installation_absence =
-        bootloader.installation != null && boot_code_partitions pool == [ ];
-      disk_role = head pool.disks;
-      disk = {
-        role = disk_role;
-        inherit (disks.entries.${disk_role}) serial;
+        bootloader.installation.disk != null && boot_code_partitions pool == [ ];
+      format_errors = optional (file_system.writer == null) (
+        format_error file_system
+      );
+      errors = image_writer.errors {
+        inherit stated_root format_errors;
+        container_errors = container_errors stated_root;
+        medium_errors = optional installation_absence (boot_code_absence stated_root);
+      };
+      disk = image_writer.disk {
+        inherit stated_root disks;
         file = disk_file;
+        medium = "fixed_disk";
       };
-      errors =
-        if !partition_presence then
-          [ ]
-        else if root.volume != null then
-          [ (volume_error root) ]
-        else if root_file_system == null then
-          [ (file_system_error root) ]
-        else if root_subvolumes root_file_system != [ ] then
-          [ subvolume_error ]
-        else if !(hasAttr root_file_system.format formatters) then
-          [ (format_error root_file_system) ]
-        else
-          optional (pool.disks == [ ]) (disk_error root)
-          ++ optional installation_absence (installation_error root);
-      writer = writer_program {
-        inherit
-          root
-          pool
-          root_file_system
-          bootloader
-          hierarchies
-          flavor_order
-          ;
-      };
+      writer = writer_program (
+        image_writer.text {
+          inherit dependencies;
+          boot_root = "$root";
+          boot_location = table.identity;
+          format_text = format_text { inherit stated_root bootloader; };
+        }
+      );
     in
     {
       inherit errors;
       interface = {
         inherit writer;
         disks = [ disk ];
+        early_archive =
+          if bootloader.early_archive == null then null else early_archive_file;
       };
     };
 in

@@ -44,7 +44,7 @@ impl Writer {
 
     pub fn try_push_text(&mut self, text: &str) -> Result<(), Error> {
         let length = text.len() + 1;
-        self.try_push_count(length, "a name")?;
+        self.try_push_count(length, "name length")?;
         self.bytes.extend_from_slice(text.as_bytes());
         self.bytes.push(0);
         Ok(())
@@ -56,7 +56,7 @@ impl Writer {
     }
 
     pub fn try_push_colors(&mut self, colors: &[Color]) -> Result<(), Error> {
-        self.try_push_count(colors.len(), "a list of colors")?;
+        self.try_push_count(colors.len(), "color count")?;
         for color in colors {
             self.push_color(*color);
         }
@@ -66,7 +66,7 @@ impl Writer {
     pub fn try_sized(&self) -> Result<Self, Error> {
         let length = self.bytes.len() + 4;
         let size = u32::try_from(length).map_err(|_| Error::Magnitude {
-            subject: "a request".to_owned(),
+            subject: "request size".to_owned(),
         })?;
         let mut sized = Self::default();
         sized.push_u32(size);

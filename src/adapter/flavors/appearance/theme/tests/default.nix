@@ -1,8 +1,8 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) removeAttrs;
-  inherit (core.module_system) type;
-  theme = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  theme = import ../. { inherit cymenixos; };
   error_variant = stated_error: stated_error.variant;
   errors =
     value:
@@ -18,6 +18,27 @@ let
     success = "#00ff00";
     warning = "#ffff00";
   };
+  terminal_colors = {
+    black = "#000000";
+    red = "#ff0000";
+    green = "#00ff00";
+    yellow = "#ffff00";
+    blue = "#0000ff";
+    magenta = "#ff00ff";
+    cyan = "#00ffff";
+    white = "#ffffff";
+  };
+  window_colors = {
+    focus = "#666666";
+    rest = "#777777";
+  };
+  terminal = {
+    regular_colors = terminal_colors;
+    bright_colors = terminal_colors;
+    borders = window_colors;
+    tabs = window_colors;
+    marks = [ "#888888" ];
+  };
   palette = {
     background = "#000000";
     foreground = "#ffffff";
@@ -27,7 +48,7 @@ let
     shadow = "#333333";
     subtext = "#444444";
     highlight = "#555555";
-    inherit states;
+    inherit states terminal;
   };
   interface = {
     name = "Night";
@@ -92,6 +113,13 @@ in
           states = partial_states;
         };
       }
+    );
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a palette without the colors of the terminal misses a field";
+    outcome = errors (
+      interface // { palette = removeAttrs palette [ "terminal" ]; }
     );
     expectation = [ "field_absence" ];
   }

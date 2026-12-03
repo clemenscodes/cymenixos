@@ -5,13 +5,26 @@ group of LVM, named by the `name` of the subpool, whose logical volumes `lvm vgc
 the initramfs as a block device step, once the device of its partition is there: after the early
 step that opens it where the partition is `ciphertext`, else after the marker `device_preparation`, which
 follows the device manager.
-The device mapper creates the nodes of its volumes itself, since no device manager runs in the
-initramfs, and the interface states every volume as `/dev/mapper/<group>-<volume>`, every dash of
+The device mapper creates the nodes of its volumes itself: the activation states
+`activation { udev_sync = 0 udev_rules = 0 }` to lvm, so it neither waits for the device manager
+nor leaves the nodes to its rules, and the interface states every volume as `/dev/mapper/<group>-<volume>`, every dash of
 both names doubled, as the device mapper names it.
 
 The running system receives the tools of lvm2, its configuration `/etc/lvm/lvm.conf`, which names
-the helper `lvresize_fs_helper`, and the rules of lvm2 for the device manager, among them those
-that answer the cookies of the device mapper, so `cryptsetup open` and `lvcreate` return.
+the helper `lvresize_fs_helper`, and the rules of the device mapper for the device manager,
+`device_mapper_rules` of the platform, among them those that respond to the cookies of the device
+mapper, so `cryptsetup open` and `lvcreate` return, and those that link every volume as
+`/dev/<group>/<volume>` and by the identifier of its file system. They leave out the activation of
+a volume group through systemd, since the initramfs activates the group.
 
 The volumes of the subpool are the volumes an installation creates in the group, each with its
 name and its size, the rest of the group where it states none.
+
+Its interface states its `writer`, the program `lvm-writer` with the name of the group, the script
+`writer.sh`, which writes the group into a file without the device mapper: the label of a physical
+volume of LVM2 in the second sector, the header of its metadata at 4 KiB and the metadata of the
+group as text after it, each with the checksum LVM computes, and the content of every volume it
+receives by its name and its file, in that order, as extents of 4 MiB from the first megabyte on.
+The group keeps its `overhead`, the first megabyte and one extent, for itself, so a volume whose
+file fills the rest of the file always fits. The identifiers of the group, its physical volume and
+its volumes are random.

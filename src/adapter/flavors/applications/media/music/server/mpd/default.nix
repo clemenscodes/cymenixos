@@ -1,10 +1,13 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins) readFile replaceStrings;
   inherit (packages)
     coreutils
@@ -13,15 +16,9 @@ let
     writeShellApplication
     writeText
     ;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (ports) preferences;
   inherit (structure) field;
-  inherit (core.process) invocation;
+  inherit (cymenixos.process) invocation;
   data_directory = ".config/mpd";
   template = readFile ./foreign_code/mpd.conf;
   library_placeholders = [ "@music_directory@" ];

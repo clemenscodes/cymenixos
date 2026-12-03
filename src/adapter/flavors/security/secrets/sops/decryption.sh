@@ -14,7 +14,7 @@ if [ "$#" -ge 6 ]; then
     export SOPS_AGE_KEY
     unset SOPS_AGE_KEY_FILE
   else
-    echo "decrypt_secret: the SSH key $ssh_key_file is absent, so the key of age alone decrypts $destination" >&2
+    echo "decrypt_secret: no ssh key $ssh_key_file, age key only for $destination" >&2
   fi
 fi
 temporary_destination="$destination.decryption"

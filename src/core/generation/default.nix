@@ -42,6 +42,7 @@ let
     start = list_field step;
     transition = list_field step;
     completion = list_field step;
+    boot = list_field step;
   };
   manifest_record = manifest_entry: {
     instance_path = key_text manifest_entry.path;

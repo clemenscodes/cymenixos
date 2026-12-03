@@ -1,11 +1,14 @@
-{
-  core,
-  ports,
-  packages,
-  account_home,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    account_home
+    adapter
+    contribution
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins) readFile replaceStrings;
   inherit (packages)
     coreutils
@@ -15,12 +18,6 @@ let
     rclone
     rclone-browser
     writeShellApplication
-    ;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
     ;
   inherit (structure) field;
   inherit (lib) getExe optional toUpper;
@@ -43,7 +40,7 @@ let
   };
   service_types.google_drive = readFile ./foreign_code/google_drive.conf;
   configuration_directory = "\${XDG_CONFIG_HOME:-$HOME/.config}/rclone";
-  inherit (core.services) service;
+  inherit (cymenixos.services) service;
 in
 adapter {
   port = ports.flavors.applications.files.remote_storage;
@@ -96,11 +93,11 @@ adapter {
             "$encryption_salt"
           ]
           (service_types.${node.service} + readFile ./foreign_code/crypt.conf);
-      manager_interface = dependencies.manager;
-      manager_presence = manager_interface != null;
+      manager_application = dependencies.manager.application or null;
+      manager_presence = manager_application != null;
       aliases = {
-        "${name}s" = "${manager_interface.command} \$${variable_prefix}_STORAGE";
-        "${name}sync" = "${manager_interface.command} \$${variable_prefix}_SYNC";
+        "${name}s" = "${manager_application.command} \$${variable_prefix}_STORAGE";
+        "${name}sync" = "${manager_application.command} \$${variable_prefix}_SYNC";
       };
       shell_contribution = contribution shell { inherit aliases; };
       shell_contributions = optional manager_presence shell_contribution;
@@ -110,9 +107,9 @@ adapter {
         text = ''
           configuration_directory="${configuration_directory}"
           configuration_file="${configuration_file}"
-          replacement="$(mktemp "$configuration_file.XXXXXX")"
-          mkdir --parents "$configuration_directory"
           umask 0077
+          mkdir --parents "$configuration_directory"
+          replacement="$(mktemp "$configuration_file.XXXXXX")"
           client_identifier="$(cat "${client.identifier}")"
           client_secret="$(cat "${client.secret}")"
           token="$(cat "${token}")"
@@ -132,18 +129,17 @@ adapter {
         text = ''
           storage="${storage_directory}"
           if fuser --ismountpoint --kill -SIGTERM --mount "$storage"; then
-            echo "Terminated every process that uses $storage"
+            echo "unmount-${name}: processes on $storage terminated"
           fi
           while fuser --mount "$storage"; do
-            echo "Mount $storage is busy, waiting..."
+            echo "unmount-${name}: $storage busy"
             sleep 1
           done
-          echo "Unmounting $storage"
           if ! fusermount3 --unmount "$storage"; then
-            echo "Failed to unmount $storage" >&2
+            echo "error: unmount-${name}: $storage still mounted" >&2
             exit 1
           fi
-          echo "Successfully unmounted $storage"
+          echo "unmount-${name}: unmounted $storage"
         '';
       };
       mount_program = writeShellApplication {
@@ -157,6 +153,10 @@ adapter {
           storage="${storage_directory}"
           mkdir --parents "$storage"
           configure-${name}
+          until rclone --config "${configuration_file}" about ${name}:; do
+            echo "error: mount-${name}: no response, retry in 30s" >&2
+            sleep 30
+          done
           exec rclone --config "${configuration_file}" \
             mount ${name}_mount: "$storage"
         '';
@@ -173,7 +173,6 @@ adapter {
           mkdir --parents "$synchronization"
           configure-${name}
           while true; do
-            echo "Starting sync to $synchronization"
             if rclone \
               --config "${configuration_file}" \
               sync ${name}_crypt: "$synchronization" \
@@ -183,9 +182,9 @@ adapter {
               --cutoff-mode soft \
               --transfers=4 \
               --bwlimit=8.5M; then
-              echo "Sync completed. Waiting for 10 minutes..."
+              echo "sync-${name}: synchronized, next in 10min"
             else
-              echo "Sync failed. Waiting for 10 minutes..." >&2
+              echo "error: sync-${name}: rclone failed, retry in 10min" >&2
             fi
             sleep 600
           done

@@ -1,13 +1,15 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames map;
-  inherit (core.module_system) type;
-  inherit (core) process;
-  userland = import ../. { inherit core platform; };
+  inherit (cymenixos) process type;
+  userland = import ../. { inherit cymenixos; };
   shell = {
     program = "/nix/store/a-shell/bin/sh";
-    login_paths = [ "/bin/sh" ];
-    refusal = "/nix/store/a-shell/bin/nologin";
+    login = {
+      default_path = "/bin/sh";
+      paths = [ "/bin/sh" ];
+    };
+    refusal = "/usr/bin/nologin";
   };
   commands = {
     memory_mount = process.invocation "/nix/store/a-mount/bin/mount" [ ];
@@ -67,12 +69,20 @@ in
     ];
   }
   {
-    name = "the shell of a userland is its program, its paths and its refusal";
+    name = "the shell of a userland is its program, its login and its refusal";
     outcome = attrNames userland.interface.fields.shell.type.fields;
     expectation = [
-      "login_paths"
+      "login"
       "program"
       "refusal"
+    ];
+  }
+  {
+    name = "the login of a userland is its default path and the paths of its login shells";
+    outcome = attrNames userland.interface.fields.shell.type.fields.login.type.fields;
+    expectation = [
+      "default_path"
+      "paths"
     ];
   }
   {

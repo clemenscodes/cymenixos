@@ -1,6 +1,11 @@
 { module_system }:
 let
-  inherit (builtins) match;
+  inherit (builtins)
+    filter
+    length
+    match
+    toString
+    ;
   inherit (module_system) error structure type;
   inherit (structure) field list_field;
   interface_pattern = "[A-Za-z0-9_.-]{1,15}[*]?";
@@ -43,9 +48,40 @@ let
       default = "automatic";
     };
   };
+  passphrase_sources = [
+    "file"
+    "variable"
+  ];
+  variable_pattern = "[A-Za-z_][A-Za-z0-9_]*";
+  passphrase_errors =
+    { value, path, ... }:
+    let
+      source_presence = source: (value.${source} or null) != null;
+      stated_sources = filter source_presence passphrase_sources;
+      variable = value.variable or null;
+      variable_conformity =
+        variable == null || match variable_pattern variable != null;
+      source_error = error.mismatch.type {
+        inherit path;
+        expectation = "exactly one source of the passphrase, its file or its variable";
+        finding = "${toString (length stated_sources)} sources";
+      };
+      variable_error = error.mismatch.type {
+        path = path ++ [ "variable" ];
+        expectation = "the name of a variable of the file of secrets, such as home_psk";
+        finding = "the text ${variable}";
+      };
+      source_errors = if length stated_sources == 1 then [ ] else [ source_error ];
+      variable_errors = if variable_conformity then [ ] else [ variable_error ];
+    in
+    source_errors ++ variable_errors;
+  wifi_passphrase = structure.specification (structure "wifi passphrase" {
+    file = field (type.option type.text) { default = null; };
+    variable = field (type.option type.text) { default = null; };
+  }) { errors = passphrase_errors; };
   wifi_network = structure "wifi network" {
     name = field type.text { };
-    passphrase_file = field type.text { };
+    passphrase = field wifi_passphrase { };
     priority = field type.integer { default = 0; };
     addressing = field wifi_addressing { default = { }; };
   };
@@ -67,6 +103,7 @@ in
     wifi = {
       addressing = wifi_addressing;
       network = wifi_network;
+      passphrase = wifi_passphrase;
       settings = wifi_settings;
     };
     tunnel.route = tunnel_route;

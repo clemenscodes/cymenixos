@@ -6,7 +6,12 @@ file, ffmpegthumbnailer, unar, poppler, jq, fd, ripgrep, fzf, zoxide, wl-clipboa
 mediainfo, glow, hexyl, eza and rsync. Every interactive zsh of the person defines the function `y`
 of `foreign_code/initialization.zsh`, which the adapter hands to the port
 `flavors.(flavor).session.shell`, and which runs yazi and changes into the directory yazi was in
-when it quit. The program `y` of `foreign_code/y.sh` in the profile does the same for a caller
+when it quit, and binds control and o to `y`, so the key opens yazi in the working directory. Every
+shortcut of the manager becomes an alias of the shell, which runs `y` with the directory the
+shortcut names below the home, such as `D` with `y "$HOME/Downloads"`. A default shortcut of the
+port that names no directory of the person is left out, and a shortcut the person states that
+names no directory of the person is an error at its key; a shortcut is a default while its name
+and its directory are those of a default of the port. The program `y` of `foreign_code/y.sh` in the profile does the same for a caller
 outside zsh. Both texts are files of the person kept as they are, so the program keeps the options
 of bash its text was made for, and shellcheck skips the two warnings its text raises.
 
@@ -43,7 +48,7 @@ Where the person has a theme, `flavors.(flavor).appearance.theme`, `foreign_code
 filled with its palette is `.config/yazi/theme.toml`, which colors the manager, the modes, the
 status, the dialogs and the types of files, and leaves the icons and the syntax to yazi. The
 exception of the appearance at the manager, its setting `appearance`, binds over the theme through
-`core.concern.binding`, so `appearance.theme.palette.accent` gives the manager an accent of its
+`core.concern`, so `appearance.theme.palette.accent` gives the manager an accent of its
 own where the person has a theme. Without a theme, yazi shows its own.
 
 Where the person has a terminal, `flavors.(flavor).applications.terminal`, the file chooser portal

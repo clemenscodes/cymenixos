@@ -1,6 +1,6 @@
-{ platform }:
+{ cymenixos, ... }:
 let
-  capture = platform.tree.nodes."flavors/session/desktop/capture";
+  capture = cymenixos.tree.nodes."flavors/session/desktop/capture";
 in
 [
   {
@@ -14,9 +14,10 @@ in
     };
   }
   {
-    name = "the capture contains its recording and its screenshots";
+    name = "the capture contains its colors, its recording and its screenshots";
     outcome = capture.children;
     expectation = [
+      "colors"
       "recording"
       "screenshots"
     ];

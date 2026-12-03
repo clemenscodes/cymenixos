@@ -44,7 +44,7 @@ impl Packet {
 
     pub fn try_bytes(&self) -> Result<Vec<u8>, Error> {
         let size = u32::try_from(self.payload.len()).map_err(|_| Error::Magnitude {
-            subject: "a request".to_owned(),
+            subject: "request size".to_owned(),
         })?;
         let mut writer = Writer::from(());
         writer.push_bytes(&SIGNATURE);
@@ -73,7 +73,7 @@ impl Packet {
         let code = reader.try_u32()?;
         let size = reader.try_u32()?;
         let length = usize::try_from(size).map_err(|_| Error::Magnitude {
-            subject: "a response".to_owned(),
+            subject: "response size".to_owned(),
         })?;
         let mut payload = vec![0; length];
         source.read_exact(&mut payload).map_err(reception_error)?;

@@ -1,19 +1,15 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) bibata-cursors writeText;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    ports
     structure
     type
     ;
+  inherit (cymenixos.packages) bibata-cursors writeText;
   inherit (structure) field;
-  inherit (ports) preferences;
+  inherit (cymenixos.ports) preferences;
   icon_directories = [
     ".icons"
     ".local/share/icons"

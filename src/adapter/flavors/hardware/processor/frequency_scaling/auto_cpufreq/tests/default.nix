@@ -1,16 +1,14 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
+    concatStringsSep
     elemAt
     filter
     head
     match
     ;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/hardware/processor/frequency_scaling";
+  inherit (cymenixos) filling type;
+  node = cymenixos.tree.nodes."flavors/hardware/processor/frequency_scaling";
   inherit (node.adapters) auto_cpufreq;
   settings = filling {
     type = auto_cpufreq.settings;
@@ -42,7 +40,14 @@ let
   argument_text = argument: argument.text;
   service = head (received_value "startup.init").services;
   bin_pattern = package: "/nix/store/[a-z0-9]+-${package}-[^/]+/bin";
-  path_pattern = "${bin_pattern "bash-interactive"}:${bin_pattern "coreutils"}";
+  path_pattern = concatStringsSep ":" (
+    map bin_pattern [
+      "bash-interactive"
+      "coreutils"
+      "gnugrep"
+      "kmod"
+    ]
+  );
   setting_variants =
     value:
     map (settings_error: settings_error.variant) (
@@ -86,7 +91,7 @@ in
     };
   }
   {
-    name = "the daemon of auto_cpufreq finds bash and the core utilities";
+    name = "the daemon of auto_cpufreq finds bash, the core utilities, grep and lsmod";
     outcome = match path_pattern service.invocation.environment.PATH != null;
     expectation = true;
   }

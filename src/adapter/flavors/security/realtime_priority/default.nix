@@ -1,17 +1,17 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core.process.structures) duration;
+  inherit (cymenixos.process.structures) duration;
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   settings = structure "realtime priority" {
     ceiling = field type.integer { default = 20; };
     time_bound = field duration { default.milliseconds = 200; };

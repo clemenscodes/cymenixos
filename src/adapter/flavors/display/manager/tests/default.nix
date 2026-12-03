@@ -1,7 +1,17 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  manager = import ../. { inherit core; };
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  manager = import ../. { inherit cymenixos; };
+  automatic_login = {
+    account = "alice";
+    session = {
+      desktop_entry = "hyprland.desktop";
+      command = "/usr/bin/Hyprland";
+    };
+  };
   marker_name = marker: marker.name;
   errors =
     value:
@@ -32,6 +42,63 @@ in
     name = "the manager needs no setting of the port";
     outcome = errors { };
     expectation = [ ];
+  }
+  {
+    name = "the manager logs no account in by default";
+    outcome =
+      (filling {
+        type = manager.settings;
+        value = { };
+      }).automatic_login;
+    expectation = null;
+  }
+  {
+    name = "an automatic login logs its account in once by default";
+    outcome =
+      (filling {
+        type = manager.settings;
+        value.automatic_login = automatic_login;
+      }).automatic_login.repetition;
+    expectation = "single_login";
+  }
+  {
+    name = "an automatic login with its account and its session conforms";
+    outcome = errors { inherit automatic_login; };
+    expectation = [ ];
+  }
+  {
+    name = "a session of an automatic login without its command misses a field";
+    outcome = errors {
+      automatic_login = automatic_login // {
+        session.desktop_entry = "hyprland.desktop";
+      };
+    };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a session of an automatic login without its desktop entry misses a field";
+    outcome = errors {
+      automatic_login = automatic_login // {
+        session.command = "/usr/bin/Hyprland";
+      };
+    };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "an automatic login without its account misses a field";
+    outcome = errors {
+      automatic_login = removeAttrs automatic_login [ "account" ];
+    };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a repetition of the login that is unknown is a mismatch";
+    outcome = errors {
+      automatic_login = automatic_login // {
+        repetition = "twice";
+      };
+    };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a setting of the port of the manager is unknown";

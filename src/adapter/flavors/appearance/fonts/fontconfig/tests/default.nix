@@ -1,6 +1,7 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
-  inherit (platform.tree) nodes;
+  inherit (cymenixos) type;
+  inherit (cymenixos.tree) nodes;
   inherit (builtins)
     elemAt
     length
@@ -8,7 +9,6 @@ let
     readFile
     split
     ;
-  inherit (core.module_system) type;
   fontconfig = nodes."flavors/appearance/fonts".adapters.fontconfig;
   font_package = name: {
     type = "derivation";
@@ -32,17 +32,12 @@ let
     elemAt outcome.contributions 0;
   home = dependencies: (contribution dependencies).value;
   every_contribution = contribution every_use;
-  step_summary = step: {
-    inherit (step) name predecessors;
-    arguments = map argument_text step.invocation.arguments;
-  };
-  argument_text = argument: argument.text;
-  every_use = {
+  every_use.fonts = {
     text = font text_family iosevka;
     monospace = font monospace_family iosevka;
     symbols = font symbol_family emoji;
   };
-  monospace_use = {
+  monospace_use.fonts = {
     text = null;
     monospace = font monospace_family iosevka;
     symbols = null;
@@ -54,6 +49,7 @@ let
     in
     readFile file.source;
   every_text = configuration every_use;
+  cache_pattern = ".*<cachedir>/nix/store/[a-z0-9]+-fontconfig-cache</cachedir>.*";
   monospace_text = configuration monospace_use;
   entry_path = entry: entry.path;
   inherit (fixture) program_name;
@@ -73,7 +69,7 @@ let
   directory_presence =
     package: match ".*<dir>${package}/share/fonts</dir>.*" every_text != null;
   directory_count = (length (split "<dir>" every_text) - 1) / 2;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   fonts_flavor.appearance.fonts = {
     adapter = "fontconfig";
     monospace.adapter = "iosevka_nerd_font";
@@ -160,15 +156,14 @@ in
     };
   }
   {
-    name = "fontconfig renews the cache of its user after the home is placed";
-    outcome = map step_summary (home every_use).activation.steps;
-    expectation = [
-      {
-        name = "font_cache";
-        predecessors = [ ];
-        arguments = [ "--force" ];
-      }
-    ];
+    name = "fontconfig builds no cache while the home is placed";
+    outcome = (home every_use).activation.steps or [ ];
+    expectation = [ ];
+  }
+  {
+    name = "the file of fontconfig names the cache built with the generation";
+    outcome = match cache_pattern every_text != null;
+    expectation = true;
   }
   {
     name = "the contribution of fontconfig conforms to the home of its user";

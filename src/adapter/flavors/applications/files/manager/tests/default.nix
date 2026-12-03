@@ -1,7 +1,8 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system) filling type;
-  manager = platform.tree.ports.flavors.applications.files.manager;
+  inherit (cymenixos) filling type;
+  inherit (builtins) attrNames;
+  inherit (cymenixos.tree.ports.flavors.applications.files) manager;
   errors =
     value:
     map (interface_error: interface_error.variant) (
@@ -12,7 +13,7 @@ let
     );
   interface = filling {
     type = manager.interface;
-    value.command = "files";
+    value.application.command = "files";
   };
   settings = filling {
     type = manager.settings;
@@ -51,7 +52,7 @@ in
   }
   {
     name = "an application of the manager that states its command conforms";
-    outcome = errors { command = "files"; };
+    outcome = errors { application.command = "files"; };
     expectation = [ ];
   }
   {
@@ -61,13 +62,42 @@ in
   }
   {
     name = "an application of the manager has no desktop entry by default";
-    outcome = interface.desktop_entry;
+    outcome = interface.application.desktop_entry;
     expectation = null;
   }
   {
     name = "an application of the manager opens no media type by default";
-    outcome = interface.media_types;
+    outcome = interface.application.media_types;
     expectation = [ ];
+  }
+  {
+    name = "the manager reads the directories and the theme of the person";
+    outcome = attrNames manager.dependencies;
+    expectation = [
+      "directories"
+      "theme"
+    ];
+  }
+  {
+    name = "the manager opens ten directories of the person by shortcuts by default";
+    outcome = settings.shortcuts;
+    expectation = {
+      D = "downloads";
+      I = "pictures";
+      M = "music";
+      S = "screenshots";
+      V = "videos";
+      docs = "documents";
+      isos = "disk_images";
+      ne = "machine_configuration";
+      notes = "notes";
+      rr = "sources";
+    };
+  }
+  {
+    name = "a shortcut names its directory by a text, never a number";
+    outcome = settings_errors { shortcuts.D = 7; };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "the manager states no exception of the appearance by default";

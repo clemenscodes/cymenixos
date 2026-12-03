@@ -1,21 +1,22 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
   inherit (ports.system.storage) pools unlocking;
-  inherit (core.storage.structures) block_device;
+  inherit (cymenixos.storage.structures) block_device;
+  writer = structure "subpool writer" {
+    program = structure.field type.text { };
+    overhead = structure.field type.integer { };
+  };
 in
 port {
   adapter_cost = cost.installation;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   dependencies = {
     pool = type.adapter pools;
     partitions = type.collection pools.partitions;
@@ -27,5 +28,6 @@ port {
   };
   interface = structure "subpool interface" {
     devices = structure.field (type.map block_device) { };
+    writer = structure.field (type.option writer) { default = null; };
   };
 }

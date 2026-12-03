@@ -3,9 +3,6 @@
   source,
   stdenvNoCC,
 }:
-let
-  formatter_form = "the form of the formatter of the flake";
-in
 stdenvNoCC.mkDerivation {
   name = "format";
   src = source;
@@ -13,7 +10,7 @@ stdenvNoCC.mkDerivation {
   buildPhase = ''
     export HOME="$TMPDIR"
     if ! treefmt --tree-root . --walk filesystem --ci; then
-      echo "[FORMAT] the files above differ from ${formatter_form}."
+      echo "error: format: files above unformatted"
       exit 1
     fi
   '';

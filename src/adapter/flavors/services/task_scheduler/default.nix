@@ -1,6 +1,7 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
     port
     presence
@@ -8,7 +9,7 @@ let
     type
     ;
   inherit (structure) field list_field;
-  inherit (core.process.structures) invocation;
+  inherit (cymenixos.process.structures) invocation;
   time = structure "task time" {
     hour = field (type.option type.integer) { default = null; };
     minute = field type.integer { default = 0; };
@@ -23,7 +24,7 @@ in
 port {
   adapter_cost = cost.activation;
   presence = presence.option;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
   settings = structure "task scheduler" {
     tasks = list_field task;
   };

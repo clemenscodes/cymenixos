@@ -1,14 +1,13 @@
-{
-  core,
-  ports,
-  packages,
-  plan_file,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) coreutils snooze;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (cymenixos)
+    adapter
+    contribution
+    plan_file
+    ports
+    process
+    ;
+  inherit (cymenixos.packages) coreutils snooze;
   stamp_directory = "/run/snooze";
   stamp_path = task: "${stamp_directory}/${task.name}";
   stamp_invocation =

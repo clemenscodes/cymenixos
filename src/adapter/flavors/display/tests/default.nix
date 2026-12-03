@@ -1,14 +1,18 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  sessions = import ../sessions { inherit core; };
-  fonts = import ../fonts { inherit core; };
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  sessions = import ../sessions { inherit cymenixos; };
+  fonts = cymenixos.tree.nodes."flavors/display/fonts".port;
+  manager = import ../manager { inherit cymenixos; };
   adapter_arguments = {
-    inherit core;
-    ports = { };
-    packages = { };
+    cymenixos = cymenixos // {
+      ports = { };
+      packages = { };
+    };
   };
-  greetd = import ../manager/greetd adapter_arguments;
   xdg_desktop_portal = import ../portals/xdg_desktop_portal adapter_arguments;
   font_settings = filling {
     type = fonts.settings;
@@ -25,9 +29,9 @@ let
     type = xdg_desktop_portal.settings.fields.preferences.type.element;
     value.backends.defaults = [ "gtk" ];
   };
-  greetd_errors = type.errors {
-    type = greetd.settings;
-    value.initial_session.account = "alice";
+  manager_errors = type.errors {
+    type = manager.settings;
+    value.automatic_login.account = "alice";
   };
 in
 [
@@ -47,12 +51,12 @@ in
     expectation = [ ];
   }
   {
-    name = "the initial session of greetd names its account and its command";
-    outcome = map (settings_error: settings_error.path) greetd_errors;
+    name = "the automatic login of the manager names its account and its session";
+    outcome = map (settings_error: settings_error.path) manager_errors;
     expectation = [
       [
-        "initial_session"
-        "command"
+        "automatic_login"
+        "session"
       ]
     ];
   }

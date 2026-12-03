@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
@@ -9,8 +6,9 @@ let
     match
     parseDrvName
     ;
-  inherit (core.module_system) type;
-  pcscd = platform.tree.nodes."flavors/security/tokens/smart_card".adapters.pcscd;
+  inherit (cymenixos) type;
+  pcscd =
+    cymenixos.tree.nodes."flavors/security/tokens/smart_card".adapters.pcscd;
   yielded = pcscd.implementation {
     node = { };
     settings = { };
@@ -78,7 +76,7 @@ in
     ];
   }
   {
-    name = "pcscd asks polkit, whose actions the authorization receives";
+    name = "pcscd queries polkit, whose actions the authorization receives";
     outcome = map package_name (value_for "flavors.(flavor).security.authorization")
     .providers;
     expectation = [ "pcsclite-with-polkit" ];

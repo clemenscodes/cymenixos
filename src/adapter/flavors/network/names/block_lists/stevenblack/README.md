@@ -9,6 +9,6 @@ unified list.
 
 The adapter hands the hierarchy of the flavor every file of its categories as a table of host
 names, which `/etc/hosts` joins. The name service switch reads `/etc/hosts` through its source
-`files` before it asks `dns`, so a name of a list never reaches the nameservers that
+`files` before it queries `dns`, so a name of a list never reaches the nameservers that
 `/etc/resolv.conf` lists, whichever adapter of `flavors.(flavor).network.names.resolution` writes
 it.

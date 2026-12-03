@@ -9,3 +9,9 @@
 @define-color text-color @foreground@;
 @define-color text-color-disabled @subtext@;
 @define-color bg-selected @accent@;
+@define-color frame-color @border@;
+@define-color close-color @error@;
+@define-color accent-color @accent@;
+@define-color action-bg @shadow@;
+@define-color summary-color @success@;
+@define-color image-bg @foreground@;

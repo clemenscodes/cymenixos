@@ -1,9 +1,9 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system) filling type;
-  inherit (platform.tree.ports.flavors) appearance region;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree.ports.flavors) appearance region;
   inherit (appearance) theme;
-  browsers = platform.tree.ports.flavors.applications.browsers;
+  inherit (cymenixos.tree.ports.flavors.applications) browsers;
   filled_collection = filling {
     type = browsers.collection;
     value = { };
@@ -41,7 +41,8 @@ in
   }
   {
     name = "a browser offers the interface of an application";
-    outcome = browsers.interface == platform.structures.applications.application;
+    outcome =
+      browsers.interface == cymenixos.linux.structures.applications.interface;
     expectation = true;
   }
   {

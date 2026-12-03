@@ -31,7 +31,7 @@ in
     ];
   }
   {
-    name = "every concept of the core is a set, and the composition a function";
+    name = "every concept of the core is a set, and the composition and the concern functions";
     outcome = concept_types;
     expectation = {
       appearance = "set";
@@ -39,7 +39,7 @@ in
       authentication = "set";
       authority = "set";
       composition = "lambda";
-      concern = "set";
+      concern = "lambda";
       error = "set";
       generation = "set";
       login = "set";
@@ -59,9 +59,11 @@ in
     outcome = module_system_names;
     expectation = [
       "adapter"
+      "collection"
       "configuration"
       "contribution"
       "cost"
+      "dependency"
       "error"
       "filling"
       "marker"
@@ -86,7 +88,7 @@ in
         key = "k";
       }
     );
-    expectation = "a.b: the port k is required, and the configuration states no node of it";
+    expectation = "a.b: port k required, no node of it";
   }
   {
     name = "a step of the process is plain data with its name and predecessors";

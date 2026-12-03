@@ -1,5 +1,6 @@
-{ core }:
+{ cymenixos, ... }:
 let
+  inherit (builtins) head;
   partition_identifier = import ../identifier;
   ports.system.hardware.disks.key = "system.hardware.disks.(disk)";
   ports.system.storage = {
@@ -14,8 +15,10 @@ let
   };
   lib.optional = condition: element: if condition then [ element ] else [ ];
   gpt = import ../. {
-    inherit core ports;
-    packages = { inherit lib; };
+    cymenixos = cymenixos // {
+      inherit ports;
+      packages = { inherit lib; };
+    };
   };
   identifier =
     partition:
@@ -35,9 +38,10 @@ let
     purpose = "data";
     encryption = "ciphertext";
   };
-  outcome =
-    partitions:
+  referenced_outcome =
+    partition_reference: partitions:
     gpt.implementation {
+      settings = { inherit partition_reference; };
       node.disks = [ "system" ];
       entries.pool = "system";
       dependencies = {
@@ -45,7 +49,25 @@ let
         partitions.entries = partitions;
       };
     };
+  outcome = referenced_outcome "identifier";
+  label_outcome = referenced_outcome "label" { inherit ciphertext; };
+  label_pair = gpt.implementation {
+    settings.partition_reference = "label";
+    node.disks = [
+      "system"
+      "data"
+    ];
+    entries.pool = "system";
+    dependencies = {
+      disks.entries = {
+        system.serial = "S6B0NL0W000001";
+        data.serial = "S6B0NL0W000002";
+      };
+      partitions.entries.root = plaintext;
+    };
+  };
   stranger_outcome = gpt.implementation {
+    settings.partition_reference = "identifier";
     node.disks = [
       "system"
       "data"
@@ -122,14 +144,14 @@ in
   {
     name = "a role of the pool that no disk of the machine states is an error";
     outcome = {
-      errors = map core.error.description stranger_outcome.errors;
+      errors = map cymenixos.error.description stranger_outcome.errors;
       inherit (stranger_outcome) contributions;
     };
     expectation = {
       errors = [
         (
-          "disks[1]: the collection of the port system.hardware.disks.(disk) "
-          + "has no entry data"
+          "disks[1]: collection of port system.hardware.disks.(disk) has no "
+          + "entry data"
         )
       ];
       contributions = [ ];
@@ -151,9 +173,26 @@ in
             pool = "system";
             partition = "vault";
             identifier = identifier "vault";
+            reference = "identifier";
           }
         ];
       }
     ];
+  }
+  {
+    name = "a pool that refers to its partitions by label finds them by their names";
+    outcome = {
+      device = label_outcome.interface.devices.ciphertext.path;
+      inherit (head (head label_outcome.contributions).value.partitions) reference;
+    };
+    expectation = {
+      device = "PARTLABEL=ciphertext";
+      reference = "label";
+    };
+  }
+  {
+    name = "a reference by label on a pool of several disks is a type mismatch";
+    outcome = map (stated_error: stated_error.variant) label_pair.errors;
+    expectation = [ "type_mismatch" ];
   }
 ]

@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins) attrNames match readFile;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     machine
@@ -53,7 +53,7 @@ in
 [
   {
     name = "a machine whose shell shows starship assembles without errors";
-    outcome = map core.error.description starship.errors;
+    outcome = map cymenixos.error.description starship.errors;
     expectation = [ ];
   }
   {
@@ -73,6 +73,7 @@ in
       {
         name = "STARSHIP_CONFIG";
         value = "/home/alice/.config/starship.toml";
+        separator = null;
       }
     ];
   }

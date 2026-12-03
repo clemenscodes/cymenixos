@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep;
   inherit (packages)
@@ -11,35 +6,27 @@ let
     formats
     kdePackages
     lib
-    shadow
     weston
     xorg
     ;
   inherit (lib) boolToString optionalAttrs;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
     error
+    packages
+    ports
+    process
     structure
     type
     ;
   inherit (structure) field list_field;
-  inherit (core) process;
   ini = formats.ini { };
   inherit (xorg) xorgserver;
-  repetitions = type.enumeration [
-    "single_login"
-    "repeated_login"
-  ];
   pixel_densities = type.enumeration [
     "normal_density"
     "high_density"
   ];
-  automatic_login_settings = structure "automatic login" {
-    account = field type.text { };
-    session = field type.text { };
-    repetition = field repetitions { default = "single_login"; };
-  };
   keyboard_settings = structure "greeter keyboard" {
     layout = field type.text { default = "us"; };
     model = field type.text { default = "pc104"; };
@@ -101,7 +88,10 @@ adapter {
     ports.flavors.security.authentication.stack
     ports.flavors.base.hierarchy
   ];
-  dependencies.login = type.adapter ports.flavors.session.login;
+  dependencies = {
+    login = type.adapter ports.flavors.session.login;
+    userland = type.adapter ports.flavors.base.userland;
+  };
   settings = structure "sddm" {
     package = field type.derivation { default = kdePackages.sddm; };
     greeter = field greeter_settings { default = { }; };
@@ -109,14 +99,17 @@ adapter {
     server = field display_servers { default = "wayland"; };
     pixel_density = field pixel_densities { default = "normal_density"; };
     keyboard = field keyboard_settings { default = { }; };
-    automatic_login = field (type.option automatic_login_settings) {
-      default = null;
-    };
   };
   implementation =
-    { settings, dependencies, ... }:
+    {
+      node,
+      settings,
+      dependencies,
+      ...
+    }:
     let
       inherit (dependencies.login) actions;
+      inherit (dependencies.userland.shell) refusal;
       inherit (settings) package theme keyboard;
       sddm = package.override { extraPackages = settings.greeter.packages; };
       high_density = boolToString (settings.pixel_density == "high_density");
@@ -152,7 +145,7 @@ adapter {
           ThemeDir = "/usr/share/sddm/themes";
         };
         Users = {
-          HideShells = "${shadow}/bin/nologin";
+          HideShells = refusal;
           MaximumUid = 30000;
         };
       };
@@ -171,18 +164,14 @@ adapter {
         x11 = x11_section;
       };
       server_section = server_sections.${settings.server};
-      server_packages = {
-        wayland = weston;
-        x11 = xorgserver;
-      };
-      inherit (settings) automatic_login;
+      inherit (node) automatic_login;
       login_presence = automatic_login != null;
       repetition_presence = automatic_login.repetition == "repeated_login";
       repeated_login = boolToString repetition_presence;
       login_section = optionalAttrs login_presence {
         Autologin = {
           User = automatic_login.account;
-          Session = automatic_login.session;
+          Session = automatic_login.session.desktop_entry;
           Relogin = repeated_login;
         };
       };
@@ -192,6 +181,7 @@ adapter {
       service = {
         name = "sddm";
         log.name = "sddm";
+        dependencies = [ ports.flavors.session.login ];
         invocation = process.invocation "${sddm}/bin/sddm" [ ];
       };
       outcome = {
@@ -204,11 +194,7 @@ adapter {
             services = authentication_services;
           })
           (contribution ports.flavors.base.hierarchy {
-            programs = [
-              sddm
-              server_packages.${settings.server}
-            ]
-            ++ theme.packages;
+            programs = [ sddm ] ++ theme.packages;
             service_accounts = [
               {
                 name = "sddm";

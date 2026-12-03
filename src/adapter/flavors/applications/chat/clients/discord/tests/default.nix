@@ -1,10 +1,10 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution filling;
   inherit (builtins) head match;
-  inherit (core.module_system) contribution filling;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
-  inherit (fixture) instance program_names;
-  client_node = platform.tree.nodes."flavors/applications/chat/clients";
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
+  inherit (fixture) implementation_values instance program_names;
+  client_node = cymenixos.tree.nodes."flavors/applications/chat/clients";
   adapter = client_node.adapters.discord;
   client =
     settings:
@@ -21,14 +21,21 @@ let
     "persistence"
     "directories"
   ] contributions;
-  argument_presence =
-    settings:
+  direct_program =
+    desktop:
     let
-      program = head (
-        contribution.values [ "programs" ] (client settings).contributions
-      );
+      outcome = adapter.implementation {
+        settings = filling {
+          type = adapter.settings;
+          value = { };
+        };
+        dependencies = { inherit desktop; };
+      };
     in
-    match ".*--enable-features=UseOzonePlatform.*" program.installPhase != null;
+    head (contribution.values [ "programs" ] (implementation_values outcome));
+  command_line =
+    desktop:
+    head (match ".*--add-flags '([^']*)'.*" (direct_program desktop).installPhase);
   install_text =
     (head (contribution.values [ "programs" ] contributions)).installPhase;
   text_presence = pattern: match pattern install_text != null;
@@ -36,31 +43,34 @@ in
 [
   {
     name = "a machine whose flavor names discord assembles without errors";
-    outcome = map core.error.description default_assembly.errors;
+    outcome = map cymenixos.error.description default_assembly.errors;
     expectation = [ ];
   }
   {
-    name = "discord starts on wayland with one switch of features by default";
+    name = "discord states no argument of its own by default";
     outcome =
       (filling {
         type = adapter.settings;
         value = { };
       }).arguments;
-    expectation = [
-      "--ozone-platform=wayland"
-      "--enable-features=UseOzonePlatform,WebRTCPipeWireCapturer"
-    ];
+    expectation = [ ];
   }
   {
-    name = "the arguments of discord reach its program, and none where left out";
-    outcome = {
-      default_arguments = argument_presence { };
-      argument_absence = argument_presence { arguments = [ ]; };
-    };
-    expectation = {
-      default_arguments = true;
-      argument_absence = false;
-    };
+    name = "discord on a desktop of Wayland runs as a client of Wayland";
+    outcome = command_line { display_protocol = "wayland"; };
+    expectation =
+      "--ozone-platform=wayland --enable-wayland-ime"
+      + " --enable-features=WebRTCPipeWireCapturer,WaylandWindowDecorations";
+  }
+  {
+    name = "discord on a desktop of X11 runs on the platform x11";
+    outcome = command_line { display_protocol = "x11"; };
+    expectation = "--ozone-platform=x11 --enable-features=WebRTCPipeWireCapturer";
+  }
+  {
+    name = "discord without a desktop captures through PipeWire alone";
+    outcome = command_line null;
+    expectation = "--enable-features=WebRTCPipeWireCapturer";
   }
   {
     name = "discord installs discord for its user";
@@ -75,7 +85,7 @@ in
   {
     name = "discord names its command, its desktop entry and its links";
     outcome = interface;
-    expectation = {
+    expectation.application = {
       command = "discord";
       desktop_entry = "discord.desktop";
       media_types = [ "x-scheme-handler/discord" ];

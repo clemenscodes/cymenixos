@@ -1,6 +1,6 @@
 pub mod composition;
 pub mod error;
-pub mod failure_report;
+pub mod error_report;
 pub mod kernel_parameter_reader;
 pub mod pause;
 pub mod plan_source;
@@ -24,7 +24,7 @@ use crate::command::Command;
 use crate::conductor::Conductor;
 use crate::conductor::parts::ConductorParts;
 use composition::CompositionFixture;
-use failure_report::FailureReportFixture;
+use error_report::ErrorReportFixture;
 use kernel_parameter_reader::KernelParameterReaderFixture;
 use pause::PauseFixture;
 use plan_source::PlanSourceFixture;
@@ -78,14 +78,17 @@ pub fn plan_factory(
     Plan::from(parts)
 }
 
-pub fn conductor_factory(plan: Plan, failures: Vec<String>) -> Conductor<CompositionFixture> {
+pub fn conductor_factory(
+    plan: Plan,
+    erroneous_programs: Vec<String>,
+) -> Conductor<CompositionFixture> {
     let reports = Rc::new(RefCell::new(Vec::new()));
     let replacement_reports = Rc::clone(&reports);
     let command_line = "console=ttyS0 init=/nix/store/generation/activation";
     let parts = ConductorParts {
-        program_runner: ProgramRunnerFixture::from(failures),
+        program_runner: ProgramRunnerFixture::from(erroneous_programs),
         process_replacement: ProcessReplacementFixture::from(replacement_reports),
-        failure_report: FailureReportFixture::from(reports),
+        error_report: ErrorReportFixture::from(reports),
         kernel_parameter_reader: KernelParameterReaderFixture::from(command_line),
         pause: PauseFixture::default(),
         plan_source: PlanSourceFixture::from(plan),

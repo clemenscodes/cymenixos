@@ -6,7 +6,7 @@
 }:
 let
   location = ''FILENAME ":" FNR ": " length'';
-  finding = ''print "[LINE] " ${location} " characters"; line_excess = 1'';
+  finding = ''print "error: line: " ${location} " characters"; line_excess = 1'';
 in
 stdenvNoCC.mkDerivation {
   name = "line";
@@ -20,7 +20,6 @@ stdenvNoCC.mkDerivation {
       length > 100 { ${finding} }
       END { exit line_excess }
     ' {} +; then
-      echo "[LINE] the lines above are longer than 100 characters."
       exit 1
     fi
   '';

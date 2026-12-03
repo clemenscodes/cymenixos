@@ -1,37 +1,38 @@
-{
-  core,
-  platform,
-  ports,
-  packages,
-  plan_file,
-  transition_program,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
+    baseNameOf
     filter
     removeAttrs
     toJSON
     ;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    plan_file
+    ports
+    process
+    transition_program
+    ;
+  inherit (cymenixos.packages)
     concatText
     glibc_loader
     lib
     util-linux
+    writeShellApplication
     writeText
     ;
   inherit (lib)
     concatMapStrings
     optional
     optionalAttrs
+    optionals
     unique
     ;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
   inherit (process) program_step;
   inherit (contribution) values;
-  standard_hierarchy = import ./standard_hierarchy { inherit packages; };
+  standard_hierarchy = import ./standard_hierarchy { inherit cymenixos; };
   control_group_invocation = process.invocation "${util-linux}/bin/mount" [
     "--types"
     "cgroup2"
@@ -41,7 +42,20 @@ let
   control_group_step = process.step "control_groups" control_group_invocation {
     predecessors = [ "runtime" ];
   };
-  system_programs = import ./system_programs { inherit packages; };
+  terminal_mount_invocation = process.invocation "${util-linux}/bin/mount" [
+    "--types"
+    "devpts"
+    "--options"
+    "mode=0620,ptmxmode=0666"
+    "devpts"
+    "/dev/pts"
+  ];
+  terminal_mount_step =
+    process.step "pseudo_terminals" terminal_mount_invocation
+      {
+        predecessors = [ "terminal_directory" ];
+      };
+  system_programs = import ./system_programs { inherit cymenixos; };
   name_service_switch_text = import ./name_service_switch { inherit unique; };
   operand_invocation =
     command: operands:
@@ -87,6 +101,14 @@ let
   group_record = name: { inherit name; };
   membership_group = membership: membership.group;
   shell_line = path: "${path}\n";
+  program_line = program: "\"${program}\"\n";
+  graphical_session_name = baseNameOf cymenixos.linux.paths.graphical_session_program;
+  graphical_session =
+    programs:
+    writeShellApplication {
+      name = graphical_session_name;
+      text = concatMapStrings program_line programs;
+    };
   generation_entry = name: path: {
     inherit name;
     path = "${path}";
@@ -123,28 +145,35 @@ adapter {
         name_service_switch_text contributed_sources
       );
       account_shells = map (account: account.shell) accounts;
-      shells = unique (shell.login_paths ++ account_shells);
+      shells = unique (shell.login.paths ++ account_shells);
       login_shells = writeText "shells" (concatMapStrings shell_line shells);
       variable_record = contribution_record: {
         inherit (contribution_record) path;
         variables = contribution_record.value.session_variables or [ ];
       };
-      environment_value = platform.session_environment (
+      environment_value = cymenixos.linux.session_environment (
         map variable_record contribution_records
       );
       environment_line = name: "${name}=${environment_value.variables.${name}}\n";
       session_variable_names = attrNames environment_value.variables;
       session_lines = concatMapStrings environment_line session_variable_names;
       session_environment = writeText "environment" session_lines;
+      home_environment = "$HOME/${cymenixos.linux.paths.home_environment}";
       shell_profile = writeText "profile" ''
         export PATH="/usr/local/bin:/usr/bin"
+        if [ -O "$HOME" ] && [ -r "${home_environment}" ]; then
+          . "${home_environment}"
+        fi
       '';
       library_configuration = writeText "ld.so.conf" ''
         /usr/lib
         /usr/local/lib
       '';
       stated_programs =
-        standard_hierarchy.programs ++ userland.packages ++ node.programs;
+        standard_hierarchy.programs
+        ++ userland.packages
+        ++ node.programs
+        ++ [ transition_program ];
       programs = system_programs {
         paths = stated_programs ++ values [ "programs" ] contributions;
         outputs = unique (values [ "package_outputs" ] contributions);
@@ -173,8 +202,20 @@ adapter {
         path = "/usr/bin/sh";
         target = shell.program;
       };
+      session_programs = values [ "graphical_session_programs" ] contributions;
+      session_program = graphical_session session_programs;
+      session_link = {
+        path = cymenixos.linux.paths.graphical_session_program;
+        target = "${session_program}/bin/${graphical_session_name}";
+      };
       contributed_links = values [ "links" ] contributions;
-      links = standard_hierarchy.links ++ [ shell_link ] ++ contributed_links;
+      links =
+        standard_hierarchy.links
+        ++ [
+          shell_link
+          session_link
+        ]
+        ++ contributed_links;
       privileged_contributions = values [ "privileged_programs" ] contributions;
       entries =
         map (directory_entry "0755") standard_hierarchy.public_directories
@@ -237,11 +278,25 @@ adapter {
         predecessors = [ "runtime" ] ++ map (step: step.name) preparation_steps;
       };
       mount_step =
-        name: mount_point:
+        name: mount_point: predecessors:
         let
           invocation = operand_invocation commands.memory_mount [ mount_point ];
         in
-        process.step name invocation { };
+        process.step name invocation { inherit predecessors; };
+      temporary_directory_step = process.step "temporary_directory" (
+        operand_invocation
+          directory_creation
+          [ "/tmp" ]
+      ) { };
+      terminal_directory_step = process.step "terminal_directory" (operand_invocation
+        directory_creation
+        [ "/dev/pts" ]
+      ) { };
+      shared_memory_directory_step = process.step "shared_memory_directory" (
+        operand_invocation
+          directory_creation
+          [ "/dev/shm" ]
+      ) { };
       contributed_completion = values [ "steps" "completion" ] contributions;
       completed_steps =
         steps:
@@ -254,8 +309,13 @@ adapter {
       activation = plan_file.executable "activation" {
         steps = completed_steps (
           [
-            (mount_step "runtime" "/run")
-            (mount_step "temporary_files" "/tmp")
+            (mount_step "runtime" "/run" [ ])
+            temporary_directory_step
+            (mount_step "temporary_files" "/tmp" [ "temporary_directory" ])
+            shared_memory_directory_step
+            (mount_step "shared_memory" "/dev/shm" [ "shared_memory_directory" ])
+            terminal_directory_step
+            terminal_mount_step
             control_group_step
             activation_step
           ]
@@ -265,6 +325,14 @@ adapter {
         );
         handoff = process.invocation dependencies.init.program [ ];
         rescue = process.invocation shell.program [ ];
+      };
+      boot_steps = values [ "steps" "boot" ] contributions;
+      boot = plan_file.executable "boot" {
+        steps = [
+          (marker_step "runtime" [ ])
+          (marker_step "activation" [ "runtime" ])
+        ]
+        ++ boot_steps;
       };
       switch = plan_file.executable "switch" {
         steps = completed_steps (
@@ -287,9 +355,10 @@ adapter {
       };
       boot_file = writeText "boot.json" (toJSON boot_record);
       bootloader_presence = bootloader != null;
-      boot_entries = optional bootloader_presence (
-        generation_entry "boot.json" boot_file
-      );
+      boot_entries = optionals bootloader_presence [
+        (generation_entry "boot.json" boot_file)
+        (generation_entry "boot" boot)
+      ];
       generation_entries = [
         (generation_entry "activation" activation)
         (generation_entry "switch" switch)

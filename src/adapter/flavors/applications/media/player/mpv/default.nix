@@ -1,10 +1,13 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins) readFile;
   inherit (packages)
     lib
@@ -13,14 +16,7 @@ let
     writeText
     ;
   inherit (lib) optional;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (ports) preferences;
-  inherit (core.concern) binding;
   inherit (structure) field;
   media_types = [
     "video/mp4"
@@ -45,7 +41,7 @@ let
   theme_configuration = palette: {
     path = ".config/mpv/mpv.conf";
     source = "${writeText "mpv.conf" (
-      core.appearance.palette_text palette template
+      cymenixos.appearance.palette_text palette template
     )}";
   };
 in
@@ -64,26 +60,23 @@ adapter {
       ...
     }:
     let
-      theme = binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       configuration_files = optional (theme != null) (
         theme_configuration theme.palette
       );
     in
     {
-      errors = theme_errors;
-      interface = {
+      inherit (theme_concern) errors;
+      interface.application = {
         command = "mpv";
         desktop_entry = "mpv.desktop";
         inherit media_types;

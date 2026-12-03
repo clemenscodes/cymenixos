@@ -47,7 +47,7 @@ its `authority`.
 
 ## The escalation
 
-libvirtd asks polkit for every connection to its socket, so the grants of the resource
+libvirtd queries polkit for every connection to its socket, so the grants of the resource
 `hypervisor` in `flavors.(flavor).security.authorization` alone decide who reaches the guests of
 the machine: the adapter of the authorization turns a grant of `use` into the action
 `org.libvirt.unix.monitor` and a grant of `administer` into `org.libvirt.unix.manage`, whose
@@ -57,7 +57,7 @@ its administrator names, so every grant of it states the acknowledgement `machin
 
 The adapter keeps no acknowledgement of its own: the acknowledgement of every grant of
 `administer` is the only one. The emulator runs as the service identity `qemu-libvirtd`, which
-states its need `kvm.use` to the authorization, realized through the group `kvm`.
+states its need `hardware_virtualization.use` to the authorization, realized through the group `kvm`.
 
 ```nix
 flavors.desktop = {

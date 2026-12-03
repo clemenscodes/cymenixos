@@ -1,12 +1,7 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) stevenblack-blocklist;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos.packages) stevenblack-blocklist;
   category_lists = {
     advertising = stevenblack-blocklist.ads;
     fake_news = stevenblack-blocklist.fakenews;

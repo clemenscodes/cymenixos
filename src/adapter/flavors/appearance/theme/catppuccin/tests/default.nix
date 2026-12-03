@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
-  inherit (platform.tree) nodes;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree) nodes;
   inherit (builtins) attrNames;
-  inherit (core.module_system) filling type;
   catppuccin = nodes."flavors/appearance/theme".adapters.catppuccin;
   error_variant = stated_error: stated_error.variant;
   settings_errors =
@@ -32,7 +32,7 @@ let
   interface_name = flavor: (flavor_interface flavor).name;
   interface_mode = flavor: (flavor_interface flavor).mode;
   background = flavor: (flavor_interface flavor).palette.background;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   theme_flavor.appearance.theme.adapter = "catppuccin";
   latte_theme.appearance.theme.adapters.catppuccin.flavor = "latte";
   theme_instance =
@@ -122,6 +122,51 @@ in
       success = "#a6e3a1";
       warning = "#f9e2af";
     };
+  }
+  {
+    name = "the terminal colors of macchiato are those of catppuccin for kitty";
+    outcome = (flavor_interface "macchiato").palette.terminal;
+    expectation = {
+      regular_colors = {
+        black = "#494d64";
+        red = "#ed8796";
+        green = "#a6da95";
+        yellow = "#eed49f";
+        blue = "#8aadf4";
+        magenta = "#f5bde6";
+        cyan = "#8bd5ca";
+        white = "#b8c0e0";
+      };
+      bright_colors = {
+        black = "#5b6078";
+        red = "#ed8796";
+        green = "#a6da95";
+        yellow = "#eed49f";
+        blue = "#8aadf4";
+        magenta = "#f5bde6";
+        cyan = "#8bd5ca";
+        white = "#a5adcb";
+      };
+      borders = {
+        focus = "#b7bdf8";
+        rest = "#6e738d";
+      };
+      tabs = {
+        focus = "#c6a0f6";
+        rest = "#1e2030";
+      };
+      marks = [
+        "#b7bdf8"
+        "#c6a0f6"
+        "#7dc4e4"
+      ];
+    };
+  }
+  {
+    name = "the blue of the terminal stays blue whatever the accent";
+    outcome =
+      (interface { accent = "mauve"; }).palette.terminal.regular_colors.blue;
+    expectation = "#8aadf4";
   }
   {
     name = "catppuccin offers its name, its mode and its palette alone";

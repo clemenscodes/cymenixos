@@ -1,6 +1,6 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
-  fixture = import ../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance shell_work;
   secret_file = name: "/run/secrets/rclone/${name}";
   storage = instance {

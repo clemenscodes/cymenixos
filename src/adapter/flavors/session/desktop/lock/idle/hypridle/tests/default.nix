@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins)
     filter
@@ -8,8 +8,12 @@ let
     readFile
     split
     ;
-  inherit (core.module_system) contribution;
-  fixture = import ../../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos)
+    contribution
+    ;
+  fixture = import ../../../../../../tests/fixture {
+    inherit cymenixos platform;
+  };
   lock_node = idle: {
     screen.adapter = "hyprlock";
     idle = {
@@ -50,9 +54,9 @@ let
       timeout_match =
         line: if isList line then null else match "  timeout=([0-9]+)" line;
       timeout_presence = timeout_value: timeout_value != null;
-      found = filter timeout_presence (map timeout_match lines);
+      captures = filter timeout_presence (map timeout_match lines);
     in
-    map head found;
+    map head captures;
   screenless_desktop = {
     adapter = "hyprland";
     lock.idle.adapter = "hypridle";

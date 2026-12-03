@@ -1,6 +1,6 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     structure
@@ -9,7 +9,7 @@ let
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   settings = structure "keyring" {
     services = structure.field (type.list type.text) { default = [ "login" ]; };
   };

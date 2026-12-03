@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  resolution = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  resolution = import ../. { inherit cymenixos; };
   variant = stated_error: stated_error.variant;
   errors =
     value:

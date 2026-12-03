@@ -1,6 +1,7 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
-  inherit (platform.tree) nodes;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree) nodes;
   inherit (builtins)
     elemAt
     filter
@@ -8,7 +9,6 @@ let
     match
     readFile
     ;
-  inherit (core.module_system) filling type;
   gtk = nodes."flavors/appearance/toolkits".adapters.gtk;
   palette = {
     background = "#000000";
@@ -42,7 +42,8 @@ let
   empty_dependencies = {
     theme = null;
     cursor = null;
-    font = null;
+    icons = null;
+    fonts.text = null;
     desktop = null;
   };
   toolkit_node = filling {
@@ -77,17 +78,50 @@ let
   step_names = dependencies: map step_name (home dependencies).activation.steps;
   variable_values =
     dependencies: map variable_value (home dependencies).session.variables;
-  settings_text =
-    dependencies:
+  file_text =
+    settings_path: stated_home:
     let
-      settings_path = ".config/gtk-3.0/settings.ini";
       path_presence = file: file.path == settings_path;
-      files = filter path_presence (home dependencies).files;
+      files = filter path_presence stated_home.files;
     in
     readFile (head files).source;
+  settings_text =
+    dependencies: file_text ".config/gtk-3.0/settings.ini" (home dependencies);
+  second_version_text =
+    dependencies: file_text ".config/gtk-2.0/settings.ini" (home dependencies);
+  exception_outcome =
+    { dependencies, exception }:
+    gtk.implementation {
+      node = filling {
+        type = gtk.port.settings;
+        value.appearance = exception;
+      };
+      inherit dependencies;
+      entries.user = "alice";
+    };
+  settings_text_with_exception =
+    arguments:
+    let
+      stated_contribution = elemAt (exception_outcome arguments).contributions 0;
+    in
+    file_text ".config/gtk-3.0/settings.ini" stated_contribution.value;
+  error_variant = stated_error: stated_error.variant;
+  interface_arguments =
+    dependencies:
+    let
+      interface_step = head (home dependencies).activation.steps;
+      inherit (interface_step.invocation) arguments;
+      argument_text = position: (elemAt arguments position).text;
+    in
+    map argument_text [
+      4
+      5
+    ];
+  icons.name = "Papirus-Dark";
   every_value = {
     theme = dark_theme;
-    inherit cursor font;
+    inherit cursor icons;
+    fonts.text = font;
     desktop.display_protocol = "wayland";
   };
   dark_style_color =
@@ -99,7 +133,7 @@ let
       files = filter path_presence (home dependencies).files;
     in
     match ".*@define-color ${name} ([^;]*);.*" (readFile (head files).source);
-  fixture = import ../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   gtk_flavor.appearance = {
     toolkits.gtk.adapter = "gtk";
     fonts.text = {
@@ -118,7 +152,7 @@ let
       }
       // arguments
     );
-  font_step_presence = step: step.name == "gtk_font_name";
+  font_step_presence = step: step.name == "gtk_interface";
   font_value =
     user:
     let
@@ -130,7 +164,7 @@ let
       stated_home = fixture.receiver_work "preferences.(user)" records;
       font_steps = filter font_step_presence stated_home.activation.steps;
     in
-    (elemAt (head font_steps).invocation.arguments 4).text;
+    (elemAt (head font_steps).invocation.arguments 5).text;
 in
 [
   {
@@ -204,14 +238,9 @@ in
     ];
   }
   {
-    name = "every stated value adds a step of its own to gtk";
+    name = "every stated value of gtk is written in one step on one bus";
     outcome = step_names every_value;
-    expectation = [
-      "gtk_font_name"
-      "gtk_cursor_theme"
-      "gtk_color_scheme"
-      "gtk_cursor_size"
-    ];
+    expectation = [ "gtk_interface" ];
   }
   {
     name = "the settings of gtk name every stated value";
@@ -221,8 +250,49 @@ in
       gtk-application-prefer-dark-theme=1
       gtk-cursor-theme-name=Bibata-Modern-Classic
       gtk-cursor-theme-size=32
+      gtk-icon-theme-name=Papirus-Dark
       gtk-font-name=Iosevka Nerd Font 12
     '';
+  }
+  {
+    name = "the settings of GTK 2 name the theme of icons in quotes";
+    outcome = second_version_text (empty_dependencies // { inherit icons; });
+    expectation = ''
+      gtk-icon-theme-name = "Papirus-Dark"
+      gtk-application-prefer-dark-theme=1
+    '';
+  }
+  {
+    name = "the interface of dconf names the theme of icons";
+    outcome = interface_arguments (empty_dependencies // { inherit icons; });
+    expectation = [
+      "icon-theme"
+      "'Papirus-Dark'"
+    ];
+  }
+  {
+    name = "an exception of gtk names a theme of icons of its own";
+    outcome = settings_text_with_exception {
+      dependencies = empty_dependencies // {
+        inherit icons;
+      };
+      exception.icons.name = "Papirus-Light";
+    };
+    expectation = ''
+      [Settings]
+      gtk-application-prefer-dark-theme=1
+      gtk-icon-theme-name=Papirus-Light
+    '';
+  }
+  {
+    name = "an exception of the icons without icons in the flavor is an error";
+    outcome =
+      map error_variant
+        (exception_outcome {
+          dependencies = empty_dependencies;
+          exception.icons.name = "Papirus-Light";
+        }).errors;
+    expectation = [ "concern_absence" ];
   }
   {
     name = "a light theme makes gtk prefer no dark theme";

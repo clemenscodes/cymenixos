@@ -138,8 +138,8 @@ in
     );
     expectation = [
       (
-        "policy.policies: the authentication policy of the variant conjunction "
-        + "combines at least two policies, and it states 1"
+        "policy.policies: authentication policy of variant conjunction "
+        + "combines at least two policies, found 1"
       )
     ];
   }
@@ -156,10 +156,7 @@ in
       }
     );
     expectation = [
-      (
-        "policy.count: the threshold requires between 1 and 2 of its policies, "
-        + "and it states 3"
-      )
+      "policy.count: threshold outside 1 to 2, found 3"
     ];
   }
   {

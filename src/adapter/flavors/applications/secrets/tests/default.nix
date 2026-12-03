@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos }:
 let
-  inherit (core.module_system) cost presence type;
-  secrets = import ../. { inherit core; };
+  inherit (cymenixos) cost presence type;
+  secrets = import ../. { inherit cymenixos; };
   variants =
     structure_type: value:
     let

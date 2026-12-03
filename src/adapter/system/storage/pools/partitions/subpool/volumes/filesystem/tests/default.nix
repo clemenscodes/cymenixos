@@ -1,10 +1,11 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos) filling type;
   filesystem = import ../. {
-    inherit core;
-    ports.system.storage.pools.partitions.subpool = { };
+    cymenixos = cymenixos // {
+      ports.system.storage.pools.partitions.subpool = { };
+    };
   };
   errors =
     type_value: value:

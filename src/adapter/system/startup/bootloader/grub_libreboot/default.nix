@@ -1,19 +1,16 @@
-{
-  core,
-  ports,
-  packages,
-  platform,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages.lib) optional;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     error
+    linux
+    packages
+    ports
     structure
     type
     ;
-  menu = platform.grub_menu { inherit core ports packages; };
+  inherit (packages.lib) optional;
+  menu = linux.grub_menu { inherit cymenixos; };
   start_error =
     start:
     error.mismatch.type {
@@ -42,7 +39,10 @@ adapter {
       menu_outcome = menu.outcome { inherit node settings contributions; };
       outcome = {
         interface = menu_outcome.interface // {
-          installation = null;
+          installation = {
+            disk = null;
+            optical_disc = null;
+          };
         };
         inherit (menu_outcome) contributions;
       };

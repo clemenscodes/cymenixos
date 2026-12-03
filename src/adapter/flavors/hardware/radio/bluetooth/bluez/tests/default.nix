@@ -1,8 +1,4 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     derivation
@@ -12,8 +8,8 @@ let
     head
     match
     ;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/hardware/radio/bluetooth";
+  inherit (cymenixos) filling type;
+  node = cymenixos.tree.nodes."flavors/hardware/radio/bluetooth";
   inherit (node.adapters) bluez;
   manager = derivation {
     name = "manager-1.0";
@@ -100,11 +96,12 @@ let
     type = bluez.settings;
     value = { };
   };
-  inherit (packages.lib) unique;
+  inherit (cymenixos.packages.lib) unique;
   inherit (plain_value "security.authorization") realizations;
   message_destination = message: message.destination;
   realization_summary = realization: {
-    inherit (realization) resource_name actions group;
+    inherit (realization) resource_name actions;
+    group = realization.group or null;
     destinations = unique (map message_destination realization.messages);
   };
   action_messages =

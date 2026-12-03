@@ -14,5 +14,30 @@ it, whose paths are those of NixOS, and its wrapper names the drivers of Vulkan 
 `/usr/share/vulkan/icd.d`, where the graphics of the hierarchy places them, and leaves the
 libraries of the drivers to the `LD_LIBRARY_PATH` of the session, which names them in the store.
 `glibc_loader` is the glibc whose loader reads `/etc/ld.so.cache`, the loader of `/lib64` for every
-program built elsewhere. The platform hands these packages to its adapters in place of those of
+program built elsewhere. `device_mapper_rules` are the rules of eudev that `lvm2` ships for the
+devices of the device mapper, `10-dm.rules`, `11-dm-lvm.rules`, `13-dm-disk.rules` and
+`95-dm-notify.rules`, without `69-dm-lvm.rules`, which activates a volume group through
+`systemd-run` at `/run/current-system`, since the adapter `lvm` activates its volume group in the
+initramfs. The platform hands these packages to its adapters in place of those of
 nixpkgs.
+
+elogind keeps the state of its seats, sessions, users and inhibitors below `/run/elogind`, since
+the platform has no `/run/systemd`: its build replaces every path below `/run/systemd` in its
+sources, so the daemon, `pam_elogind` and `libelogind` agree on it. Every program the platform
+runs that reads that state links this `libelogind`: polkit; `linux-pam`, whose `pam_limits` counts
+the sessions of an account for `maxlogins`; `seatd`, whose `libseat` finds the session and the
+seat of a compositor through elogind, with `aquamarine` for `hyprland` and `weston` built against
+it, and `hyprland` built without `libsystemd` and with an `sdbus-cpp` on `libelogind` where its
+version takes one, since `libsystemd` and `libelogind` export the same versioned symbols and the
+first one a process loads answers every call of `libseat`; `wireplumber`, whose module `logind` follows whether the account is active on a seat; and
+`networkmanager`, whose monitor of the sessions also looks for the seats below `/run/elogind`.
+The `libsystemd` of nixpkgs reads the state below `/run/systemd` and finds none there. Every
+other program of a generation that links it either reads no state of the sessions or falls back
+the way it does without logind: `udisks` treats every drive as on the seat of its caller, while
+polkit still decides on the active session; the `v4l2` plugin of pipewire watches its devices
+through inotify; `obexd` of bluez stays active; `w` and `uptime` of procps read utmp; the daemon of
+dbus uses its seats only for `at_console`, which no policy names; and agetty, `wall` and `write`
+of util-linux read the sessions only once `/run/systemd/system` exists. `pam_elogind` contains
+its own sd-login, but `pam_limits` runs in its host, and in a host that links `libsystemd`, such
+as `sddm-helper` or `hyprlock`, a limit `maxlogins` counts no session until the packages are
+built without systemd.

@@ -7,7 +7,7 @@ The structures of the network of a flavor, which the ports below `flavors.(flavo
 | `firewall.opening` | a port of the `transmission_control_protocol` or the `user_datagram_protocol` that the firewall opens, on every interface, or on the `interface` it names alone, such as `virbr0`, where a trailing `*` names every interface whose name begins with the text before it |
 | `firewall.work` | what the firewall receives: the openings of every adapter that listens, and the `bridges`, the interfaces of a bridge of a virtual network, on each of which the firewall opens the lookup of addresses and of names for its guests |
 | `wifi.settings` | the wifi networks a connection joins, each a profile by its name, and the file of secrets their texts may name with `$name` |
-| `wifi.network` | a wifi network: its `name`, which is the SSID it broadcasts, its `passphrase_file`, the path of the file that contains its passphrase, read at run time so the passphrase never enters the store, its `priority`, and the `addressing` of version 4 and version 6 of the internet protocol |
+| `wifi.network` | a wifi network: its `name`, which is the SSID it broadcasts, its `passphrase`, read at run time from exactly one source, the `file` that contains it or the `variable` of the file of secrets that names it, so the passphrase never enters the store, its `priority`, and the `addressing` of version 4 and version 6 of the internet protocol |
 | `wifi.addressing` | the method by which a wifi network obtains its addresses of `internet_protocol_version_4` and `internet_protocol_version_6`: `automatic`, the default, `link_local`, `shared` with other machines or `disabled` |
 | `tunnel.route` | a route a tunnel adds, by its destination and its metric |
 

@@ -1,7 +1,9 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  recording = platform.tree.ports.flavors.session.desktop.capture.recording;
+  inherit (cymenixos)
+    type
+    ;
+  inherit (cymenixos.tree.ports.flavors.session.desktop.capture) recording;
   marker_name = marker: marker.name;
   errors =
     value:
@@ -42,7 +44,7 @@ in
     name = "the recording requires the directories of the person";
     outcome = {
       inherit (recording.dependencies.directories) variant;
-      key = recording.dependencies.directories.port.key;
+      inherit (recording.dependencies.directories.port) key;
     };
     expectation = {
       variant = "adapter";
@@ -51,7 +53,8 @@ in
   }
   {
     name = "the interface of the recording is the interface of an application";
-    outcome = recording.interface == platform.structures.applications.application;
+    outcome =
+      recording.interface == cymenixos.linux.structures.applications.application;
     expectation = true;
   }
 ]

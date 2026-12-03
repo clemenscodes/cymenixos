@@ -23,3 +23,20 @@ The initramfs loads `btrfs` and, before it, the modules of every checksum btrfs 
 `crc32c`, `xxhash64`, `sha256` and `blake2b-256`, which btrfs requests only once it mounts and
 which the closure of the modules does not follow on its own, since they are soft dependencies. The
 running system receives the tools of `btrfs-progs`.
+
+Its interface states its `writer`, the program `btrfs-writer`, which gives every file of the
+directory it receives to root, moves the content of the mount point of every subvolume into the
+directory of that subvolume, and writes the file system with every subvolume and the label of its
+partition or its volume into the file it receives, at the size of that file, through
+`mkfs.btrfs`, so a writer of a disk knows no tool of the format. Where the file system of the
+build clones the file it receives, the writer clones the data of every file into the image
+instead of copying it, so a store of many gigabytes becomes a file system in seconds. `mkfs.btrfs`
+runs outside the preload of fakeroot, in a namespace of users in which the build is root: it reads the owner of every file through
+`nftw` of glibc, which no fakeroot intercepts, so without the namespace every file of the image,
+the store included, would belong to the user of the build, and a program that trusts only files of
+root, such as the dispatcher of NetworkManager, would refuse them.
+
+Where a subvolume states the mount point `/`, the writer first moves the content of the mount
+point of every other subvolume aside into the directory of that subvolume, leaving the empty mount
+point behind, then moves the rest of the directory into the directory of the subvolume at `/`, so
+the top of the file system contains the subvolumes alone and the subvolume at `/` the root.

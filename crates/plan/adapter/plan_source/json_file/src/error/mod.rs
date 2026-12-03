@@ -10,10 +10,10 @@ impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Read { path, description } => {
-                write!(formatter, "{path} cannot be read: {description}")
+                write!(formatter, "{path}: {description}")
             }
             Self::Decode { path, description } => {
-                write!(formatter, "{path} is no plan: {description}")
+                write!(formatter, "{path}: invalid plan: {description}")
             }
         }
     }

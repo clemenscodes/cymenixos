@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) readFile replaceStrings;
   inherit (packages)
@@ -17,8 +12,14 @@ let
     writeText
     ;
   inherit (lib) getExe optional;
-  inherit (core.module_system) adapter contribution error;
-  inherit (core) process;
+  inherit (cymenixos)
+    adapter
+    contribution
+    error
+    packages
+    ports
+    process
+    ;
   inherit (ports.flavors.session) desktop;
   idle_program = getExe hypridle;
   idle_service = {

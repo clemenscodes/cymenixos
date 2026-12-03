@@ -1,15 +1,20 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins)
+    concatStringsSep
     filter
     head
     match
     readFile
     removeAttrs
     ;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
-  hyprland = platform.tree.nodes."flavors/session/desktop".adapters.hyprland;
+  inherit (cymenixos)
+    contribution
+    filling
+    type
+    ;
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
+  hyprland = cymenixos.tree.nodes."flavors/session/desktop".adapters.hyprland;
   desktop_node = node_settings: { adapter = "hyprland"; } // node_settings;
   default_node = desktop_node { };
   rule_node = rule: desktop_node { adapters.hyprland.window_rules = [ rule ]; };
@@ -48,6 +53,22 @@ let
   line_presence =
     pattern: source: match "(.*\n)?${pattern}\n.*" (readFile source) != null;
   default_source = desktop_source default_node;
+  translucent_node = desktop_node {
+    appearance.theme.palette = {
+      accent = "#33ccffee";
+      highlight = "#00ff99ee";
+      border = "#595959aa";
+    };
+  };
+  translucent_source = configuration_source {
+    desktop = translucent_node;
+    extension = theme;
+  };
+  translucent_presence = source_presence translucent_source;
+  active_translucent_pattern = concatStringsSep ", " [
+    ".*active_border.*rgb[(]\"#33ccffee\"[)]"
+    "rgb[(]\"#00ff99ee\"[)].*"
+  ];
   source_presence = source: pattern: line_presence pattern source;
   default_security = (fixture.desktop_flavor default_node).security;
   grantless_security = default_security // {
@@ -130,17 +151,29 @@ let
       collections.wallpapers = directory;
     };
   };
+  wallpaper_text =
+    desktop: extension:
+    let
+      programs = values { inherit desktop extension; } [ "programs" ];
+      wallpaper_presence = program: program.name == "random-wallpaper";
+    in
+    (head (filter wallpaper_presence programs)).text;
   wallpaper_directory =
     extension:
-    let
-      programs = values {
-        desktop = default_node;
-        inherit extension;
-      } [ "programs" ];
-      wallpaper_presence = program: program.name == "random-wallpaper";
-      program = head (filter wallpaper_presence programs);
-    in
-    match ".*wallpapers=\"[$]HOME/([^\"]*)\".*" program.text;
+    match ".*wallpapers=\"[$]HOME/([^\"]*)\".*" (
+      wallpaper_text default_node extension
+    );
+  collection_node = desktop_node {
+    wallpapers = {
+      type = "derivation";
+      outPath = "/walls";
+    };
+  };
+  wallpaper_sources =
+    desktop:
+    match ".*find \"[$]wallpapers\" ([^ ]*) ?-mindepth.*" (
+      wallpaper_text desktop { }
+    );
   lid_node = desktop_node { lid.display = "eDP-1"; };
   binding_node = desktop_node {
     key_bindings = [
@@ -346,7 +379,7 @@ in
   }
   {
     name = "the cursor of the appearance is set by its name and its size";
-    outcome = line_presence ".*hyprctl\" setcursor Bibata-Modern-Classic 16[)]" (
+    outcome = line_presence ".*/bin/hyprctl setcursor Bibata-Modern-Classic 16\"[)]" (
       extension_source cursor
     );
     expectation = true;
@@ -354,7 +387,7 @@ in
   {
     name = "an exception of the size of the cursor wins over the cursor";
     outcome =
-      line_presence ".*hyprctl\" setcursor Bibata-Modern-Classic 48[)]"
+      line_presence ".*/bin/hyprctl setcursor Bibata-Modern-Classic 48\"[)]"
         (configuration_source {
           desktop = large_cursor_node;
           extension = cursor;
@@ -369,7 +402,7 @@ in
   {
     name = "the palette of the theme colors the borders of the windows";
     outcome = {
-      active = line_presence (".*active_border.*rgb[(]\"#8aadf4\"[)], rgb[(]\"#f4dbd6\"[)].*") (
+      active = line_presence ".*active_border.*rgb[(]\"#8aadf4\"[)], rgb[(]\"#f4dbd6\"[)].*" (
         extension_source theme
       );
       inactive = line_presence ".*inactive_border.*rgb[(]\"#494d64\"[)]" (
@@ -379,6 +412,19 @@ in
     expectation = {
       active = true;
       inactive = true;
+    };
+  }
+  {
+    name = "the exception of the desktop colors the borders with an opacity";
+    outcome = {
+      active = translucent_presence active_translucent_pattern;
+      inactive = translucent_presence ".*inactive_border.*rgb[(]\"#595959aa\"[)]";
+      opacity = translucent_presence ".*return \"rgba[(]\" .. digits .. \"[)]\"";
+    };
+    expectation = {
+      active = true;
+      inactive = true;
+      opacity = true;
     };
   }
   {
@@ -439,6 +485,17 @@ in
       default_directory = [ "Pictures/wallpaper" ];
       own_directory = [ "Walls" ];
     };
+  }
+  {
+    name = "the wallpapers come from a collection the desktop states beside the directory of alice";
+    outcome = map wallpaper_sources [
+      default_node
+      collection_node
+    ];
+    expectation = [
+      [ "" ]
+      [ "/walls" ]
+    ];
   }
   {
     name = "a desktop needs no sound of its person";

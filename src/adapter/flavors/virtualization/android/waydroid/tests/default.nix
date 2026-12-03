@@ -1,16 +1,12 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
     head
     match
     ;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/virtualization/android";
+  inherit (cymenixos) filling type;
+  node = cymenixos.tree.nodes."flavors/virtualization/android";
   inherit (node.adapters) waydroid;
   outcome =
     {
@@ -168,7 +164,7 @@ in
   {
     name = "waydroid writes its rules of nftables by default";
     outcome = default_settings.package.outPath;
-    expectation = packages.waydroid-nftables.outPath;
+    expectation = cymenixos.packages.waydroid-nftables.outPath;
   }
   {
     name = "a package that is a text is refused";

@@ -1,10 +1,4 @@
-{
-  core,
-  platform,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
@@ -12,7 +6,7 @@ let
     readFile
     split
     ;
-  inherit (packages)
+  inherit (cymenixos.packages)
     age
     coreutils
     lib
@@ -21,14 +15,15 @@ let
     writeShellApplication
     ;
   inherit (lib) concatMapStrings optional;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    ports
+    process
     structure
     type
     ;
-  inherit (core) process;
-  inherit (platform.structures.secrets) identities;
+  inherit (cymenixos.linux.structures.secrets) identities;
   secrets_directory = "/run/secrets";
   decryption_program = writeShellApplication {
     name = "decrypt_secret";
@@ -54,7 +49,7 @@ let
   destination = secret: "${secrets_directory}/${secret.name}";
   machine_ownership = secret: secret.owner == null;
   account_ownership = secret: secret.owner != null;
-  owner_name = secret: if machine_ownership secret then "root" else secret.owner;
+  owner_name = secret: if machine_ownership secret then "0:0" else secret.owner;
 in
 adapter {
   port = ports.flavors.security.secrets;

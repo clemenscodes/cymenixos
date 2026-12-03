@@ -1,6 +1,11 @@
 { lib }:
 let
-  inherit (builtins) attrNames concatStringsSep groupBy;
+  inherit (builtins)
+    attrNames
+    concatStringsSep
+    groupBy
+    head
+    ;
   inherit (lib) concatMapStrings escapeShellArg;
   access_path = access: access.path;
   access_entry = access: "user:${access.account}:${access.permissions}";
@@ -8,22 +13,31 @@ let
   preamble = ''
     state_file=${state_file}
     next_file="$state_file.next"
+    assume_owner() {
+      owner="$1"
+      shift
+      setpriv --reuid "$owner" --regid "$owner" --init-groups -- "$@"
+    }
     place_tree() {
-      tree="$1"
-      entries="$2"
-      printf '%s\n' "$tree" >> "$next_file"
-      if [ -e "$tree" ]; then
-        setfacl --recursive --modify "$entries" -- "$tree"
-        find "$tree" -type d -exec setfacl --default --modify "$entries" -- {} +
+      owner="$1"
+      tree="$2"
+      entries="$3"
+      printf '%s %s\n' "$owner" "$tree" >> "$next_file"
+      if assume_owner "$owner" test -e "$tree"; then
+        assume_owner "$owner" find -P "$tree" ! -user "$owner" -prune -o \
+          -exec setfacl --physical --modify "$entries" -- {} +
+        assume_owner "$owner" find -P "$tree" ! -user "$owner" -prune -o \
+          -type d -exec setfacl --physical --default --modify "$entries" -- {} +
       else
-        echo "the tree $tree is absent, so its grants wait for it" >&2
+        echo "file-tree-access: $tree absent, grants pending" >&2
       fi
     }
     mkdir --parents /var/lib/cymenixos
     if [ -f "$state_file" ]; then
-      while IFS= read -r tree; do
-        if [ -e "$tree" ]; then
-          setfacl --recursive --remove-all -- "$tree"
+      while IFS=' ' read -r owner tree; do
+        if assume_owner "$owner" test -e "$tree"; then
+          assume_owner "$owner" find -P "$tree" ! -user "$owner" -prune -o \
+            -exec setfacl --physical --remove-all -- {} +
         fi
       done < "$state_file"
     fi
@@ -42,9 +56,16 @@ in
       tree_line =
         path:
         let
-          entries = concatStringsSep "," (map access_entry tree_accesses.${path});
+          path_accesses = tree_accesses.${path};
+          inherit (head path_accesses) owner;
+          entries = concatStringsSep "," (map access_entry path_accesses);
+          arguments = map escapeShellArg [
+            owner
+            path
+            entries
+          ];
         in
-        "place_tree ${escapeShellArg path} ${escapeShellArg entries}\n";
+        "place_tree ${concatStringsSep " " arguments}\n";
     in
     preamble + concatMapStrings tree_line (attrNames tree_accesses) + conclusion;
 }

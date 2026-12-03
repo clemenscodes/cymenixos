@@ -5,14 +5,31 @@ generation `<machine generation>/flavors/<flavor>`. `cymenixos activate <entry>`
 flavor generation of an entry, a flavor generation or a file directly inside it such as its plan
 `activation`, while the machine starts; `cymenixos boot <generation>` makes a machine generation
 the one the machine boots next, with an entry in the menu for every flavor of every machine
-generation of the profile and its default flavor as the first; `cymenixos switch <generation>`
+generation of the profile and its default flavor as the first, and follows its plan `boot`, so it
+also runs on a machine that another system, such as NixOS, runs now; `cymenixos switch <generation>`
 switches the running machine to a machine generation whose change costs at most an activation, in
 the flavor that runs now where the generation has it and in its default flavor where it does not;
 `cymenixos roll-back` switches to the machine generation before the current one, with the same
 choice of flavor; `cymenixos place <home generation> <state directory>` places the generation of
 a home with the rights of whoever runs it, writing every file beside its path and renaming it over
 the path, and removes every link and file of the home that the record in the state directory names
-and the home generation no longer states; `cymenixos rights <account>` lists every grant the account has in the current
+and the home generation no longer states; `cymenixos home activate <home generation>`, which the
+activation of the machine runs with the rights of every account and the home of the machine,
+places the generation of the home the account runs now, its own where it has switched to one and
+the home of the machine otherwise; `cymenixos home switch <home generation>` realises a generation
+of a home through the package store, without privilege, roots it in the profile of the homes of the
+account and places it; `cymenixos home roll-back` places the generation before the current one,
+and the home of the machine after the first generation of the account; `boot` and `switch` resolve the generation they receive to
+its path in the store, so a link to it, such as `result` of `nix build`, never reaches the profile
+or the menu; each `home` request finds
+the state directory of the account at `$HOME/.local/state/cymenixos`; `cymenixos rights <account>`
+lists every grant the account has in the current
 generation, and `cymenixos rights --resource <resource>` every grant that reaches the resource,
-each with its role, its condition and its mechanisms, as the manifest of the current
-flavor generation states them. Every error reaches the standard error with its reason.
+one line each, such as `cymenixos: account alice: power.reboot, own grant, by polkit_rule`, with
+its role, its condition and its mechanisms, as the manifest of the current flavor generation states
+them. Every line starts with `cymenixos:`, and every error reaches the standard error as
+`error: cymenixos: <cause>`, such as `error: cymenixos: change needs a reboot, use boot`, and the
+program ends with the status 1, except a `switch` or a `roll-back` whose change costs more than an
+activation, which ends with the status 3, so a script tells that the generation needs `boot` and a
+restart from every other error without reading the text; the status 2 stays the one of an argument
+the program does not take.

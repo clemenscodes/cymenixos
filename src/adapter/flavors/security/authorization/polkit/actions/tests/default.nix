@@ -1,7 +1,7 @@
-{ packages }:
+{ cymenixos, ... }:
 let
   inherit (builtins) elem length;
-  inherit (packages) lib;
+  inherit (cymenixos.packages) lib;
   actions = import ../. { inherit lib; };
   identities =
     resource_name: kind_name:
@@ -55,7 +55,15 @@ in
     expectation = {
       reboot = true;
       manage = true;
-      count = 25;
+      count = 27;
     };
+  }
+  {
+    name = "the realtime scheduling is the realtime and the high priority of RealtimeKit";
+    outcome = identities "realtime_scheduling" "realtime_scheduling";
+    expectation.use = [
+      "org.freedesktop.RealtimeKit1.acquire-real-time"
+      "org.freedesktop.RealtimeKit1.acquire-high-priority"
+    ];
   }
 ]

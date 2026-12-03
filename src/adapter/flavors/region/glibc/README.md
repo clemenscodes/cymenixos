@@ -12,3 +12,7 @@ the port states one, and `LOCALE_ARCHIVE` names the archive of its `locale_archi
 names another. Its interface offers the language by its locale and by its tag of BCP 47, the
 locale without its encoding and its modifier and with a hyphen in place of the underscore, such as
 `de-DE` for `de_DE.UTF-8`, every format with its locale and the time zone.
+
+A `language` that is no locale of glibc, such as the tag `de-DE` instead of the locale
+`de_DE.UTF-8`, is an error at the adapter, since glibc would ignore it and every program of the
+session would run without a locale.

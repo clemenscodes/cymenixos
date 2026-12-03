@@ -1,6 +1,7 @@
 { core, platform }:
 let
   inherit (builtins)
+    attrNames
     elemAt
     filter
     head
@@ -13,6 +14,17 @@ let
     source = "/kitty.conf";
     mode = "0644";
   };
+  profile_line =
+    user:
+    let
+      profile = "/home/${user}/.local/state/cymenixos/profile";
+    in
+    {
+      search = "export PATH=\"${profile}/bin:\${PATH}\"\n";
+      data = "export XDG_DATA_DIRS=\"${profile}/share:/usr/local/share:/usr/share\"\n";
+    };
+  alice_lines = profile_line "alice";
+  bob_lines = profile_line "bob";
   keys_step = program_step "keys" "/sops" [ "--decrypt" ] [ ];
   contribution_record = value: {
     path = [
@@ -112,11 +124,6 @@ in
         kind = "file";
         mode = "0644";
       }
-      {
-        path = "/home/alice/.local/state/cymenixos/environment";
-        kind = "file";
-        mode = "0644";
-      }
     ];
   }
   {
@@ -162,9 +169,20 @@ in
     };
   }
   {
+    name = "the generation of a home contains the variables of the sessions of its user";
+    outcome = attrNames alice_home.generation.entries;
+    expectation = [
+      "activation"
+      "configuration.json"
+      "environment"
+      "profile"
+    ];
+  }
+  {
     name = "a variable that two roles state with the same value is one line";
     outcome = alice_home.session_environment;
-    expectation = "TERMINAL DEFAULT=\"kitty\"\n";
+    expectation =
+      alice_lines.search + "export TERMINAL=\"kitty\"\n" + alice_lines.data;
   }
   {
     name = "two different values of a single valued variable are a collision";
@@ -175,10 +193,7 @@ in
           (editor_variable [ "zed" ] "zed")
         ]).errors;
     expectation = [
-      (
-        "session_variables.EDITOR: the contributors neovim and zed "
-        + "state it with different values"
-      )
+      "session_variables.EDITOR: different values from neovim and zed"
     ];
   }
   {
@@ -202,13 +217,27 @@ in
           };
         }
       ]).session_environment;
-    expectation = "LD_LIBRARY_PATH DEFAULT=\"/usr/lib/dri:/usr/lib/sane\"\n";
+    expectation =
+      "export LD_LIBRARY_PATH=\"/usr/lib/dri:/usr/lib/sane\"\n"
+      + bob_lines.search
+      + bob_lines.data;
   }
   {
     name = "a quote in a value is escaped in the written line";
     outcome =
-      (variable_home [ (editor_variable [ "neovim" ] "say \"hi\"") ])
+      (variable_home [ (editor_variable [ "neovim" ] "print \"hi\"") ])
       .session_environment;
-    expectation = "EDITOR DEFAULT=\"say \\\"hi\\\"\"\n";
+    expectation =
+      "export EDITOR=\"print \\\"hi\\\"\"\n" + bob_lines.search + bob_lines.data;
+  }
+  {
+    name = "a home links the services the account services define for its user";
+    outcome =
+      (home {
+        user_name = "bob";
+        contribution_records = [ ];
+        service_directory = "/account-services-bob";
+      }).generation.entries.services;
+    expectation = "/account-services-bob";
   }
 ]

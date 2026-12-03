@@ -32,8 +32,6 @@ impl process_replacement::ProcessReplacement for ProcessReplacement {
             process_command.env(name, value);
         }
         let source = process_command.exec();
-        Err(Error {
-            description: source.to_string(),
-        })
+        Err(Error::from(source.to_string()))
     }
 }

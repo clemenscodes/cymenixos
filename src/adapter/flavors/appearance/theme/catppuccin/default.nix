@@ -1,11 +1,12 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (core.module_system) adapter structure type;
+  inherit (cymenixos)
+    adapter
+    ports
+    structure
+    type
+    ;
   inherit (structure) field;
   flavor_palettes = {
     latte = {
@@ -158,6 +159,16 @@ adapter {
       inherit (settings) flavor accent;
       colors = flavor_palettes.${flavor};
       mode = if flavor == "latte" then "light_mode" else "dark_mode";
+      terminal_colors = {
+        inherit (colors)
+          red
+          green
+          yellow
+          blue
+          ;
+        magenta = colors.pink;
+        cyan = colors.teal;
+      };
       palette = {
         background = colors.base;
         foreground = colors.text;
@@ -171,6 +182,29 @@ adapter {
           error = colors.red;
           success = colors.green;
           warning = colors.yellow;
+        };
+        terminal = {
+          regular_colors = terminal_colors // {
+            black = colors.surface1;
+            white = colors.subtext1;
+          };
+          bright_colors = terminal_colors // {
+            black = colors.surface2;
+            white = colors.subtext0;
+          };
+          borders = {
+            focus = colors.lavender;
+            rest = colors.overlay0;
+          };
+          tabs = {
+            focus = colors.mauve;
+            rest = colors.mantle;
+          };
+          marks = [
+            colors.lavender
+            colors.mauve
+            colors.sapphire
+          ];
         };
       };
     in

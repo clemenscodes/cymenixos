@@ -1,10 +1,14 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    collection
+    contribution
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins)
     attrValues
     concatMap
@@ -20,13 +24,6 @@ let
     recursiveUpdate
     ;
   inherit (lib.generators) toGitINI;
-  inherit (core.module_system) collection;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field;
   inherit (ports) preferences;
   inherit (ports.flavors.applications) keys mail text;

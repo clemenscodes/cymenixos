@@ -56,9 +56,6 @@ let
       subdirectories = concatMap (source_subdirectories path) path_sources;
     in
     unique subdirectories;
-  declaration_arguments = arguments // {
-    inherit (tree) ports;
-  };
   declaration =
     path:
     let
@@ -67,7 +64,7 @@ let
     if stated_sources == [ ] then
       null
     else
-      import (location (head stated_sources) path) declaration_arguments;
+      import (location (head stated_sources) path) arguments;
   walk_entrance_presence =
     value:
     value == null

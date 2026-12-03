@@ -29,10 +29,6 @@ machine_run.gate {
   name = "bios_boot";
   inherit machine;
   boot_source = "disk";
-  report_tag = "BIOS_BOOT";
+  report_tag = "bios_boot";
   success_report = "cymenixos login:";
-  success_commands = ''
-    echo "[BIOS_BOOT] the BIOS of QEMU started GRUB from the disk, and" \
-      "the machine reached the login prompt."
-  '';
 }

@@ -12,30 +12,18 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ModeNotOctal { text } => {
-                write!(formatter, "the mode {text} is not written in octal digits")
-            }
-            Self::ModeExcess { text } => {
-                write!(formatter, "the mode {text} exceeds 7777 in octal")
-            }
+            Self::ModeNotOctal { text } => write!(formatter, "mode {text}: not octal"),
+            Self::ModeExcess { text } => write!(formatter, "mode {text}: above 7777"),
             Self::UnknownCapability { text, name } => {
-                write!(
-                    formatter,
-                    "the capabilities {text} name {name}, which is no capability"
-                )
+                write!(formatter, "capabilities {text}: unknown capability {name}")
             }
             Self::MalformedCapabilityText { text, clause } => {
-                write!(
-                    formatter,
-                    "the capabilities {text} are not written as cap_from_text reads them, in the clause {clause}"
-                )
+                write!(formatter, "capabilities {text}: invalid clause {clause}")
             }
-            Self::PartialEffectiveCapabilities { text } => {
-                write!(
-                    formatter,
-                    "the capabilities {text} raise some permitted or inheritable capabilities into the effective set and others not, and a file raises all or none"
-                )
-            }
+            Self::PartialEffectiveCapabilities { text } => write!(
+                formatter,
+                "capabilities {text}: effective flag on some capabilities only"
+            ),
         }
     }
 }

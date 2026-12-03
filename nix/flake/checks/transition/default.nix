@@ -16,17 +16,15 @@ let
   inherit (core) process;
   inherit (machine_run) report_invocation rest_invocation successor_step;
   marker_path = "/var/lib/cymenixos-gate/rollback";
-  second_text = "[TRANSITION] the transition reached generation 2";
+  second_text = "probe: generation 2 reached";
   second_report = report_invocation second_text;
-  rollback_witness_text = "[TRANSITION] the rollback reached generation 1";
+  rollback_witness_text = "probe: rolled back to generation 1";
   rollback_report = report_invocation rollback_witness_text;
   marker_directory = process.invocation "${coreutils}/bin/mkdir" [
     "--parents"
     (dirOf marker_path)
   ];
   marker_touch = process.invocation "${coreutils}/bin/touch" [ marker_path ];
-  rollback_text = "rolled back to generation 1";
-  switch_report = "the machine switched to generation 2 and ${rollback_text}.";
   quoted_report = text: "\"${text}\"";
   foreign_program = callPackage ./foreign_program { };
   check_script =
@@ -101,10 +99,10 @@ let
     ];
   };
   reports = [
-    "the transition reached generation 2"
-    "a program built elsewhere runs"
-    "the file hierarchy of generation 1 is in place"
-    "the switch replaced the edited /etc/hostname"
+    second_text
+    "probe: foreign program running"
+    "probe: hierarchy of generation 1 in place"
+    "probe: /etc/hostname replaced"
   ];
   quoted_reports = concatStringsSep " " (map quoted_report reports);
   second_errors = map core.error.description second_machine.errors;
@@ -116,15 +114,14 @@ else
     name = "transition";
     machine = first_machine;
     boot_source = "kernel";
-    report_tag = "TRANSITION";
-    success_report = "the rollback reached generation 1";
+    report_tag = "transition";
+    success_report = rollback_witness_text;
     success_commands = ''
       for report in ${quoted_reports}; do
         if ! grep --quiet --text "$report" serial.log; then
-          echo "[TRANSITION] the console lacks the report: $report."
+          echo "error: transition: report missing: $report"
           exit 1
         fi
       done
-      echo "[TRANSITION] ${switch_report}"
     '';
   }

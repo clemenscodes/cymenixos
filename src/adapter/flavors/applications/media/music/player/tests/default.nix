@@ -1,7 +1,7 @@
-{ platform }:
+{ cymenixos }:
 let
   inherit (builtins) attrNames;
-  player = platform.tree.ports.flavors.applications.media.music.player;
+  inherit (cymenixos.tree.ports.flavors.applications.media.music) player;
   marker_name = marker: marker.name;
   inherit (player.dependencies) server;
 in

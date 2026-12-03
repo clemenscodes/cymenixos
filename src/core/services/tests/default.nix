@@ -16,8 +16,57 @@ let
         inherit value;
       }
     );
+  readiness_descriptions =
+    readiness:
+    map core.error.description (
+      type.specification_errors {
+        type = structures.service;
+        value = daemon // {
+          inherit readiness;
+        };
+      }
+    );
+  probe = core.process.invocation "/usr/bin/test" [ "-S" ];
+  bus_port = core.module_system.port { adapter_cost = null; };
 in
 [
+  {
+    name = "a service depends on a port by its value";
+    outcome = service_errors (daemon // { dependencies = [ bus_port ]; });
+    expectation = [ ];
+  }
+  {
+    name = "a service never depends on a port by its key";
+    outcome = service_errors (
+      daemon // { dependencies = [ "flavors.(flavor).services.message_bus" ]; }
+    );
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a readiness of a probe that states its probe conforms";
+    outcome = readiness_descriptions {
+      variant = "probe";
+      inherit probe;
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a readiness of a probe without its probe is an error";
+    outcome = readiness_descriptions { variant = "probe"; };
+    expectation = [
+      ("readiness.probe: service readiness of variant probe requires this " + "field")
+    ];
+  }
+  {
+    name = "a probe beside a readiness of its execution is an error";
+    outcome = readiness_descriptions { inherit probe; };
+    expectation = [
+      (
+        "readiness.probe: service readiness of variant execution admits "
+        + "nothing here"
+      )
+    ];
+  }
   {
     name = "the init receives the services and the steps of the start";
     outcome = attrNames work.system.fields;
@@ -27,12 +76,14 @@ in
     ];
   }
   {
-    name = "a service is a name, an invocation and its log";
+    name = "a service is a name, an invocation, its log, its dependencies and its readiness";
     outcome = attrNames structures.service.fields;
     expectation = [
+      "dependencies"
       "invocation"
       "log"
       "name"
+      "readiness"
     ];
   }
   {

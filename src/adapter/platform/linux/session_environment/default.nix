@@ -62,7 +62,7 @@ let
       contributors = map record_path named_records.${name};
     };
   collision_names = filter collision_presence (attrNames named_records);
-  escaped_value = replaceStrings [ "\\" "\"" ] [ "\\\\" "\\\"" ];
+  escaped_value = replaceStrings [ "\\" "\"" "`" ] [ "\\\\" "\\\"" "\\`" ];
 in
 {
   variables = mapAttrs (_: joined_value) named_records;

@@ -5,6 +5,8 @@
 }:
 let
   inherit (builtins)
+    attrNames
+    concatStringsSep
     attrValues
     concatMap
     elem
@@ -30,25 +32,34 @@ let
   platform_packages = packages // import ./packages { inherit packages; };
   structures = import ./structures { inherit core; };
   session_environment = import ./session_environment { inherit core; };
-  paths.graphical_session_program = "/usr/libexec/cymenixos/graphical-session-services";
-  grub_menu = import ./grub_menu;
+  paths = {
+    graphical_session_program = "/usr/libexec/cymenixos/graphical-session-services";
+    runtime_directory = "/run/user";
+    home_environment = "${state_path}/home/environment";
+    home_services = "${state_path}/home/services";
+    font_cache = "/usr/lib/fontconfig/cache";
+  };
+  boot_menu = import ./boot_menu;
+  grub_menu = import ./grub_menu { inherit boot_menu; };
+  image_writer = import ./image_writer { inherit boot_menu; };
   file_system_declarations = import ./file_system_declarations;
   terminal_login = import ./terminal_login;
+  font_configuration = import ./font_configuration;
+  applications = import ./applications;
+  checkout = import ./checkout { inherit core; };
   capability_wrapper = callPackage ./capability_wrapper {
     inherit transition_program;
   };
+  bus_name_readiness = callPackage ./bus_name_readiness { inherit core; };
   account_home =
     account_name:
     if account_name == "root" then "/root" else "/home/${account_name}";
   state_path = ".local/state/cymenixos";
   profile_path = "${state_path}/profile";
-  environment_path = "${state_path}/environment";
   account_path = path: account_name: "${account_home account_name}/${path}";
   account_profile = account_path profile_path;
-  account_environment = account_path environment_path;
   generation_link = "/run/cymenixos/generation";
-  home_activation =
-    account_name: "${generation_link}/homes/${account_name}/activation";
+  machine_home = account_name: "${generation_link}/homes/${account_name}";
   inherit (core.authority) machine_roots account_roots;
   home = import ./home {
     inherit
@@ -59,41 +70,62 @@ let
       account_home
       state_path
       profile_path
-      environment_path
       session_environment
       ;
   };
-  tree = import ../tree { inherit core lib; } {
-    sources = [ ../.. ] ++ sources;
-    roots = machine_roots ++ account_roots;
-    arguments = {
+  linux = {
+    inherit
+      structures
+      session_environment
+      paths
+      grub_menu
+      boot_menu
+      image_writer
+      file_system_declarations
+      terminal_login
+      font_configuration
+      applications
+      bus_name_readiness
+      checkout
+      ;
+    private_directory = path: {
+      inherit path;
+      mode = "0700";
+    };
+  };
+  module_system_members = removeAttrs core.module_system [
+    "error"
+    "tree"
+    "configuration"
+  ];
+  configuration_constructors = import ./configuration_constructors {
+    inherit tree;
+    inherit (core) error;
+  };
+  cymenixos =
+    core
+    // module_system_members
+    // {
       inherit
-        core
+        ports
+        tree
+        linux
         plan_file
         transition_program
         crate_families
         capability_wrapper
         account_home
         account_profile
-        account_environment
-        environment_path
-        home_activation
+        machine_home
         ;
+      inherit (configuration_constructors) settings collections machine;
       packages = platform_packages;
-      platform = {
-        inherit
-          structures
-          session_environment
-          paths
-          grub_menu
-          file_system_declarations
-          terminal_login
-          ;
-        private_directory = path: {
-          inherit path;
-          mode = "0700";
-        };
-      };
+    };
+  tree = import ../tree { inherit core lib; } {
+    sources = [ ../.. ] ++ sources;
+    roots = machine_roots ++ account_roots;
+    arguments = {
+      inherit cymenixos;
     };
   };
   assembly_source = ../../../application/machine_assembly;
@@ -128,6 +160,32 @@ let
       flavor_manifest_entries = filter (flavor_entry_presence flavor) entries;
     in
     map manifest_record flavor_manifest_entries;
+  platform_extension =
+    consumer_sources:
+    import ./. {
+      inherit core packages;
+      sources = sources ++ consumer_sources;
+    };
+  resolution_text =
+    errors: concatStringsSep "\n" (map core.error.description errors);
+  configuration =
+    directory:
+    let
+      result = configuration_constructors.resolution { inherit cymenixos; } directory;
+    in
+    if result.errors == [ ] then
+      result.configuration
+    else
+      throw (resolution_text result.errors);
+  load =
+    directory:
+    {
+      extensions ? [ ],
+    }:
+    if extensions == [ ] then
+      machine_value (configuration directory)
+    else
+      (platform_extension extensions).load directory { };
   machine_value =
     configuration:
     let
@@ -178,10 +236,15 @@ let
             && (record.entry_names.flavor or null) == flavor
             && (record.entry_names.user or null) == user_name;
           home_records = filter home_presence outcome.contribution_records;
+          account_services_port = ports.flavors.session.account_services;
+          account_services = flavor_interface outcome account_services_port flavor;
+          service_directories =
+            if account_services == null then { } else account_services.service_directories;
         in
         home {
           inherit user_name;
           contribution_records = home_records;
+          service_directory = service_directories.${user_name} or null;
         };
       flavor_homes = flavor: genAttrs (flavor_users flavor) (user_home flavor);
       home_link = flavor: user_name: {
@@ -219,7 +282,7 @@ let
         generation = flavor_generation flavor;
         inherit (hierarchy flavor) kernel initramfs;
         parameters = (hierarchy flavor).parameters ++ [
-          "init=${generation}/flavors/${flavor}/activation"
+          (boot_menu.activation_parameter generation flavor)
         ];
       };
       flavors = genAttrs flavor_names boot_entry;
@@ -244,8 +307,6 @@ let
       ];
       port_file_systems = port: map file_system (port_instances outcome port);
       file_systems = concatMap port_file_systems file_system_ports;
-      default_difference = flavor: flavor != default_flavor;
-      remaining_flavors = filter default_difference flavor_names;
       flavors_directory = identifier ports.flavors.path;
       flavor_collection_presence =
         collection: collection.directory == flavors_directory;
@@ -295,10 +356,36 @@ let
           pools
           file_systems
           ;
-        flavor_order = [ default_flavor ] ++ remaining_flavors;
+        flavor_order = boot_menu.flavor_order {
+          inherit flavor_names default_flavor;
+        };
         homes = genAttrs flavor_names flavor_homes;
         manifests = genAttrs flavor_names flavor_manifest;
         bootloader = single_interface outcome ports.system.startup.bootloader;
+      };
+  account_value =
+    { machine, configuration }:
+    let
+      configuration_errors = core.authority.configuration_errors configuration;
+      inherit (configuration.authority) account_name;
+      entry = configuration.preferences.${account_name} or { };
+      machine_preferences = machine.preferences or { };
+      preferences = machine_preferences // {
+        ${account_name} = entry;
+      };
+      account_machine = machine_value (machine // { inherit preferences; });
+      flavor_names = attrNames account_machine.homes;
+      flavor_home =
+        flavor: account_machine.homes.${flavor}.${account_name}.generation;
+    in
+    if configuration_errors != [ ] then
+      { errors = configuration_errors; }
+    else if account_machine.errors != [ ] then
+      { inherit (account_machine) errors; }
+    else
+      {
+        errors = [ ];
+        homes = genAttrs flavor_names flavor_home;
       };
 in
 {
@@ -308,21 +395,22 @@ in
     transition_program
     account_home
     account_profile
-    account_environment
-    home_activation
+    machine_home
     home
     structures
     session_environment
     paths
     grub_menu
+    boot_menu
+    image_writer
     file_system_declarations
     terminal_login
+    font_configuration
+    applications
     ;
+  inherit cymenixos configuration load;
   machine = machine_value;
-  extension =
-    consumer_sources:
-    import ./. {
-      inherit core packages;
-      sources = sources ++ consumer_sources;
-    };
+  account = account_value;
+  packages = platform_packages;
+  extension = platform_extension;
 }

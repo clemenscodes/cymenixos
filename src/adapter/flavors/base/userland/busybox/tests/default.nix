@@ -1,4 +1,4 @@
-{ platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -6,8 +6,8 @@ let
     match
     parseDrvName
     ;
-  inherit (platform.tree.ports.flavors.base) userland;
-  adapter = platform.tree.nodes."flavors/base/userland".adapters.busybox;
+  inherit (cymenixos.tree.ports.flavors.base) userland;
+  adapter = cymenixos.tree.nodes."flavors/base/userland".adapters.busybox;
   inherit (adapter.implementation { }) interface;
   inherit (interface) commands shell;
   program_name = program: (parseDrvName program.name).name;
@@ -36,13 +36,13 @@ in
   }
   {
     name = "busybox names bin sh alone as a login shell";
-    outcome = shell.login_paths;
+    outcome = shell.login.paths;
     expectation = [ "/bin/sh" ];
   }
   {
-    name = "an account of a service logs in to nologin of busybox";
-    outcome = match (store_pattern "nologin") shell.refusal;
-    expectation = [ ];
+    name = "an account of a service logs in to nologin of the hierarchy, no path of the store";
+    outcome = shell.refusal;
+    expectation = "/usr/bin/nologin";
   }
   {
     name = "busybox is the one package of its userland";
@@ -81,5 +81,10 @@ in
       program = "true";
       arguments = [ ];
     };
+  }
+  {
+    name = "an account of the busybox userland logs in with /bin/sh of the hierarchy";
+    outcome = shell.login.default_path;
+    expectation = "/bin/sh";
   }
 ]

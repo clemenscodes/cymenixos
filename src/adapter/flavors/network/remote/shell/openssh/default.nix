@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -11,7 +6,15 @@ let
     readFile
     replaceStrings
     ;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    structure
+    type
+    ;
+  inherit (cymenixos.packages)
     coreutils
     gawk
     lib
@@ -20,23 +23,10 @@ let
     writeText
     ;
   inherit (lib) mapAttrsToList optional;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field;
-  inherit (core) process;
   known_host = structure "known host" {
     host_names = field (type.list type.text) { };
     public_key = field type.text { };
-  };
-  login_structure = structure "openssh login" {
-    password = field (type.enumeration [
-      "refusal"
-      "acceptance"
-    ]) { default = "refusal"; };
   };
   password_authentication_values = {
     refusal = "no";
@@ -61,7 +51,7 @@ let
     inherit port;
   };
   configuration_template = readFile ./foreign_code/sshd_config;
-  root_key_error = core.module_system.error.mismatch.type {
+  root_key_error = cymenixos.error.mismatch.type {
     path = [
       "authorized_keys"
       "root"
@@ -87,7 +77,6 @@ adapter {
     ports.flavors.base.hierarchy
   ];
   settings = structure "openssh" {
-    login = field login_structure { default = { }; };
     known_hosts = field (type.map known_host) { default = { }; };
     minimum_modulus_bits = field type.integer { default = 3071; };
   };
@@ -110,7 +99,7 @@ adapter {
             "@host_key_file@"
           ]
           [
-            password_authentication_values.${settings.login.password}
+            password_authentication_values.${node.login.password}
             port_lines
             "${openssh}/libexec/sftp-server"
             host_key_file
@@ -140,7 +129,8 @@ adapter {
             fi
             mkdir --parents "${host_key_directory}"
             chmod 0755 "${host_key_directory}"
-            ssh-keygen -t ed25519 ${comment_option} -f "${host_key_file}" -N ""
+            ssh-keygen -q -t ed25519 ${comment_option} -f "${host_key_file}" -N ""
+            sync --file-system "${host_key_file}"
           fi
           awk '$5 >= ${minimum_bits}' "${package_moduli}" > /etc/ssh/moduli.new
           mv /etc/ssh/moduli.new /etc/ssh/moduli

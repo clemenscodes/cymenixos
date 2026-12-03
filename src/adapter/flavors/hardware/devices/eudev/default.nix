@@ -1,11 +1,6 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages)
+  inherit (cymenixos.packages)
     callPackage
     coreutils
     eudev
@@ -13,8 +8,13 @@ let
     writeTextDir
     ;
   inherit (lib) unique;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) error process;
+  inherit (cymenixos)
+    adapter
+    contribution
+    error
+    ports
+    process
+    ;
   access_table = import ./access { inherit lib; };
   access_path = "lib/udev/rules.d/72-access.rules";
   rule_groups = [
@@ -44,6 +44,7 @@ let
     };
   administration_invocation =
     arguments: process.invocation "${eudev}/bin/udevadm" arguments;
+  device_mapper_attribute = "dm/name";
   start_steps = [
     (process.step "device_daemon" (process.invocation "${eudev}/bin/udevd" [
       "--daemon"
@@ -51,9 +52,15 @@ let
     (process.step "device_trigger" (administration_invocation [
       "trigger"
       "--action=add"
+      "--attr-nomatch=${device_mapper_attribute}"
     ]) { predecessors = [ "device_daemon" ]; })
+    (process.step "device_mapper_trigger" (administration_invocation [
+      "trigger"
+      "--action=change"
+      "--attr-match=${device_mapper_attribute}"
+    ]) { predecessors = [ "device_trigger" ]; })
     (process.step "device_settlement" (administration_invocation [ "settle" ]) {
-      predecessors = [ "device_trigger" ];
+      predecessors = [ "device_mapper_trigger" ];
     })
   ];
   early_rules = "${eudev}/var/lib/udev/rules.d";
@@ -124,11 +131,13 @@ adapter {
   implementation =
     { contributions, ... }:
     let
-      rule_files = contribution.values [ "rules" "files" ] contributions;
-      rule_derivations = contribution.values [
-        "rules"
-        "derivations"
-      ] contributions;
+      rule_files = unique (contribution.values [ "rules" "files" ] contributions);
+      rule_derivations = unique (
+        contribution.values [
+          "rules"
+          "derivations"
+        ] contributions
+      );
       accesses = contribution.values [ "access" ] contributions;
       access_outcome = access_table.outcome accesses;
       access_rules = writeTextDir access_path access_outcome.text;

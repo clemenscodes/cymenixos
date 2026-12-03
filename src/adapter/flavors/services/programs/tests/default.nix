@@ -1,8 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  inherit (core) process;
-  programs = import ../. { inherit core; };
+  inherit (cymenixos) filling process type;
+  programs = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
   errors =
     value:

@@ -1,16 +1,19 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) type;
   inherit (builtins) match readFile;
-  inherit (core.module_system) type;
-  fixture = import ../../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../../tests/fixture {
+    inherit cymenixos platform;
+  };
   inherit (fixture)
     instance
     program_names
     entry_paths
     file_source
+    second_capture
     ;
-  player_node = platform.tree.nodes."flavors/applications/media/music/player";
-  ncmpcpp = player_node.adapters.ncmpcpp;
+  player_node = cymenixos.tree.nodes."flavors/applications/media/music/player";
+  inherit (player_node.adapters) ncmpcpp;
   key = "media.music.player";
   music = {
     server.adapter = "mpd";
@@ -43,7 +46,7 @@ let
     let
       text = readFile (file_source configuration_path stated_player.contributions);
     in
-    match "(.*\n)?${name}=([^\n]*)\n.*" text;
+    second_capture (match "(.*\n)?${name}=([^\n]*)\n.*" text);
   library_directory =
     directory: setting_value "mpd_music_dir" (library_player directory);
   editor_player =
@@ -135,10 +138,7 @@ in
   {
     name = "the library of the server is the music directory of ncmpcpp";
     outcome = library_directory "Tunes";
-    expectation = [
-      null
-      "\"~/Tunes\""
-    ];
+    expectation = "\"~/Tunes\"";
   }
   {
     name = "ncmpcpp beside a default editor of text assembles";
@@ -149,23 +149,14 @@ in
     name = "the default editor of the terminal is the console editor of ncmpcpp";
     outcome = editor_settings (editor_player terminal_editors);
     expectation = {
-      external = [
-        null
-        "nvim"
-      ];
-      console = [
-        null
-        "yes"
-      ];
+      external = "nvim";
+      console = "yes";
     };
   }
   {
     name = "the default editor in a window is no console editor of ncmpcpp";
     outcome = (editor_settings (editor_player window_editors)).console;
-    expectation = [
-      null
-      "no"
-    ];
+    expectation = "no";
   }
   {
     name = "editors without a default leave ncmpcpp without an external editor";

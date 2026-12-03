@@ -1,8 +1,4 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -12,6 +8,8 @@ let
     isList
     length
     match
+    readFile
+    replaceStrings
     split
     tail
     ;
@@ -19,13 +17,13 @@ let
     callPackage = _: _: "/session.conf";
     coreutils = "/coreutils";
     dbus = "/dbus";
-    inherit (packages) lib;
+    inherit (cymenixos.packages) lib;
     writeText = _: text: text;
   };
   dbus = import ../. {
-    inherit core;
-    packages = stub_packages;
-    inherit (platform.tree) ports;
+    cymenixos = cymenixos // {
+      packages = stub_packages;
+    };
   };
   init_key = "flavors.(flavor).startup.init";
   hierarchy_key = "flavors.(flavor).base.hierarchy";
@@ -176,20 +174,20 @@ in
     expectation = 1;
   }
   {
-    name = "a provider of another adapter adds its policies and its services";
+    name = "a provider adds its policies, and the bus activates none of its services";
     outcome = [
       (occurrences provider_includes (configuration provided))
       (occurrences provider_services (configuration provided))
     ];
     expectation = [
       1
-      1
+      0
     ];
   }
   {
-    name = "no provider leaves the directories of D-Bus alone";
+    name = "the bus of the system names no directory of services, so it starts no service itself";
     outcome = occurrences "<servicedir>" (configuration [ ]);
-    expectation = 1;
+    expectation = 0;
   }
   {
     name = "an access of the authorization is a policy of each of its accounts";
@@ -244,5 +242,47 @@ in
       "bus_directory"
       "machine_identifier"
     ];
+  }
+  {
+    name = "the configuration of the bus is its template of foreign code, filled";
+    outcome = configuration [ ];
+    expectation =
+      let
+        template = readFile ../foreign_code/system.conf;
+        directories = replaceStrings [ "@package@" ] [ "/dbus" ] (
+          readFile ../foreign_code/directories.conf
+        );
+      in
+      "--config-file="
+      +
+        replaceStrings
+          [ "@socket@" "@configuration@" ]
+          [
+            "/run/dbus/system_bus_socket"
+            directories
+          ]
+          template;
+  }
+  {
+    name = "D-Bus hands every variable of a session to the activation of the session bus";
+    outcome =
+      let
+        inherit
+          ((dbus.implementation {
+            node = { };
+            contributions = [ ];
+          }).interface
+          )
+          activation
+          ;
+      in
+      {
+        inherit (activation) program;
+        arguments = map argument_text activation.arguments;
+      };
+    expectation = {
+      program = "/dbus/bin/dbus-update-activation-environment";
+      arguments = [ "--all" ];
+    };
   }
 ]

@@ -1,7 +1,9 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  screenshots = platform.tree.ports.flavors.session.desktop.capture.screenshots;
+  inherit (cymenixos)
+    type
+    ;
+  inherit (cymenixos.tree.ports.flavors.session.desktop.capture) screenshots;
   inherit (screenshots.dependencies) directories;
   marker_name = marker: marker.name;
   errors =
@@ -48,7 +50,7 @@ in
     name = "the screenshots require the directories of the person";
     outcome = {
       inherit (directories) variant;
-      key = directories.port.key;
+      inherit (directories.port) key;
     };
     expectation = {
       variant = "adapter";

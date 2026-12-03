@@ -158,6 +158,13 @@ in {
           # does not inherit) booted without a console: nothing of stage 1 on screen and a long
           # blank wait until i915 took over. Keep the graphics mode GRUB is in.
           gfxpayloadBios = lib.mkIf libreboot "keep";
+          # The GRUB payload of Libreboot is built for coreboot: font and gfxterm are part of its
+          # kernel and vbe does not exist there, so the insmod lines of the generated menu only
+          # print "file not found" errors. The graphics work without them.
+          extraInstallCommands = lib.mkIf libreboot ''
+            ${pkgs.gnused}/bin/sed --in-place --regexp-extended \
+              's/^([[:space:]]*)insmod (vbe|font|gfxterm)$/\1true/' /boot/grub/grub.cfg
+          '';
           extraGrubInstallArgs = ["--modules=part_gpt btrfs luks2 cryptodisk gcry_rijndael gcry_sha256 gcry_sha512 pbkdf2 argon2"];
           extraFiles = {
             "grub/${pkgs.grub2.grubTarget}/argon2.mod" = lib.mkIf biosSupport "${pkgs.grub2}/lib/grub/${pkgs.grub2.grubTarget}/argon2.mod";

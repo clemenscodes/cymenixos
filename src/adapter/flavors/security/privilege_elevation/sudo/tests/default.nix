@@ -1,4 +1,4 @@
-{ platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -6,7 +6,8 @@ let
     head
     match
     ;
-  sudo = platform.tree.nodes."flavors/security/privilege_elevation".adapters.sudo;
+  sudo =
+    cymenixos.tree.nodes."flavors/security/privilege_elevation".adapters.sudo;
   yielded = sudo.implementation {
     node = { };
     settings = { };
@@ -16,6 +17,7 @@ let
   receiving = key: contribution: receiver_key contribution == key;
   value_for = key: (head (filter (receiving key) yielded.contributions)).value;
   hierarchy = value_for "flavors.(flavor).base.hierarchy";
+  authorization = value_for "flavors.(flavor).security.authorization";
   stack = value_for "flavors.(flavor).security.authentication.stack";
   store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
   entry_path = entry: entry.path;
@@ -27,9 +29,10 @@ in
     expectation = { };
   }
   {
-    name = "sudo contributes to the stack and the hierarchy";
+    name = "sudo contributes to the authorization, the stack and the hierarchy";
     outcome = map receiver_key yielded.contributions;
     expectation = [
+      "flavors.(flavor).security.authorization"
       "flavors.(flavor).security.authentication.stack"
       "flavors.(flavor).base.hierarchy"
     ];
@@ -64,22 +67,31 @@ in
     ];
   }
   {
-    name = "sudo enforces an authentication the whole grant requires";
-    outcome = yielded.interface.mechanism;
-    expectation = {
-      name = "sudo";
-      predicates = [ ];
-      requirements = [ "authentication" ];
-    };
+    name = "sudo realizes the machine authority through the group of each condition";
+    outcome = authorization.realizations;
+    expectation = [
+      {
+        resource_name = "machine_authority";
+        actions = [ "act" ];
+        elevation = {
+          mechanism = {
+            name = "sudo";
+            predicates = [ ];
+            requirements = [ "authentication" ];
+          };
+          groups = {
+            confirmation = "wheel";
+            conjunction = "sudo_conjunction";
+            passage = "sudo_passage";
+          };
+        };
+      }
+    ];
   }
   {
-    name = "wheel authenticates, sudo_conjunction twice and sudo_passage not";
-    outcome = yielded.interface.groups;
-    expectation = {
-      confirmation = "wheel";
-      conjunction = "sudo_conjunction";
-      passage = "sudo_passage";
-    };
+    name = "sudo states no interface";
+    outcome = yielded.interface or { };
+    expectation = { };
   }
   {
     name = "the machine has the three groups of sudo";

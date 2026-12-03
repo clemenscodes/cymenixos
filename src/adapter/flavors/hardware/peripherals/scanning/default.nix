@@ -1,9 +1,9 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) cost port presence;
+  inherit (cymenixos) cost port presence;
 in
 port {
   adapter_cost = cost.activation;
   presence = presence.option;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
 }

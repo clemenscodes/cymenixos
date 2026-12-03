@@ -1,13 +1,12 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) busybox writeText;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (cymenixos.packages) busybox writeText;
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
 in
 adapter {
   port = ports.flavors.identity.host_name;
@@ -27,6 +26,15 @@ adapter {
         "${busybox}/bin/hostname"
         [ name ]
       ) { };
+      loopback_step = process.step "loopback" (process.invocation "${busybox}/bin/ip"
+        [
+          "link"
+          "set"
+          "dev"
+          "lo"
+          "up"
+        ]
+      ) { };
     in
     {
       contributions = [
@@ -38,7 +46,10 @@ adapter {
             }
           ];
           host_names.tables = [ "${hosts_file}" ];
-          steps.transition = [ host_name_step ];
+          steps.transition = [
+            host_name_step
+            loopback_step
+          ];
         })
       ];
     };

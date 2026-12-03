@@ -1,4 +1,4 @@
-{ platform, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -7,10 +7,11 @@ let
     length
     map
     ;
-  adapter = platform.tree.nodes."flavors/identity/host_name".adapters.linux;
+  adapter = cymenixos.tree.nodes."flavors/identity/host_name".adapters.linux;
   outcome = adapter.implementation { node.name = "workstation"; };
   hierarchy = (elemAt outcome.contributions 0).value;
   step = elemAt hierarchy.steps.transition 0;
+  loopback_step = elemAt hierarchy.steps.transition 1;
   contributions_for =
     name: (adapter.implementation { node = { inherit name; }; }).contributions;
   hierarchy_for = name: (elemAt (contributions_for name) 0).value;
@@ -41,11 +42,14 @@ in
     expectation = false;
   }
   {
-    name = "the host name sets itself in one step of the transition";
+    name = "the host name sets itself and its loopback in the transition";
     outcome = map (
       transition_step: transition_step.name
     ) hierarchy.steps.transition;
-    expectation = [ "host_name" ];
+    expectation = [
+      "host_name"
+      "loopback"
+    ];
   }
   {
     name = "the step of the host name runs hostname with the name";
@@ -56,6 +60,23 @@ in
     expectation = {
       program = "hostname";
       arguments = [ "workstation" ];
+    };
+  }
+  {
+    name = "the loopback step raises the interface of the addresses of the table";
+    outcome = {
+      program = baseNameOf loopback_step.invocation.program;
+      arguments = map (argument: argument.text) loopback_step.invocation.arguments;
+    };
+    expectation = {
+      program = "ip";
+      arguments = [
+        "link"
+        "set"
+        "dev"
+        "lo"
+        "up"
+      ];
     };
   }
   {

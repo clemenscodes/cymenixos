@@ -7,8 +7,9 @@ use transition_core_entry::entry::parts::EntryParts;
 use transition_core_entry::mode::Mode;
 
 use crate::Error;
+use crate::error::parts::ErrorParts;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EntryDocument {
     Link {
@@ -29,16 +30,20 @@ pub enum EntryDocument {
 }
 
 fn try_parse_mode(path: &str, text: &str) -> Result<Mode, Error> {
-    Mode::try_from(text).map_err(|source| Error {
-        path: path.to_owned(),
-        description: source.to_string(),
+    Mode::try_from(text).map_err(|source| {
+        Error::from(ErrorParts {
+            path: path.to_owned(),
+            description: source.to_string(),
+        })
     })
 }
 
 fn try_parse_capabilities(path: &str, text: &str) -> Result<Capabilities, Error> {
-    Capabilities::try_from(text).map_err(|source| Error {
-        path: path.to_owned(),
-        description: source.to_string(),
+    Capabilities::try_from(text).map_err(|source| {
+        Error::from(ErrorParts {
+            path: path.to_owned(),
+            description: source.to_string(),
+        })
     })
 }
 
@@ -101,10 +106,10 @@ impl TryFrom<&Entry> for EntryDocument {
                 path,
                 mode: mode.to_string(),
             }),
-            Content::Mirror { .. } => Err(Error {
+            Content::Mirror { .. } => Err(Error::from(ErrorParts {
                 path,
-                description: "a mirror is never recorded, only its expansion".to_owned(),
-            }),
+                description: "mirror not expanded".to_owned(),
+            })),
         }
     }
 }

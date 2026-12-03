@@ -1,4 +1,4 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) elemAt;
   ports = {
@@ -15,10 +15,12 @@ let
     };
   };
   intel = import ../. {
-    inherit core ports;
-    packages = {
-      intel-gpu-tools = "/gpu-tools";
-      microcode-intel = "/microcode";
+    cymenixos = cymenixos // {
+      inherit ports;
+      packages = {
+        intel-gpu-tools = "/gpu-tools";
+        microcode-intel = "/microcode";
+      };
     };
   };
   outcome = intel.implementation { };
@@ -58,10 +60,10 @@ in
     ];
   }
   {
-    name = "the initramfs loads kvm_intel and prepends the microcode archive";
+    name = "the initramfs offers kvm_intel by demand and prepends the microcode archive";
     outcome = contribution_value 0;
     expectation = {
-      modules.start = [ "kvm_intel" ];
+      modules.demand = [ "kvm_intel" ];
       prepended_archives = [ "/microcode/intel-ucode.img" ];
     };
   }

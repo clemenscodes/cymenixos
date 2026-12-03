@@ -3,7 +3,7 @@
 The adapter `podman` of the port `flavors.(flavor).virtualization.containers.(engine)`, with the
 podman of its `package`, that of nixpkgs by default, whose programs the hierarchy offers. Podman
 runs every container from its own process, without a daemon, so its service only serves the
-interface of the API that docker defines, for the programs that speak it.
+interface of the API that docker defines, for the programs that use it.
 
 Every flavor with podman receives the real files of `/etc/containers`: `policy.json`, the default
 policy of skopeo, which admits every image; `registries.conf`, whose registries for an image
@@ -18,7 +18,7 @@ first login of the account, at `$XDG_RUNTIME_DIR/podman/podman.sock`, and find t
 reaches, and the default network of the machine is the file `/etc/containers/networks/podman.json`,
 the text of `foreign_code/podman.json`, on which the containers resolve the names of each other;
 the firewall admits port 53 of UDP and TCP on every interface whose name begins with `podman`,
-where the server of names of podman answers them.
+where the server of names of podman responds to them.
 Since no account reaches that socket, the adapter hands nothing of the machine to anyone and needs
 no acknowledgement.
 

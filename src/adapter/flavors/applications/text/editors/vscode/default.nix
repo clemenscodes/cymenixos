@@ -1,14 +1,19 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins)
+    concatStringsSep
     fromJSON
     listToAttrs
     readFile
+    replaceStrings
     toJSON
     ;
   inherit (packages)
@@ -52,21 +57,21 @@ let
   inherit (lib)
     filterAttrs
     nameValuePair
+    optional
     optionalAttrs
     ;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field list_field option_field;
-  inherit (core.process) invocation program_step;
-  inherit (core.concern) binding;
+  inherit (cymenixos.process) invocation program_step;
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
   inherit (ports.flavors.security) keyring;
   inherit (ports.flavors.applications) terminal;
+  default_variables = cymenixos.linux.applications.default_variables {
+    inherit packages;
+  };
+  chromium_arguments = cymenixos.linux.applications.chromium_arguments {
+    inherit packages;
+  };
   font_keys = [
     "chat.editor.fontFamily"
     "debug.console.fontFamily"
@@ -89,10 +94,22 @@ let
       size_settings."editor.fontSize" = font.size;
     in
     optionalAttrs (font != null) (family_settings font.family // size_settings);
+  theme_names = {
+    dark_mode = "One Dark Darker";
+    light_mode = "Default Light Modern";
+  };
+  theme_template = readFile ./foreign_code/theme.json;
+  palette_settings =
+    theme:
+    let
+      name = theme_names.${theme.mode};
+      palette_template = replaceStrings [ "@theme_name@" ] [ name ] theme_template;
+    in
+    fromJSON (cymenixos.appearance.palette_text theme.palette palette_template);
   terminal_settings =
     terminal_interface:
     optionalAttrs (terminal_interface != null) {
-      "terminal.external.linuxExec" = terminal_interface.command;
+      "terminal.external.linuxExec" = terminal_interface.application.command;
     };
   difference_files = [
     "original"
@@ -108,6 +125,10 @@ let
   extension_directory = ".vscode/extensions";
   command = "code";
   password_argument = "--password-store=gnome-libsecret";
+  display_arguments = [
+    "--ozone-platform-hint=auto"
+    "--enable-wayland-ime"
+  ];
   foreign_settings = fromJSON (readFile ./foreign_code/settings.json);
   binding_fields = {
     key = field type.text { };
@@ -187,7 +208,9 @@ let
     };
     machine = list_field type.derivation;
   };
-  neovim_extension = structure "vscode neovim" { program = option_field type.text; };
+  neovim_extension = structure "vscode neovim" {
+    program = option_field type.text;
+  };
   which_key_extension = structure "vscode which key" {
     bindings = list_field group_binding;
   };
@@ -221,12 +244,12 @@ let
   view_order_program = "${view_order_script}/bin/vscode-view-order";
   view_order_step = program_step "vscode_view_order" view_order_program [ ] [ ];
   registry_step =
-    editor_package: extension_list:
+    command_package: extension_list:
     let
       registry_script = writeShellApplication {
         name = "vscode-extension-registry";
         runtimeInputs = [
-          editor_package
+          command_package
           coreutils
           diffutils
         ];
@@ -257,6 +280,8 @@ adapter {
     {
       node,
       settings,
+      collection,
+      entries,
       dependencies,
       ...
     }:
@@ -265,11 +290,15 @@ adapter {
       inherit (extensions) neovim which_key;
       inherit (extensions.packages) marketplace machine;
       keyring_presence = dependencies.keyring != null;
-      editor_package =
-        if keyring_presence then
-          package.override { commandLineArgs = password_argument; }
-        else
-          package;
+      password_arguments = optional keyring_presence password_argument;
+      editor_arguments = chromium_arguments {
+        desktop = null;
+        arguments = password_arguments ++ display_arguments;
+        activations = [ "WaylandWindowDecorations" ];
+      };
+      editor_package = package.override {
+        commandLineArgs = concatStringsSep " " editor_arguments;
+      };
       installed_extensions = marketplace ++ machine;
       which_key_presence = which_key.bindings != [ ];
       which_key_settings = optionalAttrs which_key_presence {
@@ -284,23 +313,33 @@ adapter {
         "rust-analyzer.server.path" = "${rust-analyzer}/bin/rust-analyzer";
       };
       extension_settings = neovim_settings // which_key_settings;
-      monospace_font = binding {
-        interface = dependencies.monospace;
-        exception = node.appearance.fonts.monospace;
-      };
-      monospace_font_errors = core.concern.errors {
-        interface = dependencies.monospace;
+      monospace_font_concern = cymenixos.concern {
+        port = ports.flavors.appearance.fonts.monospace;
+        interface = dependencies.fonts.monospace;
         exception = node.appearance.fonts.monospace;
         path = [
           "appearance"
           "fonts"
           "monospace"
         ];
-        key = ports.flavors.appearance.fonts.monospace.key;
       };
+      monospace_font = monospace_font_concern.value;
       monospace_settings = font_settings monospace_font;
+      bound_theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
+        interface = dependencies.theme;
+        exception = node.appearance.theme;
+        path = [
+          "appearance"
+          "theme"
+        ];
+      };
+      bound_theme = bound_theme_concern.value;
+      theme_settings = optionalAttrs (bound_theme != null) (
+        palette_settings bound_theme
+      );
       terminal_part = terminal_settings dependencies.terminal;
-      environment_settings = monospace_settings // terminal_part;
+      environment_settings = monospace_settings // terminal_part // theme_settings;
       tool_settings = server_settings // extension_settings;
       user_settings = foreign_settings // environment_settings // tool_settings;
       program = "${editor_package}/bin/${command}";
@@ -309,9 +348,14 @@ adapter {
       extension_list = writeText "extensions-immutable.json" (
         vscode-utils.toExtensionJson installed_extensions
       );
+      variables = default_variables {
+        placeholder = "editor";
+        variable_name = "EDITOR";
+        inherit collection entries command;
+      };
     in
     {
-      errors = monospace_font_errors;
+      errors = monospace_font_concern.errors ++ bound_theme_concern.errors;
       interface = {
         application = {
           inherit command;
@@ -340,13 +384,14 @@ adapter {
         (contribution shell { aliases.vsc = "${command} ."; })
         (contribution preferences {
           programs = [ editor_package ];
+          session = { inherit variables; };
           files = [
             (user_file "settings.json" "${settings_file}")
             (user_file "keybindings.json" "${./foreign_code/keybindings.json}")
           ];
           links = map extension_link installed_extensions;
           activation.steps = [
-            (registry_step editor_package extension_list)
+            (registry_step package extension_list)
             view_order_step
           ];
           persistence.directories = [

@@ -8,7 +8,10 @@ let
       desktop_entry = field (type.option type.text) { default = null; };
     }
   );
+  interface = structure "application interface" {
+    application = field application { };
+  };
 in
 {
-  inherit application;
+  inherit application interface;
 }

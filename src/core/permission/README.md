@@ -8,8 +8,9 @@ another. `resource.kind` takes the `name`, the `actions` and the `escalations` o
 resource, whose actions are a closed set and whose escalations equal the authority of the machine,
 and `resource.kind.device_names` names the kinds that are devices of the machine. `resource.kinds`
 are the kinds of the general domain with their actions: `audio`, `camera`, `game_controller`,
-`smart_card`, `serial_port`, `kvm`, `trusted_platform_module` and `lighting_controller`, a
-controller of lights, with `use`, `graphics` with `use` and `capture`, `uinput` with `create`,
+`smart_card`, `serial_port`, `hardware_virtualization`, `trusted_platform_module` and `lighting_controller`, a
+controller of lights, and `realtime_scheduling`, the realtime scheduling of the threads of a
+process, with `use`, `graphics` with `use` and `capture`, `input_device_creation` with `create`,
 `inter_integrated_circuit_bus`, a raw bus of the system board, the memory or a graphics card, with
 `use`, `network` with `listen`, `removable_storage` with `mount`, `unmount` and `format`,
 `network_connections` with `observe`, `connect` and `configure`, `power` with `suspend`,
@@ -21,9 +22,11 @@ capture reaches what every session of the machine shows, the operator's among th
 device acts in every session, a read of the input devices reads every keystroke, and a write to a
 bus can damage the memory. `resources` are the
 resources of the machine of every kind but `file_tree`, and the service endpoints `hypervisor`,
-`container_engine`, `bluetooth` and `package_store`. `resource.file_tree` takes the `name`, the `path` and the
+`container_engine`, `bluetooth`, `package_store` and `seat`, the manager of the seats that opens
+the devices of the graphics and of the input for the active session. `resource.file_tree` takes the `name`, the `path` and the
 `owner` of a tree of files, the one resource whose `path` names where it lives, and every
-effective grant states that `resource_path`.
+effective grant states that `resource_path`. Every effective grant also states the owner of its
+resource as `resource_owner`, the machine where the resource names none.
 
 `owner.machine` is the machine as an owner and `owner.account` an account by its name. An owner of
 the variant `account` names its account, and the machine names none; the specification of

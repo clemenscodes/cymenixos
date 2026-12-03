@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  android = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  android = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) android.markers;
   filled =
     value:

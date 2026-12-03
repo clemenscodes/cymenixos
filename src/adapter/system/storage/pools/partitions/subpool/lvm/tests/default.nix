@@ -1,6 +1,6 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (builtins) elemAt head;
+  inherit (builtins) elemAt head match;
   port_key = "system.storage.pools.(pool).partitions.(partition).subpool";
   ports = {
     system.storage = {
@@ -18,14 +18,20 @@ let
   };
   lvm2 = {
     bin = "/lvm2-bin";
-    out = "/lvm2-out";
     scripts = "/lvm2-scripts";
   };
   lvm = import ../. {
-    inherit core ports;
-    packages = {
-      inherit lvm2;
-      writeText = name: _: "/${name}";
+    cymenixos = cymenixos // {
+      inherit ports;
+      packages = {
+        inherit lvm2;
+        device_mapper_rules = "/device-mapper-rules";
+        writeText = name: _: "/${name}";
+        coreutils = "/coreutils";
+        gzip = "/gzip";
+        lib.escapeShellArg = text: "'${text}'";
+        writeShellApplication = program: "/${program.name}\n${program.text}";
+      };
     };
   };
   identifier = import ../../../../gpt/identifier {
@@ -70,7 +76,7 @@ let
     };
   step_record = step: {
     inherit (step) name predecessors;
-    inherit (step.invocation) program environment;
+    inherit (step.invocation) program;
     arguments = map (argument: argument.text) step.invocation.arguments;
   };
   plain = outcome { };
@@ -94,6 +100,19 @@ in
         "flavors.(flavor).hardware.devices"
         "flavors.(flavor).base.hierarchy"
       ];
+    };
+  }
+  {
+    name = "the writer of a subpool names its group and keeps a megabyte and an extent";
+    outcome = {
+      group =
+        match "/lvm-writer\ngroup_name=.vault.\n.*" plain.interface.writer.program
+        != null;
+      inherit (plain.interface.writer) overhead;
+    };
+    expectation = {
+      group = true;
+      overhead = 5242880;
     };
   }
   {
@@ -126,12 +145,13 @@ in
           "device_preparation"
         ];
         program = "/lvm2-bin/bin/lvm";
-        environment.DM_DISABLE_UDEV = "1";
         arguments = [
           "vgchange"
           "--activate"
           "y"
           "--sysinit"
+          "--config"
+          "activation { udev_sync = 0 udev_rules = 0 }"
           "vault"
         ];
       }
@@ -169,9 +189,9 @@ in
     expectation = "flavors.(flavor).hardware.devices";
   }
   {
-    name = "the rules of the devices come from the output of lvm2";
+    name = "the rules of the devices are those of the device mapper";
     outcome = (head plain.contributions).value;
-    expectation.rules.derivations = [ lvm2.out ];
+    expectation.rules.derivations = [ "/device-mapper-rules" ];
   }
   {
     name = "the hierarchy provides lvm2 and its configuration at /etc/lvm";

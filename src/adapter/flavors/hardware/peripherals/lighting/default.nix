@@ -1,6 +1,6 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     presence
@@ -53,7 +53,7 @@ in
 port {
   adapter_cost = cost.activation;
   presence = presence.option;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   settings = structure "lighting" {
     devices = field (type.map device) { default = { }; };
     schedule = field schedule { default = { }; };

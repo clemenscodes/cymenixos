@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos }:
 let
+  inherit (cymenixos) cost presence;
   inherit (builtins) attrNames;
-  inherit (core.module_system) cost presence;
-  viewer = platform.tree.ports.flavors.applications.text.viewer;
+  inherit (cymenixos.tree.ports.flavors.applications.text) viewer;
   marker_name = marker: marker.name;
 in
 [
@@ -30,13 +30,13 @@ in
     };
     expectation = {
       entry = null;
-      appearance = core.appearance.structures.exception;
+      appearance = cymenixos.appearance.structures.exception;
       names = [ "appearance" ];
     };
   }
   {
     name = "the interface of the viewer of text is the application of every role";
     outcome = viewer.interface;
-    expectation = platform.structures.applications.application;
+    expectation = cymenixos.linux.structures.applications.interface;
   }
 ]

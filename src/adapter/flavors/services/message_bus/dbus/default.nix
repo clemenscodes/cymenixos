@@ -1,67 +1,74 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
+    attrValues
     concatMap
     concatStringsSep
     elem
     filter
+    readFile
+    replaceStrings
     ;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
+  inherit (cymenixos.packages)
     callPackage
     coreutils
     dbus
     lib
     writeText
     ;
-  inherit (lib) optional unique;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (lib) concatStrings optional unique;
   inherit (process) program_step;
-  bus_directories = bus_package: [
-    "  <includedir>${bus_package}/share/dbus-1/system.d</includedir>"
-    "  <includedir>${bus_package}/etc/dbus-1/system.d</includedir>"
-    "  <servicedir>${bus_package}/share/dbus-1/system-services</servicedir>"
-  ];
+  foreign_text = name: readFile (./foreign_code + "/${name}");
+  filled_text =
+    name: replacements:
+    replaceStrings (attrNames replacements) (attrValues replacements) (
+      foreign_text name
+    );
+  bus_directories =
+    bus_package: filled_text "directories.conf" { "@package@" = "${bus_package}"; };
   access_accounts = access: access.accounts;
   access_messages = access: access.messages;
+  attribute =
+    name: value:
+    filled_text "attribute.conf" {
+      "@name@" = name;
+      "@value@" = value;
+    };
   message_attributes =
     message:
     let
       inherit (message) destination interface member;
-      interface_presence = interface != null;
-      member_presence = member != null;
-      destination_attribute = ''send_destination="${destination}"'';
-      interface_attribute = ''send_interface="${interface}"'';
-      member_attribute = ''send_member="${member}"'';
-      interface_attributes = optional interface_presence interface_attribute;
-      member_attributes = optional member_presence member_attribute;
+      interface_attributes = optional (interface != null) (
+        attribute "send_interface" interface
+      );
+      member_attributes = optional (member != null) (attribute "send_member" member);
     in
-    [ destination_attribute ] ++ interface_attributes ++ member_attributes;
+    [ (attribute "send_destination" destination) ]
+    ++ interface_attributes
+    ++ member_attributes;
   message_line =
     message:
-    let
-      attributes = concatStringsSep " " (message_attributes message);
-    in
-    "    <allow ${attributes}/>";
+    filled_text "message.conf" {
+      "@attributes@" = concatStringsSep " " (message_attributes message);
+    };
   account_policy =
     accesses: account:
     let
       account_access = access: elem account access.accounts;
       account_accesses = filter account_access accesses;
       messages = unique (concatMap access_messages account_accesses);
-      opening_line = "  <policy user=\"${account}\">";
-      policy_lines = [
-        opening_line
-      ]
-      ++ map message_line messages
-      ++ [ "  </policy>" ];
     in
-    concatStringsSep "\n" policy_lines;
+    filled_text "policy.conf" {
+      "@account@" = account;
+      "@messages@" = concatStrings (map message_line messages);
+    };
   directory_step =
     program_step "bus_directory" "${coreutils}/bin/mkdir"
       [
@@ -69,6 +76,11 @@ let
         "/run/dbus"
       ]
       [ "runtime" ];
+  socket_path = "/run/dbus/system_bus_socket";
+  socket_probe = process.invocation "${coreutils}/bin/test" [
+    "-S"
+    socket_path
+  ];
   identifier_step =
     program_step "machine_identifier" "${dbus}/bin/dbus-uuidgen"
       [ "--ensure=/etc/machine-id" ]
@@ -87,45 +99,23 @@ adapter {
     let
       provided_packages = contribution.values [ "providers" ] contributions;
       bus_packages = [ dbus ] ++ provided_packages;
-      directory_lines = concatMap bus_directories bus_packages;
+      directory_texts = map bus_directories bus_packages;
       accesses = contribution.values [ "access" ] contributions;
       access_account_names = unique (concatMap access_accounts accesses);
-      policy_lines = map (account_policy accesses) access_account_names;
-      configuration_lines = directory_lines ++ policy_lines;
-      configuration_text = concatStringsSep "\n" configuration_lines;
-      configuration = writeText "system.conf" ''
-        <!DOCTYPE busconfig PUBLIC
-          "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
-          "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-        <busconfig>
-          <type>system</type>
-          <user>messagebus</user>
-          <listen>unix:path=/run/dbus/system_bus_socket</listen>
-          <auth>EXTERNAL</auth>
-          <policy context="default">
-            <allow user="*"/>
-            <deny own="*"/>
-            <deny send_type="method_call"/>
-            <allow send_type="signal"/>
-            <allow send_requested_reply="true" send_type="method_return"/>
-            <allow send_requested_reply="true" send_type="error"/>
-            <allow receive_type="method_call"/>
-            <allow receive_type="method_return"/>
-            <allow receive_type="error"/>
-            <allow receive_type="signal"/>
-            <allow send_destination="org.freedesktop.DBus"
-              send_interface="org.freedesktop.DBus"/>
-            <allow send_destination="org.freedesktop.DBus"
-              send_interface="org.freedesktop.DBus.Introspectable"/>
-            <allow send_destination="org.freedesktop.DBus"
-              send_interface="org.freedesktop.DBus.Properties"/>
-          </policy>
-        ${configuration_text}
-        </busconfig>
-      '';
+      policy_texts = map (account_policy accesses) access_account_names;
+      configuration = writeText "system.conf" (
+        filled_text "system.conf" {
+          "@socket@" = socket_path;
+          "@configuration@" = concatStrings (directory_texts ++ policy_texts);
+        }
+      );
       service = {
         name = "dbus";
         log.name = "dbus";
+        readiness = {
+          variant = "probe";
+          probe = socket_probe;
+        };
         invocation = process.invocation "${dbus}/bin/dbus-daemon" [
           "--config-file=${configuration}"
           "--nofork"
@@ -145,6 +135,9 @@ adapter {
       };
     in
     {
+      interface.activation =
+        process.invocation "${dbus}/bin/dbus-update-activation-environment"
+          [ "--all" ];
       contributions = [
         (contribution ports.flavors.startup.init { services = [ service ]; })
         (contribution ports.flavors.session.account_services {

@@ -1,20 +1,19 @@
-{
-  core,
-  ports,
-  packages,
-  capability_wrapper,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages)
+  inherit (cymenixos.packages)
     coreutils
     gcr_3
     gcr_4
     gnome-keyring
     writeShellApplication
     ;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (cymenixos)
+    adapter
+    capability_wrapper
+    contribution
+    ports
+    process
+    ;
   keyring_phases = [
     "authentication"
     "credential_change"

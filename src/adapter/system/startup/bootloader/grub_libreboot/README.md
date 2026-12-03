@@ -20,7 +20,9 @@ and the theme at every activation into `grub` in the boot directory, where the m
 When the bootloader receives early files, a transition step of the generation packs them at
 every activation into the archive `early_files/initramfs.cpio` in the boot directory, readable by
 root alone, and every entry loads that archive behind the image of the initramfs, once the file
-exists, so the kernel finds every early file at its path in the initramfs.
+exists, so the kernel finds every early file at its path in the initramfs. The same step is a step
+of the boot, so `cymenixos boot` packs the archive as well, and the first start of a generation
+that another system, such as NixOS, made the next one already finds its key file there.
 
 Its menu, its settings and its steps are those of the menu of GRUB of the platform,
 `platform.grub_menu`, which `grub_bios` writes as well.

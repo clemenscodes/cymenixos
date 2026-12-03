@@ -82,7 +82,7 @@ impl ControllerRecord {
     pub fn try_controller(&self, version: u32) -> Result<Controller, Error> {
         let active_mode_index =
             usize::try_from(self.active_mode).map_err(|_| Error::Magnitude {
-                subject: format!("the active mode {} of {}", self.active_mode, self.name),
+                subject: format!("active mode {} of {}", self.active_mode, self.name),
             })?;
         let modes = self.modes.iter().map(|mode| mode.mode(version)).collect();
         let zones = self.zones.iter().map(ZoneRecord::zone).collect();
@@ -117,7 +117,7 @@ mod tests {
     use super::*;
     use crate::writer::Writer;
 
-    fn controller_bytes(serial: &str) -> Result<Vec<u8>, Error> {
+    fn try_encode_controller_bytes(serial: &str) -> Result<Vec<u8>, Error> {
         let mut writer = Writer::from(());
         writer.push_i32(1);
         writer.try_push_text("DRAM")?;
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn the_data_of_a_controller_decodes_into_its_modes_zones_and_colors() -> Result<(), Error> {
-        let bytes = controller_bytes("4A3B")?;
+        let bytes = try_encode_controller_bytes("4A3B")?;
         let mut reader = Reader::from(&bytes[..]);
         let source = RecordSource {
             reader: &mut reader,
@@ -192,7 +192,7 @@ mod tests {
 
     #[test]
     fn a_serial_of_a_wireless_device_takes_a_detour_to_change_its_look() -> Result<(), Error> {
-        let bytes = controller_bytes("wireless:01")?;
+        let bytes = try_encode_controller_bytes("wireless:01")?;
         let mut reader = Reader::from(&bytes[..]);
         let source = RecordSource {
             reader: &mut reader,
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn a_new_brightness_reaches_the_request_of_the_mode() -> Result<(), Error> {
-        let bytes = controller_bytes("4A3B")?;
+        let bytes = try_encode_controller_bytes("4A3B")?;
         let mut reader = Reader::from(&bytes[..]);
         let source = RecordSource {
             reader: &mut reader,

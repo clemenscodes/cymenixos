@@ -11,101 +11,121 @@ let
     if owner.variant == "machine" then
       "the machine"
     else
-      "the account ${owner.account_name}";
+      "account ${owner.account_name}";
   descriptions = {
     authority_mismatch =
       error:
-      "${directory_text error.directory}: the port ${error.key} "
+      "${directory_text error.directory}: port ${error.key} "
       + "belongs to ${error.finding}, "
-      + "and its place admits only a port of ${error.expectation}";
+      + "place admits only ${error.expectation}";
+    account_mismatch =
+      error:
+      "${path_text error.path}: account ${error.account_name} "
+      + "states only its own entry";
     authority_absence =
       error:
-      "${directory_text error.directory}: the port ${error.key} "
-      + "names no authority";
+      "${directory_text error.directory}: port ${error.key} names no authority";
     action_absence =
       error:
-      "${path_text error.path}: the resource kind ${error.kind_name} "
+      "${path_text error.path}: resource kind ${error.kind_name} "
       + "has no action ${error.action_name}";
     acknowledgement_absence =
       error:
-      "${path_text error.path}: the action ${error.action_name} "
-      + "of the resource kind ${error.kind_name} "
-      + "equals the authority of the machine, "
-      + "and the grant states no acknowledgement of it";
+      "${path_text error.path}: action ${error.action_name} "
+      + "of resource kind ${error.kind_name} "
+      + "equals the authority of the machine, no acknowledgement";
     ownership_mismatch =
       error:
-      "${path_text error.path}: the resource ${error.resource_name} "
+      "${path_text error.path}: resource ${error.resource_name} "
       + "belongs to ${owner_text error.owner}, "
-      + "so ${owner_text error.grantor} grants nothing of it";
+      + "not ${owner_text error.grantor}";
     enforcement_absence =
       error:
-      "${path_text error.path}: the mechanism ${error.mechanism_name} "
-      + "cannot enforce the condition ${error.condition_variant} "
-      + "in its position";
+      "${path_text error.path}: mechanism ${error.mechanism_name} "
+      + "cannot enforce condition ${error.condition_variant} here";
     factor_absence =
       error:
-      "${path_text error.path}: the service ${error.service_name} "
-      + "requires a factor beside the password, "
-      + "and no factor of the stack applies to it";
+      "${path_text error.path}: service ${error.service_name} "
+      + "requires a factor beside the password, none applies";
     grant_absence =
       error:
-      "${path_text error.path}: the role ${error.role_key} "
-      + "of the account ${error.account_name} needs the action "
-      + "${error.action_name} of the resource ${error.resource_name}, "
-      + "and no grant of the account states it";
+      "${path_text error.path}: role ${error.role_key} "
+      + "of account ${error.account_name} needs action "
+      + "${error.action_name} of resource ${error.resource_name}, "
+      + "no grant";
     mechanism_absence =
       error:
-      "${path_text error.path}: no mechanism of the platform realizes "
-      + "the action ${error.action_name} of the resource "
-      + "${error.resource_name} of the kind ${error.kind_name}";
+      "${path_text error.path}: no mechanism for action ${error.action_name} "
+      + "of resource ${error.resource_name} of kind ${error.kind_name}";
     variant_field_absence =
       error:
-      "${path_text error.path}: the ${error.structure_name} "
-      + "of the variant ${error.variant_name} requires this field";
+      "${path_text error.path}: ${error.structure_name} "
+      + "of variant ${error.variant_name} requires this field";
     variant_field_excess =
       error:
-      "${path_text error.path}: the ${error.structure_name} "
-      + "of the variant ${error.variant_name} states nothing in this field";
+      "${path_text error.path}: ${error.structure_name} "
+      + "of variant ${error.variant_name} admits nothing here";
     member_count_mismatch =
       error:
-      "${path_text error.path}: the ${error.structure_name} "
-      + "of the variant ${error.variant_name} combines "
-      + "${error.expectation}, and it states ${toString error.count}";
+      "${path_text error.path}: ${error.structure_name} "
+      + "of variant ${error.variant_name} combines "
+      + "${error.expectation}, found ${toString error.count}";
     threshold_mismatch =
       error:
-      "${path_text error.path}: the threshold requires between 1 and "
-      + "${toString error.member_count} of its policies, "
-      + "and it states ${toString error.count}";
+      "${path_text error.path}: threshold outside 1 to "
+      + "${toString error.member_count}, found ${toString error.count}";
     alternative_absence =
       error:
-      "${path_text error.path}: the ${error.structure_name} states "
-      + "exactly one of ${name_listing error.field_names}, and it states none";
+      "${path_text error.path}: ${error.structure_name} needs "
+      + "exactly one of ${name_listing error.field_names}, found none";
     alternative_excess =
       error:
-      "${path_text error.path}: the ${error.structure_name} states "
-      + "exactly one of ${name_listing error.field_names}, "
-      + "and it states more";
+      "${path_text error.path}: ${error.structure_name} needs "
+      + "exactly one of ${name_listing error.field_names}, found several";
     mount_point_excess =
+      error: "${path_text error.path}: root of ${error.key} takes no mount point";
+    notification_service_collision =
       error:
-      "${path_text error.path}: the file system is the root that "
-      + "${error.key} states, so its mount point is / and it states none";
+      "${path_text error.path}: panel of ${error.key} "
+      + "already serves the notifications";
     root_collision =
       error:
-      "${path_text error.path}: the mount point / belongs to the root "
-      + "that ${error.key} states, and this file system is not that root";
+      "${path_text error.path}: mount point / belongs to the root "
+      + "of ${error.key}";
     volume_absence =
       error:
-      "${path_text error.path}: the partition ${error.partition_name} "
-      + "has a subpool, so the root names one of its volumes";
+      "${path_text error.path}: partition ${error.partition_name} "
+      + "has a subpool, root names no volume";
     volume_excess =
       error:
-      "${path_text error.path}: the partition ${error.partition_name} "
-      + "has no subpool, so the root names no volume, "
-      + "and it names ${error.volume_name}";
+      "${path_text error.path}: partition ${error.partition_name} "
+      + "has no subpool, root names volume ${error.volume_name}";
+    file_system_absence =
+      error:
+      "${path_text error.path}: root partition ${error.partition_name} "
+      + "has no file system";
+    disk_absence =
+      error: "${path_text error.path}: root pool ${error.pool_name} has no disk";
+    boot_code_absence =
+      error:
+      "${path_text error.path}: root pool ${error.pool_name} "
+      + "has no partition of purpose boot_code";
+    installation_absence =
+      error:
+      "${path_text error.path}: bootloader has no installation "
+      + "for medium ${error.medium_name}";
+    identifier_absence =
+      error:
+      "${path_text error.path}: root pool ${error.pool_name} "
+      + "has no identifier for the initramfs";
+    service_absence =
+      error:
+      "${path_text error.path}: depends on services of port ${error.key}, "
+      + "none stated";
     concern_absence =
       error:
-      "${path_text error.path}: the role states an exception "
-      + "of the concern ${error.key}, and the flavor states no node of it";
+      "${path_text error.path}: exception of concern ${error.key}, "
+      + "flavor states no node of it";
   };
   system_error = module_system.error;
   all_descriptions = system_error.descriptions // descriptions;
@@ -167,6 +187,30 @@ system_error
       "path"
       "key"
     ];
+    service = error_value "service_absence" [
+      "path"
+      "key"
+    ];
+    file_system = error_value "file_system_absence" [
+      "path"
+      "partition_name"
+    ];
+    disk = error_value "disk_absence" [
+      "path"
+      "pool_name"
+    ];
+    boot_code = error_value "boot_code_absence" [
+      "path"
+      "pool_name"
+    ];
+    installation = error_value "installation_absence" [
+      "path"
+      "medium_name"
+    ];
+    identifier = error_value "identifier_absence" [
+      "path"
+      "pool_name"
+    ];
   };
   excess = system_error.excess // {
     variant_field = error_value "variant_field_excess" [
@@ -190,6 +234,10 @@ system_error
     ];
   };
   mismatch = system_error.mismatch // {
+    account = error_value "account_mismatch" [
+      "path"
+      "account_name"
+    ];
     authority = error_value "authority_mismatch" [
       "directory"
       "key"
@@ -217,6 +265,10 @@ system_error
   };
   collision = system_error.collision // {
     root = error_value "root_collision" [
+      "path"
+      "key"
+    ];
+    notification_service = error_value "notification_service_collision" [
       "path"
       "key"
     ];

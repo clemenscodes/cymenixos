@@ -10,16 +10,12 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Read { path, description } => {
-                write!(formatter, "{path} cannot be read: {description}")
+            Self::Read { path, description } | Self::Value { path, description } => {
+                write!(formatter, "{path}: {description}")
             }
             Self::Decode { path, description } => {
-                write!(
-                    formatter,
-                    "{path} is no configuration of the lighting: {description}"
-                )
+                write!(formatter, "{path}: invalid configuration: {description}")
             }
-            Self::Value { path, description } => write!(formatter, "{path}: {description}"),
         }
     }
 }

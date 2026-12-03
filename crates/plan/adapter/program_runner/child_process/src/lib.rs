@@ -7,6 +7,7 @@ use plan_application::port::program_runner;
 use plan_application::program_outcome::ProgramOutcome;
 
 pub use error::Error;
+use error::parts::ErrorParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub struct ProgramRunner;
@@ -30,17 +31,20 @@ impl program_runner::ProgramRunner for ProgramRunner {
             let value = variable.value();
             process_command.env(name, value);
         }
-        let status = process_command.status().map_err(|source| Error {
-            program: program.to_owned(),
-            description: source.to_string(),
+        let status = process_command.status().map_err(|source| {
+            Error::from(ErrorParts {
+                program: program.to_owned(),
+                description: source.to_string(),
+            })
         })?;
-        let outcome = if status.success() {
-            ProgramOutcome::Success
-        } else {
-            ProgramOutcome::Failure {
-                status_text: status.to_string(),
-            }
+        if status.success() {
+            return Ok(ProgramOutcome::Success);
+        }
+        let status_text = match status.code() {
+            Some(code) => format!("exit {code}"),
+            None => status.to_string(),
         };
+        let outcome = ProgramOutcome::Error { status_text };
         Ok(outcome)
     }
 }

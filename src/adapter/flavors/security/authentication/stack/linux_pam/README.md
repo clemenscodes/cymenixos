@@ -7,7 +7,9 @@ below `/etc/pam.d` for every service that authenticates, the services `other`, `
 reads the shadow of the accounts.
 
 The service `other` is the stack PAM falls back to for a service without a file of its own,
-and its admission is `refusal`. None of the services of the base opens a login session.
+and its admission is `refusal`. Of the services of the base, only `runuser-l` opens a login
+session, as a login of the account it names with `runuser --login`, so the account services and
+the registration with the login join it; every other one opens none.
 
 Several instances may contribute one service by its name, such as the lock screen of the desktop
 of every user: where they state it alike, it is one service with one file, in the place of its
@@ -45,17 +47,16 @@ the check of the password, so root passes before a hardware key is requested, an
 that suffices comes before the password. Every participant is an optional module of its phase,
 `auth` for `authentication`, `password` for `credential_change` and `session` for `session` or for
 a participant that states no phase, in the stack of every service it applies to, after everything
-else of that stage but the variables of the home. The registrations with the session come first, in
+else of that stage. The registrations with the session come first, in
 the order they arrive, and every other participant after them in the order it arrives, so a keyring
 that follows the login comes after every other participant, and a participant of the session finds
 the session the login of the machine has opened. A participant of the session joins only a service
 that opens a login session.
 
-A service that opens a login session reads the variables of the home of its account last, through
-a second `pam_env` with `user_readenv=1` and `user_envfile`, the path `environment_path` of the
-platform relative to the home, and with `readenv=0`, so `/etc/environment` is not read twice. The
-variables the roles of the account state, such as `EDITOR`, reach every session it opens, and a
-value that names `${XDG_RUNTIME_DIR}` finds the runtime directory the registration has set.
+No module of the stack reads a variable of a home: the variables of the sessions of a user come
+from the current generation of the home of the user, which the login shell of the user reads with
+its own rights. No option deprecated since Linux-PAM 1.5.0, such as `user_readenv` or
+`user_envfile`, is used.
 
 The service its settings name as the `daemon_service` of every participant of the kind
 `account_services` receives a stack of its own, the session the daemon of the account services

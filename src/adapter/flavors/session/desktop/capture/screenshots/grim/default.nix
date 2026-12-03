@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (packages)
     coreutils
@@ -13,7 +8,12 @@ let
     wl-clipboard
     writeShellApplication
     ;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    ;
   inherit (ports.flavors.session) desktop;
   area_program =
     directory:

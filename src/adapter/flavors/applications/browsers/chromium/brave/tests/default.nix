@@ -1,5 +1,6 @@
-{ packages }:
+{ cymenixos }:
 let
+  inherit (cymenixos) packages;
   inherit (builtins) functionArgs match;
   recipe = import ../.;
   browser = packages.callPackage recipe { };

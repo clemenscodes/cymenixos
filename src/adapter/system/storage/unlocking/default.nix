@@ -1,36 +1,41 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
-  inherit (core.storage.structures) block_device;
+  inherit (cymenixos.storage.structures) block_device;
+  writer = structure "unlocking writer" {
+    program = structure.field type.text { };
+    overhead = structure.field type.integer { };
+    key_source = structure.field (type.option type.text) { default = null; };
+  };
 in
 port {
   adapter_cost = cost.installation;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   dependencies = {
     factors = type.map (type.adapter ports.system.storage.unlocking.factors);
   };
   reception.structure = structure "unlocking work" {
     partitions =
-      structure.field (type.list core.storage.structures.encrypted_partition)
+      structure.field (type.list cymenixos.storage.structures.encrypted_partition)
         { default = [ ]; };
   };
   settings = structure "unlocking" {
-    policy = structure.field core.authentication.policy { cost = cost.reboot; };
-    recovery = structure.field (type.option core.authentication.policy) {
+    policy = structure.field cymenixos.authentication.policy {
+      cost = cost.reboot;
+    };
+    recovery = structure.field (type.option cymenixos.authentication.policy) {
       default = null;
       cost = cost.reboot;
     };
   };
   interface = structure "unlocking interface" {
     devices = structure.field (type.map block_device) { };
+    writer = structure.field (type.option writer) { default = null; };
   };
 }

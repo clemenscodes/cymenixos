@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
@@ -6,9 +6,12 @@ let
     mapAttrs
     removeAttrs
     ;
-  inherit (core.module_system) filling type;
-  desktop = platform.tree.ports.flavors.session.desktop;
-  node = platform.tree.nodes."flavors/session/desktop";
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  inherit (cymenixos.tree.ports.flavors.session) desktop;
+  node = cymenixos.tree.nodes."flavors/session/desktop";
   marker_name = marker: marker.name;
   dependency_key = _: dependency: dependency.port.key;
   needs = removeAttrs desktop.dependencies [
@@ -19,7 +22,7 @@ let
   ];
   option_key = dependency: {
     inherit (dependency) variant;
-    key = dependency.element.port.key;
+    inherit (dependency.element.port) key;
   };
   fill =
     value:
@@ -109,6 +112,7 @@ in
     name = "the roles of the desktop live below it";
     outcome = node.children;
     expectation = [
+      "authentication"
       "capture"
       "lock"
       "notifications"
@@ -116,18 +120,19 @@ in
     ];
   }
   {
-    name = "the desktop has no binding, no start command and no lid by default";
+    name = "the desktop has no binding, no start command, no lid and no wallpapers by default";
     outcome = removeAttrs (fill { }) [ "appearance" ];
     expectation = {
       key_bindings = [ ];
       start_commands = [ ];
       lid.display = null;
+      wallpapers = null;
     };
   }
   {
     name = "the desktop states an exception of the appearance";
     outcome = desktop.settings.fields.appearance.type;
-    expectation = core.appearance.structures.exception;
+    expectation = cymenixos.appearance.structures.exception;
   }
   {
     name = "a key binding fires once and rests while the screen is locked by default";
@@ -177,21 +182,39 @@ in
     expectation = [ ];
   }
   {
+    name = "a collection of wallpapers that is a derivation conforms";
+    outcome = errors {
+      wallpapers = {
+        type = "derivation";
+        outPath = "/walls";
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a collection of wallpapers that is a path of text is a mismatch";
+    outcome = errors { wallpapers = "/walls"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
     name = "the display of the lid is the name of its connector";
     outcome = errors { lid.display = 1; };
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the desktop receives the key bindings of its roles";
+    name = "the desktop receives the key bindings and the start commands of its roles";
     outcome = attrNames desktop.reception.structure.fields;
-    expectation = [ "key_bindings" ];
+    expectation = [
+      "key_bindings"
+      "start_commands"
+    ];
   }
   {
     name = "the interface of the desktop is an application and the protocol of its display";
     outcome = {
       application =
         desktop.interface.fields.application.type
-        == platform.structures.applications.application;
+        == cymenixos.linux.structures.applications.application;
       protocols = desktop.interface.fields.display_protocol.type.names;
     };
     expectation = {

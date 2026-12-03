@@ -1,12 +1,12 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     filling
     port
     type
     ;
-  inherit (core.authority) account_marker;
+  inherit (cymenixos.authority) account_marker;
   ports = {
     system.users = port { adapter_cost = cost.migration; } // {
       key = "system.users";
@@ -15,7 +15,11 @@ let
       key = "flavors.(flavor)";
     };
   };
-  preferences = import ../. { inherit core platform ports; };
+  preferences = import ../. {
+    cymenixos = cymenixos // {
+      inherit ports;
+    };
+  };
   home_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -60,7 +64,7 @@ in
     name = "the preferences bind the roles of the flavors";
     outcome = {
       inherit (preferences.binding.port) key;
-      marker = preferences.binding.marker;
+      inherit (preferences.binding) marker;
     };
     expectation = {
       key = "flavors.(flavor)";
@@ -142,7 +146,7 @@ in
     name = "a step of the activation of a home is a step of a plan";
     outcome = home_errors {
       activation.steps = [
-        (core.process.program_step "keys" "/sops" [ "--decrypt" ] [ ])
+        (cymenixos.process.program_step "keys" "/sops" [ "--decrypt" ] [ ])
       ];
     };
     expectation = [ ];

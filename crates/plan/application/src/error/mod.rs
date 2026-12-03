@@ -15,7 +15,7 @@ pub enum Error {
         subject_name: String,
         parameter_name: String,
     },
-    StepFailure {
+    Step {
         step_name: String,
         status_text: String,
     },
@@ -28,37 +28,26 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::PlanSource { description } => {
-                write!(formatter, "the plan cannot be read: {description}")
+            Self::PlanSource { description } => write!(formatter, "plan: {description}"),
+            Self::PlanOrder { description } => write!(formatter, "plan order: {description}"),
+            Self::KernelParameterRead { description } => {
+                write!(formatter, "kernel parameters: {description}")
             }
-            Self::PlanOrder { description } => {
-                write!(
-                    formatter,
-                    "the steps of the plan have no order: {description}"
-                )
-            }
-            Self::KernelParameterRead { description } => write!(
-                formatter,
-                "the parameters of the kernel cannot be read: {description}"
-            ),
             Self::KernelParameterAbsence {
                 subject_name,
                 parameter_name,
             } => write!(
                 formatter,
-                "{subject_name} needs the parameter {parameter_name} of the kernel, and the command line of the kernel states none"
+                "{subject_name}: no kernel parameter {parameter_name}"
             ),
-            Self::StepFailure {
+            Self::Step {
                 step_name,
                 status_text,
-            } => write!(formatter, "the step {step_name} ended with {status_text}"),
+            } => write!(formatter, "step {step_name} failed ({status_text})"),
             Self::Replacement {
                 program,
                 description,
-            } => write!(
-                formatter,
-                "the process cannot be replaced by {program}: {description}"
-            ),
+            } => write!(formatter, "exec {program} failed: {description}"),
         }
     }
 }

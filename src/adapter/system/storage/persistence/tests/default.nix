@@ -1,10 +1,11 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos) filling type;
   persistence = import ../. {
-    inherit core;
-    inherit (platform.tree) ports;
+    cymenixos = cymenixos // {
+      inherit (cymenixos.tree) ports;
+    };
   };
   errors =
     value:
@@ -61,7 +62,7 @@ in
     };
   }
   {
-    name = "a directory is kept with the mode 0755 unless it states one";
+    name = "a directory is kept with the mode 0755 and no owner unless it states them";
     outcome =
       (filling {
         type = persistence.settings;
@@ -74,6 +75,7 @@ in
       {
         path = "/var/lib";
         mode = "0755";
+        owner = null;
       }
     ];
   }

@@ -1,15 +1,16 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    error
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins)
     any
-    attrNames
-    attrValues
-    concatMap
     concatStringsSep
     filter
     match
@@ -28,18 +29,17 @@ let
     defaultTo
     hasPrefix
     optional
-    unique
-    ;
-  inherit (core.module_system)
-    adapter
-    contribution
-    error
-    structure
-    type
     ;
   inherit (structure) field list_field;
   inherit (ports) preferences;
   inherit (ports.flavors.applications) browsers;
+  inherit (ports.flavors.session) desktop;
+  default_variables = cymenixos.linux.applications.default_variables {
+    inherit packages;
+  };
+  chromium_arguments = cymenixos.linux.applications.chromium_arguments {
+    inherit packages;
+  };
   web_media_types = [
     "x-scheme-handler/http"
     "x-scheme-handler/https"
@@ -119,22 +119,17 @@ let
     "ienfalfjdbdpebioblfackkekamfmbnh"
   ];
   features = structure "chromium features" {
-    activations = field (type.list type.text) {
-      default = [ "UseOzonePlatform" ];
-    };
+    activations = list_field type.text;
     deactivations = list_field type.text;
   };
   command_line = structure "chromium command line" {
-    arguments = field (type.list type.text) {
-      default = [ "--ozone-platform=wayland" ];
-    };
+    arguments = list_field type.text;
     features = field features { default = { }; };
   };
-  switches = {
-    activations = "--enable-features";
-    deactivations = "--disable-features";
-  };
-  feature_switch_names = attrValues switches;
+  feature_switch_names = [
+    "--enable-features"
+    "--disable-features"
+  ];
   feature_switch_presence =
     argument:
     let
@@ -169,11 +164,6 @@ let
     expectation = "a browser whose wrapper names no path of NixOS";
     finding = "a wrapper that probes /run/wrappers";
   };
-  feature_switch =
-    switch_name: feature_names:
-    optional (
-      feature_names != [ ]
-    ) "${switch_name}=${concatStringsSep "," feature_names}";
   extension_source = writeText "chromium-extension.json" (toJSON {
     external_update_url = web_store_address;
   });
@@ -182,6 +172,7 @@ adapter {
   port = browsers;
   name = "chromium";
   receivers = [ preferences ];
+  dependencies.desktop = type.option (type.adapter desktop);
   settings = structure "chromium" {
     distribution = field (type.enumeration [
       "chromium"
@@ -198,6 +189,8 @@ adapter {
     {
       node,
       settings,
+      collection,
+      entries,
       dependencies,
       ...
     }:
@@ -207,13 +200,14 @@ adapter {
       inherit (distribution) directories;
       package = defaultTo distribution.package settings.package;
       stated_features = settings.command_line.features;
-      feature_union =
-        kind: unique (stated_features.${kind} ++ distribution.features.${kind});
-      kind_switch = kind: feature_switch switches.${kind} (feature_union kind);
-      feature_switches = concatMap kind_switch (attrNames switches);
-      command_line_text = concatStringsSep " " (
-        arguments ++ theme_arguments ++ feature_switches
-      );
+      feature_union = kind: stated_features.${kind} ++ distribution.features.${kind};
+      browser_arguments = chromium_arguments {
+        inherit (dependencies) desktop;
+        arguments = arguments ++ theme_arguments;
+        activations = feature_union "activations";
+        deactivations = feature_union "deactivations";
+      };
+      command_line_text = concatStringsSep " " browser_arguments;
       browser_package = distribution.browser_package package command_line_text;
       feature_arguments = filter feature_switch_presence arguments;
       argument_errors = map argument_error feature_arguments;
@@ -229,19 +223,16 @@ adapter {
         path = "${dictionary_directory}/${dictionary.passthru.dictFileName}";
         source = "${dictionary}";
       };
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       dark_presence = theme != null && theme.mode == "dark_mode";
       theme_arguments = optional dark_presence "--force-dark-mode";
       inherit (settings) extensions;
@@ -256,18 +247,25 @@ adapter {
       region_dictionaries = optional (region_dictionary != null) region_dictionary;
       dictionaries = defaultTo region_dictionaries settings.dictionaries;
       dictionary_files = map dictionary_file dictionaries;
+      variables = default_variables {
+        placeholder = "browser";
+        variable_name = "BROWSER";
+        inherit collection entries;
+        inherit (distribution) command;
+      };
       home = {
         programs = [ browser_package ];
+        session = { inherit variables; };
         files = extension_files ++ dictionary_files;
         persistence.directories = directories.persistence;
       };
     in
     {
-      interface = {
+      interface.application = {
         inherit (distribution) command desktop_entry;
         media_types = web_media_types;
       };
       contributions = [ (contribution preferences home) ];
-      errors = theme_errors ++ argument_errors ++ wrapper_errors;
+      errors = theme_concern.errors ++ argument_errors ++ wrapper_errors;
     };
 }

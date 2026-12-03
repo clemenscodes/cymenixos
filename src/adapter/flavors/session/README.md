@@ -1,10 +1,12 @@
 # Session
 
-The sessions of a flavor: how a person logs in, and what the person works in once logged in. Two
+The sessions of a flavor: how a person logs in, and what the person works in once logged in. Three
 ports belong to the machine:
 
 - `login`, through which a person logs in, which may also know every session and its seat and
   states the actions of a session;
+- `seat`, the manager of the seats where the login manages none, which hands the devices of the
+  graphics and of the input to the active session;
 - `account_services`, the services every account runs while it has a session.
 
 Three are roles of an account, which the node of a flavor names for every user and

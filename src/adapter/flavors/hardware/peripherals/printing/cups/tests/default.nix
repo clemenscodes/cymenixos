@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     derivation
@@ -13,13 +10,13 @@ let
     readFile
     split
     ;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos) filling type;
   cups_files_lines = split "\n" (readFile ../foreign_code/cups-files.conf);
   cups_files_line =
     line:
     isString line
     && match "(SystemGroup|AccessLog|ErrorLog|PageLog) .*" line != null;
-  node = platform.tree.nodes."flavors/hardware/peripherals/printing";
+  node = cymenixos.tree.nodes."flavors/hardware/peripherals/printing";
   inherit (node.adapters) cups;
   driver = derivation {
     name = "driver-1.0";
@@ -228,7 +225,7 @@ in
     };
   }
   {
-    name = "the login of the print server asks for no session";
+    name = "the login of the print server requests no session";
     outcome = (received_value { } "security.authentication.stack").services;
     expectation = [
       {

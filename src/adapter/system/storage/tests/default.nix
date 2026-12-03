@@ -1,13 +1,14 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos) filling type;
   subpool_key = "system.storage.pools.(pool).partitions.(partition).subpool";
   storage = import ../. {
-    inherit core;
-    ports.system.storage.pools = {
-      key = "system.storage.pools.(pool)";
-      partitions.subpool.key = subpool_key;
+    cymenixos = cymenixos // {
+      ports.system.storage.pools = {
+        key = "system.storage.pools.(pool)";
+        partitions.subpool.key = subpool_key;
+      };
     };
   };
   structure_errors =
@@ -31,7 +32,7 @@ in
     expectation = {
       presence = "option";
       cost = "installation";
-      markers = [ core.authority.machine_marker.name ];
+      markers = [ cymenixos.authority.machine_marker.name ];
     };
   }
   {

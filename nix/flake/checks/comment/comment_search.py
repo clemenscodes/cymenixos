@@ -65,7 +65,7 @@ def report_comments(paths):
     comment_count = 0
     for path in paths:
         for row, text in list_comments(pathlib.Path(path)):
-            print(f"[COMMENT] {path}:{row}: {text}")
+            print(f"error: comment: {path}:{row}: {text}")
             comment_count += 1
     return comment_count
 

@@ -1,15 +1,12 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
     head
     match
     ;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/virtualization/containers";
+  inherit (cymenixos) filling type;
+  node = cymenixos.tree.nodes."flavors/virtualization/containers";
   inherit (node.adapters) podman;
   outcome =
     {

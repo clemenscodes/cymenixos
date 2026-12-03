@@ -1,6 +1,6 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  elevation = import ../. { inherit core; };
+  elevation = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
 in
 [
@@ -25,12 +25,9 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "a privilege elevation states its mechanism and its groups";
-    outcome = builtins.attrNames elevation.interface.fields;
-    expectation = [
-      "groups"
-      "mechanism"
-    ];
+    name = "a privilege elevation states no group in its interface";
+    outcome = elevation.interface.fields;
+    expectation = { };
   }
   {
     name = "a privilege elevation has no settings of its own";

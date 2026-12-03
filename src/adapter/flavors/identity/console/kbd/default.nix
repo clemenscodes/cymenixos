@@ -1,25 +1,21 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages)
+  inherit (cymenixos.packages)
     callPackage
     kbd
     lib
     writeText
     ;
   inherit (lib) optional;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    ports
+    process
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core) process;
   catalogs = type.enumeration [
     "kbd"
     "xkb"
@@ -71,6 +67,7 @@ adapter {
           steps.console = [
             (process.step "console_keyboard" keymap_invocation device_succession)
           ];
+          contents = optional xkb_presence keymap;
         })
         (contribution ports.flavors.security.authentication.stack {
           services = [ lock_service ];

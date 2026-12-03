@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  inherit (platform.tree.nodes."flavors/network/connection") port;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree.nodes."flavors/network/connection") port;
   variant = stated_error: stated_error.variant;
   errors =
     value:
@@ -17,7 +17,7 @@ let
   };
   home = {
     name = "home";
-    passphrase_file = "/run/secrets/home";
+    passphrase.file = "/run/secrets/home";
   };
   filled_network =
     (filling {
@@ -77,16 +77,13 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a wifi network names the file of its passphrase, never the text";
+    name = "a wifi network names the source of its passphrase, never the text";
     outcome = errors {
       wifi.networks.home = {
         name = "home";
         passphrase = "secret";
       };
     };
-    expectation = [
-      "field_excess"
-      "field_absence"
-    ];
+    expectation = [ "type_mismatch" ];
   }
 ]

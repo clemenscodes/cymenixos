@@ -1,8 +1,4 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -14,23 +10,88 @@ let
     readFile
     split
     ;
-  inherit (core) permission;
+  inherit (cymenixos) permission;
   rule_lines = split "\n" (readFile ../foreign_code/sunshine.rules);
   session_uinput_line =
     line: isString line && match ".*uinput.*uaccess.*" line != null;
   session_uinput_lines = filter session_uinput_line rule_lines;
   node_path = "flavors/network/remote/desktop";
-  sunshine = platform.tree.nodes.${node_path}.adapters.sunshine;
-  implementation = sunshine.implementation {
+  sunshine = cymenixos.tree.nodes.${node_path}.adapters.sunshine;
+  account_program = "/active-account/bin/active-account";
+  audio.alice.socket = {
+    protocol = "pulseaudio";
+    path = "pulse/native";
+  };
+  session_login.presence = {
+    device_marker = "uaccess";
+    inherit account_program;
+  };
+  login_implementation =
+    login:
+    sunshine.implementation {
+      node = { };
+      settings = { };
+      dependencies = { inherit login audio; };
+      contributions = [ ];
+      collection = { };
+      entries = { };
+      manifest = { };
+      context = { };
+    };
+  implementation = login_implementation session_login;
+  foreign_audio = audio // {
+    bob.socket = {
+      protocol = "jack";
+      path = "jack/default";
+    };
+  };
+  foreign_implementation = sunshine.implementation {
     node = { };
     settings = { };
-    dependencies = { };
+    dependencies = {
+      login = session_login;
+      audio = foreign_audio;
+    };
     contributions = [ ];
     collection = { };
     entries = { };
     manifest = { };
     context = { };
   };
+  foreign_text =
+    (head
+      (head
+        (text_sunshine.implementation {
+          dependencies = {
+            login = session_login;
+            audio = foreign_audio;
+          };
+        }).contributions
+      ).value.services
+    ).invocation.program;
+  text_packages = {
+    acl = "/acl";
+    coreutils = "/coreutils";
+    sunshine = "/sunshine";
+    util-linux = "/util-linux";
+    writeTextFile = file: file.name;
+    writeShellApplication = application: application.text;
+    writeText = _: text: text;
+    inherit (cymenixos.packages) lib;
+  };
+  text_sunshine = import ../. {
+    cymenixos = cymenixos // {
+      packages = text_packages;
+    };
+  };
+  text_implementation = text_sunshine.implementation {
+    dependencies = {
+      login = session_login;
+      inherit audio;
+    };
+  };
+  text_service = head (head text_implementation.contributions).value.services;
+  sound_text = text_service.invocation.program;
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
   contribution_value =
     receiver:
@@ -54,7 +115,7 @@ let
     authorization: permission.need.errors { inherit authorization needs; };
   acknowledged_authorization.service_identities.sunshine.acknowledgement =
     permission.acknowledgement.machine_authority;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   remote_desktop.remote.desktop.adapter = "sunshine";
   machine_errors =
     security:
@@ -62,6 +123,7 @@ let
       flavor = {
         network = remote_desktop;
         services.message_bus.adapter = "dbus";
+        session.login.adapter = "elogind";
         inherit security;
       };
     }).errors;
@@ -85,6 +147,114 @@ in
     name = "a sunshine yields no error of its own";
     outcome = implementation.errors or [ ];
     expectation = [ ];
+  }
+  {
+    name = "a sunshine whose login knows no active session cannot reach its sound";
+    outcome =
+      map cymenixos.error.description
+        (login_implementation { presence = null; }).errors;
+    expectation = [
+      "login: no mechanism for action use of resource audio of kind audio"
+    ];
+  }
+  {
+    name = "a sunshine of a flavor without a login cannot reach its sound";
+    outcome =
+      map (stated_error: stated_error.variant)
+        (login_implementation null).errors;
+    expectation = [ "mechanism_absence" ];
+  }
+  {
+    name = "a sunshine reaches the sound server of the account of the active session";
+    outcome = map (pattern: match pattern sound_text != null) [
+      ".*account_name=[$][(]${account_program}[)].*"
+      ".*runtime_directory=\"/run/user/[$]account_identifier\".*"
+      ".*sound_socket=\"[$]runtime_directory/[$]socket_path\".*"
+      ".*grant_sound_access user:sunshine:rw \"[$]sound_socket\".*"
+      ".*--reuid \"[$]account_name\".*setfacl --physical --modify.*"
+      ".*export PULSE_SERVER=\"unix:[$]sound_socket\".*"
+      ".*\"[$]@\" &.*"
+    ];
+    expectation = [
+      true
+      true
+      true
+      true
+      true
+      true
+      true
+    ];
+  }
+  {
+    name = "a sunshine reads the socket of every user from the interface of the sound";
+    outcome = match ".*done < alice pulse/native\n.*" sound_text != null;
+    expectation = true;
+  }
+  {
+    name = "a sunshine refuses a sound socket of a protocol other than pulseaudio";
+    outcome = map cymenixos.error.description foreign_implementation.errors;
+    expectation = [
+      (
+        "audio.bob.socket.protocol: expected a sound socket of pulseaudio, "
+        + "which PULSE_SERVER names, found jack"
+      )
+    ];
+  }
+  {
+    name = "a sound socket of another protocol stays out of the table of the sockets";
+    outcome = match ".*done < alice pulse/native\n.*" foreign_text != null;
+    expectation = true;
+  }
+  {
+    name = "a sunshine streams without sound for an account without a sound server";
+    outcome =
+      match ".*if \\[ -n \"[$]socket_path\" ]; then.*export PULSE_SERVER.*fi.*" sound_text
+      != null;
+    expectation = true;
+  }
+  {
+    name = "a sunshine takes the session variables, so it finds the drivers of the graphics";
+    outcome = map (pattern: match pattern sound_text != null) [
+      ".*while IFS= read -r session_variable; do.*"
+      ".*variable_name=[$][{]session_variable%%=[*][}].*"
+      ".*export \"[$]variable_name=[$]variable_value\".*"
+      ".*done < /etc/environment.*\"[$]@\" &.*"
+    ];
+    expectation = [
+      true
+      true
+      true
+      true
+    ];
+  }
+  {
+    name = "a sunshine ends once the active account changes, so its supervisor starts it anew";
+    outcome = map (pattern: match pattern sound_text != null) [
+      ".*if \\[ \"[$]active_account\" != \"[$]account_name\" ]; then.*exit 0.*"
+      ".*trap 'exit 0' TERM.*"
+    ];
+    expectation = [
+      true
+      true
+    ];
+  }
+  {
+    name = "a sunshine ends with every exit of its wrapper, so it never runs orphaned";
+    outcome = map (pattern: match pattern sound_text != null) [
+      ".*end_sunshine[(][)] [{].*kill \"[$]sunshine_process\".*wait \"[$]sunshine_process\".*"
+      ".*sunshine_process=[$]!.*trap end_sunshine EXIT.*"
+    ];
+    expectation = [
+      true
+      true
+    ];
+  }
+  {
+    name = "a sunshine treats an error of the request for the account as a change";
+    outcome = map (pattern: match pattern sound_text != null) [
+      ".*if ! active_account=[$][(]${account_program}[)]; then.*exit 1.*"
+    ];
+    expectation = [ true ];
   }
   {
     name = "a sunshine contributes to six receivers";
@@ -124,7 +294,7 @@ in
       }
       {
         service_identity = "sunshine";
-        kind_name = "uinput";
+        kind_name = "input_device_creation";
         actions = [ "create" ];
         escalations = [ "create" ];
         mechanisms = [
@@ -139,6 +309,13 @@ in
         escalations = [ ];
         mechanisms = [ "firewall_opening" ];
       }
+      {
+        service_identity = "sunshine";
+        kind_name = "audio";
+        actions = [ "use" ];
+        escalations = [ ];
+        mechanisms = [ "file_access_control_list" ];
+      }
     ];
   }
   {
@@ -147,7 +324,7 @@ in
     expectation = [
       (absence "graphics" "capture")
       (absence "input_devices" "read")
-      (absence "uinput" "create")
+      (absence "input_device_creation" "create")
     ];
   }
   {
@@ -157,12 +334,11 @@ in
   }
   {
     name = "an absent acknowledgement of sunshine has the text of the rule";
-    outcome = core.error.description (head (need_errors { }));
+    outcome = cymenixos.error.description (head (need_errors { }));
     expectation =
-      "service_identities.sunshine.acknowledgement: "
-      + "the action capture of the resource kind graphics "
-      + "equals the authority of the machine, "
-      + "and the grant states no acknowledgement of it";
+      "service_identities.sunshine.acknowledgement: action capture of "
+      + "resource kind graphics equals the authority of the machine, no "
+      + "acknowledgement";
   }
   {
     name = "a machine with sunshine and no authorization is a delivery absence";
@@ -178,6 +354,18 @@ in
           "desktop"
           "contributions"
           1
+        ];
+        key = "flavors.(flavor).security.authorization";
+      }
+      {
+        variant = "delivery_absence";
+        path = [
+          "flavors"
+          "console"
+          "session"
+          "login"
+          "contributions"
+          4
         ];
         key = "flavors.(flavor).security.authorization";
       }
@@ -203,8 +391,9 @@ in
     };
     expectation = {
       name = "sunshine";
-      program = "setpriv";
+      program = "sunshine-sound";
       arguments = [
+        "${cymenixos.packages.util-linux}/bin/setpriv"
         "--reuid=sunshine"
         "--regid=sunshine"
         "--init-groups"
@@ -212,7 +401,7 @@ in
         "--inh-caps=+sys_admin"
         "--ambient-caps=+sys_admin"
         "--"
-        "${packages.sunshine}/bin/sunshine"
+        "${cymenixos.packages.sunshine}/bin/sunshine"
       ];
       environment.HOME = "/var/lib/sunshine";
     };

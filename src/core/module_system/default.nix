@@ -13,7 +13,15 @@ let
   collection = import ./collection;
   filling = import ./filling { inherit table type; };
   overlay = import ./overlay { inherit table type; };
-  tree = import ./tree { inherit error port table; };
+  dependency = import ./dependency { inherit table type; };
+  tree = import ./tree {
+    inherit
+      dependency
+      error
+      port
+      table
+      ;
+  };
   configuration = import ./configuration {
     inherit
       error
@@ -41,6 +49,7 @@ in
     structure
     record
     table
+    dependency
     marker
     filling
     overlay

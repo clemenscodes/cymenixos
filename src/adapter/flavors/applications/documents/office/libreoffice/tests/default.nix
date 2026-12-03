@@ -1,9 +1,9 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
-  inherit (core.module_system) filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos) filling type;
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names;
-  inherit (platform.tree) nodes;
+  inherit (cymenixos.tree) nodes;
   adapter = nodes."flavors/applications/documents/office".adapters.libreoffice;
   applications.documents.office.adapter = "libreoffice";
   key = "documents.office";
@@ -28,7 +28,7 @@ in
 [
   {
     name = "a machine whose flavor names libreoffice assembles without errors";
-    outcome = map core.error.description default_assembly.errors;
+    outcome = map cymenixos.error.description default_assembly.errors;
     expectation = [ ];
   }
   {
@@ -45,7 +45,7 @@ in
   {
     name = "libreoffice starts from its start center and names no media type";
     outcome = default_assembly.interface;
-    expectation = {
+    expectation.application = {
       command = "libreoffice";
       desktop_entry = "startcenter.desktop";
       media_types = [ ];

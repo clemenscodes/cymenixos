@@ -1,28 +1,24 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) readFile;
-  inherit (packages) lib writeText;
-  inherit (lib) optionals;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;
-  inherit (core.process) program_step;
-  inherit (core.concern) binding;
+  inherit (builtins) readFile;
+  inherit (packages) lib writeShellApplication writeText;
+  inherit (lib) optionals;
+  inherit (cymenixos.process) program_step;
   inherit (ports) preferences;
   palette_template = readFile ./foreign_code/palette.tmTheme;
   theme_files =
     palette:
     let
       theme_file = writeText "palette.tmTheme" (
-        core.appearance.palette_text palette palette_template
+        cymenixos.appearance.palette_text palette palette_template
       );
     in
     [
@@ -35,10 +31,6 @@ let
         source = "${theme_file}";
       }
     ];
-  cache_arguments = [
-    "cache"
-    "--build"
-  ];
 in
 adapter {
   port = ports.flavors.applications.text.viewer;
@@ -56,26 +48,27 @@ adapter {
     }:
     let
       inherit (settings) package;
-      bound_theme = binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      bound_theme_errors = core.concern.errors {
+      bound_theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      bound_theme = bound_theme_concern.value;
       files = optionals (bound_theme != null) (theme_files bound_theme.palette);
-      program = "${package}/bin/bat";
-      cache_step = program_step "bat_cache" program cache_arguments [ ];
+      cache_program = writeShellApplication {
+        name = "bat-cache";
+        runtimeInputs = [ package ];
+        text = "bat cache --build > /dev/null";
+      };
+      cache_step = program_step "bat_cache" "${cache_program}/bin/bat-cache" [ ] [ ];
     in
     {
-      errors = bound_theme_errors;
-      interface = {
+      inherit (bound_theme_concern) errors;
+      interface.application = {
         command = "bat --color=always";
         desktop_entry = null;
         media_types = [ "text/plain" ];

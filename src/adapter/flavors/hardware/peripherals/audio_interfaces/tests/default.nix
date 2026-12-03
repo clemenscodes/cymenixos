@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  audio_interfaces = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  audio_interfaces = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) audio_interfaces.markers;
   filled_settings =
     value:

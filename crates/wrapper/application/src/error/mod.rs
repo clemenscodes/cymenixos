@@ -20,31 +20,15 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Target { description } => {
-                write!(
-                    formatter,
-                    "the wrapper names no program to hand off to: {description}"
-                )
-            }
+            Self::Target { description } => write!(formatter, "no target: {description}"),
             Self::Session { description } => {
-                write!(
-                    formatter,
-                    "the session variables cannot be read: {description}"
-                )
+                write!(formatter, "session variables: {description}")
             }
-            Self::Capability { description } => {
-                write!(
-                    formatter,
-                    "the capabilities cannot be handed on: {description}"
-                )
-            }
+            Self::Capability { description } => write!(formatter, "capabilities: {description}"),
             Self::Replacement {
                 program,
                 description,
-            } => write!(
-                formatter,
-                "the program {program} cannot be started: {description}"
-            ),
+            } => write!(formatter, "exec {program} failed: {description}"),
         }
     }
 }

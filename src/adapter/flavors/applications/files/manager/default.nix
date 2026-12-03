@@ -1,24 +1,39 @@
-{
-  core,
-  ports,
-  platform,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
-  inherit (core.appearance.structures) exception;
+  inherit (cymenixos.appearance.structures) exception;
+  inherit (ports.flavors.applications.files) directories;
+  default_shortcuts = {
+    D = "downloads";
+    I = "pictures";
+    M = "music";
+    S = "screenshots";
+    V = "videos";
+    docs = "documents";
+    isos = "disk_images";
+    ne = "machine_configuration";
+    notes = "notes";
+    rr = "sources";
+  };
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
-  dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
+  markers = [ cymenixos.authority.account_marker ];
+  dependencies = {
+    theme = type.option (type.adapter ports.flavors.appearance.theme);
+    directories = type.option (type.adapter directories);
+  };
   settings = structure "manager" {
     appearance = structure.field exception { default = { }; };
+    shortcuts = structure.field (type.map type.text) {
+      default = default_shortcuts;
+    };
   };
-  interface = platform.structures.applications.application;
+  inherit (cymenixos.linux.structures.applications) interface;
 }

@@ -1,13 +1,13 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) removeAttrs;
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     filling
     presence
     type
     ;
-  port = import ../. { inherit core; };
+  port = import ../. { inherit cymenixos; };
   type_errors =
     structure_type: value:
     map (stated_error: stated_error.variant) (
@@ -28,7 +28,7 @@ in
   {
     name = "the multiplexer of the shell belongs to a user";
     outcome = port.markers;
-    expectation = [ core.authority.account_marker ];
+    expectation = [ cymenixos.authority.account_marker ];
   }
   {
     name = "replacing the multiplexer of the shell costs an activation";

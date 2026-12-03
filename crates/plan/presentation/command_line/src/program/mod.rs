@@ -18,7 +18,7 @@ impl From<Arguments> for Program {
             program_runner: ().into(),
             process_replacement: ().into(),
             kernel_parameter_reader: ().into(),
-            failure_report: ().into(),
+            error_report: ().into(),
             pause: ().into(),
             plan_source: plan_path.into(),
         };
@@ -32,7 +32,7 @@ impl Program {
         match self.conductor.try_conduct_plan() {
             Ok(Conclusion::Completion) => ExitCode::SUCCESS,
             Err(error) => {
-                eprintln!("cymenixos-plan: {error}");
+                eprintln!("error: cymenixos-plan: {error}");
                 ExitCode::FAILURE
             }
         }

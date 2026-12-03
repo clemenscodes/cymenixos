@@ -9,8 +9,10 @@ reads of it:
 - its `mode`, `dark_mode` or `light_mode`;
 - its `palette`, every color a program reads by its role: the `background` of a window, the
   `foreground` of its text, the `accent`, the `selection`, a faint `border`, the `shadow`, the
-  darkest color, which inverted text uses, the `subtext`, a faint text, the `highlight`, and the
-  `states` `error`, `success` and `warning`.
+  darkest color, which inverted text uses, the `subtext`, a faint text, the `highlight`, the
+  `states` `error`, `success` and `warning`, and the colors of a `terminal`: its sixteen colors,
+  eight `regular_colors` and eight `bright_colors`, the `borders` and the `tabs` of its windows,
+  the `focus` and the `rest`, and the colors of its `marks`.
 
 The theme knows no program. Every program renders its own format from the palette and the mode,
 or keeps its own default where its format takes no colors.

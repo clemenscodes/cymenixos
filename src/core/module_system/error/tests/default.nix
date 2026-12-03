@@ -51,9 +51,7 @@ in
         ];
       }
     );
-    expectation =
-      "stack.services.hyprlock: the contributors lock.alice and lock.bob "
-      + "state it with different values";
+    expectation = "stack.services.hyprlock: different values from lock.alice and lock.bob";
   }
   {
     name = "a collision of contributions keeps its contributors below a prefix";
@@ -76,7 +74,7 @@ in
         ];
       }
     );
-    expectation = "the nodes at alpha -> beta depend on each other in a cycle";
+    expectation = "alpha -> beta: cycle of dependencies";
   }
   {
     name = "a key exclusion names the keys its start admits";
@@ -89,9 +87,7 @@ in
         ];
       }
     );
-    expectation =
-      "environment: the start of the configuration admits "
-      + "the keys system and flavors alone";
+    expectation = "environment: start of the configuration admits only system and flavors";
   }
   {
     name = "an admission absence names the entry its admission lacks";
@@ -107,8 +103,8 @@ in
       }
     );
     expectation =
-      "preferences.bob: the port preferences.(user) admits only the "
-      + "entries that system.users.accounts names, and it names no bob";
+      "preferences.bob: port preferences.(user) admits only entries of "
+      + "system.users.accounts, not bob";
   }
   {
     name = "a marker absence names the key without the marker of the entry";
@@ -125,9 +121,8 @@ in
       }
     );
     expectation =
-      "preferences.alice.startup: an entry of preferences.(user) states "
-      + "only ports with the marker authority.account, "
-      + "and flavors.(flavor).startup contains none";
+      "preferences.alice.startup: no port with marker authority.account in "
+      + "flavors.(flavor).startup, required by an entry of preferences.(user)";
   }
   {
     name = "a delivery absence names the port that loses no contribution";
@@ -143,9 +138,8 @@ in
       }
     );
     expectation =
-      "system.source.contributions[0]: the port flavors.(flavor).sink "
-      + "loses no contribution, and the configuration states no node "
-      + "of it that this one reaches";
+      "system.source.contributions[0]: contribution lost, no reachable node "
+      + "of port flavors.(flavor).sink";
   }
   {
     name = "a prefixed error places its path and its paths below the prefix";

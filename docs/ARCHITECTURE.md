@@ -68,7 +68,7 @@ in
 | `collection` | the structure of the settings a configuration states beside the entries, such as `default_flavor` |
 | `presence` | `requirement`, so the node, or at least one entry, is stated wherever the key above it is, or `option` |
 | `adapter_cost` | the cost of replacing one adapter of the port by another |
-| `dependencies` | the ports whose interface an adapter of this port receives, each by its value; below a placeholder, the node of the same entry, so the initramfs of the flavor `gaming` reads the kernel of the flavor `gaming` |
+| `dependencies` | the ports whose interface an adapter of this port receives, each by its value and nested by the domain, such as `fonts.text` and `fonts.monospace`; below a placeholder, the node of the same entry, so the initramfs of the flavor `gaming` reads the kernel of the flavor `gaming` |
 | `settings` | the settings of the port, which a configuration states in the node of the port, each with the cost of a change of its value |
 | `interface` | what the port offers to the ports that depend on it |
 | `reception` | `null`, or the `structure` of the contributions the port receives and their `presence`: `option` by default, with which a contribution to a port the configuration leaves out reaches nothing, or `requirement`, with which such a contribution is an error, so the port loses no contribution |
@@ -164,6 +164,62 @@ port of its block is an error, so no flavor is named `default_flavor`.
 
 An adapter that no configuration selects is never evaluated. There is no global fixpoint, no
 `config` that every module reads, and no `mkIf`, `mkForce`, `mkDefault`, priority or merge.
+
+### The files of a configuration
+
+A machine states its configuration in a directory whose tree is the tree of the keys, and every
+file names the API it fills. Every directory has a `default.nix`, every file is a function of one
+set of arguments, `{ cymenixos, ... }`, and it yields the value of one constructor of `cymenixos`:
+
+| File | Constructor | What it states |
+|---|---|---|
+| the root | `cymenixos.machine` | the roots `system`, `flavors` and `preferences` |
+| a port or a scope | `cymenixos.settings.<key>` | the settings of that port, its `adapter` and its `adapters`, or nothing but children for a scope |
+| a port below a placeholder | `cymenixos.collections.<key>` | the settings of the collection and its entries by name |
+| an entry of a collection | `cymenixos.settings.<key>` | the settings of the port of the entry |
+
+The key of a constructor is the key of its node without its placeholders, such as
+`cymenixos.settings.flavors.startup.kernel` for `flavors.(flavor).startup.kernel`, and the keys of
+an entry of `preferences` are those of the roles it states, such as
+`cymenixos.settings.preferences.applications.terminal`. A child is a path to its directory:
+
+```nix
+{ cymenixos, ... }:
+cymenixos.settings.flavors.startup {
+  kernel = ./kernel;
+  initramfs = ./initramfs;
+  init = ./init;
+}
+```
+
+```nix
+{ cymenixos, ... }:
+cymenixos.settings.flavors.startup.kernel {
+  adapter = "linux";
+  parameters = [ "mem_sleep_default=s2idle" ];
+}
+```
+
+`cymenixos.lib.<system>.configuration` resolves the directory: it calls every file with
+`cymenixos` alone, so a file names a file of its machine, such as the encrypted file of its
+secrets, by a path relative to itself, and a file whose constructor is not the one of its place,
+or a child that no constructor made, is an error that names the place, the constructor that
+belongs there and the file. `cymenixos.lib.<system>.load` resolves the directory and assembles the
+machine; with `extensions`, the directories of the ports and adapters of a consumer, it assembles
+it with the tree of CymenixOS and those of the consumer, so a port of the consumer is a constructor
+like every port of CymenixOS:
+
+```nix
+machines.nani = cymenixos.lib.x86_64-linux.load ./machines/nani {
+  extensions = [ ./src/adapter ];
+};
+```
+
+Every module of the tree, a port, an adapter or a part of one, takes the same `cymenixos`: the
+module system (`port`, `adapter`, `contribution`, `structure`, `type` and the rest), the concepts
+of the core (`process`, `permission`, `authentication` and the rest), `ports`, the tree of ports
+an adapter names, `tree`, `packages`, the packages of the platform, `linux`, the parts of the
+platform Linux, and the constructors of a configuration.
 
 ### How many adapters a node takes
 
@@ -308,10 +364,10 @@ system
     bootloader                       port    (grub_libreboot, grub_bios, grub_efi, limine)
     signature                        Option  (unified_kernel_image)
   storage                            port    (linux) the root by its pool, its partition and its file system
-    pools.(pool)                     port    (gpt) entire disks by their roles
+    pools.(pool)                     port    (gpt, iso9660) entire disks by their roles
       firmware                       Option  (bios, uefi)
       partitions.(partition)         port    size, position, lifetime, persistence, encryption
-        filesystem                   Option  (btrfs, ext4, vfat)
+        filesystem                   Option  (btrfs, ext4, squashfs, vfat)
         subpool                      Option  (lvm, zfs)
           volumes.(volume)           port    size
             filesystem               Option  (btrfs, ext4)
@@ -426,6 +482,7 @@ flavors.(flavor)
   appearance
     theme                            Option  (catppuccin)
     cursor                           Option  (bibata)
+    icons                            Option  (papirus)
     fonts                            Option  (fontconfig)
       text                           Option  (iosevka_nerd_font)
       monospace                      Option  (iosevka_nerd_font)
@@ -465,6 +522,8 @@ flavors.(flavor)
       manager                        Option  (yazi)
       directories                    Option  (xdg_user_dirs)
       remote_storage                 Option  (rclone)
+    network
+      connections                    Option  (network_manager_applet)
     passwords                        Option  (bitwarden)
     keys
       agent                          Option  (gnupg)
@@ -481,7 +540,7 @@ flavors.(flavor)
     package_manager                  Option  (nix) the packages a person installs
   session
     audio                            Option  (pipewire) the sound server of a person
-    shell                            Option  (zsh) its program is the login shell of the person
+    shell                            Option  (zsh) its login shell below /usr/bin is that of the person
       prompt                         Option  (starship)
       navigation                     Option  (zoxide)
       selection                      Option  (fzf)
@@ -490,12 +549,14 @@ flavors.(flavor)
     desktop                          Option  (hyprland)
       panel                          Option  (quickshell)
       notifications                  Option  (swaync)
+      authentication                 Option  (polkit_kde_agent) the agent of the authorization
       lock
         screen                       Option  (hyprlock)
         idle                         Option  (hypridle)
       capture
         screenshots                  Option  (grim)
         recording                    Option  (obs)
+        colors                       Option  (hyprpicker)
 preferences.(user)                           an entry only for a user that system.users names
 ```
 
@@ -581,7 +642,9 @@ packages it permits, as `legacyPackages.x86_64-linux`. A machine is a flake of i
 result names, so a machine takes the same packages, overlays and permitted unfree packages the
 platform is built with. A machine that brings ports or adapters of its own calls
 `platforms.x86_64-linux.linux.extension [./src/adapter]` first, which merges its `src/adapter`
-into the tree.
+into the tree. A machine checks its own configuration in QEMU through `machine_run.x86_64-linux`,
+the run of a machine that the gates share, as `nix/flake/machine_run/README.md` states, and its
+check states every value it changes for QEMU, such as the disk or the secrets.
 
 ### The file hierarchy
 
@@ -646,7 +709,7 @@ adapters in place of the packages of nixpkgs, so an adapter never knows the diff
 |---|---|---|
 | `linux-pam` | `/run/wrappers/bin/unix_chkpwd` | `/usr/bin/unix_chkpwd` |
 | `polkit` | `/run/current-system/sw/share`, `/run/wrappers/bin/polkit-agent-helper-1` | `/usr/share`, `/usr/lib/polkit-1/polkit-agent-helper-1` |
-| `elogind` | `/run/current-system/sw/bin/halt`, `poweroff`, `reboot` | `/usr/bin/halt`, `poweroff`, `reboot` |
+| `elogind` | `/run/current-system/sw/bin/halt`, `poweroff`, `reboot`, and its state below `/run/systemd` | `/usr/bin/halt`, `poweroff`, `reboot`, and its state below `/run/elogind` |
 | `sudo` | `/run/current-system/sw/bin/nano`, `/run/wrappers/bin/sendmail` | `/usr/bin/nano`, `/usr/bin/sendmail` |
 | `networkmanager` | `/run/current-system/firmware`, `/run/wrappers/bin/polkit-agent-helper-1` | `/usr/lib/firmware`, `/usr/lib/polkit-1/polkit-agent-helper-1` |
 | `libvirt` | `/run/wrappers/bin/qemu-bridge-helper`, `/run/libvirt/nix-helpers/qemu-pr-helper`, `/run/libvirt/nix-emulators/libvirt_lxc`, `/run/libvirt/nix-emulators`, `/run/booted-system/kernel-modules/lib/modules` | `/usr/libexec/qemu-bridge-helper`, `/usr/bin/qemu-pr-helper`, `/usr/libexec/libvirt_lxc`, `/usr/bin`, `/usr/lib/modules` |
@@ -669,11 +732,11 @@ makes of a concept names the structure of the platform:
 | Concept | What Linux adds |
 |---|---|
 | `generation` | the mode of a configuration file, `0644`, of a directory, `0755`, and of a privileged program, `4755`, with its capabilities; the home, the shell, the identifier, the file of the password and the groups of an account; the home, `/var/empty`, and the groups of a service account; the memberships of groups; the sources and tables of the host names; the work of the activation that the hierarchy receives |
-| `login` | the file of the password and the groups of an account |
+| `login` | the file of the password of an account |
 | `secrets` | the mode of the file of a secret, `0400`, and the identity of the remote shell that decrypts it |
 | `services` | the tag of the rules of devices through which the login hands them to the active session, and the messages of the bus of the system with the work of the bus |
 | `applications` | the desktop entry of an application |
-| `permission` | the realization of actions through a group or the messages of the bus, exactly one of them, and the work of the authorization with it |
+| `permission` | the realization of actions through a group, the messages of the bus or an elevation through a mechanism with its groups, exactly one of them, and the work of the authorization with it |
 
 The platform also hands its declarations `platform.session_environment`, the one place that merges
 the variables of the sessions for the hierarchy and for every home: two different values of a
@@ -798,8 +861,8 @@ activation and again before the machine powers off, since some cards reset it.
 static address, an early remote shell, through the adapters `dropbear` or `tinyssh`, and the keys
 of every account
 that has the grant `machine_authority.act` with `origin.network`. For a factor with a token, the initramfs sends its challenge over the session,
-and `cymenixos unlock <machine>` on the client answers it with the token of its person and sends
-the answer with the passphrase. No token has to be at the machine, and no key is stored there.
+and `cymenixos unlock <machine>` on the client responds to it with the token of its person and sends
+the response with the passphrase. No token has to be at the machine, and no key is stored there.
 `cymenixos wake` and `cymenixos unlock` name each machine by its host, its hardware address and
 its endpoint.
 
@@ -829,8 +892,10 @@ alice changes hers with `passwd`, and the next switch leaves it as it is.
 
 ## Sessions
 
-In every flavor, `session.seat` has the adapter `seatd`, `session.login` has `agetty` or
-`elogind`, and `display.manager` has `greetd` with a greeter and `sddm`.
+In every flavor, `session.login` has `agetty` or `elogind`, and `display.manager` has `greetd`
+with a greeter and `sddm`. `session.seat` has the adapter `seatd` in a flavor whose login is
+`agetty`, which manages no seat; `elogind` manages the seats itself, so a seat beside it is an
+error of the evaluation, since a flavor has one manager of its seats.
 `session.account_services` creates the runtime directory of an account, starts the tree of its
 services at its first login, such as pipewire, the portals, rclone and its session bus, and stops
 it at its last logout.
@@ -840,10 +905,13 @@ session of its caller, and `suspension`, `shutdown` and `restart` of the machine
 a program in the store, or none. Every other port reaches them through a dependency on the login
 alone, such as `sddm` for its halt and its reboot. `agetty` offers the logins at the consoles and
 states no actions. `elogind` offers them as well, through agetty as a tool of its own, and knows
-which account is active and local at which seat; it enforces `presence`, answers polkit, udisks
+which account is active and local at which seat; it enforces `presence`, responds to polkit, udisks
 and NetworkManager, and states the actions, each handing over to `loginctl`. CymenixOS uses it
-while it stays free of systemd. A package that links the session API of `libsystemd`, such as
-polkit, may need a build against `libelogind`; the boot gate shows which.
+while it stays free of systemd. It keeps its state below `/run/elogind`, and no `/run/systemd`
+exists, so every program that reads that state links the `libelogind` of the platform: polkit,
+`linux-pam`, `libseat` of `seatd` with the compositors built against it, `wireplumber` and
+NetworkManager, as the README of the packages of the platform states with every program that does
+without it.
 
 The stack of authentication receives every factor and every participant by its kind and the
 settings of its kind, never by a module of its tool: a factor `u2f` or `yubico_otp`, a participant
@@ -863,21 +931,22 @@ the machine runs.
 | `Condition` | a specification, combined with `conjunction`, `disjunction` and `negation` |
 | `Grant` | a principal, a resource, a set of actions and a condition |
 | `Role` | a named bundle of grants an account is given; a group such as `wheel` is the translation of Linux alone |
-| `Escalation` | the mark of an action that equals the authority of the machine, such as the socket of docker, a write to a raw disk or `uinput` |
+| `Escalation` | the mark of an action that equals the authority of the machine, such as the socket of docker, a write to a raw disk or the creation of an input device |
 
 | `ResourceKind` | Actions |
 |---|---|
-| `audio`, `camera`, `game_controller`, `smart_card`, `serial_port`, `kvm`, `trusted_platform_module`, `lighting_controller` | `use` |
+| `audio`, `camera`, `game_controller`, `smart_card`, `serial_port`, `hardware_virtualization`, `trusted_platform_module`, `lighting_controller` | `use` |
 | `input_devices` | `read`, an escalation, since it reads every keystroke |
 | `graphics` | `use`, and `capture`, an escalation, since it reaches what every session of the machine shows |
-| `uinput` | `create`, an escalation, since an input device acts in every session |
+| `input_device_creation` | `create`, an escalation, since an input device acts in every session |
 | `inter_integrated_circuit_bus` | `use`, an escalation, since a write to the bus can damage the memory |
+| `realtime_scheduling` | `use`, the realtime scheduling of the threads of a process |
 | `network` | `listen` |
 | `removable_storage` | `mount`, `unmount`, `format` |
 | `network_connections` | `observe`, `connect`, `configure` |
 | `power` | `suspend`, `hibernate`, `reboot`, `power_off` |
 | `time` | `observe`, `set` |
-| `service_endpoint`, such as the hypervisor, the container engine, bluetooth or the package store | `use`, `administer` |
+| `service_endpoint`, such as the hypervisor, the container engine, bluetooth, the package store or the seat | `use`, `administer` |
 | `file_tree` | `read`, `write`, `execute` |
 | `machine_authority` | `act`, to act with the authority of the machine |
 
@@ -932,7 +1001,7 @@ security.authorization.accounts = {
 2. A grant of an `Escalation` requires its `acknowledgement`. Whoever administers docker is root
    in effect, so such a grant without one is an error of the evaluation.
 3. Every adapter of a service of the machine declares what its `ServiceIdentity` needs, such as
-   `graphics.capture`, `uinput.create` and `network.listen` on its ports for Sunshine, and the
+   `graphics.capture`, `input_device_creation.create` and `network.listen` on its ports for Sunshine, and the
    operator acknowledges every escalation among them. What the services and programs of an
    account need is a subset of the grants of that account: Steam needs `game_controller.use`,
    and where the machine has not granted it, the error names that grant. A role states the needs
@@ -947,7 +1016,7 @@ security.authorization.accounts = {
    namespaces. A condition the selected mechanism cannot enforce, such as
    `presence` through a static group, is an error.
 5. The manifest records every effective grant with its mechanism. `cymenixos rights alice` lists
-   what alice may do and why, and `cymenixos rights --resource kvm` lists who may reach it.
+   what alice may do and why, and `cymenixos rights --resource hardware_virtualization` lists who may reach it.
 6. `security.authorization` loses no contribution: a service or a role whose needs reach a flavor
    without an authorization is an error, so no escalation runs without the acknowledgement of the
    operator. A program that only requires the authorization, such as rtkit, contributes its
@@ -968,3 +1037,34 @@ Every managed path of the machine and of a home is recorded in the manifest. A t
 replaces these paths and no other, completely, whatever a person changed in them by hand, and
 removes the managed paths the new generation no longer states, as "Managed entries" states it.
 
+
+### Homes
+
+The environment of an account, the successor of home-manager, is either declared by the machine
+or owned by the account, through the same ports: the entry of the account in `preferences.(user)`
+and the roles of its flavor. Only who builds a generation of the home and who activates it differs.
+
+| Home | Built by | Placed by |
+|---|---|---|
+| the home of the machine | the generation of the machine, at `homes/<name>` of every flavor | `cymenixos home activate` at every activation, with the rights of the account |
+| a home of the account | `platform.account` from a configuration of the account, realised through the package store with the grant `package_store.use` | `cymenixos home switch` and `cymenixos home roll-back`, run by the account without privilege |
+
+A configuration of an account has the authority of that account and states its own entry of
+`preferences` alone, never a port of the machine and never the entry of another account. Its
+entry replaces the entry of the machine whole, and the machine with it is assembled as the machine
+is, so the roles and the checks are those of the machine. The home of the machine stays the
+default: the activation of the machine places it only while the account runs no generation of its
+own, and the account returns to it with a roll back past its first generation.
+
+The state directory of the home, `.local/state/cymenixos`, keeps the profile of the homes of the
+account in `homes`, each generation of the account a link the package store roots, and the link
+`home` to the generation placed last. The variables of the sessions of an account come from that
+generation alone: `/etc/profile` reads its file `environment` with the rights of the account, for
+its login shells, greetd and turnstile, and only where the account owns its home, so no process of
+root ever reads a file an account can change, and the stack of authentication reads no home.
+
+The services of the sessions of an account follow the same generation: the account services name
+the directory of the services of every user in their interface, every generation of a home links
+it as `services`, and turnstile, running as the account, starts the services of the generation
+the account runs now, and those of `/etc/turnstile/account/<user>` only while no generation of a
+home is placed for the account yet.

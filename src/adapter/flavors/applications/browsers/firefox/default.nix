@@ -1,10 +1,13 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins)
     attrNames
     concatMap
@@ -42,15 +45,12 @@ let
     optionalAttrs
     ;
   inherit (lib.generators) toINI;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field list_field;
   inherit (ports) preferences;
   inherit (ports.flavors.applications) browsers;
+  default_variables = cymenixos.linux.applications.default_variables {
+    inherit packages;
+  };
   web_media_types = [
     "x-scheme-handler/http"
     "x-scheme-handler/https"
@@ -385,6 +385,8 @@ adapter {
     {
       node,
       settings,
+      collection,
+      entries,
       dependencies,
       ...
     }:
@@ -410,19 +412,16 @@ adapter {
         "browser.bookmarks.file" = "${bookmark_file}";
         "browser.places.importBookmarksHTML" = true;
       };
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       theme_preferences = optionalAttrs (theme != null) {
         "browser.theme.content-theme" = theme_modes.${theme.mode};
         "browser.theme.toolbar-theme" = theme_modes.${theme.mode};
@@ -476,8 +475,15 @@ adapter {
         path = "${profile_directory}/extensions/${extension.addonId}.xpi";
         target = "${extension}/${addon_directory}/${extension.addonId}.xpi";
       };
+      command = "firefox";
+      variables = default_variables {
+        placeholder = "browser";
+        variable_name = "BROWSER";
+        inherit collection entries command;
+      };
       home = {
         programs = [ browser_package ];
+        session = { inherit variables; };
         directories = [ { path = profile_directory; } ];
         files = [
           {
@@ -493,9 +499,9 @@ adapter {
       };
     in
     {
-      errors = theme_errors;
-      interface = {
-        command = "firefox";
+      inherit (theme_concern) errors;
+      interface.application = {
+        inherit command;
         desktop_entry = "firefox.desktop";
         media_types = web_media_types;
       };

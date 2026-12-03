@@ -1,17 +1,19 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution;
   inherit (builtins)
+    storeDir
     filter
     head
     match
     readFile
     ;
-  inherit (core.module_system) contribution;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
     file_source
+    second_capture
     program_names
     ;
   account = address: {
@@ -53,6 +55,11 @@ let
   };
   default_assembly = synchronization { };
   inherit (default_assembly) contributions interface;
+  password_command = head (
+    match ".*\nPassCmd \"([^\n]*)\"\n.*" (
+      readFile (file_source ".config/isyncrc" contributions)
+    )
+  );
   double_contributions =
     default_account:
     let
@@ -74,9 +81,10 @@ let
     map (directory: directory.path) (filter private_presence directories);
   file_value =
     path: pattern: stated_contributions:
-    match "(.*\n)?${pattern}\n.*" (
-      readFile (file_source path stated_contributions)
-    );
+    let
+      text = readFile (file_source path stated_contributions);
+    in
+    second_capture (match "(.*\n)?${pattern}(\n.*)?" text);
   service_pause =
     node: match ".*sleep ([0-9]+)\n.*" (readFile (service_program node));
   index_path = ".config/notmuch/default/config";
@@ -95,7 +103,7 @@ in
 [
   {
     name = "a machine whose flavor names isync assembles without errors";
-    outcome = map core.error.description default_assembly.errors;
+    outcome = map cymenixos.error.description default_assembly.errors;
     expectation = [ ];
   }
   {
@@ -212,14 +220,8 @@ in
       );
     };
     expectation = {
-      private = [
-        null
-        "alice@example.com"
-      ];
-      work = [
-        null
-        "alice@example.org"
-      ];
+      private = "alice@example.com";
+      work = "alice@example.org";
     };
   }
   {
@@ -233,14 +235,8 @@ in
       );
     };
     expectation = {
-      private = [
-        null
-        "alice@example.com"
-      ];
-      work = [
-        null
-        "alice@example.org"
-      ];
+      private = "alice@example.com";
+      work = "alice@example.org";
     };
   }
   {
@@ -265,5 +261,12 @@ in
       "dependency_absence"
       "dependency_absence"
     ];
+  }
+  {
+    name = "isync reads the password of an account with cat, never with a viewer of text";
+    outcome =
+      match "${storeDir}/[^/]*-coreutils-[^/]*/bin/cat /run/secrets/mail" password_command
+      != null;
+    expectation = true;
   }
 ]

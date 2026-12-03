@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames map;
-  inherit (core.module_system) filling type;
-  hierarchy = platform.tree.ports.flavors.base.hierarchy;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree.ports.flavors.base) hierarchy;
   errors =
     structure: value:
     map (entry: entry.variant) (

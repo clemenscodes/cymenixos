@@ -25,7 +25,7 @@ receive.
   by touch, whose settings name the `key_file` that maps every account to its keys, and
   `yubico_otp`, a YubiKey, whose `mode` is `client`, where the service of Yubico checks a password
   valid for a single login of one of the keys its `identifiers` name, or `challenge_response`,
-  where the key answers a challenge.
+  where the key responds to a challenge.
 - `participants`, every `authentication.participant`, which takes part in the services it applies
   to without deciding them, after the password: its `kind`, the settings of its kind below
   `kinds`, its `phase` where its kind takes part in several, and its `services`, all of them where

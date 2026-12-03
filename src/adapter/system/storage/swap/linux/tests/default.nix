@@ -1,4 +1,4 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) elemAt head;
   ports = {
@@ -19,16 +19,18 @@ let
     optional = condition: element: if condition then [ element ] else [ ];
   };
   linux = import ../. {
-    inherit core ports;
-    packages = {
-      inherit lib;
-      btrfs-progs = "/btrfs-progs";
-      coreutils = "/coreutils";
-      e2fsprogs = "/e2fsprogs";
-      gawk = "/gawk";
-      runtimeShellPackage = "/shell";
-      util-linux = "/util-linux";
-      writeShellApplication = application: "/${application.name}";
+    cymenixos = cymenixos // {
+      inherit ports;
+      packages = {
+        inherit lib;
+        btrfs-progs = "/btrfs-progs";
+        coreutils = "/coreutils";
+        e2fsprogs = "/e2fsprogs";
+        gawk = "/gawk";
+        runtimeShellPackage = "/shell";
+        util-linux = "/util-linux";
+        writeShellApplication = application: "/${application.name}";
+      };
     };
   };
   sized_outcome =
@@ -46,7 +48,7 @@ let
   sized = sized_outcome "8G" "omission";
   step_record = step: {
     inherit (step) name predecessors;
-    program = step.invocation.program;
+    inherit (step.invocation) program;
     arguments = map (argument: argument.text) step.invocation.arguments;
   };
   omission = outcome "omission";

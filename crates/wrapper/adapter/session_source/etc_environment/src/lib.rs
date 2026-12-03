@@ -8,6 +8,7 @@ use wrapper_core_handoff::session_variable::SessionVariable;
 use wrapper_core_handoff::session_variable::parts::SessionVariableParts;
 
 pub use error::Error;
+use error::parts::ErrorParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct SessionSource {
@@ -36,12 +37,10 @@ fn is_name(text: &str) -> bool {
 
 impl SessionSource {
     fn line_error(&self, line_position: usize, line: &str) -> Error {
-        Error {
+        Error::from(ErrorParts {
             path: self.path.display().to_string(),
-            description: format!(
-                "the line {line_position}, {line}, states no variable as NAME=value"
-            ),
-        }
+            description: format!("line {line_position}: not NAME=value: {line}"),
+        })
     }
 
     fn try_parse_variables(&self, text: &str) -> Result<Vec<SessionVariable>, Error> {
@@ -77,9 +76,11 @@ impl session_source::SessionSource for SessionSource {
     type Error = Error;
 
     fn try_read_session_variables(&self) -> Result<Vec<SessionVariable>, Self::Error> {
-        let text = fs::read_to_string(&self.path).map_err(|source| Error {
-            path: self.path.display().to_string(),
-            description: source.to_string(),
+        let text = fs::read_to_string(&self.path).map_err(|source| {
+            Error::from(ErrorParts {
+                path: self.path.display().to_string(),
+                description: source.to_string(),
+            })
         })?;
         self.try_parse_variables(&text)
     }
@@ -96,9 +97,11 @@ mod tests {
         let temporary_directory = std::env::temp_dir();
         let path = temporary_directory.join(file_name);
         let source = SessionSource::from(path);
-        fs::write(&source.path, text).map_err(|error| Error {
-            path: source.path.display().to_string(),
-            description: error.to_string(),
+        fs::write(&source.path, text).map_err(|error| {
+            Error::from(ErrorParts {
+                path: source.path.display().to_string(),
+                description: error.to_string(),
+            })
         })?;
         Ok(source)
     }
@@ -137,13 +140,10 @@ mod tests {
 
         let variables = source.try_read_session_variables();
 
-        let description = variables.map_err(|error| error.description);
+        let description = variables.map_err(|error| error.description().to_owned());
         assert_eq!(
             description,
-            Err(
-                "the line 2, export TZDIR=/usr/share/zoneinfo, states no variable as NAME=value"
-                    .to_owned()
-            )
+            Err("line 2: not NAME=value: export TZDIR=/usr/share/zoneinfo".to_owned())
         );
         Ok(())
     }
@@ -158,7 +158,7 @@ mod tests {
 
         let variables = source.try_read_session_variables();
 
-        let error_path = variables.map_err(|error| error.path);
+        let error_path = variables.map_err(|error| error.path().to_owned());
         assert_eq!(error_path, Err(path.display().to_string()));
     }
 }

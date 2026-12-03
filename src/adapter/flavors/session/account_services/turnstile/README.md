@@ -17,13 +17,28 @@ one user are those its roles name in the `session.services` of its home, which t
 from the homes of every user of its flavor: they live the same way below
 `/etc/turnstile/account/<user>`, which exists only for a user whose roles name any, so where the
 roles of alice name the agent of her keys and those of bob name none, alice runs it and bob never
-does. An account may also keep
+does. The interface names the same directory of every user, with or without services, as
+`service_directories`, so the generation of the home of every user links it as `services`, and a
+home an account builds and switches to itself links the services of its own roles. An account
+may also keep
 services of its own, each a directory with `run` at `$HOME/.config/service/<name>`. The file
 `/etc/turnstile/backend/runit.conf`, which the backend reads from the directory `backend` of the
 configuration of turnstile, builds the directory of the session from all three, those of the
-machine, those below the directory of `$USER` and those of the home, in that order: a link to the
-`run` of every service and a link `supervise` into the runtime directory, so the store stays read
-only. A later service replaces an earlier one of the same name. The port depends on the login of the
+machine, those of the account and those of the home, in that order, where the services of the
+account are those of the generation of the home the account runs now, at
+`paths.home_services` of the platform, and those below `/etc/turnstile/account/<user>` only
+while no generation of a home is placed for the account yet, such as before its first activation:
+a link to the
+`run` of every service, a link to its `finish` where it has one, and a link `supervise` into the
+runtime directory, so the store stays read only. Every service of the machine and of the home has
+a `finish` that waits five seconds before runit restarts a service that exited with an error, so a
+service that cannot start, such as a mount without the network, never restarts every second; a
+service that a signal ended, such as one that `sv restart` stops, starts again at once. Every service starts in the home of its account, as the database of accounts names it, through
+`account-home-entry`, never in its
+directory below the runtime directory, which turnstile writes anew at every login: a program the
+service starts later, such as a terminal the panel opens, would else inherit a working directory
+that no longer exists. A session service reads the directory `env` beside its `run` through
+`chpst` first, while it still runs in that directory, and only then enters the home. A later service replaces an earlier one of the same name. The port depends on the login of the
 flavor: where its interface states that the login creates the runtime directories, as elogind
 does, turnstile leaves them to it (`manage_rundir = no`); otherwise, and without a login,
 turnstile creates `/run/user/<uid>` itself (`manage_rundir = yes`). No account lingers after its
@@ -32,9 +47,14 @@ last session.
 A session service, one of the services of the graphical session, `services.graphical_session`,
 that the adapters of the machine or the roles of the user contribute, or a directory of the
 account with the marker file `session` beside its `run`, is down at the start. The program
-`graphical-session-services` at `platform.paths.graphical_session_program`, which the desktop session of the account runs once it has started,
-writes the variables of the session into the directory `env` of every session service and starts
-it, so the session services run in the environment of the graphical session.
+`graphical-session-services`, which turnstile hands to the hierarchy as its graphical session
+program and which the desktop session of the account runs through the path of the platform once it
+has started, waits where the flavor has a bus until the socket of the bus of the account exists,
+names it in `DBUS_SESSION_BUS_ADDRESS`, since the desktop may have started before the bus and
+without its address, runs the plan `bus-activation`, which hands off to the `activation` of the interface
+of the bus where the flavor has one, so turnstile knows no program of the bus, then writes the
+variables of the session into the directory `env` of every session service and starts it, so the
+session services run in the environment of the graphical session.
 
 The daemon opens the session of every account it serves through the service `turnstiled`, which
 the settings of its participant name as its `daemon_service`, and the stack gives that service a
@@ -46,3 +66,8 @@ runit needs the program `pause`, a plan that hands off to `sleep infinity`, and 
 and `runsvdir` of runit. Its actions `ready` and `stop` find them through the `PATH` of the
 daemon, and its action `run`, whose session starts from the `PATH` of `/etc/profile`, finds them
 in `/usr/bin`, since turnstile places runit and its pause among the programs of the hierarchy.
+
+Turnstile starts every service of an account once it runs and orders none after another, so a
+service of an account, of the machine or of a user, that states dependencies, a readiness other
+than `execution` or a log, which turnstile keeps for none, is an error of the adapter at that
+service, never a service started in silence.

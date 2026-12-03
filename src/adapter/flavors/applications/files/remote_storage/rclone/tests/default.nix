@@ -1,5 +1,6 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution type;
   inherit (builtins)
     filter
     head
@@ -8,8 +9,7 @@ let
     removeAttrs
     storeDir
     ;
-  inherit (core.module_system) contribution type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     instance
@@ -18,7 +18,7 @@ let
     ;
   adapter =
     let
-      node = platform.tree.nodes."flavors/applications/files/remote_storage";
+      node = cymenixos.tree.nodes."flavors/applications/files/remote_storage";
     in
     node.adapters.rclone;
   key = "files.remote_storage";
@@ -86,10 +86,9 @@ let
     match ".*token=\"[$][(]cat \"([^\"]*)\"[)]\".*" (configuration_text assembly);
   file_systems_error =
     user:
-    "preferences.${user}.flavors.console.applications.${key}: the dependency "
-    + "file_systems needs a node of the port "
-    + "flavors.(flavor).base.userspace_file_systems with an adapter, "
-    + "and the configuration states none";
+    "preferences.${user}.flavors.console.applications.${key}: dependency "
+    + "file_systems needs a node of port "
+    + "flavors.(flavor).base.userspace_file_systems with an adapter";
 in
 [
   {
@@ -99,7 +98,7 @@ in
   }
   {
     name = "rclone needs the userspace file systems of its flavor";
-    outcome = map core.error.description without_file_systems.errors;
+    outcome = map cymenixos.error.description without_file_systems.errors;
     expectation = map file_systems_error [
       "alice"
       "bob"
@@ -163,6 +162,20 @@ in
       match ".*mount gdrive_mount: \"[$]storage\".*" (
         program_text default_storage "mount-gdrive"
       ) != null;
+    expectation = true;
+  }
+  {
+    name =
+      "the mount waits until the storage responds, asking every 30 seconds,"
+      + " so a start without the network never ends the service";
+    outcome =
+      let
+        waiting =
+          ".*until rclone --config \"[^\"]*\" about gdrive:; do\n"
+          + "[^\n]*\n *sleep 30\ndone\n"
+          + "exec rclone --config [^\n]*\n *mount gdrive_mount: .*";
+      in
+      match waiting (program_text default_storage "mount-gdrive") != null;
     expectation = true;
   }
   {

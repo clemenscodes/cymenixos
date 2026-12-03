@@ -10,7 +10,8 @@ constants with the warning, keywords with the accent, functions with the highlig
 the error, and `.config/bat/config`, `foreign_code/config`, makes it the theme of bat by its name
 `palette`. A step after the placement of the home
 renews the cache of bat, so bat knows every theme below `.config/bat/themes` and forgets one that
-is gone.
+is gone; it keeps the report of progress of `bat cache --build` off the console and every error
+on it.
 
 Its interface states the command `bat --color=always`, which shows a file with its syntax in color
 also where it writes into a pipe, there without the decorations of the terminal, no desktop entry

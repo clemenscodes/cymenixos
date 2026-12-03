@@ -1,7 +1,12 @@
 # Eudev
 
 The adapter `eudev` of the port `flavors.(flavor).hardware.devices`. While the system starts, it starts the
-daemon of eudev, triggers an event for every device, and waits until every event is settled. The
+daemon of eudev, triggers an event for every device, and waits until every event is settled. A
+device of the device mapper, one with the attribute `dm/name`, receives the event `change` in
+place of `add`: the initramfs created it, and the rules of the device mapper treat an `add` without
+the database of its creation as a device that has no table yet and give it no link, so only
+`change`, the event of the kernel once a table is active, links it, such as by the identifier of
+its file system. The
 rules of eudev itself, which load the module of every device, every file of rules it receives and
 the rules below `lib/udev/rules.d` of every package of rules it receives form one directory,
 `/etc/udev/rules.d`, where a later rule of the same name replaces an earlier one. The machine has every group those rules

@@ -16,3 +16,8 @@ path below the home of the user, since the file of the variables expands no `$HO
 directory exists, created once where two names share its path, unless one of the `contents` of the
 port places a tree at its path, such as the wallpapers. Every place is a directory of the home kept
 across starts.
+
+The `paths` of its interface also name every directory the roles of the person contribute to the
+port, which another role keeps: xdg_user_dirs neither creates such a directory nor names it in a
+variable, since its role places it itself, and a place or a collection the person states keeps its
+path over a contributed directory of the same name.

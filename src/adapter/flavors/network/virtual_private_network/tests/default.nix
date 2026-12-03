@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  inherit (platform.tree.nodes."flavors/network/virtual_private_network")
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree.nodes."flavors/network/virtual_private_network")
     port
     ;
   variant = stated_error: stated_error.variant;
@@ -41,6 +41,31 @@ in
       account = "1234";
     };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "a virtual private network isolates the local network by default";
+    outcome =
+      (filling {
+        type = port.settings;
+        value.account_file = "/run/secrets/account";
+      }).local_network;
+    expectation = "isolation";
+  }
+  {
+    name = "a virtual private network that keeps the local network reachable conforms";
+    outcome = errors {
+      account_file = "/run/secrets/account";
+      local_network = "access";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "an access to the local network that the port does not name is refused";
+    outcome = errors {
+      account_file = "/run/secrets/account";
+      local_network = "partial";
+    };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a virtual private network may go without a resolution of names";

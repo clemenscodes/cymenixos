@@ -265,8 +265,8 @@ in
         ]).errors;
     expectation = [
       (
-        "disks[1]: the collection of the port system.hardware.disks.(disk) "
-        + "has no entry second"
+        "disks[1]: collection of port system.hardware.disks.(disk) has no "
+        + "entry second"
       )
     ];
   }
@@ -291,8 +291,8 @@ in
     };
     expectation = [
       (
-        "root.pool: the collection of the port system.storage.pools.(pool) "
-        + "has no entry data"
+        "root.pool: collection of port system.storage.pools.(pool) has no "
+        + "entry data"
       )
     ];
   }
@@ -301,8 +301,9 @@ in
     outcome = root_descriptions { partition = "home"; };
     expectation = [
       (
-        "root.partition: the collection of the port "
-        + "system.storage.pools.(pool).partitions.(partition) has no entry home"
+        "root.partition: collection of port "
+        + "system.storage.pools.(pool).partitions.(partition) has no entry "
+        + "home"
       )
     ];
   }
@@ -310,10 +311,7 @@ in
     name = "a root on a partition with a subpool names a volume";
     outcome = root_descriptions { partition = "vault"; };
     expectation = [
-      (
-        "root.volume: the partition vault has a subpool, "
-        + "so the root names one of its volumes"
-      )
+      "root.volume: partition vault has a subpool, root names no volume"
     ];
   }
   {
@@ -323,10 +321,7 @@ in
       volume = "root";
     };
     expectation = [
-      (
-        "root.volume: the partition boot has no subpool, "
-        + "so the root names no volume, and it names root"
-      )
+      "root.volume: partition boot has no subpool, root names volume root"
     ];
   }
   {
@@ -337,8 +332,9 @@ in
     };
     expectation = [
       (
-        "root.volume: the collection of the port system.storage.pools.(pool)"
-        + ".partitions.(partition).subpool.volumes.(volume) has no entry home"
+        "root.volume: collection of port "
+        + "system.storage.pools.(pool).partitions.(partition).subpool.volumes.(volume) "
+        + "has no entry home"
       )
     ];
   }
@@ -367,10 +363,7 @@ in
       partition = "root";
     };
     expectation = [
-      (
-        "mount_point: the file system is the root that system.storage states, "
-        + "so its mount point is / and it states none"
-      )
+      "mount_point: root of system.storage takes no mount point"
       declaration_description
     ];
   }
@@ -389,10 +382,7 @@ in
       };
     expectation = {
       descriptions = [
-        (
-          "mount_point: the mount point / belongs to the root that "
-          + "system.storage states, and this file system is not that root"
-        )
+        "mount_point: mount point / belongs to the root of system.storage"
         declaration_description
       ];
       contributions = [ ];
@@ -460,10 +450,39 @@ in
         }).errors;
     expectation = [
       (
-        "disks[0]: the collection of the port system.hardware.disks.(disk) "
-        + "has no entry second"
+        "disks[0]: collection of port system.hardware.disks.(disk) has no "
+        + "entry second"
       )
       declaration_description
     ];
+  }
+  {
+    name = "an encrypted partition is found by its identifier unless it states its label";
+    outcome = {
+      default =
+        (module_system.filling {
+          type = storage.structures.encrypted_partition;
+          value = {
+            pool = "system";
+            partition = "luks";
+            inherit identifier;
+          };
+        }).reference;
+      other = map (stated_error: stated_error.variant) (
+        module_system.type.errors {
+          type = storage.structures.encrypted_partition;
+          value = {
+            pool = "system";
+            partition = "luks";
+            inherit identifier;
+            reference = "serial";
+          };
+        }
+      );
+    };
+    expectation = {
+      default = "identifier";
+      other = [ "type_mismatch" ];
+    };
   }
 ]

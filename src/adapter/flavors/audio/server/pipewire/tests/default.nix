@@ -1,8 +1,9 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins) attrNames parseDrvName;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
-  adapter = platform.tree.nodes."flavors/audio/server".adapters.pipewire;
+  inherit (cymenixos) error;
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
+  adapter = cymenixos.tree.nodes."flavors/audio/server".adapters.pipewire;
   outcome = adapter.implementation { };
   devices_key = "flavors.(flavor).hardware.devices";
   hierarchy_key = "flavors.(flavor).base.hierarchy";
@@ -58,7 +59,7 @@ in
   }
   {
     name = "a flavor with its realtime priority assembles pipewire";
-    outcome = map core.error.description granted_machine.errors;
+    outcome = map error.description granted_machine.errors;
     expectation = [ ];
   }
   {

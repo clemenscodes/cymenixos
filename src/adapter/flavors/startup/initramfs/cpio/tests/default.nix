@@ -1,12 +1,8 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) match;
-  inherit (core.module_system) filling type;
-  adapter = platform.tree.nodes."flavors/startup/initramfs".adapters.cpio;
+  inherit (cymenixos) filling process type;
+  adapter = cymenixos.tree.nodes."flavors/startup/initramfs".adapters.cpio;
   settings_errors =
     value:
     map (entry: entry.variant) (
@@ -25,13 +21,13 @@ let
     stated_node: contributions:
     (adapter.implementation {
       node = stated_node;
-      dependencies.kernel.modules = packages.linux.modules;
+      dependencies.kernel.modules = cymenixos.packages.linux.modules;
       inherit contributions;
     }).interface.image;
   empty = image node [ ];
   step = {
     name = "console_keyboard";
-    invocation = core.process.invocation "/bin/loadkeys" [ "de" ];
+    invocation = process.invocation "/bin/loadkeys" [ "de" ];
     predecessors = [ "devices" ];
   };
 in

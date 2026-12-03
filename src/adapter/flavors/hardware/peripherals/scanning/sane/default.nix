@@ -1,12 +1,7 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) readFile replaceStrings;
-  inherit (packages)
+  inherit (cymenixos.packages)
     acl
     coreutils
     mkSaneConfig
@@ -14,14 +9,15 @@ let
     writeText
     writeTextFile
     ;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    ports
+    process
     structure
     type
     ;
   inherit (structure) list_field;
-  inherit (core) process;
   network_configuration = writeTextFile {
     name = "net.conf";
     destination = "/etc/sane.d/net.conf";

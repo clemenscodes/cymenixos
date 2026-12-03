@@ -1,10 +1,13 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins)
     any
     concatStringsSep
@@ -14,13 +17,7 @@ let
     ;
   inherit (packages) lib mpc writeText;
   inherit (lib) flip hasInfix splitString;
-  inherit (core.module_system.collection) default_interface;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
+  inherit (cymenixos.collection) default_interface;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.text) editors;
   inherit (structure) field;

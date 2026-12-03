@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -9,9 +9,9 @@ let
     parseDrvName
     split
     ;
-  inherit (core.module_system) filling type;
-  adapter = platform.tree.nodes."flavors/package_store".adapters.nix;
-  store = platform.tree.ports.flavors.package_store;
+  inherit (cymenixos) filling type;
+  adapter = cymenixos.tree.nodes."flavors/package_store".adapters.nix;
+  store = cymenixos.tree.ports.flavors.package_store;
   settings_for =
     value:
     filling {

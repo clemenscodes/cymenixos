@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  frequency_scaling = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  frequency_scaling = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) frequency_scaling.markers;
   setting_variants =
     value:

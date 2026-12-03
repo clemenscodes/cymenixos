@@ -1,34 +1,36 @@
-{
-  core,
-  ports,
-  packages,
-  account_home,
-  home_activation,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) attrNames filter;
-  inherit (packages) bashInteractive lib util-linux;
+  inherit (builtins) attrNames filter hasAttr;
+  inherit (cymenixos)
+    account_home
+    adapter
+    contribution
+    machine_home
+    packages
+    ports
+    transition_program
+    type
+    ;
+  inherit (packages) lib util-linux;
   inherit (lib) unique;
-  inherit (core.module_system) adapter contribution type;
-  inherit (core.process) program_step;
-  inherit (ports.flavors.base) hierarchy;
+  inherit (cymenixos.process) program_step;
+  inherit (ports.flavors.base) hierarchy userland;
   inherit (ports.flavors.session) shell;
   root_login = {
     password_file = null;
     shell = null;
   };
   shell_path =
-    login:
+    default_shell: login:
     if login.shell == null then
-      "${bashInteractive}/bin/bash"
+      default_shell
     else
       "/usr/bin/${login.shell.meta.mainProgram}";
-  record = name: login: {
+  record = default_shell: name: login: {
     inherit name;
     inherit (login) password_file;
     groups = [ ];
-    shell = shell_path login;
+    shell = shell_path default_shell login;
     home = account_home name;
     identifier = if name == "root" then 0 else null;
   };
@@ -45,7 +47,10 @@ let
         name
         "--init-groups"
         "--reset-env"
-        (home_activation name)
+        "${transition_program}/bin/cymenixos"
+        "home"
+        "activate"
+        (machine_home name)
       ]
       [ "activation" ];
 in
@@ -56,6 +61,7 @@ adapter {
   dependencies = {
     flavors = type.collection ports.flavors;
     shells = type.map (type.adapter shell);
+    userlands = type.map (type.adapter userland);
   };
   implementation =
     { node, dependencies, ... }:
@@ -69,23 +75,34 @@ adapter {
       login_list = map login_value names;
       shell_logins = filter shell_presence login_list;
       shells = map login_shell shell_logins;
-      flavor_names = attrNames dependencies.flavors.entries;
+      userland_presence = flavor: hasAttr flavor dependencies.userlands;
+      declared_flavors = attrNames dependencies.flavors.entries;
+      flavor_names = filter userland_presence declared_flavors;
       flavor_record =
         flavor: name:
         let
           role_shell = dependencies.shells."${flavor}.${name}" or null;
-          account_record = record name (login_value name);
+          default_shell = dependencies.userlands.${flavor}.shell.login.default_path;
+          account_record = record default_shell name (login_value name);
           role_record = account_record // {
-            shell = role_shell.program;
+            shell = role_shell.login_path;
           };
         in
         if role_shell == null then account_record else role_record;
+      flavor_shell_packages =
+        flavor:
+        let
+          role_shell_package =
+            name: dependencies.shells."${flavor}.${name}".package or null;
+          role_packages = map role_shell_package names;
+        in
+        filter (package: package != null) role_packages;
       flavor_address = flavor: { ${ports.flavors.entry} = flavor; };
       flavor_contribution =
         flavor:
         contribution.addressed_contribution hierarchy (flavor_address flavor) {
           accounts = map (flavor_record flavor) names;
-          programs = unique shells;
+          programs = unique (shells ++ flavor_shell_packages flavor);
           steps.transition = map home_step (attrNames node.accounts);
         };
     in

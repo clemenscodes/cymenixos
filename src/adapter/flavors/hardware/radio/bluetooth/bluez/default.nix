@@ -1,12 +1,7 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep;
-  inherit (packages)
+  inherit (cymenixos.packages)
     lib
     linkFarm
     writeText
@@ -16,14 +11,15 @@ let
     concatLines
     optional
     ;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    ports
+    process
     structure
     type
     ;
   inherit (structure) field list_field;
-  inherit (core) process;
   bus_policy = linkFarm "bluez-bus-policy" [
     {
       name = "share/dbus-1/system.d/bluetooth.conf";
@@ -68,15 +64,14 @@ let
     ++ map property_message use_members.property
     ++ map device_message use_members.device;
   administration_messages = [ (bluez_message null null) ];
+  resource_name = cymenixos.permission.resources.bluetooth.name;
   use_realization = {
-    group = null;
-    resource_name = "bluetooth";
+    inherit resource_name;
     actions = [ "use" ];
     messages = use_messages;
   };
   administration_realization = {
-    group = null;
-    resource_name = "bluetooth";
+    inherit resource_name;
     actions = [ "administer" ];
     messages = administration_messages;
   };
@@ -109,7 +104,7 @@ adapter {
     ports.flavors.base.hierarchy
   ];
   settings = structure "bluez" {
-    package = field type.derivation { default = packages.bluez; };
+    package = field type.derivation { default = cymenixos.packages.bluez; };
     manager = field (type.option type.derivation) { default = null; };
     enabled_features = list_field type.text;
     human_interface_devices = field device_handlers { default = "kernel"; };

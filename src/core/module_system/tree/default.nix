@@ -1,4 +1,5 @@
 {
+  dependency,
   error,
   port,
   table,
@@ -11,8 +12,8 @@ let
     elem
     filter
     genericClosure
-    hasAttr
     isAttrs
+    removeAttrs
     ;
   inherit (table) identity item_key;
   identifier = concatStringsSep "/";
@@ -254,17 +255,16 @@ let
         ]
         || element_shape_presence
         || option_collection_presence;
-      own_dependency_names =
+      own_dependencies =
         item:
         let
-          dependency_names = attrNames item.directory.declaration.dependencies;
-          parent_dependencies = (parent_port item).dependencies;
-          port_dependency_absence = name: !(hasAttr name parent_dependencies);
+          inherit (item.directory.declaration) dependencies;
+          parent_names = attrNames (parent_port item).dependencies;
         in
         if item.variant == "port" then
-          dependency_names
+          dependencies
         else
-          filter port_dependency_absence dependency_names;
+          removeAttrs dependencies parent_names;
       declaration_presence =
         item:
         let
@@ -275,16 +275,16 @@ let
       shape_errors =
         item:
         let
-          inherit (item.directory.declaration) dependencies;
-          shape_absence = name: !(place_shape_presence dependencies.${name});
+          shape_absence = place: !(place_shape_presence place.type);
           shape_error =
-            dependency_name:
+            place:
             error.dependency_shape {
               directory = item.path;
-              inherit dependency_name;
+              dependency_name = place.name;
             };
-          misshapen_names = filter shape_absence (own_dependency_names item);
-          misshapen_errors = map shape_error misshapen_names;
+          places = dependency.places (own_dependencies item);
+          misshapen_places = filter shape_absence places;
+          misshapen_errors = map shape_error misshapen_places;
         in
         if declaration_presence item then misshapen_errors else [ ];
       declaration_errors =

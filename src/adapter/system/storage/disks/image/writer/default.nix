@@ -1,9 +1,8 @@
 {
-  btrfs-progs,
   coreutils,
-  e2fsprogs,
   fakeroot,
   gnused,
+  nix,
   util-linux,
   writeShellApplication,
   text,
@@ -11,11 +10,10 @@
 writeShellApplication {
   name = "disk-image";
   runtimeInputs = [
-    btrfs-progs
     coreutils
-    e2fsprogs
     fakeroot
     gnused
+    nix
     util-linux
   ];
   inherit text;

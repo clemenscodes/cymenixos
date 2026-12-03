@@ -16,7 +16,7 @@ port of the file hierarchy of a flavor, `flavors.(flavor).base.hierarchy`, recei
   directories of state the machine keeps;
 - `groups`, the groups the machine has even without a member;
 - `session_variables`, each a name and its value, the variables of every session;
-- `host_names`: `host_names.sources`, the sources the name service switch asks for the address
+- `host_names`: `host_names.sources`, the sources the name service switch queries for the address
   of a host, before the files of the machine and the DNS, and `host_names.tables`, the files of
   host names and their addresses in the format of `/etc/hosts`, which `/etc/hosts` joins, such as
   the names of the machine itself and the block lists of a flavor;

@@ -1,12 +1,12 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    ;
   inherit (packages) microcode-amd;
-  inherit (core.module_system) adapter contribution;
   early_work = {
     modules.start = [ "kvm_amd" ];
     prepended_archives = [ "${microcode-amd}/amd-ucode.img" ];

@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos }:
 let
   inherit (builtins) attrNames;
-  inherit (platform.tree.ports.flavors.applications) development;
+  inherit (cymenixos.tree.ports.flavors.applications) development;
   inherit (development) assistants version_control;
   inherit (version_control) clients forges;
   presence_name = port: port.presence.name;

@@ -1,7 +1,9 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  settings = import ../. { inherit core; };
+  inherit (cymenixos)
+    type
+    ;
+  settings = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
   errors =
     value:

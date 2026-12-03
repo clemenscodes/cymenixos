@@ -1,12 +1,11 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
+    network
     port
+    ports
     structure
     type
     ;
@@ -21,7 +20,7 @@ let
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
   dependencies = { inherit name_resolution; };
   settings = structure "connection" {
     managed_device_kinds = structure.field (type.list device_kind) {
@@ -31,7 +30,7 @@ port {
         "ethernet"
       ];
     };
-    wifi = structure.field core.network.structures.wifi.settings {
+    wifi = structure.field network.structures.wifi.settings {
       default = { };
     };
   };

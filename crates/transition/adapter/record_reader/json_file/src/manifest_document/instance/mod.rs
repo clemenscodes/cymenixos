@@ -8,7 +8,7 @@ use transition_core_generation::manifest_entry::parts::ManifestEntryParts;
 use cost::CostDocument;
 use setting_costs::SettingCostsDocument;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 pub struct InstanceDocument {
     instance_path: String,
     adapter_name: String,

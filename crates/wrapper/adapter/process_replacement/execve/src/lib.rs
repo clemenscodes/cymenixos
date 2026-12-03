@@ -36,9 +36,7 @@ impl process_replacement::ProcessReplacement for ProcessReplacement {
             command.env(name, value);
         }
         let source = command.exec();
-        Err(Error {
-            description: source.to_string(),
-        })
+        Err(Error::from(source.to_string()))
     }
 }
 
@@ -60,6 +58,9 @@ mod tests {
         let outcome = ProcessReplacement.try_replace_process(&invocation);
 
         let Err(error) = outcome;
-        assert_eq!(error.description, "No such file or directory (os error 2)");
+        assert_eq!(
+            error.description(),
+            "No such file or directory (os error 2)"
+        );
     }
 }

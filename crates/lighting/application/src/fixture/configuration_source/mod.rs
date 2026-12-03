@@ -5,7 +5,13 @@ use crate::port::configuration_source;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ConfigurationSource {
-    pub configuration: Configuration,
+    configuration: Configuration,
+}
+
+impl From<Configuration> for ConfigurationSource {
+    fn from(configuration: Configuration) -> Self {
+        Self { configuration }
+    }
 }
 
 impl configuration_source::ConfigurationSource for ConfigurationSource {

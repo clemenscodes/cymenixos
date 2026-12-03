@@ -1,16 +1,16 @@
-{ core, packages }:
+{ cymenixos, ... }:
 let
   inherit (builtins) filter head;
-  inherit (packages) lib;
+  inherit (cymenixos.packages) lib;
   inherit (lib)
     hasInfix
     hasPrefix
     splitString
     trim
     ;
-  inherit (core) authentication permission;
+  inherit (cymenixos) authentication permission;
   inherit (permission) condition;
-  rules = import ../. { inherit core lib; };
+  rules = import ../. { inherit cymenixos lib; };
   reboot = "org.freedesktop.login1.reboot";
   rules_text =
     grant_rules:
@@ -83,7 +83,7 @@ in
     expectation = "return polkit.Result.YES;";
   }
   {
-    name = "an authentication asks the subject to authenticate itself";
+    name = "an authentication requests that the subject authenticate itself";
     outcome = result_line (
       reboot_rule (
         condition.conjunction [
@@ -114,7 +114,7 @@ in
     expectation = true;
   }
   {
-    name = "the last rule answers no";
+    name = "the last rule refuses";
     outcome = hasInfix "return polkit.Result.NO;" refusal_text;
     expectation = true;
   }

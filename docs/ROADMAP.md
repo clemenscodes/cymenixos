@@ -225,6 +225,17 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-11-30) Igris is deprecated and legacy. Its documents apply only to what this
   repository does not document explicitly.
 - (owner, 2026-11-30) `root` is knowledge of an adapter and never appears in the domain.
+- (owner, 2026-12-02) A file of a configuration fills one port, and the tree of its files is the
+  tree of the ports. Every file states which API it fills, and every level of the tree has its own
+  `default.nix`; a file that is a bare set of settings, whose meaning only its path tells, is no
+  configuration. A port keeps the settings of every adapter under `adapters.<name>`. The scattered
+  arguments `platform`, `core`, `configuration_tree` and a loader that hands each file what its
+  signature names are no API: a configuration and every module of the tree take one argument,
+  `cymenixos`, and a consumer writes its own ports and adapters in the same form as CymenixOS.
+- (owner, 2026-12-03) Every output line is a terse log line, as `docs/STYLE.md` states under
+  "Output": the name of what prints it, the event in a few words, numbers with their units, and
+  `error:` before an error. A line that narrates, such as "which cost an activation" or "after the
+  start of QEMU", is no output.
 
 ## Open
 

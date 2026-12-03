@@ -1,16 +1,16 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (builtins) attrNames;
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     filling
     presence
     type
     ;
-  viewer = platform.tree.ports.flavors.applications.documents.viewer;
+  inherit (builtins) attrNames;
+  inherit (cymenixos.tree.ports.flavors.applications.documents) viewer;
   filled_interface = filling {
     type = viewer.interface;
-    value.command = "tool";
+    value.application.command = "tool";
   };
   variant = stated_error: stated_error.variant;
   interface_errors =
@@ -49,14 +49,14 @@ in
     };
     expectation = {
       entry = null;
-      appearance = core.appearance.structures.exception;
+      appearance = cymenixos.appearance.structures.exception;
       names = [ "appearance" ];
     };
   }
   {
     name = "the viewer of documents states its command and nothing else by default";
     outcome = filled_interface;
-    expectation = {
+    expectation.application = {
       command = "tool";
       desktop_entry = null;
       media_types = [ ];

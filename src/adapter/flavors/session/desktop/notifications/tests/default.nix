@@ -1,12 +1,16 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (builtins) mapAttrs;
-  inherit (core.module_system) type;
-  notifications = platform.tree.ports.flavors.session.desktop.notifications;
+  inherit (cymenixos)
+    dependency
+    table
+    type
+    ;
+  inherit (cymenixos.tree.ports.flavors.session.desktop) notifications;
   marker_name = marker: marker.name;
-  option_key = _: dependency: {
-    inherit (dependency) variant;
-    key = dependency.element.port.key;
+  place_name = place: place.name;
+  option_key = place: {
+    inherit (place.type) variant;
+    inherit (place.type.element.port) key;
   };
   errors =
     value:
@@ -50,15 +54,21 @@ in
   }
   {
     name = "the notifications read the theme and the font of text where the flavor has them";
-    outcome = mapAttrs option_key notifications.dependencies;
+    outcome = table place_name option_key (
+      dependency.places notifications.dependencies
+    );
     expectation = {
       theme = {
         variant = "option";
         key = "flavors.(flavor).appearance.theme";
       };
-      text_font = {
+      "fonts.text" = {
         variant = "option";
         key = "flavors.(flavor).appearance.fonts.text";
+      };
+      panel = {
+        variant = "option";
+        key = "flavors.(flavor).session.desktop.panel";
       };
     };
   }

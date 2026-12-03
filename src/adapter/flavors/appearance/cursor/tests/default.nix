@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  cursor = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  cursor = import ../. { inherit cymenixos; };
   error_variant = stated_error: stated_error.variant;
   errors =
     structure: value:

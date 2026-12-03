@@ -52,6 +52,7 @@ let
     programs = list_field type.derivation;
     package_outputs = list_field type.text;
     links = list_field concepts.managed_link;
+    graphical_session_programs = list_field type.text;
     directories = list_field managed_directory;
     groups = list_field type.text;
     session_variables = list_field concepts.session_variable;

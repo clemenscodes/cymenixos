@@ -1,19 +1,15 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) speechd;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    ports
+    process
     structure
     type
     ;
+  inherit (cymenixos.packages) speechd;
   inherit (structure) field;
-  inherit (core) process;
 in
 adapter {
   port = ports.flavors.audio.speech_synthesizer;

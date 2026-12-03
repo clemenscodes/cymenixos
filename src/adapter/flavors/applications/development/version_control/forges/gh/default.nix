@@ -1,23 +1,21 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) readFile;
-  inherit (packages) lib writeText;
-  inherit (lib) getExe;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
+    process
     structure
     type
     ;
+  inherit (builtins) readFile replaceStrings;
+  inherit (packages) lib writeText;
+  inherit (lib) getExe;
   inherit (structure) field;
-  inherit (core) process;
   inherit (ports) preferences;
-  inherit (core.concern) binding;
+  inherit (ports.flavors.session) shell;
+  token_template = readFile ./foreign_code/token.zsh;
   credential_addresses = [
     "https://github.com"
     "https://gist.github.com"
@@ -31,9 +29,13 @@ in
 adapter {
   port = ports.flavors.applications.development.version_control.forges;
   name = "gh";
-  receivers = [ preferences ];
+  receivers = [
+    preferences
+    shell
+  ];
   settings = structure "gh" {
     packages = field gh_packages { default = { }; };
+    token_file = field (type.option type.text) { default = null; };
   };
   implementation =
     {
@@ -43,19 +45,16 @@ adapter {
       ...
     }:
     let
-      theme = binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       inherit (settings.packages) command_line dashboard;
       theme_presence = theme != null;
       credential_invocation = process.invocation (getExe command_line) [
@@ -71,7 +70,7 @@ adapter {
         source = "${./foreign_code/config.yml}";
       };
       dashboard_configuration = writeText "config.yml" (
-        core.appearance.palette_text theme.palette dashboard_template
+        cymenixos.appearance.palette_text theme.palette dashboard_template
       );
       dashboard_entries = lib.optional theme_presence {
         path = ".config/gh-dash/config.yml";
@@ -83,7 +82,7 @@ adapter {
       };
     in
     {
-      errors = theme_errors;
+      inherit (theme_concern) errors;
       interface.credentials = map credential credential_addresses;
       contributions = [
         (contribution preferences {
@@ -94,6 +93,17 @@ adapter {
           files = [ configuration_entry ] ++ dashboard_entries;
           links = [ extension_link ];
         })
-      ];
+      ]
+      ++ lib.optional (settings.token_file != null) (
+        contribution shell {
+          initialization.body.zsh =
+            replaceStrings
+              [ "@token_file@" ]
+              [
+                settings.token_file
+              ]
+              token_template;
+        }
+      );
     };
 }

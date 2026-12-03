@@ -1,9 +1,9 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  processor = import ../processor { inherit core; };
-  model = import ../model { inherit core; };
-  disks = import ../disks { inherit core; };
-  network_interfaces = import ../network_interfaces { inherit core; };
+  processor = import ../processor { inherit cymenixos; };
+  model = import ../model { inherit cymenixos; };
+  disks = import ../disks { inherit cymenixos; };
+  network_interfaces = import ../network_interfaces { inherit cymenixos; };
 in
 [
   {

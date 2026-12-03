@@ -1,13 +1,12 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) udisks2;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (cymenixos.packages) udisks2;
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
   service = {
     name = "udisks";
     log.name = "udisks";

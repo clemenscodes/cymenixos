@@ -1,14 +1,13 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep;
-  inherit (packages) chrony coreutils writeText;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
+  inherit (cymenixos.packages) chrony coreutils writeText;
   server_line = server: "pool ${server} iburst";
   daemon_arguments = [
     "-d"

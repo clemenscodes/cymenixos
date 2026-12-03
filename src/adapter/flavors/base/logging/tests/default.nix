@@ -1,9 +1,9 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames map;
-  inherit (core.module_system) type;
-  logging = import ../. { inherit core; };
-  recorder = core.process.invocation "/usr/bin/recorder" [ ];
+  inherit (cymenixos) process type;
+  logging = import ../. { inherit cymenixos; };
+  recorder = process.invocation "/usr/bin/recorder" [ ];
   interface = {
     inherit recorder;
     directory = "/var/log";

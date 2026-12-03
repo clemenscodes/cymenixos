@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
@@ -8,11 +8,12 @@ let
     match
     toJSON
     ;
-  inherit (core) process;
+  inherit (cymenixos) process;
   plan_file.executable = name: plan: "/plan/${name}/${toJSON plan}";
   plan = import ../. {
-    inherit core plan_file;
-    inherit (platform.tree) ports;
+    cymenixos = cymenixos // {
+      inherit plan_file;
+    };
   };
   handoff = process.invocation "/usr/bin/daemon" [ "--foreground" ];
   step = process.step "prepare" (process.invocation "/usr/bin/prepare" [ ]) { };
@@ -28,15 +29,15 @@ let
       node = stated_node;
       entries.program = "daemon";
     };
-  service_of =
+  program_service =
     stated_node:
     let
       inherit (outcome stated_node) contributions;
     in
     head (head contributions).value.services;
   inherit (outcome node) contributions;
-  service = service_of node;
-  console_service = service_of (node // { output = "console"; });
+  service = program_service node;
+  console_service = program_service (node // { output = "console"; });
   plan_pattern = "/plan/service-daemon/(.*)";
   plan_text = head (match plan_pattern service.invocation.program);
 in

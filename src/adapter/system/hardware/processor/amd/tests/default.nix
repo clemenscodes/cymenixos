@@ -1,4 +1,4 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) head;
   ports = {
@@ -9,8 +9,10 @@ let
     flavors.startup.initramfs.key = "flavors.(flavor).startup.initramfs";
   };
   amd = import ../. {
-    inherit core ports;
-    packages.microcode-amd = "/microcode";
+    cymenixos = cymenixos // {
+      inherit ports;
+      packages.microcode-amd = "/microcode";
+    };
   };
   outcome = amd.implementation { };
   early_contribution = head outcome.contributions;

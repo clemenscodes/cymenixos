@@ -1,10 +1,4 @@
-{
-  core,
-  platform,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -16,7 +10,6 @@ let
     awww
     brightnessctl
     coreutils
-    dbus
     findutils
     gnugrep
     hyprsunset
@@ -31,15 +24,17 @@ let
     optionals
     optionalString
     ;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    permission
+    ports
     structure
     type
     ;
   inherit (structure) field list_field;
   inherit (ports.flavors.session) desktop;
-  inherit (core) permission;
   graphics_need =
     account_name:
     permission.need {
@@ -70,7 +65,7 @@ let
     opacity = field (type.option type.text) { default = null; };
   };
   wallpaper_program =
-    wallpaper_directory:
+    wallpaper_directory: collection:
     writeShellApplication {
       name = "random-wallpaper";
       runtimeInputs = [
@@ -80,14 +75,18 @@ let
       ];
       text = ''
         wallpapers="$HOME/${wallpaper_directory}"
+        mkdir --parents "$wallpapers"
         until awww query > /dev/null; do
           sleep 0.1
         done
-        wallpaper="$(find "$wallpapers" -mindepth 1 -maxdepth 1 \
-          -not -name random -printf '%f\n' | shuf --head-count 1)"
-        ln --symbolic --force "$wallpaper" "$wallpapers/random"
-        awww img "$wallpapers/random"
-        echo "Setting wallpaper to $wallpaper"
+        wallpaper="$(find "$wallpapers" ${collection} -mindepth 1 -maxdepth 1 \
+          -not -name random -not -name README.md \( -type f -o -type l \) -printf '%p\n' |
+          shuf --head-count 1)"
+        if [ -n "$wallpaper" ]; then
+          ln --symbolic --force "$wallpaper" "$wallpapers/random"
+          awww img "$wallpapers/random"
+          echo "random-wallpaper: set $wallpaper"
+        fi
       '';
     };
   rotation_program =
@@ -144,13 +143,11 @@ let
     "hl.bind(${lua_text keys}, ${command}${flag_text})";
   start_line = command: "  hl.exec_cmd(${lua_text command})";
   default_start_commands = [
-    "${dbus}/bin/dbus-update-activation-environment --all"
     "${awww}/bin/awww-daemon"
     "wallpaper"
   ];
   template = readFile ./foreign_code/hyprland.lua;
   placeholders = [
-    "@dbus@"
     "@graphical_session_program@"
     "@keyboard_layout@"
     "@keyboard_options@"
@@ -203,34 +200,28 @@ adapter {
         keyboard
         pointer
         ;
-      cursor = core.concern.binding {
-        interface = dependencies.cursor;
-        exception = node.appearance.cursor;
-      };
-      cursor_errors = core.concern.errors {
+      cursor_concern = cymenixos.concern {
+        port = ports.flavors.appearance.cursor;
         interface = dependencies.cursor;
         exception = node.appearance.cursor;
         path = [
           "appearance"
           "cursor"
         ];
-        key = ports.flavors.appearance.cursor.key;
       };
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      cursor = cursor_concern.value;
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       colors = optionalString (theme != null) (
-        core.appearance.palette_text theme.palette colors_template
+        cymenixos.appearance.palette_text theme.palette colors_template
       );
       keyboard_options = concatStringsSep "," keyboard.options;
       keyboard_variant = defaultTo "" keyboard.variant;
@@ -263,7 +254,9 @@ adapter {
       );
       lid_monitor = node.lid.display;
       wallpaper_directory = directories.paths.wallpapers;
-      random_wallpaper = wallpaper_program wallpaper_directory;
+      wallpaper_collection =
+        if node.wallpapers == null then "" else "${node.wallpapers}";
+      random_wallpaper = wallpaper_program wallpaper_directory wallpaper_collection;
       wallpaper_rotation = rotation_program random_wallpaper;
       hyprctl = "${package}/bin/hyprctl";
       display_off = "${hyprctl} dispatch 'hl.dsp.dpms({ action = \"off\" })'";
@@ -305,16 +298,21 @@ adapter {
         (lid_binding "on")
         (lid_binding "off")
       ];
+      contributed_start_commands = contribution.values [
+        "start_commands"
+      ] contributions;
       start_commands =
-        default_start_commands ++ cursor_commands ++ node.start_commands;
+        default_start_commands
+        ++ cursor_commands
+        ++ contributed_start_commands
+        ++ node.start_commands;
       start_lines = concatStringsSep "\n" (map start_line start_commands);
       rule_lines = concatStringsSep "\n" (map rule_line settings.window_rules);
       contributed_bindings = contribution.values [ "key_bindings" ] contributions;
       bindings = lid_bindings ++ contributed_bindings ++ node.key_bindings;
       binding_lines = concatStringsSep "\n" (map binding_line bindings);
       replacements = [
-        "${dbus}"
-        platform.paths.graphical_session_program
+        cymenixos.linux.paths.graphical_session_program
         (lua_text keyboard.layout)
         (lua_text keyboard_options)
         (lua_text keyboard_variant)
@@ -352,7 +350,7 @@ adapter {
       ];
     in
     {
-      errors = cursor_errors ++ theme_errors;
+      errors = cursor_concern.errors ++ theme_concern.errors;
       interface = {
         application = {
           command = "${package}/bin/Hyprland";

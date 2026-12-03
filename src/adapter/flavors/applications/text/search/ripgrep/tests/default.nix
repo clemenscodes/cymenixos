@@ -1,13 +1,9 @@
-{
-  core,
-  platform,
-  packages,
-}:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) packages type;
   inherit (packages) lib writeText;
   inherit (lib) concatLines;
-  inherit (core.module_system) type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     program_names
@@ -16,7 +12,7 @@ let
     session_variables
     ;
   adapter =
-    platform.tree.nodes."flavors/applications/text/search".adapters.ripgrep;
+    cymenixos.tree.nodes."flavors/applications/text/search".adapters.ripgrep;
 
   applications.text.search.adapter = "ripgrep";
   key = "text.search";
@@ -68,7 +64,7 @@ in
 [
   {
     name = "a machine whose flavor names ripgrep assembles without errors";
-    outcome = map core.error.description default_assembly.errors;
+    outcome = map cymenixos.error.description default_assembly.errors;
     expectation = [ ];
   }
   {
@@ -92,12 +88,14 @@ in
         {
           name = "RIPGREP_CONFIG_PATH";
           value = "/home/alice/.config/ripgrep/ripgreprc";
+          separator = null;
         }
       ];
       bob = [
         {
           name = "RIPGREP_CONFIG_PATH";
           value = "/home/bob/.config/ripgrep/ripgreprc";
+          separator = null;
         }
       ];
     };

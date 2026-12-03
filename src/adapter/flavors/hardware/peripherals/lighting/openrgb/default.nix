@@ -1,11 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  plan_file,
-  crate_families,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrValues
@@ -13,7 +6,7 @@ let
     readFile
     toJSON
     ;
-  inherit (packages)
+  inherit (cymenixos.packages)
     callPackage
     coreutils
     kmod
@@ -30,15 +23,18 @@ let
     optional
     optionals
     ;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    crate_families
+    permission
+    plan_file
+    ports
     structure
     type
     ;
   inherit (structure) field list_field;
-  inherit (core.process) invocation program_step step;
-  inherit (core) permission;
+  inherit (cymenixos.process) invocation program_step step;
   allowlisted_openrgb = callPackage ./package { };
   service_account = "openrgb";
   state_directory = "/var/lib/OpenRGB";

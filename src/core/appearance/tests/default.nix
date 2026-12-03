@@ -1,9 +1,35 @@
 { core }:
 let
-  inherit (builtins) removeAttrs;
+  inherit (builtins) concatStringsSep removeAttrs;
   inherit (core.appearance) structures;
   inherit (core.module_system) filling type;
   error_variant = stated_error: stated_error.variant;
+  palette_template = concatStringsSep " " [
+    "@background@"
+    "@foreground@"
+    "@accent@"
+    "@selection@"
+    "@border@"
+    "@shadow@"
+    "@subtext@"
+    "@highlight@"
+    "@error@"
+    "@success@"
+    "@warning@"
+  ];
+  palette_colors = concatStringsSep " " [
+    "#000000"
+    "#111111"
+    "#222222"
+    "#333333"
+    "#444444"
+    "#555555"
+    "#666666"
+    "#777777"
+    "#888888"
+    "#999999"
+    "#aaaaaa"
+  ];
   errors =
     structure: value:
     map error_variant (
@@ -18,6 +44,34 @@ let
     success = "#00ff00";
     warning = "#ffff00";
   };
+  terminal_colors = {
+    black = "#000000";
+    red = "#110000";
+    green = "#001100";
+    yellow = "#111100";
+    blue = "#000011";
+    magenta = "#110011";
+    cyan = "#001111";
+    white = "#111111";
+  };
+  terminal = {
+    regular_colors = terminal_colors;
+    bright_colors = terminal_colors // {
+      white = "#ffffff";
+    };
+    borders = {
+      focus = "#aa0000";
+      rest = "#00aa00";
+    };
+    tabs = {
+      focus = "#0000aa";
+      rest = "#aaaa00";
+    };
+    marks = [
+      "#bb0000"
+      "#00bb00"
+    ];
+  };
   palette = {
     background = "#000000";
     foreground = "#ffffff";
@@ -27,8 +81,17 @@ let
     shadow = "#333333";
     subtext = "#444444";
     highlight = "#555555";
-    inherit states;
+    inherit states terminal;
   };
+  terminal_template = concatStringsSep " " [
+    "@regular_black@"
+    "@regular_white@"
+    "@bright_white@"
+    "@border_focus@"
+    "@border_rest@"
+    "@tab_focus@"
+    "@tab_rest@"
+  ];
   font_package = derivation {
     name = "font";
     system = "x86_64-linux";
@@ -57,6 +120,74 @@ in
     expectation = [ "field_absence" ];
   }
   {
+    name = "a palette without the colors of the terminal misses a field";
+    outcome = errors structures.palette (removeAttrs palette [ "terminal" ]);
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "the terminal colors of a palette state all eight colors";
+    outcome = errors structures.palette (
+      palette
+      // {
+        terminal = terminal // {
+          bright_colors = removeAttrs terminal_colors [ "cyan" ];
+        };
+      }
+    );
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "the marks of the terminal are a list of colors, never one color";
+    outcome = errors structures.palette (
+      palette
+      // {
+        terminal = terminal // {
+          marks = "#bb0000";
+        };
+      }
+    );
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the text of a palette fills every placeholder of the terminal";
+    outcome = core.appearance.palette_text palette terminal_template;
+    expectation = "#000000 #111111 #ffffff #aa0000 #00aa00 #0000aa #aaaa00";
+  }
+  {
+    name = "a palette without the terminal fills the placeholders of its roles";
+    outcome = core.appearance.palette_text (removeAttrs palette [
+      "terminal"
+    ]) "@accent@ @error@";
+    expectation = "#ff0000 #ff0000";
+  }
+  {
+    name = "an exception leaves the colors and the marks of the terminal out";
+    outcome = {
+      inherit (empty_exception.theme.palette.terminal) marks;
+      black = empty_exception.theme.palette.terminal.regular_colors.black;
+      focus = empty_exception.theme.palette.terminal.tabs.focus;
+    };
+    expectation = {
+      marks = null;
+      black = null;
+      focus = null;
+    };
+  }
+  {
+    name = "an exception states a single color of the terminal";
+    outcome = exception_errors {
+      theme.palette.terminal.bright_colors.white = "#ffffff";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "an exception names no ninth color of the terminal";
+    outcome = exception_errors {
+      theme.palette.terminal.regular_colors.orange = "#ff8800";
+    };
+    expectation = [ "field_excess" ];
+  }
+  {
     name = "the mode of a theme is a mode, never a bare adjective";
     outcome = errors core.appearance.mode "dark";
     expectation = [ "type_mismatch" ];
@@ -81,7 +212,7 @@ in
   {
     name = "an exception of the appearance leaves every field out by default";
     outcome = {
-      inherit (empty_exception) cursor fonts;
+      inherit (empty_exception) cursor icons fonts;
       theme = removeAttrs empty_exception.theme [ "palette" ];
     };
     expectation = {
@@ -89,6 +220,7 @@ in
         name = null;
         size = null;
       };
+      icons.name = null;
       fonts = {
         text = font_exception;
         monospace = font_exception;
@@ -99,6 +231,16 @@ in
         mode = null;
       };
     };
+  }
+  {
+    name = "an exception states the name of the theme of icons alone";
+    outcome = exception_errors { icons.name = "Papirus-Light"; };
+    expectation = [ ];
+  }
+  {
+    name = "an exception names a package of the icons never, only their name";
+    outcome = exception_errors { icons.package = font_package; };
+    expectation = [ "field_excess" ];
   }
   {
     name = "an exception leaves every color of the palette out by default";
@@ -122,25 +264,22 @@ in
   }
   {
     name = "the text of a palette fills every placeholder of a color";
-    outcome =
-      core.appearance.palette_text
-        {
-          background = "#000000";
-          foreground = "#111111";
-          accent = "#222222";
-          selection = "#333333";
-          border = "#444444";
-          shadow = "#555555";
-          subtext = "#666666";
-          highlight = "#777777";
-          states = {
-            error = "#888888";
-            success = "#999999";
-            warning = "#aaaaaa";
-          };
-        }
-        "@background@ @foreground@ @accent@ @selection@ @border@ @shadow@ @subtext@ @highlight@ @error@ @success@ @warning@";
-    expectation = "#000000 #111111 #222222 #333333 #444444 #555555 #666666 #777777 #888888 #999999 #aaaaaa";
+    outcome = core.appearance.palette_text {
+      background = "#000000";
+      foreground = "#111111";
+      accent = "#222222";
+      selection = "#333333";
+      border = "#444444";
+      shadow = "#555555";
+      subtext = "#666666";
+      highlight = "#777777";
+      states = {
+        error = "#888888";
+        success = "#999999";
+        warning = "#aaaaaa";
+      };
+    } palette_template;
+    expectation = palette_colors;
   }
   {
     name = "an exception of a use the appearance does not know is refused";

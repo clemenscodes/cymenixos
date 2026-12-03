@@ -30,6 +30,14 @@ pub enum Error {
         account_name: String,
     },
     PreviousGenerationAbsence,
+    PreviousHomeAbsence,
+    HomeAbsence {
+        path: String,
+    },
+    PackageStore {
+        store_path: String,
+        description: String,
+    },
     CurrentGenerationAbsence,
     DefaultFlavorAbsence {
         default_flavor: String,
@@ -69,50 +77,32 @@ pub(crate) fn profile_error(description: &impl fmt::Display) -> Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Record { path, description } => {
-                write!(formatter, "the record {path} cannot be read: {description}")
-            }
+            Self::Record {
+                path: _,
+                description,
+            } => write!(formatter, "record: {description}"),
             Self::FileSystem { path, description } => write!(formatter, "{path}: {description}"),
-            Self::State { description } => {
-                write!(
-                    formatter,
-                    "the state of the transitions cannot be kept: {description}"
-                )
-            }
+            Self::State { description } => write!(formatter, "state: {description}"),
             Self::AccountDatabase { description } => {
-                write!(
-                    formatter,
-                    "the account database cannot be written: {description}"
-                )
+                write!(formatter, "account database: {description}")
             }
-            Self::Profile { description } => {
-                write!(
-                    formatter,
-                    "the profile of the generations cannot be changed: {description}"
-                )
-            }
-            Self::Plan { path, description } => {
-                write!(
-                    formatter,
-                    "the plan {path} ended with an error: {description}"
-                )
-            }
-            Self::CostExcess { cost } => write!(
-                formatter,
-                "the change costs {cost}, more than an activation; boot the generation instead"
-            ),
+            Self::Profile { description } => write!(formatter, "profile: {description}"),
+            Self::Plan {
+                path: _,
+                description,
+            } => write!(formatter, "plan failed: {description}"),
+            Self::CostExcess { cost } => write!(formatter, "change needs {cost}, use boot"),
             Self::IdentifierAbsence { account_name } => {
-                write!(
-                    formatter,
-                    "the account {account_name} received no identifier"
-                )
+                write!(formatter, "account {account_name}: no identifier")
             }
-            Self::PreviousGenerationAbsence => {
-                formatter.write_str("the profile has no generation before the current one")
-            }
-            Self::CurrentGenerationAbsence => {
-                formatter.write_str("the machine has no current generation")
-            }
+            Self::PreviousGenerationAbsence => formatter.write_str("no previous generation"),
+            Self::PreviousHomeAbsence => formatter.write_str("no previous home generation"),
+            Self::HomeAbsence { path } => write!(formatter, "{path}: no home generation"),
+            Self::PackageStore {
+                store_path: _,
+                description,
+            } => write!(formatter, "build failed: {description}"),
+            Self::CurrentGenerationAbsence => formatter.write_str("no current generation"),
             Self::DefaultFlavorAbsence {
                 default_flavor,
                 flavors,
@@ -120,12 +110,12 @@ impl fmt::Display for Error {
                 let flavor_list = flavors.join(", ");
                 write!(
                     formatter,
-                    "the default flavor {default_flavor} is none of the flavors {flavor_list}"
+                    "default flavor {default_flavor} not among {flavor_list}"
                 )
             }
             Self::FlavorGenerationForm { path } => write!(
                 formatter,
-                "the generation {path} is no flavor generation, a directory <machine generation>/flavors/<flavor>"
+                "{path}: not <machine generation>/flavors/<flavor>"
             ),
         }
     }

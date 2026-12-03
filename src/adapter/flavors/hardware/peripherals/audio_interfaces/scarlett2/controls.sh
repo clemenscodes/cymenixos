@@ -28,7 +28,7 @@ for request in "$@"; do
       fi
     done <<<"$control_listing"
     if [[ -z "$identifier" ]]; then
-      echo "scarlett2: the interface $serial has no phantom power for its input $position" >&2
+      echo "error: scarlett2-controls: no phantom power for input $position of $serial" >&2
       exit 1
     fi
   fi

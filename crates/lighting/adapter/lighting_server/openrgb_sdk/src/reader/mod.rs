@@ -60,7 +60,10 @@ impl<'bytes> Reader<'bytes> {
         let length = self.try_count()?;
         let position = self.position;
         let bytes = self.try_take(length)?;
-        let text = core::str::from_utf8(bytes).map_err(|_| Error::Text { position })?;
+        let text = core::str::from_utf8(bytes).map_err(|error| Error::Text {
+            position,
+            description: error.to_string(),
+        })?;
         Ok(text.trim_end_matches('\0').to_owned())
     }
 
@@ -72,5 +75,24 @@ impl<'bytes> Reader<'bytes> {
     pub fn try_colors(&mut self) -> Result<Vec<Color>, Error> {
         let count = self.try_count()?;
         (0..count).map(|_| self.try_color()).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_text_that_is_no_utf8_is_an_error_with_its_position_and_its_reason() {
+        let bytes = [2, 0, 0xff, 0x41];
+        let mut reader = Reader::from(&bytes[..]);
+
+        let text = reader.try_text();
+
+        let expectation = Err(Error::Text {
+            position: 2,
+            description: "invalid utf-8 sequence of 1 bytes from index 0".to_owned(),
+        });
+        assert_eq!(text, expectation);
     }
 }

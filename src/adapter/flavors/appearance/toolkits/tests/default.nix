@@ -1,6 +1,6 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  toolkits = platform.tree.ports.flavors.appearance.toolkits;
+  inherit (cymenixos.tree.ports.flavors.appearance) toolkits;
   marker_name = marker: marker.name;
 in
 [

@@ -1,13 +1,9 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    ports
     structure
     type
     ;
@@ -19,7 +15,7 @@ adapter {
   receivers = [ ports.flavors.base.hierarchy ];
   settings = structure "linux_firmware" {
     packages = field (type.list type.derivation) {
-      default = [ packages.linux-firmware ];
+      default = [ cymenixos.packages.linux-firmware ];
     };
   };
   implementation =

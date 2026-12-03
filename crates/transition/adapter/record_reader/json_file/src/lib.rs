@@ -20,6 +20,7 @@ use account_document::AccountDocument;
 use boot_document::BootDocument;
 use entry_document::EntryDocument;
 pub use error::Error;
+use error::parts::ErrorParts;
 use flavor_document::FlavorDocument;
 use group_document::GroupDocument;
 use manifest_document::ManifestDocument;
@@ -34,13 +35,17 @@ impl From<()> for RecordReader {
 }
 
 fn try_decode<T: DeserializeOwned>(path: &str) -> Result<T, Error> {
-    let text = fs::read_to_string(path).map_err(|source| Error {
-        path: path.to_owned(),
-        description: source.to_string(),
+    let text = fs::read_to_string(path).map_err(|source| {
+        Error::from(ErrorParts {
+            path: path.to_owned(),
+            description: source.to_string(),
+        })
     })?;
-    serde_json::from_str(&text).map_err(|source| Error {
-        path: path.to_owned(),
-        description: source.to_string(),
+    serde_json::from_str(&text).map_err(|source| {
+        Error::from(ErrorParts {
+            path: path.to_owned(),
+            description: source.to_string(),
+        })
     })
 }
 
@@ -52,9 +57,11 @@ impl record_reader::RecordReader for RecordReader {
         documents
             .into_iter()
             .map(|document| {
-                Entry::try_from(document).map_err(|source| Error {
-                    path: path.to_owned(),
-                    description: source.to_string(),
+                Entry::try_from(document).map_err(|source| {
+                    Error::from(ErrorParts {
+                        path: path.to_owned(),
+                        description: source.to_string(),
+                    })
                 })
             })
             .collect()
@@ -77,17 +84,21 @@ impl record_reader::RecordReader for RecordReader {
 
     fn try_read_flavor_record(&self, path: &str) -> Result<FlavorRecord, Self::Error> {
         let document: FlavorDocument = try_decode(path)?;
-        FlavorRecord::try_from(document).map_err(|source| Error {
-            path: path.to_owned(),
-            description: source.to_string(),
+        FlavorRecord::try_from(document).map_err(|source| {
+            Error::from(ErrorParts {
+                path: path.to_owned(),
+                description: source.to_string(),
+            })
         })
     }
 
     fn try_read_manifest(&self, path: &str) -> Result<Manifest, Self::Error> {
         let document: ManifestDocument = try_decode(path)?;
-        Manifest::try_from(document).map_err(|source| Error {
-            path: path.to_owned(),
-            description: source.to_string(),
+        Manifest::try_from(document).map_err(|source| {
+            Error::from(ErrorParts {
+                path: path.to_owned(),
+                description: source.to_string(),
+            })
         })
     }
 }

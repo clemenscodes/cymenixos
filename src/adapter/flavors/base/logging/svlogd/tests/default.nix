@@ -1,11 +1,12 @@
-{ core, packages }:
+{ cymenixos, ... }:
 let
   inherit (builtins) map match;
-  inherit (core.module_system) filling;
-  logging = import ../.. { inherit core; };
+  inherit (cymenixos) filling;
+  logging = import ../.. { inherit cymenixos; };
   adapter = import ../. {
-    inherit core packages;
-    ports.flavors.base.logging = logging;
+    cymenixos = cymenixos // {
+      ports.flavors.base.logging = logging;
+    };
   };
   outcome = adapter.implementation { };
   inherit (outcome.interface) recorder;

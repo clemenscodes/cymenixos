@@ -1,12 +1,12 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) filling type;
   inherit (builtins) match readFile;
-  inherit (core.module_system) filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   key = "development.version_control";
   port_node =
-    platform.tree.nodes."flavors/applications/development/version_control";
+    cymenixos.tree.nodes."flavors/applications/development/version_control";
   adapter = port_node.adapters.git;
   configuration_path = ".config/git/config";
   author = {
@@ -36,7 +36,6 @@ let
   };
   configuration_source =
     assembly: fixture.file_source configuration_path assembly.contributions;
-  default_source = configuration_source plain_instance;
   section_presence =
     pattern: source: match "(.*\n)?${pattern}\n.*" (readFile source) != null;
   applications_source =

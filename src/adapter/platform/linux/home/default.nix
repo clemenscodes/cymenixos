@@ -6,12 +6,12 @@
   account_home,
   state_path,
   profile_path,
-  environment_path,
   session_environment,
 }:
 {
   user_name,
   contribution_records,
+  service_directory ? null,
 }:
 let
   inherit (builtins) attrNames toJSON;
@@ -21,7 +21,7 @@ let
     linkFarm
     writeText
     ;
-  inherit (lib) concatMapStrings;
+  inherit (lib) concatMapStrings optional;
   inherit (core.module_system.contribution) values;
   inherit (core.process) program_step;
   home = account_home user_name;
@@ -46,24 +46,40 @@ let
         ]
         [ contribution_record.value ];
   };
+  profile_directory = home_path profile_path;
+  search_variable = name: value: {
+    inherit name value;
+    separator = ":";
+  };
+  profile_record = {
+    path = [ "profile" ];
+    variables = [
+      (search_variable "PATH" "${profile_directory}/bin")
+      (search_variable "XDG_DATA_DIRS" "${profile_directory}/share")
+    ];
+  };
+  hierarchy_record = {
+    path = [ "hierarchy" ];
+    variables = [
+      (search_variable "PATH" "\${PATH}")
+      (search_variable "XDG_DATA_DIRS" "/usr/local/share:/usr/share")
+    ];
+  };
   environment_value = session_environment (
-    map variable_record contribution_records
+    [ profile_record ]
+    ++ map variable_record contribution_records
+    ++ [ hierarchy_record ]
   );
   variable_line =
     name:
     let
       variable_value = environment_value.variables.${name};
-      written_value = environment_value.escaped_value variable_value;
+      escaped_text = environment_value.escaped_value variable_value;
     in
-    "${name} DEFAULT=\"${written_value}\"\n";
+    "export ${name}=\"${escaped_text}\"\n";
   variable_names = attrNames environment_value.variables;
   session_environment_text = concatMapStrings variable_line variable_names;
   environment = writeText "environment" session_environment_text;
-  environment_file = {
-    path = environment_path;
-    source = "${environment}";
-    mode = "0644";
-  };
   directory_entry = directory: {
     path = home_path directory.path;
     inherit (directory) mode;
@@ -84,7 +100,7 @@ let
   );
   links = values [ "links" ] contributions ++ [ profile_link ];
   link_entries = map link_entry links;
-  files = values [ "files" ] contributions ++ [ environment_file ];
+  files = values [ "files" ] contributions;
   file_entries = map file_entry files;
   entries = directory_entries ++ link_entries ++ file_entries;
   configuration_record = writeText "configuration.json" (toJSON entries);
@@ -113,16 +129,12 @@ let
   );
   plan.steps = [ placement_step ] ++ activation_steps;
   activation = plan_file.executable "activation" plan;
-in
-{
-  inherit
-    entries
-    profile
-    plan
-    ;
-  session_environment = session_environment_text;
-  inherit (environment_value) errors;
-  generation = linkFarm "home-${user_name}" [
+  service_entry = {
+    name = "services";
+    path = service_directory;
+  };
+  service_entries = optional (service_directory != null) service_entry;
+  generation_entries = [
     {
       name = "activation";
       path = activation;
@@ -132,5 +144,20 @@ in
       name = "profile";
       path = profile;
     }
-  ];
+    {
+      name = "environment";
+      path = environment;
+    }
+  ]
+  ++ service_entries;
+in
+{
+  inherit
+    entries
+    profile
+    plan
+    ;
+  session_environment = session_environment_text;
+  inherit (environment_value) errors;
+  generation = linkFarm "home-${user_name}" generation_entries;
 }

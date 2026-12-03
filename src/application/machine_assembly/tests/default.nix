@@ -80,7 +80,7 @@ in
       assembled stray_tree { system.bootloader.adapter = "grub"; }
     );
     expectation = [
-      "src/system/stray: the declaration is neither a port nor an adapter"
+      "src/system/stray: neither port nor adapter"
     ];
   }
   {
@@ -101,7 +101,7 @@ in
       }
     );
     expectation = [
-      "system.terminal: the tree declares no such key below system"
+      "system.terminal: no such key below system"
     ];
   }
 ]

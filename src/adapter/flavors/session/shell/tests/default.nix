@@ -1,12 +1,12 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     filling
     presence
     type
     ;
-  shell = platform.tree.ports.flavors.session.shell;
+  inherit (cymenixos.tree.ports.flavors.session) shell;
   variants = errors: map (stated_error: stated_error.variant) errors;
   type_errors =
     structure_type: value:
@@ -32,7 +32,7 @@ in
   {
     name = "the shell belongs to a user";
     outcome = shell.markers;
-    expectation = [ core.authority.account_marker ];
+    expectation = [ cymenixos.authority.account_marker ];
   }
   {
     name = "replacing the shell costs an activation";
@@ -107,19 +107,34 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the interface of the shell states its program";
-    outcome = type_errors shell.interface { program = "/bin/zsh"; };
+    name = "the interface of the shell states its login shell and its package";
+    outcome = type_errors shell.interface {
+      login_path = "/usr/bin/zsh";
+      package = {
+        type = "derivation";
+        outPath = "/zsh";
+      };
+    };
     expectation = [ ];
   }
   {
-    name = "the interface of the shell without its program misses a field";
-    outcome = type_errors shell.interface { };
+    name = "the interface of the shell without its login shell misses a field";
+    outcome = type_errors shell.interface {
+      package = {
+        type = "derivation";
+        outPath = "/zsh";
+      };
+    };
     expectation = [ "field_absence" ];
   }
   {
     name = "the interface of the shell states no language";
     outcome = type_errors shell.interface {
-      program = "/bin/zsh";
+      login_path = "/usr/bin/zsh";
+      package = {
+        type = "derivation";
+        outPath = "/zsh";
+      };
       language = "zsh";
     };
     expectation = [ "field_excess" ];

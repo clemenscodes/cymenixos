@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  interfaces = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  interfaces = import ../. { inherit cymenixos; };
   arguments = value: {
     type = interfaces.settings;
     inherit value;
@@ -18,7 +18,7 @@ let
     let
       specification_errors = type.specification_errors (arguments value);
     in
-    map core.error.description specification_errors;
+    map cymenixos.error.description specification_errors;
   address = "3c:7c:3f:1a:2b:4d";
 in
 [
@@ -34,7 +34,7 @@ in
       entry = "interface";
       presence = "option";
       cost = "reboot";
-      markers = [ core.authority.machine_marker.name ];
+      markers = [ cymenixos.authority.machine_marker.name ];
     };
   }
   {

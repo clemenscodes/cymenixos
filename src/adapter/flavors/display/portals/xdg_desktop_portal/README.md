@@ -5,8 +5,8 @@ The adapter `xdg_desktop_portal` of the port `flavors.(flavor).display.portals`:
 hierarchy. The session bus of the account starts the frontend and the backends on demand from the
 service files below `/usr/share/dbus-1/services`, so no service of the account names them.
 
-Every preference of its `preferences` names the `backends` the frontend asks: its
-`defaults`, which it asks first, and the backends of single `interfaces`, such
+Every preference of its `preferences` names the `backends` the frontend queries: its
+`defaults`, which it queries first, and the backends of single `interfaces`, such
 as `org.freedesktop.portal.FileChooser`. A preference for a desktop is the file
 `/etc/xdg/xdg-desktop-portal/<desktop>-portals.conf`, which the frontend reads
 when `XDG_CURRENT_DESKTOP` names that desktop, and a preference without a desktop is

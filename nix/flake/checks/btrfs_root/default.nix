@@ -25,8 +25,9 @@ let
     "--options"
     "subvol=/home"
   ];
-  root_report = report_invocation "[BTRFS_ROOT] the root is btrfs";
-  home_report = report_invocation "[BTRFS_ROOT] /home is the subvolume home";
+  home_text = "probe: /home on subvolume home";
+  root_report = report_invocation "probe: root on btrfs";
+  home_report = report_invocation home_text;
   probe_steps = [
     (successor_step "root_check" root_check [ ])
     (successor_step "root_report" root_report [ "root_check" ])
@@ -60,9 +61,6 @@ in
 machine_run.gate {
   name = "btrfs_root";
   inherit machine;
-  report_tag = "BTRFS_ROOT";
-  success_report = "\\[BTRFS_ROOT\\] /home is the subvolume home";
-  success_commands = ''
-    echo "[BTRFS_ROOT] a machine booted from a root of btrfs with a subvolume."
-  '';
+  report_tag = "btrfs_root";
+  success_report = home_text;
 }

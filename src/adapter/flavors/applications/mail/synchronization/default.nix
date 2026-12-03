@@ -1,18 +1,19 @@
-{ core, ports, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core.process.structures) duration;
+  inherit (cymenixos.process.structures) duration;
   inherit (ports.flavors.applications.mail) accounts;
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   dependencies.accounts = type.collection accounts;
   settings = structure "mail synchronization" {
     mailbox_directory = field type.text { default = ".local/share/mail"; };

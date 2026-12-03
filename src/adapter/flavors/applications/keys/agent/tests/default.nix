@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos }:
 let
-  inherit (core.module_system) cost presence type;
-  agent = import ../. { inherit core; };
+  inherit (cymenixos) cost presence type;
+  agent = import ../. { inherit cymenixos; };
   variants =
     structure_type: value:
     let

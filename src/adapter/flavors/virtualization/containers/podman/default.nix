@@ -1,12 +1,16 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) toJSON;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    process
+    structure
+    type
+    ;
+  inherit (cymenixos.packages)
     containers-shortnames
     lib
     linkFarm
@@ -14,14 +18,7 @@ let
     writeText
     ;
   inherit (lib) optional;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field;
-  inherit (core) process;
   machine_socket = "/run/podman/podman.sock";
   compatibility_states = type.enumeration [
     "absence"
@@ -68,21 +65,6 @@ let
     log.name = "podman";
     invocation = service_invocation podman [ "unix://${machine_socket}" ];
   };
-  pruning_task =
-    {
-      podman,
-      engine,
-      pruning,
-    }:
-    {
-      name = "container_pruning_${engine}";
-      invocation = process.invocation "${podman}/bin/podman" [
-        "system"
-        "prune"
-        "--force"
-      ];
-      time = { inherit (pruning) hour minute; };
-    };
   account_service = podman: {
     name = "podman";
     invocation = service_invocation podman [ ] // {
@@ -99,7 +81,10 @@ let
     }:
     let
       pruning_presence = pruning != null;
-      task = pruning_task { inherit podman engine pruning; };
+      task = ports.flavors.virtualization.containers.pruning_task {
+        program = "${podman}/bin/podman";
+        inherit engine pruning;
+      };
       task_contribution = contribution ports.flavors.services.task_scheduler {
         tasks = [ task ];
       };

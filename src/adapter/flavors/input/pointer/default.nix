@@ -1,6 +1,6 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     structure
@@ -20,7 +20,7 @@ let
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   settings = structure "pointer" {
     acceleration = field acceleration { default = null; };
     scrolling = field scrolling { default = null; };

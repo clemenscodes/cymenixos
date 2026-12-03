@@ -1,17 +1,35 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) elemAt head length;
   packages = {
+    lib.optional = condition: value: if condition then [ value ] else [ ];
     shadow = "/shadow";
     util-linux = "/util-linux";
   };
   agetty = import ../. {
-    inherit core packages platform;
-    inherit (platform.tree) ports;
+    cymenixos = cymenixos // {
+      inherit packages;
+    };
   };
-  contributions =
-    terminals:
-    (agetty.implementation { node.terminals = terminals; }).contributions;
+  node = terminals: {
+    inherit terminals;
+    actions = null;
+  };
+  outcome = terminals: agetty.implementation { node = node terminals; };
+  contributions = terminals: (outcome terminals).contributions;
+  action_node = node [ "tty1" ] // {
+    actions = {
+      lid_switch = {
+        machine = "suspension";
+        dock = "inaction";
+      };
+      power_key = "power_off";
+    };
+  };
+  action_errors = (agetty.implementation { node = action_node; }).errors;
+  error_summary = stated_error: {
+    inherit (stated_error) variant path;
+  };
   receiver_key = contribution: contribution.receiver.key;
   init = terminals: (head (contributions terminals)).value;
   stack = terminals: (elemAt (contributions terminals) 1).value;
@@ -91,13 +109,29 @@ in
   }
   {
     name =
-      "agetty states no actions of a session, knows no active session and"
-      + " creates no runtime directory";
-    outcome = (agetty.implementation { node.terminals = [ "tty1" ]; }).interface;
+      "agetty states no actions of a session, knows no active session,"
+      + " creates no runtime directory and manages no seat";
+    outcome = (outcome [ "tty1" ]).interface;
     expectation = {
       actions = null;
       presence = null;
       runtime_directories = "omission";
+      seats = "omission";
     };
+  }
+  {
+    name = "agetty without actions of the lid switch and the power key yields no error";
+    outcome = (outcome [ "tty1" ]).errors;
+    expectation = [ ];
+  }
+  {
+    name = "actions of the lid switch and the power key are an error at agetty";
+    outcome = map error_summary action_errors;
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [ "actions" ];
+      }
+    ];
   }
 ]

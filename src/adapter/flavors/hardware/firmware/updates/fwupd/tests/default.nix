@@ -1,8 +1,4 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     derivation
@@ -10,8 +6,8 @@ let
     head
     match
     ;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/hardware/firmware/updates";
+  inherit (cymenixos) filling type;
+  node = cymenixos.tree.nodes."flavors/hardware/firmware/updates";
   inherit (node.adapters) fwupd;
   updater = derivation {
     name = "updater-1.0";
@@ -73,7 +69,7 @@ let
   hierarchy =
     stage: value:
     filling {
-      type = platform.structures.generation.activation_work;
+      type = cymenixos.linux.structures.generation.activation_work;
       value = received_value stage value "base.hierarchy";
     };
   configuration_summaries =
@@ -287,7 +283,7 @@ in
         "--recursive"
         "--no-target-directory"
         "--remove-destination"
-        "${packages.fwupd-efi}/libexec/fwupd/efi"
+        "${cymenixos.packages.fwupd-efi}/libexec/fwupd/efi"
         "/run/fwupd-efi"
       ];
     };

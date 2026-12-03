@@ -3,14 +3,17 @@
 The adapter `chromium` of the port `flavors.(flavor).applications.browsers.(browser)`: a browser of
 the family of Chromium in the home of its user. Its `distribution` is `chromium`, the default, with
 `chromium` of nixpkgs, or `brave`, with the package of its part `brave`; a `package` it states
-takes the place of that of its distribution. The browser starts with its `command_line`: the
-`arguments`, `--ozone-platform=wayland` by default, and the `features`, the `activations` it turns
-on, `UseOzonePlatform` by default, and the `deactivations` it turns off, none by default. The
-features of the distribution join them, so Brave also turns on the decoding and the encoding of
-video through VA-API and turns off the detector of outdated builds. Since Chromium keeps only the
-last of several switches of one kind, the adapter states all of them in exactly one
-`--enable-features` and one `--disable-features`, and an argument that names features itself is
-an error that points to the features.
+takes the place of that of its distribution. The browser starts with the `chromium_arguments` of
+`platform.applications`: the `arguments` of its `command_line`, none by default, and its
+`features`, the `activations` it turns on and the `deactivations` it turns off, none by default,
+together with the arguments of the display protocol of the desktop of its user,
+`flavors.(flavor).session.desktop`, where the user has one, so on Wayland it runs as a client of
+Wayland and never through XWayland. The features of the distribution join them, so Brave also
+turns on the decoding and the encoding of video through VA-API and turns off the detector of
+outdated builds. Since Chromium keeps only the last of several switches of one kind, every feature
+is named in exactly one `--enable-features` and one `--disable-features`, and an argument that
+names features itself is an error that points to the features. As the default browser of the
+collection, it states the command of its distribution in `BROWSER` in every session of its user.
 
 The distribution decides the directory of its configuration, its command and its desktop entry:
 `.config/chromium`, `chromium` and `chromium-browser.desktop` for Chromium, and

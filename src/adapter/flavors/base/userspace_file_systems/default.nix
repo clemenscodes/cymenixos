@@ -1,6 +1,7 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
     port
     presence
@@ -16,7 +17,7 @@ in
 port {
   adapter_cost = cost.activation;
   presence = presence.option;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
   settings = structure "userspace file systems" {
     mount_sharing = field sharing_scopes { default = "account"; };
   };

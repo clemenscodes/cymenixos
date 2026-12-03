@@ -1,16 +1,12 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep;
-  inherit (packages) buildEnv lib mesa;
+  inherit (cymenixos.packages) buildEnv lib mesa;
   inherit (lib) optional optionals;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    ports
     structure
     type
     ;

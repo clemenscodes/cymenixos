@@ -1,15 +1,15 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution type;
   inherit (builtins) match readFile;
-  inherit (core.module_system) contribution type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
     file_source
     program_names
     ;
-  client_node = platform.tree.nodes."flavors/applications/chat/clients";
+  client_node = cymenixos.tree.nodes."flavors/applications/chat/clients";
   adapter = client_node.adapters.irssi;
   client =
     nick:
@@ -40,7 +40,7 @@ in
 [
   {
     name = "a flavor with irssi assembles without errors";
-    outcome = map core.error.description default_assembly.errors;
+    outcome = map cymenixos.error.description default_assembly.errors;
     expectation = [ ];
   }
   {
@@ -80,7 +80,7 @@ in
   {
     name = "irssi names its command and no desktop entry";
     outcome = interface;
-    expectation = {
+    expectation.application = {
       command = "irssi";
       desktop_entry = null;
       media_types = [ ];

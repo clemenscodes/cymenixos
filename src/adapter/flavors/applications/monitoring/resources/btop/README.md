@@ -10,5 +10,5 @@ shows its theme `Default`. The theme colors the boxes with the accent, the succe
 and every meter from the success over the warning to the error.
 
 The theme it reads is the theme of the flavor, in which the exception of the appearance of its node
-replaces every field it states, through `core.concern.binding`, so a person states another theme for
+replaces every field it states, through `core.concern`, so a person states another theme for
 btop alone at the node of the role or in `preferences`.

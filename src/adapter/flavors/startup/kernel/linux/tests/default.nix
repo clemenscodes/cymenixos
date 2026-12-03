@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -8,24 +8,33 @@ let
     match
     parseDrvName
     ;
-  inherit (core.module_system) filling type;
-  adapter = platform.tree.nodes."flavors/startup/kernel".adapters.linux;
-  image_pattern = "/nix/store/[a-z0-9]+-linux-[0-9.]+/bzImage";
+  inherit (cymenixos) filling type;
+  kernel_node = cymenixos.tree.nodes."flavors/startup/kernel";
+  adapter = kernel_node.adapters.linux;
+  image_pattern = "/nix/store/[a-z0-9]+-linux-image-[0-9.]+/bzImage";
   settings_for =
     value:
     filling {
       type = adapter.settings;
       inherit value;
     };
-  settings_errors =
+  node_for =
     value:
+    filling {
+      type = kernel_node.port.settings;
+      inherit value;
+    };
+  type_errors =
+    structure: value:
     map (entry: entry.variant) (
       type.errors {
-        type = adapter.settings;
+        type = structure;
         inherit value;
       }
     );
-  stated = settings_for {
+  settings_errors = type_errors adapter.settings;
+  node_errors = type_errors kernel_node.port.settings;
+  stated = node_for {
     parameters = [ "quiet" ];
     modules.start = [ "virtio_pci" ];
     tunables."vm.swappiness" = "10";
@@ -37,15 +46,18 @@ let
     }
   ];
   outcome = adapter.implementation {
-    settings = stated;
+    node = stated;
+    settings = settings_for { };
     inherit contributions;
   };
   bare = adapter.implementation {
+    node = node_for { };
     settings = settings_for { };
     contributions = [ ];
   };
   hierarchy = result: (elemAt result.contributions 0).value;
   contributed_tunable = adapter.implementation {
+    node = node_for { };
     settings = settings_for { };
     contributions = [
       { tunables."net.netfilter.nf_conntrack_tcp_be_liberal" = "1"; }
@@ -66,26 +78,36 @@ in
     expectation = "linux";
   }
   {
-    name = "a kernel states no parameter, module or tunable by default";
+    name = "the adapter states no package of modules by default";
     outcome = removeAttrs (settings_for { }) [ "package" ];
+    expectation.modules.packages = [ ];
+  }
+  {
+    name = "a kernel states no parameter, module or tunable by default, and refuses snd_pcsp alone";
+    outcome = node_for { };
     expectation = {
       parameters = [ ];
       modules = {
-        packages = [ ];
         start = [ ];
         configuration = "";
+        refusals = [ "snd_pcsp" ];
       };
       tunables = { };
     };
   }
   {
+    name = "the parameters, the modules and the tunables belong to the port, never to the adapter";
+    outcome = settings_errors { parameters = [ "quiet" ]; };
+    expectation = [ "field_excess" ];
+  }
+  {
     name = "a tunable that is a number is no text";
-    outcome = settings_errors { tunables."vm.swappiness" = 10; };
+    outcome = node_errors { tunables."vm.swappiness" = 10; };
     expectation = [ "type_mismatch" ];
   }
   {
     name = "a module to start that is a number is no text";
-    outcome = settings_errors { modules.start = [ 1 ]; };
+    outcome = node_errors { modules.start = [ 1 ]; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -114,7 +136,9 @@ in
     ];
   }
   {
-    name = "the image of the kernel is the bzImage of its package";
+    name =
+      "the image of the kernel is the bzImage of its package, rebuilt with"
+      + " the certificate of every module";
     outcome = match image_pattern outcome.interface.image;
     expectation = [ ];
   }
@@ -148,7 +172,10 @@ in
       {
         name = "kernel_tunables";
         program = "sysctl";
-        arguments = [ "--load=/etc/sysctl.d/machine.conf" ];
+        arguments = [
+          "--quiet"
+          "--load=/etc/sysctl.d/machine.conf"
+        ];
         predecessors = [ "activation" ];
       }
     ];
@@ -165,7 +192,10 @@ in
       {
         name = "kernel_tunables";
         program = "sysctl";
-        arguments = [ "--load=/etc/sysctl.d/machine.conf" ];
+        arguments = [
+          "--quiet"
+          "--load=/etc/sysctl.d/machine.conf"
+        ];
         predecessors = [ "activation" ];
       }
     ];
@@ -179,6 +209,11 @@ in
     name = "a kernel without a tunable has no step of the transition";
     outcome = (hierarchy bare).steps.transition;
     expectation = [ ];
+  }
+  {
+    name = "the kernel refuses snd_pcsp by default, the second driver of the speaker beside pcspkr";
+    outcome = (node_for { }).modules.refusals;
+    expectation = [ "snd_pcsp" ];
   }
   {
     name = "a blacklisted module changes the file of the modules";

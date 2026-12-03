@@ -1,10 +1,10 @@
 let
   module_system = import ./module_system;
-  authority = import ./authority { inherit module_system; };
   error = import ./error { inherit module_system; };
+  authority = import ./authority { inherit module_system error; };
   authentication = import ./authentication { inherit module_system error; };
   process = import ./process { inherit module_system; };
-  services = import ./services { inherit module_system process; };
+  services = import ./services { inherit module_system process error; };
   permission = import ./permission {
     inherit module_system authentication error;
   };

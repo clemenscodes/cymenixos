@@ -1,6 +1,6 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  factors = import ../. { inherit core; };
+  factors = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
 in
 [

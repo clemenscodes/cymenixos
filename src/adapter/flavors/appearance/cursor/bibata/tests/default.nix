@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
-  inherit (platform.tree) nodes;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree) nodes;
   inherit (builtins) elemAt;
-  inherit (core.module_system) filling type;
   bibata = nodes."flavors/appearance/cursor".adapters.bibata;
   error_variant = stated_error: stated_error.variant;
   settings_errors =
@@ -36,7 +36,7 @@ let
   entry_path = entry: entry.path;
   link_paths = value: map entry_path (home 16 value).links;
   ice_variables = (home 24 { name = "Bibata-Modern-Ice"; }).session.variables;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   cursor_flavor.appearance.cursor = {
     adapter = "bibata";
     size = 24;

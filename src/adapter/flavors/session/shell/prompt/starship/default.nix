@@ -1,16 +1,16 @@
-{
-  core,
-  ports,
-  packages,
-  account_home,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) readFile replaceStrings;
   inherit (packages) lib starship writeText;
   inherit (lib) getExe;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (cymenixos)
+    account_home
+    adapter
+    contribution
+    packages
+    ports
+    process
+    ;
   inherit (ports.flavors.session) shell;
   inherit (ports) preferences;
   initialization_template = readFile ./foreign_code/initialization.zsh;
@@ -38,31 +38,28 @@ adapter {
     }:
     let
       home = account_home entries.user;
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       palette_text =
         if theme == null then
           terminal_palette
         else
-          core.appearance.palette_text theme.palette palette_template;
+          cymenixos.appearance.palette_text theme.palette palette_template;
       configuration_text =
         replaceStrings [ "@palettes@" ] [ palette_text ]
           configuration_template;
       configuration = writeText "starship.toml" configuration_text;
     in
     {
-      errors = theme_errors;
+      inherit (theme_concern) errors;
       interface = { inherit rendering; };
       contributions = [
         (contribution shell { initialization.body.zsh = initialization; })

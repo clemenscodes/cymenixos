@@ -1,10 +1,10 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (builtins) attrNames baseNameOf;
-  grub_bios = platform.tree.nodes."system/startup/bootloader".adapters.grub_bios;
+  inherit (builtins) attrNames baseNameOf match;
+  grub_bios = cymenixos.tree.nodes."system/startup/bootloader".adapters.grub_bios;
   grub_libreboot =
-    platform.tree.nodes."system/startup/bootloader".adapters.grub_libreboot;
-  settings = core.module_system.filling {
+    cymenixos.tree.nodes."system/startup/bootloader".adapters.grub_libreboot;
+  settings = cymenixos.filling {
     type = grub_bios.settings;
     value = { };
   };
@@ -22,6 +22,7 @@ let
       contributions = [ ];
       dependencies.firmware = { inherit start; };
     };
+  inherit ((outcome "boot_sector").interface.installation) optical_disc;
 in
 [
   {
@@ -36,8 +37,13 @@ in
   }
   {
     name = "grub_bios states the program that installs its boot code";
-    outcome = baseNameOf (outcome "boot_sector").interface.installation;
+    outcome = baseNameOf (outcome "boot_sector").interface.installation.disk;
     expectation = "grub-bios-installation";
+  }
+  {
+    name = "grub_bios states the image of El Torito that an optical disc starts";
+    outcome = match ".*-grub-bios-core-i386-pc-eltorito[.]img" optical_disc;
+    expectation = [ ];
   }
   {
     name = "grub_bios reads the menu of the root as grub_libreboot does";
@@ -46,7 +52,7 @@ in
   }
   {
     name = "a firmware that starts the configuration of grub is an error";
-    outcome = map core.error.description (outcome "grub_configuration").errors;
+    outcome = map cymenixos.error.description (outcome "grub_configuration").errors;
     expectation = [
       (
         "adapter: expected a firmware that starts the boot sector, as BIOS, "

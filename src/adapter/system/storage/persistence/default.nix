@@ -1,12 +1,9 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
@@ -20,6 +17,7 @@ let
   persisted_directory = structure "persisted directory" {
     path = structure.field type.text { };
     mode = structure.field type.text { default = "0755"; };
+    owner = structure.field (type.option type.text) { default = null; };
   };
   persisted_file = structure "persisted file" {
     path = structure.field type.text { };
@@ -28,7 +26,7 @@ let
 in
 port {
   adapter_cost = cost.reboot;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   dependencies = {
     partition_file_systems = type.map (type.adapter partitions.filesystem);
     volume_file_systems = type.map (

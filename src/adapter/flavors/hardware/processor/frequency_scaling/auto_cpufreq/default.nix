@@ -1,19 +1,33 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) auto-cpufreq bash coreutils;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (builtins) concatStringsSep;
+  inherit (cymenixos.packages)
+    auto-cpufreq
+    bash
+    coreutils
+    gnugrep
+    kmod
+    ;
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
   daemon = process.invocation "${auto-cpufreq}/bin/auto-cpufreq" [ "--daemon" ];
+  tool_packages = [
+    bash
+    coreutils
+    gnugrep
+    kmod
+  ];
+  tool_directory = package: "${package}/bin";
+  daemon_path = concatStringsSep ":" (map tool_directory tool_packages);
   service = {
     name = "auto_cpufreq";
     log.name = "auto_cpufreq";
     invocation = daemon // {
-      environment.PATH = "${bash}/bin:${coreutils}/bin";
+      environment.PATH = daemon_path;
     };
   };
 in

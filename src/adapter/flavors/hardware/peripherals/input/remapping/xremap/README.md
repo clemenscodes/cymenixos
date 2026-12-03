@@ -11,7 +11,7 @@ act as the key of its modifier while another key is pressed with it, and as the 
 when it is pressed on its own.
 
 Reading every input device and creating input devices are escalations, so the adapter states the
-needs `input_devices.read` and `uinput.create` of its identity to the authorization, which the operator acknowledges at
+needs `input_devices.read` and `input_device_creation.create` of its identity to the authorization, which the operator acknowledges at
 `flavors.(flavor).security.authorization.service_identities.xremap.acknowledgement`. The adapter
 loads the module `uinput` and gives the device manager the rule of `foreign_code/uinput.rules`:
 the group `uinput` owns `/dev/uinput` with the mode 0660, and no session reaches it.

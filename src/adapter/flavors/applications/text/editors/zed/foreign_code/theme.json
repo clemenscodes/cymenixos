@@ -1,0 +1,25 @@
+{
+  "theme": {
+    "mode": "@theme_mode@",
+    "dark": "One Dark",
+    "light": "One Light"
+  },
+  "experimental.theme_overrides": {
+    "background": "@background@",
+    "border": "@border@",
+    "error": "@error@",
+    "success": "@success@",
+    "warning": "@warning@",
+    "editor.background": "@background@",
+    "editor.foreground": "@foreground@",
+    "editor.active_line.background": "@selection@",
+    "text": "@foreground@",
+    "text.muted": "@subtext@",
+    "text.accent": "@accent@",
+    "element.selected": "@selection@",
+    "panel.background": "@shadow@",
+    "status_bar.background": "@shadow@",
+    "title_bar.background": "@shadow@",
+    "tab_bar.background": "@shadow@"
+  }
+}

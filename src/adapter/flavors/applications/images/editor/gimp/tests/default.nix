@@ -1,9 +1,9 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
-  inherit (core.module_system) type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos) type;
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names;
-  gimp = platform.tree.nodes."flavors/applications/images/editor".adapters.gimp;
+  gimp = cymenixos.tree.nodes."flavors/applications/images/editor".adapters.gimp;
   editor = instance {
     applications.images.editor.adapter = "gimp";
     key = "images.editor";
@@ -38,7 +38,7 @@ in
   {
     name = "gimp starts from the entry of its package and opens no image";
     outcome = editor.interface;
-    expectation = {
+    expectation.application = {
       command = "gimp";
       desktop_entry = "gimp.desktop";
       media_types = [ ];

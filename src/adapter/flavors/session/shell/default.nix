@@ -1,8 +1,9 @@
-{ core, ports, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
@@ -24,16 +25,17 @@ let
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
   settings = structure "shell" {
-    appearance = field core.appearance.structures.exception { default = { }; };
+    appearance = field cymenixos.appearance.structures.exception { default = { }; };
   };
   reception.structure = structure "shell work" {
     aliases = field (type.map type.text) { default = { }; };
     initialization = field initialization { default = { }; };
   };
   interface = structure "shell interface" {
-    program = field type.text { };
+    login_path = field type.text { };
+    package = field type.derivation { };
   };
 }

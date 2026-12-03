@@ -20,6 +20,7 @@ pub enum Error {
     },
     Text {
         position: usize,
+        description: String,
     },
     Magnitude {
         subject: String,
@@ -39,46 +40,38 @@ impl fmt::Display for Error {
             Self::Connection {
                 address,
                 description,
-            } => write!(formatter, "{address} refuses a connection: {description}"),
+            } => write!(formatter, "{address}: connection refused: {description}"),
             Self::Transmission { description } => {
-                write!(
-                    formatter,
-                    "a request does not reach the server: {description}"
-                )
+                write!(formatter, "request not sent: {description}")
             }
             Self::Reception { description } => {
-                write!(formatter, "the server sends no response: {description}")
+                write!(formatter, "no response: {description}")
             }
-            Self::Silence => write!(formatter, "the server sends no response in time"),
-            Self::Signature => write!(
-                formatter,
-                "a response of the server is no packet of OpenRGB"
-            ),
+            Self::Silence => write!(formatter, "no response in time"),
+            Self::Signature => write!(formatter, "response not an OpenRGB packet"),
             Self::Truncation { position, length } => write!(
                 formatter,
-                "a response ends at byte {position}, before the {length} bytes it announces"
+                "response truncated at byte {position} of {length}"
             ),
-            Self::Text { position } => {
-                write!(
-                    formatter,
-                    "the text at byte {position} of a response is no UTF-8"
-                )
-            }
+            Self::Text {
+                position,
+                description,
+            } => write!(
+                formatter,
+                "response text at byte {position} not UTF-8: {description}"
+            ),
             Self::Magnitude { subject } => {
-                write!(formatter, "{subject} exceeds the range of the protocol")
+                write!(formatter, "{subject} outside the protocol range")
             }
             Self::ControllerAbsence { controller_index } => {
-                write!(
-                    formatter,
-                    "the server knows no controller {controller_index}"
-                )
+                write!(formatter, "no controller {controller_index}")
             }
             Self::ModeAbsence {
                 controller_index,
                 mode_index,
             } => write!(
                 formatter,
-                "the controller {controller_index} has no mode {mode_index}"
+                "controller {controller_index}: no mode {mode_index}"
             ),
         }
     }

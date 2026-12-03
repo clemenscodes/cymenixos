@@ -1,13 +1,7 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) runit;
-  inherit (core.module_system) adapter;
-  inherit (core) process;
+  inherit (cymenixos) adapter ports process;
+  inherit (cymenixos.packages) runit;
 in
 adapter {
   port = ports.flavors.base.logging;

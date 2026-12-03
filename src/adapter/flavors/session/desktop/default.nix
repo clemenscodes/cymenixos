@@ -1,13 +1,9 @@
-{
-  core,
-  platform,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
@@ -44,10 +40,11 @@ let
     display = field (type.option type.text) { default = null; };
   };
   key_bindings = list_field key_binding;
+  start_commands = list_field type.text;
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   dependencies = {
     lock = type.option (type.adapter session.desktop.lock.screen);
     directories = type.adapter applications.files.directories;
@@ -57,14 +54,16 @@ port {
     theme = type.option (type.adapter appearance.theme);
   };
   settings = structure "desktop" {
-    inherit key_bindings;
-    start_commands = list_field type.text;
+    inherit key_bindings start_commands;
     lid = field lid { default = { }; };
-    appearance = field core.appearance.structures.exception { default = { }; };
+    wallpapers = field (type.option type.derivation) { default = null; };
+    appearance = field cymenixos.appearance.structures.exception { default = { }; };
   };
-  reception.structure = structure "desktop reception" { inherit key_bindings; };
+  reception.structure = structure "desktop reception" {
+    inherit key_bindings start_commands;
+  };
   interface = structure "desktop interface" {
-    application = field platform.structures.applications.application { };
+    application = field cymenixos.linux.structures.applications.application { };
     display_protocol = field display_protocols { };
   };
 }

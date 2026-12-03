@@ -1,6 +1,6 @@
-{ core }:
+{ cymenixos }:
 let
-  inherit (builtins) elemAt head;
+  inherit (builtins) elemAt head match;
   ports.flavors = {
     startup.initramfs.key = "flavors.(flavor).startup.initramfs";
     base.hierarchy.key = "flavors.(flavor).base.hierarchy";
@@ -10,10 +10,18 @@ let
     optionals = condition: elements: if condition then elements else [ ];
   };
   declaration = import ../. {
-    inherit core ports;
-    packages = {
-      inherit lib;
-      util-linux = "/util-linux";
+    cymenixos = cymenixos // {
+      inherit ports;
+      packages = {
+        inherit lib;
+        util-linux = "/util-linux";
+        coreutils = "/coreutils";
+        e2fsprogs = "/e2fsprogs";
+        writeShellApplication = application: {
+          outPath = "/${application.name}";
+          inherit (application) runtimeInputs text;
+        };
+      };
     };
   };
   plain_device = {
@@ -33,6 +41,7 @@ let
     declaration.implementation {
       node = { inherit mount_point options; };
       inherit device;
+      entries.partition = "data";
     };
   receiver_keys =
     result: map (contribution: contribution.receiver.key) result.contributions;
@@ -61,7 +70,43 @@ in
       device = "PARTUUID=5f39a1fb";
       mount_point = "/data";
       subvolumes = { };
+      writer = "/ext4-writer/bin/ext4-writer";
     };
+  }
+  {
+    name = "the writer of an ext4 gives every file to root and labels it by its partition";
+    outcome =
+      let
+        text_declaration = import ../. {
+          cymenixos = cymenixos // {
+            inherit ports;
+            packages = {
+              inherit lib;
+              util-linux = "/util-linux";
+              coreutils = "/coreutils";
+              e2fsprogs = "/e2fsprogs";
+              writeShellApplication = application: { outPath = application.text; };
+            };
+          };
+        };
+        writer_text =
+          (text_declaration.implementation {
+            node = {
+              mount_point = "/data";
+              options = [ ];
+            };
+            device = plain_device;
+            entries.partition = "data";
+          }).interface.writer;
+      in
+      map (pattern: match pattern writer_text != null) [
+        ".*chown --recursive 0:0 \"[$]directory\".*"
+        ".*mke2fs -q -t ext4 -d \"[$]directory\" -L \"data\" \"[$]file\".*"
+      ];
+    expectation = [
+      true
+      true
+    ];
   }
   {
     name = "an ext4 on the root reaches the initramfs alone";
@@ -108,7 +153,7 @@ in
   {
     name = "the mount of the root retries until its device appears";
     outcome = (head (head root.contributions).value.steps.root).retry;
-    expectation = core.storage.device_retry;
+    expectation = cymenixos.storage.device_retry;
   }
   {
     name = "the mount of the root waits for the step that opens its device";
@@ -159,6 +204,6 @@ in
   {
     name = "the mount of another directory retries too";
     outcome = (elemAt (head data.contributions).value.steps.start 0).retry;
-    expectation = core.storage.device_retry;
+    expectation = cymenixos.storage.device_retry;
   }
 ]

@@ -1,6 +1,6 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  model = import ../. { inherit core; };
+  model = import ../. { inherit cymenixos; };
 in
 [
   {
@@ -11,7 +11,7 @@ in
     };
     expectation = {
       presence = "option";
-      markers = [ core.authority.machine_marker.name ];
+      markers = [ cymenixos.authority.machine_marker.name ];
     };
   }
   {
@@ -22,7 +22,7 @@ in
   {
     name = "a model has no settings and no entry";
     outcome = {
-      fields = model.settings.fields;
+      inherit (model.settings) fields;
       inherit (model) entry;
     };
     expectation = {

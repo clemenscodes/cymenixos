@@ -16,7 +16,9 @@ point, so an account owns its home and every directory of it that
 contains no mount of its own.
 
 The paths of a home come from the persistence of the homes the port reads, every flavor and every
-user, each path below the home that `account_home` of the platform names for its user. A path
+user, each path below the home that `account_home` of the platform names for its user, the second
+name of the key the port reads them under, after the flavor and before the entry of a role, such
+as the browser `brave` of `desktop.clemens.brave`. A path
 that a user persists in several flavors is kept once, and every flavor mounts the paths of every
 user, so a boot into another flavor hides nothing a user keeps. The initramfs creates the home of
 every user that persists a path below the mount point with the mode 0700, then every directory of
@@ -24,6 +26,8 @@ that home it keeps and the directory of every file it keeps with the mode 0700, 
 reads what a user keeps. Once the activation has realized the accounts, the step
 `persistence owner <user>` of the start gives the user its home, every directory between the home
 and a kept path, and every kept path, in the root and below the mount point, through `chown` with
-the name of the user and its own group. The identifier of an account is only known once the
+the name of the user and its own group, and so it gives every directory of the settings whose
+`owner` is that user to it, with its ancestors below the home, also where no role of the user
+persists a path. The identifier of an account is only known once the
 activation has allocated it, so the initramfs cannot set it, and from the next boot on the
 directories in the root take that owner from the mount point.

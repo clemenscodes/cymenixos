@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system) filling type;
-  viewer = import ../. { inherit core platform; };
+  inherit (cymenixos) filling type;
+  viewer = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
   interface_errors =
     value:
@@ -13,7 +13,7 @@ let
     );
   filled_interface = filling {
     type = viewer.interface;
-    value.command = "program";
+    value.application.command = "program";
   };
 in
 [
@@ -39,7 +39,7 @@ in
   }
   {
     name = "the viewer of images states the command of its program";
-    outcome = interface_errors { command = "program"; };
+    outcome = interface_errors { application.command = "program"; };
     expectation = [ ];
   }
   {
@@ -50,7 +50,7 @@ in
   {
     name = "the viewer of images has no entry and no media type by default";
     outcome = {
-      inherit (filled_interface) desktop_entry media_types;
+      inherit (filled_interface.application) desktop_entry media_types;
     };
     expectation = {
       desktop_entry = null;

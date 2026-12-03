@@ -34,7 +34,7 @@ impl From<()> for Program {
 impl Program {
     pub fn exit_code(&self) -> ExitCode {
         let Err(error) = self.handoff.try_hand_off(&self.call);
-        eprintln!("cymenixos-wrapper: {error}");
+        eprintln!("error: cymenixos-wrapper: {error}");
         ExitCode::FAILURE
     }
 }

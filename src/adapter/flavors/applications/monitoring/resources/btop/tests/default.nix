@@ -1,11 +1,11 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) type;
   inherit (builtins) match readFile;
-  inherit (core.module_system) type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   key = "monitoring.resources";
-  port_node = platform.tree.nodes."flavors/applications/monitoring/resources";
+  port_node = cymenixos.tree.nodes."flavors/applications/monitoring/resources";
   adapter = port_node.adapters.btop;
   resources.adapter = "btop";
   plain_instance = instance {

@@ -1,6 +1,7 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
     port
     presence
@@ -13,7 +14,7 @@ port {
   entry = "shell";
   adapter_cost = cost.activation;
   presence = presence.option;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
   settings = structure "shell" {
     program_directories = list_field type.text;
   };

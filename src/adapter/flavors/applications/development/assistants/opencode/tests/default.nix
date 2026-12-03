@@ -1,11 +1,11 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) filling type;
   inherit (builtins) match readFile;
-  inherit (core.module_system) filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   key = "development.assistants.daily_assistant";
-  port_node = platform.tree.nodes."flavors/applications/development/assistants";
+  port_node = cymenixos.tree.nodes."flavors/applications/development/assistants";
   adapter = port_node.adapters.opencode;
   assistants.daily_assistant.adapter = "opencode";
   plain_instance = instance {

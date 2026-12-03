@@ -1,21 +1,17 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) readFile replaceStrings;
-  inherit (packages) lib writeText;
-  inherit (lib) optionalString;
-  inherit (core.module_system.collection) default_interface;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;
-  inherit (core.concern) binding;
+  inherit (builtins) readFile replaceStrings;
+  inherit (packages) lib writeText;
+  inherit (lib) optionalString;
+  inherit (cymenixos.collection) default_interface;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.text) editors;
   foreign_configuration = readFile ./foreign_code/zathurarc;
@@ -44,21 +40,18 @@ adapter {
       ...
     }:
     let
-      bound_theme = binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      bound_theme_errors = core.concern.errors {
+      bound_theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      bound_theme = bound_theme_concern.value;
       theme_text = optionalString (bound_theme != null) (
-        core.appearance.palette_text bound_theme.palette colors_template
+        cymenixos.appearance.palette_text bound_theme.palette colors_template
       );
       editor = default_interface dependencies.editors "default_editor";
       editor_presence = editor != null;
@@ -67,8 +60,8 @@ adapter {
       configuration = writeText "zathurarc" configuration_text;
     in
     {
-      errors = bound_theme_errors;
-      interface = {
+      inherit (bound_theme_concern) errors;
+      interface.application = {
         command = "zathura";
         desktop_entry = "org.pwmt.zathura-pdf-mupdf.desktop";
         media_types = [ "application/pdf" ];

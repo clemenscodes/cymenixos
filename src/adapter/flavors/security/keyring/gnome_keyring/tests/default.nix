@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
@@ -9,9 +6,9 @@ let
     length
     match
     ;
-  inherit (core.module_system) type;
+  inherit (cymenixos) type;
   gnome_keyring =
-    platform.tree.nodes."flavors/security/keyring".adapters.gnome_keyring;
+    cymenixos.tree.nodes."flavors/security/keyring".adapters.gnome_keyring;
   yielded = gnome_keyring.implementation {
     node.services = [
       "login"

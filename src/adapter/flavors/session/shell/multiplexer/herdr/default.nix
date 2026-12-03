@@ -1,29 +1,44 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) concatStringsSep readFile replaceStrings;
+  inherit (builtins)
+    concatStringsSep
+    readFile
+    replaceStrings
+    ;
   inherit (packages)
     coreutils
-    gnugrep
     jq
     lib
     writeShellApplication
+    writeText
     ;
   inherit (lib) getExe optional;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
+    process
     structure
     type
     ;
   inherit (structure) field list_field;
-  inherit (core) process;
   inherit (ports.flavors.session) shell;
+  inherit (ports.flavors.appearance) theme;
   inherit (ports) preferences;
+  foreign_configuration = readFile ./foreign_code/config.toml;
+  theme_names = {
+    dark_mode = "catppuccin";
+    light_mode = "catppuccin-latte";
+  };
+  theme_template = readFile ./foreign_code/theme.toml;
+  theme_text =
+    stated_theme:
+    let
+      name = theme_names.${stated_theme.mode};
+      palette_template = replaceStrings [ "@theme_name@" ] [ name ] theme_template;
+    in
+    cymenixos.appearance.palette_text stated_theme.palette palette_template;
   herdr_package = packages.herdr.overrideAttrs (herdr_attributes: {
     patches = (herdr_attributes.patches or [ ]) ++ [
       ./foreign_code/attach_tab.patch
@@ -32,10 +47,7 @@ let
   conclusion_template = readFile ./foreign_code/closing_initialization.zsh;
   conclusion = replaceStrings [ "@jq@" ] [ (getExe jq) ] conclusion_template;
   registration_template = readFile ./foreign_code/machine_registration.sh;
-  registration_placeholders = [
-    "@herdr@"
-    "@machines@"
-  ];
+  registration_placeholders = [ "@machines@" ];
 in
 adapter {
   port = shell.multiplexer;
@@ -44,13 +56,25 @@ adapter {
     shell
     preferences
   ];
+  dependencies.theme = type.option (type.adapter theme);
   settings = structure "herdr" {
     package = field type.derivation { default = herdr_package; };
     machines = list_field type.text;
   };
   implementation =
-    { settings, contributions, ... }:
+    {
+      settings,
+      dependencies,
+      contributions,
+      ...
+    }:
     let
+      configuration_text =
+        if dependencies.theme == null then
+          foreign_configuration
+        else
+          foreign_configuration + theme_text dependencies.theme;
+      configuration = writeText "config.toml" configuration_text;
       inherit (settings) package machines;
       labels = contribution.values [ "labels" ] contributions;
       label_command =
@@ -77,7 +101,6 @@ adapter {
         text = readFile ./foreign_code/session_list.sh;
       };
       registration_values = [
-        (getExe package)
         (concatStringsSep " " machines)
       ];
       registration_text =
@@ -87,7 +110,7 @@ adapter {
         name = "herdr-machines";
         runtimeInputs = [
           coreutils
-          gnugrep
+          jq
         ];
         text = registration_text;
       };
@@ -111,7 +134,7 @@ adapter {
           files = [
             {
               path = ".config/herdr/config.toml";
-              source = "${./foreign_code/config.toml}";
+              source = "${configuration}";
             }
           ];
           persistence.directories = [

@@ -1,10 +1,14 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    structure
+    type
+    ;
+  inherit (structure) field;
+  console_parameter = console: "console=${console}";
 in
 adapter {
   port = ports.flavors.virtualization.hardware;
@@ -13,17 +17,23 @@ adapter {
     ports.flavors.startup.initramfs
     ports.flavors.startup.kernel
   ];
-  implementation = _: {
-    contributions = [
-      (contribution ports.flavors.startup.initramfs {
-        modules.start = [
-          "virtio_pci"
-          "virtio_blk"
-        ];
-      })
-      (contribution ports.flavors.startup.kernel {
-        parameters = [ "console=ttyS0,115200" ];
-      })
-    ];
+  settings = structure "qemu" {
+    consoles = field (type.list type.text) { default = [ "ttyS0,115200" ]; };
   };
+  implementation =
+    { settings, ... }:
+    {
+      contributions = [
+        (contribution ports.flavors.startup.initramfs {
+          modules.start = [
+            "virtio_pci"
+            "virtio_blk"
+          ];
+          modules.demand = [ "ata_piix" ];
+        })
+        (contribution ports.flavors.startup.kernel {
+          parameters = map console_parameter settings.consoles;
+        })
+      ];
+    };
 }

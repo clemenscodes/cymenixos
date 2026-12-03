@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (builtins) attrNames;
-  inherit (core.module_system) filling type;
-  associations = platform.tree.ports.flavors.applications.associations;
+  inherit (cymenixos) filling type;
+  inherit (builtins) attrNames lessThan sort;
+  inherit (cymenixos.tree.ports.flavors.applications) associations;
   errors =
     value:
     map (settings_error: settings_error.variant) (
@@ -16,6 +16,10 @@ let
     value = { };
   };
   marker_name = marker: marker.name;
+  role_name = role: role.name;
+  role_names = map role_name (
+    cymenixos.applications.roles associations.dependencies
+  );
 in
 [
   {
@@ -50,14 +54,11 @@ in
   }
   {
     name = "the associations read every role that offers an application";
-    outcome = attrNames associations.dependencies;
+    outcome = sort lessThan role_names;
     expectation = [
       "browsers"
-      "browsers.(browser)"
       "chat.clients"
-      "chat.clients.(client)"
       "development.version_control.clients"
-      "development.version_control.clients.(client)"
       "documents.office"
       "documents.viewer"
       "files.manager"
@@ -67,8 +68,23 @@ in
       "package_manager"
       "terminal"
       "text.editors"
-      "text.editors.(editor)"
       "text.viewer"
+    ];
+  }
+  {
+    name = "the dependencies nest by the key of every role";
+    outcome = attrNames associations.dependencies.text;
+    expectation = [
+      "editors"
+      "viewer"
+    ];
+  }
+  {
+    name = "a role with entries reads its collection and its entries";
+    outcome = attrNames associations.dependencies.browsers;
+    expectation = [
+      "collection"
+      "entries"
     ];
   }
 ]

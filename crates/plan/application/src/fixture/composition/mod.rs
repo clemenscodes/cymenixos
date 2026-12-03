@@ -1,5 +1,5 @@
 use crate::composition::Composition;
-use crate::fixture::failure_report::FailureReportFixture;
+use crate::fixture::error_report::ErrorReportFixture;
 use crate::fixture::kernel_parameter_reader::KernelParameterReaderFixture;
 use crate::fixture::pause::PauseFixture;
 use crate::fixture::plan_source::PlanSourceFixture;
@@ -12,7 +12,7 @@ pub struct CompositionFixture;
 impl Composition for CompositionFixture {
     type ProgramRunner = ProgramRunnerFixture;
     type ProcessReplacement = ProcessReplacementFixture;
-    type FailureReport = FailureReportFixture;
+    type ErrorReport = ErrorReportFixture;
     type KernelParameterReader = KernelParameterReaderFixture;
     type Pause = PauseFixture;
     type PlanSource = PlanSourceFixture;

@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins)
     attrNames
@@ -6,8 +6,11 @@ let
     match
     readFile
     ;
-  inherit (core.module_system) filling type;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
@@ -15,7 +18,7 @@ let
     session_variables
     file_source
     ;
-  adapter = platform.tree.nodes."flavors/session/shell".adapters.zsh;
+  adapter = cymenixos.tree.nodes."flavors/session/shell".adapters.zsh;
   shell_instance =
     instance_arguments:
     instance (
@@ -103,12 +106,15 @@ let
   theme_flavor = zsh_flavor // {
     appearance.theme.adapter = "catppuccin";
   };
+  themed_run_commands = run_commands { flavor = theme_flavor; };
+  style_presence =
+    pattern: line_presence "ZSH_HIGHLIGHT_STYLES[[]${pattern}" themed_run_commands;
   program_pattern = "/nix/store/[a-z0-9]+-zsh-[0-9.]+/bin/zsh";
 in
 [
   {
     name = "a machine whose flavor names zsh assembles without errors";
-    outcome = map core.error.description zsh_instance.errors;
+    outcome = map cymenixos.error.description zsh_instance.errors;
     expectation = [ ];
   }
   {
@@ -145,14 +151,19 @@ in
     expectation = [ ];
   }
   {
-    name = "the interface of zsh names its program alone";
+    name = "the login shell of zsh is its place below /usr/bin, never a path of the store";
     outcome = {
-      program = match program_pattern interface.program;
+      inherit (interface) login_path;
+      package = match program_pattern "${interface.package}/bin/zsh";
       fields = attrNames interface;
     };
     expectation = {
-      program = [ ];
-      fields = [ "program" ];
+      login_path = "/usr/bin/zsh";
+      package = [ ];
+      fields = [
+        "login_path"
+        "package"
+      ];
     };
   }
   {
@@ -217,9 +228,11 @@ in
   }
   {
     name = "two contributions of one alias with different values are an error naming both";
-    outcome = map core.error.description (alias_outcome { } rival_records).errors;
+    outcome =
+      map cymenixos.error.description
+        (alias_outcome { } rival_records).errors;
     expectation = [
-      "aliases.g: the contributors first and second state it with different values"
+      "aliases.g: different values from first and second"
     ];
   }
   {
@@ -287,6 +300,21 @@ in
           flavor = theme_flavor;
         });
     expectation = true;
+  }
+  {
+    name = "the palette colors separators, options and the arguments of a command";
+    outcome = map style_presence [
+      "commandseparator[]]='fg=#ed8796'"
+      "path_pathseparator[]]='fg=#ed8796,underline'"
+      "double-hyphen-option[]]='fg=#eed49f'"
+      "arg0[]]='fg=#cad3f5'"
+    ];
+    expectation = [
+      true
+      true
+      true
+      true
+    ];
   }
   {
     name = "zsh states no style of the highlighting without a theme";

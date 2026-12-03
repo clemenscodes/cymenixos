@@ -13,7 +13,12 @@ the roles of that user name in `session.services`, the same two kinds, and never
 account. No port that contributes to the preferences depends on the account services, so the roles
 of every user come before them.
 
-The program that starts the services of the graphical session lives at the fixed path of the
-platform, `platform.paths.graphical_session_program`, which a graphical session runs once it has
-started. The port depends on the login of its flavor, which states whether it creates the runtime
+The program that starts the services of the graphical session is a contribution of its adapter
+to the hierarchy, `graphical_session_programs`, which the program of the hierarchy at the fixed
+path of the platform, `cymenixos.linux.paths.graphical_session_program`, runs once a graphical session has
+started; a flavor without account services runs a program there that does nothing. The port depends on the login of its flavor, which states whether it creates the runtime
 directories of the accounts.
+
+Its interface states `service_directories`, the directory of the services of every user of its
+flavor by the name of the user, so the generation of the home of every user links its own as
+`services`, the home of the machine and every home an account owns alike.

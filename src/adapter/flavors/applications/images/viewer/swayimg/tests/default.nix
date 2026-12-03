@@ -1,16 +1,17 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) type;
   inherit (builtins) head length;
-  inherit (core.module_system) type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   swayimg =
-    platform.tree.nodes."flavors/applications/images/viewer".adapters.swayimg;
+    cymenixos.tree.nodes."flavors/applications/images/viewer".adapters.swayimg;
   viewer = instance {
     applications.images.viewer.adapter = "swayimg";
     key = "images.viewer";
   };
-  inherit (viewer) contributions interface;
+  inherit (viewer) contributions;
+  inherit (viewer.interface) application;
   receiver_path = record: record.receiver_path;
   settings_errors =
     value:
@@ -48,7 +49,7 @@ in
   {
     name = "swayimg starts from its own desktop entry";
     outcome = {
-      inherit (interface) command desktop_entry;
+      inherit (application) command desktop_entry;
     };
     expectation = {
       command = "swayimg";
@@ -58,8 +59,8 @@ in
   {
     name = "swayimg opens thirteen media types of images, JPEG first";
     outcome = {
-      first_type = head interface.media_types;
-      count = length interface.media_types;
+      first_type = head application.media_types;
+      count = length application.media_types;
     };
     expectation = {
       first_type = "image/jpeg";

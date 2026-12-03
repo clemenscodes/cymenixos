@@ -5,9 +5,11 @@ The hierarchy of the flavor takes them from this port and names no tool of its o
 states four things.
 
 - `shell`: its `program`, which `/bin/sh` names and which the activation starts as its rescue,
-  its `login_paths`, the paths of its login shells, which `/etc/shells` names beside the shell of
-  every account, and its `refusal`, the shell of an account that never logs in, such as the
-  account of a service.
+  its `login`, with its `default_path`, the path of the Filesystem Hierarchy Standard of the login
+  shell of an account that states none, root among them, `/bin/bash` for `gnu` and `/bin/sh` for
+  `busybox`, and its `paths`, the paths of its login shells, which `/etc/shells` names beside the
+  shell of every account, and its `refusal`, `/usr/bin/nologin`, the shell of an account that
+  never logs in, such as the account of a service, so `/etc/passwd` names no path of the store.
 - `packages`: the packages of the basic tools, whose programs, libraries and data the hierarchy
   places below `/usr`.
 - `privileged_programs`: the basic tools that run with rights beyond those of their caller, each

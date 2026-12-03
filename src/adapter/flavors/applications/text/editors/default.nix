@@ -1,20 +1,16 @@
-{
-  core,
-  platform,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
   inherit (structure) field;
-  inherit (platform.structures.applications) application;
-  inherit (core.process.structures) invocation;
-  inherit (core.appearance.structures) exception;
+  inherit (cymenixos.linux.structures.applications) application;
+  inherit (cymenixos.process.structures) invocation;
+  inherit (cymenixos.appearance.structures) exception;
   inherit (ports.flavors) appearance;
   surfaces = type.enumeration [
     "terminal"
@@ -46,11 +42,13 @@ in
 port {
   adapter_cost = cost.activation;
   entry = "editor";
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   dependencies = {
     theme = type.option (type.adapter appearance.theme);
-    monospace = type.option (type.adapter appearance.fonts.monospace);
-    text = type.option (type.adapter appearance.fonts.text);
+    fonts = {
+      monospace = type.option (type.adapter appearance.fonts.monospace);
+      text = type.option (type.adapter appearance.fonts.text);
+    };
   };
   settings = structure "editor" {
     appearance = field exception { default = { }; };

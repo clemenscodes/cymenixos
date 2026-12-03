@@ -1,21 +1,18 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
-  inherit (core.storage.structures) root;
+  inherit (cymenixos.storage.structures) root;
   inherit (ports.system.storage) pools;
 in
 port {
   adapter_cost = cost.installation;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   dependencies = {
     pools = type.map (type.adapter pools);
     subpools = type.map (type.adapter pools.partitions.subpool);

@@ -1,26 +1,50 @@
-{
-  core,
-  ports,
-  packages,
-}:
+{ cymenixos }:
 let
   inherit (builtins) concatStringsSep;
-  inherit (packages) lib util-linux;
+  inherit (cymenixos.packages)
+    coreutils
+    e2fsprogs
+    lib
+    util-linux
+    writeShellApplication
+    ;
   inherit (lib) optional optionals;
-  inherit (core.module_system) contribution;
-  inherit (core) process;
-  retry = core.storage.device_retry;
+  inherit (cymenixos) contribution;
+  inherit (cymenixos) process;
+  retry = cymenixos.storage.device_retry;
   mount = "${util-linux}/bin/mount";
+  writer_program =
+    label:
+    writeShellApplication {
+      name = "ext4-writer";
+      runtimeInputs = [
+        coreutils
+        e2fsprogs
+      ];
+      text = ''
+        directory="$1"
+        file="$2"
+        chown --recursive 0:0 "$directory"
+        mke2fs -q -t ext4 -d "$directory" -L "${label}" "$file"
+      '';
+    };
 in
 {
   receivers = [
-    ports.flavors.startup.initramfs
-    ports.flavors.base.hierarchy
+    cymenixos.ports.flavors.startup.initramfs
+    cymenixos.ports.flavors.base.hierarchy
   ];
   implementation =
-    { node, device, ... }:
+    {
+      node,
+      device,
+      entries,
+      ...
+    }:
     let
       inherit (node) mount_point options;
+      label = entries.volume or entries.partition;
+      writer = writer_program label;
       option_arguments = optionals (options != [ ]) [
         "--options"
         (concatStringsSep "," options)
@@ -55,11 +79,11 @@ in
         predecessors = [ "activation" ];
         inherit retry;
       };
-      root_contribution = contribution ports.flavors.startup.initramfs {
+      root_contribution = contribution cymenixos.ports.flavors.startup.initramfs {
         modules.start = [ "ext4" ];
         steps.root = [ root_step ];
       };
-      mount_contribution = contribution ports.flavors.base.hierarchy {
+      mount_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         steps.start = [ mount_step ];
       };
       root_presence = mount_point == "/";
@@ -74,6 +98,7 @@ in
         device = device.path;
         inherit mount_point;
         subvolumes = { };
+        writer = "${writer}/bin/ext4-writer";
       };
       inherit contributions;
     };

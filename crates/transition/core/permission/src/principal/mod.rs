@@ -18,9 +18,9 @@ impl Principal {
 impl fmt::Display for Principal {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Account { name } => write!(formatter, "the account {name}"),
+            Self::Account { name } => write!(formatter, "account {name}"),
             Self::ServiceIdentity { name } => {
-                write!(formatter, "the service identity {name}")
+                write!(formatter, "service identity {name}")
             }
         }
     }
@@ -31,24 +31,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_account_reads_as_the_account_with_its_name() {
+    fn an_account_reads_as_account_with_its_name() {
         let principal = Principal::Account {
             name: "alice".to_owned(),
         };
 
         let text = principal.to_string();
 
-        assert_eq!(text, "the account alice");
+        assert_eq!(text, "account alice");
     }
 
     #[test]
-    fn a_service_identity_reads_as_the_service_identity_with_its_name() {
+    fn a_service_identity_reads_as_service_identity_with_its_name() {
         let principal = Principal::ServiceIdentity {
             name: "sunshine".to_owned(),
         };
 
         let text = principal.to_string();
 
-        assert_eq!(text, "the service identity sunshine");
+        assert_eq!(text, "service identity sunshine");
     }
 }

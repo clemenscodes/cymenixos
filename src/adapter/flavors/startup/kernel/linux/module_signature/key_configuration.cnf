@@ -1,0 +1,15 @@
+[ req ]
+default_bits = 4096
+distinguished_name = req_distinguished_name
+prompt = no
+string_mask = utf8only
+x509_extensions = module_extensions
+
+[ req_distinguished_name ]
+CN = CymenixOS module signature
+
+[ module_extensions ]
+basicConstraints = critical,CA:FALSE
+keyUsage = digitalSignature
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid

@@ -1,13 +1,21 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (core) authentication permission;
-  inherit (core.module_system) configuration tree;
+  inherit (cymenixos) authentication permission;
+  inherit (cymenixos.module_system) configuration tree;
   ports = { };
-  authorization_port = import ../. { inherit core platform ports; };
+  authorization_port = import ../. {
+    cymenixos = cymenixos // {
+      inherit ports;
+    };
+  };
   ports_tree = tree {
     declaration = null;
     children.flavors = {
-      declaration = import ../../.. { inherit core ports; };
+      declaration = import ../../.. {
+        cymenixos = cymenixos // {
+          inherit ports;
+        };
+      };
       children.security = {
         declaration = null;
         children.authorization = {
@@ -137,12 +145,11 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "an authorization depends on the factors, the login and the elevation";
+    name = "an authorization depends on the factors and the login alone";
     outcome = builtins.attrNames authorization_port.dependencies;
     expectation = [
       "factors"
       "login"
-      "privilege_elevation"
     ];
   }
   {

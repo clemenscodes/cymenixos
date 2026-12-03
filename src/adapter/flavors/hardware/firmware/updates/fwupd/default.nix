@@ -1,19 +1,15 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) coreutils fwupd-efi;
-  inherit (core.module_system)
+  inherit (cymenixos.packages) coreutils fwupd-efi;
+  inherit (cymenixos)
     adapter
     contribution
+    ports
+    process
     structure
     type
     ;
   inherit (structure) field;
-  inherit (core) process;
   daemon_configuration_file = "fwupd/fwupd.conf";
   remote_file = name: "fwupd/remotes.d/${name}.conf";
   testing_remote_file = remote_file "lvfs-testing";
@@ -56,7 +52,7 @@ adapter {
     ports.flavors.base.hierarchy
   ];
   settings = structure "fwupd" {
-    package = field type.derivation { default = packages.fwupd; };
+    package = field type.derivation { default = cymenixos.packages.fwupd; };
   };
   implementation =
     {

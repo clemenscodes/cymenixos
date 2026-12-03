@@ -1,20 +1,21 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) type;
   inherit (builtins) length match readFile;
-  inherit (core.module_system) type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     program_names
     entry_paths
     file_source
     ;
-  mpv = platform.tree.nodes."flavors/applications/media/player".adapters.mpv;
+  mpv = cymenixos.tree.nodes."flavors/applications/media/player".adapters.mpv;
   player = instance {
     applications.media.player.adapter = "mpv";
     key = "media.player";
   };
-  inherit (player) contributions interface;
+  inherit (player) contributions;
+  inherit (player.interface) application;
   key = "media.player";
   theme_flavor.appearance.theme.adapter = "catppuccin";
   themed_player = instance {
@@ -124,8 +125,8 @@ in
   {
     name = "mpv starts from its desktop entry and opens sixteen types of video";
     outcome = {
-      inherit (interface) command desktop_entry;
-      count = length interface.media_types;
+      inherit (application) command desktop_entry;
+      count = length application.media_types;
     };
     expectation = {
       command = "mpv";

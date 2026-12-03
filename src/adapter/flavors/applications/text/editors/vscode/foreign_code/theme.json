@@ -1,0 +1,26 @@
+{
+  "workbench.colorTheme": "@theme_name@",
+  "workbench.colorCustomizations": {
+    "editor.background": "@background@",
+    "editor.foreground": "@foreground@",
+    "editor.selectionBackground": "@selection@",
+    "editor.lineHighlightBackground": "@selection@",
+    "sideBar.background": "@shadow@",
+    "activityBar.background": "@shadow@",
+    "panel.background": "@shadow@",
+    "statusBar.background": "@shadow@",
+    "titleBar.activeBackground": "@shadow@",
+    "editorGroupHeader.tabsBackground": "@shadow@",
+    "tab.inactiveBackground": "@shadow@",
+    "tab.activeBackground": "@background@",
+    "panel.border": "@border@",
+    "sideBar.border": "@border@",
+    "focusBorder": "@accent@",
+    "textLink.foreground": "@accent@",
+    "descriptionForeground": "@subtext@",
+    "errorForeground": "@error@",
+    "editorError.foreground": "@error@",
+    "editorWarning.foreground": "@warning@",
+    "gitDecoration.addedResourceForeground": "@success@"
+  }
+}

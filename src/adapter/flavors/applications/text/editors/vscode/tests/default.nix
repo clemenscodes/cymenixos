@@ -1,9 +1,11 @@
-{
-  core,
-  platform,
-  packages,
-}:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos)
+    contribution
+    filling
+    packages
+    type
+    ;
   inherit (builtins)
     fromJSON
     length
@@ -13,8 +15,7 @@ let
     unsafeDiscardStringContext
     ;
   inherit (packages.lib) recursiveUpdate;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     shell_work
@@ -25,7 +26,7 @@ let
     session_variables
     ;
   adapter =
-    platform.tree.nodes."flavors/applications/text/editors".adapters.vscode;
+    cymenixos.tree.nodes."flavors/applications/text/editors".adapters.vscode;
   editor = settings: {
     default_editor = "work_editor";
     work_editor = {
@@ -109,24 +110,74 @@ let
       entries.editor = "work_editor";
       dependencies = {
         keyring = null;
-        monospace = null;
+        fonts.monospace = null;
         terminal = null;
+        theme = null;
       }
       // dependencies;
     };
   plain_outcome = direct_outcome plain_node { };
   keyring_outcome = direct_outcome plain_node { keyring = { }; };
+  wayland_pattern =
+    ".*--password-store=gnome-libsecret --ozone-platform-hint=auto "
+    + "--enable-wayland-ime --enable-features=WaylandWindowDecorations.*";
+  wayland_presence =
+    outcome: match wayland_pattern (outcome_program outcome).preFixup != null;
+  second_editor_variables =
+    session_variables
+      (instance {
+        applications.text.editors = editor { } // {
+          default_editor = "code_editor";
+          code_editor.adapter = "neovim";
+        };
+        inherit key;
+      }).contributions;
   font = size: {
     family = "Lilex";
     inherit size;
   };
-  small_font.monospace = font 12;
-  large_font.monospace = font 20;
+  small_font.fonts.monospace = font 12;
+  large_font.fonts.monospace = font 20;
   small_font_outcome = direct_outcome plain_node small_font;
   large_font_outcome = direct_outcome plain_node large_font;
   small_exception_outcome = direct_outcome exception_node small_font;
   large_exception_outcome = direct_outcome exception_node large_font;
-  terminal_outcome = direct_outcome plain_node { terminal.command = "kitty"; };
+  terminal_outcome = direct_outcome plain_node {
+    terminal.application.command = "kitty";
+  };
+  palette = {
+    background = "#24273a";
+    foreground = "#cad3f5";
+    accent = "#8aadf4";
+    selection = "#363a4f";
+    border = "#494d64";
+    shadow = "#181926";
+    subtext = "#b8c0e0";
+    highlight = "#f4dbd6";
+    states = {
+      error = "#ed8796";
+      success = "#a6da95";
+      warning = "#eed49f";
+    };
+  };
+  themed_settings =
+    mode:
+    outcome_settings (
+      direct_outcome plain_node {
+        theme = {
+          name = "Catppuccin Macchiato";
+          inherit mode palette;
+        };
+      }
+    );
+  dark_settings = themed_settings "dark_mode";
+  theme_summary = document: {
+    theme = document."workbench.colorTheme";
+    background =
+      document."workbench.colorCustomizations"."editor.background" or null;
+    accent = document."workbench.colorCustomizations"."focusBorder" or null;
+    error = document."workbench.colorCustomizations"."errorForeground" or null;
+  };
   font_editors = {
     default_editor = "work_editor";
     work_editor = {
@@ -165,7 +216,8 @@ let
   zed_size =
     size:
     (source_document (font_settings_source size "code_editor")).buffer_font_size;
-  program = "${filled_settings.package}/bin/code";
+  installed_package = head (contribution.values [ "programs" ] contributions);
+  program = "${installed_package}/bin/code";
   argument_text = argument: argument.text;
   comparison_summary = part: {
     inherit (part) files;
@@ -206,7 +258,7 @@ in
 [
   {
     name = "a machine whose flavor names vscode assembles without errors";
-    outcome = map core.error.description default_assembly.errors;
+    outcome = map cymenixos.error.description default_assembly.errors;
     expectation = [ ];
   }
   {
@@ -223,9 +275,25 @@ in
     expectation = [ "vscode" ];
   }
   {
-    name = "vscode leaves EDITOR to the associations of the person";
+    name = "vscode as the default editor states code in EDITOR";
     outcome = session_variables contributions;
+    expectation = [
+      {
+        name = "EDITOR";
+        value = "code";
+        separator = null;
+      }
+    ];
+  }
+  {
+    name = "vscode beside another default editor states no EDITOR";
+    outcome = second_editor_variables;
     expectation = [ ];
+  }
+  {
+    name = "vscode chooses Wayland itself wherever its session offers it";
+    outcome = wayland_presence keyring_outcome;
+    expectation = true;
   }
   {
     name = "vscode renews the registry of its extensions and sorts its activity bar";
@@ -385,7 +453,7 @@ in
   {
     name = "vscode at 17 beside zed at the size of the appearance in one machine";
     outcome = {
-      errors = map core.error.description font_machine_errors;
+      errors = map cymenixos.error.description font_machine_errors;
       vscode = vscode_size 20;
       zed = zed_size 20;
     };
@@ -443,5 +511,31 @@ in
       ];
     };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the palette of the theme of its user colors vscode";
+    outcome = {
+      dark = theme_summary dark_settings;
+      light = (theme_summary (themed_settings "light_mode")).theme;
+    };
+    expectation = {
+      dark = {
+        theme = "One Dark Darker";
+        background = "#24273a";
+        accent = "#8aadf4";
+        error = "#ed8796";
+      };
+      light = "Default Light Modern";
+    };
+  }
+  {
+    name = "vscode without a theme keeps the colors of its foreign settings";
+    outcome = theme_summary (outcome_settings plain_outcome);
+    expectation = {
+      theme = "One Dark Darker";
+      background = null;
+      accent = null;
+      error = null;
+    };
   }
 ]

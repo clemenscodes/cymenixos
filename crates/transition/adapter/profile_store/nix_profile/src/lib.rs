@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use transition_application::port::profile_store;
 
 pub use error::Error;
+use error::parts::ErrorParts;
 use profile_link::ProfileLink;
 use profile_link::parts::ProfileLinkParts;
 
@@ -26,10 +27,10 @@ impl From<()> for ProfileStore {
 
 impl ProfileStore {
     fn directory_error(&self, description: &impl core::fmt::Display) -> Error {
-        Error {
+        Error::from(ErrorParts {
             path: self.directory.display().to_string(),
             description: description.to_string(),
-        }
+        })
     }
 
     fn try_read_profile_links(&self) -> Result<Vec<ProfileLink>, Error> {
@@ -56,7 +57,7 @@ impl ProfileStore {
                 continue;
             }
             let ordinal = ordinal_text.parse::<u64>().map_err(|source| {
-                let description = format!("the link {file_name} has no ordinal: {source}");
+                let description = format!("link {file_name}: no ordinal: {source}");
                 self.directory_error(&description)
             })?;
             let entry_path = entry.path();
@@ -177,7 +178,7 @@ mod tests {
 
         let generations = store.try_list_generations();
 
-        let description = "the link machine-99999999999999999999999-link has no ordinal: number too large to fit in target type";
+        let description = "link machine-99999999999999999999999-link: no ordinal: number too large to fit in target type";
         let expectation = Err(store.directory_error(&description));
         assert_eq!(first, Ok(()));
         assert_eq!(generations, expectation);

@@ -1,9 +1,9 @@
-{ packages, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep head;
-  inherit (packages) stevenblack-blocklist;
+  inherit (cymenixos.packages) stevenblack-blocklist;
   node_path = "flavors/network/names/block_lists";
-  stevenblack = platform.tree.nodes.${node_path}.adapters.stevenblack;
+  stevenblack = cymenixos.tree.nodes.${node_path}.adapters.stevenblack;
   implementation =
     categories:
     stevenblack.implementation {

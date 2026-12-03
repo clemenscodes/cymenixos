@@ -1,13 +1,14 @@
-{
-  core,
-  platform,
-  packages,
-}:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos)
+    contribution
+    filling
+    packages
+    type
+    ;
   inherit (builtins) attrNames readFile;
   inherit (packages.lib) trim;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     shell_work
@@ -15,7 +16,7 @@ let
     session_variables
     ;
   adapter =
-    platform.tree.nodes."flavors/applications/text/editors".adapters.neovim;
+    cymenixos.tree.nodes."flavors/applications/text/editors".adapters.neovim;
   editors = {
     default_editor = "daily_editor";
     daily_editor.adapter = "neovim";
@@ -55,6 +56,37 @@ let
         inherit applications key user;
         alice = configuration_preference;
       }).contributions;
+  source_path = "/nix/store/0000000000000000000000000000000-source";
+  source_preference.applications.text.editors.daily_editor = {
+    adapters.neovim = {
+      configuration_directory = "/home/alice/nvim";
+      configuration_source = source_path;
+    };
+  };
+  bare_source_preference.applications.text.editors.daily_editor = {
+    adapters.neovim.configuration_source = source_path;
+  };
+  step_summary = step: {
+    inherit (step) name predecessors;
+    arguments = map argument_text step.invocation.arguments;
+  };
+  user_steps =
+    user: alice:
+    map step_summary (
+      contribution.values
+        [
+          "activation"
+          "steps"
+        ]
+        (instance {
+          inherit
+            applications
+            key
+            user
+            alice
+            ;
+        }).contributions
+    );
   settings_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -67,7 +99,7 @@ in
 [
   {
     name = "a machine whose flavor names neovim assembles without errors";
-    outcome = map core.error.description default_assembly.errors;
+    outcome = map cymenixos.error.description default_assembly.errors;
     expectation = [ ];
   }
   {
@@ -76,9 +108,19 @@ in
     expectation = [ "neovim" ];
   }
   {
-    name = "neovim leaves EDITOR to the associations of the person";
-    outcome =
-      session_variables contributions ++ session_variables work_contributions;
+    name = "the default editor neovim states nvim in EDITOR without associations";
+    outcome = session_variables contributions;
+    expectation = [
+      {
+        name = "EDITOR";
+        value = "nvim";
+        separator = null;
+      }
+    ];
+  }
+  {
+    name = "an editor the collection does not name default states no EDITOR";
+    outcome = session_variables work_contributions;
     expectation = [ ];
   }
   {
@@ -98,6 +140,11 @@ in
       "vi"
       "vim"
     ];
+  }
+  {
+    name = "control and n open the working directory in neovim in every zsh";
+    outcome = (shell_work contributions).initialization.body.zsh;
+    expectation = "bindkey -s '^n' 'nvim .\\n'\n";
   }
   {
     name = "every alias of neovim runs the nvim of its package";
@@ -192,6 +239,47 @@ in
   {
     name = "the package of neovim is a derivation, never a text";
     outcome = settings_errors { package = "neovim"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "neovim has no source of its configuration by default";
+    outcome = filled_settings.configuration_source;
+    expectation = null;
+  }
+  {
+    name = "the directory and the source alice prefers copy the source there for her alone";
+    outcome = {
+      alice = user_steps "alice" source_preference;
+      bob = user_steps "bob" source_preference;
+    };
+    expectation = {
+      alice = [
+        {
+          name = "daily_editor_configuration_checkout";
+          predecessors = [ ];
+          arguments = [
+            "/home/alice/nvim"
+            source_path
+          ];
+        }
+      ];
+      bob = [ ];
+    };
+  }
+  {
+    name = "a directory without its source or a source without its directory copies nothing";
+    outcome = {
+      directory = user_steps "alice" configuration_preference;
+      source = user_steps "alice" bare_source_preference;
+    };
+    expectation = {
+      directory = [ ];
+      source = [ ];
+    };
+  }
+  {
+    name = "the source of the configuration is a text, never a number";
+    outcome = settings_errors { configuration_source = 7; };
     expectation = [ "type_mismatch" ];
   }
 ]

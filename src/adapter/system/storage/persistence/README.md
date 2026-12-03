@@ -3,7 +3,8 @@
 The port `system.storage.persistence`: the state of the machine that persists while the rest of
 the root is renewed. Its `location` is the file system it persists to, named by its pool, its
 partition, its volume where the partition is a subpool, and its subvolume where the file system
-has subvolumes. Its `directories` persist on it, each with its path and its mode, and its `files`,
+has subvolumes. Its `directories` persist on it, each with its path, its mode and its `owner`, none by default, the
+account that owns a directory below its home, such as the checkouts of a person, and its `files`,
 each with its path and the mode of its directory. It reads the file systems of the partitions and
 of the volumes, each under the names of its pool, its partition and its volume, to find the mount
 point of its location.

@@ -1,10 +1,11 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames removeAttrs;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos) filling type;
   pools = import ../. {
-    inherit core;
-    ports = { };
+    cymenixos = cymenixos // {
+      ports = { };
+    };
   };
   errors =
     type_value: value:

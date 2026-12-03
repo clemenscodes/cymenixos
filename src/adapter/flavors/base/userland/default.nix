@@ -1,6 +1,7 @@
-{ core, platform, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
     port
     presence
@@ -8,11 +9,15 @@ let
     type
     ;
   inherit (structure) field list_field;
-  inherit (core.process.structures) invocation;
-  inherit (platform.structures.generation) privileged_program;
+  inherit (cymenixos.process.structures) invocation;
+  inherit (cymenixos.linux.structures.generation) privileged_program;
+  login = structure "userland login" {
+    default_path = field type.text { };
+    paths = list_field type.text;
+  };
   shell = structure "userland shell" {
     program = field type.text { };
-    login_paths = list_field type.text;
+    login = field login { };
     refusal = field type.text { };
   };
   commands = structure "userland commands" {
@@ -24,7 +29,7 @@ in
 port {
   adapter_cost = cost.activation;
   presence = presence.requirement;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
   interface = structure "userland interface" {
     shell = field shell { };
     packages = list_field type.derivation;

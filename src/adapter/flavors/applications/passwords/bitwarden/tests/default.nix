@@ -1,15 +1,32 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
-  inherit (core.module_system) contribution;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos) contribution;
+  inherit (builtins) head match;
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) implementation_values instance program_names;
   bitwarden =
-    platform.tree.nodes."flavors/applications/passwords".adapters.bitwarden;
+    cymenixos.tree.nodes."flavors/applications/passwords".adapters.bitwarden;
   console = instance {
     applications.passwords.adapter = "bitwarden";
     key = "passwords";
   };
-  graphical = bitwarden.implementation { dependencies.desktop = { }; };
+  desktop_outcome =
+    display_protocol:
+    bitwarden.implementation {
+      dependencies.desktop = { inherit display_protocol; };
+    };
+  graphical = desktop_outcome "wayland";
+  wayland_pattern =
+    ".*--ozone-platform=wayland --enable-wayland-ime "
+    + "--enable-features=WaylandWindowDecorations.*";
+  wayland_presence =
+    outcome:
+    let
+      program = head (
+        contribution.values [ "programs" ] (implementation_values outcome)
+      );
+    in
+    match wayland_pattern (program.buildCommand or "") != null;
 in
 [
   {
@@ -34,5 +51,16 @@ in
       "directories"
     ] console.contributions;
     expectation = [ ".config/Bitwarden" ];
+  }
+  {
+    name = "the desktop client on a desktop of Wayland runs as a client of Wayland";
+    outcome = {
+      wayland = wayland_presence graphical;
+      x11 = wayland_presence (desktop_outcome "x11");
+    };
+    expectation = {
+      wayland = true;
+      x11 = false;
+    };
   }
 ]

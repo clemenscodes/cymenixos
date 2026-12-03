@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  keyring = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  keyring = import ../. { inherit cymenixos; };
   errors =
     value:
     map (settings_error: settings_error.variant) (

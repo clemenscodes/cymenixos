@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  thermal_management = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  thermal_management = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) thermal_management.markers;
   setting_variants =
     value:

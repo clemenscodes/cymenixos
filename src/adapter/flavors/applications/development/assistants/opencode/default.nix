@@ -1,26 +1,22 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) readFile toJSON;
-  inherit (packages) lib writeText;
-  inherit (lib) optional optionals;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;
+  inherit (builtins) readFile toJSON;
+  inherit (packages) lib writeText;
+  inherit (lib) optional optionals;
   inherit (ports) preferences;
-  inherit (core.concern) binding;
   palette_template = readFile ./foreign_code/palette.json;
   palette_theme =
     palette:
     writeText "palette.json" (
-      core.appearance.palette_text palette palette_template
+      cymenixos.appearance.palette_text palette palette_template
     );
   theme_name = "palette";
   theme_entries =
@@ -57,19 +53,16 @@ adapter {
       ...
     }:
     let
-      theme = binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       theme_presence = theme != null;
       instructions_file = writeText "AGENTS.md" node.instructions;
       instructions_entries = optional (node.instructions != null) {
@@ -78,7 +71,7 @@ adapter {
       };
     in
     {
-      errors = theme_errors;
+      inherit (theme_concern) errors;
       contributions = [
         (contribution preferences {
           programs = [ settings.package ];

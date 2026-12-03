@@ -1,23 +1,24 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) readFile;
-  inherit (packages) lib;
-  inherit (lib) optional trim;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;
+  inherit (builtins) readFile;
+  inherit (packages) lib;
+  inherit (lib) optional trim;
+  inherit (cymenixos.linux) checkout;
   inherit (structure) field;
-  inherit (core.process) invocation;
+  inherit (cymenixos.process) invocation;
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
+  default_variables = cymenixos.linux.applications.default_variables {
+    inherit packages;
+  };
   merge_layout = trim (readFile ./foreign_code/merge_layout.vim);
   difference_arguments = [
     "-R"
@@ -46,20 +47,36 @@ adapter {
   settings = structure "neovim" {
     package = field type.derivation { default = packages.neovim; };
     configuration_directory = field (type.option type.text) { default = null; };
+    configuration_source = field (type.option type.text) { default = null; };
   };
   implementation =
     {
       settings,
+      collection,
+      entries,
       ...
     }:
     let
-      inherit (settings) package configuration_directory;
+      inherit (settings) package configuration_directory configuration_source;
       command = "nvim";
       program = "${package}/bin/${command}";
       configuration_presence = configuration_directory != null;
       links = optional configuration_presence (
         configuration_link configuration_directory
       );
+      checkout_presence = configuration_presence && configuration_source != null;
+      checkout_step = checkout {
+        inherit packages;
+        name = "${entries.editor}_configuration_checkout";
+        target = configuration_directory;
+        source = configuration_source;
+      };
+      checkout_steps = optional checkout_presence checkout_step;
+      variables = default_variables {
+        placeholder = "editor";
+        variable_name = "EDITOR";
+        inherit collection entries command;
+      };
     in
     {
       interface = {
@@ -99,10 +116,13 @@ adapter {
             vim = program;
             vi = program;
           };
+          initialization.body.zsh = readFile ./foreign_code/initialization.zsh;
         })
         (contribution preferences {
           programs = [ package ];
           inherit links;
+          activation.steps = checkout_steps;
+          session = { inherit variables; };
           persistence.directories = [
             ".local/state/nvim"
             ".local/share/nvim"

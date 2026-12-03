@@ -1,22 +1,26 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatMap concatStringsSep;
-  inherit (packages) sudo writeText;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos.packages) sudo writeText;
+  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos.permission.resources) machine_authority;
   elevation_groups = {
     confirmation = "wheel";
     conjunction = "sudo_conjunction";
     passage = "sudo_passage";
   };
   conjunction_service = "sudo-conjunction";
-  elevation_mechanism = core.permission.mechanism {
+  elevation_mechanism = cymenixos.permission.mechanism {
     name = "sudo";
     requirements = [ "authentication" ];
+  };
+  authority_realization = {
+    resource_name = machine_authority.name;
+    actions = [ "act" ];
+    elevation = {
+      mechanism = elevation_mechanism;
+      groups = elevation_groups;
+    };
   };
   inherit (elevation_groups) confirmation conjunction passage;
   elevated_principals = "root,%${confirmation},%${conjunction},%${passage}";
@@ -80,6 +84,7 @@ adapter {
   port = ports.flavors.security.privilege_elevation;
   name = "sudo";
   receivers = [
+    ports.flavors.security.authorization
     ports.flavors.security.authentication.stack
     ports.flavors.base.hierarchy
   ];
@@ -93,11 +98,10 @@ adapter {
       '';
     in
     {
-      interface = {
-        mechanism = elevation_mechanism;
-        groups = elevation_groups;
-      };
       contributions = [
+        (contribution ports.flavors.security.authorization {
+          realizations = [ authority_realization ];
+        })
         (contribution ports.flavors.security.authentication.stack {
           services = [
             {

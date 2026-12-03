@@ -5,26 +5,53 @@ The platform Linux. It walks the tree of ports, the roots `system`, `flavors` an
 declaration the core, the tree as `ports`, the packages of nixpkgs with those of `packages` in their
 place, the packages patched to the Filesystem Hierarchy Standard, the writer of plans, the
 transition program, the families of the crates as `crate_families`, the wrapper of capabilities,
-`environment_path`, the path of the file of the variables of the sessions relative to every home,
-`.local/state/cymenixos/environment`, which the stack of authentication names to the module that
-reads it, and four functions of an account by its name: `account_home`, its home, `/root` for root
-and `/home/<name>` for every other; `account_profile`, the profile of its programs in its home,
-`.local/state/cymenixos/profile`; `account_environment`, the file of the variables of its sessions
-in its home, `.local/state/cymenixos/environment`; and `home_activation`, the plan that places its
-home in the generation the machine runs, `/run/cymenixos/generation/homes/<name>/activation`.
+and three functions of an account by its name: `account_home`, its home, `/root` for root and
+`/home/<name>` for every other; `account_profile`, the profile of its programs in its home,
+`.local/state/cymenixos/profile`; and `machine_home`, the generation of its home in the generation
+the machine runs, `/run/cymenixos/generation/homes/<name>`, which the activation of the machine
+hands to `cymenixos home activate` with the rights of the account.
 
 It also hands every declaration `platform`, with `structures`, the structures of Linux that extend
 the concepts of the core in `structures`, and `session_environment`, the one merge of the variables
 of the sessions in `session_environment`, `private_directory`, a directory of a path that only its
 owner reads, of the mode `0700`, and `paths`, the fixed paths of the platform:
 `paths.graphical_session_program`, `/usr/libexec/cymenixos/graphical-session-services`, the program
-that starts the services of the graphical session of an account. Three parts are what several
-adapters of one tool share, each a function of the core, the ports where it needs them and the
-packages of the adapter that calls it: `grub_menu`, the menu of GRUB that `grub_libreboot` and
-`grub_bios` write; `file_system_declarations`, the declarations of `ext4` and `btrfs` that the
-adapters of a partition and of a volume implement; and `terminal_login`, the login on a terminal
-that `agetty` and `elogind` run. The platform yields `structures`, `session_environment` and these
-three parts as well.
+of the hierarchy that a graphical session runs once it has started,
+`paths.runtime_directory`, `/run/user`, the directory below which every account has its runtime
+directory by its identifier, and `paths.home_environment`, `.local/state/cymenixos/home/environment`
+below the home of an account, the file of the variables of the sessions of the generation of the
+home the account runs now, which the login shell of the account reads, and `paths.home_services`,
+`.local/state/cymenixos/home/services`, the services of that generation, which the account
+services start for the account, and `paths.font_cache`, `/usr/lib/fontconfig/cache`, the cache of
+fontconfig for `/usr/share/fonts` that the hierarchy builds with the generation and the fontconfig
+of the machine reads. Six parts are what several
+adapters of one tool share. Three of them are each a function of the core, the ports where it needs
+them and the packages of the adapter that calls it: `grub_menu`, the menu of GRUB that
+`grub_libreboot` and `grub_bios` write; `file_system_declarations`, the declarations of `ext4` and
+`btrfs` that the adapters of a partition and of a volume implement; and `terminal_login`, the login
+on a terminal that `agetty` and `elogind` run. The fourth, `image_writer`, is a function of the
+core and the packages of the adapter that calls it: the start of the writer of an image of the
+first generation, its root and its errors, which `image` and `optical_image` share. The fifth,
+`font_configuration`, needs none of them: it is the preference of a family of fonts that the
+adapters `fontconfig` of the machine and of a person write. The sixth, `boot_menu`, needs none of
+them either: the menu of the first generation that the writers of the disks place beside the boot
+files, and the one place of the order of the flavors, of the activation parameter of a flavor and
+of the location of a boot file below the mount point of the boot files, which the platform, the
+menu of GRUB and the writers of the disks read. `applications` is what several adapters of the
+applications of a person share, each a function of the packages of the adapter that calls it:
+`default_variables`, the variable that names the default entry of a role, such as `EDITOR`, by the
+name its caller passes; `chromium_arguments`, the command line of a program built on Chromium for
+the display protocol of the desktop of its user; and `argument_package`, a package whose program
+starts with the arguments it receives. `bus_name_readiness` makes a service of
+the init ready once its daemon owns a name on the bus of the system, for every adapter whose
+daemon others reach through the bus. `checkout` is the step of the activation of a home that copies
+a tree of the store to a path of the home as a writable tree of the account, only while nothing
+exists at that path, for every role whose configuration a person keeps as a checkout of its own,
+such as the flake of the machine and the configuration of an editor. The platform yields
+`structures`, `session_environment`, these
+six parts, `applications` and `bus_name_readiness` as well, and `packages`, the packages it hands
+every declaration, so that a gate runs a program of the machine, such as Hyprland, from the same
+package the machine runs.
 
 `machine` assembles the configuration of a machine, its roots `system` and `flavors` and the
 preferences of its users, and yields its errors, or its outcome, the generation of every flavor,
@@ -33,6 +60,8 @@ generation of the machine, which contains `flavors.json`, with the default flavo
 flavor, and every flavor below `flavors`. The generation of a flavor is its file hierarchy, so a
 flavor without a node at `base.hierarchy` is an error at that node, and it contains at
 `homes/<name>` the home of every user the preferences bind in that flavor, built by `home` from
+the directory of the services of that user the account services of the flavor name in their
+interface, and from
 what the roles of that user contribute to the port `preferences`. The manifest of a flavor, the file
 `manifest.json` of its generation, records every instance of `system`, of that flavor and of the
 roles of its users in `instances`, in `grants` every effective grant the authorization of that
@@ -45,6 +74,28 @@ the flavors with the default first, the interface of the bootloader, the pools, 
 It finds every instance it reads by the value of its port in the tree, never by the text of a key,
 and an error of the variables of the sessions of a home is an error of the machine.
 
+`account` builds the homes an account owns, the successor of home-manager. It takes `machine`, the
+configuration of the machine, and `configuration`, the configuration of an account, which
+`configuration_errors` of `core.authority` checks: its authority is the account, and it states
+the entry of that account in `preferences` alone. The entry replaces the entry the machine states
+for that account, whole and never merged, and the machine with it is assembled as `machine`
+assembles it, so its roles and its checks are those of the machine. It yields its errors, those of
+the configuration or of the machine with the entry, or `homes`, the generation of the home of the
+account in every flavor, which the account switches to with `cymenixos home switch` without
+privilege.
+
 `extension` takes the `sources` of a consumer and yields the platform with the tree of CymenixOS
 and those sources merged, so a consumer brings ports and adapters of its own, such as the model of
 its hardware.
+
+`cymenixos` is the one argument of every module of the tree and of every file of a configuration:
+the module system and the concepts of the core, `ports`, `tree`, `packages`, `linux`, the parts of
+this platform such as its `paths`, its structures and its menus, the programs of the platform such
+as `plan_file` and `transition_program`, and the constructors of a configuration from
+`configuration_constructors`. `configuration` resolves a directory of a configuration into its
+value, as `docs/ARCHITECTURE.md` states under "The files of a configuration", and `load` resolves
+it and assembles the machine, with the tree of every directory of its `extensions` merged in. The
+flake hands the platform to a consumer as `lib.<system>`, with the packages of nixpkgs and
+`cymenixvim`, the editor of the input of the same name, so a configuration names it as
+`cymenixos.packages.cymenixvim` like every other package, and the tree of the sources of that
+input, its configuration of neovim, as `cymenixos.packages.cymenixvim.source`.

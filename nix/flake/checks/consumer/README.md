@@ -1,6 +1,10 @@
 # Consumer
 
-Boots a machine in QEMU as the repository of a machine states it: its configuration, and a port
-and an adapter of its own in its own `src`, `flavors.(flavor).banner` with the adapter `console`,
-which the platform merges into the tree of CymenixOS through `extension`. The gate fails unless
+Boots a machine in QEMU as the repository of a machine states it: a port and an adapter of its own
+in its own `src`, `flavors.(flavor).banner` with the adapter `console`, written in the same form as
+every port and adapter of CymenixOS, and its configuration in the files of `machine`, one directory
+for every port, each file naming its constructor, the banner as
+`cymenixos.settings.flavors.banner` like every port of CymenixOS. `load` resolves the files and
+assembles the machine with the tree of `src` merged into the tree of CymenixOS through its
+`extensions`. The gate fails unless
 the console states the banner within 20 seconds from the start of QEMU.

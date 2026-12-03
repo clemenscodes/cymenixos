@@ -22,7 +22,7 @@ let
     ];
     game_controller = [ (device_rule joystick_match "game_controller") ];
     serial_port = [ (device_rule serial_match "dialout") ];
-    kvm = [ (device_rule virtualization_match "kvm") ];
+    hardware_virtualization = [ (device_rule virtualization_match "kvm") ];
     trusted_platform_module = [ (device_rule resource_manager_match "tss") ];
   };
   kind_names = attrNames kinds;

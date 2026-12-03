@@ -1,5 +1,6 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution filling type;
   inherit (builtins)
     elem
     filter
@@ -9,11 +10,10 @@ let
     readFile
     unsafeDiscardStringContext
     ;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   key = "development.assistants.daily_assistant";
-  port_node = platform.tree.nodes."flavors/applications/development/assistants";
+  port_node = cymenixos.tree.nodes."flavors/applications/development/assistants";
   adapter = port_node.adapters.claude_code;
   stub_package =
     name:
@@ -280,7 +280,7 @@ in
     expectation = "Be brief.";
   }
   {
-    name = "claude_code asks for every permission by default";
+    name = "claude_code requests every permission by default";
     outcome = permission_document { };
     expectation = {
       skipDangerousModePermissionPrompt = false;

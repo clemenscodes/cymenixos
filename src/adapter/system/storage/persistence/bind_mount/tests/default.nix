@@ -1,4 +1,4 @@
-{ core, packages }:
+{ cymenixos, ... }:
 let
   inherit (builtins) filter head;
   ports = {
@@ -12,13 +12,15 @@ let
     };
   };
   bind_mount = import ../. {
-    inherit core ports;
-    packages = {
-      inherit (packages) lib;
-      coreutils = "/coreutils";
-      util-linux = "/util-linux";
+    cymenixos = cymenixos // {
+      inherit ports;
+      packages = {
+        inherit (cymenixos.packages) lib;
+        coreutils = "/coreutils";
+        util-linux = "/util-linux";
+      };
+      account_home = name: "/home/${name}";
     };
-    account_home = name: "/home/${name}";
   };
   partition_location = {
     pool = "system";
@@ -29,6 +31,12 @@ let
   persisted_directory = {
     path = "/var/lib";
     mode = "0700";
+    owner = null;
+  };
+  checkout_directory = {
+    path = "/home/dave/.local/src";
+    mode = "0700";
+    owner = "dave";
   };
   persisted_file = {
     path = "/etc/machine-id";
@@ -239,6 +247,7 @@ in
         {
           path = "/var/log";
           mode = "0755";
+          owner = null;
         }
       ];
     };
@@ -599,6 +608,14 @@ in
     ];
   }
   {
+    name = "a role with an entry of its own persists the paths of the account it serves";
+    outcome =
+      (step_named "persistence home alice" {
+        preferences."desktop.alice.brave" = [ key_home ];
+      }).name;
+    expectation = "persistence home alice";
+  }
+  {
     name = "a persistence without paths of a home leaves the hierarchy alone";
     outcome = receiver_keys {
       directories = [ persisted_directory ];
@@ -618,6 +635,29 @@ in
       "persistence ancestor /var owner"
       "persistence ancestor /var mode"
       "persistence /var/lib"
+    ];
+  }
+  {
+    name = "a directory of the machine that names its owner belongs to that account";
+    outcome = map step_record (start_steps {
+      directories = [ checkout_directory ];
+    });
+    expectation = [
+      {
+        name = "persistence owner dave";
+        predecessors = [ "activation" ];
+        program = "/coreutils/bin/chown";
+        arguments = [
+          "--no-dereference"
+          "dave:"
+          "/home/dave"
+          "/home/dave/.local"
+          "/home/dave/.local/src"
+          "/persist/home/dave"
+          "/persist/home/dave/.local"
+          "/persist/home/dave/.local/src"
+        ];
+      }
     ];
   }
 ]

@@ -1,13 +1,10 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;
@@ -24,7 +21,7 @@ adapter {
   implementation =
     { settings, ... }:
     {
-      interface = {
+      interface.application = {
         command = "gimp";
         desktop_entry = "gimp.desktop";
         media_types = [ ];

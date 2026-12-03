@@ -1,10 +1,12 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    process
+    ;
   addressing_methods = {
     automatic = "auto";
     link_local = "link-local";
@@ -12,17 +14,21 @@ let
     disabled = "disabled";
   };
   inherit (builtins)
+    attrNames
+    attrValues
     concatStringsSep
     elem
+    replaceStrings
     ;
-  inherit (packages)
+  inherit (cymenixos.packages)
     coreutils
+    elogind
     envsubst
+    eudev
     formats
     kmod
     lib
     modemmanager
-    networkmanager
     util-linux
     wireless-regdb
     wpa_supplicant
@@ -30,9 +36,24 @@ let
     writeText
     ;
   inherit (lib) mapAttrsToList optional;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
   inherit (process) program_step;
+  session_tracking_flag =
+    replaceStrings
+      [ "-Dsession_tracking=no" ]
+      [ "-Dsession_tracking=elogind" ];
+  feature_flags = [
+    "-Dsuspend_resume=elogind"
+    "-Dsession_tracking_consolekit=false"
+    "-Dnm_cloud_setup=false"
+  ];
+  systemd_free_package = packages.networkmanager.override {
+    withSystemd = false;
+    udev = eudev;
+  };
+  networkmanager = systemd_free_package.overrideAttrs (previous: {
+    mesonFlags = map session_tracking_flag previous.mesonFlags ++ feature_flags;
+    buildInputs = previous.buildInputs ++ [ elogind ];
+  });
   ini = formats.ini { };
   connection_directory = "/run/NetworkManager/system-connections";
   state_directory = "/var/lib/NetworkManager";
@@ -107,22 +128,30 @@ let
   manager_arguments = [
     "--config=/etc/NetworkManager/NetworkManager.conf"
     "--no-daemon"
+    "--debug"
   ];
-  base_services = [
+  authorization_port = ports.flavors.security.authorization;
+  bus_port = ports.flavors.services.message_bus;
+  entry_placeholder = name: "(${name})";
+  manifest_path = manifest_entry: concatStringsSep "." manifest_entry.path;
+  base_services = authorization_ports: [
     {
       name = "wpa_supplicant";
       log.name = "wpa_supplicant";
       invocation = process.invocation setpriv_program supplicant_arguments;
+      dependencies = [ bus_port ];
     }
     {
       name = "network_manager";
       log.name = "network_manager";
       invocation = process.invocation manager_program manager_arguments;
+      dependencies = [ bus_port ] ++ authorization_ports;
     }
     {
       name = "network_manager_dispatcher";
       log.name = "network_manager_dispatcher";
       invocation = process.invocation dispatcher_program [ "--persist" ];
+      dependencies = [ bus_port ];
     }
   ];
   managed_directories = [
@@ -135,11 +164,29 @@ let
       mode = "0700";
     }
   ];
-  modem_service = modem_package: {
+  modem_service = authorization_ports: modem_package: {
     name = "modem_manager";
     log.name = "modem_manager";
-    invocation = process.invocation "${modem_package}/bin/ModemManager" [ ];
+    invocation = process.invocation "${modem_package}/bin/ModemManager" [
+      "--log-file=/dev/stderr"
+    ];
+    dependencies = [ bus_port ] ++ authorization_ports;
   };
+  passphrase_text =
+    passphrase:
+    if passphrase.file == null then
+      "$" + passphrase.variable
+    else
+      "$wifi_passphrase";
+  passphrase_lines =
+    passphrase:
+    if passphrase.file == null then
+      ""
+    else
+      ''
+        wifi_passphrase="$(cat "${passphrase.file}")"
+        export wifi_passphrase
+      '';
   wifi_profile =
     profile_name: network:
     ini.generate "${profile_name}.nmconnection" {
@@ -155,7 +202,7 @@ let
       };
       wifi-security = {
         key-mgmt = "wpa-psk";
-        psk = "$wifi_passphrase";
+        psk = passphrase_text network.passphrase;
       };
       ipv4.method =
         addressing_methods.${network.addressing.internet_protocol_version_4};
@@ -169,9 +216,7 @@ let
       profile_template = wifi_profile profile_name network;
     in
     ''
-      wifi_passphrase="$(cat "${network.passphrase_file}")"
-      export wifi_passphrase
-      envsubst < ${profile_template} > "${profile_path}"
+      ${passphrase_lines network.passphrase}envsubst < ${profile_template} > "${profile_path}"
     '';
 in
 adapter {
@@ -189,6 +234,8 @@ adapter {
     {
       node,
       dependencies,
+      entries,
+      manifest,
       ...
     }:
     let
@@ -222,7 +269,14 @@ adapter {
         };
       };
       modem_packages = optional (elem "wwan" managed_device_kinds) modemmanager;
-      modem_services = map modem_service modem_packages;
+      entry_placeholders = map entry_placeholder (attrNames entries);
+      authorization_path =
+        replaceStrings entry_placeholders (attrValues entries)
+          authorization_port.key;
+      manifest_paths = map manifest_path manifest;
+      authorization_presence = elem authorization_path manifest_paths;
+      authorization_ports = optional authorization_presence authorization_port;
+      modem_services = map (modem_service authorization_ports) modem_packages;
       profile_lines = concatStringsSep "\n" (
         mapAttrsToList profile_line wifi.networks
       );
@@ -249,7 +303,7 @@ adapter {
           mkdir --parents "${connection_directory}"
           ${secret_lines}
           ${profile_lines}
-          if nmcli general status > /dev/null; then
+          if nmcli general status > /dev/null 2>&1; then
             nmcli connection reload
           fi
         '';
@@ -274,7 +328,7 @@ adapter {
     {
       contributions = [
         (contribution ports.flavors.startup.init {
-          services = base_services ++ modem_services;
+          services = base_services authorization_ports ++ modem_services;
         })
         (contribution ports.flavors.services.message_bus {
           providers = [

@@ -18,8 +18,11 @@ platform that extends the one of the core.
   before it places the entries and realizes the accounts while the machine starts, and after it on
   a switch, such as the decryption of the secret that contains the hash of a password; `start`,
   which run once while the machine starts; `transition`, which run on every activation, the start
-  and every switch; and `completion`, which follow every other step of an activation, so the
-  services of a generation start only once its activation is done.
+  and every switch; `completion`, which follow every other step of an activation, so the
+  services of a generation start only once its activation is done; and `boot`, which
+  `cymenixos boot` follows once it has installed the boot files of a generation and before it
+  writes the menu, so the first start of the generation finds what its menu loads, such as the
+  archive of the early files, even where another system ran the boot.
 - `generation_entry`, a name and a path, is an entry of the generation of a flavor.
 
 `directory_file` yields the configuration file of a name in a directory from its source.

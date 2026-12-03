@@ -1,11 +1,11 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     presence
     type
     ;
-  port = import ../. { inherit core; };
+  port = import ../. { inherit cymenixos; };
   setting_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -19,7 +19,7 @@ in
   {
     name = "the navigation of the shell belongs to a user";
     outcome = port.markers;
-    expectation = [ core.authority.account_marker ];
+    expectation = [ cymenixos.authority.account_marker ];
   }
   {
     name = "replacing the navigation of the shell costs an activation";

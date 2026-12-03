@@ -1,6 +1,6 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  token = import ../. { inherit core; };
+  token = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
 in
 [

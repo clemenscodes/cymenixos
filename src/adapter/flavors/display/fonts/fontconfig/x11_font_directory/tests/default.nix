@@ -1,12 +1,12 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     elemAt
     length
     match
     ;
-  inherit (core.module_system) filling;
-  fontconfig = platform.tree.nodes."flavors/display/fonts".adapters.fontconfig;
+  fonts = cymenixos.tree.nodes."flavors/display/fonts";
+  inherit (fonts.adapters) fontconfig;
   font_package = name: {
     type = "derivation";
     outPath = "/fonts/${name}";
@@ -14,19 +14,15 @@ let
   font_directory =
     names:
     let
-      settings = filling {
-        type = fontconfig.settings;
-        value.packages = map font_package names;
-      };
       outcome = fontconfig.implementation {
         node = {
+          packages = map font_package names;
           families = { };
           replacement = {
             family = "Iosevka";
             families = [ ];
           };
         };
-        inherit settings;
       };
       programs = (elemAt outcome.contributions 0).value.programs;
     in

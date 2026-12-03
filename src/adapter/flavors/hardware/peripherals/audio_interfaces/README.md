@@ -5,8 +5,8 @@ flavor, the external devices that turn the signal of a microphone or an instrume
 machine records and its audio into the signal of speakers and headphones, with the controls of
 their inputs, which the flavor sets every time an interface appears.
 
-Its `devices` name every interface by its role, such as `studio`, with the `serial` that tells it
-apart from every other device, and its `inputs` by their roles, such as `microphone`. Every input
+Its `devices` name every interface by its role, such as `studio`, with the `serial` that distinguishes
+it from every other device, and its `inputs` by their roles, such as `microphone`. Every input
 states its `position` on the interface, from 1, and its `controls`: its `gain_decibels`, its
 `phantom_power`, `absence` or `supply`, the 48 volts that a condenser microphone or an inline
 preamplifier needs, and its `clip_protection`, `inactivity` or `activity`, where the interface

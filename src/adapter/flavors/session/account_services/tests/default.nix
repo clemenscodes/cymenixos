@@ -1,11 +1,10 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  inherit (core) process;
-  account_services = import ../. {
-    inherit core;
-    inherit (platform.tree) ports;
-  };
+  inherit (cymenixos)
+    process
+    type
+    ;
+  account_services = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
   errors =
     stated_type: value:

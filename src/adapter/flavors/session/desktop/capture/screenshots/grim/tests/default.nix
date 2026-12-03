@@ -1,8 +1,12 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins) filter head match;
-  inherit (core.module_system) contribution;
-  fixture = import ../../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos)
+    contribution
+    ;
+  fixture = import ../../../../../../tests/fixture {
+    inherit cymenixos platform;
+  };
   desktop = {
     adapter = "hyprland";
     capture.screenshots.adapter = "grim";
@@ -17,7 +21,10 @@ let
   directories = directory: {
     applications.files.directories = {
       adapter = "xdg_user_dirs";
-      collections.screenshots = directory;
+      collections = {
+        screenshots = directory;
+        wallpapers = "Pictures/wallpaper";
+      };
     };
   };
   values =
@@ -80,13 +87,15 @@ in
     };
   }
   {
-    name = "grim without the directories of the person is an error of its need";
+    name = "grim and the desktop without the directories of the person are errors of their needs";
     outcome =
       map (stated_error: stated_error.variant)
         (screenshots {
           applications = { };
         }).errors;
     expectation = [
+      "dependency_absence"
+      "dependency_absence"
       "dependency_absence"
       "dependency_absence"
     ];

@@ -1,22 +1,21 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
     port
     type
     ;
-  inherit (ports.flavors.appearance) fonts;
+  inherit (cymenixos.ports.flavors.appearance) fonts;
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ authority.account_marker ];
   dependencies = {
-    text = type.option (type.adapter fonts.text);
-    monospace = type.option (type.adapter fonts.monospace);
-    symbols = type.option (type.adapter fonts.symbols);
+    fonts = {
+      text = type.option (type.adapter fonts.text);
+      monospace = type.option (type.adapter fonts.monospace);
+      symbols = type.option (type.adapter fonts.symbols);
+    };
   };
 }

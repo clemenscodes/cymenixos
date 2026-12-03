@@ -1,10 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  environment_path,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     any
@@ -17,7 +11,7 @@ let
     head
     sort
     ;
-  inherit (packages)
+  inherit (cymenixos.packages)
     elogind
     gnome-keyring
     lib
@@ -34,11 +28,12 @@ let
     partition
     unique
     ;
-  inherit (core.module_system.contribution) values;
-  inherit (core.module_system)
+  inherit (cymenixos.contribution) values;
+  inherit (cymenixos)
     adapter
     contribution
     error
+    ports
     structure
     type
     ;
@@ -113,7 +108,6 @@ let
     {
       name = "runuser-l";
       machine_authority = "passage";
-      session = null;
     }
     {
       name = "passwd";
@@ -182,8 +176,8 @@ let
     in
     module_line stage "optional" module participant_arguments.${kind}.${phase};
   factor_order =
-    earlier_factor: later_factor:
-    (earlier_factor.position or 0) < (later_factor.position or 0);
+    first_factor: second_factor:
+    (first_factor.position or 0) < (second_factor.position or 0);
   service_applicability =
     service: stack_module:
     let
@@ -241,16 +235,6 @@ let
   password_line = "password required ${unix_module} nullok yescrypt shadow";
   password_lines = [ password_line ];
   environment_line = "session required ${module_path "pam_env"}";
-  home_environment_arguments = [
-    "readenv=0"
-    "user_readenv=1"
-    "user_envfile=${environment_path}"
-  ];
-  home_environment_line = concatStringsSep " " (
-    [ environment_line ] ++ home_environment_arguments
-  );
-  home_environment_lines =
-    service: optional (login_session service) home_environment_line;
   session_base_lines = [
     "session required ${unix_module}"
     environment_line
@@ -359,7 +343,7 @@ adapter {
         && applicable_factors service == [ ];
       factor_error =
         service:
-        core.error.absence.factor {
+        cymenixos.error.absence.factor {
           path = [
             "services"
             service.name
@@ -401,10 +385,7 @@ adapter {
           condition_line = "account required ${condition}";
           passage_account_lines = [ condition_line ] ++ account_lines;
           deny_lines = [ "password required ${module_path "pam_deny"}" ];
-          late_session_lines = [
-            (participant_lines service "session")
-          ]
-          ++ home_environment_lines service;
+          late_session_lines = [ (participant_lines service "session") ];
           session_stage_lines = session_core_lines service;
         in
         ''
@@ -422,10 +403,7 @@ adapter {
           auth_lines = stage_lines early_auth_lines check_lines late_auth_lines;
           change_lines = participant_lines service "credential_change";
           late_password_lines = [ change_lines ];
-          late_session_lines = [
-            (participant_lines service "session")
-          ]
-          ++ home_environment_lines service;
+          late_session_lines = [ (participant_lines service "session") ];
           session_stage_lines = session_core_lines service;
         in
         ''

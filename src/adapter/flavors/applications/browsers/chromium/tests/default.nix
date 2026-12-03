@@ -1,23 +1,26 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos)
+    contribution
+    filling
+    packages
+    type
+    ;
   inherit (builtins)
+    elemAt
     head
     length
     match
     ;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
+    implementation_values
     program_names
     session_variables
     ;
-  browser_node = platform.tree.nodes."flavors/applications/browsers";
+  browser_node = cymenixos.tree.nodes."flavors/applications/browsers";
   adapter = browser_node.adapters.chromium;
   variants = errors: map (stated_error: stated_error.variant) errors;
   default_settings = filling {
@@ -65,6 +68,7 @@ let
   };
   dictionary_directory = ".config/chromium/Dictionaries";
   extension_directory = ".config/chromium/External Extensions";
+  extension_path = extension: "${extension_directory}/${extension}.json";
   home_paths =
     settings: name:
     let
@@ -84,9 +88,43 @@ let
     browser_program:
     let
       text = browser_program.buildCommand or browser_program.preFixup;
+      flag_pattern = ".*--add-flags ('([^']*)'|([^ '\n]+))[^\n]*\n.*";
+      flags = match flag_pattern text;
+      quoted_flags = elemAt flags 1;
+      single_flag = elemAt flags 2;
     in
-    head (match ".*(--ozone-platform=[^']*)'.*" text);
-  command_line = settings: browser_command_line (program settings);
+    if flags == null then
+      ""
+    else if quoted_flags != null then
+      quoted_flags
+    else
+      single_flag;
+  direct_program =
+    settings: desktop:
+    let
+      outcome = adapter.implementation {
+        node = filling {
+          type = adapter.port.settings;
+          value = { };
+        };
+        settings = filling {
+          type = adapter.settings;
+          value = no_extensions // settings;
+        };
+        collection.default_browser = null;
+        entries.browser = "daily_browser";
+        dependencies = {
+          theme = null;
+          region = null;
+          inherit desktop;
+        };
+      };
+    in
+    head (contribution.values [ "programs" ] (implementation_values outcome));
+  command_line =
+    settings: desktop: browser_command_line (direct_program settings desktop);
+  wayland_desktop.display_protocol = "wayland";
+  wayland_arguments = "--ozone-platform=wayland --enable-wayland-ime";
   themed_command_line =
     exception:
     browser_command_line (
@@ -122,7 +160,7 @@ in
 [
   {
     name = "a machine whose flavor names chromium assembles without errors";
-    outcome = map core.error.description (browser { }).errors;
+    outcome = map cymenixos.error.description (browser { }).errors;
     expectation = [ ];
   }
   {
@@ -136,15 +174,30 @@ in
     expectation = null;
   }
   {
-    name = "chromium starts on wayland with the ozone platform by default";
+    name = "chromium states no argument and no feature of its own by default";
     outcome = default_settings.command_line;
     expectation = {
-      arguments = [ "--ozone-platform=wayland" ];
+      arguments = [ ];
       features = {
-        activations = [ "UseOzonePlatform" ];
+        activations = [ ];
         deactivations = [ ];
       };
     };
+  }
+  {
+    name = "chromium on a desktop of Wayland runs as a client of Wayland";
+    outcome = command_line { } wayland_desktop;
+    expectation = "${wayland_arguments} --enable-features=WaylandWindowDecorations";
+  }
+  {
+    name = "chromium on a desktop of X11 runs on the platform x11";
+    outcome = command_line { } { display_protocol = "x11"; };
+    expectation = "--ozone-platform=x11";
+  }
+  {
+    name = "chromium without a desktop starts without an argument";
+    outcome = command_line { } null;
+    expectation = "";
   }
   {
     name = "chromium installs nine extensions and the dictionary of its region by default";
@@ -160,27 +213,45 @@ in
   {
     name = "a dark theme starts chromium in its dark mode";
     outcome = themed_command_line { };
-    expectation =
-      "--ozone-platform=wayland --force-dark-mode"
-      + " --enable-features=UseOzonePlatform";
+    expectation = "--force-dark-mode";
   }
   {
     name = "a light theme of the exception of its node keeps chromium light";
     outcome = themed_command_line { theme.mode = "light_mode"; };
-    expectation = "--ozone-platform=wayland --enable-features=UseOzonePlatform";
+    expectation = "";
   }
   {
     name = "chromium takes the dictionary of the language of its region";
     outcome = entry_paths "files" regional_browser.contributions;
-    expectation =
-      map (extension: "${extension_directory}/${extension}.json") (
-        default_settings.extensions
-      )
-      ++ [ "${dictionary_directory}/de-DE-3-0.bdic" ];
+    expectation = map extension_path default_settings.extensions ++ [
+      "${dictionary_directory}/de-DE-3-0.bdic"
+    ];
   }
   {
-    name = "chromium sets no variable of the session";
+    name = "the default browser chromium states its command in BROWSER";
     outcome = session_variables (browser { }).contributions;
+    expectation = [
+      {
+        name = "BROWSER";
+        value = "chromium";
+        separator = null;
+      }
+    ];
+  }
+  {
+    name = "the default browser brave states brave in BROWSER";
+    outcome = session_variables (browser brave).contributions;
+    expectation = [
+      {
+        name = "BROWSER";
+        value = "brave";
+        separator = null;
+      }
+    ];
+  }
+  {
+    name = "a browser the collection does not name default states no BROWSER";
+    outcome = session_variables (themed_browser { }).contributions;
     expectation = [ ];
   }
   {
@@ -220,7 +291,7 @@ in
   {
     name = "chromium names its command, its desktop entry and its media types";
     outcome = (browser { }).interface;
-    expectation = {
+    expectation.application = {
       command = "chromium";
       desktop_entry = "chromium-browser.desktop";
       media_types = [
@@ -239,28 +310,27 @@ in
   }
   {
     name = "chromium states the features it turns on in exactly one switch";
-    outcome = command_line no_extensions;
-    expectation = "--ozone-platform=wayland --enable-features=UseOzonePlatform";
+    outcome = command_line {
+      command_line.features.activations = [ "Translate" ];
+    } wayland_desktop;
+    expectation =
+      "${wayland_arguments}"
+      + " --enable-features=Translate,WaylandWindowDecorations";
   }
   {
     name = "chromium states the features it turns off in exactly one switch";
-    outcome = command_line (
-      no_extensions
-      // {
-        command_line.features.deactivations = [ "Translate" ];
-      }
-    );
-    expectation =
-      "--ozone-platform=wayland --enable-features=UseOzonePlatform"
-      + " --disable-features=Translate";
+    outcome = command_line {
+      command_line.features.deactivations = [ "Translate" ];
+    } null;
+    expectation = "--disable-features=Translate";
   }
   {
     name = "brave joins its own features to those of its settings";
-    outcome = command_line (no_extensions // { distribution = "brave"; });
+    outcome = command_line { distribution = "brave"; } wayland_desktop;
     expectation =
-      "--ozone-platform=wayland"
-      + " --enable-features=UseOzonePlatform,AcceleratedVideoDecodeLinuxGL"
-      + ",AcceleratedVideoEncoder"
+      wayland_arguments
+      + " --enable-features=AcceleratedVideoDecodeLinuxGL"
+      + ",AcceleratedVideoEncoder,WaylandWindowDecorations"
       + " --disable-features=OutdatedBuildDetector"
       + ",UseChromeOSDirectVideoDecoder";
   }
@@ -308,7 +378,7 @@ in
   {
     name = "brave names its command and its desktop entry";
     outcome = {
-      inherit ((browser brave).interface) command desktop_entry;
+      inherit ((browser brave).interface.application) command desktop_entry;
     };
     expectation = {
       command = "brave";

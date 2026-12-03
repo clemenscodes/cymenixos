@@ -1008,15 +1008,15 @@ in
     outcome = map module_system.error.description reception_cycle.errors;
     expectation = [
       (
-        "the nodes at preferences.alice.flavors.desktop.terminal -> "
-        + "flavors.desktop.services depend on each other in a cycle"
+        "preferences.alice.flavors.desktop.terminal -> "
+        + "flavors.desktop.services: cycle of dependencies"
       )
     ];
   }
   {
     name =
-      "a contribution record names its contributor, its entries, "
-      + "its receiver and its value";
+      "a contribution record names its contributor, the key of its port, "
+      + "its entries, its receiver and its value";
     outcome = filter home_presence role_machine.contribution_records;
     expectation = [
       {
@@ -1028,6 +1028,7 @@ in
           "applications"
           "terminal"
         ];
+        key = "flavors.(flavor).applications.terminal";
         entry_names = {
           flavor = "desktop";
           user = "alice";
@@ -1044,6 +1045,7 @@ in
           "applications"
           "terminal"
         ];
+        key = "flavors.(flavor).applications.terminal";
         entry_names = {
           flavor = "desktop";
           user = "bob";
@@ -1096,9 +1098,8 @@ in
       map module_system.error.description errors;
     expectation = [
       (
-        "system.source.contributions[1]: the port flavors.(flavor).sink "
-        + "loses no contribution, and the configuration states no node "
-        + "of it that this one reaches"
+        "system.source.contributions[1]: contribution lost, no reachable "
+        + "node of port flavors.(flavor).sink"
       )
     ];
   }

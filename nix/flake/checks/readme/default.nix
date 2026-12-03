@@ -14,7 +14,7 @@ stdenvNoCC.mkDerivation {
     while IFS= read -r -d "" module; do
       directory=$(dirname "$module")
       if [ ! -f "$directory/README.md" ]; then
-        echo "[README] $directory has a module and no README.md beside it."
+        echo "error: readme: $directory: README.md missing"
         absence_count=$((absence_count + 1))
       fi
     done < "$NIX_BUILD_TOP/modules"

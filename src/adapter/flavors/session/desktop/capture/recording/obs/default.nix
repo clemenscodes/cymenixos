@@ -1,10 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  account_home,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -33,10 +27,13 @@ let
     writeText
     ;
   inherit (lib) getExe;
-  inherit (core.process) program_step;
-  inherit (core.module_system)
+  inherit (cymenixos.process) program_step;
+  inherit (cymenixos)
+    account_home
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;

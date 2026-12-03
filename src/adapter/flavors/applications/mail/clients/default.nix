@@ -1,8 +1,9 @@
-{ core, ports, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
@@ -13,12 +14,12 @@ in
 port {
   adapter_cost = cost.activation;
   entry = "client";
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   dependencies = {
     accounts = type.collection accounts;
     theme = type.option (type.adapter theme);
   };
   settings = structure "mail client" {
-    appearance = field core.appearance.structures.exception { default = { }; };
+    appearance = field cymenixos.appearance.structures.exception { default = { }; };
   };
 }

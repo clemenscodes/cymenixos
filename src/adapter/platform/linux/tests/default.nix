@@ -83,7 +83,7 @@ let
     };
   };
   init_parameter = elemAt machine.flavors.console.parameters 1;
-  role_machine = platform.machine {
+  role_configuration = {
     system = system // {
       users = {
         adapter = "account_database";
@@ -104,6 +104,16 @@ let
       session.shell.adapter = "zsh";
     };
   };
+  role_machine = platform.machine role_configuration;
+  account_outcome =
+    configuration:
+    platform.account {
+      machine = role_configuration;
+      inherit configuration;
+    };
+  alice_authority = core.authority.account "alice";
+  generation_path = generation: "${generation}";
+  machine_home_path = generation_path role_machine.homes.console.alice.generation;
   service_flavor =
     let
       base_flavor = flavor "linux";
@@ -360,7 +370,6 @@ in
       bob = [
         "/home/bob/.local/state/cymenixos/profile"
         "/home/bob/.config/kitty/kitty.conf"
-        "/home/bob/.local/state/cymenixos/environment"
       ];
     };
   }
@@ -399,6 +408,54 @@ in
       in
       kitty_source "alice" == kitty_source "bob";
     expectation = false;
+  }
+  {
+    name = "a configuration of alice that restates her entry builds the machine home";
+    outcome =
+      generation_path
+        (account_outcome {
+          authority = alice_authority;
+          inherit (role_configuration) preferences;
+        }).homes.console;
+    expectation = machine_home_path;
+  }
+  {
+    name = "a configuration of alice replaces her entry and builds a home of her own";
+    outcome =
+      let
+        account_home =
+          (account_outcome {
+            authority = alice_authority;
+            preferences.alice.applications.terminal.adapters.kitty.shell = "bash";
+          }).homes.console;
+      in
+      generation_path account_home == machine_home_path;
+    expectation = false;
+  }
+  {
+    name = "a configuration of alice with the authority of the machine builds no home";
+    outcome =
+      map core.error.description
+        (account_outcome {
+          authority = core.authority.machine;
+          preferences.alice = { };
+        }).errors;
+    expectation = [
+      (
+        "authority: expected the authority of an account, "
+        + "found the authority machine"
+      )
+    ];
+  }
+  {
+    name = "an error of the machine with her entry is an error of her configuration";
+    outcome =
+      map (error: error.variant)
+        (account_outcome {
+          authority = alice_authority;
+          preferences.alice.applications.terminal.adapter = "zed";
+        }).errors;
+    expectation = [ "adapter_absence" ];
   }
   {
     name =
@@ -462,10 +519,10 @@ in
   {
     name =
       "the shell role of a user is the login shell of the account, "
-      + "and an account without one keeps the shell of its login";
+      + "and an account without one keeps the shell of the userland of its flavor";
     outcome = {
       alice = match ".*/bin/zsh" (login_shell "alice") != null;
-      bob = match ".*/bin/bash" (login_shell "bob") != null;
+      bob = match ".*/bin/sh" (login_shell "bob") != null;
     };
     expectation = {
       alice = true;

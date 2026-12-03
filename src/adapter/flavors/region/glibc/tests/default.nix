@@ -1,6 +1,6 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
-  inherit (platform.tree) nodes;
+  inherit (cymenixos.tree) nodes;
   inherit (builtins)
     elemAt
     filter
@@ -8,7 +8,10 @@ let
     match
     storeDir
     ;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos)
+    filling
+    type
+    ;
   glibc = nodes."flavors/region".adapters.glibc;
   region =
     value:
@@ -44,7 +47,7 @@ let
   mixed_contribution = contribution mixed_region;
   zone_pattern = ":${storeDir}/.*-tzdata-.*/share/zoneinfo/Europe/Berlin";
   archive_pattern = "${storeDir}/.*-glibc-locales-.*/lib/locale/locale-archive";
-  fixture = import ../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../tests/fixture { inherit cymenixos platform; };
   region_flavor.region = {
     adapter = "glibc";
     language = "en_US.UTF-8";
@@ -68,6 +71,22 @@ let
     }).interface.language.tag;
 in
 [
+  {
+    name = "a language that is no locale of glibc is an error, and a locale is none";
+    outcome =
+      map
+        (language: map (entry: entry.variant) (outcome { inherit language; }).errors)
+        [
+          "de-DE"
+          "de_DE.UTF-8"
+          "C"
+        ];
+    expectation = [
+      [ "type_mismatch" ]
+      [ ]
+      [ ]
+    ];
+  }
   {
     name = "glibc offers the language for every format the region leaves out";
     outcome = (outcome mixed_region).interface;

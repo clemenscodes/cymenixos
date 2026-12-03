@@ -1,20 +1,17 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) elem;
-  inherit (packages) lib rtkit;
+  inherit (cymenixos.packages) lib rtkit;
   inherit (lib) optional range;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
     error
+    ports
+    process
     ;
-  inherit (core) process;
   inherit (ports.flavors.security) authorization realtime_priority;
+  inherit (ports.flavors.services) message_bus;
   daemon_program = "${rtkit}/libexec/rtkit-daemon";
   lowest_ceiling = 1;
   highest_ceiling = 98;
@@ -45,7 +42,7 @@ adapter {
   name = "rtkit";
   receivers = [
     ports.flavors.startup.init
-    ports.flavors.services.message_bus
+    message_bus
     authorization
     ports.flavors.base.hierarchy
   ];
@@ -80,10 +77,11 @@ adapter {
               name = "rtkit";
               log.name = "rtkit";
               invocation = daemon_invocation;
+              dependencies = [ message_bus ];
             }
           ];
         })
-        (contribution ports.flavors.services.message_bus {
+        (contribution message_bus {
           providers = [ rtkit ];
         })
         (contribution authorization { providers = [ rtkit ]; })

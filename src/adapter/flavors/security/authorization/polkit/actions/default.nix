@@ -10,6 +10,7 @@ let
   network_action = name: "org.freedesktop.NetworkManager.${name}";
   storage_action = name: "org.freedesktop.udisks2.${name}";
   time_action = name: "org.freedesktop.timedate1.${name}";
+  realtime_action = name: "org.freedesktop.RealtimeKit1.${name}";
   kinds = {
     power = {
       suspend = session_actions "suspend";
@@ -46,6 +47,10 @@ let
         "set-ntp"
       ];
     };
+    realtime_scheduling.use = map realtime_action [
+      "acquire-real-time"
+      "acquire-high-priority"
+    ];
     smart_card.use = [
       "org.debian.pcsc-lite.access_pcsc"
       "org.debian.pcsc-lite.access_card"

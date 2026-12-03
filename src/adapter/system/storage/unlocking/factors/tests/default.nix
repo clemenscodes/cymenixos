@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  factors = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  factors = import ../. { inherit cymenixos; };
   errors =
     value:
     map (entry: entry.variant) (

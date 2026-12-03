@@ -2,7 +2,8 @@
 
 The adapter `cryptsetup` of the port `system.storage.unlocking`: every encrypted partition is a
 volume of LUKS that `cryptsetup` opens in the initramfs as `/dev/mapper/<pool>-<partition>`, from
-`/dev/disk/by-partuuid/<identifier>`, as a block device step once the device manager of the
+`/dev/disk/by-partuuid/<identifier>`, or from `/dev/disk/by-partlabel/<partition>` where its pool
+refers to its partitions by label, as a block device step once the device manager of the
 initramfs has settled every device, so the links below `/dev/disk` exist, and once the console has
 its layout, so a passphrase is typed with the keyboard of the machine.
 
@@ -18,9 +19,30 @@ errors.
 for the default cipher `aes-xts-plain64`, and `discard_requests` is `forwarding` when the volume
 passes the discards of its file systems to the device, or `refusal` by default.
 
-The running system receives the tools of `cryptsetup`. The modules of FireWire are blacklisted,
+The running system receives the tools of `cryptsetup`, and its device manager the rules of the
+device mapper, `device_mapper_rules` of the platform, so every unlocked volume is linked by the
+identifier of what it contains. The modules of FireWire are blacklisted,
 since a device on FireWire could read the memory of an unlocked volume.
 
 The setting `format` states how an installation formats the volume: its `version`, LUKS2 by
 default, its `cipher`, `aes-xts-plain64`, its `hash`, `sha512`, and its `key` with its `size`,
-512 bits, and its `derivation`, argon2id.
+512 bits, and its `derivation`, argon2id, and its `identifier`, the UUID of the header of LUKS,
+none by default, so the writer gives the volume the identifier of a disk that already exists and a
+bootloader that opens the volume by that identifier finds it at once. An identifier names one
+header, so it beside more than one encrypted partition is an error.
+
+Its interface states its `writer`, the program `luks-writer`, which encrypts the content of a file
+in place as a volume of LUKS in its `format`, with the key in the file it receives, through the
+reencryption of `cryptsetup` that runs without the device mapper and without the journal of its
+resilience, which a file in a build that is written anew on any failure does not need, and where it receives a third
+file, adds the passphrase in that file as a slot of its own, such as the passphrase a person types
+into a bootloader that opens the volume, so a writer of a disk encrypts
+an image in the sandbox of a build. The volume keeps its `overhead`, the last 32 MiB of the file,
+for the header and the shift of the data, so the content fills the file apart from them. Its
+`key_source` is the source of the first factor of the policy whose key is a file: the writer of
+the disk fills that source with a random key, which needs no cost of derivation, so the key is
+derived with the least memory and time the format admits.
+
+The initramfs contains `cbc` among the modules of `modules.demand`: the module `encrypted_keys`,
+which `dm_crypt` needs, requests the cipher `cbc(aes)` while it loads, and the kernel loads it
+through `modprobe` of the image.

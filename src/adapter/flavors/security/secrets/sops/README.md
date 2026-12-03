@@ -13,7 +13,8 @@ secret is decrypted beside its path, readable by root alone, receives its owner 
 there, and is then renamed over its path, so no secret is ever readable by anyone else and a
 secret of the previous activation is replaced whole.
 
-A secret without an owner belongs to the machine, so root owns it, and it is a preparation step, so
+A secret without an owner belongs to the machine, so root owns it, named by its identifier `0:0`,
+since the accounts of a root that every start renews do not exist yet, and it is a preparation step, so
 it exists before the activation realizes the accounts, as the hash of a password must; every other
 secret waits for the activation, which writes the account that owns it. Every step waits for each
 step `prerequisites` lists as a prerequisite, such as the mount of the file system with the key.

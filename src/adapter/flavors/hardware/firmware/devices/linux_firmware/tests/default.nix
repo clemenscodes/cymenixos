@@ -1,11 +1,8 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) derivation head match;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/hardware/firmware/devices";
+  inherit (cymenixos) filling type;
+  node = cymenixos.tree.nodes."flavors/hardware/firmware/devices";
   inherit (node.adapters) linux_firmware;
   firmware = derivation {
     name = "firmware-1.0";

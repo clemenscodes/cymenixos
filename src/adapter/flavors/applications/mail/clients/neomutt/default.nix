@@ -1,14 +1,20 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    structure
+    type
+    ;
   inherit (builtins)
+    all
+    attrNames
     attrValues
     concatStringsSep
     elemAt
+    filter
     genList
     length
     readFile
@@ -20,48 +26,54 @@ let
     gnupg
     lib
     lynx
-    mpv
     neomutt
     util-linux
     writeText
-    zathura
     ;
   inherit (lib)
     defaultTo
+    hasInfix
     optional
     optionalString
     removeSuffix
-    ;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
+    splitString
     ;
   inherit (structure) field;
   inherit (ports) preferences;
-  inherit (ports.flavors.applications) terminal;
+  inherit (ports.flavors.applications) documents media terminal;
   inherit (ports.flavors.applications.mail) clients synchronization;
   inherit (ports.flavors.session) desktop;
-  mailcap_placeholders = [
-    "@zathura@"
+  tool_placeholders = [
     "@lynx@"
     "@setsid@"
-    "@mpv@"
     "@gpg@"
   ];
-  mailcap_programs = [
-    "${zathura}/bin/zathura"
+  tool_programs = [
     "${lynx}/bin/lynx"
     "${util-linux}/bin/setsid"
-    "${mpv}/bin/mpv"
     "${gnupg}/bin/gpg"
   ];
-  mailcap_template = readFile ./foreign_code/mailcap;
-  mailcap_text =
-    replaceStrings mailcap_placeholders mailcap_programs
-      mailcap_template;
-  mailcap = writeText "mailcap" mailcap_text;
+  mailcap_lines = splitString "\n" (readFile ./foreign_code/mailcap);
+  mailcap =
+    role_commands:
+    let
+      role_placeholders = attrNames role_commands;
+      command_presence = placeholder: role_commands.${placeholder} != null;
+      command_absence = placeholder: !(command_presence placeholder);
+      present_placeholders = filter command_presence role_placeholders;
+      absent_placeholders = filter command_absence role_placeholders;
+      placeholder_absence = line: placeholder: !(hasInfix placeholder line);
+      line_presence = line: all (placeholder_absence line) absent_placeholders;
+      lines = filter line_presence mailcap_lines;
+      role_command = placeholder: role_commands.${placeholder};
+      role_programs = map role_command present_placeholders;
+      placeholders = tool_placeholders ++ present_placeholders;
+      programs = tool_programs ++ role_programs;
+      mailcap_text = replaceStrings placeholders programs (
+        concatStringsSep "\n" lines
+      );
+    in
+    writeText "mailcap" mailcap_text;
   account_placeholders = [
     "@index@"
     "@address@"
@@ -81,7 +93,7 @@ let
   theme_configuration =
     palette:
     let
-      theme_text = core.appearance.palette_text palette theme_template;
+      theme_text = cymenixos.appearance.palette_text palette theme_template;
     in
     writeText "neomutt-theme" theme_text;
   theme_path = ".config/neomutt/theme";
@@ -108,6 +120,8 @@ adapter {
   dependencies = {
     synchronization = type.adapter synchronization;
     terminal = type.option (type.adapter terminal);
+    document_viewer = type.option (type.adapter documents.viewer);
+    media_player = type.option (type.adapter media.player);
   };
   settings = structure "neomutt" {
     package = field type.derivation { default = neomutt; };
@@ -130,7 +144,11 @@ adapter {
       accounts = attrValues entries;
       account_count = length accounts;
       primary_account = entries.${default_account};
-      terminal_program = dependencies.terminal.command or null;
+      terminal_program = dependencies.terminal.application.command or null;
+      role_commands = {
+        "@document_viewer@" = dependencies.document_viewer.application.command or null;
+        "@media_player@" = dependencies.media_player.application.command or null;
+      };
       terminal_command = defaultTo terminal_program settings.terminal_command;
       mail_bindings = optional (terminal_command != null) (
         mail_binding terminal_command
@@ -152,19 +170,16 @@ adapter {
       macro_texts = account_texts ./foreign_code/inbox_macro.neomuttrc;
       inbox_macros = map (removeSuffix "\n") macro_texts;
       registrations = account_texts ./foreign_code/registration.neomuttrc;
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       theme_presence = theme != null;
       theme_entries = optional theme_presence (theme_entry theme);
       theme_line = "\nsource $HOME/${theme_path}\n";
@@ -200,7 +215,7 @@ adapter {
           }
           {
             path = ".config/neomutt/mailcap";
-            source = "${mailcap}";
+            source = "${mailcap role_commands}";
           }
         ]
         ++ account_entries
@@ -208,7 +223,7 @@ adapter {
       };
     in
     {
-      errors = theme_errors;
+      inherit (theme_concern) errors;
       contributions = [
         (contribution desktop { key_bindings = mail_bindings; })
         (contribution preferences home)

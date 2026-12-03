@@ -6,11 +6,8 @@
 }:
 let
   exclusions = ''-not -path "./$refused_forms" -not -path "*/foreign_code/*"'';
-  refused_list = "the list of refused words `%s`";
-  absence_report = ''"[WORD] ${refused_list} is missing or empty.\n"'';
-  refusal_reason = "wrong in every technical text";
-  finding_format = ''"[WORD] %s:%d: `%s` is ${refusal_reason}. %s\n"'';
-  wrong_word = "a word that is ${refusal_reason}";
+  absence_report = ''"error: word: %s missing or empty\n"'';
+  finding_format = ''"error: word: %s:%d: refused word `%s`\n"'';
 in
 stdenvNoCC.mkDerivation {
   name = "word";
@@ -43,9 +40,8 @@ stdenvNoCC.mkDerivation {
         word_count = split(tolower(text), word_list, /[^a-z]+/)
         for (position = 1; position <= word_count; position += 1) {
           if (word_list[position] in refusal) {
-            advice = "State what the thing is and what it does."
             printf ${finding_format}, \
-              FILENAME, FNR, word_list[position], advice
+              FILENAME, FNR, word_list[position]
             finding_count += 1
           }
         }
@@ -56,8 +52,6 @@ stdenvNoCC.mkDerivation {
         }
       }
     ' < "$NIX_BUILD_TOP/text_files"; then
-      echo "[WORD] a file contains ${wrong_word}," \
-        "as $refused_forms lists it."
       exit 1
     fi
   '';

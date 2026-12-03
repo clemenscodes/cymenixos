@@ -32,10 +32,8 @@ impl TryFrom<DeviceDocument> for Device {
             looks,
             zones,
         } = document;
-        let LooksDocument {
-            illumination,
-            darkness,
-        } = looks;
+        let illumination = looks.illumination().clone();
+        let darkness = looks.maybe_darkness().cloned();
         let parts = DeviceParts {
             identity: ControllerIdentity::from(controller),
             illumination: Look::try_from(illumination)?,

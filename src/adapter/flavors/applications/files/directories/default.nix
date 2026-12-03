@@ -1,13 +1,13 @@
-{ core, platform, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     structure
     type
     ;
   inherit (structure) field list_field;
-  inherit (platform.structures.generation) configuration_file;
+  inherit (cymenixos.linux.structures.generation) configuration_file;
   paths = type.map type.text;
   default_places = {
     desktop = "Desktop";
@@ -26,15 +26,23 @@ let
     disk_images = "Public/isos";
     notes = "Documents/notes";
     programs = ".local/bin";
+    sources = ".local/src";
+  };
+  collection = structure "directory collection" {
+    name = field type.text { };
+    path = field type.text { };
   };
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   settings = structure "directories" {
     places = field paths { default = default_places; };
     collections = field paths { default = default_collections; };
     contents = list_field configuration_file;
+  };
+  reception.structure = structure "directories work" {
+    collections = list_field collection;
   };
   interface = structure "directories interface" {
     paths = field paths { };

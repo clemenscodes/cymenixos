@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -10,9 +10,9 @@ let
     readFile
     split
     ;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos) filling type;
   node_path = "flavors/network/remote/shell";
-  openssh = platform.tree.nodes.${node_path}.adapters.openssh;
+  openssh = cymenixos.tree.nodes.${node_path}.adapters.openssh;
   filled_settings =
     value:
     filling {
@@ -27,10 +27,11 @@ let
         inherit value;
       }
     );
-  key_outcome =
-    authorized_keys:
+  login_outcome =
+    password: authorized_keys:
     openssh.implementation {
       node = {
+        login = { inherit password; };
         ports = [
           22
           2222
@@ -49,20 +50,34 @@ let
       manifest = { };
       context = { };
     };
+  key_outcome = login_outcome "refusal";
   implementation = key_outcome { alice = [ "ssh-ed25519 AAAA alice" ]; };
+  password_line =
+    password:
+    let
+      outcome = login_outcome password { };
+      receiver_presence =
+        contribution: receiver_name contribution == "flavors.base.hierarchy";
+      outcome_hierarchy =
+        (head (filter receiver_presence outcome.contributions)).value;
+      configuration_file = head outcome_hierarchy.configuration_files;
+    in
+    match ".*\n(PasswordAuthentication [a-z]+)\n.*" (
+      readFile configuration_file.source
+    );
   configuration_lines = split "\n" (readFile ../foreign_code/sshd_config);
   root_login_line =
     line: isString line && match "PermitRootLogin .*" line != null;
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  contribution_of =
+  receiver_contribution =
     receiver:
     let
       receiver_presence = contribution: receiver_name contribution == receiver;
     in
     (head (filter receiver_presence implementation.contributions)).value;
-  hierarchy = contribution_of "flavors.base.hierarchy";
-  firewall_work = contribution_of "flavors.network.protection.firewall";
-  service = head (contribution_of "flavors.startup.init").services;
+  hierarchy = receiver_contribution "flavors.base.hierarchy";
+  firewall_work = receiver_contribution "flavors.network.protection.firewall";
+  service = head (receiver_contribution "flavors.startup.init").services;
   step = head hierarchy.steps.transition;
   argument_text = argument: argument.text;
   error_path = stated_error: stated_error.path;
@@ -70,9 +85,20 @@ let
 in
 [
   {
-    name = "an openssh refuses every password by default";
-    outcome = (filled_settings { }).login;
-    expectation.password = "refusal";
+    name = "an openssh accepts or refuses passwords as the login of the port states";
+    outcome = map password_line [
+      "acceptance"
+      "refusal"
+    ];
+    expectation = [
+      [ "PasswordAuthentication yes" ]
+      [ "PasswordAuthentication no" ]
+    ];
+  }
+  {
+    name = "the login is no setting of openssh but of its port";
+    outcome = settings_errors { login.password = "acceptance"; };
+    expectation = [ "field_excess" ];
   }
   {
     name = "an openssh keeps no known host and a modulus of 3071 bits";
@@ -85,20 +111,14 @@ in
     };
   }
   {
-    name = "an openssh with a known host and a password acceptance conforms";
+    name = "an openssh with a known host conforms";
     outcome = settings_errors {
-      login.password = "acceptance";
       known_hosts.forge = {
         host_names = [ "forge.example.org" ];
         public_key = "ssh-ed25519 BBBB";
       };
     };
     expectation = [ ];
-  }
-  {
-    name = "a password policy that the adapter does not name is refused";
-    outcome = settings_errors { login.password = "tolerance"; };
-    expectation = [ "type_mismatch" ];
   }
   {
     name = "a known host without its public key misses a field";
@@ -139,7 +159,7 @@ in
     name = "an openssh hands the authentication and the firewall their work";
     outcome = {
       authentication =
-        (contribution_of "flavors.security.authentication.stack").services;
+        (receiver_contribution "flavors.security.authentication.stack").services;
       inherit (firewall_work) openings;
     };
     expectation = {

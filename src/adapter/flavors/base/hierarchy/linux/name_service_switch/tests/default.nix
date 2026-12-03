@@ -1,4 +1,4 @@
-{ packages }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
@@ -6,7 +6,7 @@ let
     match
     split
     ;
-  name_service_switch = import ../. { inherit (packages.lib) unique; };
+  name_service_switch = import ../. { inherit (cymenixos.packages.lib) unique; };
   host_line = line: isString line && match "hosts: .*" line != null;
   host_lines =
     sources: filter host_line (split "\n" (name_service_switch sources));
@@ -21,7 +21,7 @@ in
     expectation = [ "hosts: files mdns4_minimal [NOTFOUND=return] dns" ];
   }
   {
-    name = "without a received source the hosts ask the files and the names";
+    name = "without a received source the hosts query the files and the names";
     outcome = host_lines [ ];
     expectation = [ "hosts: files dns" ];
   }

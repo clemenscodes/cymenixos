@@ -1,10 +1,19 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
-  inherit (builtins) head length toString;
-  inherit (core.module_system) contribution filling;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos) contribution filling packages;
+  inherit (builtins)
+    filter
+    head
+    isString
+    length
+    match
+    split
+    toString
+    ;
+  inherit (packages.weechatScripts) weechat-go;
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names;
-  client_node = platform.tree.nodes."flavors/applications/chat/clients";
+  client_node = cymenixos.tree.nodes."flavors/applications/chat/clients";
   adapter = client_node.adapters.weechat;
   client =
     settings:
@@ -24,16 +33,25 @@ let
   ];
   service = head (login_services contributions);
   argument_text = argument: argument.text;
-  program_path =
+  program =
     settings:
-    toString (
-      head (contribution.values [ "programs" ] (client settings).contributions)
-    );
+    head (contribution.values [ "programs" ] (client settings).contributions);
+  program_path = settings: toString (program settings);
+  command_presence = command: isString command && command != "";
+  script_commands =
+    settings:
+    let
+      launcher = head (program settings).paths;
+      run_command = head (match ".*--run-command '([^']*)'.*" launcher.text);
+    in
+    filter command_presence (split ";" run_command);
+  script_file = command: head (match "/script load .*/share/(.*)" command);
+  script_files = settings: map script_file (script_commands settings);
 in
 [
   {
     name = "a flavor with weechat assembles without errors";
-    outcome = map core.error.description default_assembly.errors;
+    outcome = map cymenixos.error.description default_assembly.errors;
     expectation = [ ];
   }
   {
@@ -55,9 +73,28 @@ in
     expectation = 8;
   }
   {
-    name = "the scripts of weechat change its program";
-    outcome = program_path { } == program_path { scripts = [ ]; };
-    expectation = false;
+    name = "weechat loads every script of its settings at its start, in their order";
+    outcome = script_files { };
+    expectation = [
+      "notify_send.py"
+      "grep.py"
+      "go.py"
+      "autosort.py"
+      "url_hint.py"
+      "multiline.pl"
+      "highmon.pl"
+      "edit.py"
+    ];
+  }
+  {
+    name = "weechat loads a script from the package of that script";
+    outcome = script_commands { scripts = [ weechat-go ]; };
+    expectation = [ "/script load ${weechat-go}/share/go.py" ];
+  }
+  {
+    name = "weechat without scripts loads none";
+    outcome = script_commands { scripts = [ ]; };
+    expectation = [ ];
   }
   {
     name = "weechat runs in the screen session weechat-screen from the login";
@@ -90,7 +127,7 @@ in
   {
     name = "weechat names its command, its desktop entry and the links of IRC";
     outcome = interface;
-    expectation = {
+    expectation.application = {
       command = "weechat";
       desktop_entry = "weechat.desktop";
       media_types = [

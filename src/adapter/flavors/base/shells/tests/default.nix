@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  shells = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  shells = import ../. { inherit cymenixos; };
   errors =
     value:
     map (entry: entry.variant) (

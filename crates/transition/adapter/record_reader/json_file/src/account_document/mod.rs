@@ -4,7 +4,7 @@ use transition_core_account::account::parts::AccountParts;
 use transition_core_account::identifier_source::IdentifierSource;
 use transition_core_account::password_source::PasswordSource;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AccountDocument {
     name: String,

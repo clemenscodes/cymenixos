@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos }:
 let
+  inherit (cymenixos) filling type;
   inherit (builtins) attrNames;
-  inherit (core.module_system) filling type;
-  directories = import ../. { inherit core platform; };
+  directories = import ../. { inherit cymenixos; };
   errors =
     structure_type: value:
     map (stated_error: stated_error.variant) (
@@ -55,12 +55,18 @@ in
   {
     name = "the screenshots and the wallpapers live in the pictures";
     outcome = {
-      inherit (settings.collections) screenshots wallpapers programs;
+      inherit (settings.collections)
+        screenshots
+        wallpapers
+        programs
+        sources
+        ;
     };
     expectation = {
       screenshots = "Pictures/screenshots";
       wallpapers = "Pictures/wallpaper";
       programs = ".local/bin";
+      sources = ".local/src";
     };
   }
   {
@@ -90,6 +96,25 @@ in
   {
     name = "the interface of the directories without its paths misses a field";
     outcome = errors directories.interface { };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a contributed directory names its name and its path";
+    outcome = errors directories.reception.structure {
+      collections = [
+        {
+          name = "machine_configuration";
+          path = ".local/src/machine";
+        }
+      ];
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a contributed directory without its path misses a field";
+    outcome = errors directories.reception.structure {
+      collections = [ { name = "machine_configuration"; } ];
+    };
     expectation = [ "field_absence" ];
   }
 ]

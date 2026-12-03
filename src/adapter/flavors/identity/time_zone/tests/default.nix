@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  time_zone = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  time_zone = import ../. { inherit cymenixos; };
   errors =
     value:
     map (entry: entry.variant) (

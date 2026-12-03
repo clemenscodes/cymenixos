@@ -1,4 +1,4 @@
-{ packages, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     elemAt
@@ -6,10 +6,7 @@ let
     map
     parseDrvName
     ;
-  platform_packages =
-    packages
-    // import ../../../../../../platform/linux/packages { inherit packages; };
-  standard = import ../. { packages = platform_packages; };
+  standard = import ../. { inherit cymenixos; };
   link_pair = link: [
     link.path
     link.target

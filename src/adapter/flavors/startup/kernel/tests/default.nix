@@ -1,7 +1,7 @@
-{ core, packages, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  kernel = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  kernel = import ../. { inherit cymenixos; };
   errors =
     value:
     map (entry: entry.variant) (
@@ -12,7 +12,7 @@ let
     );
   interface = {
     image = "/boot/kernel";
-    modules = packages.hello;
+    modules = cymenixos.packages.hello;
     parameters = [ ];
   };
 in

@@ -1,7 +1,10 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  pointer = import ../. { inherit core; };
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  pointer = import ../. { inherit cymenixos; };
   error_variant = stated_error: stated_error.variant;
   errors =
     structure: value:

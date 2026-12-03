@@ -63,7 +63,7 @@ impl Program {
 
     fn show_outcome(outcome: &Outcome) -> ExitCode {
         for finding in outcome.findings() {
-            eprintln!("cymenixos-lighting: {finding}");
+            eprintln!("error: cymenixos-lighting: {finding}");
         }
         let state_code = Self::show_state(*outcome.state());
         match outcome.completion() {
@@ -80,14 +80,14 @@ impl Program {
                 ExitCode::SUCCESS
             }
             Err(error) => {
-                eprintln!("cymenixos-lighting: the state cannot be shown: {error}");
+                eprintln!("error: cymenixos-lighting: state not shown: {error}");
                 ExitCode::FAILURE
             }
         }
     }
 
     fn show_error(error: &Error) -> ExitCode {
-        eprintln!("cymenixos-lighting: {error}");
+        eprintln!("error: cymenixos-lighting: {error}");
         ExitCode::FAILURE
     }
 }

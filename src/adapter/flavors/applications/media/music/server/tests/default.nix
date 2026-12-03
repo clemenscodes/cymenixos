@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos }:
 let
+  inherit (cymenixos) filling type;
   inherit (builtins) attrNames;
-  inherit (core.module_system) filling type;
-  server = platform.tree.ports.flavors.applications.media.music.server;
+  inherit (cymenixos.tree.ports.flavors.applications.media.music) server;
   marker_name = marker: marker.name;
   interface_errors =
     value:
@@ -20,7 +20,7 @@ let
     type = server.interface;
     value = interface;
   };
-  directories = server.dependencies.directories;
+  inherit (server.dependencies) directories;
 in
 [
   {

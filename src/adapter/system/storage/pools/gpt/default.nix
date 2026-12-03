@@ -1,28 +1,38 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
     filter
+    length
     listToAttrs
     sort
+    toString
+    ;
+  inherit (cymenixos)
+    adapter
+    contribution
+    error
+    packages
+    ports
+    structure
     ;
   inherit (packages) lib;
   inherit (lib) optional;
-  inherit (core.module_system) adapter contribution;
+  device_paths = {
+    identifier = record: "PARTUUID=${record.identifier}";
+    label = record: "PARTLABEL=${record.name}";
+  };
   partition_identifier = import ./identifier;
   pool_outcome =
     {
       node,
+      settings,
       entries,
       dependencies,
       ...
     }:
     let
+      inherit (settings) partition_reference;
       partitions = dependencies.partitions.entries;
       position_order =
         left: right: partitions.${left}.position < partitions.${right}.position;
@@ -41,7 +51,7 @@ let
       device = name: {
         inherit name;
         value = {
-          path = "PARTUUID=${identifier name}";
+          path = device_paths.${partition_reference} (partition_record name);
           step = null;
         };
       };
@@ -50,6 +60,7 @@ let
         inherit (entries) pool;
         partition = name;
         identifier = identifier name;
+        reference = partition_reference;
       };
       encrypted_partitions = map encrypted_partition (
         filter ciphertext_presence names
@@ -59,8 +70,19 @@ let
           partitions = encrypted_partitions;
         }
       );
+      label_ambiguity = partition_reference == "label" && length node.disks > 1;
+      ambiguity_error = error.mismatch.type {
+        path = [
+          "adapters"
+          "gpt"
+          "partition_reference"
+        ];
+        expectation = "a reference by label on a pool of a single disk";
+        finding = "a pool of ${toString (length node.disks)} disks, whose labels repeat";
+      };
     in
     {
+      errors = optional label_ambiguity ambiguity_error;
       interface = {
         inherit (node) disks;
         partitions = map partition_record names;
@@ -73,7 +95,14 @@ adapter {
   port = ports.system.storage.pools;
   name = "gpt";
   receivers = [ ports.system.storage.unlocking ];
-  implementation = core.storage.implementation.pool {
+  settings = structure "gpt" {
+    partition_reference =
+      structure.field cymenixos.storage.structures.partition_reference
+        {
+          default = "identifier";
+        };
+  };
+  implementation = cymenixos.storage.implementation.pool {
     inherit (ports.system.hardware.disks) key;
     implementation = pool_outcome;
   };

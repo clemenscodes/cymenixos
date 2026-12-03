@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -10,7 +7,7 @@ let
     head
     match
     ;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos) filling type;
   ports = {
     system.startup.bootloader = {
       key = "system.startup.bootloader";
@@ -33,13 +30,14 @@ let
       foldl' keep [ ] elements;
   };
   grub_libreboot = import ../. {
-    inherit core ports;
-    inherit platform;
-    packages = {
-      inherit lib;
-      coreutils = "/coreutils";
-      libarchive = "/libarchive";
-      writeText = name: text: "${name}\n${text}";
+    cymenixos = cymenixos // {
+      inherit ports;
+      packages = {
+        inherit lib;
+        coreutils = "/coreutils";
+        libarchive = "/libarchive";
+        writeText = name: text: "${name}\n${text}";
+      };
     };
   };
   errors =
@@ -91,6 +89,8 @@ let
   step_names =
     result:
     map (step: step.name) (head result.contributions).value.steps.transition;
+  boot_step_names =
+    result: map (step: step.name) (head result.contributions).value.steps.boot;
 in
 [
   {
@@ -307,15 +307,18 @@ in
     '';
   }
   {
-    name = "an early file adds the steps of the archive to the transition";
+    name = "an early file adds the step of the archive to the transition";
     outcome = step_names (outcome {
       early_files = [ early_file ];
     });
-    expectation = [
-      "early_directory"
-      "early_archive"
-      "early_archive_placement"
-    ];
+    expectation = [ "early_archive" ];
+  }
+  {
+    name = "an early file adds the step of the archive to the boot as well";
+    outcome = boot_step_names (outcome {
+      early_files = [ early_file ];
+    });
+    expectation = [ "early_archive" ];
   }
   {
     name = "the transition steps reach the hierarchy alone";
@@ -364,7 +367,7 @@ in
           };
           early_files = [ early_file ];
         };
-        header = result.interface.menu.header;
+        inherit (result.interface.menu) header;
       in
       {
         look_first = match ".*insmod png.*submenu \"Archive\".*" header != null;
@@ -375,9 +378,7 @@ in
       steps = [
         "appearance_directory"
         "appearance_background"
-        "early_directory"
         "early_archive"
-        "early_archive_placement"
       ];
     };
   }
@@ -389,7 +390,7 @@ in
   {
     name = "a firmware that starts the boot sector is an error";
     outcome =
-      map core.error.description
+      map cymenixos.error.description
         (outcome { start = "boot_sector"; }).errors;
     expectation = [
       (

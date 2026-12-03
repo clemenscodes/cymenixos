@@ -8,3 +8,9 @@ port with the marker of an account below `flavors` is a role: its node in a flav
 the machine for every user, and its node in an entry of `preferences.(user)` the value of that
 user. How a platform realizes the authority of the machine, such as root on Linux, is knowledge of
 its adapters.
+
+`configuration_errors` checks a configuration of an account, the value an account owns and
+builds without the authority of the machine: its `authority` is the authority of an account, it
+states no key beside `authority` and `preferences`, so it reaches no port of the machine, and its
+`preferences` state no entry beside the one of its own account. Every other value is an error at
+the key that breaks it.

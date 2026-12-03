@@ -1,13 +1,7 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) busybox;
-  inherit (core.module_system) adapter;
-  inherit (core) process;
+  inherit (cymenixos) adapter ports process;
+  inherit (cymenixos.packages) busybox;
   applet = name: "${busybox}/bin/${name}";
 in
 adapter {
@@ -17,8 +11,11 @@ adapter {
     interface = {
       shell = {
         program = applet "sh";
-        login_paths = [ "/bin/sh" ];
-        refusal = applet "nologin";
+        login = {
+          default_path = "/bin/sh";
+          paths = [ "/bin/sh" ];
+        };
+        refusal = "/usr/bin/nologin";
       };
       packages = [ busybox ];
       privileged_programs = [ ];

@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos }:
 let
-  inherit (core.module_system) filling type;
-  assistants = platform.tree.ports.flavors.applications.development.assistants;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree.ports.flavors.applications.development) assistants;
   error_variant = stated_error: stated_error.variant;
   structure_errors =
     stated_type: value:

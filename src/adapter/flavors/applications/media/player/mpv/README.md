@@ -10,6 +10,6 @@ such as a recording of OBS with a track for every source, into one. Both become 
 
 mpv reads the theme of the appearance of its user through the port
 `flavors.(flavor).appearance.theme`, where the flavor states one, with the exception of the
-appearance of its node laid over it by `core.concern.binding`. Where the person has a theme,
+appearance of its node laid over it by `core.concern`. Where the person has a theme,
 `.config/mpv/mpv.conf` is `foreign_code/mpv.conf` filled with its palette, which colors the
 background and the display on the screen of mpv; without a theme mpv keeps its own configuration.

@@ -1,15 +1,11 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep;
-  inherit (packages) libfido2 pam_u2f writeText;
-  inherit (core.module_system)
+  inherit (cymenixos.packages) libfido2 pam_u2f writeText;
+  inherit (cymenixos)
     adapter
     contribution
+    ports
     structure
     type
     ;

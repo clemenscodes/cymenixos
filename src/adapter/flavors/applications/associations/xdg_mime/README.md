@@ -12,6 +12,5 @@ or several entries of one role without a default entry among them, and that `def
 decide, which names them; a role that `defaults` names and the person does not state; and a role
 that `defaults` names whose program has no desktop entry.
 
-Every session of the person names the command of the default editor of the `text.editors` in
-`EDITOR` and that of the default browser of the `browsers` in `BROWSER`, where the collection of
-the role names a default entry, so no editor and no browser sets them itself.
+The associations name no variable of a session: `EDITOR` and `BROWSER` belong to the default entry
+of the editors and the browsers, which names itself.

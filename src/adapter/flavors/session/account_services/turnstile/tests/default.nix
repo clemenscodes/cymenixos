@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     elemAt
@@ -10,33 +10,40 @@ let
     split
     toJSON
     ;
-  inherit (core) process;
-  packages = {
+  inherit (cymenixos)
+    packages
+    process
+    ;
+  stub_packages = {
+    inherit (packages) lib;
     coreutils = "/coreutils";
     linkFarm = name: entries: "farm:${name}:${toJSON entries}";
     runit = "/runit";
     turnstile = "/turnstile";
     writeShellApplication = attributes: {
-      inherit (attributes) name;
+      inherit (attributes) name text;
       outPath = "/${attributes.name}";
     };
     writeText = _: text: text;
   };
   plan_file.executable = name: plan: "/plan/${name}/${toJSON plan}";
   turnstile = import ../. {
-    inherit
-      core
-      packages
-      plan_file
-      platform
-      ;
-    inherit (platform.tree) ports;
+    cymenixos = cymenixos // {
+      inherit plan_file;
+      packages = stub_packages;
+    };
   };
-  login_service = {
+  service_filling =
+    value:
+    cymenixos.filling {
+      type = cymenixos.services.structures.service;
+      inherit value;
+    };
+  login_service = service_filling {
     name = "agent";
     invocation = process.invocation "/usr/bin/agent" [ "--quiet" ];
   };
-  graphical_service = {
+  graphical_service = service_filling {
     name = "panel";
     invocation = process.invocation "/usr/bin/panel" [ "--bar" ];
   };
@@ -48,19 +55,28 @@ let
       };
     }
   ];
-  agent_service = {
+  agent_service = service_filling {
     name = "gpg_agent";
     invocation = process.invocation "/gnupg/bin/gpg-agent" [ "--no-detach" ];
   };
-  music_service = {
+  music_service = service_filling {
     name = "mpd";
     invocation = process.invocation "/mpd/bin/mpd" [ "--no-daemon" ];
   };
-  idle_service = {
+  idle_service = service_filling {
     name = "idle";
     invocation = process.invocation "/hypridle/bin/hypridle" [ ];
   };
   home_services = services: { session = { inherit services; }; };
+  home_program = "/account-home-entry/bin/account-home-entry";
+  handoff_summary = handoff: {
+    inherit (handoff) program;
+    arguments = map argument_text handoff.arguments;
+  };
+  home_summary = invocation: {
+    program = home_program;
+    arguments = [ invocation.program ] ++ map argument_text invocation.arguments;
+  };
   preferences = {
     alice = [
       (home_services { login = [ agent_service ]; })
@@ -77,6 +93,7 @@ let
       dependencies = {
         preferences = stated_preferences;
         inherit login;
+        message_bus = null;
       };
     };
   implementation_outcome = login_outcome null;
@@ -250,27 +267,78 @@ in
     ];
   }
   {
-    name = "a service of the login is a directory of the run program alone";
+    name =
+      "a service of the login is a directory of the run program and the"
+      + " finish program that delays its restart";
     outcome = entry_names (named_entry "agent");
-    expectation = [ "run" ];
+    expectation = [
+      "run"
+      "finish"
+    ];
   }
   {
     name = "a service of the graphical session has a marker of its session";
     outcome = entry_names (named_entry "panel");
     expectation = [
       "run"
+      "finish"
       "session"
     ];
   }
   {
-    name = "a service of the login runs its own invocation";
-    outcome = (run_plan "agent").handoff;
-    expectation = fromJSON (toJSON login_service.invocation);
+    name =
+      "the finish program delays the restart of a service by five seconds"
+      + " only after the service exited with an error, never after a signal"
+      + " ended it";
+    outcome =
+      let
+        script_turnstile = import ../. {
+          cymenixos = cymenixos // {
+            inherit plan_file;
+            packages = stub_packages // {
+              writeShellApplication = attributes: {
+                inherit (attributes) name text;
+                outPath = "script:${attributes.text}";
+              };
+            };
+          };
+        };
+        script_outcome = script_turnstile.implementation {
+          node = { };
+          contributions = received;
+          dependencies = {
+            preferences = { };
+            login = null;
+            message_bus = null;
+          };
+        };
+        script_hierarchy = (elemAt script_outcome.contributions 2).value;
+        script_definitions = farm_entries (
+          stated_file "/etc/turnstile/service" script_hierarchy.configuration_files
+        );
+        script_service = listed_entry script_definitions "agent";
+      in
+      (listed_entry (farm_entries script_service.path) "finish").path;
+    expectation =
+      "script:"
+      + ''
+        exit_status="$1"
+        if [ "$exit_status" -gt 0 ]; then
+          sleep 5
+        fi
+      ''
+      + "/bin/account-service-restart-delay";
+  }
+  {
+    name = "a service of the login runs its own invocation in the home of its account";
+    outcome = handoff_summary (run_plan "agent").handoff;
+    expectation = home_summary login_service.invocation;
   }
   {
     name =
-      "a service of the graphical session runs through chpst with the"
-      + " environment of the session";
+      "a service of the graphical session reads the environment of the"
+      + " session through chpst in its own directory, then enters the home"
+      + " of its account";
     outcome = {
       inherit ((run_plan "panel").handoff) program;
       arguments = map argument_text (run_plan "panel").handoff.arguments;
@@ -280,6 +348,7 @@ in
       arguments = [
         "-e"
         "env"
+        home_program
         "/usr/bin/panel"
         "--bar"
       ];
@@ -323,15 +392,16 @@ in
     expectation = [ ];
   }
   {
-    name = "a service of the login of a user runs its own invocation";
-    outcome = (definition_plan (account_entry "bob" "mpd")).handoff;
-    expectation = fromJSON (toJSON music_service.invocation);
+    name = "a service of the login of a user runs its own invocation in the home of the user";
+    outcome = handoff_summary (definition_plan (account_entry "bob" "mpd")).handoff;
+    expectation = home_summary music_service.invocation;
   }
   {
     name = "a session service of a user has a marker of its session";
     outcome = entry_names (account_entry "alice" "idle");
     expectation = [
       "run"
+      "finish"
       "session"
     ];
   }
@@ -346,8 +416,10 @@ in
   }
   {
     name =
-      "the backend links the services of the machine, of the account of its"
-      + " user and of its home, so a later one of the same name wins";
+      "the backend links the services of the machine, of the current home of"
+      + " its user or else of its account, and of its home, each with its"
+      + " finish program where it has one, so a later one of the same name"
+      + " wins";
     outcome = configuration_file "/etc/turnstile/backend/runit.conf" [ ];
     expectation = ''
       services_dir="$XDG_RUNTIME_DIR/service"
@@ -355,8 +427,12 @@ in
         . "$HOME/.profile"
       fi
       /coreutils/bin/mkdir --parents "$services_dir"
+      account_directory=/etc/turnstile/account/"$USER"
+      if [ -d "$HOME/.local/state/cymenixos/home/services" ]; then
+        account_directory="$HOME/.local/state/cymenixos/home/services"
+      fi
       for definition in /etc/turnstile/service/* \
-        /etc/turnstile/account/"$USER"/* \
+        "$account_directory"/* \
         "$HOME"/.config/service/*; do
         if [ -e "$definition/run" ]; then
           name=$(/coreutils/bin/basename "$definition")
@@ -364,6 +440,10 @@ in
             "$XDG_RUNTIME_DIR/supervise.$name"
           /coreutils/bin/ln --symbolic --force "$definition/run" \
             "$services_dir/$name/run"
+          if [ -e "$definition/finish" ]; then
+            /coreutils/bin/ln --symbolic --force "$definition/finish" \
+              "$services_dir/$name/finish"
+          fi
           /coreutils/bin/ln --symbolic --force --no-dereference \
             "$XDG_RUNTIME_DIR/supervise.$name" "$services_dir/$name/supervise"
           if [ -e "$definition/session" ]; then
@@ -383,13 +463,133 @@ in
     expectation = [ ];
   }
   {
-    name = "turnstile places the start of the session services at the path of the platform";
-    outcome = (hierarchy [ ]).links;
+    name = "turnstile hands the start of the session services to the hierarchy";
+    outcome = (hierarchy [ ]).graphical_session_programs;
     expectation = [
-      {
-        path = platform.paths.graphical_session_program;
-        target = "/graphical-session-services/bin/graphical-session-services";
-      }
+      "/graphical-session-services/bin/graphical-session-services"
     ];
+  }
+  {
+    name = "the session services hand every variable to the bus first where the flavor has one";
+    outcome =
+      let
+        bus_outcome = turnstile.implementation {
+          node = { };
+          contributions = [ ];
+          dependencies = {
+            preferences = { };
+            login = null;
+            message_bus.activation = process.invocation "/bus/bin/activation" [ "--all" ];
+          };
+        };
+        bus_hierarchy = (elemAt bus_outcome.contributions 2).value;
+        session_program = elemAt bus_hierarchy.programs 3;
+        activation_pattern =
+          "bus_socket=\"[$]XDG_RUNTIME_DIR/bus\"\nuntil \\[ -S \"[$]bus_socket\" ];.*"
+          + "export DBUS_SESSION_BUS_ADDRESS=\"unix:path=[$]bus_socket\"\n"
+          + "/plan/bus-activation/[^\n]*--all[^\n]*/bus/bin/activation[^\n]*\n.*";
+      in
+      match activation_pattern session_program.text != null;
+    expectation = true;
+  }
+  {
+    name = "the session services hand nothing to a bus the flavor lacks";
+    outcome =
+      let
+        session_program = elemAt (hierarchy [ ]).programs 3;
+      in
+      match "services_directory=.*" session_program.text != null;
+    expectation = true;
+  }
+  {
+    name = "turnstile refuses a service of an account that depends on a port";
+    outcome =
+      map cymenixos.error.description
+        (implementation_outcome [ ] {
+          alice = [
+            (home_services {
+              login = [
+                (
+                  agent_service
+                  // {
+                    dependencies = [ cymenixos.tree.nodes."flavors/services/message_bus".port ];
+                  }
+                )
+              ];
+            })
+          ];
+        }).errors;
+    expectation = [
+      (
+        "preferences.alice.services.gpg_agent.dependencies: expected a service of an "
+        + "account without dependencies, which turnstile cannot realize, found the "
+        + "dependencies flavors.(flavor).services.message_bus"
+      )
+    ];
+  }
+  {
+    name = "turnstile refuses a machine service of the accounts with a probe";
+    outcome =
+      map cymenixos.error.description
+        (implementation_outcome [
+          {
+            services = {
+              login = [
+                (
+                  login_service
+                  // {
+                    readiness = {
+                      variant = "probe";
+                      probe = process.invocation "/bin/true" [ ];
+                    };
+                  }
+                )
+              ];
+              graphical_session = [ ];
+            };
+          }
+        ] { }).errors;
+    expectation = [
+      (
+        "services.agent.readiness: expected a service of an account that is ready "
+        + "once it runs, the one readiness turnstile realizes, found probe"
+      )
+    ];
+  }
+  {
+    name = "turnstile refuses a service of an account that states a log";
+    outcome =
+      map cymenixos.error.description
+        (implementation_outcome [
+          {
+            services = {
+              login = [ (login_service // { log.name = "agent"; }) ];
+              graphical_session = [ ];
+            };
+          }
+        ] { }).errors;
+    expectation = [
+      (
+        "services.agent.log: expected a service of an account without a log, "
+        + "which turnstile cannot keep, found the log agent"
+      )
+    ];
+  }
+  {
+    name = "turnstile realizes a service of an account that is ready once it runs";
+    outcome = (implementation_outcome received preferences).errors;
+    expectation = [ ];
+  }
+  {
+    name =
+      "the interface names the directory of the services of every user, "
+      + "so the home of every user links its own";
+    outcome =
+      (implementation_outcome [ ] preferences).interface.service_directories;
+    expectation = {
+      alice = stated_file "/etc/turnstile/account/alice" account_files;
+      bob = stated_file "/etc/turnstile/account/bob" account_files;
+      carol = "farm:account-services-carol:[]";
+    };
   }
 ]

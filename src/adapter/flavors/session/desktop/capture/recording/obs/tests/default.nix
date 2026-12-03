@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -8,10 +8,16 @@ let
     match
     readFile
     ;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos)
+    contribution
+    filling
+    type
+    ;
+  fixture = import ../../../../../../tests/fixture {
+    inherit cymenixos platform;
+  };
   obs =
-    platform.tree.nodes."flavors/session/desktop/capture/recording".adapters.obs;
+    cymenixos.tree.nodes."flavors/session/desktop/capture/recording".adapters.obs;
   required_settings = {
     websocket.password_file = "/run/secrets/obs";
   };
@@ -41,7 +47,7 @@ let
   plain_values = values (videos { });
   entry_path = entry: entry.path;
   binding_key = binding: binding.chord.key;
-  inherit (fixture) program_name;
+  inherit (fixture) program_name second_capture;
   settings_errors =
     value:
     map (settings_error: settings_error.variant) (
@@ -68,7 +74,7 @@ let
       profile_presence = file: file.path == basic_path;
       profile_text = readFile (head (filter profile_presence files)).source;
     in
-    match "(.*\n)?${name}=([^\n]*)\n.*" profile_text;
+    second_capture (match "(.*\n)?${name}=([^\n]*)\n.*" profile_text);
 in
 [
   {
@@ -85,7 +91,7 @@ in
     name = "obs installs its programs";
     outcome = map program_name (plain_values [ "programs" ]);
     expectation = [
-      "wrapped-obs-studio-32.2.2"
+      "wrapped-obs-studio"
       "obs-launch"
       "gstreamer"
       "gst-plugins-base"
@@ -158,10 +164,7 @@ in
         encoders.stream = "obs_nvenc_h264_tex";
       })
     );
-    expectation = [
-      null
-      "obs_nvenc_h264_tex"
-    ];
+    expectation = "obs_nvenc_h264_tex";
   }
   {
     name = "the place videos of the directories of the person receives the recordings";
@@ -172,14 +175,8 @@ in
       );
     };
     expectation = {
-      default_directory = [
-        null
-        "/home/alice/Videos"
-      ];
-      own_directory = [
-        null
-        "/home/alice/Clips"
-      ];
+      default_directory = "/home/alice/Videos";
+      own_directory = "/home/alice/Clips";
     };
   }
   {

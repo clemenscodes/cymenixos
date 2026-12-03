@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos }:
 let
-  inherit (core.module_system) cost presence type;
-  shell = import ../. { inherit core; };
+  inherit (cymenixos) cost presence type;
+  shell = import ../. { inherit cymenixos; };
   settings_errors =
     value:
     let

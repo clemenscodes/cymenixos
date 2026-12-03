@@ -7,8 +7,10 @@ it receives names, its configuration states a policy of that account that allows
 those accesses, each to its destination and, where the message names them, to its interface and
 its member. Every activation ensures
 the identifier of the machine in `/etc/machine-id`, state that no switch replaces, which the link
-`/var/lib/dbus/machine-id` names. The bus starts no service itself; every service of the bus is a
-service of the init.
+`/var/lib/dbus/machine-id` names. The bus starts no service itself: its configuration names no
+directory of services of the system, so a name that is not yet owned is never activated by the bus
+beside the service of the init that owns it, and every service of the bus is a service of the init
+that states its dependencies and its readiness.
 
 Every account has its session bus: the adapter hands the port
 `flavors.(flavor).session.account_services` the service `session_bus`, a `dbus-daemon` that the
@@ -18,3 +20,13 @@ it listens at `$XDG_RUNTIME_DIR/bus`, where the account services announce the ad
 and lacks the line that includes `/etc/dbus-1/session.conf`, since that line would include the
 file in itself. Its programs, `dbus-daemon`, `dbus-run-session` and `dbus-send` among them, appear
 below `/usr/bin`, so a session without account services still starts its own bus.
+
+The service of the bus is ready once its socket exists: its readiness is a probe that tests the
+socket, so a service that depends on the bus starts only once the bus listens. Its interface states
+`dbus-update-activation-environment` of its package with `--all` as the `activation`.
+
+Its texts in the format of D-Bus are in `foreign_code` beside this file: `system.conf`, the
+configuration of the bus of the system, filled with its socket and its configuration,
+`directories.conf`, the directories of the policies of one package, `policy.conf`, the
+policy of one account, `message.conf`, one message it allows, and `attribute.conf`, one attribute
+of that message.

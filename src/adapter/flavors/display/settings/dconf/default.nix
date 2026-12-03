@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (packages)
     callPackage
@@ -12,9 +7,11 @@ let
     writeText
     ;
   inherit (lib) concatStrings concatStringsSep mapAttrsToList;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;

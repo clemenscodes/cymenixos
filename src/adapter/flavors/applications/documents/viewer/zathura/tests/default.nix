@@ -1,9 +1,6 @@
-{
-  core,
-  platform,
-  packages,
-}:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) filling packages type;
   inherit (builtins)
     match
     readFile
@@ -12,8 +9,7 @@ let
     substring
     ;
   inherit (packages) writeText;
-  inherit (core.module_system) filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     program_names
@@ -21,7 +17,7 @@ let
     file_source
     implementation_values
     ;
-  inherit (platform.tree) nodes;
+  inherit (cymenixos.tree) nodes;
   adapter = nodes."flavors/applications/documents/viewer".adapters.zathura;
   applications.documents.viewer.adapter = "zathura";
   key = "documents.viewer";
@@ -89,7 +85,7 @@ in
 [
   {
     name = "a machine whose flavor names zathura assembles without errors";
-    outcome = map core.error.description default_viewer.errors;
+    outcome = map cymenixos.error.description default_viewer.errors;
     expectation = [ ];
   }
   {
@@ -105,7 +101,7 @@ in
   {
     name = "zathura opens PDF from the desktop entry its package ships for it";
     outcome = interface;
-    expectation = {
+    expectation.application = {
       command = "zathura";
       desktop_entry = "org.pwmt.zathura-pdf-mupdf.desktop";
       media_types = [ "application/pdf" ];
@@ -117,7 +113,7 @@ in
     expectation = "${writeText "zathurarc" foreign_text}";
   }
   {
-    name = "the default editor of the person answers the inverse search of synctex";
+    name = "the default editor of the person serves the inverse search of synctex";
     outcome = file_source configuration_path editor_contributions;
     expectation = "${writeText "zathurarc" (foreign_text + synctex_text)}";
   }

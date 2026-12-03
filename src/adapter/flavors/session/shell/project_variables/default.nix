@@ -1,8 +1,11 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) cost port;
+  inherit (cymenixos)
+    cost
+    port
+    ;
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
 }

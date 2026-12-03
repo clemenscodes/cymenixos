@@ -1,8 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-}:
+{ cymenixos }:
 let
   inherit (builtins)
     attrNames
@@ -14,16 +10,22 @@ let
     length
     mapAttrs
     ;
-  inherit (packages) btrfs-progs lib util-linux;
-  inherit (lib) optional optionals;
-  inherit (core.module_system)
+  inherit (cymenixos.packages)
+    btrfs-progs
+    coreutils
+    lib
+    util-linux
+    writeShellApplication
+    ;
+  inherit (lib) concatStrings optional optionals;
+  inherit (cymenixos)
     contribution
     cost
     error
     structure
     type
     ;
-  inherit (core) process;
+  inherit (cymenixos) process;
   inherit (process) program_step;
   inherit (structure) field;
   mount = "${util-linux}/bin/mount";
@@ -62,8 +64,8 @@ let
 in
 {
   receivers = [
-    ports.flavors.startup.initramfs
-    ports.flavors.base.hierarchy
+    cymenixos.ports.flavors.startup.initramfs
+    cymenixos.ports.flavors.base.hierarchy
   ];
   settings = structure "btrfs" {
     subvolumes = field (type.map subvolume) {
@@ -76,9 +78,83 @@ in
       node,
       settings,
       device,
+      entries,
       ...
     }:
     let
+      label = entries.volume or entries.partition;
+      subvolume_names = attrNames settings.subvolumes;
+      subvolume_placement =
+        name:
+        let
+          inherit (settings.subvolumes.${name}) mount_point;
+          mount_directory = "$directory${mount_point}";
+          subvolume_directory = "$directory/${name}";
+        in
+        if mount_directory == subvolume_directory then
+          ''
+            mkdir --parents "${subvolume_directory}"
+          ''
+        else
+          ''
+            mkdir --parents "${mount_directory}"
+            mv "${mount_directory}" "${subvolume_directory}"
+            mkdir "${mount_directory}"
+          '';
+      subvolume_argument = name: "--subvol rw:${name}";
+      subvolume_arguments = concatStringsSep " " (
+        map subvolume_argument subvolume_names
+      );
+      top_placement =
+        name:
+        let
+          inherit (settings.subvolumes.${name}) mount_point;
+          mount_directory = "$directory${mount_point}";
+          subvolume_directory = "$top/${name}";
+        in
+        ''
+          mkdir --parents "${mount_directory}" "$(dirname "${subvolume_directory}")"
+          mv "${mount_directory}" "${subvolume_directory}"
+          mkdir "${mount_directory}"
+        '';
+      nested_subvolume = name: !(root_subvolume name);
+      nested_subvolume_names = filter nested_subvolume subvolume_names;
+      nested_placements = concatStrings (map top_placement nested_subvolume_names);
+      root_parent = "$(dirname \"$top/${first_root_subvolume}\")";
+      root_placement = ''
+        top="$directory.top"
+        mkdir "$top"
+        ${nested_placements}mkdir --parents "${root_parent}"
+        mv "$directory" "$top/${first_root_subvolume}"
+        mv "$top" "$directory"
+      '';
+      placements =
+        if subvolume_root then
+          root_placement
+        else
+          concatStrings (map subvolume_placement subvolume_names);
+      writer = writeShellApplication {
+        name = "btrfs-writer";
+        runtimeInputs = [
+          btrfs-progs
+          coreutils
+          util-linux
+        ];
+        text = ''
+          directory="$1"
+          file="$2"
+          chown --recursive 0:0 "$directory"
+          clone_arguments=()
+          clone_probe="$file.clone"
+          if cp --reflink=always "$file" "$clone_probe" 2>/dev/null; then
+            clone_arguments=(--reflink)
+          fi
+          rm --force "$clone_probe"
+          ${placements}env --unset=LD_PRELOAD --unset=FAKEROOTKEY \
+            unshare --map-root-user mkfs.btrfs --quiet "''${clone_arguments[@]}" \
+            --label "${label}" --rootdir "$directory" ${subvolume_arguments} "$file"
+        '';
+      };
       mount_step =
         mount_point: options: predecessors:
         let
@@ -91,12 +167,12 @@ in
             device.path
             (target mount_point)
           ];
-          name = core.storage.mount_step_name mount_point;
+          name = cymenixos.storage.mount_step_name mount_point;
           invocation = process.invocation mount arguments;
         in
         process.step name invocation {
           inherit predecessors;
-          retry = core.storage.device_retry;
+          retry = cymenixos.storage.device_retry;
         };
       subvolume_steps =
         name:
@@ -145,7 +221,6 @@ in
           subvolume_step = mount_step mount_point mount_options predecessors;
         in
         renewal_steps ++ [ subvolume_step ];
-      subvolume_names = attrNames settings.subvolumes;
       root_subvolume = name: settings.subvolumes.${name}.mount_point == "/";
       root_subvolume_names = filter root_subvolume subvolume_names;
       subvolume_root = root_subvolume_names != [ ];
@@ -183,7 +258,7 @@ in
           map (subvolume_error root_collision) excess_names
         else
           [ ];
-      hierarchy_contribution = contribution ports.flavors.base.hierarchy {
+      hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         programs = [ btrfs-progs ];
       };
     in
@@ -194,10 +269,11 @@ in
         device = device.path;
         mount_point = top_level_mount_point;
         subvolumes = mapAttrs (_: subvolume_mount) settings.subvolumes;
+        writer = "${writer}/bin/btrfs-writer";
       };
       contributions = [
         hierarchy_contribution
-        (contribution ports.flavors.startup.initramfs {
+        (contribution cymenixos.ports.flavors.startup.initramfs {
           modules.start = checksum_modules ++ [ "btrfs" ];
           steps.root = steps;
         })

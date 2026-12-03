@@ -1,8 +1,8 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (core.module_system) filling type;
-  priority = import ../. { inherit core; };
+  inherit (cymenixos) filling type;
+  priority = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
   variant = stated_error: stated_error.variant;
   errors =

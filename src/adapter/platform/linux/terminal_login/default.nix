@@ -1,8 +1,8 @@
-{ core, packages }:
+{ cymenixos }:
 let
   inherit (builtins) substring;
-  inherit (packages) shadow util-linux;
-  inherit (core) process;
+  inherit (cymenixos.packages) shadow util-linux;
+  inherit (cymenixos) process;
   terminal_type =
     terminal: if substring 0 4 terminal == "ttyS" then "vt100" else "linux";
 in

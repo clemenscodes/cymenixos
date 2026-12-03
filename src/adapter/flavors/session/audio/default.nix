@@ -1,6 +1,6 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     structure
@@ -12,11 +12,18 @@ let
     quantum = field type.integer { default = 1024; };
     allowed_rates = field (type.list type.integer) { default = [ 48000 ]; };
   };
+  socket = structure "session audio socket" {
+    protocol = field (type.enumeration [ "pulseaudio" ]) { };
+    path = field type.text { };
+  };
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   settings = structure "session audio" {
     clock = field clock { default = { }; };
+  };
+  interface = structure "session audio interface" {
+    socket = field socket { };
   };
 }

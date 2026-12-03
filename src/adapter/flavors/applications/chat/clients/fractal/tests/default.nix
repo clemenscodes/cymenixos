@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
-  inherit (core.module_system) contribution;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos) contribution;
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names;
   default_assembly = instance {
     applications.chat.clients.daily_client.adapter = "fractal";
@@ -16,7 +16,7 @@ in
 [
   {
     name = "a flavor with fractal assembles without errors";
-    outcome = map core.error.description default_assembly.errors;
+    outcome = map cymenixos.error.description default_assembly.errors;
     expectation = [ ];
   }
   {
@@ -32,7 +32,7 @@ in
   {
     name = "fractal names its command, desktop entry and links";
     outcome = interface;
-    expectation = {
+    expectation.application = {
       command = "fractal";
       desktop_entry = "org.gnome.Fractal.desktop";
       media_types = [ ];

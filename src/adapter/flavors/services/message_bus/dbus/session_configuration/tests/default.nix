@@ -1,7 +1,8 @@
 _:
 let
   inherit (builtins) match;
-  copy_pattern = ".*/dbus/share/dbus-1/session.conf > \"\\$out\".*";
+  copy_pattern = ".*/dbus/share/dbus-1/session.conf [|].*> \"\\$out\".*";
+  listen_pattern = ".*unix:tmpdir=/tmp</listen>[|]<listen>unix:runtime=yes</listen>.*";
   include_text = "include ignore_missing=\"yes\">/etc/dbus-1/session.conf";
   drop_pattern = ".*--fixed-strings.*${include_text}</include>.*";
   session_configuration = import ../. {
@@ -33,6 +34,11 @@ in
   {
     name = "the build drops the include of the configuration below /etc";
     outcome = match drop_pattern session_configuration.buildPhase != null;
+    expectation = true;
+  }
+  {
+    name = "the session bus listens in the runtime directory of its account";
+    outcome = match listen_pattern session_configuration.buildPhase != null;
     expectation = true;
   }
 ]

@@ -1,10 +1,11 @@
-{ core }:
+{ cymenixos }:
 let
   terminal_login = import ../. {
-    inherit core;
-    packages = {
-      shadow = "/shadow";
-      util-linux = "/util-linux";
+    cymenixos = cymenixos // {
+      packages = {
+        shadow = "/shadow";
+        util-linux = "/util-linux";
+      };
     };
   };
   argument_text = argument: argument.text;

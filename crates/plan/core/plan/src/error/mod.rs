@@ -17,22 +17,17 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::StepDuplicate { step_name } => {
-                write!(formatter, "the plan names the step {step_name} twice")
-            }
+            Self::StepDuplicate { step_name } => write!(formatter, "step {step_name} named twice"),
             Self::PredecessorAbsence {
                 step_name,
                 predecessor_name,
             } => write!(
                 formatter,
-                "the step {step_name} follows the step {predecessor_name}, which the plan does not name"
+                "step {step_name}: unknown predecessor {predecessor_name}"
             ),
             Self::Cycle { step_names } => {
                 let joined_names = step_names.join(", ");
-                write!(
-                    formatter,
-                    "the steps {joined_names} follow each other in a cycle"
-                )
+                write!(formatter, "cycle among steps {joined_names}")
             }
         }
     }

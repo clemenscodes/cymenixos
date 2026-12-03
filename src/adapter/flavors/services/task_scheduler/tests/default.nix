@@ -1,9 +1,8 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) head;
-  inherit (core.module_system) filling type;
-  inherit (core) process;
-  task_scheduler = import ../. { inherit core; };
+  inherit (cymenixos) filling process type;
+  task_scheduler = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
   errors =
     value:

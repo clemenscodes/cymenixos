@@ -1,13 +1,21 @@
-{
-  core,
-  ports,
-  packages,
-  platform,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) adapter contribution;
-  terminal_login = platform.terminal_login { inherit core packages; };
+  inherit (packages.lib) optional;
+  inherit (cymenixos)
+    adapter
+    contribution
+    error
+    packages
+    ports
+    ;
+  terminal_login = cymenixos.linux.terminal_login { inherit cymenixos; };
+  action_error = error.mismatch.type {
+    path = [ "actions" ];
+    expectation =
+      "no actions of the lid switch and the power key, "
+      + "which agetty cannot realize";
+    finding = "actions of the lid switch and the power key";
+  };
 in
 adapter {
   port = ports.flavors.session.login;
@@ -19,10 +27,12 @@ adapter {
   implementation =
     { node, ... }:
     {
+      errors = optional (node.actions != null) action_error;
       interface = {
         actions = null;
         presence = null;
         runtime_directories = "omission";
+        seats = "omission";
       };
       contributions = [
         (contribution ports.flavors.startup.init {

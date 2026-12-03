@@ -140,9 +140,7 @@ in
         adapter_name = "grub";
       }
     );
-    expectation =
-      "src/bootloader/grub_bios: the adapter is named grub, "
-      + "and a configuration selects it by the name of its directory";
+    expectation = "src/bootloader/grub_bios: adapter named grub, not after its directory";
   }
   {
     name = "a directory named like a setting of its port is a name collision";

@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames map;
-  inherit (core.module_system) filling type;
-  initramfs = platform.tree.ports.flavors.startup.initramfs;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.tree.ports.flavors.startup) initramfs;
   settings_errors =
     value:
     map (entry: entry.variant) (

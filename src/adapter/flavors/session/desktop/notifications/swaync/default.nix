@@ -1,18 +1,27 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) readFile replaceStrings;
-  inherit (packages) swaynotificationcenter writeText;
-  inherit (core.module_system) adapter contribution;
+  inherit (builtins) readFile replaceStrings toString;
+  inherit (packages) lib swaynotificationcenter writeText;
+  inherit (cymenixos)
+    adapter
+    contribution
+    error
+    packages
+    ports
+    ;
   inherit (ports.flavors.session) desktop;
   swaync_file = name: source: {
     path = ".config/swaync/${name}";
     inherit source;
   };
+  bus_service = name: {
+    path = ".local/share/dbus-1/services/${name}";
+    source = "${swaynotificationcenter}/share/dbus-1/services/${name}";
+  };
+  bus_services = map bus_service [
+    "org.erikreider.swaync.service"
+    "org.erikreider.swaync.cc.service"
+  ];
   palette_template = readFile ./foreign_code/palette.css;
   default_colors = readFile ./foreign_code/colors.css;
   style_template = readFile ./foreign_code/style.css;
@@ -24,49 +33,59 @@ adapter {
   implementation =
     { node, dependencies, ... }:
     let
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      inherit (dependencies) panel;
+      panel_service_presence =
+        panel != null && panel.notification_service == "presence";
+      service_errors = lib.optional panel_service_presence (
+        error.collision.notification_service {
+          path = [ "adapter" ];
+          inherit (desktop.panel) key;
+        }
+      );
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
-      text_font = core.concern.binding {
-        interface = dependencies.text_font;
-        exception = node.appearance.fonts.text;
-      };
-      text_font_errors = core.concern.errors {
-        interface = dependencies.text_font;
+      theme = theme_concern.value;
+      text_font_concern = cymenixos.concern {
+        port = ports.flavors.appearance.fonts.text;
+        interface = dependencies.fonts.text;
         exception = node.appearance.fonts.text;
         path = [
           "appearance"
           "fonts"
           "text"
         ];
-        key = ports.flavors.appearance.fonts.text.key;
       };
+      text_font = text_font_concern.value;
       font = text_font.family or "sans-serif";
-      theme_colors = core.appearance.palette_text theme.palette palette_template;
+      font_size =
+        if text_font == null then
+          ""
+        else
+          "    font-size: ${toString text_font.size}pt;";
+      theme_colors = cymenixos.appearance.palette_text theme.palette palette_template;
       colors = if theme == null then default_colors else theme_colors;
       style = writeText "style.css" (
-        replaceStrings [ "@colors@" "@font@" ] [ colors font ] style_template
+        replaceStrings [ "@colors@" "@font@" "@font_size@" ] [ colors font font_size ]
+          style_template
       );
     in
     {
-      errors = theme_errors ++ text_font_errors;
+      errors = service_errors ++ theme_concern.errors ++ text_font_concern.errors;
       contributions = [
         (contribution ports.preferences {
           programs = [ swaynotificationcenter ];
           files = [
             (swaync_file "config.json" "${./foreign_code/config.json}")
             (swaync_file "style.css" "${style}")
-          ];
+          ]
+          ++ bus_services;
         })
       ];
     };

@@ -1,25 +1,53 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) readFile replaceStrings;
-  inherit (packages) lib writeText;
-  inherit (lib) optionalString;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;
+  inherit (builtins)
+    concatStringsSep
+    elemAt
+    genList
+    length
+    readFile
+    replaceStrings
+    ;
+  inherit (packages) lib writeText;
+  inherit (lib) optionalString take;
   inherit (structure) field;
-  inherit (core.concern) binding;
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
   template = readFile ./foreign_code/kitty.conf;
   colors_template = readFile ./foreign_code/colors.conf;
+  mark_template = readFile ./foreign_code/mark.conf;
+  mark_capacity = 3;
+  mark_lines =
+    marks:
+    let
+      kitty_marks = take mark_capacity marks;
+      mark_line =
+        index:
+        replaceStrings
+          [ "@index@" "@mark@" ]
+          [
+            (toString (index + 1))
+            (elemAt kitty_marks index)
+          ]
+          mark_template;
+    in
+    concatStringsSep "" (genList mark_line (length kitty_marks));
+  colors_text =
+    palette:
+    let
+      template =
+        replaceStrings [ "@marks@" ] [ (mark_lines palette.terminal.marks) ]
+          colors_template;
+    in
+    cymenixos.appearance.palette_text palette template;
   placeholders = [
     "@fonts@"
     "@theme@"
@@ -50,41 +78,33 @@ adapter {
       ...
     }:
     let
-      font = binding {
-        interface = dependencies.font;
-        exception = node.appearance.fonts.monospace;
-      };
-      font_errors = core.concern.errors {
-        interface = dependencies.font;
+      font_concern = cymenixos.concern {
+        port = ports.flavors.appearance.fonts.monospace;
+        interface = dependencies.fonts.monospace;
         exception = node.appearance.fonts.monospace;
         path = [
           "appearance"
           "fonts"
           "monospace"
         ];
-        key = ports.flavors.appearance.fonts.monospace.key;
       };
-      theme = binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      font = font_concern.value;
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       font_lines = optionalString (font != null) ''
         font_family ${font.family}
         font_size ${toString font.size}
 
       '';
-      theme_lines = optionalString (theme != null) (
-        core.appearance.palette_text theme.palette colors_template
-      );
+      theme_lines = optionalString (theme != null) (colors_text theme.palette);
       replacements = [
         font_lines
         theme_lines
@@ -96,8 +116,8 @@ adapter {
       );
     in
     {
-      errors = font_errors ++ theme_errors;
-      interface = {
+      errors = font_concern.errors ++ theme_concern.errors;
+      interface.application = {
         command = "kitty";
         desktop_entry = "kitty.desktop";
       };

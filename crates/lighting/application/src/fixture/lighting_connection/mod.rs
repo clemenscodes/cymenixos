@@ -13,7 +13,13 @@ use crate::port::lighting_connection;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct LightingConnection {
-    pub record: Rc<RefCell<ServerRecord>>,
+    record: Rc<RefCell<ServerRecord>>,
+}
+
+impl From<Rc<RefCell<ServerRecord>>> for LightingConnection {
+    fn from(record: Rc<RefCell<ServerRecord>>) -> Self {
+        Self { record }
+    }
 }
 
 impl lighting_connection::LightingConnection for LightingConnection {
@@ -22,7 +28,7 @@ impl lighting_connection::LightingConnection for LightingConnection {
     fn try_read_controllers(&mut self) -> Result<Vec<Controller>, Self::Error> {
         let record = self.record.borrow();
         Ok(record
-            .controllers
+            .controllers()
             .iter()
             .cloned()
             .map(Controller::from)
@@ -36,10 +42,9 @@ impl lighting_connection::LightingConnection for LightingConnection {
         size: u32,
     ) -> Result<(), Self::Error> {
         let mut record = self.record.borrow_mut();
-        record
-            .requests
-            .push(format!("resize {controller_index} {zone_index} {size}"));
-        if let Some(controller) = record.controllers.get_mut(controller_index)
+        let request = format!("resize {controller_index} {zone_index} {size}");
+        record.record_request(request);
+        if let Some(controller) = record.maybe_controller_mut(controller_index)
             && let Some(zone) = controller.zones.get_mut(zone_index)
         {
             let name = zone.name().to_owned();
@@ -56,10 +61,9 @@ impl lighting_connection::LightingConnection for LightingConnection {
     ) -> Result<(), Self::Error> {
         let mut record = self.record.borrow_mut();
         let brightness = settings.maybe_brightness();
-        record.requests.push(format!(
-            "mode {controller_index} {mode_index} {brightness:?}"
-        ));
-        if let Some(controller) = record.controllers.get_mut(controller_index) {
+        let request = format!("mode {controller_index} {mode_index} {brightness:?}");
+        record.record_request(request);
+        if let Some(controller) = record.maybe_controller_mut(controller_index) {
             controller.active_mode_index = mode_index;
         }
         Ok(())
@@ -72,10 +76,9 @@ impl lighting_connection::LightingConnection for LightingConnection {
     ) -> Result<(), Self::Error> {
         let mut record = self.record.borrow_mut();
         let count = colors.len();
-        record
-            .requests
-            .push(format!("colors {controller_index} {count}"));
-        if let Some(controller) = record.controllers.get_mut(controller_index) {
+        let request = format!("colors {controller_index} {count}");
+        record.record_request(request);
+        if let Some(controller) = record.maybe_controller_mut(controller_index) {
             controller.led_colors = colors.to_vec();
         }
         Ok(())

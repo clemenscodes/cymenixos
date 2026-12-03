@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use transition_core_permission::principal::Principal;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(tag = "variant", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PrincipalDocument {
     Account { name: String },

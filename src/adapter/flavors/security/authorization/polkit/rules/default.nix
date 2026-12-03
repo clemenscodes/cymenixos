@@ -1,4 +1,4 @@
-{ core, lib }:
+{ cymenixos, lib }:
 let
   inherit (builtins)
     concatStringsSep
@@ -7,7 +7,7 @@ let
     toJSON
     ;
   inherit (lib) concatMapStrings;
-  inherit (core) permission;
+  inherit (cymenixos) permission;
   joined_predicate =
     separator: neutral: predicates:
     let

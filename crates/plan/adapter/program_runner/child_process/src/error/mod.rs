@@ -1,9 +1,26 @@
+pub mod parts;
+
 use core::fmt;
+
+use parts::ErrorParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Error {
-    pub(crate) program: String,
-    pub(crate) description: String,
+    program: String,
+    description: String,
+}
+
+impl From<ErrorParts> for Error {
+    fn from(parts: ErrorParts) -> Self {
+        let ErrorParts {
+            program,
+            description,
+        } = parts;
+        Self {
+            program,
+            description,
+        }
+    }
 }
 
 impl fmt::Display for Error {
@@ -12,10 +29,7 @@ impl fmt::Display for Error {
             program,
             description,
         } = self;
-        write!(
-            formatter,
-            "the program {program} cannot start: {description}"
-        )
+        write!(formatter, "{program}: {description}")
     }
 }
 

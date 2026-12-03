@@ -1,8 +1,11 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) removeAttrs;
-  inherit (core.module_system) filling type;
-  region = import ../. { inherit core; };
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  region = import ../. { inherit cymenixos; };
   error_variant = stated_error: stated_error.variant;
   errors =
     structure: value:

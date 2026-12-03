@@ -1,13 +1,12 @@
-{
-  core,
-  ports,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
     port
+    ports
     presence
+    startup
     structure
     type
     ;
@@ -20,11 +19,11 @@ in
 port {
   adapter_cost = cost.reboot;
   presence = presence.requirement;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
   dependencies = {
     kernel = type.adapter ports.flavors.startup.kernel;
   };
-  reception.structure = core.startup.structures.work.early;
+  reception.structure = startup.structures.work.early;
   settings = structure "initramfs" {
     modules = field module_settings { default = { }; };
   };

@@ -7,7 +7,7 @@ use transition_core_entry::entry::Entry;
 use transition_core_entry::entry::parts::EntryParts;
 use transition_core_entry::mode::Mode;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EntryDocument {
     Link {
@@ -210,7 +210,8 @@ mod tests {
 
         let entries = try_decode_entries(text);
 
-        let expectation = Err("the capabilities cap_sys_nice+x are not written as cap_from_text reads them, in the clause cap_sys_nice+x".to_owned());
+        let expectation =
+            Err("capabilities cap_sys_nice+x: invalid clause cap_sys_nice+x".to_owned());
         assert_eq!(entries, expectation);
     }
 }

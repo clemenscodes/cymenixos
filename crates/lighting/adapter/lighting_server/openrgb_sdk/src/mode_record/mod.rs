@@ -144,7 +144,7 @@ impl ModeRecord {
 
     pub fn try_request(&self, mode_index: usize, version: u32) -> Result<Writer, Error> {
         let index = i32::try_from(mode_index).map_err(|_| Error::Magnitude {
-            subject: "the index of a mode".to_owned(),
+            subject: "mode index".to_owned(),
         })?;
         let speed_presence = self.speed_presence();
         let brightness_presence = self.brightness_presence(version);

@@ -7,6 +7,10 @@ font of text, `monospace`, the font of code and of terminals, and `symbols`, the
 and emoji. A program names the use it needs and reads its family and its size there.
 
 The adapter of this port makes the fonts of every use reachable for every program and prefers
-each family for its use, so a program that asks for a generic family, such as `monospace`,
+each family for its use, so a program that requests a generic family, such as `monospace`,
 receives the family of its use. It depends on the three uses, each an option, and needs none of
 them.
+
+Every port that reads a font names it by one nested name, `fonts.text`, `fonts.monospace` or
+`fonts.symbols`, in its dependencies, this port as well, so the same font has the same name
+everywhere.

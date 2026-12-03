@@ -1,16 +1,12 @@
-{
-  core,
-  packages,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
     head
     match
     ;
-  inherit (core.module_system) filling type;
-  node = platform.tree.nodes."flavors/virtualization/hypervisor";
+  inherit (cymenixos) filling process type;
+  node = cymenixos.tree.nodes."flavors/virtualization/hypervisor";
   inherit (node.adapters) libvirt;
   outcome =
     {
@@ -89,7 +85,7 @@ let
   lighting_hook = {
     name = "lighting";
     devices = [ "0000:03:00.0" ];
-    start = core.process.invocation "/usr/bin/lighting" [ "pause" ];
+    start = process.invocation "/usr/bin/lighting" [ "pause" ];
     stop = null;
   };
   hooked_machine = machine // {
@@ -265,7 +261,7 @@ in
     outcome =
       let
         firmware_target = arguments: (head (hierarchy arguments).links).target;
-        emulator_settings.settings.emulator.package = packages.qemu_kvm;
+        emulator_settings.settings.emulator.package = cymenixos.packages.qemu_kvm;
       in
       firmware_target { } != firmware_target emulator_settings;
     expectation = true;
@@ -329,12 +325,12 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the emulator of the machine needs kvm from the authorization";
+    name = "the emulator of the machine needs the hardware virtualization from the authorization";
     outcome = map need_summary machine_authorization.needs;
     expectation = [
       {
         identity = "qemu-libvirtd";
-        kind = "kvm";
+        kind = "hardware_virtualization";
         actions = [ "use" ];
         mechanisms = [ "group" ];
       }

@@ -9,8 +9,9 @@ with slashes, such as `email/me@example.com/password`, reads the nested key of t
 nested directories. The secret is decrypted beside its path and renamed over it, so a secret of
 the previous activation is replaced whole, and no secret ever enters the store.
 
-The key of `age` is the file `identities.decryption` below the home, and where
-`identities.remote_shell` names a key of SSH below the home as well, `sops` tries that key too. The
+The key of `age` is the file `identities.decryption` below the home, or at its own path where
+the path is absolute, such as a key the machine keeps outside the home, and where
+`identities.remote_shell` names a key of SSH the same way, `sops` tries that key too. The
 identities are the structure `identities` of `core.secrets`. A step before every secret generates
 the key of `age` where the file is absent, as sops-nix does, so a missing key never stops the
 decryption with the key of SSH. `.config/sops` and `.config/sops-nix` are directories the machine

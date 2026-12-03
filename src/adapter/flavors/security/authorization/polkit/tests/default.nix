@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
@@ -9,9 +6,9 @@ let
     map
     match
     ;
-  inherit (core) authentication permission;
+  inherit (cymenixos) authentication permission;
   inherit (permission) condition resources;
-  authorization = platform.tree.nodes."flavors/security/authorization";
+  authorization = cymenixos.tree.nodes."flavors/security/authorization";
   inherit (authorization.adapters) polkit;
   acknowledgement = permission.acknowledgement.machine_authority;
   session_login.presence.device_marker = "uaccess";
@@ -21,12 +18,11 @@ let
       service_identities ? { },
       factors ? null,
       login ? session_login,
-      privilege_elevation ? null,
       contributions ? [ ],
     }:
     polkit.implementation {
       node = { inherit accounts service_identities; };
-      dependencies = { inherit factors login privilege_elevation; };
+      dependencies = { inherit factors login; };
       inherit contributions;
     };
   yielded = outcome { };
@@ -86,17 +82,24 @@ let
     mechanisms = map record_mechanisms result.interface.grants;
     inherit (received_value result "flavors.(flavor).base.hierarchy") memberships;
   };
-  sudo_elevation = {
-    mechanism = permission.mechanism {
-      name = "sudo";
-      requirements = [ "authentication" ];
-    };
-    groups = {
-      confirmation = "wheel";
-      conjunction = "sudo_conjunction";
-      passage = "sudo_passage";
+  sudo_realization = {
+    resource_name = "machine_authority";
+    actions = [ "act" ];
+    group = null;
+    messages = [ ];
+    elevation = {
+      mechanism = permission.mechanism {
+        name = "sudo";
+        requirements = [ "authentication" ];
+      };
+      groups = {
+        confirmation = "wheel";
+        conjunction = "sudo_conjunction";
+        passage = "sudo_passage";
+      };
     };
   };
+  sudo_contributions = [ { realizations = [ sudo_realization ]; } ];
   open_authority = permission.grant resources.machine_authority [ "act" ] {
     inherit acknowledgement;
   };
@@ -129,6 +132,7 @@ let
   };
   bluetooth_realization = {
     group = null;
+    elevation = null;
     resource_name = "bluetooth";
     actions = [ "use" ];
     messages = [ connection_message ];
@@ -140,6 +144,7 @@ let
   };
   docker_realization = {
     messages = [ ];
+    elevation = null;
     resource_name = "container_engine";
     actions = [ "administer" ];
     group = "docker";
@@ -186,6 +191,23 @@ in
     name = "polkit starts its daemon as a service of the init";
     outcome = map service_name init.services;
     expectation = [ "polkit" ];
+  }
+  {
+    name = "polkit starts once the bus runs and is ready once its name has an owner on the bus";
+    outcome =
+      let
+        service = head init.services;
+      in
+      {
+        dependencies = map (port: port.key) service.dependencies;
+        inherit (service.readiness) variant;
+        probe = map (argument: argument.text) service.readiness.probe.arguments;
+      };
+    expectation = {
+      dependencies = [ "flavors.(flavor).services.message_bus" ];
+      variant = "probe";
+      probe = [ "org.freedesktop.PolicyKit1" ];
+    };
   }
   {
     name = "the daemon of polkit runs without debugging";
@@ -251,7 +273,7 @@ in
     expectation = [ "mechanism_absence" ];
   }
   {
-    name = "an action whose service answers every caller is an open service";
+    name = "an action whose service responds to every caller is an open service";
     outcome =
       map (record: record.mechanisms)
         (outcome {
@@ -414,15 +436,28 @@ in
     expectation = [ "acknowledgement_absence" ];
   }
   {
+    name = "a grant of the realtime scheduling is a rule of polkit in any session";
+    outcome =
+      map record_mechanisms
+        (outcome {
+          accounts.alice.grants = [
+            (permission.grant resources.realtime_scheduling [ "use" ] { })
+          ];
+        }).interface.grants;
+    expectation = [ [ "polkit_rule" ] ];
+  }
+  {
     name = "a device grant without a condition is a group of the device manager";
     outcome = device_value (outcome {
-      accounts.alice.grants = [ (permission.grant resources.kvm [ "use" ] { }) ];
+      accounts.alice.grants = [
+        (permission.grant resources.hardware_virtualization [ "use" ] { })
+      ];
     });
     expectation = {
       mechanisms = [ [ "device_group" ] ];
       access = [
         {
-          kind_name = "kvm";
+          kind_name = "hardware_virtualization";
           accounts = [ "alice" ];
         }
       ];
@@ -470,7 +505,7 @@ in
     name = "the machine authority without an authentication joins the passage";
     outcome = elevation_value (outcome {
       accounts.alice.grants = [ open_authority ];
-      privilege_elevation = sudo_elevation;
+      contributions = sudo_contributions;
     });
     expectation = {
       mechanisms = [
@@ -493,7 +528,7 @@ in
       (elevation_value (outcome {
         accounts.clemens.grants = [ confirmed_authority ];
         factors.entries.phrase = { };
-        privilege_elevation = sudo_elevation;
+        contributions = sudo_contributions;
       })).memberships;
     expectation = [
       {
@@ -511,7 +546,7 @@ in
           phrase = { };
           token = { };
         };
-        privilege_elevation = sudo_elevation;
+        contributions = sudo_contributions;
       })).memberships;
     expectation = [
       {
@@ -537,12 +572,12 @@ in
     expectation = [ "conjunction" ];
   }
   {
-    name = "an origin the elevation cannot test is an enforcement absence of it";
+    name = "an origin the elevation of sudo cannot test is an enforcement absence of it";
     outcome =
       map (error: error.mechanism_name)
         (outcome {
           accounts.clemens.grants = [ seated_authority ];
-          privilege_elevation = sudo_elevation;
+          contributions = sudo_contributions;
         }).errors;
     expectation = [ "sudo" ];
   }
@@ -555,7 +590,7 @@ in
     ];
   }
   {
-    name = "polkit asks the hierarchy for the account polkituser";
+    name = "polkit requests the account polkituser from the hierarchy";
     outcome = hierarchy.service_accounts;
     expectation = [ { name = "polkituser"; } ];
   }

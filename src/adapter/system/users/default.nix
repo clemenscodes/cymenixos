@@ -1,7 +1,8 @@
-{ core, platform, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
+    linux
     port
     presence
     structure
@@ -12,8 +13,8 @@ in
 port {
   adapter_cost = cost.migration;
   presence = presence.requirement;
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   settings = structure "users" {
-    accounts = field (type.map platform.structures.login.login) { default = { }; };
+    accounts = field (type.map linux.structures.login.login) { default = { }; };
   };
 }

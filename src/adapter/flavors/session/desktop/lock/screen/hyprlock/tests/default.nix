@@ -1,8 +1,12 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins) filter head match;
-  inherit (core.module_system) contribution;
-  fixture = import ../../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos)
+    contribution
+    ;
+  fixture = import ../../../../../../tests/fixture {
+    inherit cymenixos platform;
+  };
   desktop = screen: {
     adapter = "hyprland";
     lock.screen = {

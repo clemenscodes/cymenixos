@@ -1,6 +1,6 @@
-{ packages }:
+{ cymenixos }:
 let
-  inherit (packages) glibc_loader iana-etc writeText;
+  inherit (cymenixos.packages) glibc_loader iana-etc writeText;
   root_directories = [
     "/etc"
     "/usr"

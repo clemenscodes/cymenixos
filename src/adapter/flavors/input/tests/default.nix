@@ -1,6 +1,6 @@
-{ platform }:
+{ cymenixos, ... }:
 let
-  inherit (platform.tree) nodes;
+  inherit (cymenixos.tree) nodes;
   input = nodes."flavors/input";
   presence_name = name: nodes."flavors/input/${name}".port.presence.name;
 in

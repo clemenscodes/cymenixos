@@ -1,12 +1,13 @@
-{ core }:
+{ cymenixos, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (core.module_system) type;
+  inherit (cymenixos) type;
   subpool = import ../. {
-    inherit core;
-    ports.system.storage = {
-      pools = { };
-      unlocking = { };
+    cymenixos = cymenixos // {
+      ports.system.storage = {
+        pools = { };
+        unlocking = { };
+      };
     };
   };
   errors =

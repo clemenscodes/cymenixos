@@ -1,6 +1,7 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
+    authority
     cost
     port
     presence
@@ -8,13 +9,13 @@ let
     type
     ;
   inherit (structure) field list_field;
-  inherit (core.process.structures) invocation step;
+  inherit (cymenixos.process.structures) invocation step;
 in
 port {
   entry = "program";
   adapter_cost = cost.activation;
   presence = presence.option;
-  markers = [ core.authority.machine_marker ];
+  markers = [ authority.machine_marker ];
   settings = structure "program" {
     steps = list_field step;
     handoff = field invocation { };

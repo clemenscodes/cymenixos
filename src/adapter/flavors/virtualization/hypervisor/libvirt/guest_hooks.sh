@@ -21,7 +21,7 @@ taken_addresses=()
 {
   read -r definition_name
   if [ "$definition_name" != "$guest_name" ]; then
-    printf 'the definition names the guest %s, not %s\n' "$definition_name" "$guest_name" >&2
+    printf 'error: libvirt-guest-hooks: definition names guest %s, expected %s\n' "$definition_name" "$guest_name" >&2
     exit 1
   fi
   while read -r address_domain address_bus address_slot address_function; do

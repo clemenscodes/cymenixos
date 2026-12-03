@@ -1,6 +1,6 @@
-{ core, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
     structure
@@ -10,7 +10,7 @@ in
 port {
   adapter_cost = cost.reboot;
   entry = "share";
-  markers = [ core.authority.machine_marker ];
+  markers = [ cymenixos.authority.machine_marker ];
   settings = structure "share" {
     mount_point = structure.field type.text { };
     tag = structure.field type.text { };

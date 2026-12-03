@@ -1,11 +1,15 @@
-{
-  core,
-  ports,
-  packages,
-  account_home,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    account_home
+    adapter
+    contribution
+    packages
+    ports
+    process
+    structure
+    type
+    ;
   inherit (builtins) readFile replaceStrings;
   inherit (packages)
     bashInteractive
@@ -19,14 +23,7 @@ let
     optional
     optionalString
     ;
-  inherit (core.module_system)
-    adapter
-    contribution
-    structure
-    type
-    ;
   inherit (structure) field list_field;
-  inherit (core) process;
   inherit (ports) preferences;
   configuration_directory = ".config/codex";
   base_text = readFile ./foreign_code/config.toml;
@@ -48,7 +45,7 @@ let
     name = "CODEX_HOME";
     value = "${home}/${configuration_directory}";
   };
-  configuration_file = core.generation.directory_file configuration_directory;
+  configuration_file = cymenixos.generation.directory_file configuration_directory;
   announcement_program =
     stated_announcement:
     writeShellApplication {

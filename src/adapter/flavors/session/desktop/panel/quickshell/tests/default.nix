@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins)
     filter
@@ -6,10 +6,14 @@ let
     match
     readFile
     ;
-  inherit (core.module_system) contribution filling type;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos)
+    contribution
+    filling
+    type
+    ;
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   quickshell =
-    platform.tree.nodes."flavors/session/desktop/panel".adapters.quickshell;
+    cymenixos.tree.nodes."flavors/session/desktop/panel".adapters.quickshell;
   panel = adapter_settings: {
     adapter = "hyprland";
     panel = {
@@ -37,6 +41,15 @@ let
       theme_text = readFile "${(head files).source}/Theme.qml";
     in
     match ".*defaultBg: \"([^\"]*)\".*" theme_text;
+  variable_summary = variable: { inherit (variable) name value; };
+  session_variables =
+    extension:
+    map variable_summary (
+      contribution.values [
+        "session"
+        "variables"
+      ] (panel_instance { } extension).contributions
+    );
   mail_text =
     let
       programs = default_values [ "programs" ];
@@ -54,6 +67,16 @@ let
     inherit (binding) repetition;
     key = binding_key binding;
   };
+  reset_presence =
+    binding:
+    binding.chord.key == "BACKSPACE"
+    &&
+      binding.chord.modifiers == [
+        "SUPER"
+        "ALT"
+      ];
+  reset_command =
+    (head (filter reset_presence (default_values [ "key_bindings" ]))).command;
   repetition_presence = binding: binding.repetition == "repeated_activation";
   repeated_bindings = filter repetition_presence (default_values [
     "key_bindings"
@@ -134,6 +157,11 @@ in
     ];
   }
   {
+    name = "the neutral light resets hyprsunset itself where quickshell is down";
+    outcome = match ".*/bin/night-light-reset" reset_command != null;
+    expectation = true;
+  }
+  {
     name = "the package of quickshell is a derivation, never a text";
     outcome = settings_errors { package = "quickshell"; };
     expectation = [ "type_mismatch" ];
@@ -154,13 +182,55 @@ in
     expectation = [ "#4A3C63" ];
   }
   {
+    name = "the menu of the tray takes its colors and its font from the theme";
+    outcome = match ".*(\"#[0-9a-fA-F]{3}|pixelSize: [0-9]).*" (
+      readFile ../foreign_code/cymenix/TrayMenu.qml
+    );
+    expectation = null;
+  }
+  {
     name = "quickshell colors its panel from the palette of the theme";
     outcome = background_color { appearance.theme.adapter = "catppuccin"; };
     expectation = [ "#24273a" ];
   }
   {
+    name = "quickshell names no theme of icons where the person has no icons";
+    outcome = session_variables { };
+    expectation = [ ];
+  }
+  {
+    name = "quickshell names the theme of icons of the appearance";
+    outcome = session_variables { appearance.icons.adapter = "papirus"; };
+    expectation = [
+      {
+        name = "QS_ICON_THEME";
+        value = "Papirus-Dark";
+      }
+    ];
+  }
+  {
+    name = "the configuration cymenix names no theme of icons of its own";
+    outcome = match ".*pragma IconTheme.*" (
+      readFile ../foreign_code/cymenix/shell.qml
+    );
+    expectation = null;
+  }
+  {
     name = "qs-mail counts no mail where the person has no synchronization of mail";
     outcome = match ".*mailbox_directory=\"\"\n.*" mail_text != null;
     expectation = true;
+  }
+  {
+    name = "the configuration cymenix states that the panel serves the notifications";
+    outcome = (panel_instance { } { }).interface.notification_service;
+    expectation = "presence";
+  }
+  {
+    name = "a configuration that serves no notifications states their absence";
+    outcome =
+      (panel_instance {
+        configuration.notification_service = "absence";
+      } { }).interface.notification_service;
+    expectation = "absence";
   }
 ]

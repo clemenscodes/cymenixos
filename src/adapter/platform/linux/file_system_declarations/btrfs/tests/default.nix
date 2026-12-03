@@ -1,7 +1,13 @@
-{ core }:
+{ cymenixos }:
 let
-  inherit (builtins) elemAt filter head;
-  inherit (core.module_system) filling type;
+  inherit (builtins)
+    elemAt
+    filter
+    head
+    match
+    removeAttrs
+    ;
+  inherit (cymenixos) filling type;
   ports.flavors = {
     startup.initramfs.key = "flavors.(flavor).startup.initramfs";
     base.hierarchy.key = "flavors.(flavor).base.hierarchy";
@@ -9,13 +15,18 @@ let
   lib = {
     optional = condition: element: if condition then [ element ] else [ ];
     optionals = condition: elements: if condition then elements else [ ];
+    concatStrings = builtins.concatStringsSep "";
   };
   declaration = import ../. {
-    inherit core ports;
-    packages = {
-      inherit lib;
-      btrfs-progs = "/btrfs-progs";
-      util-linux = "/util-linux";
+    cymenixos = cymenixos // {
+      inherit ports;
+      packages = {
+        inherit lib;
+        btrfs-progs = "/btrfs-progs";
+        coreutils = "/coreutils";
+        writeShellApplication = application: { outPath = application.text; };
+        util-linux = "/util-linux";
+      };
     };
   };
   errors =
@@ -43,6 +54,7 @@ let
         value = { inherit subvolumes; };
       };
       inherit device;
+      entries.partition = "system";
     };
   initramfs_work = result: (elemAt result.contributions 1).value;
   root_steps = arguments: (initramfs_work (outcome arguments)).steps.root;
@@ -60,6 +72,22 @@ let
     mount_point = "/";
     lifetime = "start";
   };
+  root_subvolume_writer =
+    (outcome {
+      mount_point = "/";
+      subvolumes = {
+        root = renewed;
+        logs.mount_point = "/var/log";
+      };
+    }).interface.writer;
+  home_interface =
+    (outcome {
+      mount_point = "/";
+      subvolumes = {
+        inherit home;
+        logs.mount_point = "/var/log";
+      };
+    }).interface;
 in
 [
   {
@@ -117,19 +145,47 @@ in
   }
   {
     name = "the interface of a btrfs maps its subvolumes to their mount points";
-    outcome =
-      (outcome {
-        mount_point = "/";
-        subvolumes = {
-          inherit home;
-        };
-      }).interface;
+    outcome = removeAttrs home_interface [ "writer" ];
     expectation = {
       format = "btrfs";
       device = "PARTUUID=5f39a1fb";
       mount_point = "/";
-      subvolumes.home.mount_point = "/home";
+      subvolumes = {
+        home.mount_point = "/home";
+        logs.mount_point = "/var/log";
+      };
     };
+  }
+  {
+    name = "the writer of a btrfs fills every subvolume with its mount point and labels it";
+    outcome = map (pattern: match pattern home_interface.writer != null) [
+      ".*chown --recursive 0:0 \"[$]directory\".*"
+      ".*mkdir --parents \"[$]directory/home\"\n.*"
+      ".*mv \"[$]directory/var/log\" \"[$]directory/logs\".*"
+      (
+        ".*--label \"system\" --rootdir \"[$]directory\" "
+        + "--subvol rw:home --subvol rw:logs \"[$]file\".*"
+      )
+    ];
+    expectation = [
+      true
+      true
+      true
+      true
+    ];
+  }
+  {
+    name = "the writer moves the rest of a tree into the subvolume at the root";
+    outcome = map (pattern: match pattern root_subvolume_writer != null) [
+      ".*top=\"[$]directory.top\"\nmkdir \"[$]top\"\n.*"
+      ".*mv \"[$]directory/var/log\" \"[$]top/logs\"\nmkdir \"[$]directory/var/log\"\n.*"
+      ".*mv \"[$]directory\" \"[$]top/root\"\nmv \"[$]top\" \"[$]directory\"\n.*"
+    ];
+    expectation = [
+      true
+      true
+      true
+    ];
   }
   {
     name = "the hierarchy provides the tools of btrfs, the initramfs its module";
@@ -330,7 +386,7 @@ in
   {
     name = "a subvolume at / of a btrfs that is no root is an error";
     outcome =
-      map core.error.description
+      map cymenixos.error.description
         (outcome {
           subvolumes.root = renewed;
         }).errors;
@@ -345,7 +401,7 @@ in
   {
     name = "a second subvolume at / of the root is an error";
     outcome =
-      map core.error.description
+      map cymenixos.error.description
         (outcome {
           mount_point = "/";
           subvolumes = {
@@ -372,8 +428,8 @@ in
       subvolumes = { inherit home; };
     });
     expectation = [
-      core.storage.device_retry
-      core.storage.device_retry
+      cymenixos.storage.device_retry
+      cymenixos.storage.device_retry
     ];
   }
 ]

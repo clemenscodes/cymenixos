@@ -1,9 +1,4 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) readFile replaceStrings;
   inherit (packages)
@@ -16,7 +11,12 @@ let
     writeText
     ;
   inherit (lib) getExe;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    ;
   inherit (ports.flavors.session) desktop;
   inherit (ports.flavors.security.authentication) stack;
   template = readFile ./foreign_code/hyprlock.conf;
@@ -37,19 +37,16 @@ adapter {
   implementation =
     { node, dependencies, ... }:
     let
-      theme = core.concern.binding {
-        interface = dependencies.theme;
-        exception = node.appearance.theme;
-      };
-      theme_errors = core.concern.errors {
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
         exception = node.appearance.theme;
         path = [
           "appearance"
           "theme"
         ];
-        key = ports.flavors.appearance.theme.key;
       };
+      theme = theme_concern.value;
       background = replaceStrings [ "#" ] [ "" ] theme.palette.background;
       color = if theme == null then default_color else "rgb(${background})";
       inherit (dependencies) directories;
@@ -78,7 +75,7 @@ adapter {
       };
     in
     {
-      errors = theme_errors;
+      inherit (theme_concern) errors;
       interface.command = getExe lock;
       contributions = [
         (contribution stack { services = [ authentication_service ]; })

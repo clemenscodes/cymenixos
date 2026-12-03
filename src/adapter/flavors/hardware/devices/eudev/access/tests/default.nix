@@ -1,6 +1,6 @@
-{ packages }:
+{ cymenixos, ... }:
 let
-  inherit (packages) lib;
+  inherit (cymenixos.packages) lib;
   inherit (lib) hasInfix;
   access_table = import ../. { inherit lib; };
   audio_access = {

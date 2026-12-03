@@ -305,8 +305,22 @@
         ${system} = {
           linux = import ./src/adapter/platform/linux {
             core = import ./src/core;
-            packages = pkgs;
+            packages = pkgs // {
+              cymenixvim = inputs.cymenixvim.packages.${system}.default // {
+                source = inputs.cymenixvim.outPath;
+              };
+            };
           };
+        };
+      };
+
+      lib = {
+        ${system} = self.platforms.${system}.linux;
+      };
+
+      machine_run = {
+        ${system} = pkgs.callPackage ./nix/flake/machine_run {
+          core = import ./src/core;
         };
       };
 

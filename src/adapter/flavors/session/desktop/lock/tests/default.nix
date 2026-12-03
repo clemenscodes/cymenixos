@@ -1,6 +1,6 @@
-{ platform }:
+{ cymenixos, ... }:
 let
-  lock = platform.tree.nodes."flavors/session/desktop/lock";
+  lock = cymenixos.tree.nodes."flavors/session/desktop/lock";
 in
 [
   {

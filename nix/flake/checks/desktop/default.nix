@@ -8,13 +8,17 @@ let
   inherit (builtins) concatStringsSep;
   inherit (packages)
     coreutils
+    dejavu_fonts
+    fontconfig
     gnugrep
-    hyprland
     lib
+    polkit
     procps
+    socat
+    util-linux
     writeShellApplication
-    zsh
     ;
+  inherit (platform.packages) hyprland;
   inherit (lib) getExe recursiveUpdate;
   inherit (core) permission process;
   inherit (permission) condition resources;
@@ -27,7 +31,7 @@ let
     session_output_commands
     successor_step
     ;
-  report_text = text: report_invocation "[DESKTOP] ${text}";
+  report_text = text: report_invocation "probe: ${text}";
   home_paths = [
     ".config/kitty/kitty.conf"
     ".config/starship.toml"
@@ -74,8 +78,8 @@ let
     text = ''
       account_record=$(grep '^alice:' /etc/passwd)
       login_shell=$(cut --delimiter : --fields 7 <<< "$account_record")
-      echo "[DESKTOP] the login shell of alice is $login_shell."
-      if [ "$login_shell" != "${zsh}/bin/zsh" ]; then
+      echo "probe: login shell of alice: $login_shell"
+      if [ "$login_shell" != "/usr/bin/zsh" ]; then
         exit 1
       fi
     '';
@@ -87,12 +91,12 @@ let
       for home_path in ${quoted_list home_paths}; do
         path="/home/alice/$home_path"
         if [ ! -e "$path" ]; then
-          echo "[DESKTOP] the home of alice has no $home_path."
+          echo "probe: $home_path missing in home of alice"
           exit 1
         fi
         owner=$(stat --format %U "$path")
         if [ "$owner" != alice ]; then
-          echo "[DESKTOP] $home_path in the home of alice belongs to $owner."
+          echo "probe: $home_path of alice owned by $owner"
           exit 1
         fi
       done
@@ -110,7 +114,24 @@ let
       session_environment=$(tr '\0' '\n' < "/proc/$session_process/environ")
       if ! grep --quiet --line-regexp 'EDITOR=nvim' <<< "$session_environment"
       then
-        echo "[DESKTOP] the session of alice has no EDITOR."
+        echo "probe: EDITOR missing for alice"
+        exit 1
+      fi
+    '';
+  };
+  realtime_program = writeShellApplication {
+    name = "realtime-probe";
+    runtimeInputs = [
+      coreutils
+      gnugrep
+      procps
+    ];
+    text = ''
+      sound_process=$(pgrep --uid alice --exact --oldest pipewire)
+      scheduling_classes=$(ps -L --pid "$sound_process" --format cls=)
+      if ! grep --quiet --extended-regexp 'FF|RR' <<< "$scheduling_classes"
+      then
+        echo "probe: no realtime thread in pipewire of alice"
         exit 1
       fi
     '';
@@ -119,69 +140,150 @@ let
     name = "service-absence-probe";
     runtimeInputs = [
       coreutils
+      polkit.bin
       procps
     ];
     text = ''
       account_identifier=$(id --user bob)
       service_directory="/run/user/$account_identifier/service"
       if [ ! -e "$service_directory/session_bus/run" ]; then
-        echo "[DESKTOP] the session of bob has no session bus."
+        echo "probe: session bus missing for bob"
         exit 1
       fi
       for service_name in ${quoted_list service_names}; do
         if [ -e "$service_directory/$service_name" ]; then
-          echo "[DESKTOP] the session of bob has the service $service_name."
+          echo "probe: service $service_name present for bob"
           exit 1
         fi
       done
       for program in ${quoted_list service_programs}; do
         if pgrep --uid bob --exact "$program"; then
-          echo "[DESKTOP] $program runs for bob."
+          echo "probe: $program running for bob"
           exit 1
         fi
       done
+      bus_process=$(pgrep --uid bob --exact --oldest dbus-daemon)
+      realtime_action=org.freedesktop.RealtimeKit1.acquire-real-time
+      if pkcheck --action-id "$realtime_action" --process "$bus_process"
+      then
+        echo "probe: realtime scheduling allowed for bob"
+        exit 1
+      else
+        authorization_status=$?
+      fi
+      if [ "$authorization_status" != 1 ]; then
+        echo "probe: pkcheck status $authorization_status"
+        exit 1
+      fi
+    '';
+  };
+  remote_desktop_program = writeShellApplication {
+    name = "remote-desktop-probe";
+    runtimeInputs = [
+      coreutils
+      gnugrep
+      procps
+      socat
+      util-linux
+    ];
+    text = ''
+      sunshine_process=$(pgrep --uid sunshine --oldest)
+      account_identifier=$(id --user alice)
+      sound_socket="/run/user/$account_identifier/pulse/native"
+      sound_server="PULSE_SERVER=unix:$sound_socket"
+      sunshine_environment=$(tr '\0' '\n' < "/proc/$sunshine_process/environ")
+      if ! grep --quiet --line-regexp --fixed-strings "$sound_server" \
+        <<< "$sunshine_environment"; then
+        echo "probe: sound socket of alice missing for sunshine"
+        exit 1
+      fi
+      while IFS= read -r session_variable; do
+        variable_name=''${session_variable%%=*}
+        if ! grep --quiet "^$variable_name=" <<< "$sunshine_environment"; then
+          echo "probe: $variable_name missing for sunshine"
+          exit 1
+        fi
+      done < /etc/environment
+      encoder_report="Found H.264 encoder"
+      if ! grep --quiet --fixed-strings "$encoder_report" \
+        /var/log/sunshine/current; then
+        echo "probe: no encoder for sunshine yet"
+        exit 1
+      fi
+      setpriv --reuid=sunshine --regid=sunshine --init-groups \
+        socat -u OPEN:/dev/null "UNIX-CONNECT:$sound_socket"
+    '';
+  };
+  font_program = writeShellApplication {
+    name = "font-probe";
+    runtimeInputs = [
+      coreutils
+      fontconfig.bin
+      gnugrep
+    ];
+    text = ''
+      font_file=/usr/share/fonts/truetype/DejaVuSans.ttf
+      font_files=$(fc-list --format '%{file}\n')
+      if ! grep --quiet --line-regexp --fixed-strings "$font_file" \
+        <<< "$font_files"; then
+        echo "probe: $font_file missing in fc-list"
+        exit 1
+      fi
+      if [ -d /var/cache/fontconfig ]; then
+        scanned_caches=$(find /var/cache/fontconfig -type f -name '*.cache-*')
+        if [ -n "$scanned_caches" ]; then
+          echo "probe: fonts scanned into $scanned_caches"
+          exit 1
+        fi
+      fi
     '';
   };
   program_invocation = program: process.invocation (getExe program) [ ];
-  service_text = program: "${program} runs in the session of alice";
-  absence_text = "the session of bob runs none of the services of alice";
+  service_text = program: "${program} running for alice";
+  absence_text = "services of alice and realtime absent for bob";
+  remote_desktop_text = "sunshine running, sound socket of alice open";
+  font_text = "fonts of /usr/share/fonts listed from generation cache";
   probe_steps = [
     (retried_step "session" session_probe [ ])
-    (successor_step "session_report" (report_text "Hyprland runs for alice") [
+    (successor_step "session_report" (report_text "hyprland running for alice") [
       "session"
     ])
     (retried_step "panel" panel_probe [ "session_report" ])
-    (successor_step "panel_report" (report_text "the panel of alice runs") [
+    (successor_step "panel_report" (report_text "panel running for alice") [
       "panel"
     ])
     (successor_step "shell" (program_invocation shell_program) [
       "panel_report"
     ])
-    (successor_step "shell_report" (report_text "alice logs in to zsh") [
+    (successor_step "shell_report" (report_text "login shell zsh for alice") [
       "shell"
     ])
     (successor_step "home" (program_invocation home_program) [
       "shell_report"
     ])
-    (successor_step "home_report"
-      (report_text "the roles of alice placed her files as hers")
+    (successor_step "home_report" (report_text "role files of alice owned by alice")
       [ "home" ]
     )
     (successor_step "editor" (program_invocation editor_program) [
       "home_report"
     ])
-    (successor_step "editor_report"
-      (report_text "the environment of alice names EDITOR")
-      [ "editor" ]
-    )
+    (successor_step "editor_report" (report_text "EDITOR set for alice") [
+      "editor"
+    ])
     (retried_step "pipewire" (alice_process_probe "pipewire") [
       "editor_report"
     ])
     (successor_step "pipewire_report" (report_text (service_text "pipewire")) [
       "pipewire"
     ])
-    (retried_step "wireplumber" (alice_process_probe "wireplumber") [
+    (retried_step "realtime" (program_invocation realtime_program) [
       "pipewire_report"
+    ])
+    (successor_step "realtime_report" (report_text "pipewire of alice in realtime")
+      [ "realtime" ]
+    )
+    (retried_step "wireplumber" (alice_process_probe "wireplumber") [
+      "realtime_report"
     ])
     (successor_step "wireplumber_report" (report_text (
       service_text "wireplumber"
@@ -199,6 +301,16 @@ let
     ])
     (successor_step "absence" (program_invocation absence_program) [ "bus" ])
     (successor_step "absence_report" (report_text absence_text) [ "absence" ])
+    (successor_step "font" (program_invocation font_program) [
+      "absence_report"
+    ])
+    (successor_step "font_report" (report_text font_text) [ "font" ])
+    (retried_step "remote_desktop" (program_invocation remote_desktop_program) [
+      "font_report"
+    ])
+    (successor_step "remote_desktop_report" (report_text remote_desktop_text) [
+      "remote_desktop"
+    ])
   ];
   session_log = "/home/alice/session.log";
   session_command = concatStringsSep " " [
@@ -209,7 +321,9 @@ let
   alice_grant = permission.grant resources.graphics [ "use" ] {
     condition = condition.presence;
   };
+  realtime_grant = permission.grant resources.realtime_scheduling [ "use" ] { };
   desktop_flavor = recursiveUpdate machine_run.console_flavor {
+    base.hierarchy.programs = [ dejavu_fonts.minimal ];
     hardware.graphics.virtio.adapter = "mesa";
     audio.server.adapter = "pipewire";
     appearance = {
@@ -230,6 +344,7 @@ let
       login.adapter = "elogind";
       account_services.adapter = "turnstile";
     };
+    network.remote.desktop.adapter = "sunshine";
     services = {
       message_bus.adapter = "dbus";
       programs = {
@@ -247,15 +362,37 @@ let
       authentication.stack.adapter = "linux_pam";
       authorization = {
         adapter = "polkit";
-        accounts.alice.grants = [ alice_grant ];
+        accounts.alice.grants = [
+          alice_grant
+          realtime_grant
+        ];
+        service_identities.sunshine.acknowledgement =
+          permission.acknowledgement.machine_authority;
       };
       realtime_priority.adapter = "rtkit";
     };
-    display.manager = {
-      adapter = "greetd";
-      adapters.greetd.initial_session = {
-        account = "alice";
-        command = session_command;
+    display = {
+      fonts = {
+        adapter = "fontconfig";
+        families = {
+          monospace = "Iosevka Nerd Font Mono";
+          sans_serif = "Iosevka Nerd Font";
+          serif = "Iosevka Nerd Font";
+        };
+        replacement = {
+          family = "Iosevka Nerd Font";
+          families = [ "system-ui" ];
+        };
+      };
+      manager = {
+        adapter = "greetd";
+        automatic_login = {
+          account = "alice";
+          session = {
+            desktop_entry = "hyprland.desktop";
+            command = session_command;
+          };
+        };
       };
     };
   };
@@ -289,7 +426,6 @@ let
       desktop = {
         adapter = "hyprland";
         panel.adapter = "quickshell";
-        notifications.adapter = "swaync";
       };
     };
   };
@@ -311,8 +447,8 @@ machine_run.gate {
   name = "desktop";
   inherit machine;
   boot_source = "kernel";
-  report_tag = "DESKTOP";
-  success_report = "\\[DESKTOP\\] ${absence_text}";
+  report_tag = "desktop";
+  success_report = "probe: ${remote_desktop_text}";
   memory = "2048";
   display_arguments = "-vga none -device virtio-vga";
   error_reports = [
@@ -320,10 +456,5 @@ machine_run.gate {
     "error: authentication error"
     "unable to start greeter"
   ];
-  error_commands = session_output_commands "DESKTOP" session_log;
-  success_commands = ''
-    echo "[DESKTOP] alice logs in to zsh, her roles placed her files as hers," \
-      "her environment names EDITOR, Hyprland runs her panel, her session" \
-      "runs her services, and the session of bob runs none of them."
-  '';
+  error_commands = session_output_commands "desktop" session_log;
 }

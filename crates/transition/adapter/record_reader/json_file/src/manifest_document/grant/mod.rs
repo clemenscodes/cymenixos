@@ -6,7 +6,7 @@ use transition_core_permission::grant::parts::GrantParts;
 
 use principal::PrincipalDocument;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GrantDocument {
     principal: PrincipalDocument,
@@ -57,7 +57,7 @@ mod tests {
         let line = document
             .map(|grant_document| Grant::from(grant_document).to_string())
             .map_err(|error| error.to_string());
-        let expectation = "the account alice has audio.use through the role desktop, \
+        let expectation = "account alice: audio.use, role desktop, \
              in an active local session, by session_access_control_list";
         assert_eq!(line, Ok(expectation.to_owned()));
     }

@@ -1,7 +1,8 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  desktop = import ../. { inherit core; };
+  inherit (builtins) attrNames;
+  inherit (cymenixos) type;
+  inherit (cymenixos.tree.ports.flavors.network.remote) desktop;
   errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -36,6 +37,14 @@ in
     name = "a remote desktop belongs to the machine";
     outcome = map (marker: marker.name) desktop.markers;
     expectation = [ "authority.machine" ];
+  }
+  {
+    name = "a remote desktop reads the login and the sound of every user of its flavor";
+    outcome = attrNames desktop.dependencies;
+    expectation = [
+      "audio"
+      "login"
+    ];
   }
   {
     name = "the cost of a remote desktop is its activation";

@@ -1,7 +1,7 @@
 # GnuPG
 
 The adapter `gnupg` of the port `flavors.(flavor).applications.keys.agent`: GnuPG among the
-programs of the user, its agent as a service of the user, `gpg-agent` in the foreground, and its
+programs of the user, its agent as a service of the user, and its
 directory `.gnupg`, which the user alone reads and the machine keeps across starts.
 `.gnupg/gpg-agent.conf`, from `foreign_code/gpg-agent.conf`, names the program of the setting
 `passphrase.prompt`, `pinentry-curses` by default, which requests the passphrase of a key, and
@@ -10,7 +10,17 @@ directory `.gnupg`, which the user alone reads and the machine keeps across star
 it with other programs. Every interactive zsh of the user runs `foreign_code/initialization.zsh`,
 which sets `GPG_TTY` to its terminal, where the prompt requests the passphrase.
 
+`gpg-agent --daemon` always forks, and its first process ends at once, so a supervisor would start
+it again and again while the agent of the first start keeps the socket. The service therefore runs
+`gpg-agent` with a program, `sleep infinity`: its first process becomes that program, which the
+supervisor keeps, and the agent runs as its child and ends within four seconds once the
+program ends, so exactly one agent runs, the one of the service. The agent ignores what happens to
+its socket, so it keeps running where another program, such as the detector of the touch of a
+YubiKey, moves the socket aside and listens in its place.
+
 For every trusted key of the node, the activation of the home imports the public key from its
 file, then gives every such key ultimate trust and checks the trust database, so a signature by
-that key never warns that the key is not certified. Its interface offers `gpg2` of its package as
+that key never warns that the key is not certified. Every such step runs with `--no-autostart`, since a public key needs no
+agent: an agent the activation started would own the socket, and the agent of the session would
+end at once and be restarted again and again. Its interface offers `gpg2` of its package as
 the program that signs.

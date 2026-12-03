@@ -1,4 +1,4 @@
-{ platform, ... }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     concatStringsSep
@@ -7,7 +7,7 @@ let
     parseDrvName
     ;
   adapter =
-    platform.tree.nodes."flavors/base/userspace_file_systems".adapters.fuse;
+    cymenixos.tree.nodes."flavors/base/userspace_file_systems".adapters.fuse;
   node_for = mount_sharing: { inherit mount_sharing; };
   outcome =
     mount_sharing: adapter.implementation { node = node_for mount_sharing; };
@@ -26,22 +26,16 @@ in
     expectation = [ "flavors.base.hierarchy" ];
   }
   {
-    name = "fuse brings both generations of its program as programs";
+    name = "fuse brings libfuse 3 as its program, since nixpkgs removed libfuse 2";
     outcome =
       map (program: (parseDrvName program.name).name)
         (hierarchy "account").programs;
-    expectation = [
-      "fuse"
-      "fuse"
-    ];
+    expectation = [ "fuse" ];
   }
   {
-    name = "fuse places its two privileged programs below the usr";
+    name = "fuse places its privileged program below the usr";
     outcome = map (program: program.path) privileged_programs;
-    expectation = [
-      "/usr/bin/fusermount"
-      "/usr/bin/fusermount3"
-    ];
+    expectation = [ "/usr/bin/fusermount3" ];
   }
   {
     name = "fuse states one configuration file";

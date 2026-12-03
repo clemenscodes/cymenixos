@@ -1,4 +1,4 @@
-{ platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
@@ -7,7 +7,7 @@ let
     parseDrvName
     ;
   yubikey =
-    platform.tree.nodes."flavors/security/tokens/hardware_token".adapters.yubikey;
+    cymenixos.tree.nodes."flavors/security/tokens/hardware_token".adapters.yubikey;
   yielded = yubikey.implementation {
     node = { };
     settings = { };

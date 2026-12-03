@@ -1,6 +1,6 @@
-{ platform }:
+{ cymenixos, ... }:
 let
-  inherit (platform.tree) nodes;
+  inherit (cymenixos.tree) nodes;
   appearance = nodes."flavors/appearance";
   fonts = nodes."flavors/appearance/fonts";
   presence_name = identifier: nodes.${identifier}.port.presence.name;
@@ -8,6 +8,7 @@ let
   port_identifiers = [
     "flavors/appearance/theme"
     "flavors/appearance/cursor"
+    "flavors/appearance/icons"
     "flavors/appearance/fonts"
     "flavors/appearance/fonts/text"
     "flavors/appearance/fonts/monospace"
@@ -22,11 +23,12 @@ in
     expectation = "scope";
   }
   {
-    name = "the appearance contains its theme, cursor, fonts and toolkits";
+    name = "the appearance contains its theme, cursor, icons, fonts and toolkits";
     outcome = appearance.children;
     expectation = [
       "cursor"
       "fonts"
+      "icons"
       "theme"
       "toolkits"
     ];

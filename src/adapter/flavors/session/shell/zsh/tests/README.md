@@ -7,4 +7,5 @@ of its user, its interface with its program alone, the defaults of the history, 
 aliases and the variables, which leave the variable of a Wayland desktop to the desktop, the
 refused values and the flat key of the history, and the run commands that the initialization of a
 prompt, the conclusion of a multiplexer, the history and the aliases alice prefers, and the theme
-of the appearance each change, while the run commands of bob stay as the flavor states them.
+of the appearance each change, down to the separators, the options and the first word of a command,
+while the run commands of bob stay as the flavor states them.

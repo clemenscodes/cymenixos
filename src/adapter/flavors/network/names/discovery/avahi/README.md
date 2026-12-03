@@ -2,7 +2,7 @@
 
 The adapter `avahi` of the port `flavors.(flavor).network.names.discovery`: `avahi-daemon` as
 the service `avahi`, which publishes the name of the machine through multicast DNS in the domain
-`local` and answers for it on the local network, running as the account `avahi` and configured
+`local` and responds for it on the local network, running as the account `avahi` and configured
 by `/etc/avahi/avahi-daemon.conf`: no domain, no hardware information,
 no workstation, no reflector and no limits of resources. The daemon takes the host name of
 the kernel, which the identity of the machine sets. It opens UDP port 5353 in the firewall and
@@ -14,7 +14,7 @@ The library `nss-mdns` joins the programs of the generation, so that `/usr/lib` 
 [NOTFOUND=return]` for the line `hosts` of `/etc/nsswitch.conf`, so that a name such as
 `machine.local` resolves. The
 glibc of nixpkgs loads no module of names from `/usr/lib`, so the service `name_service_cache`,
-`nsncd` with that library on its path, answers every lookup on `/run/nscd/socket`, where that
-glibc asks first.
+`nsncd` with that library on its path, responds to every lookup on `/run/nscd/socket`, which that
+glibc queries first.
 
 The daemon writes its log to its standard error, which the log of its service keeps.

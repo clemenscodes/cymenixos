@@ -1,41 +1,26 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution filling type;
   inherit (builtins)
     attrNames
-    elemAt
+    attrValues
     filter
     head
     match
     readFile
     ;
-  inherit (core.module_system) contribution filling type;
-  machine_assembly = import ../../../../../../application/machine_assembly {
-    inherit core;
-  };
-  fixture = import ../../../../tests/fixture { inherit core platform; };
-  kitty = platform.tree.nodes."flavors/applications/terminal".adapters.kitty;
+  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
+  kitty = cymenixos.tree.nodes."flavors/applications/terminal".adapters.kitty;
   terminal_path = "preferences.alice.flavors.console.applications.terminal";
   appearance_machine =
     appearance: socket: preferences:
-    machine_assembly {
-      inherit (platform) tree;
-      configuration = {
-        system.users = {
-          adapter = "account_database";
-          accounts.alice = { };
-        };
-        flavors = {
-          default_flavor = "console";
-          console = {
-            inherit appearance;
-            applications.terminal = {
-              adapter = "kitty";
-              adapters.kitty.remote_control.socket = socket;
-            };
-          };
-        };
-        inherit preferences;
+    fixture.machine {
+      applications.terminal = {
+        adapter = "kitty";
+        adapters.kitty.remote_control.socket = socket;
       };
+      flavor = { inherit appearance; };
+      alice = preferences.alice or { };
     };
   machine = appearance_machine { };
   font_appearance = size: {
@@ -45,9 +30,46 @@ let
     };
   };
   theme_appearance.theme.adapter = "catppuccin";
+  theme_machine = appearance_machine theme_appearance "unix:/tmp/kitty" { };
+  macchiato_colors = {
+    foreground = "#cad3f5";
+    background = "#24273a";
+    selection_foreground = "#24273a";
+    selection_background = "#f4dbd6";
+    cursor = "#f4dbd6";
+    cursor_text_color = "#24273a";
+    url_color = "#f4dbd6";
+    active_border_color = "#b7bdf8";
+    inactive_border_color = "#6e738d";
+    bell_border_color = "#eed49f";
+    wayland_titlebar_color = "system";
+    macos_titlebar_color = "system";
+    active_tab_foreground = "#181926";
+    active_tab_background = "#c6a0f6";
+    inactive_tab_foreground = "#cad3f5";
+    inactive_tab_background = "#1e2030";
+    tab_bar_background = "#181926";
+    mark1_foreground = "#24273a";
+    color0 = "#494d64";
+    color8 = "#5b6078";
+    color1 = "#ed8796";
+    color9 = "#ed8796";
+    color2 = "#a6da95";
+    color10 = "#a6da95";
+    color3 = "#eed49f";
+    color11 = "#eed49f";
+    color4 = "#8aadf4";
+    color12 = "#8aadf4";
+    color5 = "#f5bde6";
+    color13 = "#f5bde6";
+    color6 = "#8bd5ca";
+    color14 = "#8bd5ca";
+    color7 = "#b8c0e0";
+    color15 = "#a5adcb";
+  };
   flavor_machine = machine "unix:/tmp/kitty" { };
   terminal_contributions =
-    assembled_machine: assembled_machine.contributions.${terminal_path};
+    assembled_machine: assembled_machine.outcome.contributions.${terminal_path};
   field_values =
     path: contribution.values path (terminal_contributions flavor_machine);
   inherit (fixture) program_name;
@@ -66,10 +88,7 @@ let
     );
   setting_value =
     name: assembled_machine:
-    let
-      found = setting_line name assembled_machine;
-    in
-    if found == null then null else elemAt found 1;
+    fixture.second_capture (setting_line name assembled_machine);
   appearance_values =
     names: assembled_machine:
     let
@@ -106,13 +125,13 @@ in
 [
   {
     name = "the machine of kitty for alice assembles without errors";
-    outcome = map core.error.description flavor_machine.errors;
+    outcome = map cymenixos.error.description flavor_machine.errors;
     expectation = [ ];
   }
   {
     name = "kitty is the terminal of alice in her flavor";
-    outcome = flavor_machine.interfaces.${terminal_path};
-    expectation = {
+    outcome = flavor_machine.outcome.interfaces.${terminal_path};
+    expectation.application = {
       command = "kitty";
       desktop_entry = "kitty.desktop";
       media_types = [ ];
@@ -203,8 +222,39 @@ in
       "#cad3f5"
       "#24273a"
       "#ed8796"
-      "#8aadf4"
+      "#f4dbd6"
     ];
+  }
+  {
+    name = "catppuccin macchiato colors kitty as its theme of catppuccin does";
+    outcome = appearance_values (attrNames macchiato_colors) theme_machine;
+    expectation = attrValues macchiato_colors;
+  }
+  {
+    name = "kitty colors one mark of its own for every mark of the theme";
+    outcome = appearance_values [
+      "mark1_background"
+      "mark2_background"
+      "mark3_background"
+      "mark4_background"
+    ] theme_machine;
+    expectation = [
+      "#b7bdf8"
+      "#c6a0f6"
+      "#7dc4e4"
+      null
+    ];
+  }
+  {
+    name = "the exception of the terminal of alice binds a color of its own";
+    outcome = setting_value "color4" (
+      appearance_machine theme_appearance "unix:/tmp/kitty" {
+        alice.applications.terminal.appearance.theme.palette = {
+          terminal.regular_colors.blue = "#0000ff";
+        };
+      }
+    );
+    expectation = "#0000ff";
   }
   {
     name = "the exception of the terminal of alice binds its monospace font";
@@ -214,6 +264,16 @@ in
       }
     );
     expectation = "14";
+  }
+  {
+    name = "the exception of the terminal of alice binds a family of its own";
+    outcome = setting_value "font_family" (
+      appearance_machine (font_appearance 12) "unix:/tmp/kitty" {
+        alice.applications.terminal.appearance.fonts.monospace.family =
+          "Iosevka Nerd Font";
+      }
+    );
+    expectation = "Iosevka Nerd Font";
   }
   {
     name = "the font the entry of alice states wins over that of the flavor";

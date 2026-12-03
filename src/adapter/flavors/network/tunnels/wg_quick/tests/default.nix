@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     baseNameOf
@@ -7,9 +7,9 @@ let
     head
     match
     ;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos) filling type;
   node_path = "flavors/network/tunnels";
-  wg_quick = platform.tree.nodes.${node_path}.adapters.wg_quick;
+  wg_quick = cymenixos.tree.nodes.${node_path}.adapters.wg_quick;
   peer = {
     public_key = "peerkey";
     allowed_addresses = [ "0.0.0.0/0" ];
@@ -68,14 +68,14 @@ let
     context = { };
   };
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  contribution_of =
+  receiver_contribution =
     receiver:
     let
       receiver_presence = contribution: receiver_name contribution == receiver;
     in
     (head (filter receiver_presence implementation.contributions)).value;
-  hierarchy = contribution_of "flavors.base.hierarchy";
-  service = head (contribution_of "flavors.startup.init").services;
+  hierarchy = receiver_contribution "flavors.base.hierarchy";
+  service = head (receiver_contribution "flavors.startup.init").services;
   file = head hierarchy.configuration_files;
 in
 [
@@ -107,7 +107,7 @@ in
     outcome = {
       inherit (service) name;
       program = baseNameOf service.invocation.program;
-      arguments = service.invocation.arguments;
+      inherit (service.invocation) arguments;
     };
     expectation = {
       name = "tunnel_wg0";

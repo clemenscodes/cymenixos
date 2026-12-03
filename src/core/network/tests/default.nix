@@ -6,7 +6,7 @@ let
     type = wifi.network;
     value = {
       name = "home";
-      passphrase_file = "/run/secrets/home_passphrase";
+      passphrase.file = "/run/secrets/home_passphrase";
     };
   };
   opening_variants =
@@ -21,6 +21,21 @@ let
       opening_errors = if type_errors == [ ] then rule_errors else type_errors;
     in
     map (opening_error: opening_error.variant) opening_errors;
+  passphrase_variants =
+    passphrase:
+    let
+      arguments = {
+        type = wifi.network;
+        value = {
+          name = "home";
+          inherit passphrase;
+        };
+      };
+      type_errors = type.errors arguments;
+      rule_errors = type.specification_errors arguments;
+      passphrase_errors = if type_errors == [ ] then rule_errors else type_errors;
+    in
+    map (passphrase_error: passphrase_error.variant) passphrase_errors;
   dns_opening = {
     protocol = "user_datagram_protocol";
     port = 53;
@@ -67,7 +82,34 @@ in
     };
   }
   {
-    name = "a wifi network names the file of its passphrase, never the text";
+    name = "a wifi network reads its passphrase from its file or from a variable of its secrets";
+    outcome = map passphrase_variants [
+      { file = "/run/secrets/home_passphrase"; }
+      { variable = "home_psk"; }
+    ];
+    expectation = [
+      [ ]
+      [ ]
+    ];
+  }
+  {
+    name = "a wifi network states exactly one source of its passphrase, and a variable by its name";
+    outcome = map passphrase_variants [
+      { }
+      {
+        file = "/run/secrets/home_passphrase";
+        variable = "home_psk";
+      }
+      { variable = "home psk\" accept"; }
+    ];
+    expectation = [
+      [ "type_mismatch" ]
+      [ "type_mismatch" ]
+      [ "type_mismatch" ]
+    ];
+  }
+  {
+    name = "a wifi network names the source of its passphrase, never the text";
     outcome = map (network_error: network_error.variant) (
       type.errors {
         type = wifi.network;
@@ -77,9 +119,6 @@ in
         };
       }
     );
-    expectation = [
-      "field_excess"
-      "field_absence"
-    ];
+    expectation = [ "type_mismatch" ];
   }
 ]

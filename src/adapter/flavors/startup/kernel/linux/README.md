@@ -1,15 +1,27 @@
 # Linux
 
 The adapter `linux` of the port `flavors.(flavor).startup.kernel`: the kernel of its `package`,
-`linux` of nixpkgs by default, with its image, its modules, and its `parameters` followed by those
-every contributor states. Its modules are those of the kernel joined with every package of
-`modules.packages`, such as a module built outside the tree of the kernel, in one tree with its
-index. They are a program of the generation, so they appear at `/usr/lib/modules`, where kmod
+`linux` of nixpkgs by default, with its image, its modules, and the `parameters` of its port
+followed by those every contributor states. The kernel of nixpkgs signs every module with a certificate of its own,
+derived from the module alone, and leaves the image without them, so a kernel that trusted them all
+would load thousands of certificates and print a line for each while it starts. The adapter signs
+every module of its tree anew instead, those of `modules.packages` included, in
+`module_signature` with one key it creates for that build alone and deletes before the build ends,
+so no private key reaches the store, and rebuilds the image from the built kernel with
+`rebuildImage` of nixpkgs, which inserts the one certificate of that key into the image without
+compiling the kernel again. The kernel then trusts every module it loads, and none taints it with
+`module verification failed`. Its modules are those of the kernel joined with every package of its own setting
+`modules.packages`, such as a module built outside the tree of the kernel, which is built for that
+package alone and so belongs to the adapter, in one tree with its index. They are a program of the generation, so they appear at `/usr/lib/modules`, where kmod
 finds them through `/lib/modules` and the device manager loads the module of every device.
 
-Every module of `modules.start` is loaded once while the machine starts, after the activation.
-The text `modules.configuration` is `/etc/modprobe.d/machine.conf`, such as the options of a
-module, followed by a line `blacklist` for every module a contributor names in
-`blacklisted_modules`, and the `tunables` of the settings and of every contributor, each a name of sysctl and its value,
+Every module of `modules.start` of the port is loaded once while the machine starts, after the
+activation. The text `modules.configuration` of the port is `/etc/modprobe.d/machine.conf`, such as the options of a
+module, followed by a line `blacklist` for every module of `modules.refusals` and every module a
+contributor names in `blacklisted_modules`, and the `tunables` of the port and of every contributor, each a name of sysctl and its value,
 are `/etc/sysctl.d/machine.conf`, which every activation loads; a contributor that names a
 tunable of the settings decides its value.
+
+`modules.refusals` is `snd_pcsp` by default: it and `pcspkr` both drive the speaker of a PC, the
+second to load fails with `Driver 'pcspkr' is already registered`, and `snd_pcsp` offers nothing
+beside a real sound card, so the kernel keeps `pcspkr` and its beep.

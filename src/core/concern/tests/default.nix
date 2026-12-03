@@ -1,6 +1,6 @@
 { core }:
 let
-  inherit (core.concern) binding;
+  inherit (core) concern;
   inherit (core.module_system) filling;
   inherit (core.appearance.structures) exception;
   monospace = {
@@ -13,17 +13,12 @@ let
     mode = "dark_mode";
     palette = {
       background = "#24273a";
+      accent = "#8aadf4";
       states = {
         error = "#ed8796";
         success = "#a6da95";
       };
     };
-    files = {
-      kitty = "/themes/macchiato.conf";
-      bat = "/themes/macchiato.tmTheme";
-    };
-    extensions.chromium = "cmpdlhmnmjhihmcfnigoememnffkimlk";
-    names.zed = "Catppuccin Macchiato";
   };
   role_exception =
     value:
@@ -35,18 +30,35 @@ let
     fonts.monospace.size = 14;
     theme = {
       palette.states.error = "#ff0000";
-      files.kitty = "/themes/night.conf";
+      palette.accent = "#ffffff";
     };
   };
   empty_exception = role_exception { };
-  bound_monospace = binding {
-    interface = monospace;
-    exception = stated_exception.fonts.monospace;
-  };
-  bound_theme = binding {
-    interface = theme;
-    exception = stated_exception.theme;
-  };
+  monospace_port.key = "flavors.(flavor).appearance.fonts.monospace";
+  theme_port.key = "flavors.(flavor).appearance.theme";
+  theme_path = [
+    "appearance"
+    "theme"
+  ];
+  bound_monospace =
+    (concern {
+      port = monospace_port;
+      interface = monospace;
+      exception = stated_exception.fonts.monospace;
+      path = [
+        "appearance"
+        "fonts"
+        "monospace"
+      ];
+    }).value;
+  theme_concern =
+    interface: exception:
+    concern {
+      port = theme_port;
+      inherit interface exception;
+      path = theme_path;
+    };
+  bound_theme = (theme_concern theme stated_exception.theme).value;
 in
 [
   {
@@ -58,75 +70,53 @@ in
   }
   {
     name = "an exception that states nothing keeps the interface whole";
-    outcome = binding {
-      interface = theme;
-      exception = empty_exception.theme;
-    };
+    outcome = (theme_concern theme empty_exception.theme).value;
     expectation = theme;
   }
   {
-    name = "a color of a state wins and every other color stays";
+    name = "a color of a state wins beside the stated accent and every other color stays";
     outcome = bound_theme.palette;
     expectation = theme.palette // {
+      accent = "#ffffff";
       states = theme.palette.states // {
         error = "#ff0000";
       };
     };
   }
   {
-    name = "a file of an exception replaces its format and keeps the others";
-    outcome = bound_theme.files;
+    name = "a color of the palette an exception states wins and the others stay";
+    outcome = {
+      inherit (bound_theme.palette) accent background;
+    };
     expectation = {
-      kitty = "/themes/night.conf";
-      bat = "/themes/macchiato.tmTheme";
+      accent = "#ffffff";
+      background = "#24273a";
     };
   }
   {
     name = "a concern the role does not receive stays absent";
-    outcome = binding {
-      interface = null;
-      exception = stated_exception.cursor;
-    };
+    outcome = (theme_concern null stated_exception.cursor).value;
     expectation = null;
   }
   {
     name = "an exception of a concern the flavor lacks is a concern absence";
-    outcome = map core.error.description (
-      core.concern.errors {
-        interface = null;
-        exception = stated_exception.theme;
-        path = [
-          "appearance"
-          "theme"
-        ];
-        key = "flavors.(flavor).appearance.theme";
-      }
-    );
+    outcome = map core.error.description (theme_concern null stated_exception.theme)
+    .errors;
     expectation = [
       (
-        "appearance.theme: the role states an exception of the concern "
-        + "flavors.(flavor).appearance.theme, and the flavor states no node of it"
+        "appearance.theme: exception of concern "
+        + "flavors.(flavor).appearance.theme, flavor states no node of it"
       )
     ];
   }
   {
     name = "an exception that states nothing needs no concern";
-    outcome = core.concern.errors {
-      interface = null;
-      exception = empty_exception.theme;
-      path = [ ];
-      key = "flavors.(flavor).appearance.theme";
-    };
+    outcome = (theme_concern null empty_exception.theme).errors;
     expectation = [ ];
   }
   {
     name = "an exception of a concern the flavor states is no error";
-    outcome = core.concern.errors {
-      interface = theme;
-      exception = stated_exception.theme;
-      path = [ ];
-      key = "flavors.(flavor).appearance.theme";
-    };
+    outcome = (theme_concern theme stated_exception.theme).errors;
     expectation = [ ];
   }
 ]

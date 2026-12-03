@@ -1,7 +1,4 @@
-{
-  core,
-  platform,
-}:
+{ cymenixos, ... }:
 let
   ports = {
     system.storage = {
@@ -22,12 +19,13 @@ let
     optionals = condition: elements: if condition then elements else [ ];
   };
   ext4 = import ../. {
-    inherit core ports;
-    inherit platform;
-    packages = {
-      inherit lib;
-      btrfs-progs = "/btrfs-progs";
-      util-linux = "/util-linux";
+    cymenixos = cymenixos // {
+      inherit ports;
+      packages = {
+        inherit lib;
+        btrfs-progs = "/btrfs-progs";
+        util-linux = "/util-linux";
+      };
     };
   };
   identifier = import ../../../../gpt/identifier {

@@ -1,13 +1,13 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) readFile replaceStrings;
   inherit (packages) direnv nix-direnv writeText;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    ;
   inherit (ports.flavors.session) shell;
   inherit (ports) preferences;
   library_template = readFile ./foreign_code/nix-direnv.sh;

@@ -1,16 +1,18 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution type;
   inherit (builtins)
     head
     match
     readFile
     storeDir
     ;
-  inherit (core.module_system) contribution type;
-  fixture = import ../../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../../tests/fixture {
+    inherit cymenixos platform;
+  };
   inherit (fixture) instance program_names entry_paths;
   mpd =
-    platform.tree.nodes."flavors/applications/media/music/server".adapters.mpd;
+    cymenixos.tree.nodes."flavors/applications/media/music/server".adapters.mpd;
   key = "media.music.server";
   flavor_server = applications: instance { inherit applications key; };
   directories.adapter = "xdg_user_dirs";
@@ -49,9 +51,8 @@ let
     let
       place = "preferences.${user}.flavors.console.applications.media.music.server";
       port = "flavors.(flavor).applications.files.directories";
-      absence = "with an adapter, and the configuration states none";
     in
-    "${place}: the dependency directories needs a node of the port ${port} ${absence}";
+    "${place}: dependency directories needs a node of port ${port} with an adapter";
   service_name = service: service.name;
   session_values = name: contribution.values [ "session" name ] contributions;
   login_services = contribution.values [
@@ -151,7 +152,7 @@ in
   }
   {
     name = "a server of music without directories of the person is an error";
-    outcome = map core.error.description directory_absence.errors;
+    outcome = map cymenixos.error.description directory_absence.errors;
     expectation = map directory_absence_error [
       "alice"
       "bob"

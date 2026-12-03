@@ -1,8 +1,10 @@
-{ core, platform }:
+{ cymenixos, platform, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (core.module_system) contribution;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  inherit (cymenixos)
+    contribution
+    ;
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     shell_work
@@ -23,7 +25,7 @@ in
 [
   {
     name = "a machine with the project variables of direnv assembles";
-    outcome = map core.error.description direnv.errors;
+    outcome = map cymenixos.error.description direnv.errors;
     expectation = [ ];
   }
   {

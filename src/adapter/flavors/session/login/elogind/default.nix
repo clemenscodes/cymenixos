@@ -1,26 +1,21 @@
-{
-  core,
-  ports,
-  packages,
-  platform,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) attrNames mapAttrs;
+  inherit (builtins) mapAttrs;
   inherit (packages)
     elogind
     writeShellApplication
     writeText
     ;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
-    structure
-    type
+    filling
+    packages
+    ports
+    process
     ;
-  inherit (structure) field;
-  inherit (core) process;
-  terminal_login = platform.terminal_login { inherit core packages; };
+  login = ports.flavors.session.login;
+  terminal_login = cymenixos.linux.terminal_login { inherit cymenixos; };
   session_commands = {
     lock = "lock-session";
     suspension = "suspend";
@@ -38,6 +33,16 @@ let
     in
     "${program}/bin/session-${name}";
   session_actions = mapAttrs session_program session_commands;
+  account_program = writeShellApplication {
+    name = "active-account";
+    runtimeInputs = [ elogind ];
+    text = ''
+      seat_session=$(loginctl show-seat seat0 --property=ActiveSession --value)
+      if [ -n "$seat_session" ]; then
+        loginctl show-session "$seat_session" --property=Name --value
+      fi
+    '';
+  };
   action_texts = {
     inaction = "ignore";
     power_off = "poweroff";
@@ -49,19 +54,17 @@ let
     suspension_then_hibernation = "suspend-then-hibernate";
     lock = "lock";
   };
-  action = type.enumeration (attrNames action_texts);
-  lid_switch_settings = structure "elogind lid switch" {
-    machine = field action { default = "suspension"; };
-    dock = field action { default = "inaction"; };
-  };
-  action_settings = structure "elogind actions" {
-    lid_switch = field lid_switch_settings { default = { }; };
-    power_key = field action { default = "power_off"; };
-  };
+  default_actions =
+    (filling {
+      type = login.settings;
+      value.actions = { };
+    }).actions;
   service = {
     name = "elogind";
     log.name = "elogind";
     invocation = process.invocation "${elogind}/libexec/elogind" [ ];
+    dependencies = [ ports.flavors.services.message_bus ];
+    readiness = cymenixos.linux.bus_name_readiness "org.freedesktop.login1";
   };
   session_registration = {
     kind = "session_registration";
@@ -75,7 +78,7 @@ let
   ];
 in
 adapter {
-  port = ports.flavors.session.login;
+  port = login;
   name = "elogind";
   receivers = [
     ports.flavors.startup.init
@@ -85,13 +88,10 @@ adapter {
     ports.flavors.security.authorization
     ports.flavors.base.hierarchy
   ];
-  settings = structure "elogind" {
-    actions = field action_settings { default = { }; };
-  };
   implementation =
-    { node, settings, ... }:
+    { node, ... }:
     let
-      inherit (settings) actions;
+      actions = if node.actions == null then default_actions else node.actions;
       lid_action = action_texts.${actions.lid_switch.machine};
       dock_action = action_texts.${actions.lid_switch.dock};
       power_key_action = action_texts.${actions.power_key};
@@ -106,8 +106,12 @@ adapter {
     {
       interface = {
         actions = session_actions;
-        presence.device_marker = "uaccess";
+        presence = {
+          device_marker = "uaccess";
+          account_program = "${account_program}/bin/active-account";
+        };
         runtime_directories = "creation";
+        seats = "management";
       };
       contributions = [
         (contribution ports.flavors.startup.init {

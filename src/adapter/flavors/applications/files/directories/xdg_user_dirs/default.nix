@@ -1,11 +1,12 @@
-{
-  core,
-  ports,
-  packages,
-  account_home,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    account_home
+    adapter
+    contribution
+    packages
+    ports
+    ;
   inherit (builtins)
     attrNames
     attrValues
@@ -13,10 +14,10 @@ let
     elem
     filter
     head
+    listToAttrs
     ;
   inherit (packages) lib writeText xdg-user-dirs;
   inherit (lib) concatMapStrings toUpper unique;
-  inherit (core.module_system) adapter contribution;
   inherit (ports) preferences;
   directory_variables = {
     desktop = [ "XDG_DESKTOP_DIR" ];
@@ -62,17 +63,31 @@ let
     in
     session_variable home name path;
   base_variables = home: map (base_variable home) (attrNames base_directories);
+  collection_entry = collection: {
+    inherit (collection) name;
+    value = collection.path;
+  };
 in
 adapter {
   port = ports.flavors.applications.files.directories;
   name = "xdg_user_dirs";
   receivers = [ preferences ];
   implementation =
-    { node, entries, ... }:
+    {
+      node,
+      entries,
+      contributions,
+      ...
+    }:
     let
       inherit (node) places collections contents;
       home = account_home entries.user;
       paths = places // collections;
+      contributed_collections = contribution.values [
+        "collections"
+      ] contributions;
+      contributed_paths = listToAttrs (map collection_entry contributed_collections);
+      interface_paths = contributed_paths // paths;
       content_paths = map content_path contents;
       place_line =
         place_name:
@@ -98,7 +113,7 @@ adapter {
       variables = directory_session_variables ++ base_variables home;
     in
     {
-      interface = { inherit paths; };
+      interface.paths = interface_paths;
       contributions = [
         (contribution preferences {
           programs = [ xdg-user-dirs ];

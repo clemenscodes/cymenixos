@@ -3,6 +3,7 @@
   stdenvNoCC,
   writeText,
   menu_search_path,
+  format,
 }:
 let
   inherit (builtins) concatStringsSep;
@@ -15,6 +16,7 @@ let
     "part_gpt"
     "ext2"
     "btrfs"
+    "iso9660"
     "search"
     "search_fs_file"
     "configfile"
@@ -31,14 +33,14 @@ let
     "jpeg"
   ];
   image_options = concatStringsSep " " [
-    "--format=i386-pc"
+    "--format=${format}"
     "--output=$out"
     "--config=${embedded_configuration}"
     "--prefix=/boot/grub"
   ];
 in
 stdenvNoCC.mkDerivation {
-  name = "grub-bios-core.img";
+  name = "grub-bios-core-${format}.img";
   dontUnpack = true;
   nativeBuildInputs = [ grub2 ];
   buildPhase = ''

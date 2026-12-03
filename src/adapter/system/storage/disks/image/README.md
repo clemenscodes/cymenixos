@@ -2,26 +2,48 @@
 
 The adapter `image` of the port `system.storage.disks`: the image of the first disk of the pool of
 the root, the file `disk.raw`, which its writer writes in the current directory with the size the
-caller states, and which its interface names with the role and the serial of that disk. The disk
-has the partition table of the pool of the root, every partition with its identifier, its name and
-the type of its purpose, the Linux file system for `data` and the BIOS boot partition for
-`boot_code`, and the root partition contains the file system its format states, written by the
-formatter of that format under `fakeroot`: ext4 with `mke2fs`, or btrfs with `mkfs.btrfs`, which
-fills every subvolume of the file system with the content of its mount point. A root of another
-format, a root on a subvolume and a root on a volume of a subpool are errors at the adapter, since
-writing an encrypted or a logical volume needs the device mapper of a running kernel. A root
-whose partition has no file system, a pool of the root without a disk, and a bootloader that
-states an installation in a pool without a partition of the purpose `boot_code` are errors at the
-node of the disks. Where the bootloader states an installation, the writer runs it on the disk
-with that partition.
+caller states, and which its interface names with the role and the serial of that disk as a fixed
+disk. The disk has the partition table of the pool of the root, every partition with its
+identifier, its name and the type of its purpose, the Linux file system for `data` and the BIOS
+boot partition for `boot_code`, and the root partition contains the root, so the adapter knows no
+tool of a format: every layer between the partition and the root states its writer in its
+interface, and the image runs them from the inside out.
+
+The file system of the root is written under `fakeroot` by the `writer` of the interface of that
+file system: ext4 and btrfs state one, and btrfs fills every subvolume with the content of its
+mount point, the subvolume at `/` with the rest of the tree. Where the root is a volume of a
+subpool, the file system fills the subpool apart from the `overhead` of the writer of the
+subpool, and that writer writes the subpool with the volume into the partition. Where the
+unlocking opens the root partition, the image places a random key of 64 bytes at the
+`key_source` of the writer of the unlocking in the tree of the root, so the running machine finds
+it there as the key of its factor, the content fills the partition apart from the `overhead` of
+that writer, and the writer encrypts the partition with that key, and adds the passphrase in the
+file the caller names as the fourth argument, where it names one, such as the passphrase a person
+types into the bootloader. Where the caller names a program as the fifth argument, the writer runs
+it with the tree of the root once the tree is complete, the key and the archive of the early files
+among it, and before it writes the file system, so a gate can leave the disk as another system
+left it, such as NixOS before the switch to CymenixOS. A root whose file system states
+no writer, a subpool that states no writer or has a volume beside the root, an unlocking that
+states no writer, and a policy of the unlocking that names no factor read from a file, which the
+image could fill, are errors at the adapter. A root whose partition has no file system, a pool of
+the root without a disk, and a bootloader that states the installation of a disk in a pool without
+a partition of the purpose `boot_code` are errors at the node of the disks. Where the bootloader
+states the installation of a disk, the writer runs it on the disk with that partition.
 
 The root contains the generation of the machine as the first generation of the profile
 `/nix/var/nix/profiles/cymenixos`, the kernel and the initramfs of every flavor in the boot
-directory of its bootloader below the name of the generation, the menu with an entry for every
-flavor, the default flavor first, and the mount points of the system. Since no interface can name
+directory of its bootloader below the name of the generation, the menu of `platform.boot_menu`
+with an entry for every flavor, the default flavor first, and the mount points of the system.
+Where the bootloader states an archive of early files, its writer places the archive of the first
+start in the tree, once the key is there, and the image leaves a copy as `early_files.cpio` in the
+current directory, which its interface names as its `early_archive`. Since no interface can name
 the generation, the writer takes it as its first argument and places it into the menu and the
 boot directory. Where the caller names a file of paths of the store as the third argument, such as
 the `store-paths` of the closure of the generation, the root contains every path of it in
 `/nix/store`; without it, the machine mounts the store from elsewhere, as a gate shares the store
 of its host. The paths of the menu are relative to the mount point of the bootloader. The image
-never enters the store: the writer removes its tree, and `writer` names the programs it needs.
+never enters the store: the writer removes its tree and every file it wrote beside the disk, and
+`writer` names the programs it needs.
+
+What the writers of an image share, the errors of the root, the record of the disk and the start
+of the writer, is the part `platform.image_writer`, so this adapter keeps only its format.

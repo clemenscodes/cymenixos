@@ -56,11 +56,11 @@ impl fmt::Display for Finding {
                 controller_names,
             } => {
                 let names = if controller_names.is_empty() {
-                    "every device".to_owned()
+                    "all devices".to_owned()
                 } else {
                     controller_names.join(", ")
                 };
-                write!(formatter, "{server}: not changed: {names}")
+                write!(formatter, "{server}: unchanged: {names}")
             }
         }
     }

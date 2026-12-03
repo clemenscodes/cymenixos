@@ -1,14 +1,13 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) ccid;
-  pcsclite = packages.pcscliteWithPolkit;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
+  inherit (cymenixos.packages) ccid;
+  pcsclite = cymenixos.packages.pcscliteWithPolkit;
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    process
+    ;
   daemon_environment.PCSCLITE_HP_DROPDIR = "${ccid}/pcsc/drivers";
   daemon_invocation = process.invocation "${pcsclite}/bin/pcscd" [
     "--foreground"

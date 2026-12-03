@@ -1,21 +1,12 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages) fuse fuse3 writeText;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos.packages) fuse3 writeText;
   sharing_lines = {
     account = "#user_allow_other";
     machine = "user_allow_other";
   };
   privileged_programs = [
-    {
-      path = "/usr/bin/fusermount";
-      source = "${fuse.bin}/bin/fusermount";
-    }
     {
       path = "/usr/bin/fusermount3";
       source = "${fuse3.bin}/bin/fusermount3";
@@ -38,10 +29,7 @@ adapter {
     {
       contributions = [
         (contribution ports.flavors.base.hierarchy {
-          programs = [
-            fuse
-            fuse3
-          ];
+          programs = [ fuse3 ];
           inherit privileged_programs;
           configuration_files = [
             {

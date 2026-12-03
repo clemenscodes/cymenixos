@@ -11,7 +11,7 @@ use crate::command::variable::CommandVariable;
 use crate::composition::Composition;
 use crate::conclusion::Conclusion;
 use crate::kernel_parameters::KernelParameters;
-use crate::port::failure_report::FailureReport;
+use crate::port::error_report::ErrorReport;
 use crate::port::kernel_parameter_reader::KernelParameterReader;
 use crate::port::pause::Pause;
 use crate::port::plan_source::PlanSource;
@@ -23,7 +23,7 @@ use parts::ConductorParts;
 pub struct Conductor<C: Composition> {
     program_runner: C::ProgramRunner,
     process_replacement: C::ProcessReplacement,
-    failure_report: C::FailureReport,
+    error_report: C::ErrorReport,
     kernel_parameter_reader: C::KernelParameterReader,
     pause: C::Pause,
     plan_source: C::PlanSource,
@@ -34,7 +34,7 @@ impl<C: Composition> From<ConductorParts<C>> for Conductor<C> {
         let ConductorParts {
             program_runner,
             process_replacement,
-            failure_report,
+            error_report,
             kernel_parameter_reader,
             pause,
             plan_source,
@@ -42,7 +42,7 @@ impl<C: Composition> From<ConductorParts<C>> for Conductor<C> {
         Self {
             program_runner,
             process_replacement,
-            failure_report,
+            error_report,
             kernel_parameter_reader,
             pause,
             plan_source,
@@ -63,16 +63,17 @@ impl<C: Composition> Conductor<C> {
         })?;
         for step in ordered_steps {
             let step_name = step.name().to_string();
-            let command = self.try_resolve_command(step.invocation(), &step_name)?;
+            let subject_name = format!("step {step_name}");
+            let command = self.try_resolve_command(step.invocation(), &subject_name)?;
             let outcome = self.complete_step(step, &command);
-            if let ProgramOutcome::Failure { status_text } = outcome {
+            if let ProgramOutcome::Error { status_text } = outcome {
                 let maybe_rescue = plan.maybe_rescue();
                 return self.try_rescue(maybe_rescue, step_name, status_text);
             }
         }
         match plan.maybe_handoff() {
             Some(handoff) => {
-                let subject_name = "the handoff".to_owned();
+                let subject_name = "handoff".to_owned();
                 let command = self.try_resolve_command(handoff, &subject_name)?;
                 Err(self.replacement_error(&command))
             }
@@ -146,7 +147,7 @@ impl<C: Composition> Conductor<C> {
     fn complete_attempt(&self, command: &Command) -> ProgramOutcome {
         match self.program_runner.try_complete_program(command) {
             Ok(outcome) => outcome,
-            Err(error) => ProgramOutcome::Failure {
+            Err(error) => ProgramOutcome::Error {
                 status_text: error.to_string(),
             },
         }
@@ -160,12 +161,12 @@ impl<C: Composition> Conductor<C> {
     ) -> Result<Conclusion, Error> {
         match maybe_rescue {
             Some(rescue) => {
-                self.failure_report.report_failure(&step_name, &status_text);
-                let subject_name = "the rescue".to_owned();
+                self.error_report.report_error(&step_name, &status_text);
+                let subject_name = "rescue".to_owned();
                 let command = self.try_resolve_command(rescue, &subject_name)?;
                 Err(self.replacement_error(&command))
             }
-            None => Err(Error::StepFailure {
+            None => Err(Error::Step {
                 step_name,
                 status_text,
             }),
@@ -230,19 +231,19 @@ mod tests {
     }
 
     #[test]
-    fn a_step_that_fails_without_a_rescue_is_a_step_failure() {
+    fn a_step_that_fails_without_a_rescue_is_a_step_error() {
         let mount = fixture::step_factory("mount", "/bin/mount", &[], None);
         let plan = fixture::plan_factory(vec![mount], None, None);
         let conductor = fixture::conductor_factory(plan, vec!["/bin/mount".to_owned()]);
 
         let outcome = conductor.try_conduct_plan();
 
-        let expectation = Err(Error::StepFailure {
+        let expectation = Err(Error::Step {
             step_name: "mount".to_owned(),
             status_text: "exit status: 1".to_owned(),
         });
         assert_eq!(outcome, expectation);
-        let reports = conductor.failure_report.reports();
+        let reports = conductor.error_report.reports();
         assert_eq!(reports, Vec::<String>::new());
     }
 
@@ -257,7 +258,7 @@ mod tests {
 
         let replacements = conductor.process_replacement.replacements();
         assert_eq!(replacements, vec!["/bin/sh"]);
-        let reports = conductor.failure_report.reports();
+        let reports = conductor.error_report.reports();
         let counts = conductor.process_replacement.reports_before_replacement();
         assert_eq!(reports, vec!["mount: exit status: 1"]);
         assert_eq!(counts, vec![1]);
@@ -273,8 +274,8 @@ mod tests {
         let retry = Retry::from(retry_parts);
         let mount = fixture::step_factory("mount", "/bin/mount", &[], Some(retry));
         let plan = fixture::plan_factory(vec![mount], None, None);
-        let failures = vec!["/bin/mount".to_owned(), "/bin/mount".to_owned()];
-        let conductor = fixture::conductor_factory(plan, failures);
+        let erroneous_programs = vec!["/bin/mount".to_owned(), "/bin/mount".to_owned()];
+        let conductor = fixture::conductor_factory(plan, erroneous_programs);
 
         let outcome = conductor.try_conduct_plan();
 
@@ -302,7 +303,7 @@ mod tests {
         let outcome = conductor.try_conduct_plan();
 
         let expectation = Err(Error::KernelParameterAbsence {
-            subject_name: "mount".to_owned(),
+            subject_name: "step mount".to_owned(),
             parameter_name: "root".to_owned(),
         });
         assert_eq!(outcome, expectation);

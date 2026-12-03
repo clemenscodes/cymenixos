@@ -1,38 +1,87 @@
-{
-  core,
-  ports,
-  packages,
-  plan_file,
-  platform,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) attrNames filter readFile;
+  inherit (builtins)
+    attrNames
+    concatMap
+    concatStringsSep
+    filter
+    mapAttrs
+    readFile
+    ;
   inherit (packages)
     coreutils
+    getent
+    lib
     linkFarm
     runit
     turnstile
     writeShellApplication
     writeText
     ;
-  inherit (core.module_system) adapter contribution;
+  inherit (lib) concatLines optional optionals;
+  inherit (cymenixos)
+    adapter
+    contribution
+    error
+    packages
+    plan_file
+    ports
+    process
+    type
+    ;
   inherit (contribution) values;
-  inherit (core) process;
   definition_directories = {
     machine = "/etc/turnstile/service";
     account = "/etc/turnstile/account";
     home = ".config/service";
   };
   session_marker = writeText "session" "";
+  home_entry = writeShellApplication {
+    name = "account-home-entry";
+    runtimeInputs = [
+      coreutils
+      getent
+    ];
+    text = ''
+      account_record=$(getent passwd "$(id --user)")
+      account_directory=$(cut --delimiter : --fields 6 <<< "$account_record")
+      cd "$account_directory"
+      exec "$@"
+    '';
+  };
+  home_invocation =
+    invocation:
+    invocation
+    // {
+      program = "${home_entry}/bin/account-home-entry";
+      arguments = [
+        (process.argument.text invocation.program)
+      ]
+      ++ invocation.arguments;
+    };
   run_entry = invocation: {
     name = "run";
     path = plan_file.executable "run" { handoff = invocation; };
   };
+  restart_delay = writeShellApplication {
+    name = "account-service-restart-delay";
+    runtimeInputs = [ coreutils ];
+    text = ''
+      exit_status="$1"
+      if [ "$exit_status" -gt 0 ]; then
+        sleep 5
+      fi
+    '';
+  };
+  finish_entry = {
+    name = "finish";
+    path = "${restart_delay}/bin/account-service-restart-delay";
+  };
   service_definition =
     service:
     linkFarm "account-service-${service.name}" [
-      (run_entry service.invocation)
+      (run_entry (home_invocation service.invocation))
+      finish_entry
     ];
   session_invocation =
     invocation:
@@ -50,7 +99,8 @@ let
   session_service_definition =
     service:
     linkFarm "account-session-service-${service.name}" [
-      (run_entry (session_invocation service.invocation))
+      (run_entry (session_invocation (home_invocation service.invocation)))
+      finish_entry
       {
         name = "session";
         path = session_marker;
@@ -77,30 +127,73 @@ let
       "graphical_session"
     ] homes;
   };
-  account_file =
+  account_definitions =
     preferences: account_name:
     let
       services = account_services preferences.${account_name};
-      definitions = definition_farm "account-services-${account_name}" services;
     in
-    {
-      path = "${definition_directories.account}/${account_name}";
-      source = "${definitions}";
-    };
+    definition_farm "account-services-${account_name}" services;
+  account_file = preferences: account_name: {
+    path = "${definition_directories.account}/${account_name}";
+    source = "${account_definitions preferences account_name}";
+  };
+  service_list = services: services.login ++ services.graphical_session;
+  dependency_key = port: port.key;
+  realization_errors =
+    path: service:
+    let
+      service_path = path ++ [ service.name ];
+      inherit (service) dependencies log;
+      dependency_keys = map dependency_key dependencies;
+      readiness_variant = service.readiness.variant;
+      dependency_error = error.mismatch.type {
+        path = service_path ++ [ "dependencies" ];
+        expectation =
+          "a service of an account without dependencies, "
+          + "which turnstile cannot realize";
+        finding = "the dependencies ${concatStringsSep ", " dependency_keys}";
+      };
+      log_error = error.mismatch.type {
+        path = service_path ++ [ "log" ];
+        expectation =
+          "a service of an account without a log, " + "which turnstile cannot keep";
+        finding = "the log ${log.name}";
+      };
+      readiness_error = error.mismatch.type {
+        path = service_path ++ [ "readiness" ];
+        expectation =
+          "a service of an account that is ready once it runs, "
+          + "the one readiness turnstile realizes";
+        finding = readiness_variant;
+      };
+    in
+    optional (dependencies != [ ]) dependency_error
+    ++ optional (readiness_variant != "execution") readiness_error
+    ++ optional (log != null) log_error;
   service_presence =
     preferences: account_name:
     let
       services = account_services preferences.${account_name};
     in
     services.login ++ services.graphical_session != [ ];
-  session_start = writeShellApplication {
-    name = "graphical-session-services";
-    runtimeInputs = [
-      runit
-      coreutils
-    ];
-    text = readFile ./graphical_session_services.sh;
-  };
+  bus_address_lines = ''
+    bus_socket="$XDG_RUNTIME_DIR/bus"
+    until [ -S "$bus_socket" ]; do
+      sleep 0.05
+    done
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus_socket"'';
+  session_start =
+    activation_lines:
+    writeShellApplication {
+      name = "graphical-session-services";
+      runtimeInputs = [
+        runit
+        coreutils
+      ];
+      text = concatLines (
+        activation_lines ++ [ (readFile ./graphical_session_services.sh) ]
+      );
+    };
   directory_management_texts = {
     creation = "no";
     omission = "yes";
@@ -110,7 +203,7 @@ let
     writeText "turnstiled.conf" ''
       backend = runit
       manage_rundir = ${directory_management_texts.${runtime_directories}}
-      rundir_path = /run/user/%u
+      rundir_path = ${cymenixos.linux.paths.runtime_directory}/%u
       export_dbus_address = yes
       linger = no
     '';
@@ -128,8 +221,12 @@ let
       . "$HOME/.profile"
     fi
     ${coreutils}/bin/mkdir --parents "$services_dir"
+    account_directory=${definition_directories.account}/"$USER"
+    if [ -d "$HOME/${cymenixos.linux.paths.home_services}" ]; then
+      account_directory="$HOME/${cymenixos.linux.paths.home_services}"
+    fi
     for definition in ${definition_directories.machine}/* \
-      ${definition_directories.account}/"$USER"/* \
+      "$account_directory"/* \
       "$HOME"/${definition_directories.home}/*; do
       if [ -e "$definition/run" ]; then
         name=$(${coreutils}/bin/basename "$definition")
@@ -137,6 +234,10 @@ let
           "$XDG_RUNTIME_DIR/supervise.$name"
         ${coreutils}/bin/ln --symbolic --force "$definition/run" \
           "$services_dir/$name/run"
+        if [ -e "$definition/finish" ]; then
+          ${coreutils}/bin/ln --symbolic --force "$definition/finish" \
+            "$services_dir/$name/finish"
+        fi
         ${coreutils}/bin/ln --symbolic --force --no-dereference \
           "$XDG_RUNTIME_DIR/supervise.$name" "$services_dir/$name/supervise"
         if [ -e "$definition/session" ]; then
@@ -164,10 +265,21 @@ adapter {
     ports.flavors.security.authentication.stack
     ports.flavors.base.hierarchy
   ];
+  dependencies.message_bus = type.option (
+    type.adapter ports.flavors.services.message_bus
+  );
   implementation =
     { contributions, dependencies, ... }:
     let
-      inherit (dependencies) preferences login;
+      inherit (dependencies) preferences login message_bus;
+      bus_activation = plan_file.executable "bus-activation" {
+        handoff = message_bus.activation;
+      };
+      activation_lines = optionals (message_bus != null) [
+        bus_address_lines
+        "${bus_activation}"
+      ];
+      session_program = session_start activation_lines;
       runtime_directories =
         if login == null then "omission" else login.runtime_directories;
       machine_services = {
@@ -181,8 +293,23 @@ adapter {
       account_names = attrNames preferences;
       service_accounts = filter (service_presence preferences) account_names;
       account_files = map (account_file preferences) service_accounts;
+      service_directory =
+        account_name: _: "${account_definitions preferences account_name}";
+      service_directories = mapAttrs service_directory preferences;
+      account_errors =
+        account_name:
+        concatMap (realization_errors [
+          "preferences"
+          account_name
+          "services"
+        ]) (service_list (account_services preferences.${account_name}));
+      machine_errors = concatMap (realization_errors [
+        "services"
+      ]) (service_list machine_services);
     in
     {
+      errors = machine_errors ++ concatMap account_errors account_names;
+      interface = { inherit service_directories; };
       contributions = [
         (contribution ports.flavors.startup.init {
           services = [ daemon_service ];
@@ -200,7 +327,7 @@ adapter {
             turnstile
             runit
             pause
-            session_start
+            session_program
           ];
           configuration_files = [
             {
@@ -218,11 +345,8 @@ adapter {
           ]
           ++ account_files;
           directories = [ { path = "/run/turnstiled"; } ];
-          links = [
-            {
-              path = platform.paths.graphical_session_program;
-              target = "${session_start}/bin/graphical-session-services";
-            }
+          graphical_session_programs = [
+            "${session_program}/bin/graphical-session-services"
           ];
         })
       ];

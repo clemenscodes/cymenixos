@@ -2,8 +2,9 @@
 
 The port `flavors.(flavor).session.desktop`: the graphical session of a person, such as Hyprland.
 Its roles live below it: the `panel`, which brings the launcher of applications, the
-`notifications`, the `lock` with its screen and its idle timer, and the `capture` of the screen
-with its screenshots and its recording.
+`notifications`, the `authentication` agent, which asks the person for a password where polkit
+requests one, the `lock` with its screen and its idle timer, and the `capture` of the screen with
+its screenshots and its recording.
 
 A desktop needs the keyboard of its user, the concern `flavors.(flavor).input.keyboard`, and the
 directories of the person, `flavors.(flavor).applications.files.directories`, such as the
@@ -26,12 +27,15 @@ Its settings state what a person decides about the session, whatever program fil
 `key_bindings`, each with its `chord`, the `modifiers` and the `key`, its `command`, its
 `repetition`, `single_activation` or `repeated_activation` while the key is down, and its
 `validity`, `lock_exclusion` or `lock_inclusion`, where `lock_inclusion` keeps it active while the
-screen is locked; the `start_commands`, which run once the session has started; and the `lid`,
+screen is locked; the `start_commands`, which run once the session has started; the `lid`,
 whose `display` names the connector of the display in the lid of a laptop, such as `eDP-1`, or
-none.
+none; and the `wallpapers`, a collection of pictures, such as a package of them, that the desktop
+shows beside the directory `wallpapers` of the directories of the person, or none.
 
-It receives `key_bindings` of the same form from its roles, so the screenshots, the panel and the
-recording bind their keys through the port alone. Its setting `appearance` is the exception of the
+It receives `key_bindings` and `start_commands` of the same form from its roles, so the
+screenshots, the panel and the recording bind their keys through the port alone, and a role whose
+program must run inside the session itself, such as the authentication agent, which polkit admits
+only from a process of the session it registers for, starts it through the port alone. Its setting `appearance` is the exception of the
 appearance of `src/core/appearance`, which wins over the theme and the cursor of the appearance of
 its user.
 

@@ -329,7 +329,7 @@ in
       firmware = { };
     });
     expectation = [
-      "firmware: the tree declares no such key at its root"
+      "firmware: no such key at the root"
     ];
   }
   {
@@ -695,8 +695,8 @@ in
     );
     expectation = [
       (
-        "preferences.bob: the port preferences.(user) admits only the "
-        + "entries that system.users.accounts names, and it names no bob"
+        "preferences.bob: port preferences.(user) admits only entries of "
+        + "system.users.accounts, not bob"
       )
     ];
   }

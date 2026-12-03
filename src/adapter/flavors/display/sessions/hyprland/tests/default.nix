@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     elemAt
@@ -6,8 +6,11 @@ let
     length
     match
     ;
-  inherit (core.module_system) filling type;
-  hyprland = platform.tree.nodes."flavors/display/sessions".adapters.hyprland;
+  inherit (cymenixos)
+    filling
+    type
+    ;
+  hyprland = cymenixos.tree.nodes."flavors/display/sessions".adapters.hyprland;
   fill =
     value:
     filling {
@@ -44,8 +47,16 @@ let
   program_prefix = program: head (match "([a-z]+)-.*" program.name);
   wrapper = head (hierarchy { }).privileged_programs;
   wrapper_pattern = "/nix/store/[a-z0-9]+-capability-wrapper-Hyprland";
+  session_text = (head (hierarchy { }).programs).text;
 in
 [
+  {
+    name = "the session starts the wrapper below /usr/bin through the watchdog of Hyprland";
+    outcome =
+      match ".*\nExec=/usr/bin/start-hyprland --no-nixgl --path /usr/bin/Hyprland\n.*" session_text
+      != null;
+    expectation = true;
+  }
   {
     name = "Hyprland locks the screen with Hyprlock by default";
     outcome = (fill { }).screen_lock.meta.mainProgram;
@@ -60,18 +71,20 @@ in
     ];
   }
   {
-    name = "Hyprland installs itself, XWayland and its lock";
+    name = "Hyprland installs its session, itself, XWayland and its lock";
     outcome = map program_prefix (hierarchy { }).programs;
     expectation = [
+      "hyprland"
       "hyprland"
       "xwayland"
       "hyprlock"
     ];
   }
   {
-    name = "Hyprland without a lock installs itself and XWayland only";
+    name = "Hyprland without a lock installs its session, itself and XWayland only";
     outcome = map program_prefix (hierarchy { screen_lock = null; }).programs;
     expectation = [
+      "hyprland"
       "hyprland"
       "xwayland"
     ];

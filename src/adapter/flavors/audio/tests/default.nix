@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  server = import ../server { inherit core; };
-  speech_synthesizer = import ../speech_synthesizer { inherit core; };
+  server = import ../server { inherit cymenixos; };
+  speech_synthesizer = import ../speech_synthesizer { inherit cymenixos; };
   port_summary = port: {
     presence = port.presence.name;
     markers = map (marker: marker.name) port.markers;

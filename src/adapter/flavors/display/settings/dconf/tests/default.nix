@@ -1,11 +1,14 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
     concatStringsSep
     head
     ;
-  inherit (core.module_system) filling type;
+  inherit (cymenixos)
+    filling
+    type
+    ;
   lib = {
     concatStrings = concatStringsSep "";
     inherit concatStringsSep;
@@ -23,8 +26,9 @@ let
     writeText = _: text: text;
   };
   dconf = import ../. {
-    inherit core packages;
-    inherit (platform.tree) ports;
+    cymenixos = cymenixos // {
+      inherit packages;
+    };
   };
   fill =
     value:

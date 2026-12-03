@@ -1,4 +1,4 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     filter
@@ -8,8 +8,8 @@ let
     parseDrvName
     readFile
     ;
-  inherit (core.module_system) type;
-  module_node = platform.tree.nodes."flavors/security/trusted_platform_module";
+  inherit (cymenixos) type;
+  module_node = cymenixos.tree.nodes."flavors/security/trusted_platform_module";
   tpm2_tss = module_node.adapters.tpm2_tss;
   yielded = tpm2_tss.implementation {
     node = { };

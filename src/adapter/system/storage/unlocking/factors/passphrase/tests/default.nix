@@ -1,10 +1,14 @@
-{ core }:
+{ cymenixos, ... }:
 let
   ports.system.storage.unlocking.factors = {
     key = "system.storage.unlocking.factors.(factor)";
     dependencies = { };
   };
-  passphrase = import ../. { inherit core ports; };
+  passphrase = import ../. {
+    cymenixos = cymenixos // {
+      inherit ports;
+    };
+  };
   outcome = passphrase.implementation { };
 in
 [

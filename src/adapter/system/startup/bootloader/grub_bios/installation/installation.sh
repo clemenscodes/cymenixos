@@ -20,7 +20,7 @@ write_little_endian() {
 }
 
 if [ "$core_sectors" -gt "$partition_sectors" ]; then
-  echo "the core image of $core_sectors sectors exceeds the partition" >&2
+  echo "error: grub-bios-installation: core image $core_sectors sectors, partition $partition_sectors sectors" >&2
   exit 1
 fi
 dd if="$core_image" of="$disk" bs=512 seek="$core_sector" conv=notrunc \

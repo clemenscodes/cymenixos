@@ -8,7 +8,7 @@ use serde::Deserialize;
 use super::invocation::InvocationDocument;
 use retry::RetryDocument;
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StepDocument {
     name: String,

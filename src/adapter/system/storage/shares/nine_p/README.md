@@ -1,7 +1,20 @@
 # 9P
 
 The adapter `nine_p` of the port `system.storage.shares.(share)`: a file system that the host of a
-virtual machine shares over virtio with the protocol 9P2000.L, read only, found by its `tag`. The
-initramfs mounts it below the root before it hands off, so a store the host shares serves the
+virtual machine shares over virtio with the protocol 9P2000.L, read only, found by its `tag`, with
+the loose cache of 9P, which reads a file from the host once and then from the cache of the
+kernel, as fits a share whose content does not change while the machine runs, such as a store of
+Nix. The
+initramfs mounts it below the root as a step of its completion, after every file system of the
+root, so no subvolume such as one at `/nix` hides it, and before it hands off, so a store the host
+shares serves the
 generation from its first step. A gate in QEMU boots this way with the store of its build, so no
 image ever contains a copy of the store.
+
+Its setting `writes` states what becomes of a write to the share: `refusal` by default, so the
+share stays read only, or `memory`, so the initramfs mounts the share at
+`/layers/shares/<tag>/share`, a file system in memory at `/layers/shares/<tag>/memory`, and the
+overlay of the share below the layer in memory at the mount point, with the module `overlay`. A
+write then reaches the layer in memory alone and is gone at the next start, and the share itself
+never changes, as a store of Nix needs it whose daemon sets the owner of the store and registers
+paths.

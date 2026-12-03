@@ -1,18 +1,15 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (builtins) concatStringsSep readFile replaceStrings;
-  inherit (packages) writeText;
-  inherit (core.module_system)
+  inherit (cymenixos)
     adapter
     contribution
+    packages
+    ports
     structure
     type
     ;
+  inherit (builtins) concatStringsSep readFile replaceStrings;
+  inherit (packages) writeText;
   inherit (ports) preferences;
   inherit (structure) field;
   media_types = [
@@ -45,7 +42,7 @@ adapter {
   implementation =
     { settings, ... }:
     {
-      interface = {
+      interface.application = {
         command = "swayimg";
         desktop_entry = "swayimg.desktop";
         inherit media_types;

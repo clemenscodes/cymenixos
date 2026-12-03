@@ -1,5 +1,6 @@
 { core, services }:
 let
+  inherit (builtins) filter length;
   inherit (core) error;
   inherit (core.module_system) structure type;
   inherit (structure) field list_field;
@@ -8,14 +9,20 @@ let
   realization_names = [
     "group"
     "messages"
+    "elevation"
   ];
   realization_errors =
     { value, path, ... }:
     let
       group = value.group or null;
       messages = value.messages or [ ];
-      group_presence = group != null;
-      message_presence = messages != [ ];
+      elevation = value.elevation or null;
+      presences = [
+        (group != null)
+        (messages != [ ])
+        (elevation != null)
+      ];
+      presence_count = length (filter (presence: presence) presences);
       alternative_arguments = {
         inherit path;
         structure_name = "realization";
@@ -24,17 +31,27 @@ let
       absence_error = error.absence.alternative alternative_arguments;
       excess_error = error.excess.alternative alternative_arguments;
     in
-    if group_presence && message_presence then
+    if presence_count > 1 then
       [ excess_error ]
-    else if group_presence || message_presence then
+    else if presence_count == 1 then
       [ ]
     else
       [ absence_error ];
+  elevation_groups = structure "elevation groups" {
+    passage = field type.text { };
+    confirmation = field type.text { };
+    conjunction = field type.text { };
+  };
+  elevation = structure "elevation" {
+    mechanism = field concepts.mechanism { };
+    groups = field elevation_groups { };
+  };
   plain_realization = structure "realization" (
     concepts.realization.fields
     // {
       group = field (type.option type.text) { default = null; };
       messages = list_field message;
+      elevation = field (type.option elevation) { default = null; };
     }
   );
   realization = structure.specification plain_realization {

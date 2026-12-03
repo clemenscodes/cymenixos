@@ -1,8 +1,9 @@
-{ core, ports, ... }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system)
+  inherit (cymenixos)
     cost
     port
+    ports
     structure
     type
     ;
@@ -10,17 +11,24 @@ let
 in
 port {
   adapter_cost = cost.activation;
-  markers = [ core.authority.account_marker ];
+  markers = [ cymenixos.authority.account_marker ];
   dependencies = {
     theme = type.option (type.adapter appearance.theme);
-    monospace_font = type.option (type.adapter appearance.fonts.monospace);
+    icons = type.option (type.adapter appearance.icons);
+    fonts.monospace = type.option (type.adapter appearance.fonts.monospace);
     mail_synchronization = type.option (
       type.adapter ports.flavors.applications.mail.synchronization
     );
   };
   settings = structure "panel" {
-    appearance = structure.field core.appearance.structures.exception {
+    appearance = structure.field cymenixos.appearance.structures.exception {
       default = { };
     };
+  };
+  interface = structure "panel interface" {
+    notification_service = structure.field (type.enumeration [
+      "presence"
+      "absence"
+    ]) { };
   };
 }

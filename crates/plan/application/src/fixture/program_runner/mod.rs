@@ -8,14 +8,14 @@ use crate::program_outcome::ProgramOutcome;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct ProgramRunnerFixture {
-    failures: RefCell<Vec<String>>,
+    erroneous_programs: RefCell<Vec<String>>,
     commands: RefCell<Vec<String>>,
 }
 
 impl From<Vec<String>> for ProgramRunnerFixture {
-    fn from(failures: Vec<String>) -> Self {
+    fn from(erroneous_programs: Vec<String>) -> Self {
         Self {
-            failures: RefCell::new(failures),
+            erroneous_programs: RefCell::new(erroneous_programs),
             commands: RefCell::default(),
         }
     }
@@ -33,13 +33,15 @@ impl ProgramRunner for ProgramRunnerFixture {
     fn try_complete_program(&self, command: &Command) -> Result<ProgramOutcome, Self::Error> {
         let line = command_line(command);
         self.commands.borrow_mut().push(line);
-        let mut failures = self.failures.borrow_mut();
+        let mut erroneous_programs = self.erroneous_programs.borrow_mut();
         let program = command.program();
-        let failure_position = failures.iter().position(|failure| failure == program);
-        let outcome = match failure_position {
+        let error_position = erroneous_programs
+            .iter()
+            .position(|erroneous_program| erroneous_program == program);
+        let outcome = match error_position {
             Some(position) => {
-                failures.remove(position);
-                ProgramOutcome::Failure {
+                erroneous_programs.remove(position);
+                ProgramOutcome::Error {
                     status_text: "exit status: 1".to_owned(),
                 }
             }

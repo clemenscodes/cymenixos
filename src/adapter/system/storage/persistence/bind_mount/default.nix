@@ -1,31 +1,33 @@
-{
-  core,
-  ports,
-  packages,
-  account_home,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins)
     attrNames
     catAttrs
     concatMap
     elem
+    elemAt
     filter
     isString
     split
     ;
+  inherit (cymenixos)
+    account_home
+    adapter
+    contribution
+    error
+    packages
+    ports
+    process
+    storage
+    ;
   inherit (packages) coreutils lib util-linux;
   inherit (lib)
     hasPrefix
-    last
     optional
     splitString
     unique
     ;
-  inherit (core.module_system) adapter contribution error;
   inherit (contribution) values;
-  inherit (core) process storage;
   inherit (process) program_step;
   inherit (storage) ancestor_directories;
   install = "${coreutils}/bin/install";
@@ -48,7 +50,7 @@ let
     expectation = "a mounted file system or a mounted subvolume of it";
     finding = "a location that reaches none";
   };
-  account_name = key: last (splitString "." key);
+  account_name = key: elemAt (splitString "." key) 1;
   path_component = component: isString component && component != "";
   path_components = path: filter path_component (split "/" path);
   home_escape =
@@ -69,8 +71,9 @@ let
     name: kind: relatives:
     map (escape_error name kind) (filter home_escape relatives);
   persisted_account =
-    preferences: name:
+    preferences: machine_directories: name:
     let
+      owner_presence = directory: directory.owner == name;
       account_key = key: account_name key == name;
       keys = filter account_key (attrNames preferences);
       key_homes = key: preferences.${key};
@@ -94,19 +97,26 @@ let
     in
     {
       inherit name home;
+      owned_directories = filter owner_presence machine_directories;
       directories = map directory directory_paths;
       files = map file file_paths;
       errors =
         escape_errors name "directories" stated_directory_paths
         ++ escape_errors name "files" stated_file_paths;
     };
-  persistence_presence = account: account.directories ++ account.files != [ ];
+  persistence_presence =
+    account:
+    account.directories ++ account.files ++ account.owned_directories != [ ];
+  directory_owner = directory: directory.owner;
+  owner_presence = owner: owner != null;
   stated_accounts =
-    preferences:
+    preferences: machine_directories:
     let
-      names = unique (map account_name (attrNames preferences));
+      preference_names = map account_name (attrNames preferences);
+      owners = filter owner_presence (map directory_owner machine_directories);
+      names = unique (preference_names ++ owners);
     in
-    map (persisted_account preferences) names;
+    map (persisted_account preferences machine_directories) names;
   account_errors = account: account.errors;
   account_directories = account: account.directories;
   account_files = account: account.files;
@@ -135,7 +145,7 @@ adapter {
         volume_file_systems
         preferences
         ;
-      account_records = stated_accounts preferences;
+      account_records = stated_accounts preferences node.directories;
       accounts = filter persistence_presence account_records;
       home_errors = concatMap account_errors account_records;
       directories =
@@ -286,7 +296,9 @@ adapter {
       owned_paths =
         account:
         let
-          persisted = map persisted_path (account.directories ++ account.files);
+          persisted = map persisted_path (
+            account.directories ++ account.files ++ account.owned_directories
+          );
           home_presence = path: hasPrefix "${account.home}/" path;
           ancestors = concatMap ancestor_directories persisted;
           home_ancestors = filter home_presence ancestors;

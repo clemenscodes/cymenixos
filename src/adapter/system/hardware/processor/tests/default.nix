@@ -1,6 +1,6 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  processor = import ../. { inherit core; };
+  processor = import ../. { inherit cymenixos; };
 in
 [
   {
@@ -11,7 +11,7 @@ in
     };
     expectation = {
       presence = "requirement";
-      markers = [ core.authority.machine_marker.name ];
+      markers = [ cymenixos.authority.machine_marker.name ];
     };
   }
   {
@@ -22,7 +22,7 @@ in
   {
     name = "a processor has no settings and no entry";
     outcome = {
-      fields = processor.settings.fields;
+      inherit (processor.settings) fields;
       inherit (processor) entry;
     };
     expectation = {

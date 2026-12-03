@@ -1,5 +1,9 @@
 local function rgb(color)
-  return "rgb(" .. color:sub(2) .. ")"
+  local digits = color:sub(2)
+  if #digits == 8 then
+    return "rgba(" .. digits .. ")"
+  end
+  return "rgb(" .. digits .. ")"
 end
 
 hl.config({

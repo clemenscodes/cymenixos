@@ -1,8 +1,8 @@
-{ core, platform }:
+{ cymenixos, platform }:
 let
+  inherit (cymenixos) contribution;
   inherit (builtins) attrNames;
-  inherit (core.module_system) contribution;
-  fixture = import ../../../../../tests/fixture { inherit core platform; };
+  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     instance
@@ -42,6 +42,32 @@ let
     alice.applications.files.directories.places.music = "Audio";
     user = "bob";
   };
+  xdg_user_dirs =
+    cymenixos.tree.nodes."flavors/applications/files/directories".adapters.xdg_user_dirs;
+  directories_node = cymenixos.filling {
+    type = xdg_user_dirs.port.settings;
+    value.collections.sources = ".local/src";
+  };
+  contributed =
+    collections:
+    xdg_user_dirs.implementation {
+      node = directories_node;
+      settings = { };
+      entries.user = "alice";
+      contributions = [ { inherit collections; } ];
+    };
+  machine_collection = {
+    name = "machine_configuration";
+    path = ".local/src/machine";
+  };
+  machine_directories = contributed [ machine_collection ];
+  machine_contributions = fixture.implementation_values machine_directories;
+  sources_directories = contributed [
+    {
+      name = "sources";
+      path = "Sources";
+    }
+  ];
 in
 [
   {
@@ -77,6 +103,7 @@ in
       "Projects"
       "Public"
       "Pictures/screenshots"
+      ".local/src"
       "Pictures/svg"
       "Videos"
       "Pictures/wallpaper"
@@ -112,6 +139,7 @@ in
       "XDG_PUBLICSHARE_DIR"
       "XDG_PUBLIC_DIR"
       "XDG_SCREENSHOT_DIR"
+      "XDG_SOURCES_DIR"
       "XDG_SVG_DIR"
       "XDG_VIDEOS_DIR"
       "XDG_WALLPAPER_DIR"
@@ -164,6 +192,7 @@ in
       "projects"
       "public_share"
       "screenshots"
+      "sources"
       "vector_graphics"
       "videos"
       "wallpapers"
@@ -223,5 +252,51 @@ in
       alice = "Audio";
       bob = "Music";
     };
+  }
+  {
+    name = "a directory another role contributes is a path of the interface";
+    outcome = machine_directories.interface.paths.machine_configuration;
+    expectation = ".local/src/machine";
+  }
+  {
+    name = "xdg_user_dirs neither creates a contributed directory nor names it in a variable";
+    outcome = {
+      directories = entry_paths "directories" machine_contributions;
+      variables = map variable_name (session_variables machine_contributions);
+    };
+    expectation = {
+      directories = [
+        "Desktop"
+        "Documents"
+        "Downloads"
+        "Music"
+        "Pictures"
+        "Projects"
+        "Public"
+        ".local/src"
+        "Videos"
+      ];
+      variables = [
+        "XDG_DESKTOP_DIR"
+        "XDG_DOCUMENTS_DIR"
+        "XDG_DOWNLOAD_DIR"
+        "XDG_MUSIC_DIR"
+        "XDG_PICTURES_DIR"
+        "XDG_PROJECTS_DIR"
+        "XDG_PUBLICSHARE_DIR"
+        "XDG_PUBLIC_DIR"
+        "XDG_SOURCES_DIR"
+        "XDG_VIDEOS_DIR"
+        "XDG_CACHE_HOME"
+        "XDG_CONFIG_HOME"
+        "XDG_DATA_HOME"
+        "XDG_STATE_HOME"
+      ];
+    };
+  }
+  {
+    name = "a directory the person states keeps its path over a contributed one of its name";
+    outcome = sources_directories.interface.paths.sources;
+    expectation = ".local/src";
   }
 ]

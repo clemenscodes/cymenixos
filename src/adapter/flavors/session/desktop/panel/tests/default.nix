@@ -1,12 +1,16 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (builtins) mapAttrs;
-  inherit (core.module_system) type;
-  panel = platform.tree.ports.flavors.session.desktop.panel;
+  inherit (cymenixos)
+    dependency
+    table
+    type
+    ;
+  inherit (cymenixos.tree.ports.flavors.session.desktop) panel;
   marker_name = marker: marker.name;
-  option_key = _: dependency: {
-    inherit (dependency) variant;
-    key = dependency.element.port.key;
+  place_name = place: place.name;
+  option_key = place: {
+    inherit (place.type) variant;
+    inherit (place.type.element.port) key;
   };
   errors =
     value:
@@ -54,14 +58,18 @@ in
     expectation = [ ];
   }
   {
-    name = "the panel reads the theme, the monospace font and the mail where the flavor has them";
-    outcome = mapAttrs option_key panel.dependencies;
+    name = "the panel reads its appearance and the mail where the flavor has them";
+    outcome = table place_name option_key (dependency.places panel.dependencies);
     expectation = {
       theme = {
         variant = "option";
         key = "flavors.(flavor).appearance.theme";
       };
-      monospace_font = {
+      icons = {
+        variant = "option";
+        key = "flavors.(flavor).appearance.icons";
+      };
+      "fonts.monospace" = {
         variant = "option";
         key = "flavors.(flavor).appearance.fonts.monospace";
       };

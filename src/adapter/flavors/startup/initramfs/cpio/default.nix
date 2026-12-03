@@ -1,13 +1,14 @@
-{
-  core,
-  ports,
-  packages,
-  plan_file,
-  ...
-}:
+{ cymenixos, ... }:
 let
   inherit (builtins) catAttrs;
-  inherit (packages)
+  inherit (cymenixos)
+    adapter
+    contribution
+    plan_file
+    ports
+    process
+    ;
+  inherit (cymenixos.packages)
     busybox
     coreutils
     emptyDirectory
@@ -18,8 +19,6 @@ let
     util-linux
     ;
   inherit (lib) unique;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
   inherit (process) program_step;
   inherit (contribution) values;
   step_names = catAttrs "name";
@@ -56,6 +55,13 @@ let
     program_step name "${util-linux}/bin/mount" arguments predecessors;
   module_program = "${kmod}/bin/modprobe";
   directory_program = "${coreutils}/bin/mkdir";
+  root_mount_point_arguments = [
+    "--parents"
+    "/mnt-root/dev"
+    "/mnt-root/proc"
+    "/mnt-root/sys"
+    "/mnt-root/run"
+  ];
   content_source = content: { source = content; };
 in
 adapter {
@@ -119,7 +125,11 @@ adapter {
         ))
         (marker "resumption" resumption_predecessors)
       ];
-      steps_before_exit = base_steps ++ module_steps ++ contributed_steps;
+      root_mount_point_step =
+        program_step "root_mount_points" directory_program root_mount_point_arguments
+          ([ "resumption" ] ++ step_names root_steps);
+      steps_before_exit =
+        base_steps ++ module_steps ++ contributed_steps ++ [ root_mount_point_step ];
       exit_predecessors = step_names steps_before_exit;
       completion_step =
         completing_step:

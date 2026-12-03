@@ -1,6 +1,6 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  platform = import ../. { inherit core; };
+  platform = import ../. { inherit cymenixos; };
 in
 [
   {

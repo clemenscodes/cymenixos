@@ -1,8 +1,10 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling;
-  shells = import ../shells { inherit core; };
-  userspace_file_systems = import ../userspace_file_systems { inherit core; };
+  inherit (cymenixos) filling;
+  shells = import ../shells { inherit cymenixos; };
+  userspace_file_systems = import ../userspace_file_systems {
+    inherit cymenixos;
+  };
   shell_settings = filling {
     type = shells.settings;
     value = { };

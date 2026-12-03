@@ -69,7 +69,7 @@ in
     outcome = {
       inherit (binding_port.admission) setting;
       marker = binding_port.binding.marker.name;
-      entry = binding_port.binding.port.entry;
+      inherit (binding_port.binding.port) entry;
     };
     expectation = {
       setting = "accounts";

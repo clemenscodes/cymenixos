@@ -1,7 +1,7 @@
-{ core, platform }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) filling type;
-  users = import ../. { inherit core platform; };
+  inherit (cymenixos) filling type;
+  users = import ../. { inherit cymenixos; };
   shell = {
     type = "derivation";
     outPath = "/zsh";
@@ -42,7 +42,6 @@ in
       accounts.alice = {
         inherit shell;
         password_file = "/persist/secrets/alice";
-        groups = [ "wheel" ];
       };
     };
     expectation = [ ];

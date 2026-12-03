@@ -7,5 +7,6 @@ the media types every role opens, both sections of the file, no file where no ro
 type, a default that adds a media type no role claims, the errors of a default that names a role
 alice does not state or one without a desktop entry, the error of a media type two roles claim and
 the default that decides it, the default editor and the single editor, every chat client with its
-own links, and two browsers of one person, which the default browser decides and which are a
-collision without one.
+own links, two browsers of one person, which the default browser decides and which are a collision
+without one, and the absence of `EDITOR` and `BROWSER`, which the default entries state
+themselves.

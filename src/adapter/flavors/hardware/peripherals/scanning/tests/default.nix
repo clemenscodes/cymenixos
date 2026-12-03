@@ -1,7 +1,7 @@
-{ core }:
+{ cymenixos, ... }:
 let
-  inherit (core.module_system) type;
-  scanning = import ../. { inherit core; };
+  inherit (cymenixos) type;
+  scanning = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) scanning.markers;
   setting_variants =
     value:

@@ -1,16 +1,11 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
-  inherit (packages)
+  inherit (cymenixos.packages)
     tpm2-pkcs11
     tpm2-tools
     tpm2-tss
     ;
-  inherit (core.module_system) adapter contribution;
+  inherit (cymenixos) adapter contribution ports;
   transmission_interface = "device:/dev/tpmrm0";
   session_variable = name: {
     inherit name;

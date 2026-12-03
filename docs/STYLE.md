@@ -96,6 +96,27 @@ check returns its errors as a list and never throws, and only a presentation tur
 failure. A script never destroys an error: no `2>/dev/null`, no `|| true` and no status left
 unchecked.
 
+## Output
+
+Every line a program, a script, a gate or a probe prints is a log line, never a sentence that
+narrates. It starts with the name of what prints it, in lower case, and states the event in a few
+words, with numbers in their units:
+
+```
+nani-machine: switched to p9wcz1dih7jw (23s)
+disk-writer: partition encrypted (251s)
+cymenixos: switched to /nix/store/p9wcz1dih7jw…-generation
+probe: hyprland running for clemens (6.3s)
+boot 2: ready after 9.4s (limit 20s), probes done after 16.7s
+error: swap-resumption: no device with uuid 37b869d4-81f1-4fbe-a7db-1769fd652f7a
+```
+
+An error starts with `error:`, then the name and the cause. A line never explains, never repeats
+what the reader already knows, and states no cost, no subject such as "the machine" or "the
+program", and no clause such as "after the start of QEMU" or "which cost an activation". A program
+prints nothing for a step that changed nothing. The description of an error of the module system
+follows the same form: the place, then what is wrong in a few words.
+
 ## Nothing is kept for later
 
 The code states what is, now. No shim for an older caller, no alias of a name that moved and no

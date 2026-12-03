@@ -1,10 +1,12 @@
-{
-  core,
-  ports,
-  packages,
-  ...
-}:
+{ cymenixos, ... }:
 let
+  inherit (cymenixos)
+    adapter
+    contribution
+    packages
+    ports
+    process
+    ;
   inherit (packages)
     btrfs-progs
     coreutils
@@ -16,8 +18,6 @@ let
     writeShellApplication
     ;
   inherit (lib) optional optionals;
-  inherit (core.module_system) adapter contribution;
-  inherit (core) process;
   location_file = "/var/lib/swap/resumption";
   early_location_file = "/swap/resumption";
   location_program = writeShellApplication {
@@ -46,11 +46,11 @@ let
           awk '$1 == "0:" { sub(/[.][.]$/, "", $4); print $4 }')"
       fi
       if [ -z "$identifier" ]; then
-        echo "swap-location: the file system of $swap_file has no identifier" >&2
+        echo "error: swap-location: no uuid for $swap_file" >&2
         exit 1
       fi
       if [ -z "$offset" ]; then
-        echo "swap-location: $swap_file has no first extent" >&2
+        echo "error: swap-location: no first extent in $swap_file" >&2
         exit 1
       fi
       install --directory --mode=0700 "$(dirname "$location_file")"
@@ -85,7 +85,10 @@ let
   };
   resumption_program = writeShellApplication {
     name = "swap-resumption";
-    runtimeInputs = [ coreutils ];
+    runtimeInputs = [
+      coreutils
+      util-linux
+    ];
     text = ''
       location_file="$1"
       if [ -e "$location_file" ]; then
@@ -93,7 +96,10 @@ let
           IFS= read -r identifier
           IFS= read -r offset
         } < "$location_file"
-        device="/dev/disk/by-uuid/$identifier"
+        if ! device="$(blkid --uuid "$identifier")"; then
+          echo "error: swap-resumption: no device with uuid $identifier" >&2
+          exit 1
+        fi
         device_identity="$(stat --dereference --format '%t %T' "$device")"
         read -r major minor <<< "$device_identity"
         printf '%s' "$offset" > /sys/power/resume_offset
