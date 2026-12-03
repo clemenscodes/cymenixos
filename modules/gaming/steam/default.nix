@@ -61,10 +61,14 @@ in {
         package = pkgs.steam.override {
           steam-unwrapped = pkgs.steam-unwrapped.overrideAttrs (old: {
             nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.makeWrapper];
+            # bin_steam.sh takes the package name from its own file name and
+            # only accepts "steam" or "bin_steam.sh", so the wrapper calls it
+            # directly instead of renaming it like wrapProgram does.
             postInstall =
               (old.postInstall or "")
               + ''
-                wrapProgram $out/bin/steam \
+                rm $out/bin/steam
+                makeWrapper $out/lib/steam/bin_steam.sh $out/bin/steam \
                   --unset SteamAppId \
                   --unset SteamGameId \
                   --unset SteamOverlayGameId
