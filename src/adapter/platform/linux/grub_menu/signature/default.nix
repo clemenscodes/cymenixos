@@ -41,7 +41,8 @@ let
       root="$1"
       export GNUPGHOME=${home}
       rm --recursive --force "$GNUPGHOME"
-      mkdir --parents --mode 0700 "$GNUPGHOME"
+      mkdir --parents "$(dirname "$GNUPGHOME")"
+      mkdir --mode 0700 "$GNUPGHOME"
       echo "pinentry-program ${pinentry-curses}/bin/pinentry-curses" > "$GNUPGHOME/gpg-agent.conf"
       if tty_path=$(tty); then
         export GPG_TTY="$tty_path"

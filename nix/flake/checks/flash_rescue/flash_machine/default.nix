@@ -11,6 +11,9 @@ let
   board_platform = platform.extension [ ../src/adapter ];
   system = lib.recursiveUpdate machine_run.system {
     hardware.model.adapter = "sata_board";
+    startup.bootloader.adapters.grub_libreboot.signature.public_keys = [
+      "${../foreign_code/card_public.gpg}"
+    ];
     hardware.firmware.flash = {
       adapter = "coreboot";
       rescue.authorized_keys = [ (builtins.readFile ../foreign_code/owner_key.pub) ];
