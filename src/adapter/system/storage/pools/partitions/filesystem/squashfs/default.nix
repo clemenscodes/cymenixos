@@ -37,7 +37,7 @@ let
     "--types"
     "tmpfs"
     "--options"
-    "mode=0755"
+    "mode=0755,size=95%"
     "tmpfs"
     memory_directory
   ];
