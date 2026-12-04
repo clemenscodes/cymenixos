@@ -26,8 +26,6 @@ let
     "GBE_BIN_PATH"
     "BOOTMEDIA_LOCK_NONE"
     "PAYLOAD_"
-    "FMDFILE"
-    "CBFS_SIZE"
   ];
   blob_pattern = "^CONFIG_(${builtins.concatStringsSep "|" replaced_options})";
   lock_options =
@@ -68,7 +66,6 @@ stdenv.mkDerivation {
     CONFIG_HAVE_IFD_BIN=n
     CONFIG_HAVE_ME_BIN=n
     CONFIG_HAVE_GBE_BIN=n
-    CONFIG_FMDFILE="${./flash_layout.fmd}"
     ${lock_lines}CONFIGURATION
     make olddefconfig XGCCPATH=${toolchain}/bin/
     ${lock_checks}

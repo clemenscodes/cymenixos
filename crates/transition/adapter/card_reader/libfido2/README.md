@@ -6,5 +6,6 @@ for every card `fido2-assert -G -r -h` asks the hmac-secret of the resident cred
 relying party for the salt of the challenge, with a client data hash of 32 zero bytes, since the
 assertion only serves its hmac-secret; the sixth line of every assertion is that secret. A card
 that does not answer is skipped. `fido2-cred -M -r -h` makes the resident credential with the
-hmac-secret on the first card, for the user `owner`. Before every request it asks the person on
+hmac-secret, for the user `owner`, on the one card plugged in, and refuses while more than one
+is, since a second credential of the same user replaces the first one on its card. Before every request it asks the person on
 standard error to touch the card.

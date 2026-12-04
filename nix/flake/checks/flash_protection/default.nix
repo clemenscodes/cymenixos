@@ -84,7 +84,7 @@ stdenvNoCC.mkDerivation {
     fi
     cbfstool flash.rom print | grep --quiet '^fallback/payload '
     cbfstool flash.rom print | grep --quiet '^rescue/initramfs.sig '
-    echo "flash_protection: the lock is off by default, on with lock, and the writer replaced the BIOS"
+    echo "flash_protection: the lock is off by default and on with lock, the BIOS is replaced"
   '';
   installPhase = ''
     touch "$out"

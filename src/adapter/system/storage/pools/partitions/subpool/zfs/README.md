@@ -20,7 +20,8 @@ Its `installation` states `zfs-probe`, which ends with absence where no partitio
 ZFS, with a contradiction where only some have one or where the members form no pool of its name,
 and with presence otherwise, `zfs-creation`, which creates the pool where it does not exist and
 refuses a partition that is not empty, `zfs-opening`, which imports the pool where it is not
-imported, and `zfs-closing`, which exports it. For every volume it states `zfs-volume-probe` and
+imported, and `zfs-closing`, which exports it unless the root of the running system is one of its datasets,
+since a running system never lets go of the pool of its root. For every volume it states `zfs-volume-probe` and
 `zfs-volume-creation`, which find and create the dataset. Every program loads the module `zfs`
 where the running kernel has not loaded it, from the modules of the running system or else from
 the module set of ZFS built for the kernel of nixpkgs, so an installer of CymenixOS needs no

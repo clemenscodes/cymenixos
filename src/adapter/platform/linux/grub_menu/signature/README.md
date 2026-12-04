@@ -14,3 +14,7 @@ into the machine, signs with the key of the `signer`, and removes the keyring ag
 and scdaemon have ended, whether the signing succeeded or failed, so no agent keeps a file system of
 the installation busy. Its agent asks for the PIN of the card with `pinentry-curses` on the terminal
 of the step, so a person types it where the step runs, such as in the session of `cymenixos deploy`.
+
+Its keyring reaches the card through `pcscd`, with `disable-ccid` and `pcsc-shared` in
+`scdaemon.conf`, since the daemon of the cards of the machine owns its reader and the session of
+the person may use the card at the same time.

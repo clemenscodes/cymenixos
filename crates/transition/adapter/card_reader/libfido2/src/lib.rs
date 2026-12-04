@@ -94,9 +94,12 @@ impl card_reader::CardReader for CardReader {
 
     fn try_make_credential(&self, relying_party: &str) -> Result<(), Self::Error> {
         let devices = try_list_devices()?;
-        let device = devices
-            .first()
-            .ok_or_else(|| program_error("fido2-token", &"no card is plugged in"))?;
+        let [device] = devices.as_slice() else {
+            return Err(program_error(
+                "fido2-token",
+                &"more than one card is plugged in, so plug in only the card to enroll",
+            ));
+        };
         let input =
             format!("{CLIENT_DATA_HASH}\n{relying_party}\n{USER_NAME}\n{USER_IDENTIFIER}\n");
         touch_request();

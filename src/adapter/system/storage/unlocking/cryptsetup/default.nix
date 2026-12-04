@@ -594,15 +594,23 @@ adapter {
                   export PATH=${busybox}/bin:${lib.getBin libfido2}/bin
                   mkdir -p "$(dirname ${unlocking_challenge})"
                   printf '%s' ${escapeShellArg challenge_text} > ${unlocking_challenge}
+                  fido_devices() {
+                    for card_path in /sys/class/hidraw/*; do
+                      descriptor="$card_path/device/report_descriptor"
+                      if [ -r "$descriptor" ] &&
+                        [ "$(od -An -tx1 -N3 "$descriptor" | tr -d ' ')" = 06d0f1 ]; then
+                        echo "/dev/$(basename "$card_path")"
+                      fi
+                    done
+                  }
                   card_devices() {
                     card_wait=0
                     while [ "$card_wait" -lt 10 ]; do
-                      for card_device in /dev/hidraw*; do
-                        if [ -c "$card_device" ]; then
-                          ls /dev/hidraw*
-                          return 0
-                        fi
-                      done
+                      card_list=$(fido_devices)
+                      if [ -n "$card_list" ]; then
+                        printf '%s\n' "$card_list"
+                        return 0
+                      fi
                       card_wait=$((card_wait + 1))
                       sleep 0.5
                     done

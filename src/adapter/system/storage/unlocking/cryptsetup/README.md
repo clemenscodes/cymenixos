@@ -76,7 +76,9 @@ a pool of ZFS, starts after all of them.
 A conjunction of a passphrase with cards is one attempt that asks for the passphrase as the
 console does, and writes the challenge, every card as its relying party and its salt, to
 `/run/cymenixos/unlocking.challenge` beside the pipe. A passphrase from the console or a session
-asks every device of `/dev/hidraw*`, waiting up to five seconds for one, through `fido2-assert`
+asks every device of `/dev/hidraw*` whose report descriptor begins with the usage page of FIDO,
+`0xF1D0`, so the keyboard of a card that types one time passwords stays silent, waiting up to
+five seconds for one, through `fido2-assert`
 with the hmac-secret of a resident credential, since the initramfs has no database of udev for
 `fido2-token -L`, and the key of a slot is the SHA-256 of the passphrase, a
 newline and that hmac-secret in base64, in hexadecimal, so the passphrase alone opens nothing, and

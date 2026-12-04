@@ -21,6 +21,7 @@ let
     kmod
     linux
     linuxPackagesFor
+    util-linux
     writeShellApplication
     zfs
     ;
@@ -125,9 +126,15 @@ let
       };
       closing = writeShellApplication {
         name = "zfs-closing";
-        runtimeInputs = runtime_inputs;
+        runtimeInputs = runtime_inputs ++ [ util-linux ];
         text = ''
-          ${pool_text pool_name}if pool_presence; then
+          ${pool_text pool_name}root_source=$(findmnt --noheadings --output SOURCE /)
+          case "$root_source" in
+          "$pool_name" | "$pool_name"/*)
+            exit 0
+            ;;
+          esac
+          if pool_presence; then
             zpool export "$pool_name"
           fi
         '';

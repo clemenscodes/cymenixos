@@ -49,6 +49,7 @@ let
       mkdir --parents "$(dirname "$GNUPGHOME")"
       mkdir --mode 0700 "$GNUPGHOME"
       echo "pinentry-program ${pinentry-curses}/bin/pinentry-curses" > "$GNUPGHOME/gpg-agent.conf"
+      printf 'disable-ccid\npcsc-shared\n' > "$GNUPGHOME/scdaemon.conf"
       if tty_path=$(tty); then
         export GPG_TTY="$tty_path"
       fi
