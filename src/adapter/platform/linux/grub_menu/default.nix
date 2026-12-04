@@ -110,7 +110,9 @@ let
       signature_presence = (settings.signature or null) != null;
       transition_archive_steps =
         if signature_presence then [ ] else archive_part.steps;
-      transition_steps = look.steps ++ transition_archive_steps ++ link_steps;
+      transition_look_steps = if signature_presence then [ ] else look.steps;
+      transition_steps =
+        transition_look_steps ++ transition_archive_steps ++ link_steps;
       boot_steps = look.steps ++ archive_part.steps ++ link_steps;
       transition_presence = boot_steps != [ ] || signature_part.steps != [ ];
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {

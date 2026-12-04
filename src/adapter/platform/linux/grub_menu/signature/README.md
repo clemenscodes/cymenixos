@@ -18,3 +18,7 @@ of the step, so a person types it where the step runs, such as in the session of
 Its keyring reaches the card through `pcscd`, with `disable-ccid` and `pcsc-shared` in
 `scdaemon.conf`, since the daemon of the cards of the machine owns its reader and the session of
 the person may use the card at the same time.
+
+It asks for the PIN of the card once, on the terminal of `GPG_TTY` without its echo, and hands it to
+every signature of the run through the loopback of the pinentry of gpg, so a run of many boot files
+needs one PIN and a touch for each signature; the PIN stays in the memory of the run alone.

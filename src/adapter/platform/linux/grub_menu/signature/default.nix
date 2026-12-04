@@ -69,13 +69,31 @@ let
       rm --recursive --force "$GNUPGHOME"
       mkdir --parents "$(dirname "$GNUPGHOME")"
       mkdir --mode 0700 "$GNUPGHOME"
-      echo "pinentry-program ${pinentry-curses}/bin/pinentry-curses" > "$GNUPGHOME/gpg-agent.conf"
+      printf 'pinentry-program %s\nallow-loopback-pinentry\n' \
+        ${pinentry-curses}/bin/pinentry-curses > "$GNUPGHOME/gpg-agent.conf"
       printf 'disable-ccid\npcsc-shared\n' > "$GNUPGHOME/scdaemon.conf"
       if tty_path=$(tty); then
         export GPG_TTY="$tty_path"
       fi
       ${key_imports}
       gpg --batch --card-status > "$GNUPGHOME/card"
+      card_pin=""
+      if [ -n "''${GPG_TTY-}" ]; then
+        printf 'PIN of the card for the boot files: ' > "$GPG_TTY"
+        stty -echo < "$GPG_TTY"
+        IFS= read -r card_pin < "$GPG_TTY"
+        stty echo < "$GPG_TTY"
+        printf '\n' > "$GPG_TTY"
+      fi
+      sign_file() {
+        if [ -n "$card_pin" ]; then
+          printf '%s' "$card_pin" |
+            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              ${signer_flag}--detach-sign --output "$1.sig" "$1"
+        else
+          gpg --batch --yes ${signer_flag}--detach-sign --output "$1.sig" "$1"
+        fi
+      }
       ${efi_text}      for directory in "$root${boot_directory}" "$root${menu_directory}"; do
         if [ ! -d "$directory" ]; then
           continue
@@ -89,7 +107,7 @@ let
         find "$directory" -type f ! -name '*.sig' -print0 |
           while IFS= read -r -d "" file; do
             if [ ! -e "$file.sig" ] || [ "$file" -nt "$file.sig" ]; then
-              gpg --batch --yes ${signer_flag}--detach-sign --output "$file.sig" "$file"
+              sign_file "$file"
             fi
           done
       done

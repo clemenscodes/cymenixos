@@ -33,3 +33,7 @@ An entry whose initramfs GRUB refuses, such as for a signature that does not mat
 kernel that does not exist after it, which unloads the kernel it loaded, so GRUB never starts a
 kernel without its initramfs; the header falls back to the next entries, the older generations, in
 their order.
+
+With a `signature`, an activation copies neither the archive of the early files nor the files of
+the appearance, such as the font: `cymenixos boot` copies them and signs them right after, since a
+copy of an activation would outdate their signatures before the next start.
