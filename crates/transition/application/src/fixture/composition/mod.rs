@@ -6,6 +6,7 @@ use crate::fixture::plan_runner::PlanRunnerFixture;
 use crate::fixture::profile_store::ProfileStoreFixture;
 use crate::fixture::record_reader::RecordReaderFixture;
 use crate::fixture::state_store::StateStoreFixture;
+use crate::fixture::volume_growth::VolumeGrowthFixture;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub struct CompositionFixture;
@@ -18,6 +19,7 @@ impl Composition for CompositionFixture {
     type ProfileStore = ProfileStoreFixture;
     type PlanRunner = PlanRunnerFixture;
     type PackageStore = PackageStoreFixture;
+    type VolumeGrowth = VolumeGrowthFixture;
 }
 
 impl crate::storage::composition::StorageComposition for CompositionFixture {

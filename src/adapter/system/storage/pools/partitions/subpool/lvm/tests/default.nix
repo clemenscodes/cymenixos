@@ -10,8 +10,10 @@ let
       };
       unlocking.key = "system.storage.unlocking";
     };
+    system.startup.bootloader.key = "system.startup.bootloader";
     flavors = {
       startup.initramfs.key = "flavors.(flavor).startup.initramfs";
+      startup.init.key = "flavors.(flavor).startup.init";
       hardware.devices.key = "flavors.(flavor).hardware.devices";
       base.hierarchy.key = "flavors.(flavor).base.hierarchy";
     };
@@ -28,6 +30,9 @@ let
         device_mapper_rules = "/device-mapper-rules";
         writeText = name: _: "/${name}";
         coreutils = "/coreutils";
+        e2fsprogs = "/e2fsprogs";
+        btrfs-progs = "/btrfs-progs";
+        util-linux = "/util-linux";
         gnugrep = "/gnugrep";
         gzip = "/gzip";
         lib = {
@@ -92,7 +97,7 @@ let
 in
 [
   {
-    name = "a lvm belongs to the subpool and reaches three receivers";
+    name = "a lvm belongs to the subpool and reaches its five receivers";
     outcome = {
       port = lvm.port.key;
       inherit (lvm) name;
@@ -105,6 +110,8 @@ in
         "flavors.(flavor).startup.initramfs"
         "flavors.(flavor).hardware.devices"
         "flavors.(flavor).base.hierarchy"
+        "system.startup.bootloader"
+        "flavors.(flavor).startup.init"
       ];
     };
   }

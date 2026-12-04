@@ -10,10 +10,11 @@ in
   {
     name =
       "the early work of an initramfs states its modules, its steps, "
-      + "its contents and its prepended archives";
+      + "its contents, its files and its prepended archives";
     outcome = attrNames early_fields;
     expectation = [
       "contents"
+      "files"
       "modules"
       "prepended_archives"
       "steps"
@@ -70,9 +71,12 @@ in
     ];
   }
   {
-    name = "the work of a bootloader states the early files of the initramfs";
+    name = "the work of a bootloader states the early files of the initramfs and its growths";
     outcome = attrNames work.boot.fields;
-    expectation = [ "early_files" ];
+    expectation = [
+      "early_files"
+      "growths"
+    ];
   }
   {
     name = "an early file states its path in the initramfs and its source";

@@ -135,6 +135,12 @@ in
   evaluation = callPackage ./evaluation {
     cases = concatMap directory_cases case_directories;
   };
+  boot_growth = callPackage ./boot_growth {
+    inherit core machine_run platform;
+  };
+  remote_unlock = callPackage ./remote_unlock {
+    inherit core machine_run platform;
+  };
   installation = callPackage ./installation {
     inherit core machine_run platform;
   };

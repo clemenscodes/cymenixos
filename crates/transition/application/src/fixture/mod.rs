@@ -8,6 +8,7 @@ pub mod profile_store;
 pub mod record_reader;
 pub mod state_store;
 pub mod storage;
+pub mod volume_growth;
 
 use transition_core_entry::content::Content;
 use transition_core_entry::entry::Entry;
@@ -36,6 +37,7 @@ use plan_runner::PlanRunnerFixture;
 use profile_store::ProfileStoreFixture;
 use record_reader::RecordReaderFixture;
 use state_store::StateStoreFixture;
+use volume_growth::VolumeGrowthFixture;
 
 const MACHINE_GENERATIONS: [&str; 2] = ["/nix/store/a-generation", "/nix/store/b-generation"];
 
@@ -104,6 +106,8 @@ pub fn boot_record_factory(generation: &str) -> BootRecord {
     let files_parts = FilesParts {
         directory: "/boot/cymenixos".to_owned(),
         mount_point: "/".to_owned(),
+        retention: None,
+        growths: Vec::new(),
     };
     let parts = BootRecordParts {
         kernel: format!("{generation}/kernel"),
@@ -129,7 +133,7 @@ pub fn records_factory(generation: &str, kernel_digest: &str) -> RecordReaderFix
 }
 
 fn file_system_factory() -> FileSystemFixture {
-    let mut file_system = FileSystemFixture::default();
+    let file_system = FileSystemFixture::default();
     for machine_generation in MACHINE_GENERATIONS {
         let generations = [
             machine_generation.to_owned(),
@@ -162,7 +166,30 @@ pub fn rooted_transition_factory(
         account_database: AccountDatabaseFixture::default(),
         profile_store: ProfileStoreFixture::default(),
         plan_runner: PlanRunnerFixture::default(),
+        volume_growth: VolumeGrowthFixture::default(),
         root,
     };
     Transition::from(parts)
+}
+
+pub fn boot_files_record_factory(
+    generation: &str,
+    retention: Option<usize>,
+    growths: &[&str],
+) -> BootRecord {
+    let record = boot_record_factory(generation);
+    let files_parts = FilesParts {
+        directory: "/boot/cymenixos".to_owned(),
+        mount_point: "/".to_owned(),
+        retention,
+        growths: growths.iter().copied().map(str::to_owned).collect(),
+    };
+    let parts = BootRecordParts {
+        kernel: record.kernel().to_owned(),
+        initramfs: record.initramfs().to_owned(),
+        parameters: record.parameters().to_vec(),
+        menu: record.menu().clone(),
+        files: Files::from(files_parts),
+    };
+    BootRecord::from(parts)
 }

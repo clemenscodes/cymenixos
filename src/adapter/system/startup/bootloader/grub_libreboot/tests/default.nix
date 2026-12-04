@@ -261,6 +261,7 @@ in
     expectation = {
       directory = "/boot/cymenixos";
       mount_point = "/boot";
+      growths = [ ];
     };
   }
   {

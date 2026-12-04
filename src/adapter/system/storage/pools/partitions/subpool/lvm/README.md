@@ -39,3 +39,13 @@ group, `lvm-closing`, which deactivates it where it exists, and `lvm-growth`, wh
 physical volume to its grown partition with `pvresize`, so the group gains their free extents. Every call states
 `activation { udev_sync = 0 udev_rules = 0 } devices { obtain_device_list_from_udev = 0 }`, so
 the installation needs no rules of the device mapper.
+
+A volume with the rule `growth` of its port, its `reserve`, its `step` and its `limit` in powers of
+1024, grows while it is in use. The adapter contributes `lvm-volume-growth` to the `growths` of the
+bootloader: it receives a mount point, finds the volume of the subpool that contains it, extends
+that volume by its step up to its limit with `lvextend`, makes its nodes anew with `vgmknodes` and
+grows its file system online, `resize2fs` for ext2 to ext4 and `btrfs filesystem resize max` for
+btrfs, and ends with the status 3 where the volume reached its limit or contains no part of that
+mount point. Between transitions, a service `lvm-reserve-<group>-<volume>` of the init of every
+flavor checks every minute whether the volume has less free space than its reserve and runs the
+same program where it has.

@@ -98,7 +98,9 @@ let
             ${initrd_text}}
           '';
         };
-        inherit files;
+        files = files // {
+          growths = contribution.values [ "growths" ] contributions;
+        };
         formats = [
           "ext4"
           "btrfs"

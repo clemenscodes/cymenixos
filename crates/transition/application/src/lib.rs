@@ -1,5 +1,6 @@
 pub mod account_kind;
 pub mod boot_record;
+pub mod boot_space;
 pub mod composition;
 pub mod current_generation;
 pub mod current_home;

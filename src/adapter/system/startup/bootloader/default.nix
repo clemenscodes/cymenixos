@@ -14,6 +14,7 @@ let
   file_settings = structure "bootloader files" {
     directory = field type.text { default = "/boot/cymenixos"; };
     mount_point = field type.text { default = "/"; };
+    retention = field (type.option type.integer) { default = 3; };
   };
   menu_interface = structure "bootloader menu interface" {
     path = field type.text { };
@@ -23,6 +24,8 @@ let
   file_interface = structure "bootloader files interface" {
     directory = field type.text { };
     mount_point = field type.text { };
+    retention = field (type.option type.integer) { default = null; };
+    growths = field (type.list type.text) { default = [ ]; };
   };
   early_archive_interface = structure "bootloader early archive" {
     path = field type.text { };

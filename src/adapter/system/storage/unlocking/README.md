@@ -24,3 +24,7 @@ of the writer, which an installation fills with the key it formatted the partiti
 with a key file where it receives one, or none where the format cannot grow, and the `migration`,
 which encrypts a device that contains a plaintext file system in place, once that file system gave
 up the `overhead` of the writer at its end.
+
+Its interface states its `pipe`, the named pipe in the initramfs through which a typed key reaches
+the unlock from the console or from a session of its `endpoint`, the early remote shell of the port
+`system.storage.unlocking.endpoint`.

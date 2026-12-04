@@ -17,4 +17,8 @@ pub trait FileSystem {
     fn try_copy_file(&self, source: &str, target: &str) -> Result<(), Self::Error>;
 
     fn try_write_text(&self, path: &str, text: &str) -> Result<(), Self::Error>;
+
+    fn try_read_size(&self, path: &str) -> Result<u64, Self::Error>;
+
+    fn try_read_available_bytes(&self, path: &str) -> Result<u64, Self::Error>;
 }

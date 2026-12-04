@@ -63,6 +63,10 @@ let
     "/mnt-root/run"
   ];
   content_source = content: { source = content; };
+  file_content = file: {
+    inherit (file) source;
+    target = file.path;
+  };
 in
 adapter {
   port = ports.flavors.startup.initramfs;
@@ -173,11 +177,13 @@ adapter {
       };
       step_contents = map step_content (contributed_steps ++ completion_steps);
       content_paths = values [ "contents" ] contributions;
+      contributed_files = map file_content (values [ "files" ] contributions);
       contributed_contents = map content_source content_paths;
       initrd = makeInitrdNG {
         compressor = "zstd";
         prepend = values [ "prepended_archives" ] contributions;
-        contents = fixed_contents ++ step_contents ++ contributed_contents;
+        contents =
+          fixed_contents ++ step_contents ++ contributed_contents ++ contributed_files;
       };
     in
     {

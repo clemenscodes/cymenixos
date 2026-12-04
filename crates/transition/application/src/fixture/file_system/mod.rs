@@ -12,10 +12,12 @@ use crate::port::file_system::FileSystem;
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct FileSystemFixture {
     entries: RefCell<BTreeMap<String, Entry>>,
-    entry_names: BTreeMap<String, Vec<String>>,
+    entry_names: RefCell<BTreeMap<String, Vec<String>>>,
     operations: RefCell<Vec<String>>,
     texts: RefCell<BTreeMap<String, String>>,
     copies: RefCell<Vec<String>>,
+    sizes: RefCell<BTreeMap<String, u64>>,
+    available_byte_counts: RefCell<Vec<u64>>,
 }
 
 impl FileSystemFixture {
@@ -24,10 +26,12 @@ impl FileSystemFixture {
         self.entries.borrow_mut().insert(path, entry);
     }
 
-    pub fn insert_entry_names(&mut self, directory: &str, names: &[&str]) {
+    pub fn insert_entry_names(&self, directory: &str, names: &[&str]) {
         let owned_directory = directory.to_owned();
         let owned_names = names.iter().copied().map(str::to_owned).collect();
-        self.entry_names.insert(owned_directory, owned_names);
+        self.entry_names
+            .borrow_mut()
+            .insert(owned_directory, owned_names);
     }
 
     pub fn insert_text(&self, path: &str, text: &str) {
@@ -51,6 +55,14 @@ impl FileSystemFixture {
     pub fn copies(&self) -> Vec<String> {
         self.copies.borrow().clone()
     }
+
+    pub fn insert_size(&self, path: &str, byte_count: u64) {
+        self.sizes.borrow_mut().insert(path.to_owned(), byte_count);
+    }
+
+    pub fn insert_available_byte_counts(&self, byte_counts: &[u64]) {
+        *self.available_byte_counts.borrow_mut() = byte_counts.to_vec();
+    }
 }
 
 impl FileSystem for FileSystemFixture {
@@ -66,7 +78,9 @@ impl FileSystem for FileSystemFixture {
             Some(Content::File { .. } | Content::Directory { .. } | Content::Mirror { .. }) => {
                 Presence::Entry
             }
-            None if texts.contains_key(path) => Presence::Entry,
+            None if texts.contains_key(path) || self.entry_names.borrow().contains_key(path) => {
+                Presence::Entry
+            }
             None => Presence::Absence,
         };
         Ok(presence)
@@ -84,6 +98,9 @@ impl FileSystem for FileSystemFixture {
     fn try_remove_entry(&self, path: &str) -> Result<(), Self::Error> {
         self.entries.borrow_mut().remove(path);
         self.texts.borrow_mut().remove(path);
+        for (directory, names) in self.entry_names.borrow_mut().iter_mut() {
+            names.retain(|name| format!("{directory}/{name}") != path);
+        }
         let operation = format!("remove {path}");
         self.operations.borrow_mut().push(operation);
         Ok(())
@@ -91,6 +108,7 @@ impl FileSystem for FileSystemFixture {
 
     fn try_read_entry_names(&self, directory: &str) -> Result<Vec<String>, Self::Error> {
         self.entry_names
+            .borrow()
             .get(directory)
             .cloned()
             .ok_or_else(|| absence_error(directory))
@@ -113,5 +131,19 @@ impl FileSystem for FileSystemFixture {
     fn try_write_text(&self, path: &str, text: &str) -> Result<(), Self::Error> {
         self.insert_text(path, text);
         Ok(())
+    }
+
+    fn try_read_size(&self, path: &str) -> Result<u64, Self::Error> {
+        Ok(self.sizes.borrow().get(path).copied().unwrap_or(0))
+    }
+
+    fn try_read_available_bytes(&self, _: &str) -> Result<u64, Self::Error> {
+        let mut byte_counts = self.available_byte_counts.borrow_mut();
+        let byte_count = match byte_counts.len() {
+            0 => u64::MAX,
+            1 => byte_counts[0],
+            _ => byte_counts.remove(0),
+        };
+        Ok(byte_count)
     }
 }

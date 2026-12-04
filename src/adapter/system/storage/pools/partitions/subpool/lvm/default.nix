@@ -20,11 +20,14 @@ let
     ;
   inherit (packages.lib) concatStrings escapeShellArg;
   inherit (packages)
+    btrfs-progs
     coreutils
+    e2fsprogs
     gnugrep
     device_mapper_rules
     gzip
     lvm2
+    util-linux
     writeShellApplication
     writeText
     ;
@@ -59,6 +62,119 @@ let
     }
   '';
   volume_size_presence = volume: (volume.size or null) != null;
+  growth_presence = volume: (volume.growth or null) != null;
+  growth_case =
+    group_name: volume_name: volume:
+    let
+      device = "/dev/mapper/${mapper_text group_name}-${mapper_text volume_name}";
+    in
+    ''
+      ${escapeShellArg device})
+        step=${escapeShellArg volume.growth.step}
+        limit=${escapeShellArg volume.growth.limit}
+        ;;
+    '';
+  growth_program =
+    { group_name, volumes }:
+    let
+      grown_names = filter (name: growth_presence volumes.${name}) (
+        attrNames volumes
+      );
+      cases = concatStrings (
+        map (name: growth_case group_name name volumes.${name}) grown_names
+      );
+    in
+    writeShellApplication {
+      name = "lvm-volume-growth";
+      runtimeInputs = [
+        btrfs-progs
+        coreutils
+        e2fsprogs
+        lvm2.bin
+        util-linux
+      ];
+      text = ''
+        ${lvm_text}mount_point="$1"
+        if ! source=$(findmnt --noheadings --output SOURCE --target "$mount_point"); then
+          exit 3
+        fi
+        device=$(readlink --canonicalize "$source")
+        step=""
+        limit=""
+        volume_device=""
+        candidates=(${
+          concatStringsSep " " (
+            map (
+              name: escapeShellArg "/dev/mapper/${mapper_text group_name}-${mapper_text name}"
+            ) grown_names
+          )
+        })
+        for candidate in "''${candidates[@]}"; do
+          if [ "$(readlink --canonicalize "$candidate")" = "$device" ]; then
+            volume_device="$candidate"
+            case "$candidate" in
+            ${cases}esac
+            break
+          fi
+        done
+        if [ -z "$step" ]; then
+          exit 3
+        fi
+        current_bytes=$(blockdev --getsize64 "$volume_device")
+        step_bytes=$(numfmt --from=iec "$step")
+        limit_bytes=$(numfmt --from=iec "$limit")
+        if [ "$current_bytes" -ge "$limit_bytes" ]; then
+          exit 3
+        fi
+        target_bytes=$((current_bytes + step_bytes))
+        if [ "$target_bytes" -gt "$limit_bytes" ]; then
+          target_bytes="$limit_bytes"
+        fi
+        lvm lvextend --quiet --config "$lvm_configuration" --size "''${target_bytes}b" \
+          "$volume_device"
+        lvm vgmknodes --quiet --config "$lvm_configuration"
+        format=$(findmnt --noheadings --output FSTYPE --target "$mount_point")
+        case "$format" in
+        ext2 | ext3 | ext4)
+          resize2fs "$volume_device"
+          ;;
+        btrfs)
+          btrfs filesystem resize max "$mount_point"
+          ;;
+        *)
+          echo "error: lvm-volume-growth: no growth of $format on $volume_device" >&2
+          exit 1
+          ;;
+        esac
+      '';
+    };
+  reserve_program =
+    {
+      volume_name,
+      device,
+      reserve,
+      growth,
+    }:
+    writeShellApplication {
+      name = "lvm-volume-reserve-${volume_name}";
+      runtimeInputs = [
+        coreutils
+        util-linux
+      ];
+      text = ''
+        reserve_bytes=$(numfmt --from=iec ${escapeShellArg reserve})
+        device=${escapeShellArg device}
+        while true; do
+          if mount_point=$(findmnt --noheadings --first-only -o TARGET --source "$device"); then
+            available_bytes=$(df --output=avail --block-size=1 "$mount_point" | tail --lines 1)
+            if [ "$available_bytes" -lt "$reserve_bytes" ]; then
+              ${growth} "$mount_point" || true
+            fi
+          fi
+          sleep 60
+        done
+      '';
+    };
   volume_creation_text =
     volume_name: volume:
     let
@@ -211,6 +327,8 @@ adapter {
     ports.flavors.startup.initramfs
     ports.flavors.hardware.devices
     ports.flavors.base.hierarchy
+    ports.system.startup.bootloader
+    ports.flavors.startup.init
   ];
   implementation = cymenixos.storage.implementation.partition {
     inherit (ports.system.storage.unlocking) key;
@@ -245,6 +363,31 @@ adapter {
           step = step_name;
         };
         volumes = dependencies.volumes.entries;
+        grown_names = filter (name: growth_presence volumes.${name}) (
+          attrNames volumes
+        );
+        growth = growth_program {
+          group_name = node.name;
+          inherit volumes;
+        };
+        reserve_service =
+          name:
+          let
+            service_name = "lvm-reserve-${node.name}-${name}";
+            program = reserve_program {
+              volume_name = "${node.name}-${name}";
+              device = "/dev/mapper/${mapper_text node.name}-${mapper_text name}";
+              inherit (volumes.${name}.growth) reserve;
+              growth = "${growth}/bin/lvm-volume-growth";
+            };
+          in
+          {
+            name = service_name;
+            log.name = service_name;
+            invocation =
+              process.invocation "${program}/bin/lvm-volume-reserve-${node.name}-${name}"
+                [ ];
+          };
         remainder_presence = name: (volumes.${name}.size or null) == null;
         remainder_names = filter remainder_presence (attrNames volumes);
         remainder_error =
@@ -275,27 +418,41 @@ adapter {
               inherit volumes;
             };
           };
-          contributions = [
-            (contribution ports.flavors.hardware.devices {
-              rules.derivations = [ device_mapper_rules ];
-            })
-            (contribution ports.flavors.base.hierarchy {
-              programs = [ lvm2 ];
-              configuration_files = [
-                {
-                  path = "/etc/lvm/lvm.conf";
-                  source = "${configuration}";
-                }
-              ];
-            })
-            (contribution ports.flavors.startup.initramfs {
-              modules.start = [
-                "dm_mod"
-                "dm_snapshot"
-              ];
-              steps.block_device = [ activation_step ];
-            })
-          ];
+          contributions =
+            (
+              if grown_names == [ ] then
+                [ ]
+              else
+                [
+                  (contribution ports.system.startup.bootloader {
+                    growths = [ "${growth}/bin/lvm-volume-growth" ];
+                  })
+                  (contribution ports.flavors.startup.init {
+                    services = map reserve_service grown_names;
+                  })
+                ]
+            )
+            ++ [
+              (contribution ports.flavors.hardware.devices {
+                rules.derivations = [ device_mapper_rules ];
+              })
+              (contribution ports.flavors.base.hierarchy {
+                programs = [ lvm2 ];
+                configuration_files = [
+                  {
+                    path = "/etc/lvm/lvm.conf";
+                    source = "${configuration}";
+                  }
+                ];
+              })
+              (contribution ports.flavors.startup.initramfs {
+                modules.start = [
+                  "dm_mod"
+                  "dm_snapshot"
+                ];
+                steps.block_device = [ activation_step ];
+              })
+            ];
         };
       in
       if errors == [ ] then

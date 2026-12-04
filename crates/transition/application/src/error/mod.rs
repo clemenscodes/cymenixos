@@ -73,6 +73,14 @@ pub enum Error {
         device: String,
     },
     StorageDifference,
+    BootSpaceShortage {
+        needed_bytes: u64,
+        available_bytes: u64,
+    },
+    VolumeGrowth {
+        program: String,
+        description: String,
+    },
 }
 
 pub(crate) fn record_error(path: &str, description: &impl fmt::Display) -> Error {
@@ -156,6 +164,18 @@ impl fmt::Display for Error {
             Self::StorageOccupation { device } => {
                 write!(formatter, "{device} is not empty, refused")
             }
+            Self::BootSpaceShortage {
+                needed_bytes,
+                available_bytes,
+            } => write!(
+                formatter,
+                "boot files need {needed_bytes} bytes, {available_bytes} available after growth \
+                 and retention, nothing written"
+            ),
+            Self::VolumeGrowth {
+                program,
+                description,
+            } => write!(formatter, "growth {program}: {description}"),
             Self::IdentifierAbsence { account_name } => {
                 write!(formatter, "account {account_name}: no identifier")
             }

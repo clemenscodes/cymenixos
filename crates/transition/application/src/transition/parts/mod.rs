@@ -8,5 +8,6 @@ pub struct TransitionParts<C: Composition> {
     pub account_database: C::AccountDatabase,
     pub profile_store: C::ProfileStore,
     pub plan_runner: C::PlanRunner,
+    pub volume_growth: C::VolumeGrowth,
     pub root: MachineRoot,
 }

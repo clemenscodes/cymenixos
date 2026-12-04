@@ -26,12 +26,15 @@ in
     };
   }
   {
-    name = "a volume has no size unless it states one";
+    name = "a volume has no size and no growth unless it states them";
     outcome = filling {
       type = volumes.settings;
       value = { };
     };
-    expectation.size = null;
+    expectation = {
+      size = null;
+      growth = null;
+    };
   }
   {
     name = "a volume with a size conforms";

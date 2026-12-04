@@ -589,6 +589,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition_adapter_volume_growth_child_process"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
 name = "transition_application"
 version = "0.1.0"
 dependencies = [
@@ -747,6 +754,7 @@ dependencies = [
  "transition_adapter_storage_report_sink_standard_output",
  "transition_adapter_storage_signature_eraser_wipefs",
  "transition_adapter_storage_tree_placement_standard",
+ "transition_adapter_volume_growth_child_process",
  "transition_application",
  "transition_core_permission",
  "transition_core_storage_declaration",

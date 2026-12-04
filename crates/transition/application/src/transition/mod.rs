@@ -8,6 +8,7 @@ use transition_core_account::allocation::Allocation;
 use transition_core_account::allocation::parts::AllocationParts;
 use transition_core_account::identifier_source::IdentifierSource;
 use transition_core_account::password_source::PasswordSource;
+use transition_core_entry::presence::Presence;
 use transition_core_generation::cost::Cost;
 use transition_core_menu::boot_entry::BootEntry;
 use transition_core_menu::boot_entry::parts::BootEntryParts;
@@ -16,6 +17,12 @@ use transition_core_menu::menu::parts::MenuParts;
 
 use crate::Error;
 use crate::account_kind::AccountKind;
+use crate::boot_record::BootRecord;
+use crate::boot_record::files::Files;
+use crate::boot_space::BootSpaceParts;
+use crate::boot_space::BootSpaceRule;
+use crate::boot_space::BootSpaceStep;
+use crate::boot_space::boot_file_name;
 use crate::composition::Composition;
 use crate::current_generation::CurrentGeneration;
 use crate::database_account::DatabaseAccount;
@@ -35,6 +42,8 @@ use crate::port::file_system::FileSystem;
 use crate::port::profile_store::ProfileStore;
 use crate::port::record_reader::RecordReader;
 use crate::port::state_store::StateStore;
+use crate::port::volume_growth::Growth;
+use crate::port::volume_growth::VolumeGrowth;
 use crate::synchronizer::Synchronizer;
 use crate::synchronizer::parts::SynchronizerParts;
 use crate::synchronizer::record_path;
@@ -47,7 +56,15 @@ pub struct Transition<C: Composition> {
     account_database: C::AccountDatabase,
     profile_store: C::ProfileStore,
     plan_runner: C::PlanRunner,
+    volume_growth: C::VolumeGrowth,
     root: MachineRoot,
+}
+
+struct BootPlacement {
+    flavor_generation: FlavorGeneration,
+    record: BootRecord,
+    kernel_name: String,
+    initramfs_name: String,
 }
 
 impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
@@ -59,6 +76,7 @@ impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
             account_database,
             profile_store,
             plan_runner,
+            volume_growth,
             root,
         } = parts;
         Self {
@@ -68,6 +86,7 @@ impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
             account_database,
             profile_store,
             plan_runner,
+            volume_growth,
             root,
         }
     }
@@ -75,6 +94,23 @@ impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
 
 fn base_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
+}
+
+fn stale_boot_file_names(placements: &[BootPlacement], present_names: &[String]) -> Vec<String> {
+    let stated_names: BTreeSet<&str> = placements
+        .iter()
+        .flat_map(|placement| {
+            [
+                placement.kernel_name.as_str(),
+                placement.initramfs_name.as_str(),
+            ]
+        })
+        .collect();
+    present_names
+        .iter()
+        .filter(|name| !stated_names.contains(name.as_str()))
+        .cloned()
+        .collect()
 }
 
 fn menu_relative_path(system_path: &str, mount_point: &str) -> String {
@@ -99,13 +135,13 @@ impl<C: Composition> Transition<C> {
     }
 
     pub fn try_boot(&self, machine_generation: &str) -> Result<(), Error> {
-        self.profile_store
-            .try_add_generation(machine_generation)
-            .map_err(|error| profile_error(&error))?;
-        let machine_generations = self
+        let mut machine_generations = self
             .profile_store
             .try_list_generations()
             .map_err(|error| profile_error(&error))?;
+        if machine_generations.last().map(String::as_str) != Some(machine_generation) {
+            machine_generations.push(machine_generation.to_owned());
+        }
         let newest_flavor_record = self.try_read_flavor_record(machine_generation)?;
         let newest_flavor_generation_parts = FlavorGenerationParts {
             machine_generation: machine_generation.to_owned(),
@@ -118,18 +154,24 @@ impl<C: Composition> Transition<C> {
             .record_reader
             .try_read_boot_record(&newest_record_path)
             .map_err(|error| record_error(&newest_record_path, &error))?;
-        let mut entries = Vec::new();
+        let files = newest_record.files();
+        let files_directory = format!("{}/files", files.directory());
+        let placed_files_directory = self.root.place_path(&files_directory);
+        let (placements, released_generations) =
+            self.try_settle_boot_space(files, &placed_files_directory, &mut machine_generations)?;
         let generation_count = machine_generations.len();
-        for (position, machine_generation_path) in machine_generations.iter().enumerate().rev() {
-            let flavor_record = self.try_read_flavor_record(machine_generation_path)?;
-            for flavor in flavor_record.menu_flavors() {
-                let flavor_generation_parts = FlavorGenerationParts {
-                    machine_generation: machine_generation_path.clone(),
-                    flavor: flavor.to_owned(),
-                };
-                let flavor_generation = FlavorGeneration::from(flavor_generation_parts);
-                let entry =
-                    self.try_install_boot_files(&flavor_generation, position, generation_count)?;
+        let mut entries = Vec::new();
+        for machine_generation_path in machine_generations.iter().rev() {
+            let generation_placements = placements.iter().filter(|placement| {
+                placement.flavor_generation.machine_generation() == machine_generation_path
+            });
+            for placement in generation_placements {
+                let entry = self.try_install_boot_files(
+                    placement,
+                    &machine_generations,
+                    generation_count,
+                    &files_directory,
+                )?;
                 entries.push(entry);
             }
         }
@@ -147,7 +189,185 @@ impl<C: Composition> Transition<C> {
         let menu_path = self.root.place_path(record_menu_path);
         self.file_system
             .try_write_text(&menu_path, &menu_text)
-            .map_err(|error| file_system_error(&menu_path, &error))
+            .map_err(|error| file_system_error(&menu_path, &error))?;
+        let present_names = self.try_read_boot_file_names(&placed_files_directory)?;
+        let stale_names = stale_boot_file_names(&placements, &present_names);
+        self.try_remove_boot_files(&placed_files_directory, &stale_names)?;
+        self.profile_store
+            .try_add_generation(machine_generation)
+            .map_err(|error| profile_error(&error))?;
+        for released_generation in &released_generations {
+            self.profile_store
+                .try_remove_generation(released_generation)
+                .map_err(|error| profile_error(&error))?;
+        }
+        Ok(())
+    }
+
+    fn try_settle_boot_space(
+        &self,
+        files: &Files,
+        placed_files_directory: &str,
+        machine_generations: &mut Vec<String>,
+    ) -> Result<(Vec<BootPlacement>, Vec<String>), Error> {
+        let placed_mount_point = self.root.place_path(files.mount_point());
+        let retention = files
+            .maybe_retention()
+            .unwrap_or(machine_generations.len())
+            .max(1);
+        let mut growth_presence = !files.growths().is_empty();
+        let mut released_generations = Vec::new();
+        loop {
+            let placements = self.try_plan_boot_files(machine_generations)?;
+            let present_names = self.try_read_boot_file_names(placed_files_directory)?;
+            let stale_names = stale_boot_file_names(&placements, &present_names);
+            let stale_bytes = self.try_read_stale_bytes(placed_files_directory, &stale_names)?;
+            let needed_bytes = self.try_read_needed_bytes(&placements, &present_names)?;
+            let available_bytes = self
+                .file_system
+                .try_read_available_bytes(&placed_mount_point)
+                .map_err(|error| file_system_error(&placed_mount_point, &error))?;
+            let parts = BootSpaceParts {
+                needed_bytes,
+                available_bytes,
+                stale_bytes,
+                growth_presence,
+                releasable_count: machine_generations.len().saturating_sub(retention),
+            };
+            match BootSpaceRule.decide_step(parts) {
+                BootSpaceStep::Placement => return Ok((placements, released_generations)),
+                BootSpaceStep::Removal => {
+                    self.try_remove_boot_files(placed_files_directory, &stale_names)?;
+                }
+                BootSpaceStep::Growth => {
+                    growth_presence =
+                        self.try_grow_boot_volume(files.growths(), &placed_mount_point)?;
+                }
+                BootSpaceStep::Release => {
+                    let oldest = machine_generations.remove(0);
+                    released_generations.push(oldest);
+                }
+                BootSpaceStep::Shortage {
+                    needed_bytes,
+                    available_bytes,
+                } => {
+                    return Err(Error::BootSpaceShortage {
+                        needed_bytes,
+                        available_bytes,
+                    });
+                }
+            }
+        }
+    }
+
+    fn try_plan_boot_files(
+        &self,
+        machine_generations: &[String],
+    ) -> Result<Vec<BootPlacement>, Error> {
+        let mut placements = Vec::new();
+        for machine_generation_path in machine_generations {
+            let flavor_record = self.try_read_flavor_record(machine_generation_path)?;
+            for flavor in flavor_record.menu_flavors() {
+                let flavor_generation_parts = FlavorGenerationParts {
+                    machine_generation: machine_generation_path.clone(),
+                    flavor: flavor.to_owned(),
+                };
+                let flavor_generation = FlavorGeneration::from(flavor_generation_parts);
+                let generation = flavor_generation.to_string();
+                let path = record_path(&generation, "boot.json");
+                let record = self
+                    .record_reader
+                    .try_read_boot_record(&path)
+                    .map_err(|error| record_error(&path, &error))?;
+                let kernel_name = boot_file_name(record.kernel());
+                let initramfs_name = boot_file_name(record.initramfs());
+                placements.push(BootPlacement {
+                    flavor_generation,
+                    record,
+                    kernel_name,
+                    initramfs_name,
+                });
+            }
+        }
+        Ok(placements)
+    }
+
+    fn try_read_boot_file_names(&self, directory: &str) -> Result<Vec<String>, Error> {
+        let presence = self
+            .file_system
+            .try_read_presence(directory)
+            .map_err(|error| file_system_error(directory, &error))?;
+        if presence == Presence::Absence {
+            return Ok(Vec::new());
+        }
+        self.file_system
+            .try_read_entry_names(directory)
+            .map_err(|error| file_system_error(directory, &error))
+    }
+
+    fn try_read_needed_bytes(
+        &self,
+        placements: &[BootPlacement],
+        present_names: &[String],
+    ) -> Result<u64, Error> {
+        let mut counted = BTreeSet::new();
+        let mut needed_bytes: u64 = 0;
+        for placement in placements {
+            let sources = [
+                (&placement.kernel_name, placement.record.kernel()),
+                (&placement.initramfs_name, placement.record.initramfs()),
+            ];
+            for (name, source) in sources {
+                if present_names.contains(name) || !counted.insert(name.clone()) {
+                    continue;
+                }
+                let size = self
+                    .file_system
+                    .try_read_size(source)
+                    .map_err(|error| file_system_error(source, &error))?;
+                needed_bytes = needed_bytes.saturating_add(size);
+            }
+        }
+        Ok(needed_bytes)
+    }
+
+    fn try_read_stale_bytes(&self, directory: &str, names: &[String]) -> Result<u64, Error> {
+        let mut stale_bytes: u64 = 0;
+        for name in names {
+            let path = format!("{directory}/{name}");
+            let size = self
+                .file_system
+                .try_read_size(&path)
+                .map_err(|error| file_system_error(&path, &error))?;
+            stale_bytes = stale_bytes.saturating_add(size);
+        }
+        Ok(stale_bytes)
+    }
+
+    fn try_remove_boot_files(&self, directory: &str, names: &[String]) -> Result<(), Error> {
+        for name in names {
+            let path = format!("{directory}/{name}");
+            self.file_system
+                .try_remove_entry(&path)
+                .map_err(|error| file_system_error(&path, &error))?;
+        }
+        Ok(())
+    }
+
+    fn try_grow_boot_volume(&self, programs: &[String], mount_point: &str) -> Result<bool, Error> {
+        for program in programs {
+            let growth = self
+                .volume_growth
+                .try_grow(program, mount_point)
+                .map_err(|error| Error::VolumeGrowth {
+                    program: program.clone(),
+                    description: error.to_string(),
+                })?;
+            if growth == Growth::Enlargement {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     pub fn try_switch(&self, machine_generation: &str) -> Result<Cost, Error> {
@@ -224,23 +444,17 @@ impl<C: Composition> Transition<C> {
 
     fn try_install_boot_files(
         &self,
-        flavor_generation: &FlavorGeneration,
-        position: usize,
+        placement: &BootPlacement,
+        machine_generations: &[String],
         generation_count: usize,
+        files_directory: &str,
     ) -> Result<BootEntry, Error> {
+        let flavor_generation = &placement.flavor_generation;
+        let record = &placement.record;
         let generation = flavor_generation.to_string();
-        let path = record_path(&generation, "boot.json");
-        let record = self
-            .record_reader
-            .try_read_boot_record(&path)
-            .map_err(|error| record_error(&path, &error))?;
-        let machine_generation_name = base_name(flavor_generation.machine_generation());
         let flavor = flavor_generation.flavor();
-        let files = record.files();
-        let boot_directory = files.directory();
-        let directory = format!("{boot_directory}/{machine_generation_name}/{flavor}");
-        let kernel_path = format!("{directory}/kernel");
-        let initramfs_path = format!("{directory}/initramfs");
+        let kernel_path = format!("{files_directory}/{}", placement.kernel_name);
+        let initramfs_path = format!("{files_directory}/{}", placement.initramfs_name);
         let placed_kernel_path = self.root.place_path(&kernel_path);
         let placed_initramfs_path = self.root.place_path(&initramfs_path);
         self.file_system
@@ -249,7 +463,13 @@ impl<C: Composition> Transition<C> {
         self.file_system
             .try_copy_file(record.initramfs(), &placed_initramfs_path)
             .map_err(|error| file_system_error(&placed_initramfs_path, &error))?;
-        let mount_point = files.mount_point();
+        let mount_point = record.files().mount_point();
+        let position = machine_generations
+            .iter()
+            .position(|machine_generation| {
+                machine_generation == flavor_generation.machine_generation()
+            })
+            .unwrap_or(0);
         let ordinal = position + 1;
         let title = if ordinal == generation_count {
             format!("cymenixos {ordinal} {flavor}")
@@ -409,6 +629,7 @@ mod tests {
     use crate::boot_record::menu::parts::MenuParts as RecordMenuParts;
     use crate::boot_record::parts::BootRecordParts;
     use crate::fixture;
+    use crate::fixture::composition::CompositionFixture;
     use crate::fixture::record_reader::RecordReaderFixture;
 
     #[test]
@@ -493,7 +714,7 @@ mod tests {
             fixture::file_factory("/usr/lib/polkit-1/helper", "/nix/store/b-polkit/helper"),
         ];
         records.insert_entries("/nix/store/a-generation/configuration.json", entries);
-        let mut transition = fixture::transition_factory(records);
+        let transition = fixture::transition_factory(records);
         transition
             .file_system
             .insert_entry_names("/nix/store/a-lib", &["libc.so.6", "polkit-1"]);
@@ -608,10 +829,10 @@ mod tests {
         let texts = transition.file_system.texts();
         let expectation = concat!(
             "set timeout=1\n",
-            "entry cymenixos 2 desktop /boot/cymenixos/b-generation/desktop/kernel init=/nix/store/b-generation/flavors/desktop/activation\n",
-            "entry cymenixos 2 gaming /boot/cymenixos/b-generation/gaming/kernel init=/nix/store/b-generation/flavors/gaming/activation\n",
-            "entry cymenixos 1 of 2 desktop /boot/cymenixos/a-generation/desktop/kernel init=/nix/store/a-generation/flavors/desktop/activation\n",
-            "entry cymenixos 1 of 2 gaming /boot/cymenixos/a-generation/gaming/kernel init=/nix/store/a-generation/flavors/gaming/activation\n",
+            "entry cymenixos 2 desktop /boot/cymenixos/files/b-generation-flavors-desktop-kernel init=/nix/store/b-generation/flavors/desktop/activation\n",
+            "entry cymenixos 2 gaming /boot/cymenixos/files/b-generation-flavors-gaming-kernel init=/nix/store/b-generation/flavors/gaming/activation\n",
+            "entry cymenixos 1 of 2 desktop /boot/cymenixos/files/a-generation-flavors-desktop-kernel init=/nix/store/a-generation/flavors/desktop/activation\n",
+            "entry cymenixos 1 of 2 gaming /boot/cymenixos/files/a-generation-flavors-gaming-kernel init=/nix/store/a-generation/flavors/gaming/activation\n",
         );
         assert_eq!(first, Ok(()));
         assert_eq!(second, Ok(()));
@@ -622,7 +843,8 @@ mod tests {
     }
 
     #[test]
-    fn a_boot_installs_the_kernel_and_the_initramfs_of_every_flavor_in_a_directory_of_its_own() {
+    fn a_boot_installs_the_kernel_and_the_initramfs_of_every_flavor_named_by_its_path_in_the_store()
+    {
         let mut records = RecordReaderFixture::default();
         records.insert_machine_generation("/nix/store/a-generation", "a");
         let transition = fixture::transition_factory(records);
@@ -631,10 +853,10 @@ mod tests {
 
         let copies = transition.file_system.copies();
         let expectation = vec![
-            "/nix/store/a-generation/flavors/desktop/kernel /boot/cymenixos/a-generation/desktop/kernel",
-            "/nix/store/a-generation/flavors/desktop/initramfs /boot/cymenixos/a-generation/desktop/initramfs",
-            "/nix/store/a-generation/flavors/gaming/kernel /boot/cymenixos/a-generation/gaming/kernel",
-            "/nix/store/a-generation/flavors/gaming/initramfs /boot/cymenixos/a-generation/gaming/initramfs",
+            "/nix/store/a-generation/flavors/desktop/kernel /boot/cymenixos/files/a-generation-flavors-desktop-kernel",
+            "/nix/store/a-generation/flavors/desktop/initramfs /boot/cymenixos/files/a-generation-flavors-desktop-initramfs",
+            "/nix/store/a-generation/flavors/gaming/kernel /boot/cymenixos/files/a-generation-flavors-gaming-kernel",
+            "/nix/store/a-generation/flavors/gaming/initramfs /boot/cymenixos/files/a-generation-flavors-gaming-initramfs",
         ];
         assert_eq!(outcome, Ok(()));
         assert_eq!(copies, expectation);
@@ -653,15 +875,15 @@ mod tests {
         let copies = transition.file_system.copies();
         let texts = transition.file_system.texts();
         let copy_expectation = vec![
-            "/nix/store/a-generation/flavors/desktop/kernel /mnt/boot/cymenixos/a-generation/desktop/kernel",
-            "/nix/store/a-generation/flavors/desktop/initramfs /mnt/boot/cymenixos/a-generation/desktop/initramfs",
-            "/nix/store/a-generation/flavors/gaming/kernel /mnt/boot/cymenixos/a-generation/gaming/kernel",
-            "/nix/store/a-generation/flavors/gaming/initramfs /mnt/boot/cymenixos/a-generation/gaming/initramfs",
+            "/nix/store/a-generation/flavors/desktop/kernel /mnt/boot/cymenixos/files/a-generation-flavors-desktop-kernel",
+            "/nix/store/a-generation/flavors/desktop/initramfs /mnt/boot/cymenixos/files/a-generation-flavors-desktop-initramfs",
+            "/nix/store/a-generation/flavors/gaming/kernel /mnt/boot/cymenixos/files/a-generation-flavors-gaming-kernel",
+            "/nix/store/a-generation/flavors/gaming/initramfs /mnt/boot/cymenixos/files/a-generation-flavors-gaming-initramfs",
         ];
         let menu_expectation = concat!(
             "set timeout=1\n",
-            "entry cymenixos 1 desktop /boot/cymenixos/a-generation/desktop/kernel init=/nix/store/a-generation/flavors/desktop/activation\n",
-            "entry cymenixos 1 gaming /boot/cymenixos/a-generation/gaming/kernel init=/nix/store/a-generation/flavors/gaming/activation\n",
+            "entry cymenixos 1 desktop /boot/cymenixos/files/a-generation-flavors-desktop-kernel init=/nix/store/a-generation/flavors/desktop/activation\n",
+            "entry cymenixos 1 gaming /boot/cymenixos/files/a-generation-flavors-gaming-kernel init=/nix/store/a-generation/flavors/gaming/activation\n",
         );
         assert_eq!(outcome, Ok(()));
         assert_eq!(copies, copy_expectation);
@@ -710,6 +932,8 @@ mod tests {
         let gaming_files_parts = FilesParts {
             directory: "/boot/cymenixos".to_owned(),
             mount_point: "/".to_owned(),
+            retention: None,
+            growths: Vec::new(),
         };
         let gaming_record_parts = BootRecordParts {
             kernel: "/nix/store/b-generation/flavors/gaming/kernel".to_owned(),
@@ -949,5 +1173,180 @@ mod tests {
         let outcome = transition.try_roll_back();
 
         assert_eq!(outcome, Err(Error::PreviousGenerationAbsence));
+    }
+
+    const FLAVOR_FILES: [&str; 4] = [
+        "flavors/desktop/kernel",
+        "flavors/desktop/initramfs",
+        "flavors/gaming/kernel",
+        "flavors/gaming/initramfs",
+    ];
+
+    fn spaced_transition_factory(
+        machine_generations: &[&str],
+        retention: Option<usize>,
+        growths: &[&str],
+    ) -> Transition<CompositionFixture> {
+        let mut records = RecordReaderFixture::default();
+        for machine_generation in machine_generations {
+            let digest = machine_generation.trim_start_matches("/nix/store/");
+            records.insert_machine_generation(machine_generation, digest);
+            let generation = format!("{machine_generation}/flavors/desktop");
+            let record = fixture::boot_files_record_factory(&generation, retention, growths);
+            records.insert_boot_record(&format!("{generation}/boot.json"), record);
+        }
+        let transition = fixture::transition_factory(records);
+        for machine_generation in machine_generations {
+            for flavor_file in FLAVOR_FILES {
+                let source = format!("{machine_generation}/{flavor_file}");
+                transition.file_system.insert_size(&source, 10);
+            }
+        }
+        transition
+    }
+
+    #[test]
+    fn a_boot_that_lacks_space_grows_the_boot_volume_before_it_writes() {
+        let transition = spaced_transition_factory(&["/nix/store/a-generation"], None, &["growth"]);
+        transition
+            .file_system
+            .insert_available_byte_counts(&[30, 100]);
+        transition.volume_growth.grant_enlargements(1);
+
+        let outcome = transition.try_boot("/nix/store/a-generation");
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(transition.volume_growth.runs(), vec!["growth /"]);
+        assert_eq!(transition.file_system.copies().len(), 4);
+    }
+
+    #[test]
+    fn a_boot_that_cannot_grow_releases_the_oldest_generation_the_retention_leaves() {
+        let generations = ["/nix/store/a-generation", "/nix/store/b-generation"];
+        let transition = spaced_transition_factory(&generations, Some(1), &[]);
+        let first = transition.try_boot("/nix/store/a-generation");
+        let a_names = [
+            "a-generation-flavors-desktop-kernel",
+            "a-generation-flavors-desktop-initramfs",
+            "a-generation-flavors-gaming-kernel",
+            "a-generation-flavors-gaming-initramfs",
+        ];
+        transition
+            .file_system
+            .insert_entry_names("/boot/cymenixos/files", &a_names);
+        for a_name in a_names {
+            let path = format!("/boot/cymenixos/files/{a_name}");
+            transition.file_system.insert_size(&path, 10);
+        }
+        transition
+            .file_system
+            .insert_available_byte_counts(&[15, 15, 50]);
+
+        let second = transition.try_boot("/nix/store/b-generation");
+
+        let texts = transition.file_system.texts();
+        let menu = texts.get("/boot/grub/grub.cfg").map(String::as_str);
+        let expectation = concat!(
+            "set timeout=1\n",
+            "entry cymenixos 1 desktop /boot/cymenixos/files/b-generation-flavors-desktop-kernel init=/nix/store/b-generation/flavors/desktop/activation\n",
+            "entry cymenixos 1 gaming /boot/cymenixos/files/b-generation-flavors-gaming-kernel init=/nix/store/b-generation/flavors/gaming/activation\n",
+        );
+        assert_eq!(first, Ok(()));
+        assert_eq!(second, Ok(()));
+        assert_eq!(menu, Some(expectation));
+        assert_eq!(
+            transition.profile_store.generations(),
+            vec!["/nix/store/b-generation"]
+        );
+        assert!(transition.file_system.operations().contains(
+            &"remove /boot/cymenixos/files/a-generation-flavors-desktop-kernel".to_owned()
+        ));
+    }
+
+    #[test]
+    fn a_boot_that_nothing_frees_space_for_is_refused_before_it_writes() {
+        let transition = spaced_transition_factory(&["/nix/store/a-generation"], Some(1), &[]);
+        transition.file_system.insert_available_byte_counts(&[5]);
+
+        let outcome = transition.try_boot("/nix/store/a-generation");
+
+        let refusal = Error::BootSpaceShortage {
+            needed_bytes: 40,
+            available_bytes: 5,
+        };
+        assert_eq!(outcome, Err(refusal));
+        assert_eq!(transition.file_system.copies(), Vec::<String>::new());
+        assert_eq!(
+            transition.file_system.texts().get("/boot/grub/grub.cfg"),
+            None
+        );
+    }
+
+    #[test]
+    fn a_kernel_two_generations_share_is_on_the_boot_volume_once() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        records.insert_machine_generation("/nix/store/b-generation", "b");
+        let shared_record = fixture::boot_record_factory("/nix/store/a-generation/flavors/desktop");
+        records.insert_boot_record(
+            "/nix/store/b-generation/flavors/desktop/boot.json",
+            shared_record,
+        );
+        let transition = fixture::transition_factory(records);
+        let first = transition.try_boot("/nix/store/a-generation");
+
+        let second = transition.try_boot("/nix/store/b-generation");
+
+        let texts = transition.file_system.texts();
+        let menu = texts
+            .get("/boot/grub/grub.cfg")
+            .cloned()
+            .unwrap_or_default();
+        let shared_count = menu
+            .matches("/boot/cymenixos/files/a-generation-flavors-desktop-kernel")
+            .count();
+        assert_eq!(first, Ok(()));
+        assert_eq!(second, Ok(()));
+        assert_eq!(shared_count, 2);
+    }
+
+    #[test]
+    fn a_refused_boot_removes_no_file_and_adds_no_generation_even_after_a_release() {
+        let generations = ["/nix/store/a-generation", "/nix/store/b-generation"];
+        let transition = spaced_transition_factory(&generations, Some(1), &[]);
+        let first = transition.try_boot("/nix/store/a-generation");
+        let a_names = [
+            "a-generation-flavors-desktop-kernel",
+            "a-generation-flavors-desktop-initramfs",
+            "a-generation-flavors-gaming-kernel",
+            "a-generation-flavors-gaming-initramfs",
+        ];
+        transition
+            .file_system
+            .insert_entry_names("/boot/cymenixos/files", &a_names);
+        for a_name in a_names {
+            let path = format!("/boot/cymenixos/files/{a_name}");
+            transition.file_system.insert_size(&path, 5);
+        }
+        for flavor_file in FLAVOR_FILES {
+            let source = format!("/nix/store/b-generation/{flavor_file}");
+            transition.file_system.insert_size(&source, 100);
+        }
+        transition.file_system.insert_available_byte_counts(&[15]);
+        let operation_count = transition.file_system.operations().len();
+
+        let second = transition.try_boot("/nix/store/b-generation");
+
+        let refusal = Error::BootSpaceShortage {
+            needed_bytes: 400,
+            available_bytes: 35,
+        };
+        assert_eq!(first, Ok(()));
+        assert_eq!(second, Err(refusal));
+        assert_eq!(transition.file_system.operations().len(), operation_count);
+        assert_eq!(
+            transition.profile_store.generations(),
+            vec!["/nix/store/a-generation"]
+        );
     }
 }

@@ -1,0 +1,21 @@
+# Dropbear
+
+The adapter `dropbear` of the port `system.storage.unlocking.endpoint`: an early remote shell of
+dropbear in the initramfs of every flavor. Before the console marker of the initramfs, so before the
+unlock waits for a key, its step `endpoint network` brings every wired interface up and asks for a
+lease with `udhcpc` of busybox, leaving out every wireless interface, since the key of a wireless
+network would be a secret in a plaintext `/boot`, and its step `endpoint session` mounts `/dev/pts`
+and starts dropbear on the `port` of its settings without passwords, without the forwarding of
+ports and agents, and with the `authorized_keys` of its settings for root, whose shell is busybox.
+The module `af_packet`, which `udhcpc` needs, loads at the start of the initramfs; the module of
+the network card comes from the adapter of the model of the machine.
+
+The host key is the file `host_key_source` of the machine, which the adapter contributes to the
+bootloader as the early file `/etc/dropbear/dropbear_ed25519_host_key`, so it never enters the
+store, and a step of the transition creates with `dropbearkey` where it is missing. Until the
+early archive contains it, dropbear creates a key of its own at every start.
+
+A session hands a typed key to the unlock with `/bin/unlock`, which reads one line, without its
+echo on a terminal, and writes it into the `pipe` of the unlocking, as the console does, so the
+unlock opens what the first key that arrives opens. Where a step of the initramfs fails, the
+session stays open and its shell is the shell of rescue beside the console.

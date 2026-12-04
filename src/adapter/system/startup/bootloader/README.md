@@ -3,7 +3,8 @@
 The port `system.startup.bootloader`: the program the firmware starts, which offers every flavor
 of every generation and starts the default flavor of the newest one where nobody chooses. Its
 settings are `menu.timeout`, the time the menu waits, and `files`, the `directory` of the boot
-files and the `mount_point` of the volume that contains them. It receives the early files of the
+files and the `mount_point` of the volume that contains them, and their `retention`, the count of the newest
+generations a transition always keeps, 3 by default. It receives the early files of the
 start, and its interface states the `menu`, its `path`, its `header` and the `entry_template` of
 an entry, which the transition fills for every flavor, the boot `files` with their
 `directory` and `mount_point`, the `formats` of the file systems it reads its boot files from, and
@@ -23,3 +24,12 @@ Where it received early files, its interface states the `early_archive`: its `pa
 and its `writer`, the program that writes their archive below the directory it receives, so the
 writer of a disk places the archive the first start reads, as the transition writes it at every
 later start.
+
+It receives the `growths` of other ports, the programs that grow the volume of the boot files, such
+as `lvm-volume-growth` of the subpool `lvm`, and states them with its `files`, so `boot.json`
+names them. Before a transition writes boot files, it computes the bytes the files it lacks need,
+each file named by its path in the store, so a kernel is on the volume once however many
+generations name it. Where they do not fit, it removes the files no generation of the menu names
+any more, where that suffices, else it runs the growths with the mount point of the boot files,
+else it leaves out the oldest generation its `retention` does not keep, and where nothing makes
+them fit it refuses before it removes, writes or adds anything.

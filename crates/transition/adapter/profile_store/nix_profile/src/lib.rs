@@ -117,6 +117,22 @@ impl profile_store::ProfileStore for ProfileStore {
             .collect();
         Ok(generations)
     }
+
+    fn try_remove_generation(&self, path: &str) -> Result<(), Self::Error> {
+        let profile_links = self.try_read_profile_links()?;
+        let Some((newest, older)) = profile_links.split_last() else {
+            return Ok(());
+        };
+        for profile_link in older {
+            if profile_link.target() != path || newest.target() == path {
+                continue;
+            }
+            let link_name = format!("machine-{}-link", profile_link.ordinal());
+            let link_path = self.directory.join(link_name);
+            fs::remove_file(&link_path).map_err(|source| self.directory_error(&source))?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -192,6 +208,24 @@ mod tests {
         let expectation = vec!["/nix/store/a-generation".to_owned()];
         assert_eq!(first, Ok(()));
         assert_eq!(second, Ok(()));
+        assert_eq!(store.try_list_generations(), Ok(expectation));
+        Ok(())
+    }
+
+    #[test]
+    fn a_removed_generation_leaves_the_profile_and_the_newest_stays() -> Result<(), Error> {
+        let store = try_create_store("removal")?;
+        let first = store.try_add_generation("/nix/store/a-generation");
+        let second = store.try_add_generation("/nix/store/b-generation");
+
+        let removal = store.try_remove_generation("/nix/store/a-generation");
+        let newest_removal = store.try_remove_generation("/nix/store/b-generation");
+
+        let expectation = vec!["/nix/store/b-generation".to_owned()];
+        assert_eq!(first, Ok(()));
+        assert_eq!(second, Ok(()));
+        assert_eq!(removal, Ok(()));
+        assert_eq!(newest_removal, Ok(()));
         assert_eq!(store.try_list_generations(), Ok(expectation));
         Ok(())
     }

@@ -51,14 +51,16 @@ in
     ];
   }
   {
-    name = "the menu lives at the path of GRUB and the boot files keep their node";
+    name = "the menu lives at the path of GRUB and the boot files keep their node and growths";
     outcome = {
       inherit (menu) path;
       inherit (plain_outcome.interface) files;
     };
     expectation = {
       path = "/boot/grub/grub.cfg";
-      inherit (node) files;
+      files = node.files // {
+        growths = [ ];
+      };
     };
   }
   {

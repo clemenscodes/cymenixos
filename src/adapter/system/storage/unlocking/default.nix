@@ -45,6 +45,7 @@ port {
   };
   interface = structure "unlocking interface" {
     devices = structure.field (type.map block_device) { };
+    pipe = structure.field (type.option type.text) { default = null; };
     writer = structure.field (type.option writer) { default = null; };
     installation = structure.field (type.option installation) {
       default = null;

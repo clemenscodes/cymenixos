@@ -9,11 +9,19 @@ managed path completely, whatever a person changed by hand, removes every link a
 generation no longer manages and keeps every directory, records the expanded entries as the managed
 entries, realizes the accounts with identifiers that never change, together with the personal group
 of every account and every group a membership names, each with its members, and marks the flavor
-generation as the current generation. `boot` adds a machine generation to the profile, copies the
-boot files of every flavor of every machine generation of the profile into
-`<boot directory>/<machine generation>/<flavor>`, follows the plan `boot` of the default flavor of
-that machine generation, such as the archive of the early files its menu loads, and then writes
-the menu of the bootloader, newest
+generation as the current generation. `boot` copies the kernel and the initramfs of every flavor of
+every machine generation of the profile and of the new one into `<boot directory>/files`, every file
+named by its path in the store, such as `<hash>-linux-6.18-bzImage`, so a kernel that several
+generations share is on the boot volume once. Before it writes, `BootSpaceRule` decides from the
+bytes the missing files need, the free bytes of the mount point of the boot files and the bytes of
+the files no generation names any more: it places them where they fit, removes those stale files
+where that suffices, runs the `growths` of `boot.json` through the port `volume_growth` while one
+enlarges the volume, leaves out the oldest machine generation the `retention` of the boot files does
+not keep, and refuses with the needed and the available bytes where nothing helps, before it removes,
+writes or adds anything. It follows the plan `boot` of the default flavor of the new machine
+generation, such as the archive of the early files its menu loads, writes the menu of the
+bootloader, removes the files no entry names, adds the new machine generation to the profile and
+removes the generations it left out from it. The menu lists the machine generations newest
 first and the default flavor first inside every machine generation, every entry titled with its
 generation and its flavor, such as `cymenixos 3 of 5 gaming`, with the parameters of its record and
 `init`, the activation of its flavor generation. The header and the template of the menu come from

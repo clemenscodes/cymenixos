@@ -7,6 +7,10 @@ use transition_application::boot_record::files::parts::FilesParts;
 pub struct FilesDocument {
     directory: String,
     mount_point: String,
+    #[serde(default)]
+    retention: Option<usize>,
+    #[serde(default)]
+    growths: Vec<String>,
 }
 
 impl From<FilesDocument> for Files {
@@ -14,10 +18,14 @@ impl From<FilesDocument> for Files {
         let FilesDocument {
             directory,
             mount_point,
+            retention,
+            growths,
         } = document;
         let parts = FilesParts {
             directory,
             mount_point,
+            retention,
+            growths,
         };
         Self::from(parts)
     }

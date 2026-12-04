@@ -304,6 +304,20 @@ impl file_system::FileSystem for FileSystem {
         fs::write(&temporary_path, text).map_err(|source| path_error(&temporary_path, &source))?;
         fs::rename(&temporary_path, path).map_err(|source| path_error(path, &source))
     }
+
+    fn try_read_size(&self, path: &str) -> Result<u64, Self::Error> {
+        fs::metadata(path)
+            .map(|metadata| metadata.len())
+            .map_err(|source| path_error(path, &source))
+    }
+
+    fn try_read_available_bytes(&self, path: &str) -> Result<u64, Self::Error> {
+        let statistics = rustix::fs::statvfs(path).map_err(|source| {
+            let error = std::io::Error::from(source);
+            path_error(path, &error)
+        })?;
+        Ok(statistics.f_bavail.saturating_mul(statistics.f_frsize))
+    }
 }
 
 #[cfg(test)]

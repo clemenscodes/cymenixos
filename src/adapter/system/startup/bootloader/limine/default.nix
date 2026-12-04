@@ -84,7 +84,9 @@ adapter {
             ''
             + archive_line;
           };
-          inherit files;
+          files = files // {
+            growths = contribution.values [ "growths" ] contributions;
+          };
           formats = [ "vfat" ];
           installation = {
             disk = "${installation}/bin/limine-bios-installation";

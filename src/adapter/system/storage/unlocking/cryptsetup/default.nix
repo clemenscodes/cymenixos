@@ -11,6 +11,7 @@ let
     head
     length
     listToAttrs
+    replaceStrings
     tail
     ;
   inherit (cymenixos)
@@ -90,6 +91,7 @@ let
     console = _: [ ];
   };
   retry = cymenixos.storage.device_retry;
+  unlocking_pipe = "/run/cymenixos/unlocking";
   lock_step = process.step "unlocking locks" (process.invocation
     "${coreutils}/bin/mkdir"
     [
@@ -497,21 +499,62 @@ adapter {
           copy_texts = {
             file =
               factor_key:
-              concatMapStrings (open_text (factor_arguments.file factor_key)) copies;
+              "export PATH=${busybox}/bin\n"
+              + concatMapStrings (open_text (factor_arguments.file factor_key)) copies;
             console =
               _:
               let
                 piped_text =
-                  copy: "printf '%s' \"$phrase\" | ${open_text [ "--key-file=-" ] copy}";
+                  copy:
+                  let
+                    opening = open_text [ "--key-file=-" ] copy;
+                    returning_opening = replaceStrings [ "|| exit 1" ] [ "|| return 1" ] opening;
+                    presence_test = "[ -e /dev/mapper/${copy.name} ]";
+                  in
+                  "  ${presence_test} || printf '%s' \"$phrase\" | ${returning_opening}";
               in
               ''
-                stty -echo < /dev/console
-                printf 'Enter passphrase for %s: ' ${escapeShellArg base_name} > /dev/console
-                IFS= read -r phrase < /dev/console
-                stty echo < /dev/console
-                printf '\n' > /dev/console
+                export PATH=${busybox}/bin
+                pipe=${unlocking_pipe}
+                mkdir -p "$(dirname "$pipe")"
+                if [ ! -p "$pipe" ]; then
+                  mkfifo "$pipe"
+                fi
+                open_copies() {
               ''
-              + concatMapStrings piped_text copies;
+              + concatMapStrings piped_text copies
+              + ''
+                }
+                exec 3<> "$pipe"
+                attempt=0
+                while [ "$attempt" -lt 3 ]; do
+                  (
+                    stty -echo < /dev/console
+                    printf 'Enter passphrase for %s: ' ${escapeShellArg base_name} > /dev/console
+                    IFS= read -r console_phrase < /dev/console
+                    stty echo < /dev/console
+                    printf '\n' > /dev/console
+                    printf '%s\n' "$console_phrase" >&3
+                  ) &
+                  reader=$!
+                  IFS= read -r phrase <&3
+                  kill "$reader" || true
+                  stty echo < /dev/console || true
+                  if [ -z "$phrase" ]; then
+                    continue
+                  fi
+                  attempt=$((attempt + 1))
+                  if open_copies; then
+                    exec 3>&-
+                    rm -f "$pipe"
+                    exit 0
+                  fi
+                  printf 'No key opens %s.\n' ${escapeShellArg base_name} > /dev/console
+                done
+                exec 3>&-
+                rm -f "$pipe"
+                exit 1
+              '';
           };
           copy_attempt =
             factor_name:
@@ -526,7 +569,15 @@ adapter {
           attempt = factor_name: {
             name = factor_name;
             invocation =
-              (if copy_count > 1 then copy_attempt else single_attempt) factor_name
+              (
+                if
+                  copy_count > 1 || dependencies.factors.${factor_name}.key.origin == "console"
+                then
+                  copy_attempt
+                else
+                  single_attempt
+              )
+                factor_name
               // {
                 environment = device_mapper_environment;
               };
@@ -592,6 +643,7 @@ adapter {
       outcome = {
         interface = {
           devices = listToAttrs (concatMap unlocking_devices unlockings);
+          pipe = unlocking_pipe;
           inherit writer;
           installation = installation_programs {
             stated_format = settings.format;

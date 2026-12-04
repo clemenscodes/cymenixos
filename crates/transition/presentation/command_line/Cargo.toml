@@ -17,6 +17,7 @@ transition_adapter_account_database_etc_files.workspace = true
 transition_adapter_file_system_standard.workspace = true
 transition_adapter_package_store_nix_daemon.workspace = true
 transition_adapter_plan_runner_child_process.workspace = true
+transition_adapter_volume_growth_child_process.workspace = true
 transition_adapter_profile_store_nix_profile.workspace = true
 transition_adapter_record_reader_json_file.workspace = true
 transition_adapter_state_store_file_system.workspace = true

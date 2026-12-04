@@ -30,4 +30,11 @@ impl ProfileStore for ProfileStoreFixture {
         let generations = self.generations();
         Ok(generations)
     }
+
+    fn try_remove_generation(&self, path: &str) -> Result<(), Self::Error> {
+        self.generations
+            .borrow_mut()
+            .retain(|generation| generation != path);
+        Ok(())
+    }
 }

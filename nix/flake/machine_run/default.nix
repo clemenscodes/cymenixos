@@ -555,6 +555,8 @@ let
         boot_count = length boots;
         boot_list_commands = concatStringsSep "" (imap1 boot_lists boots);
         boot_inputs = boot: boot.console_inputs or [ ];
+        host_inputs = boot: boot.host_inputs or [ ];
+        host_command = input: escapeShellArg input.command;
         console_presence = boot_inputs first_boot != [ ] || subsequent_boots != [ ];
         console_arguments =
           if console_presence then
@@ -573,6 +575,12 @@ let
           })
           texts_${toString ordinal}=(${
             concatMapStringsSep " " input_text (boot_inputs boot)
+          })
+          host_prompts_${toString ordinal}=(${
+            concatMapStringsSep " " input_prompt (host_inputs boot)
+          })
+          host_commands_${toString ordinal}=(${
+            concatMapStringsSep " " host_command (host_inputs boot)
           })
           reports_${toString ordinal}=(${
             concatMapStringsSep " " quoted_report (
@@ -637,6 +645,18 @@ let
             fi
           fi
         '';
+        host_input_commands = ''
+          if [ "$host_index" -lt "''${#host_prompts[@]}" ]; then
+            host_prompt="''${host_prompts[$host_index]}"
+            if grep --quiet --text --fixed-strings "$host_prompt" serial.log; then
+              host_command="''${host_commands[$host_index]}"
+              bash -c "$host_command" &
+              echo "${report_tag}: host input for '$host_prompt' started" \
+                "(boot $boot_ordinal)"
+              host_index=$((host_index + 1))
+            fi
+          fi
+        '';
         boot_ordinals = genList (index: index + 1) boot_count;
         boot_invocation = ordinal: ''
           boot_machine ${toString ordinal}
@@ -661,6 +681,7 @@ let
           inherit name;
           dontUnpack = true;
           nativeBuildInputs = [
+            openssh
             qemu_kvm
             socat
           ];
@@ -686,6 +707,8 @@ let
               boot_ordinal="$1"
               local -n prompts="prompts_$boot_ordinal"
               local -n texts="texts_$boot_ordinal"
+              local -n host_prompts="host_prompts_$boot_ordinal"
+              local -n host_commands="host_commands_$boot_ordinal"
               local -n reports="reports_$boot_ordinal"
               local -n error_pattern="errors_$boot_ordinal"
               local -n exemption_pattern="exemptions_$boot_ordinal"
@@ -694,6 +717,7 @@ let
               local -n probe_bound="probe_bounds_$boot_ordinal"
               local -n source_arguments="sources_$boot_ordinal"
               input_index=0
+              host_index=0
               if [ -e serial.log ]; then
                 mv serial.log "serial-$((boot_ordinal - 1)).log"
               fi
@@ -722,7 +746,7 @@ let
                   outcome="error on console"
                   break
                 fi
-                ${input_commands}if ! qemu_running; then
+                ${input_commands}${host_input_commands}if ! qemu_running; then
                   outcome="qemu ended"
                   break
                 fi

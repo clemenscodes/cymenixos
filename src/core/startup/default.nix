@@ -15,18 +15,20 @@ let
     devices = list_field step;
     completion = list_field step;
   };
-  early_work = structure "early work" {
-    modules = field early_modules { default = { }; };
-    steps = field early_steps { default = { }; };
-    contents = list_field type.text;
-    prepended_archives = list_field type.text;
-  };
   early_file = structure "early file" {
     path = field type.text { };
     source = field type.text { };
   };
+  early_work = structure "early work" {
+    modules = field early_modules { default = { }; };
+    steps = field early_steps { default = { }; };
+    contents = list_field type.text;
+    files = list_field early_file;
+    prepended_archives = list_field type.text;
+  };
   boot_work = structure "boot work" {
     early_files = list_field early_file;
+    growths = list_field type.text;
   };
   kernel_work = structure "kernel work" {
     parameters = list_field type.text;

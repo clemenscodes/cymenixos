@@ -39,7 +39,7 @@ in
     expectation = "migration";
   }
   {
-    name = "a bootloader waits five seconds and keeps its files in /boot";
+    name = "a bootloader waits five seconds and keeps its files in /boot and three generations";
     outcome = filling {
       type = bootloader.settings;
       value = { };
@@ -49,6 +49,7 @@ in
       files = {
         directory = "/boot/cymenixos";
         mount_point = "/";
+        retention = 3;
       };
     };
   }
@@ -95,7 +96,11 @@ in
       value = { inherit menu files; };
     };
     expectation = {
-      inherit menu files;
+      inherit menu;
+      files = files // {
+        retention = null;
+        growths = [ ];
+      };
       installation = {
         disk = null;
         optical_disc = null;

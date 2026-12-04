@@ -8,6 +8,11 @@ let
     type
     ;
   inherit (structure) field;
+  growth = structure "volume growth" {
+    reserve = field type.text { };
+    step = field type.text { };
+    limit = field type.text { };
+  };
 in
 port {
   adapter_cost = cost.installation;
@@ -18,6 +23,10 @@ port {
     size = field (type.option type.text) {
       default = null;
       cost = cost.installation;
+    };
+    growth = field (type.option growth) {
+      default = null;
+      cost = cost.activation;
     };
   };
 }

@@ -10,6 +10,7 @@ impl composition::Composition for Composition {
     type ProfileStore = transition_adapter_profile_store_nix_profile::ProfileStore;
     type PlanRunner = transition_adapter_plan_runner_child_process::PlanRunner;
     type PackageStore = transition_adapter_package_store_nix_daemon::PackageStore;
+    type VolumeGrowth = transition_adapter_volume_growth_child_process::VolumeGrowth;
 }
 
 impl transition_application::storage::composition::StorageComposition for Composition {

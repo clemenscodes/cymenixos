@@ -69,6 +69,7 @@ impl From<Request> for Program {
             account_database: ().into(),
             profile_store: profile_root.into(),
             plan_runner: plan_root.into(),
+            volume_growth: ().into(),
             root,
         };
         let transition = Transition::from(parts);
@@ -117,6 +118,7 @@ fn running_transition() -> Transition<Composition> {
         account_database: ().into(),
         profile_store: profile_root.into(),
         plan_runner: plan_root.into(),
+        volume_growth: ().into(),
         root,
     };
     Transition::from(parts)
@@ -135,6 +137,7 @@ fn storage_service() -> StorageService<Composition> {
         account_database: ().into(),
         profile_store: profile_root.into(),
         plan_runner: plan_root.into(),
+        volume_growth: ().into(),
         root,
     };
     let transition = Transition::from(transition_parts);
@@ -193,7 +196,9 @@ fn failure_code(error: &Error) -> ExitCode {
         | Error::PackageStore { .. }
         | Error::CurrentGenerationAbsence
         | Error::DefaultFlavorAbsence { .. }
-        | Error::FlavorGenerationForm { .. } => ExitCode::FAILURE,
+        | Error::FlavorGenerationForm { .. }
+        | Error::BootSpaceShortage { .. }
+        | Error::VolumeGrowth { .. } => ExitCode::FAILURE,
     }
 }
 

@@ -63,10 +63,12 @@ both run without the device manager of the system, as the initramfs does.
 
 A partition of a pool of several disks has a copy on every disk, and the pool states every copy
 with its role and its identifier. The copy on the first disk opens as `<pool>-<partition>`, every
-other one as `<pool>-<partition>-<role>`. Where a partition has more than one copy, every attempt
-of a factor is one program of busybox, since cryptsetup would request a typed key once for every
-copy: a factor whose key is typed asks `Enter passphrase for <pool>-<partition>` once on the
-console without its echo and gives that key to cryptsetup for every copy, and a factor whose key is
-a file opens every copy with that file. The step `unlocking <pool>-<partition>` waits for the
+other one as `<pool>-<partition>-<role>`. Where a partition has more than one copy, a factor whose key is a file opens every copy with that
+file in one program of busybox. A factor whose key is typed is always such a program: it keeps the
+named pipe `/run/cymenixos/unlocking` open, the `pipe` of its interface, asks
+`Enter passphrase for <pool>-<partition>` on the console without its echo and writes what the
+person types into that pipe, reads the first key that arrives there, from the console or from a
+session of the endpoint, and gives it to cryptsetup for every copy, once for all of them. An empty
+key asks again, and after three keys that open nothing the factor fails. The step `unlocking <pool>-<partition>` waits for the
 device of every copy and ends once every copy is open, so a subpool that spans the copies, such as
 a pool of ZFS, starts after all of them.

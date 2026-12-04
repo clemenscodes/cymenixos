@@ -261,7 +261,7 @@ mod tests {
         }
 
         pub fn profile_factory() -> FileSystemFixture {
-            let mut file_system = FileSystemFixture::default();
+            let file_system = FileSystemFixture::default();
             file_system.insert_entry(fixture::directory_factory(PROFILE_DIRECTORY));
             file_system.insert_entry_names(
                 PROFILE_DIRECTORY,
@@ -358,7 +358,7 @@ mod tests {
 
     #[test]
     fn a_roll_back_returns_to_the_generation_before_the_current_one() {
-        let mut file_system = home_fixture::profile_factory();
+        let file_system = home_fixture::profile_factory();
         file_system.insert_entry_names(
             PROFILE_DIRECTORY,
             &["current_home", "home-1-link", "home-2-link", "machine_home"],

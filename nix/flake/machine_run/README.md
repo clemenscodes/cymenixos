@@ -163,3 +163,9 @@ present a new host key at every start. The machine needs a server of SSH that re
 The program reports each step with its name and the seconds since the start of QEMU, the
 generation by the first 12 characters of its hash, such as `nani-machine: copying 6 paths, 2.3 MiB
 (24.0 GiB free)` and `nani-machine: switched to p9wcz1dih7jw (23s)`.
+
+A boot may state `host_inputs`, each with a `prompt` and a `command`: once the console states the
+prompt, the gate runs the command with bash on its own side, in the background, in the order of
+the list, such as `ssh` through a port QEMU forwards into the machine, so a gate unlocks a machine
+from afar as its owner does. `openssh` is among the programs of every gate.
+
