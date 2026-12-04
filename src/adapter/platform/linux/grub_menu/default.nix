@@ -51,6 +51,7 @@ let
       node,
       settings,
       contributions,
+      efi_signer ? null,
     }:
     let
       inherit (node) files menu;
@@ -93,6 +94,7 @@ let
         settings = settings.signature or null;
         boot_directory = files.directory;
         menu_directory = dirOf menu_path;
+        inherit efi_signer;
       };
       link_steps = optional (files.mount_point != "/") (
         process.program_step "boot_link" "${packages.coreutils}/bin/ln"

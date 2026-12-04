@@ -6,6 +6,7 @@
   settings,
   boot_directory,
   menu_directory,
+  efi_signer ? null,
 }:
 let
   inherit (packages)
@@ -14,6 +15,7 @@ let
     gnupg
     lib
     pinentry-curses
+    sbsigntool
     writeShellApplication
     ;
   inherit (lib)
@@ -30,12 +32,31 @@ let
   key_imports = concatMapStringsSep "\n" (
     key: "gpg --batch --quiet --import ${escapeShellArg key}"
   ) (if settings == null then [ ] else settings.public_keys);
+  engine_flag = optionalString (
+    efi_signer != null && efi_signer.engine != null
+  ) "--engine ${escapeShellArg efi_signer.engine} ";
+  efi_text = optionalString (efi_signer != null) ''
+    find "$root${boot_directory}" -type f ! -name '*.sig' -print0 |
+      while IFS= read -r -d "" file; do
+        if [ "$(head --bytes 2 "$file")" != MZ ]; then
+          continue
+        fi
+        if sbverify --cert ${escapeShellArg efi_signer.certificate} "$file" > /dev/null; then
+          continue
+        fi
+        sbsign ${engine_flag}--key ${escapeShellArg efi_signer.key} \
+          --cert ${escapeShellArg efi_signer.certificate} --output "$file.signed" "$file"
+        chmod --reference="$file" "$file.signed"
+        mv "$file.signed" "$file"
+      done
+  '';
   signature_program = writeShellApplication {
     name = "boot-signature";
     runtimeInputs = [
       coreutils
       findutils
       gnupg
+      sbsigntool
     ];
     text = ''
       root="$1"
@@ -55,7 +76,7 @@ let
       fi
       ${key_imports}
       gpg --batch --card-status > "$GNUPGHOME/card"
-      for directory in "$root${boot_directory}" "$root${menu_directory}"; do
+      ${efi_text}      for directory in "$root${boot_directory}" "$root${menu_directory}"; do
         if [ ! -d "$directory" ]; then
           continue
         fi

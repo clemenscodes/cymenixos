@@ -1,5 +1,9 @@
 { cymenixos }:
-{ menu_search_path }:
+{
+  menu_search_path,
+  public_keys ? [ ],
+  signature ? null,
+}:
 let
   inherit (cymenixos) linux packages;
   inherit (packages) callPackage grub2 grub2_efi;
@@ -18,13 +22,16 @@ let
     platform_modules = bios_modules;
   };
   system_image = callPackage linux.grub_core_image {
-    inherit menu_search_path;
+    inherit menu_search_path public_keys;
     format = "x86_64-efi";
     grub = grub2_efi;
     platform_modules = [ ];
   };
   boot_sector = callPackage ./boot_sector { inherit boot_image core_image; };
-  system_tree = callPackage ./system_tree { core_image = system_image; };
+  system_tree = callPackage ./system_tree {
+    core_image = system_image;
+    inherit signature;
+  };
 in
 {
   disk = "${boot_sector}/bin/grub-bios-installation";

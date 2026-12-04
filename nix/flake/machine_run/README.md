@@ -38,6 +38,10 @@ board `q35` attaches the disk to the controller of its chipset. With `usb`, ever
 USB stick behind a controller of xHCI, as an installer starts from a stick on a real machine. With the
 `boot_source` `disk`, the disks of the machine boot first, in their order, as a person chooses the
 stick in the boot menu of a real BIOS, and a blank disk never comes before them.
+With the `boot_source` `secure_uefi`, QEMU starts OVMF built with Secure Boot, its code read only
+and the store of its variables from `firmware_variables`, of the gate or of a single boot, in a
+snapshot, so every boot starts from the same keys and a gate states the keys of Secure Boot as a
+file of variables.
 The gate writes its disks in a derivation of their own, `<name>-disk`, and places them in each run by
 a clone of that output, so a change of the probes, the inputs or the reports of a gate boots the
 same disks again without writing them, and only a change of the machine writes them anew.

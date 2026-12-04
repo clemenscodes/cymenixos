@@ -478,6 +478,7 @@ let
         error_commands ? "",
         rescue_expectation ? false,
         emulator ? qemu_kvm,
+        firmware_variables ? null,
       }:
       let
         plan_error_reports = optional (!rescue_expectation) "error: cymenixos plan: ";
@@ -602,10 +603,27 @@ let
               (boot.probe_bound_seconds or default_probe_bound_seconds) * 1000000000
             )
           }
-          sources_${toString ordinal}=(${
-            boot_arguments.${boot.boot_source or boot_source}
-          })
+          sources_${toString ordinal}=(${source_arguments boot})
         '';
+        secure_firmware = OVMF.override { secureBoot = true; };
+        secure_code = "${secure_firmware.fd}/FV/OVMF_CODE.fd";
+        secure_arguments =
+          variables:
+          concatStringsSep " " [
+            "-global driver=cfi.pflash01,property=secure,value=on"
+            "-drive if=pflash,format=raw,unit=0,readonly=on,file=${secure_code}"
+            "-drive if=pflash,format=raw,unit=1,snapshot=on,file=${variables}"
+            "-boot c"
+          ];
+        source_arguments =
+          boot:
+          let
+            source = boot.boot_source or boot_source;
+          in
+          if source == "secure_uefi" then
+            secure_arguments (boot.firmware_variables or firmware_variables)
+          else
+            boot_arguments.${source};
         boot_attachment_words =
           boot: attachment_words.${boot.attachment or "every_disk"};
         word_presence = word: word != "";
@@ -784,6 +802,10 @@ let
               if ! grep --text "${report_tag}:\|probe:\|cymenixos" console.txt; then
                 echo "${report_tag}: console silent"
               fi
+              for report in "''${reports[@]}"; do
+                grep --text --fixed-strings --max-count 1 "$report" console.txt |
+                  sed "s/^/${report_tag}: report: /" || true
+              done
               if [ "$outcome" != success ]; then
                 if ! grep --text --extended-regexp "$error_pattern" console.txt |
                   grep --text --extended-regexp --invert-match "$exemption_pattern"; then

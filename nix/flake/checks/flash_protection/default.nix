@@ -84,6 +84,8 @@ stdenvNoCC.mkDerivation {
     fi
     cbfstool flash.rom print | grep --quiet '^fallback/payload '
     cbfstool flash.rom print | grep --quiet '^rescue/initramfs.sig '
+    cbfstool flash.rom print | grep --quiet '^rescue/font.pf2 '
+    cbfstool flash.rom print | grep --quiet '^rescue/font.pf2.sig '
     echo "flash_protection: the lock is off by default and on with lock, the BIOS is replaced"
   '';
   installPhase = ''

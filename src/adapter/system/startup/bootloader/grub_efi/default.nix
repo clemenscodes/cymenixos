@@ -23,7 +23,10 @@ adapter {
   port = ports.system.startup.bootloader;
   name = "grub_efi";
   receivers = [ ports.flavors.base.hierarchy ];
-  dependencies.firmware = type.adapter ports.system.hardware.firmware.platform;
+  dependencies = {
+    firmware = type.adapter ports.system.hardware.firmware.platform;
+    signature = type.option (type.adapter ports.system.startup.signature);
+  };
   settings = structure "grub_efi" menu.settings_fields;
   implementation =
     {
@@ -36,8 +39,19 @@ adapter {
     let
       inherit (dependencies.firmware) start;
       errors = optional (start != "efi_application") (start_error start);
-      menu_outcome = menu.outcome { inherit node settings contributions; };
-      installation = grub_installation { inherit (menu_outcome) menu_search_path; };
+      startup_signature = dependencies.signature or null;
+      menu_outcome = menu.outcome {
+        inherit node settings contributions;
+        efi_signer =
+          if startup_signature == null then null else startup_signature.signer;
+      };
+      menu_signature = settings.signature or null;
+      installation = grub_installation {
+        inherit (menu_outcome) menu_search_path;
+        public_keys =
+          if menu_signature == null then [ ] else menu_signature.public_keys;
+        signature = startup_signature;
+      };
       outcome = {
         interface = menu_outcome.interface // {
           inherit installation;

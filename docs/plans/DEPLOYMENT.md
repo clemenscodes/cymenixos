@@ -133,9 +133,38 @@ flash; the data stay encrypted on the disks, and no key of them is ever on the m
 
 ## Open points for the owner
 
-Secure Boot for the machines of UEFI, the port `system.startup.signature`: where the key of the
-database of the firmware lives and who signs with it, a file of the machine through sops or the
-slot of PIV of a card, decides the design of its adapter. The protection of the flash is the setting `protection` of the flash: the writer replaces
+None. Secure Boot for the machines of UEFI, the port `system.startup.signature`, keeps its keys in
+the slots of PIV of the cards, decided by the owner on 2026-12-04: every card has its own key of
+the database, every certificate of them is in `db`, so either card signs, and PK and KEK live in
+other slots of PIV. The key of the database signs GRUB alone, which checks every other file with
+the OpenPGP key of the cards, as the flash of nani does. It is built and gated in QEMU with OVMF
+and keys of its own first; the keys reach the firmware of a real machine last, on the command of
+the owner, with the reset to the keys of the factory as the way back.
+
+## Learnings of the first deployment onto nani
+
+- **A protection that cannot be undone comes last.** The first flash of nani locked itself, so
+  every fix of the flash that followed needs an external programmer. The `lock` of the
+  `protection` is off by default now; it is the last step, on the owner.
+- **The early archive is packed at `cymenixos boot` alone**, where it is signed. An activation
+  that packed it again at every start broke its signature at the next start.
+- **The storage check of a running system closes only what it opened.** `zfs-closing` exported
+  the pool of the running root and failed `cymenixos boot`; it now keeps the pool of
+  the root of the running system.
+- **The signature reaches the card through `pcscd`.** The daemon of the cards owns the reader,
+  so the keyring of the signature uses `disable-ccid` and `pcsc-shared`.
+- **A card has more than one HID device.** A YubiKey shows its keyboard of one time passwords
+  beside its device of FIDO; the initramfs asks only devices whose report descriptor begins with
+  the usage page `0xF1D0`.
+- **One card per enrollment.** A second resident credential of the same user replaces the first
+  one on its card, so `cymenixos enroll` refuses while more than one card is plugged in.
+- **Keys that bypass the card never stay.** The keys `enroll` derives are added as slots, tested,
+  and shredded on both machines; the vault keeps slots of the cards alone.
+- **The host keys stay stable.** A machine keeps its host key through a new installation, the
+  system in memory gets its key through `--image-secret`, and the client pins every one of them.
+- **The flash of a ThinkPad W541** is two chips, `SPI1` of 8 MiB and `SPI2` of 4 MiB, side by side
+  near the reader of SD cards, reached with the board out of the case; the README of the flash of
+  nani records the wiring of the Pico and the split of the image. The protection of the flash is the setting `protection` of the flash: the writer replaces
 the BIOS region of the saved image of Libreboot with coreboot built from its own configuration
 with the lock of the controller, read only as a whole and writable in SMM alone, keeps its
 descriptor, its ME and its GbE, and starts its GRUB as `fallback/payload`, which removes SeaBIOS
