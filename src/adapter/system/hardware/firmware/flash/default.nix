@@ -1,0 +1,41 @@
+{ cymenixos, ... }:
+let
+  inherit (cymenixos)
+    cost
+    port
+    presence
+    structure
+    type
+    ;
+  inherit (structure) field list_field;
+  rescue = structure "flash rescue" {
+    authorized_keys = list_field type.text;
+    port = field type.integer { default = 22; };
+  };
+  signature = structure "flash signature" {
+    public_keys = list_field type.text;
+    signer = field (type.option type.text) { default = null; };
+  };
+  protection = structure "flash protection" {
+    configuration = field type.text { };
+  };
+  menu = structure "flash menu" {
+    superuser = field type.text { default = "owner"; };
+    password_hash = field type.text { };
+  };
+in
+port {
+  adapter_cost = cost.activation;
+  presence = presence.option;
+  markers = [ cymenixos.authority.machine_marker ];
+  settings = structure "flash" {
+    payload_name = field type.text { default = "fallback/payload"; };
+    rescue = field rescue { default = { }; };
+    signature = field signature { default = { }; };
+    menu = field menu { };
+    protection = field (type.option protection) { default = null; };
+  };
+  interface = structure "flash interface" {
+    writer = field type.derivation { };
+  };
+}

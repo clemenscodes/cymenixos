@@ -57,6 +57,7 @@ in
       transition = [ ];
       completion = [ ];
       boot = [ ];
+      signature = [ ];
     };
   }
   {

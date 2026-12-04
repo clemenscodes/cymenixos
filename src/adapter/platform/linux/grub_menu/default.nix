@@ -1,7 +1,7 @@
 { boot_menu, early_archive }:
 { cymenixos }:
 let
-  inherit (builtins) length;
+  inherit (builtins) dirOf length;
   inherit (cymenixos.packages) lib;
   inherit (lib) concatMapStrings optional optionalString;
   inherit (cymenixos) contribution structure type;
@@ -10,6 +10,7 @@ let
   inherit (cymenixos) packages;
   archive = early_archive { inherit packages process storage; };
   appearance = import ./appearance { inherit packages process; };
+  signature = import ./signature { inherit packages process; };
   submenu = structure "submenu" {
     title = field type.text { };
     menu_path = field type.text { };
@@ -22,6 +23,10 @@ let
     directory = field type.text { };
     fonts = list_field type.text;
     image_formats = field (type.list image_format) { default = [ "png" ]; };
+  };
+  signature_settings = structure "grub signature" {
+    home = field type.text { };
+    signer = field (type.option type.text) { default = null; };
   };
   appearance_settings = structure "grub appearance" {
     graphics_modes = list_field type.text;
@@ -72,12 +77,18 @@ let
             "fi"
           ];
       initrd_text = concatMapStrings indented_line initrd_lines;
+      signature_part = signature {
+        settings = settings.signature or null;
+        boot_directory = files.directory;
+        menu_directory = dirOf menu_path;
+      };
       transition_steps = look.steps ++ archive_part.steps;
-      transition_presence = transition_steps != [ ];
+      transition_presence = transition_steps != [ ] || signature_part.steps != [ ];
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         steps = {
           transition = transition_steps;
           boot = transition_steps;
+          signature = signature_part.steps;
         };
       };
     in
@@ -121,6 +132,7 @@ in
     submenus = list_field submenu;
     appearance = field appearance_settings { default = { }; };
     entry_commands = list_field type.text;
+    signature = field (type.option signature_settings) { default = null; };
   };
   inherit outcome;
 }

@@ -19,6 +19,7 @@ let
     table
     ;
   inherit (cymenixos.packages)
+    busybox
     coreutils
     execline
     lib
@@ -30,7 +31,14 @@ let
   inherit (lib) optional optionals;
   inherit (table) identity item_key;
   inherit (contribution) values;
-  shutdown = import ./shutdown { inherit coreutils process util-linux; };
+  shutdown = import ./shutdown {
+    inherit
+      busybox
+      coreutils
+      process
+      util-linux
+      ;
+  };
   supervision_path = name: "/run/runit/supervise.${name}";
   directory_invocation =
     arguments: process.invocation "${coreutils}/bin/mkdir" arguments;

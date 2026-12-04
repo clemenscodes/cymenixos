@@ -264,6 +264,13 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   fallback goes completely.
 - (owner, 2026-12-04) ZFS is built on LUKS, the most secure and the most professional way, and the
   backups of the root land in an encrypted dataset on the existing raidz2 pool `storage`.
+- (owner, 2026-12-04) The deployment is the request `cymenixos deploy` of the family `transition`,
+  beside `install` and `migrate`. Its system in memory admits root over SSH through dropbear,
+  with keys alone, as nixos-anywhere does.
+- (owner, 2026-12-04) The flash of a machine is the port `system.hardware.firmware.flash` beside
+  `platform`, with the adapter `coreboot`, whose settings `rescue`, `signature`, `menu` and
+  `protection` state the system of rescue, the keys of the cards, the password of the superuser
+  of GRUB and the protection of the flash. Its writer makes the new image from a saved one.
 
 ## Open
 

@@ -468,6 +468,7 @@ let
         disk_preparation ? null,
         closure_roots ? [ ],
         console_inputs ? [ ],
+        host_inputs ? [ ],
         subsequent_boots ? [ ],
         display_arguments ? "",
         error_reports ? [ ],
@@ -545,6 +546,7 @@ let
         first_boot = {
           inherit
             console_inputs
+            host_inputs
             prerequisite_reports
             success_report
             boot_report
@@ -555,7 +557,7 @@ let
         boot_count = length boots;
         boot_list_commands = concatStringsSep "" (imap1 boot_lists boots);
         boot_inputs = boot: boot.console_inputs or [ ];
-        host_inputs = boot: boot.host_inputs or [ ];
+        boot_host_inputs = boot: boot.host_inputs or [ ];
         host_command = input: escapeShellArg input.command;
         console_presence = boot_inputs first_boot != [ ] || subsequent_boots != [ ];
         console_arguments =
@@ -577,10 +579,10 @@ let
             concatMapStringsSep " " input_text (boot_inputs boot)
           })
           host_prompts_${toString ordinal}=(${
-            concatMapStringsSep " " input_prompt (host_inputs boot)
+            concatMapStringsSep " " input_prompt (boot_host_inputs boot)
           })
           host_commands_${toString ordinal}=(${
-            concatMapStringsSep " " host_command (host_inputs boot)
+            concatMapStringsSep " " host_command (boot_host_inputs boot)
           })
           reports_${toString ordinal}=(${
             concatMapStringsSep " " quoted_report (
@@ -650,7 +652,11 @@ let
             host_prompt="''${host_prompts[$host_index]}"
             if grep --quiet --text --fixed-strings "$host_prompt" serial.log; then
               host_command="''${host_commands[$host_index]}"
-              bash -c "$host_command" &
+              (
+                if ! bash -c "$host_command"; then
+                  echo "$host_prompt" >> host_failures
+                fi
+              ) &
               echo "${report_tag}: host input for '$host_prompt' started" \
                 "(boot $boot_ordinal)"
               host_index=$((host_index + 1))
@@ -746,7 +752,12 @@ let
                   outcome="error on console"
                   break
                 fi
-                ${input_commands}${host_input_commands}if ! qemu_running; then
+                ${input_commands}${host_input_commands}if [ -s host_failures ]; then
+                  echo "error: ${report_tag}: host input for '$(head -n 1 host_failures)'" \
+                    "failed (boot $boot_ordinal)" >&2
+                  exit 1
+                fi
+                if ! qemu_running; then
                   outcome="qemu ended"
                   break
                 fi

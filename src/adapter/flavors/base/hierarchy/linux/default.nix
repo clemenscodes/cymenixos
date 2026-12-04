@@ -334,6 +334,14 @@ adapter {
         ]
         ++ boot_steps;
       };
+      signature_steps = values [ "steps" "signature" ] contributions;
+      signature = plan_file.executable "signature" {
+        steps = [
+          (marker_step "runtime" [ ])
+          (marker_step "activation" [ "runtime" ])
+        ]
+        ++ signature_steps;
+      };
       switch = plan_file.executable "switch" {
         steps = completed_steps (
           [
@@ -358,6 +366,7 @@ adapter {
       boot_entries = optionals bootloader_presence [
         (generation_entry "boot.json" boot_file)
         (generation_entry "boot" boot)
+        (generation_entry "signature" signature)
       ];
       generation_entries = [
         (generation_entry "activation" activation)

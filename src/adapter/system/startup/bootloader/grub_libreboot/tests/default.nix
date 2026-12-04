@@ -61,6 +61,7 @@ let
       theme = null;
     };
     entry_commands = [ ];
+    signature = null;
   };
   outcome =
     {
@@ -107,7 +108,7 @@ in
     };
   }
   {
-    name = "a grub_libreboot has no submenu, no look and no command by default";
+    name = "a grub_libreboot has no submenu, no look, no command and no signature by default";
     outcome = filling {
       type = grub_libreboot.settings;
       value = { };

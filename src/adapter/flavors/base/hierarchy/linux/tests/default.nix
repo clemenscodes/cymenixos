@@ -218,6 +218,7 @@ in
       "groups.json"
       "boot.json"
       "boot"
+      "signature"
     ];
   }
   {

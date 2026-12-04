@@ -11,6 +11,11 @@ use transition_application::home_placement::parts::HomePlacementParts;
 use transition_application::home_transition::HomeTransition;
 use transition_application::home_transition::parts::HomeTransitionParts;
 use transition_application::machine_root::MachineRoot;
+use transition_application::port::remote_host::RemoteAddress;
+use transition_application::port::remote_host::RemoteInstallation;
+use transition_application::remote_deployment::DeploymentRequest;
+use transition_application::remote_deployment::RemoteDeployment;
+use transition_application::remote_deployment::parts::RemoteDeploymentParts;
 use transition_application::rights::Rights;
 use transition_application::rights::parts::RightsParts;
 use transition_application::storage::confirmation::Confirmation;
@@ -32,6 +37,7 @@ use transition_core_storage_plan::plan_verdict::PlanVerdict;
 use transition_core_storage_plan::storage_plan::StoragePlan;
 
 use crate::arguments::request::Request;
+use crate::arguments::request::deployment_arguments::DeploymentArguments;
 use crate::arguments::request::home_request::HomeRequest;
 use crate::composition::Composition;
 
@@ -43,6 +49,7 @@ pub struct Program {
     home_transition: HomeTransition<Composition>,
     storage: StorageService<Composition>,
     deployment: Deployment<Composition>,
+    remote_deployment: RemoteDeployment<Composition>,
 }
 
 impl From<Request> for Program {
@@ -56,6 +63,7 @@ impl From<Request> for Program {
             | Request::Home { .. }
             | Request::Rights { .. }
             | Request::Install { .. }
+            | Request::Deploy(_)
             | Request::Table { .. }
             | Request::Migrate { .. } => None,
         };
@@ -95,6 +103,9 @@ impl From<Request> for Program {
             storage: storage_service(),
         };
         let deployment = Deployment::from(deployment_parts);
+        let remote_deployment = RemoteDeployment::from(RemoteDeploymentParts {
+            remote_host: ().into(),
+        });
         Self {
             request,
             transition,
@@ -103,6 +114,7 @@ impl From<Request> for Program {
             home_transition,
             storage,
             deployment,
+            remote_deployment,
         }
     }
 }
@@ -198,7 +210,8 @@ fn failure_code(error: &Error) -> ExitCode {
         | Error::DefaultFlavorAbsence { .. }
         | Error::FlavorGenerationForm { .. }
         | Error::BootSpaceShortage { .. }
-        | Error::VolumeGrowth { .. } => ExitCode::FAILURE,
+        | Error::VolumeGrowth { .. }
+        | Error::RemoteHost { .. } => ExitCode::FAILURE,
     }
 }
 
@@ -301,6 +314,7 @@ impl Program {
                 };
                 return self.installation_exit_code(installation);
             }
+            Request::Deploy(arguments) => self.try_deploy(arguments),
             Request::Table { description, disk } => {
                 let request = TableRequest {
                     description: description.clone(),
@@ -462,6 +476,36 @@ impl Program {
                 .try_roll_back_home(&state_directory)
                 .map(|generation| vec![format!("home rolled back to {generation}")]),
         }
+    }
+
+    fn try_deploy(&self, arguments: &DeploymentArguments) -> Result<Vec<String>, Error> {
+        let DeploymentArguments {
+            host,
+            generation,
+            image,
+            closure,
+            port,
+            overwrites,
+            key_file,
+            passphrase_file,
+        } = arguments;
+        let request = DeploymentRequest {
+            address: RemoteAddress {
+                host: host.clone(),
+                port: *port,
+            },
+            image: image.clone(),
+            installation: RemoteInstallation {
+                generation: generation.clone(),
+                closure: closure.clone(),
+                overwrites: overwrites.clone(),
+                key_file: key_file.clone(),
+                passphrase_file: passphrase_file.clone(),
+            },
+        };
+        self.remote_deployment
+            .try_deploy(&request)
+            .map(|()| vec![format!("deployed {generation} onto {host}, restarting")])
     }
 
     fn try_list_rights(

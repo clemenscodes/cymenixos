@@ -138,6 +138,18 @@ in
   boot_growth = callPackage ./boot_growth {
     inherit core machine_run platform;
   };
+  flash_signed_boot = callPackage ./flash_signed_boot {
+    inherit machine_run platform;
+  };
+  flash_protection = callPackage ./flash_protection {
+    inherit machine_run platform;
+  };
+  flash_rescue = callPackage ./flash_rescue {
+    inherit machine_run platform;
+  };
+  kexec_deployment = callPackage ./kexec_deployment {
+    inherit core machine_run platform;
+  };
   remote_unlock = callPackage ./remote_unlock {
     inherit core machine_run platform;
   };

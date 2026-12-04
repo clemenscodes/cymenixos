@@ -81,6 +81,10 @@ pub enum Error {
         program: String,
         description: String,
     },
+    RemoteHost {
+        step: String,
+        description: String,
+    },
 }
 
 pub(crate) fn record_error(path: &str, description: &impl fmt::Display) -> Error {
@@ -176,6 +180,9 @@ impl fmt::Display for Error {
                 program,
                 description,
             } => write!(formatter, "growth {program}: {description}"),
+            Self::RemoteHost { step, description } => {
+                write!(formatter, "deployment {step}: {description}")
+            }
             Self::IdentifierAbsence { account_name } => {
                 write!(formatter, "account {account_name}: no identifier")
             }

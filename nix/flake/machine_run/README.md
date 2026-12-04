@@ -167,5 +167,4 @@ generation by the first 12 characters of its hash, such as `nani-machine: copyin
 A boot may state `host_inputs`, each with a `prompt` and a `command`: once the console states the
 prompt, the gate runs the command with bash on its own side, in the background, in the order of
 the list, such as `ssh` through a port QEMU forwards into the machine, so a gate unlocks a machine
-from afar as its owner does. `openssh` is among the programs of every gate.
-
+from afar as its owner does. `openssh` is among the programs of every gate. A command that fails fails the gate at once.

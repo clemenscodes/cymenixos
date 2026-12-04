@@ -1,6 +1,8 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) elem elemAt;
   shutdown = import ../. {
+    busybox = "/busybox";
     coreutils = "/coreutils";
     inherit (cymenixos) process;
     util-linux = "/util-linux";
@@ -10,24 +12,52 @@ let
     inherit (step) name predecessors;
     inherit (step.invocation) program;
     arguments = map argument_text step.invocation.arguments;
+    environment = step.invocation.environment or { };
   };
+  shell_record =
+    step:
+    let
+      record = step_record step;
+    in
+    record
+    // {
+      arguments = [ (elemAt record.arguments 0) ];
+    };
+  shell_names = [
+    "process_termination"
+    "root_protection"
+  ];
+  any_record =
+    step:
+    if elem step.name shell_names then shell_record step else step_record step;
 in
 [
   {
-    name = "stage 3 releases the swap, syncs the disks, then releases the file systems";
-    outcome = map step_record shutdown.steps;
+    name =
+      "stage 3 ends every remaining process, releases the swap, syncs the disks, "
+      + "then releases every file system but the overlays";
+    outcome = map any_record shutdown.steps;
     expectation = [
       {
-        name = "swap_release";
+        name = "process_termination";
         predecessors = [ ];
+        program = "/busybox/bin/busybox";
+        arguments = [ "sh" ];
+        environment = { };
+      }
+      {
+        name = "swap_release";
+        predecessors = [ "process_termination" ];
         program = "/util-linux/bin/swapoff";
         arguments = [ "--all" ];
+        environment = { };
       }
       {
         name = "disk_synchronization";
         predecessors = [ "swap_release" ];
         program = "/coreutils/bin/sync";
         arguments = [ ];
+        environment = { };
       }
       {
         name = "file_system_release";
@@ -36,17 +66,17 @@ in
         arguments = [
           "--all"
           "--read-only"
+          "--types"
+          "nooverlay"
         ];
+        environment = { };
       }
       {
         name = "root_protection";
         predecessors = [ "file_system_release" ];
-        program = "/util-linux/bin/mount";
-        arguments = [
-          "--options"
-          "remount,ro"
-          "/"
-        ];
+        program = "/busybox/bin/busybox";
+        arguments = [ "sh" ];
+        environment = { };
       }
     ];
   }

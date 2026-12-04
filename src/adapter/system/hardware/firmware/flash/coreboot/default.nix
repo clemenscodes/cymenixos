@@ -1,0 +1,190 @@
+{ cymenixos, ... }:
+let
+  inherit (builtins) concatStringsSep;
+  inherit (cymenixos)
+    adapter
+    error
+    packages
+    ports
+    ;
+  inherit (packages) callPackage lib writeText;
+  inherit (lib)
+    concatMapStringsSep
+    escapeShellArg
+    optional
+    optionalString
+    ;
+  grub = callPackage ./grub { };
+  kernel = callPackage ./rescue_kernel { };
+  grub_modules = [
+    "ahci"
+    "at_keyboard"
+    "ata"
+    "btrfs"
+    "cbfs"
+    "configfile"
+    "echo"
+    "ehci"
+    "ext2"
+    "gcry_dsa"
+    "gcry_rsa"
+    "gcry_sha256"
+    "gcry_sha512"
+    "halt"
+    "linux"
+    "lvm"
+    "normal"
+    "ohci"
+    "part_gpt"
+    "part_msdos"
+    "password_pbkdf2"
+    "pbkdf2"
+    "pgp"
+    "reboot"
+    "search"
+    "search_fs_file"
+    "serial"
+    "sleep"
+    "terminal"
+    "test"
+    "uhci"
+    "usb_keyboard"
+  ];
+  early_configuration = writeText "early.cfg" ''
+    set check_signatures=enforce
+    export check_signatures
+    normal (cbfsdisk)/rescue/grub.cfg
+  '';
+  menu_text =
+    menu:
+    let
+      user = menu.superuser;
+    in
+    ''
+      set superusers=${escapeShellArg user}
+      password_pbkdf2 ${user} ${menu.password_hash}
+      serial --unit=0 --speed=115200
+      terminal_input --append serial
+      terminal_output --append serial
+      set timeout=2
+      set default=0
+      set fallback=1
+      menuentry "cymenixos" --unrestricted {
+        set check_signatures=no
+        search --no-floppy --set=root --file /boot/grub/grub.cfg
+        if [ ! -f /boot/grub/grub.cfg.sig ]; then
+          echo "flash: the menu of the disk has no signature"
+        fi
+        set check_signatures=enforce
+        configfile /boot/grub/grub.cfg
+      }
+      menuentry "rescue" --unrestricted {
+        linux (cbfsdisk)/rescue/kernel console=tty0 console=ttyS0,115200
+        initrd (cbfsdisk)/rescue/initramfs
+      }
+    '';
+  protection_text =
+    protection:
+    optionalString (protection != null) (
+      let
+        board = callPackage ./board_image { inherit (protection) configuration; };
+      in
+      ''
+        board_layout=$(cbfstool ${board} layout -w | grep "^'BIOS'")
+        saved_layout=$(cbfstool "$output" layout -w | grep "^'BIOS'")
+        if [ "$board_layout" != "$saved_layout" ]; then
+          echo "error: flash-writer: the BIOS of the board, $board_layout," \
+            "differs from the saved one, $saved_layout" >&2
+          exit 1
+        fi
+        offset=$(echo "$board_layout" | grep --only-matching 'offset [0-9]*' | cut -d ' ' -f 2)
+        size=$(echo "$board_layout" | grep --only-matching 'size [0-9]*' | cut -d ' ' -f 2)
+        dd if=${board} of="$output" bs=4096 skip=$((offset / 4096)) seek=$((offset / 4096)) \
+          count=$((size / 4096)) conv=notrunc status=none
+      ''
+    );
+  payload_error = error.mismatch.type {
+    path = [ "payload_name" ];
+    expectation =
+      "fallback/payload, which a protected flash starts, "
+      + "since its coreboot has no SeaBIOS";
+    finding = "another payload";
+  };
+  signature_text =
+    signer: file:
+    "gpg --batch --yes ${
+      optionalString (signer != null) "--local-user ${escapeShellArg signer} "
+    }--detach-sign --output \"${file}.sig\" \"${file}\"\n";
+  writer_text =
+    node:
+    let
+      initramfs = callPackage ./rescue_initramfs {
+        inherit (node.rescue) authorized_keys port;
+      };
+      menu = writeText "grub.cfg" (menu_text node.menu);
+      key_flags = concatMapStringsSep " " (
+        key: "--pubkey ${key}"
+      ) node.signature.public_keys;
+      payload = node.payload_name;
+      sign = signature_text node.signature.signer;
+      signatures =
+        sign "$work/grub.cfg" + sign "$work/kernel" + sign "$work/initramfs";
+      rescue_files = [
+        "grub.cfg"
+        "grub.cfg.sig"
+        "kernel"
+        "kernel.sig"
+        "initramfs"
+        "initramfs.sig"
+      ];
+      file_addition = name: ''
+        cbfstool "$output" add -f "$work/${name}" -n rescue/${name} -t raw
+      '';
+    in
+    ''
+      source_image="$1"
+      output="$2"
+      host_key="$3"
+      work=$(mktemp --directory)
+      cp "$source_image" "$output"
+      chmod u+w "$output"
+      ${
+        protection_text (node.protection or null)
+      }      mkdir --parents "$work/key/etc/dropbear"
+      install --mode 0600 "$host_key" "$work/key/etc/dropbear/dropbear_ed25519_host_key"
+      cp ${initramfs}/initrd "$work/initramfs"
+      chmod u+w "$work/initramfs"
+      truncate --size=%4 "$work/initramfs"
+      (cd "$work/key" && find . -print0 | cpio --quiet --null --create --format=newc --owner=0:0) \
+        >> "$work/initramfs"
+      cp ${kernel}/kernel "$work/kernel"
+      cp ${menu} "$work/grub.cfg"
+      chmod u+w "$work/kernel" "$work/grub.cfg"
+      ${signatures}${grub}/bin/grub-mkimage \
+        --format i386-coreboot --output "$work/grub.elf" --prefix '(cbfsdisk)/rescue' \
+        --config ${early_configuration} \
+        ${key_flags} ${concatStringsSep " " grub_modules}
+      for name in ${payload} ${
+        concatStringsSep " " (map (name: "rescue/${name}") rescue_files)
+      }; do
+        if cbfstool "$output" print | grep --quiet "^$name "; then
+          cbfstool "$output" remove -n "$name"
+        fi
+      done
+      cbfstool "$output" add-payload -f "$work/grub.elf" -n ${payload} -c lzma
+      ${concatStringsSep "" (map file_addition rescue_files)}rm --recursive "$work"
+      echo "flash-writer: $output written"
+    '';
+in
+adapter {
+  port = ports.system.hardware.firmware.flash;
+  name = "coreboot";
+  implementation =
+    { node, ... }:
+    {
+      errors = optional (
+        (node.protection or null) != null && node.payload_name != "fallback/payload"
+      ) payload_error;
+      interface.writer = callPackage ./writer { text = writer_text node; };
+    };
+}

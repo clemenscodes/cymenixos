@@ -11,6 +11,7 @@ impl composition::Composition for Composition {
     type PlanRunner = transition_adapter_plan_runner_child_process::PlanRunner;
     type PackageStore = transition_adapter_package_store_nix_daemon::PackageStore;
     type VolumeGrowth = transition_adapter_volume_growth_child_process::VolumeGrowth;
+    type RemoteHost = transition_adapter_remote_host_ssh_client::RemoteHost;
 }
 
 impl transition_application::storage::composition::StorageComposition for Composition {

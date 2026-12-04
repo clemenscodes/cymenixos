@@ -82,7 +82,9 @@ cannot name the generation; `cymenixos boot` adds it. Beside `boot.json`, the pl
 every step of `steps.boot` after the points `runtime` and `activation`, which it marks with the
 command `marker` of the userland, as the plan `switch` does, so a step of the boot reads the same
 order as a step of the transition; `cymenixos boot` follows it once it has installed the boot
-files, before it writes the menu. The images of the kernel and of the initramfs
+files, before it writes the menu. The plan `signature` follows every step of `steps.signature`
+after the same points, once `cymenixos boot` has written the menu, so a step signs the menu, the
+boot files and the archive of the early files as they now are. The images of the kernel and of the initramfs
 are beside them, with `initramfs_modules`, the directory of the modules the initramfs contains, so
 an installer compares them with the drivers of a real machine, and the platform adds the manifest
 of the flavor.

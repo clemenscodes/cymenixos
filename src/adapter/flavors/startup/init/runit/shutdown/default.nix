@@ -1,14 +1,40 @@
 {
+  busybox,
   coreutils,
   process,
   util-linux,
 }:
 let
   inherit (process) program_step;
+  termination_text = ''
+    ${busybox}/bin/busybox killall5 -15
+    ${busybox}/bin/busybox sleep 2
+    ${busybox}/bin/busybox killall5 -9
+    exit 0
+  '';
+  protection_text = ''
+    root_record=$(${util-linux}/bin/findmnt --noheadings --types nooverlay --mountpoint /)
+    if [ -n "$root_record" ]; then
+      exec ${util-linux}/bin/mount --options remount,ro /
+    fi
+  '';
 in
 {
   steps = [
-    (program_step "swap_release" "${util-linux}/bin/swapoff" [ "--all" ] [ ])
+    (program_step "process_termination" "${busybox}/bin/busybox"
+      [
+        "sh"
+        "-c"
+        termination_text
+      ]
+      [ ]
+    )
+    (program_step "swap_release" "${util-linux}/bin/swapoff"
+      [ "--all" ]
+      [
+        "process_termination"
+      ]
+    )
     (program_step "disk_synchronization" "${coreutils}/bin/sync"
       [ ]
       [
@@ -19,14 +45,16 @@ in
       [
         "--all"
         "--read-only"
+        "--types"
+        "nooverlay"
       ]
       [ "disk_synchronization" ]
     )
-    (program_step "root_protection" "${util-linux}/bin/mount"
+    (program_step "root_protection" "${busybox}/bin/busybox"
       [
-        "--options"
-        "remount,ro"
-        "/"
+        "sh"
+        "-c"
+        protection_text
       ]
       [ "file_system_release" ]
     )

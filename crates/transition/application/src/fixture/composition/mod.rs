@@ -5,6 +5,7 @@ use crate::fixture::package_store::PackageStoreFixture;
 use crate::fixture::plan_runner::PlanRunnerFixture;
 use crate::fixture::profile_store::ProfileStoreFixture;
 use crate::fixture::record_reader::RecordReaderFixture;
+use crate::fixture::remote_host::RemoteHostFixture;
 use crate::fixture::state_store::StateStoreFixture;
 use crate::fixture::volume_growth::VolumeGrowthFixture;
 
@@ -20,6 +21,7 @@ impl Composition for CompositionFixture {
     type PlanRunner = PlanRunnerFixture;
     type PackageStore = PackageStoreFixture;
     type VolumeGrowth = VolumeGrowthFixture;
+    type RemoteHost = RemoteHostFixture;
 }
 
 impl crate::storage::composition::StorageComposition for CompositionFixture {

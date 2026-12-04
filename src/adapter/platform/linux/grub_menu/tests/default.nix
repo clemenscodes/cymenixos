@@ -42,11 +42,14 @@ let
 in
 [
   {
-    name = "the menu of GRUB states its submenus, its appearance and its entry commands";
+    name =
+      "the menu of GRUB states its submenus, its appearance, its entry commands "
+      + "and its signature";
     outcome = attrNames grub_menu.settings_fields;
     expectation = [
       "appearance"
       "entry_commands"
+      "signature"
       "submenus"
     ];
   }

@@ -190,6 +190,8 @@ impl<C: Composition> Transition<C> {
         self.file_system
             .try_write_text(&menu_path, &menu_text)
             .map_err(|error| file_system_error(&menu_path, &error))?;
+        self.synchronizer()
+            .try_follow_plan(&newest_generation, "signature")?;
         let present_names = self.try_read_boot_file_names(&placed_files_directory)?;
         let stale_names = stale_boot_file_names(&placements, &present_names);
         self.try_remove_boot_files(&placed_files_directory, &stale_names)?;
@@ -910,7 +912,9 @@ mod tests {
             plans,
             vec![
                 "/nix/store/a-generation/flavors/desktop/boot",
+                "/nix/store/a-generation/flavors/desktop/signature",
                 "/nix/store/b-generation/flavors/desktop/boot",
+                "/nix/store/b-generation/flavors/desktop/signature",
             ]
         );
     }
@@ -1028,6 +1032,7 @@ mod tests {
             plans,
             vec![
                 "/nix/store/b-generation/flavors/desktop/boot",
+                "/nix/store/b-generation/flavors/desktop/signature",
                 "/nix/store/b-generation/flavors/gaming/switch",
             ]
         );
@@ -1057,6 +1062,7 @@ mod tests {
             plans,
             vec![
                 "/nix/store/b-generation/flavors/desktop/boot",
+                "/nix/store/b-generation/flavors/desktop/signature",
                 "/nix/store/b-generation/flavors/desktop/switch",
             ]
         );
@@ -1108,6 +1114,7 @@ mod tests {
             plans,
             vec![
                 "/nix/store/a-generation/flavors/desktop/boot",
+                "/nix/store/a-generation/flavors/desktop/signature",
                 "/nix/store/a-generation/flavors/desktop/switch",
             ]
         );
@@ -1139,8 +1146,11 @@ mod tests {
             plans,
             vec![
                 "/nix/store/a-generation/flavors/desktop/boot",
+                "/nix/store/a-generation/flavors/desktop/signature",
                 "/nix/store/b-generation/flavors/desktop/boot",
+                "/nix/store/b-generation/flavors/desktop/signature",
                 "/nix/store/a-generation/flavors/desktop/boot",
+                "/nix/store/a-generation/flavors/desktop/signature",
                 "/nix/store/a-generation/flavors/gaming/switch",
             ]
         );

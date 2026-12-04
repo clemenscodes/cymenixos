@@ -1,7 +1,9 @@
+pub mod deployment_arguments;
 pub mod home_request;
 
 use clap::Subcommand;
 
+use deployment_arguments::DeploymentArguments;
 use home_request::HomeRequest;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Subcommand)]
@@ -45,6 +47,7 @@ pub enum Request {
         #[arg(long)]
         closure: Option<String>,
     },
+    Deploy(DeploymentArguments),
     Table {
         description: String,
         disk: String,

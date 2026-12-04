@@ -18,6 +18,7 @@ let
     medium = field (type.enumeration [
       "fixed_disk"
       "optical_disc"
+      "memory_archive"
     ]) { };
   };
 in

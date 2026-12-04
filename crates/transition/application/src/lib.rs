@@ -12,6 +12,7 @@ pub mod home_placement;
 pub mod home_transition;
 pub mod machine_root;
 pub mod port;
+pub mod remote_deployment;
 pub mod rights;
 pub mod storage;
 pub mod transition;

@@ -38,6 +38,7 @@ let
     "gpt"
     "mbr"
     "iso9660"
+    "memory"
   ];
   partition_record = structure "partition record" {
     name = field type.text { };

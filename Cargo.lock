@@ -451,6 +451,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition_adapter_remote_host_ssh_client"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
 name = "transition_adapter_state_store_file_system"
 version = "0.1.0"
 dependencies = [
@@ -741,6 +748,7 @@ dependencies = [
  "transition_adapter_plan_runner_child_process",
  "transition_adapter_profile_store_nix_profile",
  "transition_adapter_record_reader_json_file",
+ "transition_adapter_remote_host_ssh_client",
  "transition_adapter_state_store_file_system",
  "transition_adapter_storage_closure_store_nix_store",
  "transition_adapter_storage_consent_source_terminal",

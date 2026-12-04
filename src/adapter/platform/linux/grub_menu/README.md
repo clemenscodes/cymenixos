@@ -15,3 +15,7 @@ and as the steps of the boot, so `cymenixos boot` writes the archive of the earl
 look of the menu before the first start of a generation, even where another system runs it. Every path below the mount
 point of the boot files is the `location` of `platform.boot_menu`, so the menu and the writers of
 the disks name every boot file the same way.
+
+Its setting `signature` names the `home` of GnuPG of the owner and maybe the `signer`, so the
+part `signature` signs the menu and the boot files in the plan `signature`, for a GRUB in a flash
+that checks signatures.
