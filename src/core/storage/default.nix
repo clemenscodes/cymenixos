@@ -150,11 +150,16 @@ let
     "identifier"
     "label"
   ];
+  partition_copy = structure "partition copy" {
+    role = field type.text { };
+    identifier = field type.text { };
+  };
   encrypted_partition = structure "encrypted partition" {
     pool = field type.text { };
     partition = field type.text { };
     identifier = field type.text { };
     reference = field partition_reference { default = "identifier"; };
+    copies = field (type.list partition_copy) { default = [ ]; };
   };
   subvolume_mount = structure "subvolume mount" {
     mount_point = field type.text { };

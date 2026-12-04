@@ -89,11 +89,11 @@ mod tests {
           {"name": "vault", "identifier": "C", "kind": "data", "size": "100%", "preservation": "creation"}
         ]}}],
         "partitions": [
-          {"name": "efi_system", "number": 1, "opening": null, "subpool": null,
+          {"name": "efi_system", "number": 1, "openings": [], "subpool": null,
            "file_system": {"tools": {"probe": "/nix/store/a-vfat-probe/bin/vfat-probe"}, "mount_points": ["/boot"], "replication": "every"},
            "shrinkage": null},
           {"name": "vault", "number": 2,
-           "opening": {"mapper_name": "system-vault", "device": "/dev/mapper/system-vault"},
+           "openings": [{"mapper_name": "system-vault", "device": "/dev/mapper/system-vault"}],
            "subpool": {"tools": {"creation": "/nix/store/a-lvm-creation/bin/lvm-creation"}, "volumes": [
              {"name": "state", "device": "/dev/mapper/vault-state", "file_system": null}
            ]},
@@ -123,7 +123,8 @@ mod tests {
             .iter()
             .map(|partition| {
                 partition
-                    .maybe_opening()
+                    .openings()
+                    .first()
                     .map(|opening| opening.mapper_name().to_string())
             })
             .collect();

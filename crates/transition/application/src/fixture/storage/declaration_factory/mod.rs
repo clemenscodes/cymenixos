@@ -128,7 +128,7 @@ pub fn dataset_declaration_factory() -> Declaration {
     let partition_parts = PartitionLayerParts {
         name: LayerName::from("root"),
         number: PartitionNumber::from(1),
-        opening: None,
+        openings: Vec::new(),
         subpool: Some(Subpool::from(subpool_parts)),
         file_system: None,
         shrinkage: None,
@@ -155,7 +155,7 @@ pub fn declaration_factory() -> Declaration {
     let partition_parts = PartitionLayerParts {
         name: LayerName::from("root"),
         number: PartitionNumber::from(1),
-        opening: None,
+        openings: Vec::new(),
         subpool: None,
         file_system: Some(FileSystem::from(file_system_parts)),
         shrinkage: None,

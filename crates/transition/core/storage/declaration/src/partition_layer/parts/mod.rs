@@ -13,7 +13,7 @@ use crate::tool::Tool;
 pub struct PartitionLayerParts {
     pub name: LayerName,
     pub number: PartitionNumber,
-    pub opening: Option<Opening>,
+    pub openings: Vec<Opening>,
     pub subpool: Option<Subpool>,
     pub file_system: Option<FileSystem>,
     pub shrinkage: Option<Tool>,

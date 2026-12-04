@@ -10,3 +10,10 @@ The target must then boot alone through OVMF twice: the first start writes `/per
 `/marker`, and the second must find the first and not the second, since the initramfs returns the
 dataset `root` to its empty snapshot at every start, and where the gate states a layout, the pool
 must have a vdev of that layout.
+
+The variants `encrypted` state `encryption = "ciphertext"` on the partition `vault` and a
+passphrase as the one factor of the unlocking: the installer passes it with `--passphrase-file`,
+every start of the target asks for it once, whatever the count of disks, the gate types it, and
+the pool must have a member on `/dev/mapper/system-vault` for every disk. Their starts end their
+bound of 20 seconds at the request of the passphrase and have 60 seconds after it, since the
+derivation of argon2id in QEMU takes some ten seconds for every copy.

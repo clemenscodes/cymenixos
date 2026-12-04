@@ -329,6 +329,12 @@ in
             partition = "vault";
             identifier = identifier first_serial "vault";
             reference = "identifier";
+            copies = [
+              {
+                role = "system";
+                identifier = identifier first_serial "vault";
+              }
+            ];
           }
         ];
       }

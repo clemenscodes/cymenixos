@@ -20,7 +20,8 @@ use subpool::SubpoolDocument;
 pub struct PartitionLayerDocument {
     name: String,
     number: u64,
-    opening: Option<OpeningDocument>,
+    #[serde(default)]
+    openings: Vec<OpeningDocument>,
     subpool: Option<SubpoolDocument>,
     file_system: Option<FileSystemDocument>,
     shrinkage: Option<String>,
@@ -31,7 +32,7 @@ impl From<PartitionLayerDocument> for PartitionLayer {
         let PartitionLayerDocument {
             name,
             number,
-            opening,
+            openings,
             subpool,
             file_system,
             shrinkage,
@@ -39,7 +40,7 @@ impl From<PartitionLayerDocument> for PartitionLayer {
         let parts = PartitionLayerParts {
             name: LayerName::from(name),
             number: PartitionNumber::from(number),
-            opening: opening.map(Opening::from),
+            openings: openings.into_iter().map(Opening::from).collect(),
             subpool: subpool.map(Subpool::from),
             file_system: file_system.map(FileSystem::from),
             shrinkage: shrinkage.map(Tool::from),

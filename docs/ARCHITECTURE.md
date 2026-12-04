@@ -790,10 +790,13 @@ A partition of another system on a disk of the pool, such as Windows beside Cyme
 its content and puts its own partitions into the free space around it, and a foreign EFI system
 partition replaces the one of the firmware, so both systems share it.
 
-A partition or a volume with `encryption = "ciphertext"` encrypts its data, and the adapter that
-implements it chooses the format: a plain partition and every volume of LVM use LUKS, ZFS
-encrypts every dataset natively, and btrfs uses LUKS for its entire subpool. A mix that the
-selected adapters cannot implement is an error of the evaluation.
+A partition with `encryption = "ciphertext"` is a volume of LUKS on its copy on every disk of its
+pool, which the unlocking opens with the factors of its policy entered once, and its subpool or
+its file system lives on the opened devices. So a pool of ZFS across three disks rests on three
+volumes of LUKS and hides every byte, the names, sizes and properties of its datasets among them,
+which the native encryption of ZFS would leave in plaintext, and every card of the owner unlocks
+through a keyslot of its own. A backup of such a pool sends its datasets in plaintext through a
+pipe or SSH into a dataset or a pool that encrypts them again where they land.
 
 ```nix
 system.hardware.disks = {

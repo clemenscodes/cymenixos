@@ -28,7 +28,6 @@ system.storage.pools.system = {
             growth = { reserve = "1G"; step = "1G"; limit = "16G"; };
             filesystem = { adapter = "ext4"; mount_point = "/boot"; };
           };
-          key.size = "16M";
         };
       };
     };
@@ -53,24 +52,29 @@ system.storage.pools.system = {
   Libreboot in the flash among them. The kernels never block a switch: the volume grows by its
   rule `growth` before a transition writes boot files, and the oldest generations its rule
   `retention` does not keep go before anything else.
-- `vault` is ZFS with its native encryption, `raidz1` across three disks or a single vdev on one,
-  so the same declaration differs only in its disks and its layout. Every dataset is a volume of
+- `vault` is ZFS on LUKS, `raidz1` across three disks or a single vdev on one, so the same
+  declaration differs only in its disks and its layout. Every copy of `vault` is a volume of LUKS,
+  which the initramfs opens with the factors entered once, and the pool lives on the opened
+  devices, so not even the names and sizes of its datasets are in plaintext. Every dataset is a volume of
   the subpool, which creates it as `lvm` creates its volumes, and its file system `zfs` states its
   mount point and its `lifetime`, as a subvolume of `btrfs` does: `root` with the lifetime `start`
   returns to its empty snapshot at every start, as the impermanence of #253 does with
   `zfs rollback`. The root takes its mount point from `system.storage.root`, and the bootloader
   states `files.mount_point = "/boot"`.
-- The native encryption of ZFS knows one key alone, while every card of the owner unlocks alike.
-  So the volume `key` of LVM is a small volume of LUKS2 that contains the random raw key of ZFS,
-  with one keyslot for every card, each from the passphrase and the response of that card, and a
-  slot of recovery where the policy names one. The initramfs opens `key` with the factors of the
-  policy, loads the key of ZFS from it with `zfs load-key`, and closes `key` again. The one policy
-  of `system.storage.unlocking` stays the only one of the machine.
-- The factor of a card is `fido2` through `hmac-secret`, which the YubiKeys and the Nitrokeys of
-  the owner share: the initramfs sends the salt and the identifier of the credential, the card
-  answers with a touch, and the key of a slot derives from the passphrase and that answer. After
-  every unlock the initramfs renews the salt of the slot it opened, so a recorded answer opens
-  nothing later.
+- Every card of the owner has a keyslot of its own in every copy, and a slot of recovery where the
+  policy names one. The factor of a card is `fido2` through `hmac-secret`, which the YubiKeys and
+  the Nitrokeys of the owner share: the initramfs sends the salt and the identifier of the
+  credential, the card answers with a touch, and the key of a slot derives from the passphrase and
+  that answer. After every unlock the initramfs renews the salt of the slot it opened, so a
+  recorded answer opens nothing later.
+- The backups of `vault` land in the dataset `storage/backup` of the existing raidz2 pool
+  `storage` of the machine with three disks, which encrypts them natively where they land, so the
+  pool keeps its data and needs no new format; `zfs send` and `zfs recv` meet in a pipe on the
+  machine itself. That pool joins the declaration as a second pool, which the installation finds
+  present and never writes.
+- The derivation of argon2id costs a start in QEMU some ten seconds for every copy, since the
+  installer measures its cost on its own processor; one key of the volume shared by every copy
+  would derive once, which the plan of D3 weighs.
 - Nothing is decrypted before the initramfs, so the initramfs unlocks after the network is up.
 
 ## The milestones
@@ -81,9 +85,9 @@ at its console and reaches the endpoint over a cable only to test it.
 
 | Milestone | Content | Gate |
 |---|---|---|
-| D1 | done without the encryption, gated by `zfs_installation_1` and `zfs_installation_3`; the subpool `zfs`: a pool on the partition of that name on every disk with its `layout`, native encryption where the partition states `ciphertext`, a dataset for every volume with its mount point, `wipe` through a rollback to the empty snapshot, the probe, the creation, the opening through `zpool import` and `zfs load-key` in the initramfs, and the closing; the module of ZFS built for the kernel of the flavor | `zfs_installation`: install onto one disk and onto three, boot, write a file to `/persist` and to `/`, boot again, find the first and not the second |
+| D1 | done, gated by `zfs_installation_1`, `zfs_installation_3`, `zfs_installation_1_encrypted` and `zfs_installation_3_encrypted`; the subpool `zfs`: a pool on the partition of that name on every disk with its `layout`, on the copies of LUKS that the unlocking opens all at once where the partition states `ciphertext`, a dataset for every volume with its mount point, `wipe` through a rollback to the empty snapshot, the probe, the creation, the opening through `zpool import` in the initramfs, and the closing; the module of ZFS built for the kernel of the flavor | `zfs_installation`: install onto one disk and onto three, boot, write a file to `/persist` and to `/`, boot again, find the first and not the second |
 | D2 | the boot volume that never fills up: the rule `growth` of a volume of LVM with `reserve`, `step` and `limit`, the rule `retention` of the boot files, the computation of the space before a transition writes boot files, and the service of `lvm` that grows the volume once its reserve is reached | `boot_growth`: generations with large kernels until the volume grows, then until the oldest go, and a refusal before anything is written where neither helps |
-| D3 | `system.storage.unlocking.endpoint` with the adapter `dropbear`: the network of the initramfs through `dhcp` or a static address on a wired interface alone, since a key of a wireless network would be a secret in the plaintext `/boot`, the keys of every account with the grant `machine_authority.act` and `origin.network`, and a session in which `cymenixos unlock <machine>` on the client answers the challenge of the card and sends the passphrase, which open `key` and through it the key of ZFS; at the console the initramfs asks for the passphrase and challenges a card in its own port of USB; the same session is the shell of rescue wherever a step of the initramfs fails, beside the console, whose keyboard the initramfs contains | `remote_unlock`: the gate unlocks the machine over SSH into the initramfs, and a step made to fail leaves the session open |
+| D3 | `system.storage.unlocking.endpoint` with the adapter `dropbear`: the network of the initramfs through `dhcp` or a static address on a wired interface alone, since a key of a wireless network would be a secret in the plaintext `/boot`, the keys of every account with the grant `machine_authority.act` and `origin.network`, and a session in which `cymenixos unlock <machine>` on the client answers the challenge of the card and sends the passphrase, which open every copy of `vault`; at the console the initramfs asks for the passphrase and challenges a card in its own port of USB; the same session is the shell of rescue wherever a step of the initramfs fails, beside the console, whose keyboard the initramfs contains | `remote_unlock`: the gate unlocks the machine over SSH into the initramfs, and a step made to fail leaves the session open |
 | D4 | the deployment over SSH: `cymenixos deploy <host> <generation>` copies a system of the installation that lives in memory, kexecs into it, copies the closure of the generation, and runs `cymenixos install --overwrite <serial>` for every disk the person names, then reboots; a failure leaves the system in memory reachable over SSH | `kexec_deployment`: a machine of NixOS in QEMU, deployed over SSH onto the storage above, boots and unlocks over SSH |
 | D5 | the first real machine, over SSH, with the plan of `docs/plans/HARDWARE.md` for what QEMU cannot show; the deployment replaces its disk, and NixOS goes with it, since the endpoint of D3 and the rescue of D6 take its place as the fallback | the machine boots, unlocks from afar and runs its desktop |
 | D6 | the system of rescue in the flash of a machine of Libreboot: a kernel and an initramfs with the network and the endpoint of D3 in its CBFS beside GRUB, the entry of GRUB that starts it where the start from the disk fails, and the protections below | `flash_rescue`: the image of the flash boots in QEMU through coreboot and SeaBIOS, its GRUB refuses a kernel without a signature of an enrolled card, falls back to the rescue where the disk does not start, and the rescue takes a key of the owner over SSH and refuses every other |

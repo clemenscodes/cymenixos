@@ -60,3 +60,13 @@ encrypts the partition in place with `cryptsetup reencrypt --encrypt` in the `fo
 volume, giving the header the 32 MiB at the end of the partition that the file system gave up
 before, and adds the passphrase of the file it receives. Opening and closing leave a volume that is already open or closed as it is, and
 both run without the device manager of the system, as the initramfs does.
+
+A partition of a pool of several disks has a copy on every disk, and the pool states every copy
+with its role and its identifier. The copy on the first disk opens as `<pool>-<partition>`, every
+other one as `<pool>-<partition>-<role>`. Where a partition has more than one copy, every attempt
+of a factor is one program of busybox, since cryptsetup would request a typed key once for every
+copy: a factor whose key is typed asks `Enter passphrase for <pool>-<partition>` once on the
+console without its echo and gives that key to cryptsetup for every copy, and a factor whose key is
+a file opens every copy with that file. The step `unlocking <pool>-<partition>` waits for the
+device of every copy and ends once every copy is open, so a subpool that spans the copies, such as
+a pool of ZFS, starts after all of them.

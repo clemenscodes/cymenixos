@@ -244,6 +244,10 @@ let
         partition = name;
         inherit (record_table.${name}) identifier;
         reference = partition_reference;
+        copies = map (role: {
+          inherit role;
+          identifier = record_table.${name}.identifiers.${role};
+        }) roles;
       };
       encrypted_partitions = map encrypted_partition (
         filter ciphertext_presence names

@@ -160,6 +160,16 @@ in
     disk_count = 3;
     layout = "raidz1";
   };
+  zfs_installation_1_encrypted = zfs_installation {
+    disk_count = 1;
+    layout = null;
+    encryption = true;
+  };
+  zfs_installation_3_encrypted = zfs_installation {
+    disk_count = 3;
+    layout = "raidz1";
+    encryption = true;
+  };
   bios_installation = bios_installation_set.rehearsal;
   bios_installation_image = bios_installation_set.image;
   libreboot_installation = libreboot_installation_set.rehearsal;

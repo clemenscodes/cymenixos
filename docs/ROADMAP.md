@@ -262,6 +262,8 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   against writing.
 - (owner, 2026-12-04) With the SSH of the initramfs and the rescue in the flash, NixOS as the
   fallback goes completely.
+- (owner, 2026-12-04) ZFS is built on LUKS, the most secure and the most professional way, and the
+  backups of the root land in an encrypted dataset on the existing raidz2 pool `storage`.
 
 ## Open
 

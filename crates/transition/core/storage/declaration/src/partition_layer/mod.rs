@@ -16,7 +16,7 @@ use parts::PartitionLayerParts;
 pub struct PartitionLayer {
     name: LayerName,
     number: PartitionNumber,
-    opening: Option<Opening>,
+    openings: Vec<Opening>,
     subpool: Option<Subpool>,
     file_system: Option<FileSystem>,
     shrinkage: Option<Tool>,
@@ -33,7 +33,7 @@ impl From<PartitionLayerParts> for PartitionLayer {
         let PartitionLayerParts {
             name,
             number,
-            opening,
+            openings,
             subpool,
             file_system,
             shrinkage,
@@ -41,7 +41,7 @@ impl From<PartitionLayerParts> for PartitionLayer {
         Self {
             name,
             number,
-            opening,
+            openings,
             subpool,
             file_system,
             shrinkage,
@@ -61,8 +61,8 @@ impl PartitionLayer {
     }
 
     #[must_use]
-    pub fn maybe_opening(&self) -> Option<&Opening> {
-        self.opening.as_ref()
+    pub fn openings(&self) -> &[Opening] {
+        &self.openings
     }
 
     #[must_use]
@@ -90,7 +90,7 @@ mod tests {
         let parts = PartitionLayerParts {
             name: LayerName::from("vault"),
             number: PartitionNumber::from(2),
-            opening: None,
+            openings: Vec::new(),
             subpool: None,
             file_system: None,
             shrinkage: None,
@@ -100,6 +100,6 @@ mod tests {
 
         assert_eq!(layer.name(), &LayerName::from("vault"));
         assert_eq!(layer.number(), PartitionNumber::from(2));
-        assert_eq!(layer.maybe_opening(), None);
+        assert_eq!(layer.openings(), &[]);
     }
 }

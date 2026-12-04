@@ -11,12 +11,26 @@
   writeShellApplication,
   zfs,
 }:
-{ disk_count, layout }:
+{
+  disk_count,
+  layout,
+  encryption ? false,
+}:
 let
   inherit (builtins) genList listToAttrs;
-  inherit (core) process;
+  inherit (core) authentication process;
+  inherit (lib) optionalAttrs optionalString;
   inherit (machine_run) report_program rest_invocation;
-  name = "zfs_installation_${toString disk_count}";
+  name = "zfs_installation_${toString disk_count}${optionalString encryption "_encrypted"}";
+  passphrase = "test-passphrase";
+  vault_encryption = optionalAttrs encryption { encryption = "ciphertext"; };
+  unlocking = optionalAttrs encryption {
+    unlocking = {
+      adapter = "cryptsetup";
+      factors.phrase.adapter = "passphrase";
+      policy = authentication.factor "phrase";
+    };
+  };
   role = ordinal: "disk${toString ordinal}";
   serial = ordinal: "cymenixos-disk${toString ordinal}";
   ordinals = genList (index: index + 1) disk_count;
@@ -62,13 +76,18 @@ let
             subpool = {
               adapter = "lvm";
               name = "boot";
-              volumes.boot.filesystem = {
-                adapter = "ext4";
-                mount_point = "/boot";
+              volumes = {
+                boot = {
+                  size = "512M";
+                  filesystem = {
+                    adapter = "ext4";
+                    mount_point = "/boot";
+                  };
+                };
               };
             };
           };
-          vault = {
+          vault = vault_encryption // {
             position = 2;
             subpool = {
               adapter = "zfs";
@@ -87,8 +106,15 @@ let
         };
       };
       disks.adapter = "device";
-    };
+    }
+    // unlocking;
   };
+  encryption_check = optionalString encryption ''
+    member_count=$(zpool status -P vault | grep --count "/dev/mapper/system-vault")
+    if [ "$member_count" -ne ${toString disk_count} ]; then
+      error_report "the pool vault has $member_count members on LUKS, not ${toString disk_count}"
+    fi
+  '';
   layout_check = lib.optionalString (layout != null) ''
     if ! zpool list -v -H vault | grep --quiet "^[[:space:]]*${layout}-0"; then
       error_report "the pool vault has no vdev ${layout}"
@@ -109,7 +135,7 @@ let
         ${report_program} "error: probe: $1"
         exit 1
       }
-      ${layout_check}if [ -e /persist/marker ]; then
+      ${layout_check}${encryption_check}if [ -e /persist/marker ]; then
         if [ -e /marker ]; then
           error_report "the root kept /marker across a start"
         fi
@@ -142,7 +168,8 @@ let
     };
   };
   cymenixos = "${platform.transition_program}/bin/cymenixos";
-  closure = closureInfo { rootPaths = [ target.generation ]; };
+  target_generation = builtins.seq (machine_run.machine_outcome target) target.generation;
+  closure = closureInfo { rootPaths = [ target_generation ]; };
   installation_probe = writeShellApplication {
     name = "zfs-installation-probe";
     runtimeInputs = [
@@ -159,10 +186,12 @@ let
         exit 1
       }
       report "installer ready"
-      if ! ${cymenixos} install ${target.generation} --closure ${closure}; then
+      printf '%s' ${lib.escapeShellArg passphrase} > /run/passphrase
+      if ! ${cymenixos} install ${target_generation} --closure ${closure} \
+        --passphrase-file /run/passphrase; then
         error_report "install status $?"
       fi
-      if ! ${cymenixos} install --plan ${target.generation}; then
+      if ! ${cymenixos} install --plan ${target_generation} --passphrase-file /run/passphrase; then
         error_report "plan after the install status $?"
       fi
       report "installed onto ${toString disk_count} disks"
@@ -193,12 +222,22 @@ let
     serial = serial ordinal;
     size = "4G";
   };
-  target_boot = success_report: {
-    attachment = "blank_disks";
-    boot_source = "uefi";
-    inherit success_report;
-    error_reports = [ "error: cymenixos: " ];
-  };
+  target_boot =
+    success_report:
+    {
+      attachment = "blank_disks";
+      boot_source = "uefi";
+      inherit success_report;
+      error_reports = [ "error: cymenixos: " ];
+      console_inputs = lib.optional encryption {
+        prompt = "Enter passphrase for";
+        text = passphrase;
+      };
+    }
+    // optionalAttrs encryption {
+      boot_report = "Enter passphrase for";
+      probe_bound_seconds = 60;
+    };
 in
 machine_run.gate {
   inherit name;

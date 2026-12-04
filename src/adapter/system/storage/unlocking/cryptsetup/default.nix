@@ -27,6 +27,7 @@ let
     type
     ;
   inherit (packages)
+    busybox
     coreutils
     cryptsetup
     device_mapper_rules
@@ -34,7 +35,12 @@ let
     util-linux
     writeShellApplication
     ;
-  inherit (lib) optional optionalString;
+  inherit (lib)
+    concatMapStrings
+    escapeShellArg
+    optional
+    optionalString
+    ;
   inherit (cymenixos.storage) error_outcome;
   inherit (structure) field;
   cryptsetup_program = "${cryptsetup.bin}/bin/cryptsetup";
@@ -92,10 +98,7 @@ let
     ]
   ) { };
   unlocking_steps = unlocking: unlocking.steps;
-  unlocking_device = unlocking: {
-    name = unlocking.identifier;
-    value = unlocking.device;
-  };
+  unlocking_devices = unlocking: unlocking.devices;
   partition_devices = {
     identifier = partition: "/dev/disk/by-partuuid/${partition.identifier}";
     label = partition: "/dev/disk/by-partlabel/${partition.partition}";
@@ -425,10 +428,37 @@ adapter {
       partition_unlocking =
         partition:
         let
-          name = "${partition.pool}-${partition.partition}";
-          step_name = "unlocking ${name}";
-          device = partition_devices.${partition.reference} partition;
-          attempt =
+          base_name = "${partition.pool}-${partition.partition}";
+          step_name = "unlocking ${base_name}";
+          stated_copies =
+            if (partition.copies or [ ]) == [ ] then
+              [
+                {
+                  role = null;
+                  inherit (partition) identifier;
+                }
+              ]
+            else
+              partition.copies;
+          copy_count = length stated_copies;
+          copy_record =
+            index: copy:
+            let
+              name = if index == 0 then base_name else "${base_name}-${copy.role}";
+              copy_partition = partition // {
+                inherit (copy) identifier;
+              };
+            in
+            {
+              inherit name;
+              inherit (copy) identifier;
+              device = partition_devices.${partition.reference} copy_partition;
+            };
+          copies = genList (
+            index: copy_record index (elemAt stated_copies index)
+          ) copy_count;
+          first_copy = head copies;
+          single_attempt =
             factor_name:
             let
               factor_key = dependencies.factors.${factor_name}.key;
@@ -440,16 +470,67 @@ adapter {
               ++ discard_arguments
               ++ factor_arguments.${factor_key.origin} factor_key
               ++ [
-                device
-                name
+                first_copy.device
+                first_copy.name
               ];
             in
-            {
-              name = factor_name;
-              invocation = process.invocation cryptsetup_program arguments // {
+            process.invocation cryptsetup_program arguments;
+          open_text =
+            key_arguments: copy:
+            let
+              words = map escapeShellArg (
+                [
+                  cryptsetup_program
+                  "open"
+                  "--type"
+                  "luks"
+                ]
+                ++ discard_arguments
+                ++ key_arguments
+                ++ [
+                  copy.device
+                  copy.name
+                ]
+              );
+            in
+            "${concatStringsSep " " words} || exit 1\n";
+          copy_texts = {
+            file =
+              factor_key:
+              concatMapStrings (open_text (factor_arguments.file factor_key)) copies;
+            console =
+              _:
+              let
+                piped_text =
+                  copy: "printf '%s' \"$phrase\" | ${open_text [ "--key-file=-" ] copy}";
+              in
+              ''
+                stty -echo < /dev/console
+                printf 'Enter passphrase for %s: ' ${escapeShellArg base_name} > /dev/console
+                IFS= read -r phrase < /dev/console
+                stty echo < /dev/console
+                printf '\n' > /dev/console
+              ''
+              + concatMapStrings piped_text copies;
+          };
+          copy_attempt =
+            factor_name:
+            let
+              factor_key = dependencies.factors.${factor_name}.key;
+            in
+            process.invocation "${busybox}/bin/busybox" [
+              "sh"
+              "-c"
+              (copy_texts.${factor_key.origin} factor_key)
+            ];
+          attempt = factor_name: {
+            name = factor_name;
+            invocation =
+              (if copy_count > 1 then copy_attempt else single_attempt) factor_name
+              // {
                 environment = device_mapper_environment;
               };
-            };
+          };
           attempts = map attempt alternatives;
           attempt_count = length attempts;
           reversed_attempt = index: elemAt attempts (attempt_count - 1 - index);
@@ -459,7 +540,7 @@ adapter {
             let
               inherit (stated_attempt) invocation;
               attempt_step = process.step stated_attempt.name invocation { };
-              plan = plan_file.executable "unlock-${name}" {
+              plan = plan_file.executable "unlock-${base_name}" {
                 steps = [ attempt_step ];
                 rescue = fallback;
               };
@@ -469,35 +550,37 @@ adapter {
           unlock_invocation = foldl' fallback_invocation last_invocation (
             tail reversed_attempts
           );
-          device_test = process.invocation "${coreutils}/bin/test" [
-            "-e"
-            device
-          ];
-          device_step = process.step "${step_name} device" device_test {
-            predecessors = [
-              "modules"
-              "device_preparation"
-              "console"
-            ];
-            inherit retry;
-          };
+          device_step =
+            copy:
+            process.step
+              "${step_name} device${optionalString (copy_count > 1) " ${copy.name}"}"
+              (process.invocation "${coreutils}/bin/test" [
+                "-e"
+                copy.device
+              ])
+              {
+                predecessors = [
+                  "modules"
+                  "device_preparation"
+                  "console"
+                ];
+                inherit retry;
+              };
+          device_steps = map device_step copies;
           unlock_step = process.step step_name unlock_invocation {
-            predecessors = [
-              device_step.name
-              lock_step.name
-            ];
+            predecessors = map (step: step.name) device_steps ++ [ lock_step.name ];
+          };
+          copy_device = copy: {
+            name = copy.identifier;
+            value = {
+              path = "/dev/mapper/${copy.name}";
+              step = step_name;
+            };
           };
         in
         {
-          inherit (partition) identifier;
-          steps = [
-            device_step
-            unlock_step
-          ];
-          device = {
-            path = "/dev/mapper/${name}";
-            step = step_name;
-          };
+          steps = device_steps ++ [ unlock_step ];
+          devices = map copy_device copies;
         };
       unlockings = map partition_unlocking partitions;
       partition_steps = concatMap unlocking_steps unlockings;
@@ -508,7 +591,7 @@ adapter {
       ];
       outcome = {
         interface = {
-          devices = listToAttrs (map unlocking_device unlockings);
+          devices = listToAttrs (concatMap unlocking_devices unlockings);
           inherit writer;
           installation = installation_programs {
             stated_format = settings.format;

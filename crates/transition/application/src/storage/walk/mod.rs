@@ -538,22 +538,40 @@ impl<C: StorageComposition> Walk<'_, C> {
         }
         let serial = self.try_disk_serial(first_role)?;
         let place = format!("{}.{}", pool.name(), partition.name());
-        if let Some(opening) = partition.maybe_opening() {
+        let openings = partition.openings();
+        if !openings.is_empty() {
             let file_system_shrinkage = partition
                 .maybe_file_system()
                 .and_then(|file_system| file_system.tools().maybe_shrinkage())
                 .or_else(|| partition.maybe_shrinkage())
                 .cloned();
-            let unlocked = self.try_settle_unlocking(
-                &place,
-                &serial,
-                state,
-                devices,
-                opening,
-                file_system_shrinkage,
-            )?;
-            state = unlocked.state;
-            devices = unlocked.devices;
+            let mut copy_states = Vec::new();
+            let mut opened_devices = Vec::new();
+            for (index, opening) in openings.iter().enumerate() {
+                let Some(role) = roles.get(index) else {
+                    continue;
+                };
+                let copy_devices: Vec<DevicePath> =
+                    devices.iter().skip(index).take(1).cloned().collect();
+                let copy_place = if openings.len() > 1 {
+                    format!("{place} {role}")
+                } else {
+                    place.clone()
+                };
+                let copy_serial = self.try_disk_serial(role)?;
+                let unlocked = self.try_settle_unlocking(
+                    &copy_place,
+                    &copy_serial,
+                    state,
+                    copy_devices,
+                    opening,
+                    file_system_shrinkage.clone(),
+                )?;
+                copy_states.push(unlocked.state);
+                opened_devices.extend(unlocked.devices);
+            }
+            state = Combination.combine_states(&copy_states);
+            devices = opened_devices;
         }
         if let Some(subpool) = partition.maybe_subpool() {
             self.try_settle_subpool(&place, &serial, state, &devices, subpool)?;

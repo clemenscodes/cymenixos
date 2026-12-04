@@ -136,7 +136,14 @@ let
         in
         {
           inherit (record) name number;
-          opening = opening_document record;
+          openings =
+            let
+              copy_record = role: {
+                identifier = record.identifiers.${role} or record.identifier;
+              };
+              copy_openings = map (role: opening_document (copy_record role)) pool.disks;
+            in
+            filter (opening: opening != null) copy_openings;
           subpool = subpool_document place;
           inherit file_system;
           shrinkage =
@@ -197,14 +204,10 @@ let
         pool_name:
         let
           pool = pools.${pool_name};
-          unlocking_member =
-            record: unlocking_presence && hasAttr record.identifier unlocking.devices;
           file_system_member =
             record: hasAttr (partition_place pool_name record) partition_file_systems;
           spanning_partition =
-            record:
-            record.ownership == "system"
-            && (unlocking_member record || file_system_member record);
+            record: record.ownership == "system" && file_system_member record;
           spanning_partitions = filter spanning_partition pool.partitions;
           spanning_names = concatStringsSep ", " (
             map (record: record.name) spanning_partitions
