@@ -1,7 +1,12 @@
 { boot_menu, early_archive }:
 { cymenixos }:
 let
-  inherit (builtins) dirOf length;
+  inherit (builtins)
+    concatStringsSep
+    dirOf
+    genList
+    length
+    ;
   inherit (cymenixos.packages) lib;
   inherit (lib) concatMapStrings optional optionalString;
   inherit (cymenixos) contribution structure type;
@@ -60,22 +65,29 @@ let
         settings = settings.appearance;
         boot_directory = files.directory;
       };
+      submenu_count = length settings.submenus;
+      fallback_indices = genList (index: toString (submenu_count + index + 1)) 9;
+      fallback_line = "set fallback=\"${concatStringsSep " " fallback_indices}\"\n";
       default_line = optionalString (settings.submenus != [ ]) ''
         set default=${toString (length settings.submenus)}
       '';
       entry_commands = concatMapStrings indented_line settings.entry_commands;
       inherit (archive_part) menu_archive;
+      refusal_line = "  linux ${menu_location "${files.directory}/refused"}";
+      guarded_initrd = images: [
+        "if ! initrd ${images}; then"
+        refusal_line
+        "fi"
+      ];
       initrd_lines =
         if early_files == [ ] then
-          [ "initrd @initramfs@" ]
+          guarded_initrd "@initramfs@"
         else
-          [
-            "if [ -f ${menu_archive} ]; then"
-            "  initrd @initramfs@ ${menu_archive}"
-            "else"
-            "  initrd @initramfs@"
-            "fi"
-          ];
+          [ "if [ -f ${menu_archive} ]; then" ]
+          ++ map (line: "  " + line) (guarded_initrd "@initramfs@ ${menu_archive}")
+          ++ [ "else" ]
+          ++ map (line: "  " + line) (guarded_initrd "@initramfs@")
+          ++ [ "fi" ];
       initrd_text = concatMapStrings indented_line initrd_lines;
       signature_part = signature {
         settings = settings.signature or null;
@@ -93,12 +105,16 @@ let
           ]
           [ "activation" ]
       );
-      transition_steps = look.steps ++ archive_part.steps ++ link_steps;
-      transition_presence = transition_steps != [ ] || signature_part.steps != [ ];
+      signature_presence = (settings.signature or null) != null;
+      transition_archive_steps =
+        if signature_presence then [ ] else archive_part.steps;
+      transition_steps = look.steps ++ transition_archive_steps ++ link_steps;
+      boot_steps = look.steps ++ archive_part.steps ++ link_steps;
+      transition_presence = boot_steps != [ ] || signature_part.steps != [ ];
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         steps = {
           transition = transition_steps;
-          boot = transition_steps;
+          boot = boot_steps;
           signature = signature_part.steps;
         };
       };
@@ -110,6 +126,7 @@ let
           path = menu_path;
           header =
             "set timeout=${toString menu.timeout}\n"
+            + fallback_line
             + default_line
             + look.text
             + concatMapStrings submenu_text settings.submenus;

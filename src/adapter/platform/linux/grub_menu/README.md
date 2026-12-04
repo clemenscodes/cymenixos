@@ -23,3 +23,13 @@ the machine, for a GRUB in a flash that checks signatures.
 Where the boot files live on a file system of their own, a step of the transition and of the boot
 links `boot` in that file system to `.`, so a GRUB that looks for `/boot/grub/grub.cfg` on every
 disk, such as the GRUB of a flash, finds the menu there as well.
+
+With a `signature`, only the boot packs the archive of the early files, where the plan `signature`
+signs it right after, and an activation leaves it as it is, so no start of the machine changes a
+signed file it cannot sign without the card; an early file that an activation creates reaches the
+archive at the next `cymenixos boot`.
+
+An entry whose initramfs GRUB refuses, such as for a signature that does not match, loads a
+kernel that does not exist after it, which unloads the kernel it loaded, so GRUB never starts a
+kernel without its initramfs; the header falls back to the next entries, the older generations, in
+their order.

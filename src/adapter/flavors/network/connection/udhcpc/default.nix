@@ -72,13 +72,21 @@ in
 adapter {
   port = ports.flavors.network.connection;
   name = "udhcpc";
-  receivers = [ ports.flavors.startup.init ];
+  receivers = [
+    ports.flavors.startup.init
+    ports.flavors.base.hierarchy
+    ports.flavors.hardware.devices
+  ];
   implementation =
-    { node, ... }:
+    { node, dependencies, ... }:
+    let
+      wake = cymenixos.linux.network_wake dependencies.network_interfaces;
+    in
     {
       errors = optional (attrNames node.wifi.networks != [ ]) wifi_error;
       contributions = [
         (contribution ports.flavors.startup.init {
+          shutdown_steps = wake.steps [ ];
           services = [
             {
               name = "udhcpc";
@@ -86,6 +94,12 @@ adapter {
               invocation = client_invocation;
             }
           ];
+        })
+        (contribution ports.flavors.base.hierarchy {
+          steps.transition = wake.steps [ "activation" ];
+        })
+        (contribution ports.flavors.hardware.devices {
+          rules.files = wake.rule_files;
         })
       ];
     };

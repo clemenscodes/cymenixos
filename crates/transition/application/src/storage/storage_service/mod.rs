@@ -36,6 +36,7 @@ use crate::storage::key_choice::KeyChoice;
 use crate::storage::key_presence::KeyPresence;
 use crate::storage::migration_request::MigrationRequest;
 use crate::storage::report_mode::ReportMode;
+use crate::storage::secret_placement::SecretPlacement;
 use crate::storage::table_request::TableRequest;
 use crate::storage::walk::Walk;
 use crate::storage::walk::encryption_creation::EncryptionCreation;
@@ -328,12 +329,25 @@ impl<C: StorageComposition> StorageService<C> {
         Ok(())
     }
 
+    fn try_place_secrets(&self, secrets: &[SecretPlacement]) -> Result<(), Error> {
+        for secret in secrets {
+            let target = format!("{INSTALLATION_ROOT}{}", secret.target);
+            self.tree_placement
+                .try_place_secret(&secret.source, &target)
+                .map_err(|error| storage_error("tree placement", &error))?;
+            let line = format!("secret placed at {}", secret.target);
+            self.report_sink.record_line(&line);
+        }
+        Ok(())
+    }
+
     fn try_install(&self, request: InstallationRequest) -> Result<StoragePlan, Error> {
         let InstallationRequest {
             generation,
             key_choice,
             closure_directory,
             consents: requested_consents,
+            secrets,
         } = request;
         let declaration = self.try_read_declaration(&generation)?;
         let mut consents = requested_consents;
@@ -347,6 +361,7 @@ impl<C: StorageComposition> StorageService<C> {
             &key_choice,
             &generation,
             closure_directory.as_deref(),
+            &secrets,
         );
         walk.try_finish(installation_result)?;
         Ok(walk.plan())
@@ -359,6 +374,7 @@ impl<C: StorageComposition> StorageService<C> {
         key_choice: &KeyChoice,
         generation: &str,
         closure_directory: Option<&str>,
+        secrets: &[SecretPlacement],
     ) -> Result<(), Error> {
         walk.try_walk_layers()?;
         walk.try_mount_file_systems()?;
@@ -370,6 +386,7 @@ impl<C: StorageComposition> StorageService<C> {
         let copy_line = format!("copied {copy_count} paths");
         self.report_sink.record_line(&copy_line);
         self.try_place_key(declaration, key_choice)?;
+        self.try_place_secrets(secrets)?;
         self.mount_table
             .try_bind_system_trees(INSTALLATION_ROOT)
             .map_err(|error| storage_error("mount table", &error))?;
@@ -537,6 +554,7 @@ mod tests {
             key_choice: KeyChoice::default(),
             closure_directory: None,
             consents: Vec::new(),
+            secrets: Vec::new(),
         }
     }
 
@@ -590,6 +608,29 @@ mod tests {
         assert_eq!(journal.runs, Vec::<String>::new());
         assert_eq!(journal.layouts, Vec::<String>::new());
         assert_eq!(journal.erasures, Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_installation_places_every_secret_below_the_root_of_the_installation() {
+        let fixture = fixture_factory(occupied_world(Consent::Overwrite));
+        let secret = SecretPlacement {
+            source: String::from("/run/keys.txt"),
+            target: String::from("/persist/age/keys.txt"),
+        };
+        let request = InstallationRequest {
+            secrets: vec![secret],
+            ..installation_request()
+        };
+
+        let outcome = fixture.service.dispatch_command(request);
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        let journal = fixture.journal.borrow();
+        assert!(
+            journal
+                .lines
+                .contains(&String::from("secret placed at /persist/age/keys.txt"))
+        );
     }
 
     #[test]

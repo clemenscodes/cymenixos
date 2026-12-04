@@ -39,6 +39,17 @@ let
       util-linux
       ;
   };
+  shutdown_plan =
+    contributed_steps:
+    let
+      contributed_names = map (step: step.name) contributed_steps;
+      succeeding_step =
+        step: step // { predecessors = step.predecessors ++ contributed_names; };
+    in
+    shutdown
+    // {
+      steps = contributed_steps ++ map succeeding_step shutdown.steps;
+    };
   supervision_path = name: "/run/runit/supervise.${name}";
   directory_invocation =
     arguments: process.invocation "${coreutils}/bin/mkdir" arguments;
@@ -268,7 +279,7 @@ adapter {
             environment.PATH = "${runit}/bin";
           };
         })
-        (stage "3" shutdown)
+        (stage "3" (shutdown_plan (values [ "shutdown_steps" ] contributions)))
       ];
       supervisions = map (supervision logging dependency_services) services;
       supervision_names = concatMap (record: record.names) supervisions;

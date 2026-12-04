@@ -68,10 +68,11 @@ in
     ];
   }
   {
-    name = "the init receives the services and the steps of the start";
+    name = "the init receives the services and the steps of the start and of the shutdown";
     outcome = attrNames work.system.fields;
     expectation = [
       "services"
+      "shutdown_steps"
       "start_steps"
     ];
   }

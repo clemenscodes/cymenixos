@@ -1,12 +1,15 @@
 use crate::port::account_database::AccountDatabase;
+use crate::port::card_reader::CardReader;
 use crate::port::file_system::FileSystem;
 use crate::port::package_store::PackageStore;
+use crate::port::passphrase_source::PassphraseSource;
 use crate::port::plan_runner::PlanRunner;
 use crate::port::profile_store::ProfileStore;
 use crate::port::record_reader::RecordReader;
 use crate::port::remote_host::RemoteHost;
 use crate::port::state_store::StateStore;
 use crate::port::volume_growth::VolumeGrowth;
+use crate::port::wake_sender::WakeSender;
 
 pub trait Composition {
     type FileSystem: FileSystem;
@@ -18,4 +21,7 @@ pub trait Composition {
     type PackageStore: PackageStore;
     type VolumeGrowth: VolumeGrowth;
     type RemoteHost: RemoteHost;
+    type WakeSender: WakeSender;
+    type CardReader: CardReader;
+    type PassphraseSource: PassphraseSource;
 }

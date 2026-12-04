@@ -21,7 +21,12 @@ in
 port {
   adapter_cost = cost.activation;
   markers = [ authority.machine_marker ];
-  dependencies = { inherit name_resolution; };
+  dependencies = {
+    inherit name_resolution;
+    network_interfaces = type.option (
+      type.collection ports.system.hardware.network_interfaces
+    );
+  };
   settings = structure "connection" {
     managed_device_kinds = structure.field (type.list device_kind) {
       default = [

@@ -7,12 +7,14 @@ use crate::composition::Composition;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
 use crate::port::remote_host::RemoteInstallation;
+use crate::storage::secret_placement::SecretPlacement;
 use parts::RemoteDeploymentParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DeploymentRequest {
     pub address: RemoteAddress,
     pub image: String,
+    pub image_secrets: Vec<SecretPlacement>,
     pub installation: RemoteInstallation,
 }
 
@@ -39,11 +41,16 @@ impl<C: Composition> RemoteDeployment<C> {
         let DeploymentRequest {
             address,
             image,
+            image_secrets,
             installation,
         } = request;
         let host = &self.remote_host;
         host.try_send_image(address, image)
             .map_err(|error| remote_error("image transfer", &error))?;
+        if !image_secrets.is_empty() {
+            host.try_send_image_secrets(address, image_secrets)
+                .map_err(|error| remote_error("image secrets", &error))?;
+        }
         host.try_start_image(address)
             .map_err(|error| remote_error("image start", &error))?;
         host.try_await_image(address)
@@ -70,12 +77,14 @@ mod tests {
                 port: 22,
             },
             image: "/nix/store/a-image/memory.tar".to_owned(),
+            image_secrets: Vec::new(),
             installation: RemoteInstallation {
                 generation: "/nix/store/a-generation".to_owned(),
                 closure: "/nix/store/a-closure".to_owned(),
                 overwrites: vec!["disk-a".to_owned()],
                 key_file: None,
                 passphrase_file: None,
+                secrets: Vec::new(),
             },
         }
     }
@@ -104,6 +113,29 @@ mod tests {
             "restart 192.0.2.1:22",
         ];
         assert_eq!(deployment.remote_host.steps(), expectation);
+    }
+
+    #[test]
+    fn a_deployment_with_image_secrets_sends_them_before_the_start() {
+        let deployment = deployment_factory(None);
+        let secret = SecretPlacement {
+            source: "/home/owner/host_key".to_owned(),
+            target: "/etc/ssh/ssh_host_ed25519_key".to_owned(),
+        };
+        let request = DeploymentRequest {
+            image_secrets: vec![secret],
+            ..request_factory()
+        };
+
+        let outcome = deployment.try_deploy(&request);
+
+        assert_eq!(outcome, Ok(()));
+        let steps = deployment.remote_host.steps();
+        assert_eq!(
+            steps.get(1).map(String::as_str),
+            Some("image secrets /etc/ssh/ssh_host_ed25519_key to 192.0.2.1:22")
+        );
+        assert_eq!(steps.get(2).map(String::as_str), Some("start 192.0.2.1:22"));
     }
 
     #[test]

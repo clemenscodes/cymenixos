@@ -3,6 +3,7 @@ use domain_driven_design_core::layer::Layer;
 use transition_core_storage_declaration::serial::Serial;
 
 use crate::storage::key_choice::KeyChoice;
+use crate::storage::secret_placement::SecretPlacement;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct InstallationRequest {
@@ -10,6 +11,7 @@ pub struct InstallationRequest {
     pub key_choice: KeyChoice,
     pub closure_directory: Option<String>,
     pub consents: Vec<Serial>,
+    pub secrets: Vec<SecretPlacement>,
 }
 
 impl Layer for InstallationRequest {

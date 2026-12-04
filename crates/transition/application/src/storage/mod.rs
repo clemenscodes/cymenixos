@@ -11,6 +11,7 @@ pub mod key_presence;
 pub mod migration_request;
 pub mod mount_presence;
 pub mod report_mode;
+pub mod secret_placement;
 pub mod storage_service;
 pub mod table_request;
 

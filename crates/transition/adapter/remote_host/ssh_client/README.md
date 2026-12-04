@@ -10,10 +10,15 @@ a password, and every session ends once nothing answers for half a minute.
   statically, and starts it a second later in the background, so the session returns first, its
   output on the console of the machine. It removes the file of the known hosts of the system in
   memory before, since every start of that system creates a host key of its own.
-- The wait lasts until the running system no longer answers, at most two minutes, and then until the
-  system in memory answers, at most ten minutes. Its host key lands in a file of its own below
+- The wait asks `ssh-keyscan` alone for the host key of ed25519, which needs no login and so no
+  touch of a card, over one connection, since dropbear limits connections without a login. Before
+  the start it keeps the host key of the running system, after up to three attempts, in a file
+  below `cymenixos/deployment`. It waits until the host shows another key or none, at most two
+  minutes, or else reports that the kexec took no effect, and then until the host shows a key
+  again, at most ten minutes. One session
+  then logs into the system in memory, whose host key lands in a file of its own below
   `cymenixos/deployment` in the temporary directory of the person, named by the host and the port,
-  on its first answer, and every later session of the deployment verifies it.
+  and every later session of the deployment verifies it.
 - The closure is every path of `store-paths` of the closure and the closure itself, sent as one
   archive of `tar` to `/` of the system in memory, whose store then loads its `registration`.
 - The installation sends the file of a key and the file of a passphrase with the mode 0600 below
@@ -27,3 +32,12 @@ a password, and every session ends once nothing answers for half a minute.
 
 Every step reports on the standard error once it is done, such as `cymenixos: deployment: closure
 sent (41s)`, with the seconds it took, so a person sees how far a deployment has come.
+
+Every session of a host shares one connection through `ControlMaster`, one socket for the running
+system and one for the system in memory below `cymenixos/deployment`, so a card that guards the key
+of the person asks for one touch for each system instead of one for every session.
+
+For an unlock from afar, it reads the challenge of the initramfs of the machine with `cat
+/run/cymenixos/unlocking.challenge` in one session, and sends the line of the derived keys to
+`/bin/unlock` of the endpoint in another, both as the sessions of the running system, whose
+known hosts are those of the person.

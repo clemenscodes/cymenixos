@@ -18,20 +18,25 @@ let
   kernel = callPackage ./rescue_kernel { };
   grub_modules = [
     "ahci"
+    "argon2"
     "at_keyboard"
     "ata"
     "btrfs"
     "cbfs"
     "configfile"
+    "cryptodisk"
     "echo"
     "ehci"
     "ext2"
     "gcry_dsa"
+    "gcry_rijndael"
     "gcry_rsa"
     "gcry_sha256"
     "gcry_sha512"
     "halt"
     "linux"
+    "luks"
+    "luks2"
     "lvm"
     "normal"
     "ohci"
@@ -48,6 +53,7 @@ let
     "terminal"
     "test"
     "uhci"
+    "usbms"
     "usb_keyboard"
   ];
   early_configuration = writeText "early.cfg" ''
@@ -61,6 +67,7 @@ let
       user = menu.superuser;
     in
     ''
+      loadfont (cbfsdisk)/rescue/font.pf2
       set superusers=${escapeShellArg user}
       password_pbkdf2 ${user} ${menu.password_hash}
       serial --unit=0 --speed=115200
@@ -89,7 +96,10 @@ let
     protection:
     optionalString (protection != null) (
       let
-        board = callPackage ./board_image { inherit (protection) configuration; };
+        board = callPackage ./board_image {
+          inherit (protection) configuration;
+          flash_lock = protection.lock;
+        };
       in
       ''
         board_layout=$(cbfstool ${board} layout -w | grep "^'BIOS'")
@@ -130,8 +140,13 @@ let
       payload = node.payload_name;
       sign = signature_text node.signature.signer;
       signatures =
-        sign "$work/grub.cfg" + sign "$work/kernel" + sign "$work/initramfs";
+        sign "$work/font.pf2"
+        + sign "$work/grub.cfg"
+        + sign "$work/kernel"
+        + sign "$work/initramfs";
       rescue_files = [
+        "font.pf2"
+        "font.pf2.sig"
         "grub.cfg"
         "grub.cfg.sig"
         "kernel"
@@ -161,6 +176,8 @@ let
         >> "$work/initramfs"
       cp ${kernel}/kernel "$work/kernel"
       cp ${menu} "$work/grub.cfg"
+      cp ${grub}/share/grub/euro.pf2 "$work/font.pf2"
+      chmod u+w "$work/font.pf2"
       chmod u+w "$work/kernel" "$work/grub.cfg"
       ${signatures}${grub}/bin/grub-mkimage \
         --format i386-coreboot --output "$work/grub.elf" --prefix '(cbfsdisk)/rescue' \

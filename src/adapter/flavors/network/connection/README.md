@@ -17,3 +17,8 @@ connection survives a start through the persistence of the machine alone.
 
 It depends on the resolution of names, where the flavor has one, and hands it the nameservers of
 every network it joins.
+
+Every adapter reads the network interfaces of `system.hardware` and contributes the step
+`network_wake` of the platform to the activation and to the shutdown, and its rule to the device
+manager, where an interface states its `wake`, so the wake is set once the card appears, at every
+activation and again before the machine powers off.

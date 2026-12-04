@@ -42,7 +42,10 @@ let
         };
       };
       settings = { };
-      dependencies.name_resolution = null;
+      dependencies = {
+        name_resolution = null;
+        network_interfaces = null;
+      };
       contributions = [ ];
       collection = { };
       entries.flavor = "desktop";
@@ -123,7 +126,10 @@ let
           };
         };
         settings = { };
-        dependencies.name_resolution = null;
+        dependencies = {
+          name_resolution = null;
+          network_interfaces = null;
+        };
         contributions = [ ];
         collection = { };
         entries.flavor = "desktop";

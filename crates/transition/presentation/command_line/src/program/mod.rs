@@ -1,5 +1,7 @@
 use std::env;
 use std::fs;
+use std::io::Write as _;
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -11,11 +13,17 @@ use transition_application::home_placement::parts::HomePlacementParts;
 use transition_application::home_transition::HomeTransition;
 use transition_application::home_transition::parts::HomeTransitionParts;
 use transition_application::machine_root::MachineRoot;
+use transition_application::network_wake::NetworkWake;
+use transition_application::network_wake::WakeRequest;
+use transition_application::network_wake::parts::NetworkWakeParts;
+use transition_application::port::card_reader::CardChallenge;
 use transition_application::port::remote_host::RemoteAddress;
 use transition_application::port::remote_host::RemoteInstallation;
 use transition_application::remote_deployment::DeploymentRequest;
 use transition_application::remote_deployment::RemoteDeployment;
 use transition_application::remote_deployment::parts::RemoteDeploymentParts;
+use transition_application::remote_unlock::RemoteUnlock;
+use transition_application::remote_unlock::parts::RemoteUnlockParts;
 use transition_application::rights::Rights;
 use transition_application::rights::parts::RightsParts;
 use transition_application::storage::confirmation::Confirmation;
@@ -39,6 +47,7 @@ use transition_core_storage_plan::storage_plan::StoragePlan;
 use crate::arguments::request::Request;
 use crate::arguments::request::deployment_arguments::DeploymentArguments;
 use crate::arguments::request::home_request::HomeRequest;
+use crate::arguments::request::installation_arguments::InstallationArguments;
 use crate::composition::Composition;
 
 pub struct Program {
@@ -50,6 +59,8 @@ pub struct Program {
     storage: StorageService<Composition>,
     deployment: Deployment<Composition>,
     remote_deployment: RemoteDeployment<Composition>,
+    network_wake: NetworkWake<Composition>,
+    remote_unlock: RemoteUnlock<Composition>,
 }
 
 impl From<Request> for Program {
@@ -64,6 +75,9 @@ impl From<Request> for Program {
             | Request::Rights { .. }
             | Request::Install { .. }
             | Request::Deploy(_)
+            | Request::Wake { .. }
+            | Request::Unlock { .. }
+            | Request::Enroll { .. }
             | Request::Table { .. }
             | Request::Migrate { .. } => None,
         };
@@ -106,6 +120,14 @@ impl From<Request> for Program {
         let remote_deployment = RemoteDeployment::from(RemoteDeploymentParts {
             remote_host: ().into(),
         });
+        let network_wake = NetworkWake::from(NetworkWakeParts {
+            wake_sender: ().into(),
+        });
+        let remote_unlock = RemoteUnlock::from(RemoteUnlockParts {
+            remote_host: ().into(),
+            card_reader: ().into(),
+            passphrase_source: ().into(),
+        });
         Self {
             request,
             transition,
@@ -115,6 +137,8 @@ impl From<Request> for Program {
             storage,
             deployment,
             remote_deployment,
+            network_wake,
+            remote_unlock,
         }
     }
 }
@@ -211,7 +235,9 @@ fn failure_code(error: &Error) -> ExitCode {
         | Error::FlavorGenerationForm { .. }
         | Error::BootSpaceShortage { .. }
         | Error::VolumeGrowth { .. }
-        | Error::RemoteHost { .. } => ExitCode::FAILURE,
+        | Error::RemoteHost { .. }
+        | Error::Wake { .. }
+        | Error::Unlock { .. } => ExitCode::FAILURE,
     }
 }
 
@@ -289,32 +315,26 @@ impl Program {
                 let resource_name = resource.as_deref();
                 self.try_list_rights(account_name, resource_name)
             }
-            Request::Install {
-                generation,
-                plan,
-                overwrites,
-                key_file,
-                passphrase_file,
-                closure,
-            } => {
-                let key_choice = KeyChoice {
-                    key_file: key_file.clone(),
-                    passphrase_file: passphrase_file.clone(),
-                };
-                let consents = overwrites
-                    .iter()
-                    .map(|serial| Serial::from(serial.as_str()))
-                    .collect();
-                let installation = InstallationParts {
-                    generation,
-                    plan: *plan,
-                    key_choice,
-                    consents,
-                    closure_directory: closure.clone(),
-                };
-                return self.installation_exit_code(installation);
-            }
+            Request::Install(arguments) => return self.installation_exit_code(arguments),
             Request::Deploy(arguments) => self.try_deploy(arguments),
+            Request::Unlock { host, port } => self.try_unlock(host, *port),
+            Request::Enroll {
+                salt,
+                relying_party,
+                output,
+            } => self.try_enroll(salt, relying_party, output),
+            Request::Wake {
+                hardware_address,
+                broadcast,
+            } => {
+                let request = WakeRequest {
+                    hardware_address: hardware_address.clone(),
+                    broadcast: broadcast.clone(),
+                };
+                self.network_wake
+                    .try_wake(&request)
+                    .map(|()| vec![format!("wake sent to {hardware_address}")])
+            }
             Request::Table { description, disk } => {
                 let request = TableRequest {
                     description: description.clone(),
@@ -341,24 +361,16 @@ impl Program {
         match outcome {
             Ok(lines) => {
                 for line in lines {
-                    println!("cymenixos: {line}");
+                    writeln!(std::io::stdout(), "cymenixos: {line}").ok();
                 }
                 ExitCode::SUCCESS
             }
             Err(error) => {
-                eprintln!("error: cymenixos: {error}");
+                writeln!(std::io::stderr(), "error: cymenixos: {error}").ok();
                 failure_code(&error)
             }
         }
     }
-}
-
-struct InstallationParts<'request> {
-    generation: &'request str,
-    plan: bool,
-    key_choice: KeyChoice,
-    consents: Vec<Serial>,
-    closure_directory: Option<String>,
 }
 
 fn plan_exit_code(plan: &StoragePlan) -> ExitCode {
@@ -372,24 +384,34 @@ fn plan_exit_code(plan: &StoragePlan) -> ExitCode {
 }
 
 fn failure_exit_code(error: &Error) -> ExitCode {
-    eprintln!("error: cymenixos: {error}");
+    writeln!(std::io::stderr(), "error: cymenixos: {error}").ok();
     failure_code(error)
 }
 
 impl Program {
-    fn installation_exit_code(&self, installation: InstallationParts<'_>) -> ExitCode {
-        let InstallationParts {
+    fn installation_exit_code(&self, arguments: &InstallationArguments) -> ExitCode {
+        let InstallationArguments {
             generation,
             plan,
-            key_choice,
-            consents,
-            closure_directory,
-        } = installation;
+            overwrites,
+            key_file,
+            passphrase_file,
+            closure,
+            secrets,
+        } = arguments;
+        let key_choice = KeyChoice {
+            key_file: key_file.clone(),
+            passphrase_file: passphrase_file.clone(),
+        };
+        let consents: Vec<Serial> = overwrites
+            .iter()
+            .map(|serial| Serial::from(serial.as_str()))
+            .collect();
         let store_generation = match try_resolve_store_path(generation) {
             Ok(store_generation) => store_generation,
             Err(error) => return failure_exit_code(&error),
         };
-        if plan {
+        if *plan {
             let request = InspectionRequest {
                 generation: store_generation,
                 key_choice,
@@ -403,12 +425,13 @@ impl Program {
         let request = InstallationRequest {
             generation: store_generation.clone(),
             key_choice,
-            closure_directory,
+            closure_directory: closure.clone(),
             consents,
+            secrets: secrets.clone(),
         };
         match self.storage.dispatch_command(request) {
             Ok(_) => {
-                println!("cymenixos: installed {store_generation}");
+                writeln!(std::io::stdout(), "cymenixos: installed {store_generation}").ok();
                 ExitCode::SUCCESS
             }
             Err(error) => failure_exit_code(&error),
@@ -450,7 +473,7 @@ impl Program {
         match self.storage.dispatch_command(request) {
             Ok(storage_plan) => {
                 if storage_plan.verdict() == PlanVerdict::Agreement {
-                    println!("cymenixos: migrated");
+                    writeln!(std::io::stdout(), "cymenixos: migrated").ok();
                 }
                 plan_exit_code(&storage_plan)
             }
@@ -478,16 +501,54 @@ impl Program {
         }
     }
 
+    fn try_unlock(&self, host: &str, port: u16) -> Result<Vec<String>, Error> {
+        let address = RemoteAddress {
+            host: host.to_owned(),
+            port,
+        };
+        self.remote_unlock
+            .try_unlock(&address)
+            .map(|()| vec![format!("unlock sent to {host}")])
+    }
+
+    fn try_enroll(
+        &self,
+        salt: &str,
+        relying_party: &str,
+        output: &str,
+    ) -> Result<Vec<String>, Error> {
+        let challenge = CardChallenge {
+            relying_party: relying_party.to_owned(),
+            salt: salt.to_owned(),
+        };
+        let key = self.remote_unlock.try_enroll(&challenge)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(output)
+            .map_err(|error| Error::Unlock {
+                description: format!("{output}: {error}"),
+            })?;
+        file.write_all(key.as_bytes())
+            .map_err(|error| Error::Unlock {
+                description: format!("{output}: {error}"),
+            })?;
+        Ok(vec![format!("key of the card written to {output}")])
+    }
+
     fn try_deploy(&self, arguments: &DeploymentArguments) -> Result<Vec<String>, Error> {
         let DeploymentArguments {
             host,
             generation,
             image,
+            image_secrets,
             closure,
             port,
             overwrites,
             key_file,
             passphrase_file,
+            secrets,
         } = arguments;
         let request = DeploymentRequest {
             address: RemoteAddress {
@@ -495,12 +556,14 @@ impl Program {
                 port: *port,
             },
             image: image.clone(),
+            image_secrets: image_secrets.clone(),
             installation: RemoteInstallation {
                 generation: generation.clone(),
                 closure: closure.clone(),
                 overwrites: overwrites.clone(),
                 key_file: key_file.clone(),
                 passphrase_file: passphrase_file.clone(),
+                secrets: secrets.clone(),
             },
         };
         self.remote_deployment

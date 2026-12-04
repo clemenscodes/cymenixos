@@ -38,9 +38,32 @@ let
     source = "/secret.key";
   };
   early_outcome = outcome { } [ { early_files = [ early_file ]; } ];
+  signed_outcome = outcome {
+    signature.public_keys = [ "/keys/card.gpg" ];
+  } [ { early_files = [ early_file ]; } ];
+  signed_steps = (builtins.head signed_outcome.contributions).value.steps;
+  step_names = steps: map (step: step.name) steps;
   presence = pattern: text: match pattern text != null;
 in
 [
+  {
+    name =
+      "with a signature only the boot packs the archive of the early files, "
+      + "which the plan signature then signs, and an activation leaves it as it is";
+    outcome = {
+      transition = step_names signed_steps.transition;
+      boot = step_names signed_steps.boot;
+      signature = step_names signed_steps.signature;
+    };
+    expectation = {
+      transition = [ "boot_link" ];
+      boot = [
+        "early_archive"
+        "boot_link"
+      ];
+      signature = [ "boot_signature" ];
+    };
+  }
   {
     name =
       "the menu of GRUB states its submenus, its appearance, its entry commands "
@@ -74,13 +97,14 @@ in
   {
     name = "a menu without submenus states its timeout and no default";
     outcome = menu.header;
-    expectation = "set timeout=3\n";
+    expectation = "set timeout=3\nset fallback=\"1 2 3 4 5 6 7 8 9\"\n";
   }
   {
     name = "a submenu loads its menu and the first entry after the submenus is the default";
     outcome = submenu_outcome.interface.menu.header;
     expectation = ''
       set timeout=3
+      set fallback="2 3 4 5 6 7 8 9 10"
       set default=1
       submenu "NixOS" {
         configfile /boot/nixos/grub.cfg
@@ -94,7 +118,9 @@ in
       menuentry "@title@" {
         set gfxpayload=keep
         linux @kernel@ @parameters@
-        initrd @initramfs@
+        if ! initrd @initramfs@; then
+          linux /cymenixos/refused
+        fi
       }
     '';
   }

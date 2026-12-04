@@ -32,12 +32,12 @@ let
   flash =
     (machine_run.machine_outcome machine)
     .interfaces."system.hardware.firmware.flash";
-  board =
-    callPackage
-      ../../../../src/adapter/system/hardware/firmware/flash/coreboot/board_image
-      {
-        inherit configuration;
-      };
+  board_image = ../../../../src/adapter/system/hardware/firmware/flash/coreboot/board_image;
+  board = callPackage board_image { inherit configuration; };
+  locked_board = callPackage board_image {
+    inherit configuration;
+    flash_lock = true;
+  };
 in
 stdenvNoCC.mkDerivation {
   name = "flash_protection";
@@ -50,12 +50,21 @@ stdenvNoCC.mkDerivation {
   ];
   buildPhase = ''
     cbfstool ${board} extract -n config -f board_configuration -m x86
+    cbfstool ${locked_board} extract -n config -f locked_configuration -m x86
     for option in BOOTMEDIA_LOCK_CONTROLLER BOOTMEDIA_LOCK_WHOLE_RO BOOTMEDIA_SMM_BWP; do
-      if ! grep --quiet "^CONFIG_$option=y" board_configuration; then
-        echo "error: flash_protection: the board lacks $option" >&2
+      if ! grep --quiet "^CONFIG_$option=y" locked_configuration; then
+        echo "error: flash_protection: the locked board lacks $option" >&2
+        exit 1
+      fi
+      if grep --quiet "^CONFIG_$option=y" board_configuration; then
+        echo "error: flash_protection: the board without its lock states $option" >&2
         exit 1
       fi
     done
+    if ! grep --quiet "^CONFIG_BOOTMEDIA_LOCK_NONE=y" board_configuration; then
+      echo "error: flash_protection: the board without its lock locks its flash" >&2
+      exit 1
+    fi
     layout=$(cbfstool ${board} layout -w | grep "^'BIOS'")
     if [ "$layout" != "'BIOS' (read-only, size 8388608, offset 4194304)" ]; then
       echo "error: flash_protection: the BIOS of the board is $layout" >&2
@@ -75,7 +84,7 @@ stdenvNoCC.mkDerivation {
     fi
     cbfstool flash.rom print | grep --quiet '^fallback/payload '
     cbfstool flash.rom print | grep --quiet '^rescue/initramfs.sig '
-    echo "flash_protection: the board locks its flash and the writer replaced the BIOS"
+    echo "flash_protection: the lock is off by default, on with lock, and the writer replaced the BIOS"
   '';
   installPhase = ''
     touch "$out"

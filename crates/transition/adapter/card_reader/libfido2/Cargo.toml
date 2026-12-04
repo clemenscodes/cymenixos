@@ -1,0 +1,11 @@
+[package]
+name = "transition_adapter_card_reader_libfido2"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+transition_application.workspace = true
+
+[lints]
+workspace = true

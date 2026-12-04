@@ -3,6 +3,7 @@ use domain_driven_design_core::layer::InfrastructureLayer;
 use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::port::DrivenPort;
 use domain_driven_design_core::port::Port;
+use std::io::Write as _;
 use transition_application::port::storage::report_sink;
 use transition_core_storage_loss::loss::Loss;
 use transition_core_storage_plan::plan_entry::PlanEntry;
@@ -47,18 +48,18 @@ fn text_line(text: &str) -> String {
 impl report_sink::ReportSink for ReportSink {
     fn record_entry(&self, entry: &PlanEntry) {
         let line = entry_line(entry);
-        println!("{line}");
+        writeln!(std::io::stdout(), "{line}").ok();
     }
 
     fn record_loss(&self, loss: &Loss) {
         for line in loss_lines(loss) {
-            println!("{line}");
+            writeln!(std::io::stdout(), "{line}").ok();
         }
     }
 
     fn record_line(&self, text: &str) {
         let line = text_line(text);
-        println!("{line}");
+        writeln!(std::io::stdout(), "{line}").ok();
     }
 }
 

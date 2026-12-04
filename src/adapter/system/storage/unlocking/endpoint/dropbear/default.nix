@@ -66,6 +66,10 @@ let
           echo "unlock: nothing waits for a key" >&2
           exit 1
         fi
+        challenge="$pipe.challenge"
+        if [ -f "$challenge" ]; then
+          sed 's/^/challenge: /' "$challenge"
+        fi
         if [ -t 0 ]; then
           stty -echo
           printf 'Passphrase: '
@@ -121,6 +125,11 @@ adapter {
         "-c"
         (session_text node.port)
       ]) { predecessors = [ "endpoint network" ]; };
+      end_step = process.step "endpoint end" (process.invocation shell [
+        "sh"
+        "-c"
+        (path_line + "killall dropbear\nexit 0\n")
+      ]) { };
       host_key = host_key_program node.host_key_source;
       host_key_step =
         process.step "endpoint host key"
@@ -133,10 +142,13 @@ adapter {
       contributions = [
         (contribution ports.flavors.startup.initramfs {
           modules.start = [ "af_packet" ];
-          steps.console = [
-            network_step
-            session_step
-          ];
+          steps = {
+            console = [
+              network_step
+              session_step
+            ];
+            completion = [ end_step ];
+          };
           contents = [ "${dropbear}/bin/dropbear" ];
           files = [
             {

@@ -2,7 +2,7 @@
 
 Boots an installer in QEMU with two empty disks of a target machine of UEFI: the disk `target`
 with the pool `system`, its EFI system partition, a root of ext4 and a partition `data` encrypted
-by a key file with btrfs at `/data`, and the disk `spare` with the pool `spare`, an ext4 at
+by a passphrase with btrfs at `/data`, and the disk `spare` with the pool `spare`, an ext4 at
 `/notes`, a plaintext ext4 at `/secrets` and an ext4 at `/archive`. The installer installs the
 target with `data` and `archive` of 512 MiB each and writes a file onto `/notes` and `/secrets`,
 then takes the generation of the same machine with both partitions of 1 GiB, `/notes` of btrfs

@@ -14,7 +14,7 @@ let
   inherit (machine_run) report_program rest_invocation;
   target_serial = "cymenixos-target";
   target_disk = "/dev/disk/by-id/virtio-${target_serial}";
-  key_source = "/var/lib/unlocking/key";
+  passphrase = "test-passphrase";
   state_file_system = {
     adapter = "btrfs";
     adapters.btrfs.subvolumes = {
@@ -62,14 +62,8 @@ let
       };
       unlocking = {
         adapter = "cryptsetup";
-        factors.machine = {
-          adapter = "key_file";
-          adapters.key_file = {
-            path = "/unlocking/key";
-            source = key_source;
-          };
-        };
-        policy = authentication.factor "machine";
+        factors.phrase.adapter = "passphrase";
+        policy = authentication.factor "phrase";
       };
       swap = {
         adapter = "linux";
@@ -118,16 +112,14 @@ let
         ${report_program} "error: probe: $1"
       }
       report "installer ready"
+      printf '%s' ${lib.escapeShellArg passphrase} > /run/passphrase
       if [ ! -b ${target_disk}-part3 ]; then
-        ${cymenixos} install ${target.generation} --closure ${closure}
+        ${cymenixos} install ${target.generation} --closure ${closure} \
+          --passphrase-file /run/passphrase
         report "installed"
         exit 0
       fi
-      install --directory --mode=0700 /run/target-root /run/target-key
-      mount --read-only ${target_disk}-part3 /run/target-root
-      cp /run/target-root${key_source} /run/target-key/key
-      umount /run/target-root
-      if ${cymenixos} install --plan ${target.generation} --key-file /run/target-key/key; then
+      if ${cymenixos} install --plan ${target.generation} --passphrase-file /run/passphrase; then
         report "plan nothing to do"
       else
         error_report "plan status $?"
@@ -135,7 +127,7 @@ let
       fi
       identifier=$(cat /proc/sys/kernel/random/uuid)
       sfdisk --quiet --part-uuid ${target_disk} 1 "$identifier"
-      if ${cymenixos} install ${target.generation} --key-file /run/target-key/key; then
+      if ${cymenixos} install ${target.generation} --passphrase-file /run/passphrase; then
         error_report "install accepted a contradiction"
         exit 1
       else
@@ -172,7 +164,7 @@ let
   };
 in
 {
-  inherit installer;
+  inherit installer passphrase;
   blank_disks = [
     {
       role = "target";

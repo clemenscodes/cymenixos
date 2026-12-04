@@ -17,7 +17,7 @@ let
   neighbour_serial = "cymenixos-neighbour";
   neighbour_disk = "/dev/disk/by-id/virtio-${neighbour_serial}";
   data_type = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7";
-  key_source = "/var/lib/unlocking/key";
+  passphrase = "test-passphrase";
   state_file_system = {
     adapter = "btrfs";
     adapters.btrfs.subvolumes = {
@@ -69,14 +69,8 @@ let
       };
       unlocking = {
         adapter = "cryptsetup";
-        factors.machine = {
-          adapter = "key_file";
-          adapters.key_file = {
-            path = "/unlocking/key";
-            source = key_source;
-          };
-        };
-        policy = authentication.factor "machine";
+        factors.phrase.adapter = "passphrase";
+        policy = authentication.factor "phrase";
       };
       disks.adapter = "device";
     };
@@ -131,7 +125,9 @@ let
       echo "neighbour" > /run/neighbour/marker
       mke2fs -q -t ext4 -d /run/neighbour ${neighbour_disk}-part1
       former_digest=$(neighbour_digest)
-      if ${cymenixos} install ${target.generation} --closure ${closure}; then
+      printf '%s' ${lib.escapeShellArg passphrase} > /run/passphrase
+      if ${cymenixos} install ${target.generation} --closure ${closure} \
+        --passphrase-file /run/passphrase; then
         report "installed"
       else
         error_report "install status $?"
@@ -166,6 +162,14 @@ let
   target_boot = {
     attachment = "blank_disks";
     boot_source = "uefi";
+    boot_report = "Enter passphrase for";
+    probe_bound_seconds = 120;
+    console_inputs = [
+      {
+        prompt = "Enter passphrase for";
+        text = passphrase;
+      }
+    ];
     success_report = "cymenixos login:";
   };
 in

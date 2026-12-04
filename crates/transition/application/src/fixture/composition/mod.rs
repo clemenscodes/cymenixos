@@ -1,13 +1,16 @@
 use crate::composition::Composition;
 use crate::fixture::account_database::AccountDatabaseFixture;
+use crate::fixture::card_reader::CardReaderFixture;
 use crate::fixture::file_system::FileSystemFixture;
 use crate::fixture::package_store::PackageStoreFixture;
+use crate::fixture::passphrase_source::PassphraseSourceFixture;
 use crate::fixture::plan_runner::PlanRunnerFixture;
 use crate::fixture::profile_store::ProfileStoreFixture;
 use crate::fixture::record_reader::RecordReaderFixture;
 use crate::fixture::remote_host::RemoteHostFixture;
 use crate::fixture::state_store::StateStoreFixture;
 use crate::fixture::volume_growth::VolumeGrowthFixture;
+use crate::fixture::wake_sender::WakeSenderFixture;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub struct CompositionFixture;
@@ -22,6 +25,9 @@ impl Composition for CompositionFixture {
     type PackageStore = PackageStoreFixture;
     type VolumeGrowth = VolumeGrowthFixture;
     type RemoteHost = RemoteHostFixture;
+    type WakeSender = WakeSenderFixture;
+    type CardReader = CardReaderFixture;
+    type PassphraseSource = PassphraseSourceFixture;
 }
 
 impl crate::storage::composition::StorageComposition for CompositionFixture {

@@ -1,10 +1,12 @@
 pub mod deployment_arguments;
 pub mod home_request;
+pub mod installation_arguments;
 
 use clap::Subcommand;
 
 use deployment_arguments::DeploymentArguments;
 use home_request::HomeRequest;
+use installation_arguments::InstallationArguments;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Subcommand)]
 pub enum Request {
@@ -34,20 +36,26 @@ pub enum Request {
         #[arg(long)]
         resource: Option<String>,
     },
-    Install {
-        generation: String,
-        #[arg(long)]
-        plan: bool,
-        #[arg(long = "overwrite", value_name = "SERIAL")]
-        overwrites: Vec<String>,
-        #[arg(long)]
-        key_file: Option<String>,
-        #[arg(long)]
-        passphrase_file: Option<String>,
-        #[arg(long)]
-        closure: Option<String>,
-    },
+    Install(InstallationArguments),
     Deploy(DeploymentArguments),
+    Unlock {
+        host: String,
+        #[arg(long, default_value_t = 22)]
+        port: u16,
+    },
+    Enroll {
+        #[arg(long)]
+        salt: String,
+        #[arg(long, default_value = "cymenixos")]
+        relying_party: String,
+        #[arg(long)]
+        output: String,
+    },
+    Wake {
+        hardware_address: String,
+        #[arg(long, default_value = "255.255.255.255")]
+        broadcast: String,
+    },
     Table {
         description: String,
         disk: String,

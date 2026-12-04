@@ -16,7 +16,6 @@ let
   target_serial = "cymenixos-target";
   spare_serial = "cymenixos-spare";
   target_disk = "/dev/disk/by-id/virtio-${target_serial}";
-  key_source = "/var/lib/unlocking/key";
   target_system =
     {
       data_size,
@@ -100,14 +99,8 @@ let
         };
         unlocking = {
           adapter = "cryptsetup";
-          factors.machine = {
-            adapter = "key_file";
-            adapters.key_file = {
-              path = "/unlocking/key";
-              source = key_source;
-            };
-          };
-          policy = authentication.factor "machine";
+          factors.phrase.adapter = "passphrase";
+          policy = authentication.factor "phrase";
         };
         disks.adapter = "device";
       };
@@ -138,7 +131,8 @@ let
   };
   cymenixos = "${platform.transition_program}/bin/cymenixos";
   spare_disk = "/dev/disk/by-id/virtio-${spare_serial}";
-  key_file = "/run/cymenixos/storage/unlocking.key";
+  passphrase = "test-passphrase";
+  key_file = "/run/passphrase";
   small_closure = closureInfo { rootPaths = [ small_target.generation ]; };
   large_closure = closureInfo { rootPaths = [ large_target.generation ]; };
   migration_probe = writeShellApplication {
@@ -189,7 +183,9 @@ let
       if [ -b ${target_disk}-part2 ]; then
         exit 0
       fi
-      ${cymenixos} install ${small_target.generation} --closure ${small_closure}
+      printf '%s' ${lib.escapeShellArg passphrase} > ${key_file}
+      ${cymenixos} install ${small_target.generation} --closure ${small_closure} \
+        --passphrase-file ${key_file}
       report "installed"
       attach ${spare_disk}-part1 /run/check/notes
       echo "kept" > /run/check/notes/marker
@@ -197,11 +193,16 @@ let
       attach ${spare_disk}-part2 /run/check/secrets
       echo "sealed" > /run/check/secrets/marker
       umount /run/check/secrets
-      expect_status 7 "plan" ${cymenixos} migrate --plan ${large_target.generation}
-      expect_status 7 "install" ${cymenixos} install ${large_target.generation}
-      expect_status 2 "migrate without confirmation" ${cymenixos} migrate ${large_target.generation}
-      expect_status 0 "migrate" ${cymenixos} migrate --confirmation ${large_target.generation}
-      expect_status 0 "plan after migration" ${cymenixos} install --plan ${large_target.generation}
+      expect_status 7 "plan" ${cymenixos} migrate --plan ${large_target.generation} \
+        --passphrase-file ${key_file}
+      expect_status 7 "install" ${cymenixos} install ${large_target.generation} \
+        --passphrase-file ${key_file}
+      expect_status 2 "migrate without confirmation" \
+        ${cymenixos} migrate ${large_target.generation} --passphrase-file ${key_file}
+      expect_status 0 "migrate" ${cymenixos} migrate --confirmation ${large_target.generation} \
+        --passphrase-file ${key_file}
+      expect_status 0 "plan after migration" \
+        ${cymenixos} install --plan ${large_target.generation} --passphrase-file ${key_file}
       DM_DISABLE_UDEV=1 cryptsetup open --key-file ${key_file} ${target_disk}-part3 check-data
       attach /dev/mapper/check-data /run/check/data
       size_check /run/check/data
@@ -227,7 +228,8 @@ let
         error_report "/secrets with $secrets_text"
       fi
       report "/secrets encrypted"
-      ${cymenixos} install ${large_target.generation} --closure ${large_closure}
+      ${cymenixos} install ${large_target.generation} --closure ${large_closure} \
+        --passphrase-file ${key_file}
       report "migrated"
     '';
   };
@@ -254,6 +256,18 @@ let
   target_boot = {
     attachment = "blank_disks";
     boot_source = "uefi";
+    boot_report = "Enter passphrase for";
+    probe_bound_seconds = 120;
+    console_inputs = [
+      {
+        prompt = "Enter passphrase for spare-secrets";
+        text = passphrase;
+      }
+      {
+        prompt = "Enter passphrase for system-data";
+        text = passphrase;
+      }
+    ];
     success_report = "cymenixos login:";
   };
 in

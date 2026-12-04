@@ -11,9 +11,12 @@ let
     origin = structure.field (type.enumeration [
       "console"
       "file"
+      "card"
     ]) { };
     path = structure.field (type.option type.text) { default = null; };
     source = structure.field (type.option type.text) { default = null; };
+    relying_party = structure.field (type.option type.text) { default = null; };
+    salt = structure.field (type.option type.text) { default = null; };
   };
 in
 port {

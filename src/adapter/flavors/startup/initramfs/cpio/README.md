@@ -28,4 +28,4 @@ and the image contains the program of every step and every contributed content. 
 `switch_root` moves its mounts there and a root that every start renews begins empty. Once every
 step has
 succeeded, `switch_root` moves to `/mnt-root` and starts the program the kernel parameter `init`
-names; when a step fails, a shell opens on the console.
+names; when a step fails, the rescue shell of the platform opens on the console.

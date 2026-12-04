@@ -4,6 +4,7 @@
   cbfstool,
   configuration,
   coreboot-toolchain,
+  flash_lock ? false,
   flex,
   git,
   gnugrep,
@@ -25,8 +26,23 @@ let
     "GBE_BIN_PATH"
     "BOOTMEDIA_LOCK_NONE"
     "PAYLOAD_"
+    "FMDFILE"
+    "CBFS_SIZE"
   ];
   blob_pattern = "^CONFIG_(${builtins.concatStringsSep "|" replaced_options})";
+  lock_options =
+    if flash_lock then
+      [
+        "BOOTMEDIA_LOCK_CONTROLLER"
+        "BOOTMEDIA_LOCK_WHOLE_RO"
+        "BOOTMEDIA_SMM_BWP"
+      ]
+    else
+      [ "BOOTMEDIA_LOCK_NONE" ];
+  option_line = option: "CONFIG_${option}=y\n";
+  option_check = option: "grep --quiet '^CONFIG_${option}=y' .config\n";
+  lock_lines = builtins.concatStringsSep "" (map option_line lock_options);
+  lock_checks = builtins.concatStringsSep "" (map option_check lock_options);
 in
 stdenv.mkDerivation {
   pname = "coreboot-board";
@@ -52,14 +68,10 @@ stdenv.mkDerivation {
     CONFIG_HAVE_IFD_BIN=n
     CONFIG_HAVE_ME_BIN=n
     CONFIG_HAVE_GBE_BIN=n
-    CONFIG_BOOTMEDIA_LOCK_CONTROLLER=y
-    CONFIG_BOOTMEDIA_LOCK_WHOLE_RO=y
-    CONFIG_BOOTMEDIA_SMM_BWP=y
-    CONFIGURATION
+    CONFIG_FMDFILE="${./flash_layout.fmd}"
+    ${lock_lines}CONFIGURATION
     make olddefconfig XGCCPATH=${toolchain}/bin/
-    grep --quiet '^CONFIG_BOOTMEDIA_LOCK_CONTROLLER=y' .config
-    grep --quiet '^CONFIG_BOOTMEDIA_LOCK_WHOLE_RO=y' .config
-    grep --quiet '^CONFIG_BOOTMEDIA_SMM_BWP=y' .config
+    ${lock_checks}
     if grep --quiet '^CONFIG_HAVE_IFD_BIN=y' .config; then
       exit 1
     fi

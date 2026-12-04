@@ -10,6 +10,14 @@ let
   target_boot = {
     attachment = "blank_disks";
     boot_source = "uefi";
+    boot_report = "Enter passphrase for";
+    probe_bound_seconds = 120;
+    console_inputs = [
+      {
+        prompt = "Enter passphrase for";
+        text = machines.passphrase;
+      }
+    ];
     success_report = "cymenixos login:";
   };
 in

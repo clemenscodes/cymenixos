@@ -187,7 +187,7 @@ in
   {
     name = "the header of the menu names the timeout alone for a minimal menu";
     outcome = (outcome { }).interface.menu.header;
-    expectation = "set timeout=5\n";
+    expectation = "set timeout=5\nset fallback=\"1 2 3 4 5 6 7 8 9\"\n";
   }
   {
     name = "an entry keeps the graphics mode, loads the kernel and the initramfs";
@@ -196,7 +196,9 @@ in
       menuentry "@title@" {
         set gfxpayload=keep
         linux @kernel@ @parameters@
-        initrd @initramfs@
+        if ! initrd @initramfs@; then
+          linux /boot/cymenixos/refused
+        fi
       }
     '';
   }
@@ -215,7 +217,9 @@ in
         echo loading
         sleep 1
         linux @kernel@ @parameters@
-        initrd @initramfs@
+        if ! initrd @initramfs@; then
+          linux /boot/cymenixos/refused
+        fi
       }
     '';
   }
@@ -224,6 +228,7 @@ in
     outcome = (outcome { settings.submenus = [ submenu ]; }).interface.menu.header;
     expectation = ''
       set timeout=5
+      set fallback="2 3 4 5 6 7 8 9 10"
       set default=1
       submenu "Archive" {
         configfile /boot/archive/grub.cfg
@@ -241,6 +246,7 @@ in
       }).interface.menu.header;
     expectation = ''
       set timeout=5
+      set fallback="3 4 5 6 7 8 9 10 11"
       set default=2
       submenu "Archive" {
         configfile /boot/archive/grub.cfg
@@ -279,9 +285,13 @@ in
         set gfxpayload=keep
         linux @kernel@ @parameters@
         if [ -f /boot/cymenixos/early_files/initramfs.cpio ]; then
-          initrd @initramfs@ /boot/cymenixos/early_files/initramfs.cpio
+          if ! initrd @initramfs@ /boot/cymenixos/early_files/initramfs.cpio; then
+            linux /boot/cymenixos/refused
+          fi
         else
-          initrd @initramfs@
+          if ! initrd @initramfs@; then
+            linux /boot/cymenixos/refused
+          fi
         fi
       }
     '';
@@ -301,9 +311,13 @@ in
         set gfxpayload=keep
         linux @kernel@ @parameters@
         if [ -f /cymenixos/early_files/initramfs.cpio ]; then
-          initrd @initramfs@ /cymenixos/early_files/initramfs.cpio
+          if ! initrd @initramfs@ /cymenixos/early_files/initramfs.cpio; then
+            linux /cymenixos/refused
+          fi
         else
-          initrd @initramfs@
+          if ! initrd @initramfs@; then
+            linux /cymenixos/refused
+          fi
         fi
       }
     '';

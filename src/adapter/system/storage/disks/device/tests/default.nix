@@ -29,6 +29,7 @@ let
       firmware ? "libreboot",
       bootloader ? "grub_libreboot",
       pool_firmware ? { },
+      unlocking ? { },
     }:
     platform.machine {
       system = {
@@ -55,7 +56,8 @@ let
           }
           // pool_firmware;
           disks.adapter = "device";
-        };
+        }
+        // unlocking;
       };
       flavors = {
         default_flavor = "console";
@@ -78,8 +80,47 @@ let
   uefi_pool = builtins.head uefi_storage.pools;
   uefi_system_partition = builtins.head uefi_pool.partitions;
   uefi_creation = uefi_system_partition.file_system.tools.creation;
+  key_unlocking.unlocking = {
+    adapter = "cryptsetup";
+    factors.machine = {
+      adapter = "key_file";
+      adapters.key_file = {
+        path = "/unlocking/key";
+        source = "/var/lib/unlocking/key";
+      };
+    };
+    policy = cymenixos.authentication.factor "machine";
+  };
+  vault_partitions = {
+    root = ext4_root // {
+      position = 2;
+    };
+    vault = {
+      position = 1;
+      encryption = "ciphertext";
+      filesystem = {
+        adapter = "ext4";
+        mount_point = "/vault";
+      };
+    };
+  };
+  key_descriptions = descriptions {
+    partitions = vault_partitions;
+    unlocking = key_unlocking;
+  };
+  secret_presence =
+    description:
+    builtins.match ".*early files on the plaintext file system system.root.*" description
+    != null;
 in
 [
+  {
+    name =
+      "a key in the early files with the boot files on a plaintext partition is an error, "
+      + "since whoever reads the disk reads the key";
+    outcome = builtins.any secret_presence key_descriptions;
+    expectation = true;
+  }
   {
     name = "a machine whose disks are devices states its storage as a document";
     outcome = storage_document.name;

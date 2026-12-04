@@ -240,6 +240,7 @@ adapter {
     }:
     let
       inherit (node) managed_device_kinds wifi;
+      wake = cymenixos.linux.network_wake dependencies.network_interfaces;
       device_exceptions = map device_exception managed_device_kinds;
       unmanaged_devices = concatStringsSep ";" ([ "*" ] ++ device_exceptions);
       resolution_manager =
@@ -329,6 +330,7 @@ adapter {
       contributions = [
         (contribution ports.flavors.startup.init {
           services = base_services authorization_ports ++ modem_services;
+          shutdown_steps = wake.steps [ ];
         })
         (contribution ports.flavors.services.message_bus {
           providers = [
@@ -339,6 +341,7 @@ adapter {
         })
         (contribution ports.flavors.hardware.devices {
           rules.derivations = [ networkmanager ] ++ modem_packages;
+          rules.files = wake.rule_files;
         })
         (contribution ports.flavors.security.authorization {
           providers = [
@@ -371,7 +374,8 @@ adapter {
             runtime_step
             client_step
           ]
-          ++ profile_steps;
+          ++ profile_steps
+          ++ wake.steps [ "activation" ];
         })
         (contribution ports.system.storage.persistence {
           directories = [

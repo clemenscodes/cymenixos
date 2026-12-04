@@ -24,8 +24,8 @@ of one program with its own cache keeps it.
 Beside the loader of the platform, whose `ldconfig` writes the cache of the loader, and the
 programs that build the caches of its environment, the hierarchy names no tool of its own: it
 takes every tool from the userland of its flavor. `/usr/bin/sh` is a link to the shell of the
-userland, which the activation starts as its rescue as well, the privileged programs of the
-userland come first among the privileged programs, and every account of a service has the refusal
+userland, the activation starts the rescue shell of the platform when a step fails, the privileged
+programs of the userland come first among the privileged programs, and every account of a service has the refusal
 of the userland as its shell.
 
 The program of the graphical session at the path of the platform,
@@ -83,8 +83,9 @@ every step of `steps.boot` after the points `runtime` and `activation`, which it
 command `marker` of the userland, as the plan `switch` does, so a step of the boot reads the same
 order as a step of the transition; `cymenixos boot` follows it once it has installed the boot
 files, before it writes the menu. The plan `signature` follows every step of `steps.signature`
-after the same points, once `cymenixos boot` has written the menu, so a step signs the menu, the
-boot files and the archive of the early files as they now are. The images of the kernel and of the initramfs
+after the same points, once `cymenixos boot` has written the menu and removed the boot files no generation names any
+longer, so a step signs the menu, the boot files and the archive of the early files as they now
+are and no removal takes a signature away. The images of the kernel and of the initramfs
 are beside them, with `initramfs_modules`, the directory of the modules the initramfs contains, so
 an installer compares them with the drivers of a real machine, and the platform adds the manifest
 of the flavor.

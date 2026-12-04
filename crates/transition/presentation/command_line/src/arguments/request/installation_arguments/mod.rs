@@ -1,0 +1,19 @@
+use clap::Args;
+use transition_application::storage::secret_placement::SecretPlacement;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Args)]
+pub struct InstallationArguments {
+    pub generation: String,
+    #[arg(long)]
+    pub plan: bool,
+    #[arg(long = "overwrite", value_name = "SERIAL")]
+    pub overwrites: Vec<String>,
+    #[arg(long)]
+    pub key_file: Option<String>,
+    #[arg(long)]
+    pub passphrase_file: Option<String>,
+    #[arg(long)]
+    pub closure: Option<String>,
+    #[arg(long = "secret", value_name = "SOURCE:TARGET")]
+    pub secrets: Vec<SecretPlacement>,
+}

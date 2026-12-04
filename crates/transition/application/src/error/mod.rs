@@ -85,6 +85,12 @@ pub enum Error {
         step: String,
         description: String,
     },
+    Wake {
+        description: String,
+    },
+    Unlock {
+        description: String,
+    },
 }
 
 pub(crate) fn record_error(path: &str, description: &impl fmt::Display) -> Error {
@@ -140,7 +146,10 @@ impl fmt::Display for Error {
                 "storage contradicts the disks {}, no consent to overwrite them",
                 serials.join(", ")
             ),
-            Self::StorageLock => write!(formatter, "storage has locked layers, use --key-file"),
+            Self::StorageLock => write!(
+                formatter,
+                "storage has locked layers, use --key-file or --passphrase-file"
+            ),
             Self::StorageMigrationPending => {
                 write!(formatter, "storage waits for a migration, use migrate")
             }
@@ -183,6 +192,8 @@ impl fmt::Display for Error {
             Self::RemoteHost { step, description } => {
                 write!(formatter, "deployment {step}: {description}")
             }
+            Self::Wake { description } => write!(formatter, "wake {description}"),
+            Self::Unlock { description } => write!(formatter, "unlock {description}"),
             Self::IdentifierAbsence { account_name } => {
                 write!(formatter, "account {account_name}: no identifier")
             }

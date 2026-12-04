@@ -7,8 +7,8 @@ refers to its partitions by label, as a block device step once the device manage
 initramfs has settled every device, so the links below `/dev/disk` exist, and once the console has
 its layout, so a passphrase is typed with the keyboard of the machine.
 
-The adapter realizes a policy that is a single factor or a disjunction of factors, and so is its
-recovery, and it tries every factor of the policy and then every factor of the recovery, in their
+The adapter realizes a policy that is a single factor, a disjunction of factors, or a conjunction
+of a passphrase with a factor `fido2` or a disjunction of them, and so is its recovery, and it tries every factor of the policy and then every factor of the recovery, in their
 order: a factor whose key is a file unlocks with that file in the initramfs, and a factor whose key
 is typed requests it on the console. The attempts form a nested plan whose step is the first factor
 and whose rescue is the next one, so a key file that is missing or wrong leads to the passphrase.
@@ -72,3 +72,14 @@ session of the endpoint, and gives it to cryptsetup for every copy, once for all
 key asks again, and after three keys that open nothing the factor fails. The step `unlocking <pool>-<partition>` waits for the
 device of every copy and ends once every copy is open, so a subpool that spans the copies, such as
 a pool of ZFS, starts after all of them.
+
+A conjunction of a passphrase with cards is one attempt that asks for the passphrase as the
+console does, and writes the challenge, every card as its relying party and its salt, to
+`/run/cymenixos/unlocking.challenge` beside the pipe. A passphrase from the console or a session
+asks every device of `/dev/hidraw*`, waiting up to five seconds for one, through `fido2-assert`
+with the hmac-secret of a resident credential, since the initramfs has no database of udev for
+`fido2-token -L`, and the key of a slot is the SHA-256 of the passphrase, a
+newline and that hmac-secret in base64, in hexadecimal, so the passphrase alone opens nothing, and
+neither does a card. A line `key:` followed by keys, which a client derived with its own card,
+opens the volume with those keys directly. The initramfs then contains `usbhid`, `hid_generic`,
+`xhci_pci` and `ehci_pci`, so the card of the machine answers.

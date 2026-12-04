@@ -23,6 +23,7 @@ let
       inherit ports;
       packages = {
         inherit lib;
+        busybox = "/busybox";
         coreutils = "/coreutils";
         squashfsTools = "/squashfs-tools";
         writeShellApplication = application: { outPath = application.text; };
@@ -121,9 +122,13 @@ in
         name = "root layers";
         predecessors = [ "root memory" ];
         arguments = [
-          "--parents"
-          "/layers/memory/upper"
-          "/layers/memory/work"
+          "-c"
+          (
+            "/coreutils/bin/mkdir --parents /layers/memory/upper /layers/memory/work\n"
+            + "if [ -d /layers/seed ]; then\n"
+            + "  /coreutils/bin/cp --archive /layers/seed/. /layers/memory/upper/\n"
+            + "fi"
+          )
         ];
       }
       {

@@ -1,16 +1,21 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    any
     attrNames
     attrValues
     baseNameOf
     concatLists
     concatMap
     concatStringsSep
+    elemAt
     filter
     fromJSON
     hasAttr
+    head
+    isString
     length
+    split
     toJSON
     ;
   inherit (cymenixos)
@@ -249,7 +254,53 @@ let
             ++ attrValues root_pool.file_systems;
         }
       );
+      boot_mount = bootloader.files.mount_point;
+      mount_member =
+        file_system:
+        file_system.mount_point == boot_mount
+        || any (subvolume: subvolume.mount_point == boot_mount) (
+          attrValues (file_system.subvolumes or { })
+        );
+      boot_places =
+        filter (place: mount_member partition_file_systems.${place}) (
+          attrNames partition_file_systems
+        )
+        ++ filter (place: mount_member volume_file_systems.${place}) (
+          attrNames volume_file_systems
+        );
+      place_parts = place: filter isString (split "[.]" place);
+      plaintext_presence =
+        place:
+        let
+          parts = place_parts place;
+          pool_name = elemAt parts 0;
+          partition_name = elemAt parts 1;
+          records = filter (record: record.name == partition_name) (
+            pools.${pool_name}.partitions or [ ]
+          );
+          identifier = if records == [ ] then null else (head records).identifier;
+        in
+        identifier != null
+        && !(unlocking_presence && hasAttr identifier unlocking.devices);
+      plaintext_places = filter plaintext_presence boot_places;
+      plaintext_text = concatStringsSep ", " plaintext_places;
+      key_file_presence =
+        unlocking_presence
+        && unlocking.installation != null
+        && unlocking.installation.key_source != null;
+      secret_expectation =
+        "boot files on an encrypted partition, "
+        + "since the archive of the early files contains the key of a disk";
+      secret_finding = "the early files on the plaintext file system ${plaintext_text}";
+      secret_presence =
+        key_file_presence
+        && bootloader.early_archive != null
+        && plaintext_places != [ ];
+      secret_errors = optional secret_presence (
+        installation_error secret_expectation secret_finding
+      );
       errors = concatLists [
+        secret_errors
         boot_errors
         (concatMap pool_errors pool_names)
         (file_system_errors partition_file_systems)

@@ -1,6 +1,8 @@
 pub mod account_database;
+pub mod card_reader;
 pub mod file_system;
 pub mod package_store;
+pub mod passphrase_source;
 pub mod plan_runner;
 pub mod profile_store;
 pub mod record_reader;
@@ -8,3 +10,4 @@ pub mod remote_host;
 pub mod state_store;
 pub mod storage;
 pub mod volume_growth;
+pub mod wake_sender;

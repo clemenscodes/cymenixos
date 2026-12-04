@@ -1,15 +1,43 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) head;
+  inherit (builtins) elemAt head;
   udhcpc = cymenixos.tree.nodes."flavors/network/connection".adapters.udhcpc;
   outcome =
     networks:
     udhcpc.implementation {
       node.wifi.networks = networks;
+      dependencies.network_interfaces = null;
     };
   service = head (head (outcome { }).contributions).value.services;
+  waking_outcome = udhcpc.implementation {
+    node.wifi.networks = { };
+    dependencies.network_interfaces.entries.wired = {
+      hardware_address = "52:54:00:12:34:56";
+      wake = [ "magic_packet" ];
+    };
+  };
+  waking_contributions = waking_outcome.contributions;
+  step_names = steps: map (step: step.name) steps;
 in
 [
+  {
+    name =
+      "an interface that wakes adds the step network_wake to the activation "
+      + "and to the shutdown";
+    outcome = {
+      shutdown = step_names (head waking_contributions).value.shutdown_steps;
+      activation = step_names (elemAt waking_contributions 1).value.steps.transition;
+    };
+    expectation = {
+      shutdown = [ "network_wake" ];
+      activation = [ "network_wake" ];
+    };
+  }
+  {
+    name = "without an interface that wakes, there is no step of the wake";
+    outcome = (head (outcome { }).contributions).value.shutdown_steps;
+    expectation = [ ];
+  }
   {
     name = "udhcpc runs as the service udhcpc of the init";
     outcome = {

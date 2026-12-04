@@ -150,7 +150,7 @@ adapter {
             (process.argument.kernel_parameter "init")
           ];
         };
-        rescue = process.invocation "${busybox}/bin/busybox" [ "sh" ];
+        rescue = process.invocation cymenixos.linux.rescue_shell.program [ ];
       };
       fixed_contents = [
         {
@@ -162,6 +162,7 @@ adapter {
         { source = util-linux; }
         { source = kmod; }
         { source = busybox; }
+        { source = cymenixos.linux.rescue_shell.program; }
         { source = modules_closure; }
         {
           source = "${modules_closure}/lib/modules";

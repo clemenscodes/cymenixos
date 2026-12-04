@@ -1,3 +1,4 @@
+use std::io::Write as _;
 use std::process::ExitCode;
 
 use plan_application::conclusion::Conclusion;
@@ -33,7 +34,7 @@ impl Program {
         match self.conductor.try_conduct_plan() {
             Ok(Conclusion::Completion) => ExitCode::SUCCESS,
             Err(error) => {
-                eprintln!("error: cymenixos plan: {error}");
+                writeln!(std::io::stderr(), "error: cymenixos plan: {error}").ok();
                 ExitCode::FAILURE
             }
         }

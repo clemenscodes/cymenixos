@@ -1,3 +1,4 @@
+use std::io::Write as _;
 use std::process::ExitCode;
 
 use wrapper_application::handoff::Handoff;
@@ -35,7 +36,7 @@ impl Program {
     #[must_use]
     pub fn exit_code(&self) -> ExitCode {
         let Err(error) = self.handoff.try_hand_off(&self.call);
-        eprintln!("error: cymenixos wrapper: {error}");
+        writeln!(std::io::stderr(), "error: cymenixos wrapper: {error}").ok();
         ExitCode::FAILURE
     }
 }

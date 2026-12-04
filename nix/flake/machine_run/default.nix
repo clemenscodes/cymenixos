@@ -476,10 +476,12 @@ let
         blank_disks ? [ ],
         probe_bound_seconds ? default_probe_bound_seconds,
         error_commands ? "",
+        rescue_expectation ? false,
+        emulator ? qemu_kvm,
       }:
       let
-        machine_error_reports = [
-          "error: cymenixos plan: "
+        plan_error_reports = optional (!rescue_expectation) "error: cymenixos plan: ";
+        machine_error_reports = plan_error_reports ++ [
           "Kernel panic"
           "error: probe:"
         ];
@@ -688,7 +690,7 @@ let
           dontUnpack = true;
           nativeBuildInputs = [
             openssh
-            qemu_kvm
+            emulator
             socat
           ];
           requiredSystemFeatures = [ "kvm" ];

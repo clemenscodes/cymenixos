@@ -49,6 +49,11 @@ let
   creation_guard = import ./creation_guard;
   file_system_declarations = import ./file_system_declarations;
   terminal_login = import ./terminal_login;
+  rescue_shell = import ./rescue_shell { inherit packages; };
+  network_wake = import ./network_wake {
+    inherit packages;
+    inherit (core) process;
+  };
   font_configuration = import ./font_configuration;
   applications = import ./applications;
   checkout = import ./checkout { inherit core; };
@@ -94,6 +99,8 @@ let
       creation_guard
       file_system_declarations
       terminal_login
+      rescue_shell
+      network_wake
       font_configuration
       applications
       bus_name_readiness

@@ -50,3 +50,22 @@ with 2 without either; `--plan` reports as `install --plan` does. `cymenixos tab
 <disk>` writes the table of a description onto an empty disk or image. `cymenixos boot` of a
 generation whose change costs a migration or an installation on a running machine refuses it while
 the storage does not agree with the generation.
+
+`cymenixos deploy <host> <generation> --image <image> --closure <closure>` sends the image of a
+system in memory to the running machine over SSH, kexecs into it, installs the generation onto the
+disks of `--overwrite`, and restarts the machine; `--secret <source>:<target>` places a file of
+the person below the root of the installation and `--image-secret <source>:<target>` below the
+root of the system in memory, such as its host key, and `install` takes `--secret` as well.
+`cymenixos wake <hardware address>` sends the magic packet of that address to port 9 of the
+broadcast address `--broadcast`, `255.255.255.255` unless it names another, so a machine whose
+card has the wake `magic_packet` starts.
+
+`cymenixos enroll --salt <salt> --output <file>` makes a resident credential of the relying party
+`--relying-party`, `cymenixos` unless it names another, on the card of FIDO2 plugged into the
+client, asks for the passphrase twice and writes the key derived from it and the hmac-secret of the
+card for the salt to a new file of mode `0600`, which `install` and `deploy` take with
+`--passphrase-file`. `cymenixos unlock <host>` reads the challenge of the initramfs of the machine
+over SSH at `--port`, 22 unless it names another, asks for the passphrase, asks every card of the
+client for the hmac-secret of every card of the challenge and sends the derived keys to
+`/bin/unlock` of the endpoint, so the machine opens its volumes with nobody at its console and no
+key stored on it.

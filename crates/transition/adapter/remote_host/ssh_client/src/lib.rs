@@ -1,8 +1,10 @@
 mod error;
+mod seed_archive;
 
 use std::env;
 use std::fs;
 use std::fs::File;
+use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::Command;
 use std::process::Stdio;
@@ -13,6 +15,7 @@ use std::time::Instant;
 use transition_application::port::remote_host;
 use transition_application::port::remote_host::RemoteAddress;
 use transition_application::port::remote_host::RemoteInstallation;
+use transition_application::storage::secret_placement::SecretPlacement;
 
 pub use error::Error;
 use error::parts::ErrorParts;
@@ -21,6 +24,9 @@ const DEPLOYMENT_DIRECTORY: &str = "/run/cymenixos/deployment";
 const DEPARTURE_BOUND: Duration = Duration::from_secs(120);
 const ARRIVAL_BOUND: Duration = Duration::from_secs(600);
 const ATTEMPT_PAUSE: Duration = Duration::from_secs(2);
+const SCAN_ATTEMPTS: u32 = 3;
+const CHALLENGE_FILE: &str = "/run/cymenixos/unlocking.challenge";
+const UNLOCK_PROGRAM: &str = "/bin/unlock";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum HostKind {
@@ -57,7 +63,11 @@ fn command_error(program: &str, description: &impl ToString) -> Error {
 
 fn report(event: &str, start: Instant) {
     let seconds = start.elapsed().as_secs();
-    eprintln!("cymenixos: deployment: {event} ({seconds}s)");
+    writeln!(
+        std::io::stderr(),
+        "cymenixos: deployment: {event} ({seconds}s)"
+    )
+    .ok();
 }
 
 fn quoted_word(word: &str) -> String {
@@ -84,13 +94,32 @@ fn installation_command(installation: &RemoteInstallation) -> String {
         words.push("--passphrase-file".to_owned());
         words.push(format!("{DEPLOYMENT_DIRECTORY}/passphrase"));
     }
+    for (index, secret) in installation.secrets.iter().enumerate() {
+        words.push("--secret".to_owned());
+        let placement = format!(
+            "{DEPLOYMENT_DIRECTORY}/{}:{}",
+            secret_name(index),
+            secret.target
+        );
+        words.push(quoted_word(&placement));
+    }
     words.join(" ")
+}
+
+fn secret_name(index: usize) -> String {
+    format!("secret-{index}")
 }
 
 fn start_command() -> String {
     let directory = DEPLOYMENT_DIRECTORY;
     format!(
-        "\"{directory}/kexec\" --load \"{directory}/kernel\" --initrd=\"{directory}/initrd\" \
+        "initrd=\"{directory}/initrd\" && \
+         if [ -f \"{directory}/seed\" ]; then \
+         size=$(stat -c %s \"$initrd\") && \
+         {{ cat \"$initrd\" && head -c $(( (4 - size % 4) % 4 )) /dev/zero && \
+         cat \"{directory}/seed\"; }} > \"{directory}/initrd-seeded\" && \
+         initrd=\"{directory}/initrd-seeded\"; fi && \
+         \"{directory}/kexec\" --load \"{directory}/kernel\" --initrd=\"$initrd\" \
          --command-line=\"$(cat \"{directory}/parameters\")\" && \
          nohup sh -c 'sleep 1; \"{directory}/kexec\" --exec' \
          < /dev/null > /dev/console 2>&1 &"
@@ -110,6 +139,15 @@ impl RemoteHost {
             .arg(address.port.to_string())
             .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=5"])
             .args(["-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=6"]);
+        let control_name = match kind {
+            HostKind::Source => "source-%C",
+            HostKind::Image => "image-%C",
+        };
+        let control_path = self.known_hosts_directory.join(control_name);
+        command
+            .args(["-o", "ControlMaster=auto", "-o", "ControlPersist=300"])
+            .arg("-o")
+            .arg(format!("ControlPath={}", control_path.display()));
         if kind == HostKind::Image {
             let known_hosts = self.known_hosts_file(address);
             command
@@ -140,12 +178,38 @@ impl RemoteHost {
         Err(command_error("ssh", &format!("{remote_command}: {status}")))
     }
 
-    fn reachability(&self, address: &RemoteAddress, kind: HostKind) -> bool {
-        self.session(address, kind)
-            .arg("true")
+    fn source_keys_file(&self, address: &RemoteAddress) -> PathBuf {
+        let name = format!("{}-{}-source-keys", address.host, address.port);
+        self.known_hosts_directory.join(name)
+    }
+
+    fn try_scan_keys(address: &RemoteAddress) -> Result<String, Error> {
+        let output = Command::new("ssh-keyscan")
+            .arg("-p")
+            .arg(address.port.to_string())
+            .args(["-T", "10", "-t", "ed25519"])
+            .arg(&address.host)
             .stdin(Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
+            .output()
+            .map_err(|error| command_error("ssh-keyscan", &error))?;
+        let text = String::from_utf8_lossy(&output.stdout);
+        let mut key_lines: Vec<&str> = text
+            .lines()
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect();
+        key_lines.sort_unstable();
+        if key_lines.is_empty() {
+            let report = String::from_utf8_lossy(&output.stderr);
+            return Err(command_error(
+                "ssh-keyscan",
+                &format!("no host key ({}): {}", output.status, report.trim()),
+            ));
+        }
+        Ok(key_lines.join("\n"))
+    }
+
+    fn host_keys(address: &RemoteAddress) -> Option<String> {
+        Self::try_scan_keys(address).ok()
     }
 
     fn try_send_file(
@@ -168,9 +232,15 @@ impl remote_host::RemoteHost for RemoteHost {
 
     fn try_send_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error> {
         let start = Instant::now();
+        fs::create_dir_all(&self.known_hosts_directory).map_err(|error| {
+            command_error(&self.known_hosts_directory.display().to_string(), &error)
+        })?;
         let file = File::open(image).map_err(|error| command_error(image, &error))?;
-        let remote_command =
-            format!("mkdir -p {DEPLOYMENT_DIRECTORY} && tar -x -C {DEPLOYMENT_DIRECTORY}");
+        let remote_command = format!(
+            "mkdir -p {DEPLOYMENT_DIRECTORY} && \
+             rm -f {DEPLOYMENT_DIRECTORY}/seed {DEPLOYMENT_DIRECTORY}/initrd-seeded && \
+             tar -x -C {DEPLOYMENT_DIRECTORY}"
+        );
         self.try_run(
             address,
             HostKind::Source,
@@ -178,6 +248,39 @@ impl remote_host::RemoteHost for RemoteHost {
             Stdio::from(file),
         )?;
         report("image sent", start);
+        Ok(())
+    }
+
+    fn try_send_image_secrets(
+        &self,
+        address: &RemoteAddress,
+        secrets: &[SecretPlacement],
+    ) -> Result<(), Self::Error> {
+        let mut contents = Vec::new();
+        for secret in secrets {
+            let bytes =
+                fs::read(&secret.source).map_err(|error| command_error(&secret.source, &error))?;
+            contents.push((secret.clone(), bytes));
+        }
+        let archive = seed_archive::archive(&contents);
+        let remote_command = format!(
+            "umask 077 && mkdir -p {DEPLOYMENT_DIRECTORY} && cat > {DEPLOYMENT_DIRECTORY}/seed"
+        );
+        let mut child = self
+            .session(address, HostKind::Source)
+            .arg(&remote_command)
+            .stdin(Stdio::piped())
+            .spawn()
+            .map_err(|error| command_error("ssh", &error))?;
+        if let Some(mut input) = child.stdin.take() {
+            input
+                .write_all(&archive)
+                .map_err(|error| command_error("ssh", &error))?;
+        }
+        let status = child.wait().map_err(|error| command_error("ssh", &error))?;
+        if !status.success() {
+            return Err(command_error("ssh", &format!("{remote_command}: {status}")));
+        }
         Ok(())
     }
 
@@ -190,27 +293,50 @@ impl remote_host::RemoteHost for RemoteHost {
             fs::remove_file(&known_hosts)
                 .map_err(|error| command_error(&known_hosts.display().to_string(), &error))?;
         }
+        let mut scan = Self::try_scan_keys(address);
+        for _ in 1..SCAN_ATTEMPTS {
+            if scan.is_ok() {
+                break;
+            }
+            thread::sleep(ATTEMPT_PAUSE);
+            scan = Self::try_scan_keys(address);
+        }
+        let source_keys = scan?;
+        let source_keys_file = self.source_keys_file(address);
+        fs::write(&source_keys_file, source_keys)
+            .map_err(|error| command_error(&source_keys_file.display().to_string(), &error))?;
         self.try_run(address, HostKind::Source, &start_command(), Stdio::null())?;
-        eprintln!("cymenixos: deployment: image loaded, kexec follows");
+        writeln!(
+            std::io::stderr(),
+            "cymenixos: deployment: image loaded, kexec follows"
+        )
+        .ok();
         Ok(())
     }
 
     fn try_await_image(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
+        let source_keys_file = self.source_keys_file(address);
+        let source_keys = fs::read_to_string(&source_keys_file)
+            .map_err(|error| command_error(&source_keys_file.display().to_string(), &error))?;
         let departure_start = Instant::now();
-        while self.reachability(address, HostKind::Source) {
+        while Self::host_keys(address).as_deref() == Some(source_keys.as_str()) {
             if departure_start.elapsed() > DEPARTURE_BOUND {
-                return Err(command_error("ssh", &"the running system never stopped"));
+                return Err(command_error(
+                    "kexec",
+                    &"the running system never stopped, so the kexec took no effect",
+                ));
             }
             thread::sleep(ATTEMPT_PAUSE);
         }
         report("running system stopped", departure_start);
         let arrival_start = Instant::now();
-        while !self.reachability(address, HostKind::Image) {
+        while Self::host_keys(address).is_none() {
             if arrival_start.elapsed() > ARRIVAL_BOUND {
                 return Err(command_error("ssh", &"the system in memory never answered"));
             }
             thread::sleep(ATTEMPT_PAUSE);
         }
+        self.try_run(address, HostKind::Image, "true", Stdio::null())?;
         report("system in memory answers", arrival_start);
         Ok(())
     }
@@ -274,6 +400,9 @@ impl remote_host::RemoteHost for RemoteHost {
         if let Some(passphrase_file) = &installation.passphrase_file {
             self.try_send_file(address, passphrase_file, "passphrase")?;
         }
+        for (index, secret) in installation.secrets.iter().enumerate() {
+            self.try_send_file(address, &secret.source, &secret_name(index))?;
+        }
         let start = Instant::now();
         let remote_command = installation_command(installation);
         let status = self
@@ -290,6 +419,41 @@ impl remote_host::RemoteHost for RemoteHost {
         Ok(())
     }
 
+    fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error> {
+        let remote_command = format!("cat {CHALLENGE_FILE}");
+        let output = self
+            .session(address, HostKind::Source)
+            .arg(&remote_command)
+            .stdin(Stdio::null())
+            .stderr(Stdio::inherit())
+            .output()
+            .map_err(|error| command_error("ssh", &error))?;
+        if !output.status.success() {
+            return Err(command_error(
+                "ssh",
+                &format!("{remote_command}: {}", output.status),
+            ));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    }
+
+    fn try_send_unlock_line(&self, address: &RemoteAddress, line: &str) -> Result<(), Self::Error> {
+        let mut child = self
+            .session(address, HostKind::Source)
+            .arg(UNLOCK_PROGRAM)
+            .stdin(Stdio::piped())
+            .spawn()
+            .map_err(|error| command_error("ssh", &error))?;
+        if let Some(mut input) = child.stdin.take() {
+            writeln!(input, "{line}").map_err(|error| command_error("ssh", &error))?;
+        }
+        let status = child.wait().map_err(|error| command_error("ssh", &error))?;
+        if !status.success() {
+            return Err(command_error("ssh", &format!("{UNLOCK_PROGRAM}: {status}")));
+        }
+        Ok(())
+    }
+
     fn try_restart(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
         let remote_command = "nohup sh -c 'sleep 1; reboot' < /dev/null > /dev/console 2>&1 &";
         self.try_run(address, HostKind::Image, remote_command, Stdio::null())
@@ -301,13 +465,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_installation_names_its_disks_and_the_keys_it_sent() {
+    fn an_installation_names_its_disks_the_keys_and_the_secrets_it_sent() {
         let installation = RemoteInstallation {
             generation: "/nix/store/a-generation".to_owned(),
             closure: "/nix/store/a-closure".to_owned(),
             overwrites: vec!["disk-a".to_owned(), "disk-b".to_owned()],
             key_file: None,
             passphrase_file: Some("/home/owner/passphrase".to_owned()),
+            secrets: vec![SecretPlacement {
+                source: "/home/owner/keys.txt".to_owned(),
+                target: "/persist/age/keys.txt".to_owned(),
+            }],
         };
 
         let command = installation_command(&installation);
@@ -315,7 +483,8 @@ mod tests {
         let expectation = "cymenixos install '/nix/store/a-generation' \
                            --closure '/nix/store/a-closure' \
                            --overwrite 'disk-a' --overwrite 'disk-b' \
-                           --passphrase-file /run/cymenixos/deployment/passphrase";
+                           --passphrase-file /run/cymenixos/deployment/passphrase \
+                           --secret '/run/cymenixos/deployment/secret-0:/persist/age/keys.txt'";
         assert_eq!(command, expectation);
     }
 

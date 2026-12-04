@@ -94,6 +94,9 @@ in
     inherit machine_run packages platform;
   };
   boot = callPackage ./boot { inherit machine_run platform; };
+  rescue_shell = callPackage ./rescue_shell { inherit machine_run platform; };
+  network_wake = callPackage ./network_wake { inherit machine_run platform; };
+  card_unlock = callPackage ./card_unlock { inherit core machine_run platform; };
   mbr_boot = callPackage ./mbr_boot {
     inherit machine_run packages platform;
   };

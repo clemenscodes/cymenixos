@@ -26,3 +26,8 @@ disk, and the errors of `boot_errors` of `src/core/storage`: a bootloader that c
 partition of the pool of the root, a pool without one it can fill, and boot files on a format it
 cannot read. The README of the port `system.storage.disks` states how the concepts that follow
 this adapter plug into it.
+
+A machine whose unlocking reads the key of a disk from a file, and whose bootloader packs that
+file into the archive of the early files, needs its boot files on an encrypted partition: on a
+plaintext file system, whoever reads the disk reads the key. Any other early file, such as the
+host key of the endpoint of the unlock, may be on a plaintext boot file system.

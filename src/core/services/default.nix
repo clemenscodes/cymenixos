@@ -51,6 +51,7 @@ let
   system_work = structure "system work" {
     services = list_field service;
     start_steps = list_field step;
+    shutdown_steps = list_field step;
   };
   account_services = structure "account services" {
     login = list_field service;

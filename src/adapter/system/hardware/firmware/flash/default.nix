@@ -18,6 +18,7 @@ let
   };
   protection = structure "flash protection" {
     configuration = field type.text { };
+    lock = field type.boolean { default = false; };
   };
   menu = structure "flash menu" {
     superuser = field type.text { default = "owner"; };

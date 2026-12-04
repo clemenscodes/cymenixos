@@ -17,6 +17,12 @@ let
       -o StrictHostKeyChecking=no -o UserKnownHostsFile=rescue_hosts -o ConnectTimeout=5 \
       root@127.0.0.1 ${remote_command}
   '';
+  capability_probe = lib.concatStringsSep " && " [
+    "test -e /sys/block/sda"
+    "test -e /sys/kernel/kexec_loaded"
+    "test -d /sys/bus/usb/drivers/usb-storage"
+    "echo probe: rescue session > /dev/ttyS0"
+  ];
   rescue_command = ''
     ${session ./foreign_code/stranger_key "true"}
     stranger_status=$?
@@ -24,7 +30,7 @@ let
       echo "error: flash_rescue: the rescue admitted a stranger" >&2
       exit 1
     fi
-    ${session ./foreign_code/owner_key "'echo probe: rescue session > /dev/ttyS0'"}
+    ${session ./foreign_code/owner_key "'${capability_probe}'"}
   '';
 in
 machine_run.gate {

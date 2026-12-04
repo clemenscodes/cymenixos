@@ -17,8 +17,12 @@ starts the disk. Its settings state four things.
 
 - `protection` names the `configuration` of coreboot of the board, such as the file `config` in
   the CBFS of the saved image; the writer then replaces the BIOS region of the saved image with
-  coreboot built from it with the protection of the flash, so neither the system nor its root
-  rewrites the flash, and its GRUB becomes the payload of coreboot, since that replaces SeaBIOS.
+  coreboot built from it, and its GRUB becomes the payload of coreboot, since that replaces
+  SeaBIOS, the path around the signatures. Its `lock`, off by default, makes that coreboot lock
+  the controller of the flash, read only as a whole and writable in SMM alone, at every start, so
+  neither the system nor its root rewrites the flash; once locked, only an external programmer
+  writes it again, so the lock is the last step, once everything in the flash works on the
+  machine. Without the lock, the flash stays writable from the running system.
 
 Its interface states the `writer`, the program that makes the image of the flash from a saved
 image, outside the store, since the host key of the rescue never enters it.

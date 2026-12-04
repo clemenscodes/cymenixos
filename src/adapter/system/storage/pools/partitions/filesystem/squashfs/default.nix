@@ -9,6 +9,7 @@ let
     process
     ;
   inherit (packages)
+    busybox
     coreutils
     lib
     squashfsTools
@@ -44,10 +45,15 @@ let
   memory_step = step "root memory" memory_invocation {
     predecessors = [ "resumption" ];
   };
-  layer_invocation = invocation "${coreutils}/bin/mkdir" [
-    "--parents"
-    upper_directory
-    work_directory
+  seed_directory = "/layers/seed";
+  layer_invocation = invocation "${busybox}/bin/sh" [
+    "-c"
+    (concatStringsSep "\n" [
+      "${coreutils}/bin/mkdir --parents ${upper_directory} ${work_directory}"
+      "if [ -d ${seed_directory} ]; then"
+      "  ${coreutils}/bin/cp --archive ${seed_directory}/. ${upper_directory}/"
+      "fi"
+    ])
   ];
   layer_step = step "root layers" layer_invocation {
     predecessors = [ "root memory" ];

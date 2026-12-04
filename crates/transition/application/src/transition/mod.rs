@@ -190,11 +190,11 @@ impl<C: Composition> Transition<C> {
         self.file_system
             .try_write_text(&menu_path, &menu_text)
             .map_err(|error| file_system_error(&menu_path, &error))?;
-        self.synchronizer()
-            .try_follow_plan(&newest_generation, "signature")?;
         let present_names = self.try_read_boot_file_names(&placed_files_directory)?;
         let stale_names = stale_boot_file_names(&placements, &present_names);
         self.try_remove_boot_files(&placed_files_directory, &stale_names)?;
+        self.synchronizer()
+            .try_follow_plan(&newest_generation, "signature")?;
         self.profile_store
             .try_add_generation(machine_generation)
             .map_err(|error| profile_error(&error))?;

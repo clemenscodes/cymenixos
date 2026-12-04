@@ -2,7 +2,8 @@
 
 The adapter `runit` of the port `flavors.(flavor).startup.init`. Its stages are plans: stage 1
 follows every start step, stage 2 hands off to `runsvdir` over `/run/runit/service`, and stage 3,
-the plan of its part `shutdown`, turns off the swap, unmounts the file systems or remounts them
+the plan of its part `shutdown`, runs the shutdown steps of every contribution first, such as the
+wake of the network interfaces, then turns off the swap, unmounts the file systems or remounts them
 read only, remounts the root read only and syncs the disks. Every service is a directory whose `run` is a plan that hands off to the invocation of the
 service, and whose `supervise` is a link into `/run/runit`, so the store stays read only. Its
 programs `halt`, `poweroff` and `reboot` are plans that hand off to `runit-init` with `0` and `6`.

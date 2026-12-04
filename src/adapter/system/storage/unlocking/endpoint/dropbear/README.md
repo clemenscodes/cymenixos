@@ -19,3 +19,10 @@ A session hands a typed key to the unlock with `/bin/unlock`, which reads one li
 echo on a terminal, and writes it into the `pipe` of the unlocking, as the console does, so the
 unlock opens what the first key that arrives opens. Where a step of the initramfs fails, the
 session stays open and its shell is the shell of rescue beside the console.
+
+Its step `endpoint end` ends dropbear at the completion of the initramfs, right before the switch
+to the root, so no process of the initramfs keeps the port of SSH from the SSH server of the system.
+
+Where the unlocking waits for a passphrase together with a card, `/bin/unlock` first prints every
+line of the challenge beside the pipe, `challenge: <relying party> <salt>`, so `cymenixos unlock`
+on the client answers it with the card of its person and sends `key:` and the derived keys.

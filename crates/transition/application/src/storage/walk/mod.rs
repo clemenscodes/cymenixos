@@ -654,6 +654,9 @@ impl<C: StorageComposition> Walk<'_, C> {
         if let Some(key_file) = &self.key_choice.key_file {
             return Ok(Some(key_file.clone()));
         }
+        if let Some(passphrase_file) = &self.key_choice.passphrase_file {
+            return Ok(Some(passphrase_file.clone()));
+        }
         let key_presence = self
             .service
             .key_store()

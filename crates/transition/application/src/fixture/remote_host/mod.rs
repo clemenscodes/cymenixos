@@ -4,11 +4,14 @@ use crate::fixture::error::FixtureError;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
 use crate::port::remote_host::RemoteInstallation;
+use crate::storage::secret_placement::SecretPlacement;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct RemoteHostFixture {
     failing_step: RefCell<Option<String>>,
     steps: RefCell<Vec<String>>,
+    challenge: RefCell<String>,
+    unlock_lines: RefCell<Vec<String>>,
 }
 
 impl RemoteHostFixture {
@@ -18,6 +21,14 @@ impl RemoteHostFixture {
 
     pub fn steps(&self) -> Vec<String> {
         self.steps.borrow().clone()
+    }
+
+    pub fn set_challenge(&self, challenge: &str) {
+        *self.challenge.borrow_mut() = challenge.to_owned();
+    }
+
+    pub fn unlock_lines(&self) -> Vec<String> {
+        self.unlock_lines.borrow().clone()
     }
 
     fn try_record(&self, step: &str, description: String) -> Result<(), FixtureError> {
@@ -39,6 +50,23 @@ impl RemoteHost for RemoteHostFixture {
     fn try_send_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error> {
         let description = format!("image {image} to {}", address_text(address));
         self.try_record("image", description)
+    }
+
+    fn try_send_image_secrets(
+        &self,
+        address: &RemoteAddress,
+        secrets: &[SecretPlacement],
+    ) -> Result<(), Self::Error> {
+        let targets: Vec<&str> = secrets
+            .iter()
+            .map(|secret| secret.target.as_str())
+            .collect();
+        let description = format!(
+            "image secrets {} to {}",
+            targets.join(" "),
+            address_text(address)
+        );
+        self.try_record("image secrets", description)
     }
 
     fn try_start_image(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
@@ -70,5 +98,16 @@ impl RemoteHost for RemoteHostFixture {
 
     fn try_restart(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
         self.try_record("restart", format!("restart {}", address_text(address)))
+    }
+
+    fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error> {
+        self.try_record("challenge", format!("challenge {}", address_text(address)))?;
+        Ok(self.challenge.borrow().clone())
+    }
+
+    fn try_send_unlock_line(&self, address: &RemoteAddress, line: &str) -> Result<(), Self::Error> {
+        self.try_record("unlock", format!("unlock {}", address_text(address)))?;
+        self.unlock_lines.borrow_mut().push(line.to_owned());
+        Ok(())
     }
 }

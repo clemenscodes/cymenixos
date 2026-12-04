@@ -271,6 +271,12 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   `platform`, with the adapter `coreboot`, whose settings `rescue`, `signature`, `menu` and
   `protection` state the system of rescue, the keys of the cards, the password of the superuser
   of GRUB and the protection of the flash. Its writer makes the new image from a saved one.
+- (owner, 2026-12-04) A disk opens only with the passphrase and the touch of a card together:
+  the passphrase alone opens nothing, not even at the console, and a card alone opens nothing.
+  The unlock is possible fully from afar, after a wake over the network, through SSH into the
+  initramfs, where the passphrase is typed and the card of the owner at the client answers the
+  challenge with a touch; at the machine, the card plugged into it does. No key of a disk is
+  in a file of the machine.
 
 ## Open
 

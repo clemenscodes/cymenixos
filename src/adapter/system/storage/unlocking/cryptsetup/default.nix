@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    all
     attrNames
     concatMap
     concatStringsSep
@@ -8,6 +9,7 @@ let
     filter
     foldl'
     genList
+    hasAttr
     head
     length
     listToAttrs
@@ -33,6 +35,7 @@ let
     cryptsetup
     device_mapper_rules
     lib
+    libfido2
     util-linux
     writeShellApplication
     ;
@@ -40,6 +43,7 @@ let
     concatMapStrings
     escapeShellArg
     optional
+    optionals
     optionalString
     ;
   inherit (cymenixos.storage) error_outcome;
@@ -92,6 +96,14 @@ let
   };
   retry = cymenixos.storage.device_retry;
   unlocking_pipe = "/run/cymenixos/unlocking";
+  unlocking_challenge = "/run/cymenixos/unlocking.challenge";
+  client_data_hash = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+  card_modules = [
+    "usbhid"
+    "hid_generic"
+    "xhci_pci"
+    "ehci_pci"
+  ];
   lock_step = process.step "unlocking locks" (process.invocation
     "${coreutils}/bin/mkdir"
     [
@@ -385,10 +397,81 @@ adapter {
         stated:
         error.mismatch.type {
           inherit (stated) path;
-          expectation = "a factor or a disjunction of factors";
+          expectation = "a factor, a disjunction of factors, or a passphrase together with cards";
           finding = "a ${stated.policy.variant}";
         };
-      policy_alternatives = stated: authentication.alternatives stated.policy;
+      stated_key =
+        factor_name:
+        (dependencies.factors.${factor_name} or { key.origin = null; }).key;
+      origin_presence =
+        origin: policy:
+        policy.variant == "factor" && (stated_key policy.factor).origin == origin;
+      card_names =
+        policy:
+        if policy.variant == "factor" then
+          [ policy.factor ]
+        else if
+          policy.variant == "disjunction"
+          && all (member: member.variant == "factor") policy.policies
+        then
+          map (member: member.factor) policy.policies
+        else
+          [ ];
+      conjunction_record =
+        policy:
+        let
+          members = policy.policies;
+          phrase_members = filter (origin_presence "console") members;
+          card_members = filter (member: !(origin_presence "console" member)) members;
+          names =
+            if length card_members == 1 then card_names (head card_members) else [ ];
+          card_presence =
+            names != [ ] && all (name: (stated_key name).origin == "card") names;
+        in
+        if
+          policy.variant == "conjunction"
+          && length members == 2
+          && length phrase_members == 1
+          && card_presence
+        then
+          {
+            name = concatStringsSep "+" ([ (head phrase_members).factor ] ++ names);
+            key = {
+              origin = "card_phrase";
+              path = null;
+              cards = map stated_key names;
+            };
+          }
+        else
+          null;
+      policy_alternatives =
+        stated:
+        let
+          base_alternatives = authentication.alternatives stated.policy;
+          conjunction = conjunction_record stated.policy;
+        in
+        if base_alternatives != null then
+          base_alternatives
+        else if conjunction != null then
+          [ conjunction.name ]
+        else
+          null;
+      conjunction_records = filter (record: record != null) (
+        map (stated: conjunction_record stated.policy) policies
+      );
+      conjunction_keys = listToAttrs (
+        map (record: {
+          inherit (record) name;
+          value = record.key;
+        }) conjunction_records
+      );
+      factor_key =
+        factor_name:
+        if hasAttr factor_name conjunction_keys then
+          conjunction_keys.${factor_name}
+        else
+          dependencies.factors.${factor_name}.key;
+      card_presence_of_machine = conjunction_records != [ ];
       realization_absence = stated: policy_alternatives stated == null;
       unrealized_policies = filter realization_absence policies;
       factor_errors = concatMap name_errors policies;
@@ -463,14 +546,14 @@ adapter {
           single_attempt =
             factor_name:
             let
-              factor_key = dependencies.factors.${factor_name}.key;
+              stated_factor_key = factor_key factor_name;
               arguments = [
                 "open"
                 "--type"
                 "luks"
               ]
               ++ discard_arguments
-              ++ factor_arguments.${factor_key.origin} factor_key
+              ++ factor_arguments.${stated_factor_key.origin} stated_factor_key
               ++ [
                 first_copy.device
                 first_copy.name
@@ -501,78 +584,142 @@ adapter {
               factor_key:
               "export PATH=${busybox}/bin\n"
               + concatMapStrings (open_text (factor_arguments.file factor_key)) copies;
-            console =
-              _:
+            console = _: piped_unlock_text "" "";
+            card_phrase =
+              stated_key:
               let
-                piped_text =
-                  copy:
-                  let
-                    opening = open_text [ "--key-file=-" ] copy;
-                    returning_opening = replaceStrings [ "|| exit 1" ] [ "|| return 1" ] opening;
-                    presence_test = "[ -e /dev/mapper/${copy.name} ]";
-                  in
-                  "  ${presence_test} || printf '%s' \"$phrase\" | ${returning_opening}";
-              in
-              ''
-                export PATH=${busybox}/bin
-                pipe=${unlocking_pipe}
-                mkdir -p "$(dirname "$pipe")"
-                if [ ! -p "$pipe" ]; then
-                  mkfifo "$pipe"
-                fi
-                open_copies() {
-              ''
-              + concatMapStrings piped_text copies
-              + ''
-                }
-                exec 3<> "$pipe"
-                attempt=0
-                while [ "$attempt" -lt 3 ]; do
-                  (
-                    stty -echo < /dev/console
-                    printf 'Enter passphrase for %s: ' ${escapeShellArg base_name} > /dev/console
-                    IFS= read -r console_phrase < /dev/console
-                    stty echo < /dev/console
-                    printf '\n' > /dev/console
-                    printf '%s\n' "$console_phrase" >&3
-                  ) &
-                  reader=$!
-                  IFS= read -r phrase <&3
-                  kill "$reader" || true
-                  stty echo < /dev/console || true
-                  if [ -z "$phrase" ]; then
-                    continue
-                  fi
-                  attempt=$((attempt + 1))
-                  if open_copies; then
-                    exec 3>&-
-                    rm -f "$pipe"
-                    exit 0
-                  fi
+                card_line = card: "${card.relying_party} ${card.salt}\n";
+                challenge_text = concatMapStrings card_line stated_key.cards;
+                card_preparation = ''
+                  export PATH=${busybox}/bin:${lib.getBin libfido2}/bin
+                  mkdir -p "$(dirname ${unlocking_challenge})"
+                  printf '%s' ${escapeShellArg challenge_text} > ${unlocking_challenge}
+                  card_devices() {
+                    card_wait=0
+                    while [ "$card_wait" -lt 10 ]; do
+                      for card_device in /dev/hidraw*; do
+                        if [ -c "$card_device" ]; then
+                          ls /dev/hidraw*
+                          return 0
+                        fi
+                      done
+                      card_wait=$((card_wait + 1))
+                      sleep 0.5
+                    done
+                    printf 'No card is plugged into the machine.\n' > /dev/console
+                    return 1
+                  }
+                  card_keys() {
+                    card_devices | while read -r card_device; do
+                      while read -r relying_party salt; do
+                        printf 'Touch the card for %s.\n' ${escapeShellArg base_name} > /dev/console
+                        answer=$(printf '%s\n' ${client_data_hash} "$relying_party" "$salt" \
+                          | fido2-assert -G -r -h "$card_device") || continue
+                        printf '%s\n' "$answer" | awk 'NR % 6 == 0' | while read -r secret; do
+                          printf '%s\n%s' "$1" "$secret" | sha256sum | cut -d " " -f 1
+                        done
+                      done < ${unlocking_challenge}
+                    done
+                  }
+                '';
+                card_choice = ''
+                  case "$phrase" in
+                  key:*)
+                    candidates=''${phrase#key:}
+                    ;;
+                  *)
+                    candidates=$(card_keys "$phrase")
+                    ;;
+                  esac
+                  for candidate in $candidates; do
+                    phrase=$candidate
+                    if open_copies; then
+                      exec 3>&-
+                      rm -f "$pipe" ${unlocking_challenge}
+                      exit 0
+                    fi
+                  done
                   printf 'No key opens %s.\n' ${escapeShellArg base_name} > /dev/console
-                done
-                exec 3>&-
-                rm -f "$pipe"
-                exit 1
-              '';
+                  continue
+                '';
+              in
+              piped_unlock_text card_preparation card_choice;
           };
+          piped_unlock_text =
+            preparation: key_choice:
+            let
+              piped_text =
+                copy:
+                let
+                  opening = open_text [ "--key-file=-" ] copy;
+                  returning_opening = replaceStrings [ "|| exit 1" ] [ "|| return 1" ] opening;
+                  presence_test = "[ -e /dev/mapper/${copy.name} ]";
+                in
+                "  ${presence_test} || printf '%s' \"$phrase\" | ${returning_opening}";
+            in
+            ''
+              export PATH=${busybox}/bin
+            ''
+            + preparation
+            + ''
+              pipe=${unlocking_pipe}
+              mkdir -p "$(dirname "$pipe")"
+              if [ ! -p "$pipe" ]; then
+                mkfifo "$pipe"
+              fi
+              open_copies() {
+            ''
+            + concatMapStrings piped_text copies
+            + ''
+              }
+              exec 3<> "$pipe"
+              attempt=0
+              while [ "$attempt" -lt 3 ]; do
+                (
+                  stty -echo < /dev/console
+                  printf 'Enter passphrase for %s: ' ${escapeShellArg base_name} > /dev/console
+                  IFS= read -r console_phrase < /dev/console
+                  stty echo < /dev/console
+                  printf '\n' > /dev/console
+                  printf '%s\n' "$console_phrase" >&3
+                ) &
+                reader=$!
+                IFS= read -r phrase <&3
+                kill "$reader" || true
+                stty echo < /dev/console || true
+                if [ -z "$phrase" ]; then
+                  continue
+                fi
+                attempt=$((attempt + 1))
+            ''
+            + key_choice
+            + ''
+                if open_copies; then
+                  exec 3>&-
+                  rm -f "$pipe"
+                  exit 0
+                fi
+                printf 'No key opens %s.\n' ${escapeShellArg base_name} > /dev/console
+              done
+              exec 3>&-
+              rm -f "$pipe"
+              exit 1
+            '';
           copy_attempt =
             factor_name:
             let
-              factor_key = dependencies.factors.${factor_name}.key;
+              stated_factor_key = factor_key factor_name;
             in
             process.invocation "${busybox}/bin/busybox" [
               "sh"
               "-c"
-              (copy_texts.${factor_key.origin} factor_key)
+              (copy_texts.${stated_factor_key.origin} stated_factor_key)
             ];
           attempt = factor_name: {
             name = factor_name;
             invocation =
               (
-                if
-                  copy_count > 1 || dependencies.factors.${factor_name}.key.origin == "console"
-                then
+                if copy_count > 1 || (factor_key factor_name).origin != "file" then
                   copy_attempt
                 else
                   single_attempt
@@ -664,9 +811,13 @@ adapter {
               "dm_mod"
               "dm_crypt"
             ]
-            ++ settings.cipher_modules;
+            ++ settings.cipher_modules
+            ++ optionals card_presence_of_machine card_modules;
             steps.block_device = [ lock_step ] ++ partition_steps;
-            contents = [ cryptsetup_program ];
+            contents = [
+              cryptsetup_program
+            ]
+            ++ optional card_presence_of_machine "${lib.getBin libfido2}/bin/fido2-assert";
           })
           (contribution ports.flavors.hardware.devices {
             rules.derivations = [ device_mapper_rules ];

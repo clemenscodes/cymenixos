@@ -324,7 +324,7 @@ adapter {
           ++ transition_steps
         );
         handoff = process.invocation dependencies.init.program [ ];
-        rescue = process.invocation shell.program [ ];
+        rescue = process.invocation cymenixos.linux.rescue_shell.program [ ];
       };
       boot_steps = values [ "steps" "boot" ] contributions;
       boot = plan_file.executable "boot" {

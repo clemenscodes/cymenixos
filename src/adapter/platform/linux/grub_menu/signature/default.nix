@@ -40,6 +40,11 @@ let
     text = ''
       root="$1"
       export GNUPGHOME=${home}
+      release() {
+        gpgconf --kill all
+        rm --recursive --force "$GNUPGHOME"
+      }
+      trap release EXIT
       rm --recursive --force "$GNUPGHOME"
       mkdir --parents "$(dirname "$GNUPGHOME")"
       mkdir --mode 0700 "$GNUPGHOME"
@@ -66,8 +71,6 @@ let
             fi
           done
       done
-      gpgconf --kill all
-      rm --recursive --force "$GNUPGHOME"
     '';
   };
 in

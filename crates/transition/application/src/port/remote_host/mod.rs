@@ -1,3 +1,5 @@
+use crate::storage::secret_placement::SecretPlacement;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RemoteAddress {
     pub host: String,
@@ -11,12 +13,19 @@ pub struct RemoteInstallation {
     pub overwrites: Vec<String>,
     pub key_file: Option<String>,
     pub passphrase_file: Option<String>,
+    pub secrets: Vec<SecretPlacement>,
 }
 
 pub trait RemoteHost {
     type Error: core::error::Error;
 
     fn try_send_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error>;
+
+    fn try_send_image_secrets(
+        &self,
+        address: &RemoteAddress,
+        secrets: &[SecretPlacement],
+    ) -> Result<(), Self::Error>;
 
     fn try_start_image(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
 
@@ -31,4 +40,8 @@ pub trait RemoteHost {
     ) -> Result<(), Self::Error>;
 
     fn try_restart(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
+
+    fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error>;
+
+    fn try_send_unlock_line(&self, address: &RemoteAddress, line: &str) -> Result<(), Self::Error>;
 }
