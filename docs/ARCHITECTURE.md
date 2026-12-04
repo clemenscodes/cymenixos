@@ -828,14 +828,27 @@ system.storage.pools.system = {
         adapter = "zfs";
         adapters.zfs.layout = "raidz1";
         volumes = {
-          root.mount_point = "/";
-          home.mount_point = "/home";
+          root.filesystem = {
+            adapter = "zfs";
+            adapters.zfs.lifetime = "start";
+          };
+          home.filesystem = {
+            adapter = "zfs";
+            mount_point = "/home";
+          };
         };
       };
     };
   };
 };
 ```
+
+Every dataset of ZFS is a volume of its subpool, which creates it as `lvm` creates its volumes, and
+its file system `zfs` mounts it, the root where `system.storage.root` names its volume. A dataset
+of the `lifetime` `start` returns to its empty snapshot at every start, as a subvolume of `btrfs`
+of that lifetime is created anew. Where `/boot` is a volume of its own, the bootloader states it
+in `files.mount_point`, so GRUB reads its menu and the kernels from that volume, which its core
+reads on LVM.
 
 ### A boot volume that never fills up
 

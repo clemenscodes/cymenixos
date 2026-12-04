@@ -20,21 +20,23 @@ let
 in
 [
   {
-    name = "the file systems share the declarations of ext4, btrfs and vfat";
+    name = "the file systems share the declarations of ext4, btrfs, vfat and zfs";
     outcome = attrNames declarations;
     expectation = [
       "btrfs"
       "ext4"
       "vfat"
+      "zfs"
     ];
   }
   {
-    name = "btrfs alone states settings beside its receivers and its implementation";
+    name = "btrfs and zfs alone state settings beside their receivers and their implementation";
     outcome = mapAttrs declaration_fields declarations;
     expectation = {
       btrfs = plain_fields ++ [ "settings" ];
       ext4 = plain_fields;
       vfat = plain_fields;
+      zfs = plain_fields ++ [ "settings" ];
     };
   }
   {
@@ -44,6 +46,7 @@ in
       btrfs = receiver_keys;
       ext4 = receiver_keys;
       vfat = receiver_keys;
+      zfs = receiver_keys;
     };
   }
 ]

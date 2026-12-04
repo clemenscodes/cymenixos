@@ -727,23 +727,11 @@ impl<C: StorageComposition> Walk<'_, C> {
         }
         for volume in subpool.volumes() {
             let volume_place = format!("{place}.{}", volume.name());
-            let volume_tools = Tools::from(
-                transition_core_storage_declaration::tools::parts::ToolsParts {
-                    probe: None,
-                    creation: None,
-                    growth: None,
-                    migration: None,
-                    shrinkage: None,
-                    mount: None,
-                    opening: None,
-                    closing: None,
-                },
-            );
             let volume_settling = LayerSettling {
                 subject: format!("volume {volume_place}"),
                 serial: serial.clone(),
                 parent: state,
-                tools: &volume_tools,
+                tools: volume.tools(),
                 devices: vec![volume.device().clone()],
                 growth_mode: GrowthMode::Absence,
                 kind: LayerKind::Volume,
@@ -895,7 +883,7 @@ impl<C: StorageComposition> Walk<'_, C> {
     }
 
     fn try_probe(&self, settling: &LayerSettling<'_>) -> Result<Finding, Error> {
-        if settling.kind == LayerKind::Volume {
+        if settling.kind == LayerKind::Volume && settling.tools.maybe_probe().is_none() {
             let Some(device) = settling.devices.first() else {
                 return Ok(Finding::Absence);
             };
@@ -951,6 +939,14 @@ impl<C: StorageComposition> Walk<'_, C> {
 
     fn try_create(&mut self, settling: &LayerSettling<'_>) -> Result<(), Error> {
         match &settling.kind {
+            LayerKind::Volume if settling.tools.maybe_creation().is_some() => {
+                let creation = settling
+                    .tools
+                    .maybe_creation()
+                    .ok_or_else(|| missing_tool(&settling.subject, "creation"))?;
+                let arguments = device_arguments(&settling.devices);
+                self.try_run(creation, &arguments)
+            }
             LayerKind::Volume => {
                 let Some(device) = settling.devices.first() else {
                     return Ok(());

@@ -21,7 +21,7 @@ let
     ;
   inherit (contribution) values;
   inherit (structure) field list_field;
-  inherit (lib) concatMapStrings optional;
+  inherit (lib) concatMapStrings optional unique;
   module_settings = structure "linux modules" {
     packages = list_field type.derivation;
   };
@@ -55,9 +55,14 @@ adapter {
         catAttrs "tunables" contributions
       );
       contributed_parameters = values [ "parameters" ] contributions;
-      module_sets = [ package.modules ] ++ settings.modules.packages;
+      package_set = linuxPackagesFor package;
+      contributed_module_sets = map (name: package_set.${name}) (
+        unique (values [ "module_sets" ] contributions)
+      );
+      module_packages = settings.modules.packages ++ contributed_module_sets;
+      module_sets = [ package.modules ] ++ module_packages;
       module_tree =
-        if settings.modules.packages == [ ] then
+        if module_packages == [ ] then
           package.modules
         else
           aggregateModules module_sets;
@@ -66,7 +71,7 @@ adapter {
         modules = module_tree;
       };
       inherit (package) target;
-      signed_image = (linuxPackagesFor package).rebuildImage {
+      signed_image = package_set.rebuildImage {
         inherit target;
         modulesTree = modules;
       };

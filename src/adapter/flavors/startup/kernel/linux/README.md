@@ -12,7 +12,10 @@ so no private key reaches the store, and rebuilds the image from the built kerne
 compiling the kernel again. The kernel then trusts every module it loads, and none taints it with
 `module verification failed`. Its modules are those of the kernel joined with every package of its own setting
 `modules.packages`, such as a module built outside the tree of the kernel, which is built for that
-package alone and so belongs to the adapter, in one tree with its index. They are a program of the generation, so they appear at `/usr/lib/modules`, where kmod
+package alone and so belongs to the adapter, in one tree with its index. A contributor names a set of
+modules of the package set of nixpkgs instead, such as `zfs_2_4`, in its `module_sets`, and the
+adapter builds that set for its own kernel, so a module outside the tree always matches the kernel
+of the flavor. They are a program of the generation, so they appear at `/usr/lib/modules`, where kmod
 finds them through `/lib/modules` and the device manager loads the module of every device.
 
 Every module of `modules.start` of the port is loaded once while the machine starts, after the

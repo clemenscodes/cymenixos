@@ -16,4 +16,6 @@ devices: the `probe` and the `creation`, which receive the device of the partiti
 the pool, the `opening`, which makes every volume a block device, and the `closing`. The probe
 ends with incompleteness where the subpool lacks a volume, and the creation then creates only what
 is missing. The `growth`, none where the subpool cannot grow, receives the same devices once their
-partitions grew and grows the subpool into them.
+partitions grew and grows the subpool into them. Where a volume is no block device, such as a dataset of ZFS,
+`volumes` states the `probe` and the `creation` of that volume by its name, which receive its
+device, so the installation asks them and not the presence of a device.

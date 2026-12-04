@@ -15,6 +15,7 @@ let
   modules = platform_modules ++ [
     "part_gpt"
     "part_msdos"
+    "lvm"
     "ext2"
     "btrfs"
     "fat"

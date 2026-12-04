@@ -2,6 +2,7 @@ use transition_core_storage_declaration::boot_code::BootCode;
 use transition_core_storage_declaration::boot_code::parts::BootCodeParts;
 use transition_core_storage_declaration::declaration::Declaration;
 use transition_core_storage_declaration::declaration::parts::DeclarationParts;
+use transition_core_storage_declaration::device_path::DevicePath;
 use transition_core_storage_declaration::disk_declaration::DiskDeclaration;
 use transition_core_storage_declaration::disk_declaration::parts::DiskDeclarationParts;
 use transition_core_storage_declaration::file_system::FileSystem;
@@ -19,9 +20,13 @@ use transition_core_storage_declaration::role::Role;
 use transition_core_storage_declaration::role_table::RoleTable;
 use transition_core_storage_declaration::role_table::parts::RoleTableParts;
 use transition_core_storage_declaration::serial::Serial;
+use transition_core_storage_declaration::subpool::Subpool;
+use transition_core_storage_declaration::subpool::parts::SubpoolParts;
 use transition_core_storage_declaration::tool::Tool;
 use transition_core_storage_declaration::tools::Tools;
 use transition_core_storage_declaration::tools::parts::ToolsParts;
+use transition_core_storage_declaration::volume::Volume;
+use transition_core_storage_declaration::volume::parts::VolumeParts;
 use transition_core_storage_partition::identifier::Identifier;
 use transition_core_storage_partition::kind::Kind;
 use transition_core_storage_partition::name::Name;
@@ -86,6 +91,51 @@ pub fn table_factory() -> Table {
     Table::from(parts)
 }
 
+fn tools_factory(prefix: &str, stated_tools: &[&str]) -> Tools {
+    let named = |name: &str| {
+        stated_tools
+            .contains(&name)
+            .then(|| tool(&format!("{prefix}-{name}")))
+    };
+    Tools::from(ToolsParts {
+        probe: named("probe"),
+        creation: named("creation"),
+        growth: named("growth"),
+        migration: None,
+        shrinkage: None,
+        mount: named("mount"),
+        opening: named("opening"),
+        closing: named("closing"),
+    })
+}
+
+pub fn dataset_declaration_factory() -> Declaration {
+    let file_system_parts = FileSystemParts {
+        tools: tools_factory("zfs", &["probe", "creation", "mount"]),
+        mount_points: vec![MountPoint::from("/")],
+        replication: Replication::First,
+    };
+    let volume_parts = VolumeParts {
+        name: LayerName::from("root"),
+        device: DevicePath::from("vault/root"),
+        tools: tools_factory("dataset", &["probe", "creation"]),
+        file_system: Some(FileSystem::from(file_system_parts)),
+    };
+    let subpool_parts = SubpoolParts {
+        tools: tools_factory("pool", &["probe", "creation", "opening", "closing"]),
+        volumes: vec![Volume::from(volume_parts)],
+    };
+    let partition_parts = PartitionLayerParts {
+        name: LayerName::from("root"),
+        number: PartitionNumber::from(1),
+        opening: None,
+        subpool: Some(Subpool::from(subpool_parts)),
+        file_system: None,
+        shrinkage: None,
+    };
+    partition_declaration_factory(PartitionLayer::from(partition_parts))
+}
+
 pub fn declaration_factory() -> Declaration {
     let tools_parts = ToolsParts {
         probe: Some(tool("ext4-probe")),
@@ -110,6 +160,10 @@ pub fn declaration_factory() -> Declaration {
         file_system: Some(FileSystem::from(file_system_parts)),
         shrinkage: None,
     };
+    partition_declaration_factory(PartitionLayer::from(partition_parts))
+}
+
+fn partition_declaration_factory(partition: PartitionLayer) -> Declaration {
     let role_table_parts = RoleTableParts {
         role: Role::from("target"),
         table: table_factory(),
@@ -118,7 +172,7 @@ pub fn declaration_factory() -> Declaration {
         name: PoolName::from("system"),
         roles: vec![Role::from("target")],
         tables: vec![RoleTable::from(role_table_parts)],
-        partitions: vec![PartitionLayer::from(partition_parts)],
+        partitions: vec![partition],
     };
     let disk_parts = DiskDeclarationParts {
         role: Role::from("target"),

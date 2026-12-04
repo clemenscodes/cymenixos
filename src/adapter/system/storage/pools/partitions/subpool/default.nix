@@ -13,12 +13,17 @@ let
     program = structure.field type.text { };
     overhead = structure.field type.integer { };
   };
+  volume_installation = structure "volume installation" {
+    probe = structure.field type.text { };
+    creation = structure.field type.text { };
+  };
   installation = structure "subpool installation" {
     probe = structure.field type.text { };
     creation = structure.field type.text { };
     opening = structure.field type.text { };
     closing = structure.field type.text { };
     growth = structure.field (type.option type.text) { default = null; };
+    volumes = structure.field (type.map volume_installation) { default = { }; };
   };
 in
 port {

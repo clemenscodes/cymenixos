@@ -30,6 +30,7 @@ let
   };
   kernel_work = structure "kernel work" {
     parameters = list_field type.text;
+    module_sets = list_field type.text;
     blacklisted_modules = list_field type.text;
     tunables = field (type.map type.text) { default = { }; };
   };

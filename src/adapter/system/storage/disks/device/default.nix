@@ -98,6 +98,7 @@ let
       volume_document = place: subpool: name: {
         inherit name;
         device = subpool.devices.${name}.path;
+        tools = tools (subpool.installation.volumes.${name} or { });
         file_system =
           let
             file_system = volume_file_systems."${place}.${name}" or null;

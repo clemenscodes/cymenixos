@@ -60,10 +60,11 @@ in
     };
   }
   {
-    name = "a kernel receives its parameters, the modules it never loads and its tunables";
+    name = "a kernel receives its parameters, refused modules, module sets and tunables";
     outcome = attrNames work.kernel.fields;
     expectation = [
       "blacklisted_modules"
+      "module_sets"
       "parameters"
       "tunables"
     ];

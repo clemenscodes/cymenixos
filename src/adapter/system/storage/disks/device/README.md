@@ -10,8 +10,9 @@ The adapter knows no tool of a format. Every layer of the storage states the pro
 `installation` in its interface beside its writer, and the document names them in the order of the
 tree, as the writer of an image composes the writers: every disk by its role and serial; every pool
 with the table of every role, the description its pool states; the layer of every partition by its
-name and number, with its `opening` where the unlocking opens it, its subpool with the device and
-the file system of every volume, or its file system, `first` where only the first disk of the pool
+name and number, with its `opening` where the unlocking opens it, its subpool with the device, the
+tools its subpool states for it and the file system of every volume, or its file system, `first`
+where only the first disk of the pool
 has it and `every` for the EFI system partition that the firmware of the pool adds to every
 disk, and the `shrinkage` of its file system, which an encryption in place needs; the unlocking
 with its tools, the source of its key and the overhead of its header; the swap and the persistence

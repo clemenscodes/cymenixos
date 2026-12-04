@@ -492,6 +492,7 @@ impl<C: StorageComposition> SynchronousQueryHandler<InspectionRequest> for Stora
 mod tests {
     use super::*;
     use crate::fixture::storage::declaration_factory::STORAGE_SERIAL;
+    use crate::fixture::storage::declaration_factory::dataset_declaration_factory;
     use crate::fixture::storage::declaration_factory::declaration_factory;
     use crate::fixture::storage::declaration_factory::table_factory;
     use crate::fixture::storage::service_fixture::STORAGE_GENERATION;
@@ -610,6 +611,42 @@ mod tests {
             journal
                 .entries
                 .contains(&String::from("overwritten pool system disk target"))
+        );
+    }
+
+    #[test]
+    fn a_volume_with_tools_of_its_own_is_created_by_them_and_not_by_a_device() {
+        let parts = ServiceFixtureParts {
+            declaration: dataset_declaration_factory(),
+            table: Some(table_factory()),
+            world: StorageWorld::default(),
+        };
+        let fixture = ServiceFixture::from(parts);
+
+        let outcome = fixture.service.dispatch_command(installation_request());
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        let journal = fixture.journal.borrow();
+        let runs: Vec<&str> = journal.runs.iter().map(String::as_str).collect();
+        let creations: Vec<&str> = runs
+            .iter()
+            .copied()
+            .filter(|run| run.contains("-creation"))
+            .collect();
+        assert_eq!(
+            creations,
+            vec![
+                "pool-creation /dev/target1",
+                "dataset-creation vault/root",
+                "zfs-creation vault/root",
+            ]
+        );
+        assert!(
+            journal
+                .entries
+                .contains(&String::from("created volume system.root.root")),
+            "{:?}",
+            journal.entries
         );
     }
 

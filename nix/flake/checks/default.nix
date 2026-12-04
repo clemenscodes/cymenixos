@@ -73,6 +73,9 @@ let
   case_directories = source_case_directories ++ [
     "nix/flake/machine_run"
   ];
+  zfs_installation = callPackage ./zfs_installation {
+    inherit core machine_run platform;
+  };
   usb_installation_set = callPackage ./usb_installation {
     inherit machine_run platform;
   };
@@ -149,6 +152,14 @@ in
   };
   usb_installation = usb_installation_set.rehearsal;
   usb_installation_image = usb_installation_set.image;
+  zfs_installation_1 = zfs_installation {
+    disk_count = 1;
+    layout = null;
+  };
+  zfs_installation_3 = zfs_installation {
+    disk_count = 3;
+    layout = "raidz1";
+  };
   bios_installation = bios_installation_set.rehearsal;
   bios_installation_image = bios_installation_set.image;
   libreboot_installation = libreboot_installation_set.rehearsal;
