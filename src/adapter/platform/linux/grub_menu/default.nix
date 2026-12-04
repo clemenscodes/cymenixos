@@ -25,7 +25,7 @@ let
     image_formats = field (type.list image_format) { default = [ "png" ]; };
   };
   signature_settings = structure "grub signature" {
-    home = field type.text { };
+    public_keys = list_field type.text;
     signer = field (type.option type.text) { default = null; };
   };
   appearance_settings = structure "grub appearance" {
@@ -82,7 +82,18 @@ let
         boot_directory = files.directory;
         menu_directory = dirOf menu_path;
       };
-      transition_steps = look.steps ++ archive_part.steps;
+      link_steps = optional (files.mount_point != "/") (
+        process.program_step "boot_link" "${packages.coreutils}/bin/ln"
+          [
+            "--symbolic"
+            "--no-dereference"
+            "--force"
+            "."
+            "${files.mount_point}/boot"
+          ]
+          [ "activation" ]
+      );
+      transition_steps = look.steps ++ archive_part.steps ++ link_steps;
       transition_presence = transition_steps != [ ] || signature_part.steps != [ ];
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         steps = {

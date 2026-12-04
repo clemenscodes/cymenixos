@@ -13,13 +13,23 @@ let
     findutils
     gnupg
     lib
+    pinentry-curses
     writeShellApplication
     ;
-  inherit (lib) escapeShellArg optionals optionalString;
+  inherit (lib)
+    concatMapStringsSep
+    escapeShellArg
+    optionals
+    optionalString
+    ;
   inherit (process) program_step;
+  home = "/run/cymenixos/signature";
   signer_flag = optionalString (
     settings != null && settings.signer != null
   ) "--local-user ${escapeShellArg settings.signer} ";
+  key_imports = concatMapStringsSep "\n" (
+    key: "gpg --batch --quiet --import ${escapeShellArg key}"
+  ) (if settings == null then [ ] else settings.public_keys);
   signature_program = writeShellApplication {
     name = "boot-signature";
     runtimeInputs = [
@@ -29,9 +39,15 @@ let
     ];
     text = ''
       root="$1"
-      export GNUPGHOME=${
-        escapeShellArg (if settings == null then "" else settings.home)
-      }
+      export GNUPGHOME=${home}
+      rm --recursive --force "$GNUPGHOME"
+      mkdir --parents --mode 0700 "$GNUPGHOME"
+      echo "pinentry-program ${pinentry-curses}/bin/pinentry-curses" > "$GNUPGHOME/gpg-agent.conf"
+      if tty_path=$(tty); then
+        export GPG_TTY="$tty_path"
+      fi
+      ${key_imports}
+      gpg --batch --card-status > "$GNUPGHOME/card"
       for directory in "$root${boot_directory}" "$root${menu_directory}"; do
         if [ ! -d "$directory" ]; then
           continue
@@ -49,6 +65,8 @@ let
             fi
           done
       done
+      gpgconf --kill all
+      rm --recursive --force "$GNUPGHOME"
     '';
   };
 in

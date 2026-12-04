@@ -282,6 +282,10 @@ impl MountTable for StorageFake {
     fn try_unmount_tree(&self, _: &str) -> Result<(), Self::Error> {
         Ok(())
     }
+
+    fn try_bind_system_trees(&self, _: &str) -> Result<(), Self::Error> {
+        Ok(())
+    }
 }
 
 impl TreePlacement for StorageFake {

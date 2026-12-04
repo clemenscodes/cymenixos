@@ -24,7 +24,7 @@ let
       echo "error: flash_rescue: the rescue admitted a stranger" >&2
       exit 1
     fi
-    ${session ./foreign_code/owner_key "'echo probe: rescue session > /dev/console'"}
+    ${session ./foreign_code/owner_key "'echo probe: rescue session > /dev/ttyS0'"}
   '';
 in
 machine_run.gate {
@@ -51,4 +51,5 @@ machine_run.gate {
     }
   ];
   success_report = "probe: rescue session";
+  error_reports = [ "Press any key to continue" ];
 }

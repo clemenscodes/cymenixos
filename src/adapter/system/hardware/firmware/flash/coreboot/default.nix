@@ -72,14 +72,16 @@ let
       menuentry "cymenixos" --unrestricted {
         set check_signatures=no
         search --no-floppy --set=root --file /boot/grub/grub.cfg
-        if [ ! -f /boot/grub/grub.cfg.sig ]; then
+        if [ -f /boot/grub/grub.cfg.sig ]; then
+          set check_signatures=enforce
+          configfile /boot/grub/grub.cfg
+        else
+          set check_signatures=enforce
           echo "flash: the menu of the disk has no signature"
         fi
-        set check_signatures=enforce
-        configfile /boot/grub/grub.cfg
       }
       menuentry "rescue" --unrestricted {
-        linux (cbfsdisk)/rescue/kernel console=tty0 console=ttyS0,115200
+        linux (cbfsdisk)/rescue/kernel console=ttyS0,115200 console=tty0
         initrd (cbfsdisk)/rescue/initramfs
       }
     '';

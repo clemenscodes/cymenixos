@@ -26,6 +26,10 @@ const SYSTEM_PARTITION_TYPE: &str = "vfat";
 const RECURSIVE_OPTION: &str = "--recursive";
 const MOUNT_ABSENCE_STATUS: i32 = 32;
 const DIRECTORY_MODE: u32 = 0o700;
+const SYSTEM_TREE_MODE: u32 = 0o755;
+const SYSTEM_TREES: [&str; 4] = ["/dev", "/proc", "/sys", "/run"];
+const RECURSIVE_BIND_OPTION: &str = "--rbind";
+const RECURSIVE_SLAVE_OPTION: &str = "--make-rslave";
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub struct MountTable;
@@ -125,6 +129,26 @@ impl mount_table::MountTable for MountTable {
             })?;
         let arguments = [TYPE_OPTION, SYSTEM_PARTITION_TYPE, device.text(), path];
         try_run_program(MOUNT_PROGRAM, &arguments)
+    }
+
+    fn try_bind_system_trees(&self, root: &str) -> Result<(), Self::Error> {
+        for tree in SYSTEM_TREES {
+            let target = format!("{root}{tree}");
+            DirBuilder::new()
+                .recursive(true)
+                .mode(SYSTEM_TREE_MODE)
+                .create(&target)
+                .map_err(|source| Error::Directory {
+                    path: target.clone(),
+                    description: source.to_string(),
+                })?;
+            if self.try_read_mount_presence(&target)? == MountPresence::Presence {
+                continue;
+            }
+            try_run_program(MOUNT_PROGRAM, &[RECURSIVE_BIND_OPTION, tree, &target])?;
+            try_run_program(MOUNT_PROGRAM, &[RECURSIVE_SLAVE_OPTION, &target])?;
+        }
+        Ok(())
     }
 
     fn try_unmount(&self, path: &str) -> Result<(), Self::Error> {

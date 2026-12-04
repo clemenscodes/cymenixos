@@ -276,7 +276,16 @@ impl remote_host::RemoteHost for RemoteHost {
         }
         let start = Instant::now();
         let remote_command = installation_command(installation);
-        self.try_run(address, HostKind::Image, &remote_command, Stdio::null())?;
+        let status = self
+            .session(address, HostKind::Image)
+            .arg("-t")
+            .arg(&remote_command)
+            .stdin(Stdio::inherit())
+            .status()
+            .map_err(|source| command_error("ssh", &source))?;
+        if !status.success() {
+            return Err(command_error("ssh", &format!("{remote_command}: {status}")));
+        }
         report("installed", start);
         Ok(())
     }

@@ -99,9 +99,13 @@ in
     '';
   }
   {
-    name = "a menu without appearance and early files contributes nothing";
-    outcome = plain_outcome.contributions;
-    expectation = [ ];
+    name =
+      "a menu without appearance and early files on a boot file system of its own "
+      + "contributes only the link of boot";
+    outcome =
+      map (step: step.name)
+        (builtins.head plain_outcome.contributions).value.steps.boot;
+    expectation = [ "boot_link" ];
   }
   {
     name = "an entry with early files loads their archive where it exists";

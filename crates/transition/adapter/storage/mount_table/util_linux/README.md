@@ -7,3 +7,8 @@ the status is 32 or the path does not exist. The EFI system partition is mounted
 is released with `umount`, and a tree of mounts with `umount --recursive` where its root is a
 mount point. Every program that ends with an error yields an error with its invocation, its status
 and its standard error.
+
+Before an installation boots its generation below a root, it binds `/dev`, `/proc`, `/sys` and
+`/run` of the running system recursively into that root as slaves, so a step of that generation
+reaches the devices of the machine, such as a card that signs the boot files, and the recursive
+unmount of the root at the end of the installation leaves the trees of the running system alone.

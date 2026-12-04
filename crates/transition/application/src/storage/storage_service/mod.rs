@@ -370,6 +370,9 @@ impl<C: StorageComposition> StorageService<C> {
         let copy_line = format!("copied {copy_count} paths");
         self.report_sink.record_line(&copy_line);
         self.try_place_key(declaration, key_choice)?;
+        self.mount_table
+            .try_bind_system_trees(INSTALLATION_ROOT)
+            .map_err(|error| storage_error("mount table", &error))?;
         self.transition.try_boot(generation)?;
         walk.try_install_boot_code()?;
         self.mount_table

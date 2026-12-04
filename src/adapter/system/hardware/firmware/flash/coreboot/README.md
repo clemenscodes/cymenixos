@@ -13,9 +13,10 @@ of the rescue, and changes a copy of the saved image, so the image never enters 
 - The menu names the `superuser` of the settings with the `password_hash`, so editing an entry and
   the command line need the password, while both entries start without it. Its first entry finds
   `/boot/grub/grub.cfg` on the disks with the check of signatures off, since the search only
-  opens the file to find it and loads nothing, states
-  `flash: the menu of the disk has no signature` where its signature is missing,
-  turns the check on again and loads it, and where that fails, such as when the disk does
+  opens the file to find it and loads nothing, turns
+  the check on again and loads it where its signature exists, and otherwise states
+  `flash: the menu of the disk has no signature` and ends without an error, so GRUB falls back at
+  once instead of waiting for a key, and where that fails, such as when the disk does
   not start or a file lacks a valid signature, GRUB falls back to its second entry, the rescue.
 - The rescue is the `kernel` of the part `rescue_kernel` and the `initramfs` of the part
   `rescue_initramfs` with an archive behind it that contains the host key, below `rescue` in the

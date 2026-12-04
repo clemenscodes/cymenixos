@@ -12,7 +12,7 @@ let
       menu_directory = "/boot/grub";
     };
   signed = outcome {
-    home = "/home/owner/.gnupg";
+    public_keys = [ "/keys/card.gpg" ];
     signer = "0123ABCD";
   };
   step = head signed.steps;

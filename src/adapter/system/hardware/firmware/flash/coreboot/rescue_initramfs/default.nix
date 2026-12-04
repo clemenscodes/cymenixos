@@ -40,10 +40,11 @@ let
           continue
         fi
         ip link set "$name" up
-        udhcpc -i "$name" -n -q -t 5 -s /etc/udhcpc.script || true
+        udhcpc -i "$name" -b -s /etc/udhcpc.script
       done
       dropbear -R -s -j -k -E -p ${toString port}
       echo "rescue: ready" > /dev/console
+      echo "rescue: ready" > /dev/ttyS0 || true
       while true; do
         setsid cttyhack sh
       done

@@ -16,6 +16,10 @@ look of the menu before the first start of a generation, even where another syst
 point of the boot files is the `location` of `platform.boot_menu`, so the menu and the writers of
 the disks name every boot file the same way.
 
-Its setting `signature` names the `home` of GnuPG of the owner and maybe the `signer`, so the
-part `signature` signs the menu and the boot files in the plan `signature`, for a GRUB in a flash
-that checks signatures.
+Its setting `signature` names the `public_keys` of the cards and maybe the `signer`, so the part
+`signature` signs the menu and the boot files in the plan `signature` with the card plugged into
+the machine, for a GRUB in a flash that checks signatures.
+
+Where the boot files live on a file system of their own, a step of the transition and of the boot
+links `boot` in that file system to `.`, so a GRUB that looks for `/boot/grub/grub.cfg` on every
+disk, such as the GRUB of a flash, finds the menu there as well.

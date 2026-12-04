@@ -14,6 +14,8 @@ pub trait MountTable: DrivenPort {
         path: &str,
     ) -> Result<(), Self::Error>;
 
+    fn try_bind_system_trees(&self, root: &str) -> Result<(), Self::Error>;
+
     fn try_unmount(&self, path: &str) -> Result<(), Self::Error>;
 
     fn try_unmount_tree(&self, path: &str) -> Result<(), Self::Error>;
