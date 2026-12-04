@@ -131,10 +131,22 @@ in
         predecessors = [ ];
       }
       {
+        name = "secret_directory";
+        predecessors = [ ];
+      }
+      {
         name = "secret_mail_password";
-        predecessors = [ "age_key" ];
+        predecessors = [
+          "age_key"
+          "secret_directory"
+        ];
       }
     ];
+  }
+  {
+    name = "sops makes the directory of the secrets a directory before the first secret";
+    outcome = argument_texts (named_step mail "secret_directory");
+    expectation = [ "/home/alice/.config/sops-nix/secrets" ];
   }
   {
     name = "sops generates the key of age in the home of its user";
@@ -183,6 +195,7 @@ in
     });
     expectation = [
       "age_key"
+      "secret_directory"
       "secret_ssh_id_ed25519_key"
     ];
   }
@@ -204,6 +217,7 @@ in
     expectation = {
       alice = [
         "age_key"
+        "secret_directory"
         "secret_mail_password"
       ];
       bob = [ "age_key" ];

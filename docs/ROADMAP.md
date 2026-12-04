@@ -247,6 +247,21 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-12-03) There is one command line, `cymenixos`.
 - (owner, 2026-12-03) The storage is rebuilt with domain driven design and hexagonal
   architecture, after the model of `rust-harness-template`.
+- (owner, 2026-12-04) A switch overwrites what it finds at the paths it declares; whoever wants
+  something kept across a switch declares it. NixOS beside CymenixOS is only the fallback of a
+  failed deployment.
+- (owner, 2026-12-04) amaru moves to CymenixOS with the storage of the issues #253 and #254 of the
+  earlier igris, and nani is the real machine it is tested on; the code serves one disk as well
+  as three.
+- (owner, 2026-12-04) A deployment over SSH kexecs into a system in memory, the method of
+  nixos-anywhere, and brings the disks into the format the machine declares; no USB stick is
+  needed to deploy or to rescue a start.
+- (owner, 2026-12-04) A machine of Libreboot has a system of rescue with SSH and its
+  initramfs in its flash. Access to it is always encrypted and only the owner's: his YubiKeys and
+  Nitrokeys, each enrolled alike, a password of the superuser of GRUB, and the flash protected
+  against writing.
+- (owner, 2026-12-04) With the SSH of the initramfs and the rescue in the flash, NixOS as the
+  fallback goes completely.
 
 ## Open
 

@@ -1,0 +1,114 @@
+# Deployment onto the storage of the design
+
+This note is a plan under `docs/plans`, so it decides nothing. It is the path to a machine whose
+storage follows `docs/ARCHITECTURE.md` under "Storage" and the decisions of the owner of
+2026-11-29 in `docs/ROADMAP.md`: several disks as one pool of ZFS, a `/boot` that never fills up,
+and the unlock from afar. It brings over the designs of the issues #253 (a root on ZFS) and #254
+(the unlock from afar) of the earlier igris on its branch `legacy`, and the method of
+nixos-anywhere for a deployment over SSH. The first real machine to receive it has one disk on
+SATA and Libreboot; the machine it is for has three disks of NVMe and UEFI. Every step is written
+for a pool of one to any number of disks, so the same code serves both.
+
+## The storage
+
+```nix
+system.storage.pools.system = {
+  adapter = "gpt";
+  disks = [ <every disk of the machine> ];
+  firmware.adapter = "<uefi or bios; none for libreboot>";
+  partitions = {
+    boot = {
+      position = 1;
+      size = "16G";
+      subpool = {
+        adapter = "lvm";
+        volumes.boot = {
+          size = "2G";
+          growth = { reserve = "1G"; step = "1G"; limit = "16G"; };
+          filesystem = { adapter = "ext4"; mount_point = "/boot"; };
+        };
+      };
+    };
+    vault = {
+      position = 2;
+      encryption = "ciphertext";
+      subpool = {
+        adapter = "zfs";
+        adapters.zfs.layout = "<raidz1 for three disks, single for one>";
+        volumes = {
+          root = { mount_point = "/"; wipe = true; };
+          nix.mount_point = "/nix";
+          persist.mount_point = "/persist";
+        };
+      };
+    };
+  };
+};
+```
+
+- `/boot` is plaintext ext4 on LVM, which every GRUB reads without a passphrase, the one of
+  Libreboot in the flash among them. The kernels never block a switch: the volume grows by its
+  rule `growth` before a transition writes boot files, and the oldest generations its rule
+  `retention` does not keep go before anything else.
+- `vault` is ZFS with its native encryption, `raidz1` across three disks or a single vdev on one,
+  so the same declaration differs only in its disks and its layout. `root` returns to its empty
+  snapshot at every start, as the impermanence of #253 does with `zfs rollback`.
+- Nothing is decrypted before the initramfs, so the initramfs unlocks after the network is up.
+
+## The milestones
+
+Every milestone is a gate in QEMU first, with one disk and with three, and then the machine with
+one disk.
+
+| Milestone | Content | Gate |
+|---|---|---|
+| D1 | the subpool `zfs`: a pool on the partition of that name on every disk with its `layout`, native encryption where the partition states `ciphertext`, a dataset for every volume with its mount point, `wipe` through a rollback to the empty snapshot, the probe, the creation, the opening through `zpool import` and `zfs load-key` in the initramfs, and the closing; the module of ZFS built for the kernel of the flavor | `zfs_installation`: install onto one disk and onto three, boot, write a file to `/persist` and to `/`, boot again, find the first and not the second |
+| D2 | the boot volume that never fills up: the rule `growth` of a volume of LVM with `reserve`, `step` and `limit`, the rule `retention` of the boot files, the computation of the space before a transition writes boot files, and the service of `lvm` that grows the volume once its reserve is reached | `boot_growth`: generations with large kernels until the volume grows, then until the oldest go, and a refusal before anything is written where neither helps |
+| D3 | `system.storage.unlocking.endpoint` with the adapter `dropbear`: the network of the initramfs through `dhcp` or a static address, the keys of every account with the grant `machine_authority.act` and `origin.network`, and a session whose passphrase opens the factor of the policy, the passphrase of ZFS among them; the same session is the shell of rescue wherever a step of the initramfs fails, beside the console, whose keyboard the initramfs contains | `remote_unlock`: the gate unlocks the machine over SSH into the initramfs, and a step made to fail leaves the session open |
+| D4 | the deployment over SSH: `cymenixos deploy <host> <generation>` copies a system of the installation that lives in memory, kexecs into it, copies the closure of the generation, and runs `cymenixos install --overwrite <serial>` for every disk the person names, then reboots; a failure leaves the system in memory reachable over SSH | `kexec_deployment`: a machine of NixOS in QEMU, deployed over SSH onto the storage above, boots and unlocks over SSH |
+| D5 | the first real machine, over SSH, with the plan of `docs/plans/HARDWARE.md` for what QEMU cannot show; the deployment replaces its disk, and NixOS goes with it, since the endpoint of D3 and the rescue of D6 take its place as the fallback | the machine boots, unlocks from afar and runs its desktop |
+| D6 | the system of rescue in the flash of a machine of Libreboot: a kernel and an initramfs with the network and the endpoint of D3 in its CBFS beside GRUB, the entry of GRUB that starts it where the start from the disk fails, and the protections below | `flash_rescue`: the image of the flash boots in QEMU through coreboot and SeaBIOS, its GRUB refuses a kernel without a signature of an enrolled card, falls back to the rescue where the disk does not start, and the rescue takes a key of the owner over SSH and refuses every other |
+
+D4 needs nothing on the machine but SSH and kexec, as nixos-anywhere does, so no stick is needed
+to deploy, and D3 makes every failure of a start reachable over SSH. A failure that leaves no
+bootable disk, such as a loss of power while the disk is written, needs a source outside the
+disk: a pool of several disks keeps a copy of the boot partitions on every disk, and a machine of
+Libreboot has the system of rescue of D6 in its flash.
+
+## The access to the rescue and to the unlock
+
+What the flash or the plaintext `/boot` contains can be read by whoever has the machine in hand or is root
+on it, so neither ever contains a secret, only public keys and hashes.
+
+- **Only the owner logs in.** The endpoint is `dropbear`, which accepts keys of FIDO2 of the type
+  `sk-ssh-ed25519@openssh.com`: one key generated on each YubiKey and each Nitrokey of the owner,
+  each enrolled alike, so no hardware key is a weaker fallback, as the model of the earlier
+  igris enrolls every card alike. No password, no interactive login, no forwarding of an agent or
+  of a port.
+- **The host of the rescue is a host of its own.** Its host key differs from those of the
+  system and of the initramfs, so the client pins it under a name of its own, and a key copied
+  from the flash never passes for the running system.
+- **No secret crosses the session alone.** `cymenixos unlock` on the client answers the
+  challenge of a factor with the card of its person, as "Wake and unlock from afar" in
+  `docs/ARCHITECTURE.md` states, so a session to a host that imitates the rescue receives no key
+  that opens the disks by itself.
+- **The flash runs only what a card of the owner signed.** Its GRUB checks the signature of every
+  kernel and initramfs with `check_signatures` against the public keys of the OpenPGP applets of
+  every card, embedded into its core, the rescue in the flash among them, as phase 3 of the
+  earlier igris signs on the card.
+- **The menu of GRUB in the flash needs the password of its superuser** to be edited or to reach
+  its command line; a start of an entry needs none. The flash contains the hash of the password.
+- **The flash protects itself against writing.** coreboot sets the lock of the configuration of
+  its controller and the protected ranges of SPI at every start, so neither a compromised system
+  nor its root rewrites the flash; only an external programmer does.
+- **The rescue starts only when it is needed,** through the fallback of the GRUB in the flash
+  once the start from the disk fails, or by its entry, and it contains no key of WireGuard, of age or
+  of the disks, so it is reached in the local network or through a tunnel that ends there.
+
+What remains is the person with the machine and an external programmer, who can rewrite the
+flash; the data stay encrypted on the disks, and no key of them is ever on the machine.
+
+## Open points for the owner
+
+1. The name of the request of D4, `cymenixos deploy`, and whether it lives in the family
+   `transition`.

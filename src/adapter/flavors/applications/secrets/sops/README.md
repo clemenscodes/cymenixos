@@ -16,3 +16,8 @@ identities are the structure `identities` of `core.secrets`. A step before every
 the key of `age` where the file is absent, as sops-nix does, so a missing key never stops the
 decryption with the key of SSH. `.config/sops` and `.config/sops-nix` are directories the machine
 keeps across starts. Its interface offers the directory of the secrets, relative to the home.
+
+The step `secret_directory` before every secret makes the `directory` a directory: whatever else
+is at its path, such as the link into the directory of the runtime that sops-nix of NixOS leaves
+there and that is gone after a start, is replaced, since only what the machine declares lasts
+across a switch.

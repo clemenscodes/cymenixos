@@ -24,7 +24,12 @@ let
     sops
     writeShellApplication
     ;
-  inherit (lib) concatMapStrings optionalAttrs toLower;
+  inherit (lib)
+    concatMapStrings
+    optional
+    optionalAttrs
+    toLower
+    ;
   inherit (structure) field;
   inherit (cymenixos.linux.structures.secrets) identities;
   key_program = writeShellApplication {
@@ -62,6 +67,18 @@ let
     '';
   };
   decryption_path = "${decryption_program}/bin/decrypt_account_secret";
+  directory_program = writeShellApplication {
+    name = "secret_directory";
+    runtimeInputs = [ coreutils ];
+    text = ''
+      directory="$1"
+      if [ -L "$directory" ] || { [ -e "$directory" ] && [ ! -d "$directory" ]; }; then
+        rm --force "$directory"
+      fi
+      mkdir --parents "$directory"
+    '';
+  };
+  directory_step_name = "secret_directory";
   extraction_segment = segment: "[\"${segment}\"]";
   extraction =
     name:
@@ -129,6 +146,13 @@ adapter {
         age_key_file
       ];
       key_step = process.step key_step_name key_invocation { };
+      directory_invocation =
+        process.invocation "${directory_program}/bin/secret_directory"
+          [
+            (home_path directory)
+          ];
+      directory_step = process.step directory_step_name directory_invocation { };
+      secret_presence = node.names != [ ];
       decryption_invocation =
         name:
         let
@@ -142,14 +166,21 @@ adapter {
       decryption_step =
         name:
         process.step (decryption_step_name name) (decryption_invocation name) {
-          predecessors = [ key_step_name ];
+          predecessors = [
+            key_step_name
+            directory_step_name
+          ];
         };
     in
     {
       interface = { inherit directory; };
       contributions = [
         (contribution ports.preferences {
-          activation.steps = [ key_step ] ++ map decryption_step node.names;
+          activation.steps = [
+            key_step
+          ]
+          ++ optional secret_presence directory_step
+          ++ map decryption_step node.names;
           persistence.directories = persistent_directories;
         })
       ];
