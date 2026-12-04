@@ -1,0 +1,21 @@
+[package]
+name = "transition_adapter_storage_partition_table_sfdisk"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_driven_design_core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+transition_application.workspace = true
+transition_core_storage_declaration.workspace = true
+transition_core_storage_disk.workspace = true
+transition_core_storage_inventory.workspace = true
+transition_core_storage_partition.workspace = true
+transition_core_storage_placement.workspace = true
+transition_core_storage_size.workspace = true
+transition_core_storage_table.workspace = true

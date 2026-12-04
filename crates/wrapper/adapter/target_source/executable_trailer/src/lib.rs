@@ -11,7 +11,7 @@ use wrapper_application::port::target_source;
 pub use error::Error;
 use error::parts::ErrorParts;
 
-const TARGET_MARKER: &str = "cymenixos-wrapper-target ";
+const TARGET_MARKER: &str = "cymenixos wrapper target ";
 const TRAILER_LIMIT: u64 = 4096 + 64;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -105,7 +105,7 @@ mod tests {
     fn the_last_line_of_the_wrapper_names_its_program() -> Result<(), Error> {
         let mut content = b"\x7fELF\0\x02\x01\n\xff\0binary".to_vec();
         content
-            .extend_from_slice(b"\ncymenixos-wrapper-target /nix/store/a-hyprland/bin/Hyprland\n");
+            .extend_from_slice(b"\ncymenixos wrapper target /nix/store/a-hyprland/bin/Hyprland\n");
         let source = try_create_source("trailer", &content)?;
 
         let target = source.try_read_target();
@@ -118,7 +118,7 @@ mod tests {
     fn the_program_is_read_from_the_tail_of_a_long_wrapper() -> Result<(), Error> {
         let mut content = vec![0u8; 65536];
         content.extend_from_slice(
-            b"\ncymenixos-wrapper-target /nix/store/a-keyring/bin/gnome-keyring-daemon\n",
+            b"\ncymenixos wrapper target /nix/store/a-keyring/bin/gnome-keyring-daemon\n",
         );
         let source = try_create_source("long", &content)?;
 
@@ -133,7 +133,7 @@ mod tests {
 
     #[test]
     fn a_wrapper_without_the_line_of_its_program_is_an_error() -> Result<(), Error> {
-        let content = b"\x7fELF\0\x02\x01cymenixos-wrapper-target /nix/store/a-hyprland\0binary";
+        let content = b"\x7fELF\0\x02\x01cymenixos wrapper target /nix/store/a-hyprland\0binary";
         let source = try_create_source("absence", content)?;
 
         let target = source.try_read_target();
@@ -144,7 +144,7 @@ mod tests {
 
     #[test]
     fn a_program_that_is_no_absolute_path_is_an_error() -> Result<(), Error> {
-        let content = b"\x7fELF\ncymenixos-wrapper-target bin/Hyprland\n";
+        let content = b"\x7fELF\ncymenixos wrapper target bin/Hyprland\n";
         let source = try_create_source("relative", content)?;
 
         let target = source.try_read_target();

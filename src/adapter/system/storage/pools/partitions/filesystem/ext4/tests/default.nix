@@ -28,7 +28,8 @@ let
       };
     };
   };
-  identifier = import ../../../../gpt/identifier {
+  identifier = cymenixos.storage.identifiers.partition {
+    serial = "S6B0NL0W000001";
     pool = "system";
     partition = "root";
   };

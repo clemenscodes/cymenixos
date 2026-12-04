@@ -1,0 +1,12 @@
+[package]
+name = "transition_core_storage_declaration"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_driven_design_core.workspace = true
+transition_core_storage_table.workspace = true

@@ -18,6 +18,7 @@ let
         inherit (cymenixos.packages) lib;
         coreutils = "/coreutils";
         util-linux = "/util-linux";
+        writeShellApplication = program: "/${program.name}\n${program.text}";
       };
       account_home = name: "/home/${name}";
     };
@@ -658,6 +659,25 @@ in
           "/persist/home/dave/.local/src"
         ];
       }
+    ];
+  }
+  {
+    name = "the installation of the persistence creates every directory below its location";
+    outcome =
+      let
+        result = outcome {
+          directories = [ persisted_directory ];
+          files = [ persisted_file ];
+        };
+        inherit (result.interface.installation) creation;
+      in
+      map (pattern: builtins.match pattern creation != null) [
+        ".*install --directory --mode=0700 \"[$]root\"'?/persist/var/lib'?.*"
+        ".*install --directory --mode=0755 \"[$]root\"'?/persist/etc'?.*"
+      ];
+    expectation = [
+      true
+      true
     ];
   }
 ]

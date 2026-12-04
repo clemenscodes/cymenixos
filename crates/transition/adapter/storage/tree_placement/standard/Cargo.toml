@@ -1,0 +1,12 @@
+[package]
+name = "transition_adapter_storage_tree_placement_standard"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_driven_design_core.workspace = true
+transition_application.workspace = true

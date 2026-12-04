@@ -4,6 +4,7 @@ mod error;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
+use std::io::Write;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
@@ -63,8 +64,21 @@ impl StateStore {
             .map_err(|source| path_error(&self.state_directory, &source))?;
         let text =
             serde_json::to_string_pretty(document).map_err(|source| path_error(&path, &source))?;
-        fs::write(&temporary_path, text).map_err(|source| path_error(&temporary_path, &source))?;
-        fs::rename(&temporary_path, &path).map_err(|source| path_error(&path, &source))
+        let bytes = text.as_bytes();
+        let mut temporary_file = fs::File::create(&temporary_path)
+            .map_err(|source| path_error(&temporary_path, &source))?;
+        temporary_file
+            .write_all(bytes)
+            .map_err(|source| path_error(&temporary_path, &source))?;
+        temporary_file
+            .sync_all()
+            .map_err(|source| path_error(&temporary_path, &source))?;
+        fs::rename(&temporary_path, &path).map_err(|source| path_error(&path, &source))?;
+        let directory = fs::File::open(&self.state_directory)
+            .map_err(|source| path_error(&self.state_directory, &source))?;
+        directory
+            .sync_all()
+            .map_err(|source| path_error(&self.state_directory, &source))
     }
 }
 

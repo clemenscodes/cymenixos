@@ -1,14 +1,10 @@
 use std::path::PathBuf;
 
-use clap::Parser;
+use clap::Args;
 
 use crate::command::Command;
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Parser)]
-#[command(
-    name = "cymenixos-lighting",
-    about = "Switches the lighting of every server of a configuration on and off and dims it"
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Args)]
 pub struct Arguments {
     #[arg(long)]
     configuration: PathBuf,
@@ -17,10 +13,12 @@ pub struct Arguments {
 }
 
 impl Arguments {
+    #[must_use]
     pub fn configuration(&self) -> &PathBuf {
         &self.configuration
     }
 
+    #[must_use]
     pub fn command(&self) -> &Command {
         &self.command
     }

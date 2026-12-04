@@ -13,6 +13,7 @@ let
   inherit (cymenixos.packages)
     btrfs-progs
     coreutils
+    e2fsprogs
     lib
     util-linux
     writeShellApplication
@@ -61,6 +62,192 @@ let
   subvolume_mount = subvolume_settings: {
     inherit (subvolume_settings) mount_point;
   };
+  signature_probe = cymenixos.linux.signature_probe { inherit cymenixos; };
+  status = cymenixos.storage.installation_status;
+  top_mount_text = ''
+    top=$(mktemp --directory --tmpdir btrfs-top.XXXXXX)
+    mount --types btrfs --options subvolid=5 "$device" "$top"
+  '';
+  top_unmount_text = ''
+    umount "$top"
+    rmdir "$top"
+  '';
+  installation_programs =
+    {
+      label,
+      subvolumes,
+      mount_options,
+    }:
+    let
+      subvolume_names = attrNames subvolumes;
+      subvolume_list = concatStringsSep " " subvolume_names;
+      probe = writeShellApplication {
+        name = "btrfs-probe";
+        runtimeInputs = [
+          btrfs-progs
+          coreutils
+          e2fsprogs
+          signature_probe
+          util-linux
+        ];
+        text = ''
+          device="$1"
+          if signature-probe "$device" btrfs; then
+            probe_status=0
+          else
+            probe_status=$?
+          fi
+          if [ "$probe_status" -eq ${toString status.contradiction} ]; then
+            found_format=$(blkid --probe --match-tag TYPE --output value "$device")
+            if [ "$found_format" = ext4 ]; then
+              superblock_text=$(tune2fs -l "$device")
+              block_size=""
+              while IFS=: read -r key value; do
+                if [ "$key" = "Block size" ]; then
+                  block_size="''${value// /}"
+                fi
+              done <<< "$superblock_text"
+              if [ "$block_size" = 4096 ]; then
+                echo "btrfs-probe: $device contains ext4, which btrfs-convert converts"
+                exit ${toString status.migration}
+              fi
+              echo "btrfs-probe: $device contains ext4 of $block_size bytes a block"
+            fi
+          fi
+          if [ "$probe_status" -ne ${toString status.presence} ]; then
+            exit "$probe_status"
+          fi
+          ${top_mount_text}probe_status=${toString status.presence}
+          subvolume_names=(${subvolume_list})
+          for name in "''${subvolume_names[@]}"; do
+            if [ ! -d "$top/$name" ]; then
+              echo "btrfs-probe: $device lacks subvolume $name"
+              probe_status=${toString status.incompleteness}
+            fi
+          done
+          ${top_unmount_text}exit "$probe_status"
+        '';
+      };
+      creation = writeShellApplication {
+        name = "btrfs-creation";
+        runtimeInputs = [
+          btrfs-progs
+          coreutils
+          signature_probe
+          util-linux
+        ];
+        text = ''
+          device="$1"
+          if signature-probe "$device" btrfs; then
+            probe_status=0
+          else
+            probe_status=$?
+          fi
+          if [ "$probe_status" -eq ${toString status.absence} ]; then
+            mkfs.btrfs --quiet --label "${label}" "$device"
+          elif [ "$probe_status" -ne ${toString status.presence} ]; then
+            echo "error: btrfs-creation: $device is not empty, refused" >&2
+            exit 1
+          fi
+          ${top_mount_text}subvolume_names=(${subvolume_list})
+          for name in "''${subvolume_names[@]}"; do
+            if [ ! -d "$top/$name" ]; then
+              mkdir --parents "$(dirname "$top/$name")"
+              btrfs --quiet subvolume create "$top/$name"
+            fi
+          done
+          ${top_unmount_text}'';
+      };
+      mount_case =
+        stated_mount:
+        let
+          option_text = concatStringsSep "," stated_mount.options;
+        in
+        ''
+          ${stated_mount.mount_point})
+            options="${option_text}"
+            ;;
+        '';
+      mount_cases = concatStrings (map mount_case mount_options);
+      mount = writeShellApplication {
+        name = "btrfs-mount";
+        runtimeInputs = [ util-linux ];
+        text = ''
+          device="$1"
+          root="$2"
+          mount_point="$3"
+          case "$mount_point" in
+          ${mount_cases}*)
+            echo "error: btrfs-mount: no mount point $mount_point on $device" >&2
+            exit 1
+            ;;
+          esac
+          mount --mkdir --types btrfs --options "$options" "$device" "$root$mount_point"
+        '';
+      };
+      growth = writeShellApplication {
+        name = "btrfs-growth";
+        runtimeInputs = [
+          btrfs-progs
+          coreutils
+          util-linux
+        ];
+        text = ''
+          device="$1"
+          ${top_mount_text}btrfs --quiet filesystem resize max "$top"
+          ${top_unmount_text}'';
+      };
+      shrinkage = writeShellApplication {
+        name = "btrfs-shrinkage";
+        runtimeInputs = [
+          btrfs-progs
+          coreutils
+          util-linux
+        ];
+        text = ''
+          device="$1"
+          reduction="$2"
+          device_bytes=$(blockdev --getsize64 "$device")
+          target_bytes=$((device_bytes - reduction))
+          ${top_mount_text}btrfs --quiet filesystem resize "$target_bytes" "$top"
+          ${top_unmount_text}'';
+      };
+      conversion = writeShellApplication {
+        name = "btrfs-conversion";
+        runtimeInputs = [
+          btrfs-progs
+          coreutils
+          e2fsprogs
+          util-linux
+        ];
+        text = ''
+          device="$1"
+          if check_text=$(e2fsck -f -p "$device" 2>&1); then
+            check_status=0
+          else
+            check_status=$?
+          fi
+          if [ "$check_status" -ge 4 ]; then
+            echo "error: btrfs-conversion: e2fsck status $check_status on $device: $check_text" >&2
+            exit 1
+          fi
+          if ! conversion_text=$(btrfs-convert --label "${label}" "$device" 2>&1); then
+            echo "error: btrfs-conversion: $conversion_text" >&2
+            exit 1
+          fi
+          ${top_mount_text}btrfs --quiet subvolume delete --commit-after "$top/ext2_saved"
+          ${top_unmount_text}${creation}/bin/btrfs-creation "$device"
+        '';
+      };
+    in
+    {
+      probe = "${probe}/bin/btrfs-probe";
+      creation = "${creation}/bin/btrfs-creation";
+      mount = "${mount}/bin/btrfs-mount";
+      growth = "${growth}/bin/btrfs-growth";
+      migration = "${conversion}/bin/btrfs-conversion";
+      shrinkage = "${shrinkage}/bin/btrfs-shrinkage";
+    };
 in
 {
   receivers = [
@@ -261,6 +448,24 @@ in
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         programs = [ btrfs-progs ];
       };
+      top_level_mounts = optional (top_level_mount_point != null) {
+        mount_point = top_level_mount_point;
+        options = top_level_options;
+      };
+      subvolume_installation_mount = name: {
+        inherit (settings.subvolumes.${name}) mount_point;
+        options = [
+          "subvol=${name}"
+        ]
+        ++ node.options
+        ++ settings.subvolumes.${name}.options;
+      };
+      installation = installation_programs {
+        inherit label;
+        inherit (settings) subvolumes;
+        mount_options =
+          top_level_mounts ++ map subvolume_installation_mount subvolume_names;
+      };
     in
     {
       errors = subvolume_errors;
@@ -270,6 +475,7 @@ in
         mount_point = top_level_mount_point;
         subvolumes = mapAttrs (_: subvolume_mount) settings.subvolumes;
         writer = "${writer}/bin/btrfs-writer";
+        inherit installation;
       };
       contributions = [
         hierarchy_contribution

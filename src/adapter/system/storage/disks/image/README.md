@@ -3,11 +3,18 @@
 The adapter `image` of the port `system.storage.disks`: the image of the first disk of the pool of
 the root, the file `disk.raw`, which its writer writes in the current directory with the size the
 caller states, and which its interface names with the role and the serial of that disk as a fixed
-disk. The disk has the partition table of the pool of the root, every partition with its
-identifier, its name and the type of its purpose, the Linux file system for `data` and the BIOS
-boot partition for `boot_code`, and the root partition contains the root, so the adapter knows no
-tool of a format: every layer between the partition and the root states its writer in its
-interface, and the image runs them from the inside out.
+disk. The disk has the partition table of the pool of the root, which the `creation` its pool
+states for that disk writes onto the file, the same program that writes it onto a real disk, and
+the root partition contains the root, so the adapter knows no tool of a format: every layer
+between the partition and the root states its writer in its interface, and the image runs them
+from the inside out.
+
+Every other partition of the pool whose file system has a mount point and a writer, the EFI system
+partition its firmware adds and a plain partition of the owner such as a `/boot` of vfat, receives
+the tree below its mount point, the deepest mount point first, which leaves the mount point empty
+in the root. Before that, the tree of the EFI system partition of the bootloader lands below the
+mount point of every EFI system partition, and the tree of its boot files below the mount point of
+its boot files.
 
 The file system of the root is written under `fakeroot` by the `writer` of the interface of that
 file system: ext4 and btrfs state one, and btrfs fills every subvolume with the content of its
@@ -26,9 +33,11 @@ left it, such as NixOS before the switch to CymenixOS. A root whose file system 
 no writer, a subpool that states no writer or has a volume beside the root, an unlocking that
 states no writer, and a policy of the unlocking that names no factor read from a file, which the
 image could fill, are errors at the adapter. A root whose partition has no file system, a pool of
-the root without a disk, and a bootloader that states the installation of a disk in a pool without
-a partition of the purpose `boot_code` are errors at the node of the disks. Where the bootloader
-states the installation of a disk, the writer runs it on the disk with that partition.
+the root without a disk, and a bootloader that does not fit
+the boot partitions are errors at the node of the disks, as `boot_errors` of `src/core/storage`
+states them. Where the bootloader states the installation of a disk, the writer runs it on the
+disk with the first sector, the sectors and the number of its BIOS boot partition, or with the gap
+before the first partition of a disk of MBR.
 
 The root contains the generation of the machine as the first generation of the profile
 `/nix/var/nix/profiles/cymenixos`, the kernel and the initramfs of every flavor in the boot

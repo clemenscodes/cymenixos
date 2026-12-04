@@ -6,6 +6,7 @@ use std::io::ErrorKind;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
+use transition_application::machine_root::MachineRoot;
 use transition_application::port::profile_store;
 
 pub use error::Error;
@@ -18,9 +19,12 @@ pub struct ProfileStore {
     directory: PathBuf,
 }
 
-impl From<()> for ProfileStore {
-    fn from((): ()) -> Self {
-        let directory = PathBuf::from("/nix/var/nix/profiles/cymenixos");
+const PROFILE_DIRECTORY: &str = "/nix/var/nix/profiles/cymenixos";
+
+impl From<MachineRoot> for ProfileStore {
+    fn from(root: MachineRoot) -> Self {
+        let directory_path = root.place_path(PROFILE_DIRECTORY);
+        let directory = PathBuf::from(directory_path);
         Self { directory }
     }
 }
@@ -151,6 +155,30 @@ mod tests {
         assert_eq!(second, Ok(()));
         assert_eq!(store.try_list_generations(), Ok(expectation));
         assert_eq!(profile, PathBuf::from("machine-2-link"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_profile_below_a_root_keeps_its_links_below_that_root() -> Result<(), Error> {
+        let process_identifier = std::process::id();
+        let directory_name = format!("cymenixos_profile_store_{process_identifier}_root");
+        let temporary_directory = std::env::temp_dir();
+        let root_directory = temporary_directory.join(directory_name);
+        let root_path = root_directory.display().to_string();
+        let root = MachineRoot::Directory { path: root_path };
+        let store = ProfileStore::from(root);
+        match fs::remove_dir_all(&root_directory) {
+            Ok(()) => {}
+            Err(source) if source.kind() == ErrorKind::NotFound => {}
+            Err(source) => return Err(store.directory_error(&source)),
+        }
+
+        let addition = store.try_add_generation("/nix/store/a-generation");
+
+        let link_path = root_directory.join("nix/var/nix/profiles/cymenixos/machine-1-link");
+        let link = fs::read_link(&link_path).map_err(|source| store.directory_error(&source))?;
+        assert_eq!(addition, Ok(()));
+        assert_eq!(link, PathBuf::from("/nix/store/a-generation"));
         Ok(())
     }
 

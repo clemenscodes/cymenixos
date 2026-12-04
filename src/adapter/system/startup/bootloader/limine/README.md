@@ -1,0 +1,20 @@
+# Limine
+
+The adapter `limine` of the port `system.startup.bootloader`: the bootloader limine, which starts
+on a BIOS and on UEFI alike, so it accepts a firmware that starts the boot sector or a program of
+UEFI and refuses one that reads a menu of GRUB. Limine reads FAT alone, so its interface states the
+format `vfat`, and the boot files belong on a partition of vfat, such as `/boot`, which the storage
+checks. Its menu is `limine/limine.conf` on that partition, which limine finds on the disk it
+started from, with an entry for every flavor whose kernel, initramfs and archive of early files are
+paths `boot():` on the partition of the menu.
+
+Its interface states its `installation`: `disk` is the program of its part `installation`, which
+writes the boot sector and the second stage of limine with `limine bios-install` into the BIOS
+boot partition whose number it receives, or into the gap of a disk of MBR where it receives none;
+`efi_system` is the tree of its part `trees` that belongs on every EFI system partition, limine at
+`EFI/BOOT/BOOTX64.EFI`; and `boot_tree` is the tree that belongs below the mount point of the boot
+files, `limine/limine-bios.sys`, the stage that limine started from a BIOS reads from FAT. So a disk
+of the pool firmware `hybrid` starts through either firmware.
+
+Its menu reads the archive of the early files that `platform.early_archive` writes, whose writer it
+contributes to the hierarchy as a step of every transition and of the boot.

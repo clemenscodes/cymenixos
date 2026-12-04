@@ -13,6 +13,15 @@ let
     overhead = structure.field type.integer { };
     key_source = structure.field (type.option type.text) { default = null; };
   };
+  installation = structure "unlocking installation" {
+    probe = structure.field type.text { };
+    creation = structure.field type.text { };
+    opening = structure.field type.text { };
+    closing = structure.field type.text { };
+    growth = structure.field (type.option type.text) { default = null; };
+    migration = structure.field (type.option type.text) { default = null; };
+    key_source = structure.field (type.option type.text) { default = null; };
+  };
 in
 port {
   adapter_cost = cost.installation;
@@ -37,5 +46,8 @@ port {
   interface = structure "unlocking interface" {
     devices = structure.field (type.map block_device) { };
     writer = structure.field (type.option writer) { default = null; };
+    installation = structure.field (type.option installation) {
+      default = null;
+    };
   };
 }

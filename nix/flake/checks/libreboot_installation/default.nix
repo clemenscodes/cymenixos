@@ -1,0 +1,66 @@
+{ machine_run, platform }:
+let
+  board_platform = platform.extension [ ./src/adapter ];
+  flavor = {
+    startup = {
+      kernel = {
+        adapter = "linux";
+        parameters = [ "quiet" ];
+      };
+      initramfs.adapter = "cpio";
+      init.adapter = "runit";
+    };
+    base = {
+      hierarchy.adapter = "linux";
+      userland.adapter = "gnu";
+      logging.adapter = "svlogd";
+    };
+    hardware.devices.adapter = "eudev";
+    session.login = {
+      adapter = "agetty";
+      terminals = [ "tty1" ];
+    };
+    security.authentication.stack.adapter = "linux_pam";
+    identity.host_name = {
+      adapter = "linux";
+      name = "cymenixos";
+    };
+  };
+  system = {
+    users.adapter = "account_database";
+    hardware = {
+      disks.target.serial = "cymenixos-target";
+      firmware.platform.adapter = "libreboot";
+      processor.adapter = "intel";
+      model.adapter = "libreboot_board";
+    };
+    startup.bootloader = {
+      adapter = "grub_libreboot";
+      menu.timeout = 0;
+    };
+    storage = {
+      adapter = "linux";
+      root = {
+        pool = "system";
+        partition = "root";
+      };
+      pools.system = {
+        adapter = "gpt";
+        disks = [ "target" ];
+        partitions.root = {
+          position = 1;
+          filesystem.adapter = "ext4";
+        };
+      };
+      disks.adapter = "device";
+    };
+  };
+in
+machine_run.installation {
+  name = "libreboot_installation";
+  platform = board_platform;
+  inherit system flavor;
+  stick_serial = "cymenixos-stick";
+  board = "q35";
+  controller = "ahci";
+}

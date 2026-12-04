@@ -1,0 +1,87 @@
+pub mod parts;
+
+use domain_driven_design_core::layer::DomainLayer;
+use domain_driven_design_core::layer::Layer;
+use domain_driven_design_core::value_object::ValueObject;
+
+use crate::key_source::KeySource;
+use crate::overhead::Overhead;
+use crate::tools::Tools;
+use parts::UnlockingParts;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Unlocking {
+    tools: Tools,
+    key_source: Option<KeySource>,
+    overhead: Overhead,
+}
+
+impl Layer for Unlocking {
+    type Layer = DomainLayer;
+}
+
+impl ValueObject for Unlocking {}
+
+impl From<UnlockingParts> for Unlocking {
+    fn from(parts: UnlockingParts) -> Self {
+        let UnlockingParts {
+            tools,
+            key_source,
+            overhead,
+        } = parts;
+        Self {
+            tools,
+            key_source,
+            overhead,
+        }
+    }
+}
+
+impl Unlocking {
+    #[must_use]
+    pub fn tools(&self) -> &Tools {
+        &self.tools
+    }
+
+    #[must_use]
+    pub fn maybe_key_source(&self) -> Option<&KeySource> {
+        self.key_source.as_ref()
+    }
+
+    #[must_use]
+    pub fn overhead(&self) -> Overhead {
+        self.overhead
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unlocking_names_the_source_of_its_key_and_the_overhead_of_its_header() {
+        let tools_parts = crate::tools::parts::ToolsParts {
+            probe: None,
+            creation: None,
+            growth: None,
+            migration: None,
+            shrinkage: None,
+            mount: None,
+            opening: None,
+            closing: None,
+        };
+        let parts = UnlockingParts {
+            tools: Tools::from(tools_parts),
+            key_source: Some(KeySource::from("/var/lib/unlocking/key")),
+            overhead: Overhead::from(33_554_432),
+        };
+
+        let unlocking = Unlocking::from(parts);
+
+        assert_eq!(
+            unlocking.maybe_key_source(),
+            Some(&KeySource::from("/var/lib/unlocking/key"))
+        );
+        assert_eq!(unlocking.overhead().byte_count(), 33_554_432);
+    }
+}

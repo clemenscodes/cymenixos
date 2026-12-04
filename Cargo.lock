@@ -105,6 +105,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 
 [[package]]
+name = "domain_driven_design_core"
+version = "0.1.0"
+dependencies = [
+ "tokio",
+]
+
+[[package]]
 name = "errno"
 version = "0.3.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -216,6 +223,12 @@ name = "once_cell_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
+
+[[package]]
+name = "pin-project-lite"
+version = "0.2.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "plan_adapter_error_report_standard_error"
@@ -379,6 +392,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio"
+version = "1.54.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3"
+dependencies = [
+ "pin-project-lite",
+]
+
+[[package]]
 name = "transition_adapter_account_database_etc_files"
 version = "0.1.0"
 dependencies = [
@@ -440,14 +462,152 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition_adapter_storage_closure_store_nix_store"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_adapter_storage_consent_source_terminal"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+ "transition_core_storage_layer",
+ "transition_core_storage_loss",
+ "transition_core_storage_plan",
+]
+
+[[package]]
+name = "transition_adapter_storage_content_reader_util_linux"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "serde",
+ "serde_json",
+ "transition_application",
+ "transition_core_storage_declaration",
+ "transition_core_storage_loss",
+]
+
+[[package]]
+name = "transition_adapter_storage_declaration_source_json_file"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "serde",
+ "serde_json",
+ "transition_application",
+ "transition_core_storage_declaration",
+ "transition_core_storage_partition",
+ "transition_core_storage_size",
+ "transition_core_storage_table",
+]
+
+[[package]]
+name = "transition_adapter_storage_disk_finder_device_directory"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+ "transition_core_storage_declaration",
+]
+
+[[package]]
+name = "transition_adapter_storage_key_store_run_directory"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+]
+
+[[package]]
+name = "transition_adapter_storage_layer_tool_child_process"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+ "transition_core_storage_declaration",
+ "transition_core_storage_layer",
+]
+
+[[package]]
+name = "transition_adapter_storage_mount_table_util_linux"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+ "transition_core_storage_declaration",
+]
+
+[[package]]
+name = "transition_adapter_storage_partition_table_sfdisk"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "serde",
+ "serde_json",
+ "transition_application",
+ "transition_core_storage_declaration",
+ "transition_core_storage_disk",
+ "transition_core_storage_inventory",
+ "transition_core_storage_partition",
+ "transition_core_storage_placement",
+ "transition_core_storage_size",
+ "transition_core_storage_table",
+]
+
+[[package]]
+name = "transition_adapter_storage_report_sink_standard_output"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+ "transition_core_storage_declaration",
+ "transition_core_storage_layer",
+ "transition_core_storage_loss",
+ "transition_core_storage_plan",
+]
+
+[[package]]
+name = "transition_adapter_storage_signature_eraser_wipefs"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+ "transition_core_storage_declaration",
+]
+
+[[package]]
+name = "transition_adapter_storage_tree_placement_standard"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_application",
+]
+
+[[package]]
 name = "transition_application"
 version = "0.1.0"
 dependencies = [
+ "domain_driven_design_core",
  "transition_core_account",
  "transition_core_entry",
  "transition_core_generation",
  "transition_core_menu",
  "transition_core_permission",
+ "transition_core_storage_declaration",
+ "transition_core_storage_disk",
+ "transition_core_storage_inventory",
+ "transition_core_storage_layer",
+ "transition_core_storage_loss",
+ "transition_core_storage_partition",
+ "transition_core_storage_placement",
+ "transition_core_storage_plan",
+ "transition_core_storage_size",
+ "transition_core_storage_table",
 ]
 
 [[package]]
@@ -475,10 +635,99 @@ name = "transition_core_permission"
 version = "0.1.0"
 
 [[package]]
+name = "transition_core_storage_declaration"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_core_storage_table",
+]
+
+[[package]]
+name = "transition_core_storage_disk"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_core_storage_size",
+]
+
+[[package]]
+name = "transition_core_storage_inventory"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_core_storage_disk",
+ "transition_core_storage_partition",
+ "transition_core_storage_table",
+]
+
+[[package]]
+name = "transition_core_storage_layer"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+]
+
+[[package]]
+name = "transition_core_storage_loss"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_core_storage_declaration",
+]
+
+[[package]]
+name = "transition_core_storage_partition"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_core_storage_size",
+]
+
+[[package]]
+name = "transition_core_storage_placement"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_core_storage_disk",
+ "transition_core_storage_inventory",
+ "transition_core_storage_partition",
+ "transition_core_storage_size",
+ "transition_core_storage_table",
+]
+
+[[package]]
+name = "transition_core_storage_plan"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_core_storage_declaration",
+ "transition_core_storage_layer",
+]
+
+[[package]]
+name = "transition_core_storage_size"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+]
+
+[[package]]
+name = "transition_core_storage_table"
+version = "0.1.0"
+dependencies = [
+ "domain_driven_design_core",
+ "transition_core_storage_disk",
+ "transition_core_storage_partition",
+]
+
+[[package]]
 name = "transition_presentation_command_line"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "domain_driven_design_core",
+ "lighting_presentation_command_line",
+ "plan_presentation_command_line",
  "transition_adapter_account_database_etc_files",
  "transition_adapter_file_system_standard",
  "transition_adapter_package_store_nix_daemon",
@@ -486,8 +735,23 @@ dependencies = [
  "transition_adapter_profile_store_nix_profile",
  "transition_adapter_record_reader_json_file",
  "transition_adapter_state_store_file_system",
+ "transition_adapter_storage_closure_store_nix_store",
+ "transition_adapter_storage_consent_source_terminal",
+ "transition_adapter_storage_content_reader_util_linux",
+ "transition_adapter_storage_declaration_source_json_file",
+ "transition_adapter_storage_disk_finder_device_directory",
+ "transition_adapter_storage_key_store_run_directory",
+ "transition_adapter_storage_layer_tool_child_process",
+ "transition_adapter_storage_mount_table_util_linux",
+ "transition_adapter_storage_partition_table_sfdisk",
+ "transition_adapter_storage_report_sink_standard_output",
+ "transition_adapter_storage_signature_eraser_wipefs",
+ "transition_adapter_storage_tree_placement_standard",
  "transition_application",
  "transition_core_permission",
+ "transition_core_storage_declaration",
+ "transition_core_storage_plan",
+ "wrapper_presentation_command_line",
 ]
 
 [[package]]

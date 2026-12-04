@@ -18,7 +18,10 @@ first and the default flavor first inside every machine generation, every entry 
 generation and its flavor, such as `cymenixos 3 of 5 gaming`, with the parameters of its record and
 `init`, the activation of its flavor generation. The header and the template of the menu come from
 the default flavor of the newest machine generation, so its entry is the first one and the one the
-bootloader starts where nobody chooses. `switch` takes the flavor that runs now where the next
+bootloader starts where nobody chooses. A transition receives the `machine_root`: the root of the
+running machine, or a directory such as `/mnt`, below which `boot` places the boot files and the
+menu, while the entries of the menu name every path as the machine sees it once it starts.
+`switch` takes the flavor that runs now where the next
 machine generation has it and the default flavor of that generation where it does not, refuses a
 change that costs more than an activation, installs the boot entries, activates the flavor
 generation and follows its plan `switch`. `roll_back` switches to the machine generation before the
@@ -49,3 +52,34 @@ of a switch and finds the generation before a given one in the profile. The plac
 which the synchronizer and the placement of a home share, reads what is at the path of every link,
 decides with the synchronization of the domain what to remove and what to place, and conducts it
 through the file system.
+
+## The storage
+
+The module `storage` is the bounded context of the storage of a machine, built with the building
+blocks of `domain_driven_design_core` on the concepts below `crates/transition/core/storage`. The
+`StorageService`, an application service, handles three commands and one query: the
+`InstallationRequest`, which installs the storage a generation declares in `storage.json` on the
+real disks, mounts it below `/mnt`, copies the closure, places the key and boots the generation
+there through a `Transition` rooted at `/mnt`; the `MigrationRequest`, which performs the
+migrations a plan waits for once the person confirms them; the `TableRequest`, which writes the
+table of a description onto an empty disk or image; and the `InspectionRequest`, the query that
+walks every layer and changes nothing.
+
+Every request walks the layers of the declaration in the order of the tree, the disks of every
+pool, then the layer of every partition, its encryption, its subpool with the volumes and their
+file systems, or its file system, and the layers below the root, and asks the `SettlementRule` of
+the domain for every step. An installation inspects first. Where a disk contradicts, it names what
+is on that disk through the report sink and asks the consent source; without consent for every
+contradicting disk it refuses with `StorageContradiction` before anything changes, and a disk the
+person consented to is the only one it overwrites. A pending migration refuses an installation,
+and a new encryption whose key no factor keeps refuses it too. Every opening it performs is closed
+again, also after an error.
+
+The `Deployment` boots a generation on the running machine and refuses one whose change costs a
+migration or an installation while the storage on the disks does not agree with its declaration.
+
+The driven ports of the storage live below `port/storage`, each a `DrivenPort`, so only an adapter
+fills one: the declaration source, the disk finder, the partition table, the content reader, the
+signature eraser, the layer tool, the consent source, the key store, the closure store, the mount
+table, the tree placement and the report sink. `StorageComposition` names the adapter of every one
+of them beside the ports of the transition.

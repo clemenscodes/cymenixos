@@ -1,0 +1,24 @@
+use domain_driven_design_core::layer::DomainLayer;
+use domain_driven_design_core::layer::Layer;
+use domain_driven_design_core::value_object::ValueObject;
+
+use crate::consent::Consent;
+use crate::finding::Finding;
+use crate::growth_mode::GrowthMode;
+use crate::layer_state::LayerState;
+use crate::phase::Phase;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
+pub struct FindingParts {
+    pub parent: LayerState,
+    pub phase: Phase,
+    pub finding: Finding,
+    pub consent: Consent,
+    pub growth_mode: GrowthMode,
+}
+
+impl Layer for FindingParts {
+    type Layer = DomainLayer;
+}
+
+impl ValueObject for FindingParts {}

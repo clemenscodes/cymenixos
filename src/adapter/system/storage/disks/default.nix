@@ -35,13 +35,16 @@ port {
     );
     subpools = type.map (type.adapter partitions.subpool);
     unlocking = type.option (type.adapter ports.system.storage.unlocking);
+    swap = type.option (type.adapter ports.system.storage.swap);
+    persistence = type.option (type.adapter ports.system.storage.persistence);
     bootloader = type.adapter ports.system.startup.bootloader;
     hierarchies = type.map (type.adapter ports.flavors.base.hierarchy);
     flavors = type.collection ports.flavors;
   };
   interface = structure "disks interface" {
-    writer = field type.derivation { };
-    disks = field (type.list disk) { };
+    writer = field (type.option type.derivation) { default = null; };
+    disks = field (type.list disk) { default = [ ]; };
     early_archive = field (type.option type.text) { default = null; };
+    storage = field (type.option type.derivation) { default = null; };
   };
 }

@@ -1,0 +1,20 @@
+# The declaration of vfat
+
+What the adapters `vfat` of a partition share with the EFI system partition that the firmware
+`uefi` of a pool adds: their receivers and their implementation, which receives the block device of
+its file system as `device`. FAT32 contains no root, so a vfat at `/` is an error. Every other mount
+point is mounted by the activation, with the modules `vfat`, `nls_cp437` and `nls_iso8859_1` that
+the initramfs loads, and a file system without a mount point is mounted nowhere.
+
+Its label is the name of its partition in upper case, cut to the 11 characters FAT keeps.
+
+Its interface states its `writer`, the program `vfat-writer`, which formats the file it receives
+as FAT32 at the size of that file and copies the tree of the directory it receives into it through
+`mcopy`, so the image of a disk fills the EFI system partition and a `/boot` of FAT for limine
+without a running kernel.
+
+Its interface states its `installation`: `vfat-probe`, which finds FAT on a device through
+`signature-probe`, `vfat-creation`, which formats the device as FAT32 with its label, and
+`vfat-mount`, which mounts the device with its options at a mount point below the root it
+receives. `mkfs.vfat` prints its version on every start, so both keep its output and print it only
+with an error.

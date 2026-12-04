@@ -1,0 +1,23 @@
+# transition_core_storage_declaration
+
+The storage a machine generation declares, as the command line reads it from the generation: the
+`Declaration`, its disks by their roles and serials, its pools, its unlocking, the layers below its
+root, the code of its bootloader and the name of the pool of its root.
+
+A `Pool` names its disks by their roles and states the partition table of every role, a `Table` of
+`transition_core_storage_table`, and the layer of every partition, a `PartitionLayer`: its name, its
+number in the table, its `Opening` where the unlocking opens it under a name of the device mapper,
+and either its `Subpool` with the `Volume`s and their file systems, or its `FileSystem`, with the
+mount points of its subvolumes and its `Replication`, `First` where the first disk of the pool
+has it, and `Every` where every disk has a copy, as every copy of the EFI system partition.
+
+Every layer states its `Tools`, the programs its adapter of the module system wrote: the probe, the
+creation, the growth, the migration, the shrinkage, the mount, the opening and the closing, each
+where the format has one. The domain never runs a tool and never reads its path: a `Tool` is the
+name of a program that an adapter of the command line runs, so the decisions stay free of every
+format.
+
+The `Unlocking` states the `KeySource`, the path of the key file of its factor in the root, and its
+`Overhead`, the bytes its header takes at the end of a partition it encrypts in place. The
+`BootCode` names the program that writes the code of the bootloader for the BIOS, the tree of the
+EFI system partition, the tree of the boot files and the mount point of the boot files.

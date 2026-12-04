@@ -1,0 +1,314 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use domain_driven_design_core::adapter::Adapter;
+use domain_driven_design_core::layer::InfrastructureLayer;
+use domain_driven_design_core::layer::Layer;
+use domain_driven_design_core::port::DrivenPort;
+use domain_driven_design_core::port::Port;
+use transition_core_storage_declaration::declaration::Declaration;
+use transition_core_storage_declaration::device_path::DevicePath;
+use transition_core_storage_declaration::disk_declaration::DiskDeclaration;
+use transition_core_storage_declaration::partition_number::PartitionNumber;
+use transition_core_storage_declaration::tool::Tool;
+use transition_core_storage_disk::disk::Disk;
+use transition_core_storage_disk::disk::parts::DiskParts;
+use transition_core_storage_disk::extent::Extent;
+use transition_core_storage_disk::extent::parts::ExtentParts;
+use transition_core_storage_disk::sector_size::SectorSize;
+use transition_core_storage_inventory::inventory::Inventory;
+use transition_core_storage_layer::consent::Consent;
+use transition_core_storage_layer::finding::Finding;
+use transition_core_storage_loss::content::Content;
+use transition_core_storage_loss::format::Format;
+use transition_core_storage_loss::loss::Loss;
+use transition_core_storage_loss::signature::Signature;
+use transition_core_storage_placement::layout::Layout;
+use transition_core_storage_plan::plan_entry::PlanEntry;
+use transition_core_storage_plan::storage_plan::StoragePlan;
+use transition_core_storage_size::quantity::Quantity;
+use transition_core_storage_table::table::Table;
+
+use crate::fixture::error::FixtureError;
+use crate::fixture::storage::journal::StorageJournal;
+use crate::fixture::storage::world::StorageWorld;
+use crate::port::storage::closure_store::ClosureStore;
+use crate::port::storage::consent_source::ConsentSource;
+use crate::port::storage::content_reader::ContentReader;
+use crate::port::storage::declaration_source::DeclarationSource;
+use crate::port::storage::disk_finder::DiskFinder;
+use crate::port::storage::key_store::KeyStore;
+use crate::port::storage::layer_tool::LayerTool;
+use crate::port::storage::mount_table::MountTable;
+use crate::port::storage::partition_table::PartitionTable;
+use crate::port::storage::report_sink::ReportSink;
+use crate::port::storage::signature_eraser::SignatureEraser;
+use crate::port::storage::tree_placement::TreePlacement;
+use crate::storage::declaration_presence::DeclarationPresence;
+use crate::storage::device_presence::DevicePresence;
+use crate::storage::key_presence::KeyPresence;
+use crate::storage::mount_presence::MountPresence;
+
+const GIBIBYTE: u64 = 1024 * 1024 * 1024;
+
+pub struct StorageFake {
+    declaration: Declaration,
+    table: Option<Table>,
+    world: Rc<StorageWorld>,
+    journal: Rc<RefCell<StorageJournal>>,
+}
+
+pub struct StorageFakeParts {
+    pub declaration: Declaration,
+    pub table: Option<Table>,
+    pub world: Rc<StorageWorld>,
+    pub journal: Rc<RefCell<StorageJournal>>,
+}
+
+impl From<StorageFakeParts> for StorageFake {
+    fn from(parts: StorageFakeParts) -> Self {
+        let StorageFakeParts {
+            declaration,
+            table,
+            world,
+            journal,
+        } = parts;
+        Self {
+            declaration,
+            table,
+            world,
+            journal,
+        }
+    }
+}
+
+impl Layer for StorageFake {
+    type Layer = InfrastructureLayer;
+}
+
+impl Adapter for StorageFake {}
+
+impl Port for StorageFake {}
+
+impl DrivenPort for StorageFake {}
+
+impl StorageFake {
+    fn note_run(&self, tool: &Tool, arguments: &[String]) {
+        let run = format!("{tool} {}", arguments.join(" "));
+        self.journal.borrow_mut().runs.push(run);
+    }
+}
+
+impl DeclarationSource for StorageFake {
+    type Error = FixtureError;
+
+    fn try_read_declaration_presence(&self, _: &str) -> Result<DeclarationPresence, Self::Error> {
+        Ok(DeclarationPresence::Presence)
+    }
+
+    fn try_read_declaration(&self, _: &str) -> Result<Declaration, Self::Error> {
+        Ok(self.declaration.clone())
+    }
+
+    fn try_read_table(&self, path: &str) -> Result<Table, Self::Error> {
+        self.table
+            .clone()
+            .ok_or_else(|| FixtureError::from(format!("{path} has no table")))
+    }
+}
+
+impl DiskFinder for StorageFake {
+    type Error = FixtureError;
+
+    fn try_find_disk(&self, disk: &DiskDeclaration) -> Result<DevicePath, Self::Error> {
+        let path = format!("/dev/{}", disk.role());
+        Ok(DevicePath::from(path))
+    }
+
+    fn try_read_partition_presence(
+        &self,
+        _: &DevicePath,
+        _: PartitionNumber,
+    ) -> Result<DevicePresence, Self::Error> {
+        Ok(DevicePresence::Presence)
+    }
+
+    fn try_find_partition(
+        &self,
+        disk: &DevicePath,
+        number: PartitionNumber,
+    ) -> Result<DevicePath, Self::Error> {
+        let path = format!("{disk}{number}");
+        Ok(DevicePath::from(path))
+    }
+
+    fn try_read_device_presence(&self, _: &DevicePath) -> Result<DevicePresence, Self::Error> {
+        Ok(DevicePresence::Presence)
+    }
+
+    fn try_read_sector_count(&self, _: &DevicePath) -> Result<u64, Self::Error> {
+        Ok(2048)
+    }
+}
+
+impl PartitionTable for StorageFake {
+    type Error = FixtureError;
+
+    fn try_read_disk(&self, _: &DevicePath) -> Result<Disk, Self::Error> {
+        let sector_size =
+            SectorSize::try_from(512).map_err(|error| FixtureError::from(error.to_string()))?;
+        let parts = DiskParts {
+            capacity: Quantity::from(4 * GIBIBYTE),
+            sector_size,
+        };
+        Ok(Disk::from(parts))
+    }
+
+    fn try_read_inventory(&self, _: &DevicePath) -> Result<Inventory, Self::Error> {
+        Ok(Inventory::Absence)
+    }
+
+    fn try_write_layout(&self, disk: &DevicePath, layout: &Layout) -> Result<(), Self::Error> {
+        let record = format!("{disk} {}", layout.placements().len());
+        self.journal.borrow_mut().layouts.push(record);
+        Ok(())
+    }
+
+    fn try_read_extent(&self, _: &DevicePath, _: PartitionNumber) -> Result<Extent, Self::Error> {
+        let parts = ExtentParts {
+            start: 2048,
+            sector_count: 2048,
+        };
+        Ok(Extent::from(parts))
+    }
+}
+
+impl ContentReader for StorageFake {
+    type Error = FixtureError;
+
+    fn try_read_signature(&self, device: &DevicePath) -> Result<Signature, Self::Error> {
+        let signature = match self.world.signatures.get(device.text()) {
+            Some(format) => Signature::Presence {
+                format: Format::from(format.as_str()),
+            },
+            None => Signature::Absence,
+        };
+        Ok(signature)
+    }
+
+    fn try_read_contents(&self, _: &DevicePath) -> Result<Vec<Content>, Self::Error> {
+        Ok(Vec::new())
+    }
+}
+
+impl SignatureEraser for StorageFake {
+    type Error = FixtureError;
+
+    fn try_erase_signatures(&self, device: &DevicePath) -> Result<(), Self::Error> {
+        self.journal.borrow_mut().erasures.push(device.to_string());
+        Ok(())
+    }
+}
+
+impl LayerTool for StorageFake {
+    type Error = FixtureError;
+
+    fn try_probe_layer(&self, tool: &Tool, _: &[String]) -> Result<Finding, Self::Error> {
+        Ok(self
+            .world
+            .findings
+            .get(tool.text())
+            .copied()
+            .unwrap_or(Finding::Absence))
+    }
+
+    fn try_run_tool(&self, tool: &Tool, arguments: &[String]) -> Result<(), Self::Error> {
+        self.note_run(tool, arguments);
+        Ok(())
+    }
+}
+
+impl ConsentSource for StorageFake {
+    type Error = FixtureError;
+
+    fn try_request_consent(&self, loss: &Loss) -> Result<Consent, Self::Error> {
+        self.journal
+            .borrow_mut()
+            .losses
+            .push(loss.serial().to_string());
+        Ok(self.world.consent)
+    }
+
+    fn try_request_confirmation(&self, _: &StoragePlan) -> Result<Consent, Self::Error> {
+        Ok(self.world.consent)
+    }
+}
+
+impl KeyStore for StorageFake {
+    type Error = FixtureError;
+
+    fn try_read_key(&self) -> Result<KeyPresence, Self::Error> {
+        Ok(KeyPresence::Absence)
+    }
+
+    fn try_create_key(&self) -> Result<String, Self::Error> {
+        Ok(String::from("/run/cymenixos/storage/unlocking.key"))
+    }
+}
+
+impl ClosureStore for StorageFake {
+    type Error = FixtureError;
+
+    fn try_copy_closure(&self, _: &str, _: Option<&str>, _: &str) -> Result<u64, Self::Error> {
+        Ok(0)
+    }
+}
+
+impl MountTable for StorageFake {
+    type Error = FixtureError;
+
+    fn try_read_mount_presence(&self, _: &str) -> Result<MountPresence, Self::Error> {
+        Ok(MountPresence::Absence)
+    }
+
+    fn try_mount_system_partition(&self, _: &DevicePath, _: &str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    fn try_unmount(&self, _: &str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    fn try_unmount_tree(&self, _: &str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl TreePlacement for StorageFake {
+    type Error = FixtureError;
+
+    fn try_place_tree(&self, _: &str, _: &str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    fn try_place_secret(&self, _: &str, _: &str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl ReportSink for StorageFake {
+    fn record_entry(&self, entry: &PlanEntry) {
+        self.journal.borrow_mut().entries.push(entry.to_string());
+    }
+
+    fn record_loss(&self, loss: &Loss) {
+        self.journal
+            .borrow_mut()
+            .losses
+            .push(loss.serial().to_string());
+    }
+
+    fn record_line(&self, text: &str) {
+        self.journal.borrow_mut().lines.push(text.to_owned());
+    }
+}

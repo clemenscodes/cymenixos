@@ -1,6 +1,6 @@
 {
   packages,
-  plan_program,
+  transition_program,
 }:
 let
   inherit (builtins) toJSON;
@@ -33,10 +33,10 @@ let
       handoff = optional_document (plan.handoff or null);
       rescue = optional_document (plan.rescue or null);
     };
-  plan_header = "#!${plan_program}/bin/cymenixos-plan\n";
+  plan_header = "#!${transition_program}/bin/cymenixos plan\n";
 in
 {
-  program = plan_program;
+  program = transition_program;
   executable =
     name: plan:
     writeTextFile {

@@ -83,4 +83,6 @@ every step of `steps.boot` after the points `runtime` and `activation`, which it
 command `marker` of the userland, as the plan `switch` does, so a step of the boot reads the same
 order as a step of the transition; `cymenixos boot` follows it once it has installed the boot
 files, before it writes the menu. The images of the kernel and of the initramfs
-are beside them, and the platform adds the manifest of the flavor.
+are beside them, with `initramfs_modules`, the directory of the modules the initramfs contains, so
+an installer compares them with the drivers of a real machine, and the platform adds the manifest
+of the flavor.

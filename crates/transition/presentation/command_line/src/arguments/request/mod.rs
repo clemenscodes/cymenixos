@@ -11,6 +11,8 @@ pub enum Request {
     },
     Boot {
         generation: String,
+        #[arg(long)]
+        root: Option<String>,
     },
     Switch {
         generation: String,
@@ -29,5 +31,33 @@ pub enum Request {
         account: Option<String>,
         #[arg(long)]
         resource: Option<String>,
+    },
+    Install {
+        generation: String,
+        #[arg(long)]
+        plan: bool,
+        #[arg(long = "overwrite", value_name = "SERIAL")]
+        overwrites: Vec<String>,
+        #[arg(long)]
+        key_file: Option<String>,
+        #[arg(long)]
+        passphrase_file: Option<String>,
+        #[arg(long)]
+        closure: Option<String>,
+    },
+    Table {
+        description: String,
+        disk: String,
+    },
+    Migrate {
+        generation: String,
+        #[arg(long)]
+        plan: bool,
+        #[arg(long)]
+        confirmation: bool,
+        #[arg(long)]
+        key_file: Option<String>,
+        #[arg(long)]
+        passphrase_file: Option<String>,
     },
 }

@@ -1,0 +1,82 @@
+pub mod parts;
+
+use core::fmt;
+
+use domain_driven_design_core::layer::DomainLayer;
+use domain_driven_design_core::layer::Layer;
+use domain_driven_design_core::value_object::ValueObject;
+use transition_core_storage_declaration::serial::Serial;
+use transition_core_storage_layer::report::Report;
+
+use crate::subject::Subject;
+use parts::PlanEntryParts;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PlanEntry {
+    subject: Subject,
+    serial: Serial,
+    report: Report,
+}
+
+impl Layer for PlanEntry {
+    type Layer = DomainLayer;
+}
+
+impl ValueObject for PlanEntry {}
+
+impl From<PlanEntryParts> for PlanEntry {
+    fn from(parts: PlanEntryParts) -> Self {
+        let PlanEntryParts {
+            subject,
+            serial,
+            report,
+        } = parts;
+        Self {
+            subject,
+            serial,
+            report,
+        }
+    }
+}
+
+impl PlanEntry {
+    #[must_use]
+    pub fn subject(&self) -> &Subject {
+        &self.subject
+    }
+
+    #[must_use]
+    pub fn serial(&self) -> &Serial {
+        &self.serial
+    }
+
+    #[must_use]
+    pub fn report(&self) -> Report {
+        self.report
+    }
+}
+
+impl fmt::Display for PlanEntry {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} {}", self.report, self.subject)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_entry_reads_as_its_report_and_its_subject() {
+        let parts = PlanEntryParts {
+            subject: Subject::from("pool system disk target"),
+            serial: Serial::from("S6B0NL0W000001"),
+            report: Report::Created,
+        };
+
+        let entry = PlanEntry::from(parts);
+
+        assert_eq!(entry.to_string(), "created pool system disk target");
+        assert_eq!(entry.report(), Report::Created);
+    }
+}

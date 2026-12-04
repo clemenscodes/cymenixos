@@ -40,3 +40,15 @@ Where a subvolume states the mount point `/`, the writer first moves the content
 point of every other subvolume aside into the directory of that subvolume, leaving the empty mount
 point behind, then moves the rest of the directory into the directory of the subvolume at `/`, so
 the top of the file system contains the subvolumes alone and the subvolume at `/` the root.
+
+Its interface states its `installation`: `btrfs-probe`, which finds btrfs on a device through
+`signature-probe` and ends with incompleteness where a subvolume is missing, `btrfs-creation`,
+which writes the file system with its label where the device has none and creates every missing
+subvolume, and `btrfs-mount`, which mounts the top or a subvolume at the mount point it receives
+below the root it receives, with the options the initramfs mounts it with, and `btrfs-growth`, which
+mounts the top and grows the file system to its device with `btrfs filesystem resize max`. Where
+the device contains an ext4 with blocks of 4096 bytes, `btrfs-probe` ends with the status
+`migration`, and `btrfs-conversion`, the `migration` of its installation, checks it with `e2fsck`,
+converts it in place with `btrfs-convert`, deletes the image of the old file system that the
+conversion keeps and creates every missing subvolume, so the content stays. `btrfs-shrinkage`
+mounts the top and shrinks the file system by the bytes it receives.

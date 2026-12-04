@@ -29,6 +29,7 @@ use crate::error::state_error;
 use crate::flavor_generation::FlavorGeneration;
 use crate::flavor_generation::parts::FlavorGenerationParts;
 use crate::flavor_record::FlavorRecord;
+use crate::machine_root::MachineRoot;
 use crate::port::account_database::AccountDatabase;
 use crate::port::file_system::FileSystem;
 use crate::port::profile_store::ProfileStore;
@@ -46,6 +47,7 @@ pub struct Transition<C: Composition> {
     account_database: C::AccountDatabase,
     profile_store: C::ProfileStore,
     plan_runner: C::PlanRunner,
+    root: MachineRoot,
 }
 
 impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
@@ -57,6 +59,7 @@ impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
             account_database,
             profile_store,
             plan_runner,
+            root,
         } = parts;
         Self {
             file_system,
@@ -65,6 +68,7 @@ impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
             account_database,
             profile_store,
             plan_runner,
+            root,
         }
     }
 }
@@ -139,10 +143,11 @@ impl<C: Composition> Transition<C> {
         };
         let menu = Menu::from(menu_parts);
         let menu_text = menu.to_string();
-        let menu_path = record_menu.path();
+        let record_menu_path = record_menu.path();
+        let menu_path = self.root.place_path(record_menu_path);
         self.file_system
-            .try_write_text(menu_path, &menu_text)
-            .map_err(|error| file_system_error(menu_path, &error))
+            .try_write_text(&menu_path, &menu_text)
+            .map_err(|error| file_system_error(&menu_path, &error))
     }
 
     pub fn try_switch(&self, machine_generation: &str) -> Result<Cost, Error> {
@@ -159,6 +164,12 @@ impl<C: Composition> Transition<C> {
         self.try_boot(machine_generation)?;
         synchronizer.try_follow_plan(&generation, "switch")?;
         Ok(cost)
+    }
+
+    pub fn try_read_change_cost(&self, machine_generation: &str) -> Result<Cost, Error> {
+        let flavor_generation = self.try_select_flavor_generation(machine_generation)?;
+        let generation = flavor_generation.to_string();
+        self.synchronizer().try_read_change_cost(&generation)
     }
 
     pub fn try_roll_back(&self) -> Result<Cost, Error> {
@@ -230,12 +241,14 @@ impl<C: Composition> Transition<C> {
         let directory = format!("{boot_directory}/{machine_generation_name}/{flavor}");
         let kernel_path = format!("{directory}/kernel");
         let initramfs_path = format!("{directory}/initramfs");
+        let placed_kernel_path = self.root.place_path(&kernel_path);
+        let placed_initramfs_path = self.root.place_path(&initramfs_path);
         self.file_system
-            .try_copy_file(record.kernel(), &kernel_path)
-            .map_err(|error| file_system_error(&kernel_path, &error))?;
+            .try_copy_file(record.kernel(), &placed_kernel_path)
+            .map_err(|error| file_system_error(&placed_kernel_path, &error))?;
         self.file_system
-            .try_copy_file(record.initramfs(), &initramfs_path)
-            .map_err(|error| file_system_error(&initramfs_path, &error))?;
+            .try_copy_file(record.initramfs(), &placed_initramfs_path)
+            .map_err(|error| file_system_error(&placed_initramfs_path, &error))?;
         let mount_point = files.mount_point();
         let ordinal = position + 1;
         let title = if ordinal == generation_count {
@@ -625,6 +638,37 @@ mod tests {
         ];
         assert_eq!(outcome, Ok(()));
         assert_eq!(copies, expectation);
+    }
+
+    #[test]
+    fn a_boot_below_a_root_places_the_boot_files_and_the_menu_below_that_root() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        let maybe_path = Some("/mnt".to_owned());
+        let root = MachineRoot::from(maybe_path);
+        let transition = fixture::rooted_transition_factory(records, root);
+
+        let outcome = transition.try_boot("/nix/store/a-generation");
+
+        let copies = transition.file_system.copies();
+        let texts = transition.file_system.texts();
+        let copy_expectation = vec![
+            "/nix/store/a-generation/flavors/desktop/kernel /mnt/boot/cymenixos/a-generation/desktop/kernel",
+            "/nix/store/a-generation/flavors/desktop/initramfs /mnt/boot/cymenixos/a-generation/desktop/initramfs",
+            "/nix/store/a-generation/flavors/gaming/kernel /mnt/boot/cymenixos/a-generation/gaming/kernel",
+            "/nix/store/a-generation/flavors/gaming/initramfs /mnt/boot/cymenixos/a-generation/gaming/initramfs",
+        ];
+        let menu_expectation = concat!(
+            "set timeout=1\n",
+            "entry cymenixos 1 desktop /boot/cymenixos/a-generation/desktop/kernel init=/nix/store/a-generation/flavors/desktop/activation\n",
+            "entry cymenixos 1 gaming /boot/cymenixos/a-generation/gaming/kernel init=/nix/store/a-generation/flavors/gaming/activation\n",
+        );
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(copies, copy_expectation);
+        assert_eq!(
+            texts.get("/mnt/boot/grub/grub.cfg").map(String::as_str),
+            Some(menu_expectation)
+        );
     }
 
     #[test]

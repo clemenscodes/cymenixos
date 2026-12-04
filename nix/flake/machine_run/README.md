@@ -1,10 +1,14 @@
 # Machine run
 
 The run of a machine of the platform Linux in QEMU that the gates `bios_boot`, `boot`,
-`btrfs_root`, `consumer`, `desktop`, `environment`, `optical_boot`, `preferences`, `remote_stream`,
+`btrfs_root`, `consumer`, `desktop`, `environment`, `installation`, `optical_boot`, `preferences`,
+`remote_stream`, `storage_plan`,
 `seat`, `session` and `transition` share, and which the flake offers as the output
 `machine_run.x86_64-linux`, so the flake of a machine boots its own configuration in a check of
-its own, with what it must change for QEMU stated in that check. `gate` takes the disks of the machine from the interface of its
+its own, with what it must change for QEMU stated in that check. `disk_image` of a machine is the derivation
+whose `disk.raw` is the image of its disks with the closure of its generation, and
+`installation`, in `installation`, is the stick, its image and the rehearsal of the first
+installation of any machine on real hardware. `gate` takes the disks of the machine from the interface of its
 port
 `system.storage.disks`: it runs their writer in the build directory of the gate with the
 generation of the machine and the size of 1 GiB and names no paths of the store, so the image of
@@ -13,8 +17,8 @@ the interface names by its file and its serial, a fixed disk on virtio and an op
 CD-ROM on the controller of IDE. It boots the machine through GRUB as the payload of Libreboot,
 with the modules `part_gpt`, `ext2` and `btrfs`, as its `boot_source` `payload` states by
 default, from the disk through the BIOS of QEMU with `disk`, from the optical disc through the
-BIOS of QEMU with `optical_disc`, or directly with the kernel and the initramfs of its default
-flavor with `kernel`, and shares the store of the build with the machine over 9P, through the
+BIOS of QEMU with `optical_disc`, from the disk through UEFI with OVMF with `uefi`, or directly
+with the kernel and the initramfs of its default flavor with `kernel`, and shares the store of the build with the machine over 9P, through the
 share `store_share`, which the initramfs mounts at `/nix/store`. No image of a disk ever reaches
 the store, and a machine with errors, its disks among them, ends the evaluation with their
 descriptions. It reads the serial console twenty times a second and ends the machine at once, on
@@ -30,7 +34,10 @@ its BIOS with the `boot_source` `firmware`, such as coreboot with the payloads o
 `board` is the board QEMU emulates, `pc` by default or `q35`, the chipset ICH9 that coreboot
 supports. `disk_bus` attaches every fixed disk on `virtio` by default or on a controller of AHCI,
 as a laptop with SATA has it: with `ahci`, the board `pc` gains a controller of its own, and the
-board `q35` attaches the disk to the controller of its chipset.
+board `q35` attaches the disk to the controller of its chipset. With `usb`, every fixed disk is a
+USB stick behind a controller of xHCI, as an installer starts from a stick on a real machine. With the
+`boot_source` `disk`, the disks of the machine boot first, in their order, as a person chooses the
+stick in the boot menu of a real BIOS, and a blank disk never comes before them.
 The gate writes its disks in a derivation of their own, `<name>-disk`, and places them in each run by
 a clone of that output, so a change of the probes, the inputs or the reports of a gate boots the
 same disks again without writing them, and only a change of the machine writes them anew.
@@ -59,8 +66,19 @@ default, each with its own `console_inputs`, `prerequisite_reports`, `success_re
 machine restarts after a step of its own; every boot starts QEMU anew, has its own bound of 20
 seconds from that start for its boot, which ends with its `boot_report` where it names one, such
 as the line that shows the desktop runs, and with its `success_report` otherwise; the probes after
-a `boot_report` have 60 seconds more, keeps its own serial console in `serial.log` and moves the console of
-the boot before it aside, and the gate reports the time of every boot, such as `nani: boot 2 ready after 9.4s (limit 20s),
+a `boot_report` have the seconds of its `probe_bound_seconds` more, 60 by default, keeps its own
+serial console in `serial.log` and moves the console of the boot before it aside, starts through
+its own `boot_source`, the one of the gate by default, so one disk starts through the BIOS and
+then through UEFI, and attaches the disks its `attachment` names: `every_disk` by default, the
+disks the writer wrote, the store of the build and every blank disk, or `blank_disks`, the blank disks alone, so a boot starts a disk an
+earlier boot installed without anything else. `blank_disks` of the gate lists those disks, none by
+default, each with its `role`, its `serial` and its `size`: the gate creates every one as an empty
+file `<role>.raw` of that size before the first boot and attaches it as a fixed disk with its
+serial, as an installer finds a new disk of a real machine. A blank disk may name its
+`controller`, `nvme` for a controller of NVMe, `virtio` or `ahci` as `disk_bus` by default, which
+the gate adds where `disk_bus` names another, and its
+`sector_size`, 512 bytes by default and 4096 for a disk of native 4K sectors. The first boot takes the
+`probe_bound_seconds` of the gate. The gate reports the time of every boot, such as `nani: boot 2 ready after 9.4s (limit 20s),
 probes done after 16.7s`, and on an error its outcome, such as `error: boot: boot 1 timed out after
 20.0s (limit 20s)`. Every line of the gate starts with its `report_tag`, the name of the gate in
 lower case, and every report of a probe in the machine with `probe:`; a check in the machine that

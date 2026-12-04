@@ -155,6 +155,43 @@ let
         };
       };
     };
+  inherit (builtins) match;
+  error_variant = entry: entry.variant;
+  error_description = core.error.description;
+  size_record = name: size: {
+    inherit name size;
+    ownership = "system";
+  };
+  kind_record = kind: { inherit kind; };
+  boot_arguments =
+    {
+      kinds,
+      installation,
+      formats ? [ ],
+      boot_format ? "ext4",
+    }:
+    {
+      pool = {
+        table = "gpt";
+        partitions = map kind_record kinds;
+      };
+      pool_name = "system";
+      bootloader = {
+        installation = {
+          disk = null;
+          efi_system = null;
+        }
+        // installation;
+        inherit formats;
+        files.mount_point = "/boot";
+      };
+      file_systems = [
+        {
+          format = boot_format;
+          mount_point = "/boot";
+        }
+      ];
+    };
 in
 [
   {
@@ -484,5 +521,195 @@ in
       default = "identifier";
       other = [ "type_mismatch" ];
     };
+  }
+  {
+    name = "an amount in powers of 1024 and a share up to 100 percent are sizes";
+    outcome = map (record: storage.size_errors [ record ]) [
+      (size_record "root" "256M")
+      (size_record "root" "4G")
+      (size_record "root" "33.3%")
+      (size_record "root" "0.5%")
+      (size_record "root" "100%")
+    ];
+    expectation = [
+      [ ]
+      [ ]
+      [ ]
+      [ ]
+      [ ]
+    ];
+  }
+  {
+    name = "a size without its unit, a share of zero and one above 100 percent are mismatches";
+    outcome =
+      map
+        (size: map error_variant (storage.size_errors [ (size_record "root" size) ]))
+        [
+          "256"
+          "0%"
+          "100.5%"
+          "half"
+        ];
+    expectation = [
+      [ "type_mismatch" ]
+      [ "type_mismatch" ]
+      [ "type_mismatch" ]
+      [ "type_mismatch" ]
+    ];
+  }
+  {
+    name = "a partition after one that takes the rest is an error, a foreign one is not";
+    outcome = {
+      system = map error_description (
+        storage.size_errors [
+          (size_record "root" "100%")
+          (size_record "home" "8G")
+        ]
+      );
+      foreign = storage.size_errors [
+        (size_record "root" "100%")
+        ((size_record "windows" "100%") // { ownership = "foreign"; })
+      ];
+    };
+    expectation = {
+      system = [
+        (
+          "partitions.home.size: expected no partition after root, which takes the "
+          + "rest, found the partition home"
+        )
+      ];
+      foreign = [ ];
+    };
+  }
+  {
+    name = "the identifier of a partition is a GUID of version 4 from its serial, pool and name";
+    outcome =
+      let
+        first = storage.identifiers.partition {
+          serial = "S6B0NL0W000001";
+          pool = "system";
+          partition = "root";
+        };
+        second = storage.identifiers.partition {
+          serial = "S6B0NL0W000002";
+          pool = "system";
+          partition = "root";
+        };
+      in
+      {
+        form =
+          match "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}" first
+          != null;
+        distinction = first != second;
+      };
+    expectation = {
+      form = true;
+      distinction = true;
+    };
+  }
+  {
+    name = "the signature of a disk of MBR is eight hexadecimal digits";
+    outcome =
+      match "[0-9a-f]{8}" (
+        storage.identifiers.signature {
+          serial = "S6B0NL0W000001";
+          pool = "system";
+        }
+      ) != null;
+    expectation = true;
+  }
+  {
+    name = "the firmware of a pool adds a BIOS boot partition of 1M and an ESP of 300M at /efi";
+    outcome = {
+      bios_boot = storage.firmware_partitions.bios_boot.size;
+      efi_system = {
+        inherit (storage.firmware_partitions.efi_system) size file_system;
+      };
+    };
+    expectation = {
+      bios_boot = "1M";
+      efi_system = {
+        size = "300M";
+        file_system = {
+          format = "vfat";
+          mount_point = "/efi";
+        };
+      };
+    };
+  }
+  {
+    name = "a bootloader that fills every boot partition of its pool and reads its files passes";
+    outcome = storage.boot_errors (boot_arguments {
+      kinds = [
+        "bios_boot"
+        "efi_system"
+        "data"
+      ];
+      installation = {
+        disk = "/limine-bios-installation";
+        efi_system = "/trees/efi_system";
+      };
+      formats = [ "vfat" ];
+      boot_format = "vfat";
+    });
+    expectation = [ ];
+  }
+  {
+    name = "a bootloader for the BIOS on a pool without a BIOS boot partition misses it";
+    outcome = map error_description (
+      storage.boot_errors (boot_arguments {
+        kinds = [ "data" ];
+        installation.disk = "/grub-bios-installation";
+      })
+    );
+    expectation = [
+      "the configuration: root pool system has no partition of kind bios_boot for the bootloader"
+    ];
+  }
+  {
+    name = "a disk of MBR keeps the code of a bootloader for the BIOS in its gap";
+    outcome = storage.boot_errors (
+      boot_arguments {
+        kinds = [ "data" ];
+        installation.disk = "/grub-bios-installation";
+      }
+      // {
+        pool = {
+          table = "mbr";
+          partitions = [ { kind = "data"; } ];
+        };
+      }
+    );
+    expectation = [ ];
+  }
+  {
+    name = "a BIOS boot partition that the bootloader cannot fill is a mismatch";
+    outcome = map error_variant (
+      storage.boot_errors (boot_arguments {
+        kinds = [
+          "bios_boot"
+          "efi_system"
+        ];
+        installation.efi_system = "/grub-efi-system-tree";
+      })
+    );
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "boot files on a format the bootloader cannot read are a mismatch";
+    outcome = map error_description (
+      storage.boot_errors (boot_arguments {
+        kinds = [ "efi_system" ];
+        installation.efi_system = "/trees/efi_system";
+        formats = [ "vfat" ];
+        boot_format = "ext4";
+      })
+    );
+    expectation = [
+      (
+        "the configuration: expected boot files at /boot on a file system the bootloader reads, "
+        + "found the format ext4"
+      )
+    ];
   }
 ]

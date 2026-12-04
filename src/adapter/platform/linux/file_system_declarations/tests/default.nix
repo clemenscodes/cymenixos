@@ -9,43 +9,41 @@ let
   receiver_key = receiver: receiver.key;
   declaration_fields = _: attrNames;
   declaration_receivers = _: declaration: map receiver_key declaration.receivers;
+  receiver_keys = [
+    "flavors.(flavor).startup.initramfs"
+    "flavors.(flavor).base.hierarchy"
+  ];
+  plain_fields = [
+    "implementation"
+    "receivers"
+  ];
 in
 [
   {
-    name = "the file systems share the declarations of ext4 and btrfs";
+    name = "the file systems share the declarations of ext4, btrfs and vfat";
     outcome = attrNames declarations;
     expectation = [
       "btrfs"
       "ext4"
+      "vfat"
     ];
   }
   {
     name = "btrfs alone states settings beside its receivers and its implementation";
     outcome = mapAttrs declaration_fields declarations;
     expectation = {
-      btrfs = [
-        "implementation"
-        "receivers"
-        "settings"
-      ];
-      ext4 = [
-        "implementation"
-        "receivers"
-      ];
+      btrfs = plain_fields ++ [ "settings" ];
+      ext4 = plain_fields;
+      vfat = plain_fields;
     };
   }
   {
     name = "every file system contributes to the initramfs and the hierarchy";
     outcome = mapAttrs declaration_receivers declarations;
     expectation = {
-      btrfs = [
-        "flavors.(flavor).startup.initramfs"
-        "flavors.(flavor).base.hierarchy"
-      ];
-      ext4 = [
-        "flavors.(flavor).startup.initramfs"
-        "flavors.(flavor).base.hierarchy"
-      ];
+      btrfs = receiver_keys;
+      ext4 = receiver_keys;
+      vfat = receiver_keys;
     };
   }
 ]

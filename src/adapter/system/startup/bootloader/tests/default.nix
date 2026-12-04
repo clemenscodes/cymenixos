@@ -99,7 +99,10 @@ in
       installation = {
         disk = null;
         optical_disc = null;
+        efi_system = null;
+        boot_tree = null;
       };
+      formats = [ ];
       early_archive = null;
     };
   }

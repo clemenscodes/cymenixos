@@ -5,6 +5,16 @@ version.workspace = true
 publish.workspace = true
 
 [dependencies]
+domain_driven_design_core.workspace = true
+transition_core_storage_declaration.workspace = true
+transition_core_storage_disk.workspace = true
+transition_core_storage_inventory.workspace = true
+transition_core_storage_layer.workspace = true
+transition_core_storage_loss.workspace = true
+transition_core_storage_partition.workspace = true
+transition_core_storage_placement.workspace = true
+transition_core_storage_plan.workspace = true
+transition_core_storage_table.workspace = true
 transition_core_account.workspace = true
 transition_core_generation.workspace = true
 transition_core_entry.workspace = true
@@ -13,3 +23,6 @@ transition_core_permission.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+transition_core_storage_size.workspace = true

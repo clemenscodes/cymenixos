@@ -1,15 +1,21 @@
 { module_system, error }:
 let
   inherit (builtins)
+    any
+    attrValues
+    head
     concatStringsSep
     elem
     elemAt
     filter
     genList
     hasAttr
+    hashString
     isString
     length
+    match
     split
+    substring
     ;
   inherit (module_system)
     adapter
@@ -19,17 +25,123 @@ let
     type
     ;
   inherit (structure) field;
-  partition_purpose = type.enumeration [
+  partition_kind = type.enumeration [
     "data"
-    "boot_code"
+    "bios_boot"
+    "efi_system"
+  ];
+  partition_ownership = type.enumeration [
+    "system"
+    "foreign"
+  ];
+  partition_table = type.enumeration [
+    "gpt"
+    "mbr"
+    "iso9660"
   ];
   partition_record = structure "partition record" {
     name = field type.text { };
     identifier = field type.text { };
+    identifiers = field (type.map type.text) { default = { }; };
     position = field type.integer { };
-    size = field (type.option type.text) { default = null; };
-    purpose = field partition_purpose { default = "data"; };
+    number = field type.integer { default = 1; };
+    size = field type.text { default = "100%"; };
+    kind = field partition_kind { default = "data"; };
+    ownership = field partition_ownership { default = "system"; };
   };
+  firmware_file_system = structure "firmware file system" {
+    format = field type.text { };
+    mount_point = field type.text { };
+  };
+  firmware_partition = structure "firmware partition" {
+    name = field type.text { };
+    kind = field partition_kind { };
+    size = field type.text { };
+    file_system = field (type.option firmware_file_system) { default = null; };
+  };
+  preservation = structure "preservation" {
+    identifier = field type.text { cost = cost.installation; };
+    kind = field partition_kind {
+      default = "data";
+      cost = cost.installation;
+    };
+  };
+  identifier_digest =
+    words: hashString "sha256" (concatStringsSep " " ([ "cymenixos" ] ++ words));
+  guid_text =
+    digest:
+    let
+      part = start: count: substring start count digest;
+    in
+    "${part 0 8}-${part 8 4}-4${part 13 3}-8${part 17 3}-${part 20 12}";
+  partition_identifier =
+    {
+      serial,
+      pool,
+      partition,
+    }:
+    guid_text (identifier_digest [
+      "partition"
+      serial
+      pool
+      partition
+    ]);
+  disk_identifier =
+    { serial, pool }:
+    guid_text (identifier_digest [
+      "disk"
+      serial
+      pool
+    ]);
+  disk_signature =
+    { serial, pool }:
+    substring 0 8 (identifier_digest [
+      "signature"
+      serial
+      pool
+    ]);
+  amount_pattern = "[1-9][0-9]*[KMGT]";
+  share_pattern = "(([1-9][0-9]?)([.][0-9]+)?|0[.][0-9]*[1-9][0-9]*|100([.]0+)?)%";
+  remainder_pattern = "100([.]0+)?%";
+  size_conformity =
+    size: match amount_pattern size != null || match share_pattern size != null;
+  remainder_presence = size: match remainder_pattern size != null;
+  size_errors =
+    records:
+    let
+      system_presence = record: record.ownership == "system";
+      system_records = filter system_presence records;
+      positions = genList (position: position) (length system_records);
+      size_path = record: [
+        "partitions"
+        record.name
+        "size"
+      ];
+      malformation_error =
+        record:
+        error.mismatch.type {
+          path = size_path record;
+          expectation = "an amount such as 256M or a share such as 50%";
+          finding = record.size;
+        };
+      malformed_presence = record: !(size_conformity record.size);
+      remainder_successors =
+        position:
+        position > 0 && remainder_presence (elemAt system_records (position - 1)).size;
+      succession_error =
+        position:
+        let
+          record = elemAt system_records position;
+          predecessor = elemAt system_records (position - 1);
+        in
+        error.mismatch.type {
+          path = size_path record;
+          expectation = "no partition after ${predecessor.name}, which takes the rest";
+          finding = "the partition ${record.name}";
+        };
+    in
+    map malformation_error (filter malformed_presence system_records)
+    ++ map succession_error (filter remainder_successors positions);
   block_device = structure "block device" {
     path = field type.text { };
     step = field (type.option type.text) { default = null; };
@@ -62,12 +174,30 @@ let
       cost = cost.reboot;
     };
   };
+  file_system_installation = structure "file system installation" {
+    probe = field type.text { };
+    creation = field type.text { };
+    mount = field type.text { };
+    growth = field (type.option type.text) { default = null; };
+    migration = field (type.option type.text) { default = null; };
+    shrinkage = field (type.option type.text) { default = null; };
+  };
   file_system_interface = structure "file system interface" {
     format = field type.text { };
     device = field type.text { };
     mount_point = field (type.option type.text) { default = null; };
     subvolumes = field (type.map subvolume_mount) { default = { }; };
     writer = field (type.option type.text) { default = null; };
+    installation = field (type.option file_system_installation) {
+      default = null;
+    };
+  };
+  installation_status = {
+    presence = 0;
+    absence = 4;
+    contradiction = 5;
+    incompleteness = 6;
+    migration = 7;
   };
   device_retry = {
     interval.milliseconds = 250;
@@ -318,8 +448,12 @@ in
 {
   structures = {
     inherit
-      partition_purpose
+      partition_kind
+      partition_ownership
+      partition_table
       partition_record
+      firmware_partition
+      preservation
       partition_reference
       block_device
       encrypted_partition
@@ -340,11 +474,103 @@ in
     partition = partition_file_system_adapter;
     volume = volume_file_system_adapter;
   };
+  boot_errors =
+    {
+      pool,
+      pool_name,
+      bootloader,
+      file_systems,
+    }:
+    let
+      inherit (bootloader) installation formats files;
+      kind_presence = kind: any (record: record.kind == kind) pool.partitions;
+      sector_presence = kind_presence "bios_boot" || pool.table == "mbr";
+      system_presence = kind_presence "efi_system";
+      installation_presence =
+        installation.disk != null || installation.efi_system != null;
+      fillable_presence =
+        (installation.disk != null && sector_presence)
+        || (installation.efi_system != null && system_presence);
+      absence_error =
+        kind_name:
+        error.absence.boot_code {
+          path = [ ];
+          inherit pool_name kind_name;
+        };
+      unfilled_error =
+        kind:
+        error.mismatch.type {
+          path = [ ];
+          expectation = "a bootloader that fills the partition ${kind} of the pool ${pool_name}";
+          finding = "a bootloader without an installation for it";
+        };
+      required_kind = if installation.disk != null then "bios_boot" else "efi_system";
+      mount_presence = mount: mount.mount_point == files.mount_point;
+      boot_mount_presence =
+        file_system:
+        mount_presence file_system
+        || any mount_presence (attrValues (file_system.subvolumes or { }));
+      boot_file_systems = filter boot_mount_presence file_systems;
+      boot_format = (head (boot_file_systems ++ [ { format = null; } ])).format;
+      format_error = error.mismatch.type {
+        path = [ ];
+        expectation = "boot files at ${files.mount_point} on a file system the bootloader reads";
+        finding =
+          if boot_format == null then
+            "no file system at ${files.mount_point}"
+          else
+            "the format ${boot_format}";
+      };
+      format_presence = formats == [ ] || elem boot_format formats;
+    in
+    (
+      if installation_presence && !fillable_presence then
+        [ (absence_error required_kind) ]
+      else
+        [ ]
+    )
+    ++ (
+      if kind_presence "bios_boot" && installation.disk == null then
+        [ (unfilled_error "bios_boot") ]
+      else
+        [ ]
+    )
+    ++ (
+      if system_presence && installation.efi_system == null then
+        [ (unfilled_error "efi_system") ]
+      else
+        [ ]
+    )
+    ++ (if format_presence then [ ] else [ format_error ]);
+  firmware_partitions = {
+    bios_boot = {
+      name = "bios_boot";
+      kind = "bios_boot";
+      size = "1M";
+      file_system = null;
+    };
+    efi_system = {
+      name = "efi_system";
+      kind = "efi_system";
+      size = "300M";
+      file_system = {
+        format = "vfat";
+        mount_point = "/efi";
+      };
+    };
+  };
+  identifiers = {
+    partition = partition_identifier;
+    disk = disk_identifier;
+    signature = disk_signature;
+  };
   inherit
     ancestor_directories
     device_retry
     error_outcome
+    installation_status
     root_errors
+    size_errors
     ;
   mount_step_name =
     mount_point: if mount_point == "/" then "root" else "mount ${mount_point}";

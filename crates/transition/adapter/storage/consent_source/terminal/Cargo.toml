@@ -1,0 +1,15 @@
+[package]
+name = "transition_adapter_storage_consent_source_terminal"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+domain_driven_design_core.workspace = true
+transition_application.workspace = true
+transition_core_storage_layer.workspace = true
+transition_core_storage_loss.workspace = true
+transition_core_storage_plan.workspace = true

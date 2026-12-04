@@ -45,7 +45,7 @@ in
     };
   }
   {
-    name = "the disks read the storage, the unlocking, the hardware, the boot and the flavors";
+    name = "the disks read every port of the storage, the hardware, the boot and the flavors";
     outcome = attrNames disks.dependencies;
     expectation = [
       "bootloader"
@@ -53,9 +53,11 @@ in
       "flavors"
       "hierarchies"
       "partition_file_systems"
+      "persistence"
       "pools"
       "storage"
       "subpools"
+      "swap"
       "unlocking"
       "volume_file_systems"
     ];

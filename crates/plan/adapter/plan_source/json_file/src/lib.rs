@@ -51,7 +51,7 @@ mod tests {
     #[test]
     fn a_document_with_an_interpreter_line_decodes_into_its_plan() -> Result<(), serde_json::Error>
     {
-        let text = r#"#!/nix/store/plan/bin/cymenixos-plan
+        let text = r#"#!/nix/store/a-cymenixos/bin/cymenixos plan
 {"steps": [{"name": "modules", "invocation": {"program": "/bin/modprobe", "arguments": [{"variant": "text", "text": "virtio_blk"}]}}, {"name": "mount", "invocation": {"program": "/bin/mount"}, "predecessors": ["modules"], "retry": {"interval": {"milliseconds": 100}, "time_bound": {"milliseconds": 5000}}}], "handoff": {"program": "/bin/switch_root", "arguments": [{"variant": "kernel_parameter", "parameter_name": "init"}]}}"#;
         let document_text = text
             .split_once('\n')

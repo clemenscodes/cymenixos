@@ -42,7 +42,7 @@ in
   }
   {
     name = "grub_bios states the image of El Torito that an optical disc starts";
-    outcome = match ".*-grub-bios-core-i386-pc-eltorito[.]img" optical_disc;
+    outcome = match ".*-grub-core-i386-pc-eltorito[.]img" optical_disc;
     expectation = [ ];
   }
   {

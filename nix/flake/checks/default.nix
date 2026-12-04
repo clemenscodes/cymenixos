@@ -37,7 +37,7 @@ let
   platform = import (repository_path "src/adapter/platform/linux") {
     inherit core packages;
   };
-  inherit (platform) plan_program;
+  inherit (platform) transition_program;
   machine_run = callPackage ../machine_run { inherit core; };
   case_arguments = {
     inherit (platform) cymenixos;
@@ -73,6 +73,15 @@ let
   case_directories = source_case_directories ++ [
     "nix/flake/machine_run"
   ];
+  usb_installation_set = callPackage ./usb_installation {
+    inherit machine_run platform;
+  };
+  bios_installation_set = callPackage ./bios_installation {
+    inherit machine_run platform;
+  };
+  libreboot_installation_set = callPackage ./libreboot_installation {
+    inherit machine_run platform;
+  };
 in
 {
   comment = callPackage ./comment { inherit source; };
@@ -82,6 +91,18 @@ in
     inherit machine_run packages platform;
   };
   boot = callPackage ./boot { inherit machine_run platform; };
+  mbr_boot = callPackage ./mbr_boot {
+    inherit machine_run packages platform;
+  };
+  grub_hybrid_boot = callPackage ./grub_hybrid_boot {
+    inherit machine_run packages platform;
+  };
+  hybrid_boot = callPackage ./hybrid_boot {
+    inherit machine_run packages platform;
+  };
+  uefi_boot = callPackage ./uefi_boot {
+    inherit machine_run packages platform;
+  };
   btrfs_root = callPackage ./btrfs_root {
     inherit
       core
@@ -99,7 +120,7 @@ in
       platform
       ;
   };
-  clippy = callPackage ./clippy { plan = plan_program; };
+  clippy = callPackage ./clippy { cymenixos = transition_program; };
   environment = callPackage ./environment {
     inherit
       core
@@ -111,6 +132,30 @@ in
   evaluation = callPackage ./evaluation {
     cases = concatMap directory_cases case_directories;
   };
+  installation = callPackage ./installation {
+    inherit core machine_run platform;
+  };
+  storage_migration = callPackage ./storage_migration {
+    inherit core machine_run platform;
+  };
+  storage_preservation = callPackage ./storage_preservation {
+    inherit core machine_run platform;
+  };
+  storage_overwrite = callPackage ./storage_overwrite {
+    inherit core machine_run platform;
+  };
+  nvme_installation = callPackage ./nvme_installation {
+    inherit core machine_run platform;
+  };
+  usb_installation = usb_installation_set.rehearsal;
+  usb_installation_image = usb_installation_set.image;
+  bios_installation = bios_installation_set.rehearsal;
+  bios_installation_image = bios_installation_set.image;
+  libreboot_installation = libreboot_installation_set.rehearsal;
+  libreboot_installation_image = libreboot_installation_set.image;
+  storage_plan = callPackage ./storage_plan {
+    inherit core machine_run platform;
+  };
   optical_boot = callPackage ./optical_boot {
     inherit
       core
@@ -119,7 +164,7 @@ in
       platform
       ;
   };
-  rust = plan_program;
+  rust = transition_program;
   rustfmt = callPackage ./rustfmt { inherit source; };
   preferences = callPackage ./preferences {
     inherit

@@ -1,0 +1,130 @@
+use domain_driven_design_core::adapter::Adapter;
+use domain_driven_design_core::layer::InfrastructureLayer;
+use domain_driven_design_core::layer::Layer;
+use domain_driven_design_core::port::DrivenPort;
+use domain_driven_design_core::port::Port;
+use transition_application::port::storage::report_sink;
+use transition_core_storage_loss::loss::Loss;
+use transition_core_storage_plan::plan_entry::PlanEntry;
+
+const PROGRAM_NAME: &str = "cymenixos";
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
+pub struct ReportSink;
+
+impl From<()> for ReportSink {
+    fn from((): ()) -> Self {
+        Self
+    }
+}
+
+impl Layer for ReportSink {
+    type Layer = InfrastructureLayer;
+}
+
+impl Adapter for ReportSink {}
+
+impl Port for ReportSink {}
+
+impl DrivenPort for ReportSink {}
+
+fn entry_line(entry: &PlanEntry) -> String {
+    format!("{PROGRAM_NAME}: {entry}")
+}
+
+fn loss_lines(loss: &Loss) -> Vec<String> {
+    let serial = loss.serial();
+    loss.contents()
+        .iter()
+        .map(|content| format!("{PROGRAM_NAME}: overwrite {serial}: {content}"))
+        .collect()
+}
+
+fn text_line(text: &str) -> String {
+    format!("{PROGRAM_NAME}: {text}")
+}
+
+impl report_sink::ReportSink for ReportSink {
+    fn record_entry(&self, entry: &PlanEntry) {
+        let line = entry_line(entry);
+        println!("{line}");
+    }
+
+    fn record_loss(&self, loss: &Loss) {
+        for line in loss_lines(loss) {
+            println!("{line}");
+        }
+    }
+
+    fn record_line(&self, text: &str) {
+        let line = text_line(text);
+        println!("{line}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use transition_core_storage_declaration::device_path::DevicePath;
+    use transition_core_storage_declaration::serial::Serial;
+    use transition_core_storage_layer::report::Report;
+    use transition_core_storage_loss::byte_size::ByteSize;
+    use transition_core_storage_loss::content::Content;
+    use transition_core_storage_loss::content::parts::ContentParts;
+    use transition_core_storage_loss::format::Format;
+    use transition_core_storage_loss::loss::parts::LossParts;
+    use transition_core_storage_plan::plan_entry::parts::PlanEntryParts;
+    use transition_core_storage_plan::subject::Subject;
+
+    #[test]
+    fn an_entry_is_its_report_and_its_subject() {
+        let parts = PlanEntryParts {
+            subject: Subject::from("system/vault luks"),
+            serial: Serial::from("cymenixos-target"),
+            report: Report::Missing,
+        };
+        let entry = PlanEntry::from(parts);
+
+        let line = entry_line(&entry);
+
+        assert_eq!(line, "cymenixos: missing system/vault luks");
+    }
+
+    #[test]
+    fn a_loss_is_one_line_for_every_content() {
+        let disk_parts = ContentParts {
+            device: DevicePath::from("/dev/vda"),
+            format: Some(Format::from("gpt")),
+            label: None,
+            size: ByteSize::from(1024 * 1024 * 1024),
+        };
+        let partition_parts = ContentParts {
+            device: DevicePath::from("/dev/vda1"),
+            format: None,
+            label: None,
+            size: ByteSize::from(1024 * 1024),
+        };
+        let parts = LossParts {
+            serial: Serial::from("cymenixos-target"),
+            contents: vec![Content::from(disk_parts), Content::from(partition_parts)],
+        };
+        let loss = Loss::from(parts);
+
+        let lines = loss_lines(&loss);
+
+        let expectation = vec![
+            "cymenixos: overwrite cymenixos-target: /dev/vda 1.0 GiB gpt",
+            "cymenixos: overwrite cymenixos-target: /dev/vda1 1.0 MiB without signature",
+        ];
+        assert_eq!(lines, expectation);
+    }
+
+    #[test]
+    fn a_line_starts_with_the_program() {
+        let text = "copied 312 store paths";
+
+        let line = text_line(text);
+
+        assert_eq!(line, "cymenixos: copied 312 store paths");
+    }
+}

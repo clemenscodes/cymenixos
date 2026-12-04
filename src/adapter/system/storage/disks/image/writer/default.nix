@@ -6,6 +6,7 @@
   util-linux,
   writeShellApplication,
   text,
+  transition_program,
 }:
 writeShellApplication {
   name = "disk-image";
@@ -14,6 +15,7 @@ writeShellApplication {
     fakeroot
     gnused
     nix
+    transition_program
     util-linux
   ];
   inherit text;

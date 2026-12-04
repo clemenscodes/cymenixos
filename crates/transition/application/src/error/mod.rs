@@ -46,6 +46,33 @@ pub enum Error {
     FlavorGenerationForm {
         path: String,
     },
+    StoragePort {
+        port: String,
+        description: String,
+    },
+    StorageDeclaration {
+        description: String,
+    },
+    StorageContradiction {
+        serials: Vec<String>,
+    },
+    StorageLock,
+    StorageMigrationPending,
+    StorageConfirmationAbsence,
+    StorageKeyAbsence {
+        key_source: String,
+    },
+    StorageKeyPersistence,
+    StorageShrinkageAbsence {
+        device: String,
+    },
+    StorageVolumeAbsence {
+        device: String,
+    },
+    StorageOccupation {
+        device: String,
+    },
+    StorageDifference,
 }
 
 pub(crate) fn record_error(path: &str, description: &impl fmt::Display) -> Error {
@@ -92,6 +119,43 @@ impl fmt::Display for Error {
                 description,
             } => write!(formatter, "plan failed: {description}"),
             Self::CostExcess { cost } => write!(formatter, "change needs {cost}, use boot"),
+            Self::StoragePort { port, description } => write!(formatter, "{port}: {description}"),
+            Self::StorageDeclaration { description } => {
+                write!(formatter, "storage declaration: {description}")
+            }
+            Self::StorageContradiction { serials } => write!(
+                formatter,
+                "storage contradicts the disks {}, no consent to overwrite them",
+                serials.join(", ")
+            ),
+            Self::StorageLock => write!(formatter, "storage has locked layers, use --key-file"),
+            Self::StorageMigrationPending => {
+                write!(formatter, "storage waits for a migration, use migrate")
+            }
+            Self::StorageConfirmationAbsence => {
+                write!(formatter, "migration without confirmation")
+            }
+            Self::StorageKeyAbsence { key_source } => {
+                write!(formatter, "no key for {key_source}, use --key-file")
+            }
+            Self::StorageKeyPersistence => write!(
+                formatter,
+                "no factor keeps the key of a new encryption, use --passphrase-file"
+            ),
+            Self::StorageShrinkageAbsence { device } => {
+                write!(
+                    formatter,
+                    "{device}: no file system that shrinks for its header"
+                )
+            }
+            Self::StorageVolumeAbsence { device } => write!(formatter, "no volume device {device}"),
+            Self::StorageDifference => write!(
+                formatter,
+                "storage differs from the generation, use install or migrate first"
+            ),
+            Self::StorageOccupation { device } => {
+                write!(formatter, "{device} is not empty, refused")
+            }
             Self::IdentifierAbsence { account_name } => {
                 write!(formatter, "account {account_name}: no identifier")
             }
@@ -122,3 +186,10 @@ impl fmt::Display for Error {
 }
 
 impl core::error::Error for Error {}
+
+pub(crate) fn storage_error(port: &str, description: &impl fmt::Display) -> Error {
+    Error::StoragePort {
+        port: port.to_owned(),
+        description: description.to_string(),
+    }
+}

@@ -8,14 +8,7 @@ let
   bios_system = lib.recursiveUpdate machine_run.system {
     hardware.firmware.platform.adapter = "bios";
     startup.bootloader.adapter = "grub_bios";
-    storage.pools.system.partitions = {
-      boot_code = {
-        position = 1;
-        size = "1M";
-        purpose = "boot_code";
-      };
-      root.position = 2;
-    };
+    storage.pools.system.firmware.adapter = "bios";
   };
   machine = platform.machine {
     system = bios_system;

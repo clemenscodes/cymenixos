@@ -1,6 +1,17 @@
 [workspace]
 resolver = "3"
 members = [
+  "crates/domain_driven_design/core",
+  "crates/transition/core/storage/size",
+  "crates/transition/core/storage/partition",
+  "crates/transition/core/storage/disk",
+  "crates/transition/core/storage/table",
+  "crates/transition/core/storage/inventory",
+  "crates/transition/core/storage/placement",
+  "crates/transition/core/storage/layer",
+  "crates/transition/core/storage/declaration",
+  "crates/transition/core/storage/loss",
+  "crates/transition/core/storage/plan",
   "crates/lighting/core/lighting",
   "crates/lighting/application",
   "crates/lighting/adapter/configuration_source/json_file",
@@ -25,6 +36,18 @@ members = [
   "crates/transition/adapter/record_reader/json_file",
   "crates/transition/adapter/state_store/file_system",
   "crates/transition/application",
+  "crates/transition/adapter/storage/report_sink/standard_output",
+  "crates/transition/adapter/storage/tree_placement/standard",
+  "crates/transition/adapter/storage/mount_table/util_linux",
+  "crates/transition/adapter/storage/closure_store/nix_store",
+  "crates/transition/adapter/storage/key_store/run_directory",
+  "crates/transition/adapter/storage/consent_source/terminal",
+  "crates/transition/adapter/storage/layer_tool/child_process",
+  "crates/transition/adapter/storage/signature_eraser/wipefs",
+  "crates/transition/adapter/storage/content_reader/util_linux",
+  "crates/transition/adapter/storage/partition_table/sfdisk",
+  "crates/transition/adapter/storage/disk_finder/device_directory",
+  "crates/transition/adapter/storage/declaration_source/json_file",
   "crates/transition/core/account",
   "crates/transition/core/generation",
   "crates/transition/core/entry",
@@ -47,6 +70,17 @@ version = "0.1.0"
 publish = false
 
 [workspace.dependencies]
+domain_driven_design_core = { path = "crates/domain_driven_design/core" }
+transition_core_storage_disk = { path = "crates/transition/core/storage/disk" }
+transition_core_storage_inventory = { path = "crates/transition/core/storage/inventory" }
+transition_core_storage_partition = { path = "crates/transition/core/storage/partition" }
+transition_core_storage_declaration = { path = "crates/transition/core/storage/declaration" }
+transition_core_storage_layer = { path = "crates/transition/core/storage/layer" }
+transition_core_storage_loss = { path = "crates/transition/core/storage/loss" }
+transition_core_storage_placement = { path = "crates/transition/core/storage/placement" }
+transition_core_storage_plan = { path = "crates/transition/core/storage/plan" }
+transition_core_storage_size = { path = "crates/transition/core/storage/size" }
+transition_core_storage_table = { path = "crates/transition/core/storage/table" }
 lighting_adapter_configuration_source_json_file = { path = "crates/lighting/adapter/configuration_source/json_file" }
 lighting_adapter_lighting_server_openrgb_sdk = { path = "crates/lighting/adapter/lighting_server/openrgb_sdk" }
 lighting_adapter_pause_thread = { path = "crates/lighting/adapter/pause/thread" }
@@ -54,6 +88,8 @@ lighting_adapter_state_store_json_file = { path = "crates/lighting/adapter/state
 lighting_application = { path = "crates/lighting/application" }
 lighting_core_lighting = { path = "crates/lighting/core/lighting" }
 lighting_presentation_command_line = { path = "crates/lighting/presentation/command_line" }
+plan_presentation_command_line = { path = "crates/plan/presentation/command_line" }
+wrapper_presentation_command_line = { path = "crates/wrapper/presentation/command_line" }
 plan_adapter_error_report_standard_error = { path = "crates/plan/adapter/error_report/standard_error" }
 plan_adapter_kernel_parameter_reader_proc_file_system = { path = "crates/plan/adapter/kernel_parameter_reader/proc_file_system" }
 plan_adapter_pause_thread = { path = "crates/plan/adapter/pause/thread" }
@@ -69,6 +105,18 @@ transition_adapter_plan_runner_child_process = { path = "crates/transition/adapt
 transition_adapter_profile_store_nix_profile = { path = "crates/transition/adapter/profile_store/nix_profile" }
 transition_adapter_record_reader_json_file = { path = "crates/transition/adapter/record_reader/json_file" }
 transition_adapter_state_store_file_system = { path = "crates/transition/adapter/state_store/file_system" }
+transition_adapter_storage_declaration_source_json_file = { path = "crates/transition/adapter/storage/declaration_source/json_file" }
+transition_adapter_storage_disk_finder_device_directory = { path = "crates/transition/adapter/storage/disk_finder/device_directory" }
+transition_adapter_storage_partition_table_sfdisk = { path = "crates/transition/adapter/storage/partition_table/sfdisk" }
+transition_adapter_storage_content_reader_util_linux = { path = "crates/transition/adapter/storage/content_reader/util_linux" }
+transition_adapter_storage_signature_eraser_wipefs = { path = "crates/transition/adapter/storage/signature_eraser/wipefs" }
+transition_adapter_storage_layer_tool_child_process = { path = "crates/transition/adapter/storage/layer_tool/child_process" }
+transition_adapter_storage_consent_source_terminal = { path = "crates/transition/adapter/storage/consent_source/terminal" }
+transition_adapter_storage_key_store_run_directory = { path = "crates/transition/adapter/storage/key_store/run_directory" }
+transition_adapter_storage_closure_store_nix_store = { path = "crates/transition/adapter/storage/closure_store/nix_store" }
+transition_adapter_storage_mount_table_util_linux = { path = "crates/transition/adapter/storage/mount_table/util_linux" }
+transition_adapter_storage_tree_placement_standard = { path = "crates/transition/adapter/storage/tree_placement/standard" }
+transition_adapter_storage_report_sink_standard_output = { path = "crates/transition/adapter/storage/report_sink/standard_output" }
 transition_application = { path = "crates/transition/application" }
 transition_core_account = { path = "crates/transition/core/account" }
 transition_core_generation = { path = "crates/transition/core/generation" }
@@ -86,6 +134,7 @@ clap = { version = "=4.6.10", features = ["derive"] }
 rustix = { version = "=1.1.6", features = ["fs", "thread"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
+tokio = { version = "=1.54.1", default-features = false, features = ["rt", "sync"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

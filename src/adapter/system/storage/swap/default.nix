@@ -13,6 +13,10 @@ let
       cost = cost.installation;
     };
   };
+  installation = structure "swap installation" {
+    probe = structure.field type.text { };
+    creation = structure.field type.text { };
+  };
 in
 port {
   adapter_cost = cost.reboot;
@@ -29,5 +33,10 @@ port {
           default = "omission";
           cost = cost.reboot;
         };
+  };
+  interface = structure "swap interface" {
+    installation = structure.field (type.option installation) {
+      default = null;
+    };
   };
 }

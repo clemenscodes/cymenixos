@@ -16,3 +16,7 @@ path below the home that belongs to its user.
 
 The port receives the `directories` and `files` that other ports persist, such as the state of the
 connection of the network, in the same form as its settings.
+
+Its interface states its `installation`: the `probe` and the `creation` of every directory the
+persistence keeps on its location, below the root they receive, such as `/mnt` during an
+installation.

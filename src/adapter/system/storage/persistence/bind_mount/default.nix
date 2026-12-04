@@ -20,8 +20,15 @@ let
     process
     storage
     ;
-  inherit (packages) coreutils lib util-linux;
+  inherit (packages)
+    coreutils
+    lib
+    util-linux
+    writeShellApplication
+    ;
   inherit (lib)
+    concatMapStrings
+    escapeShellArg
     hasPrefix
     optional
     splitString
@@ -117,6 +124,39 @@ let
       names = unique (preference_names ++ owners);
     in
     map (persisted_account preferences machine_directories) names;
+  status = storage.installation_status;
+  directory_probe_text = directory: ''
+    if [ ! -d "$root"${escapeShellArg directory.path} ]; then
+      probe_status=${toString status.absence}
+    fi
+  '';
+  directory_creation_text = directory: ''
+    install --directory --mode=${directory.mode} "$root"${escapeShellArg directory.path}
+  '';
+  installation_programs =
+    directories:
+    let
+      probe = writeShellApplication {
+        name = "persistence-probe";
+        runtimeInputs = [ coreutils ];
+        text = ''
+          root="$1"
+          probe_status=${toString status.presence}
+          ${concatMapStrings directory_probe_text directories}exit "$probe_status"
+        '';
+      };
+      creation = writeShellApplication {
+        name = "persistence-creation";
+        runtimeInputs = [ coreutils ];
+        text = ''
+          root="$1"
+          ${concatMapStrings directory_creation_text directories}'';
+      };
+    in
+    {
+      probe = "${probe}/bin/persistence-probe";
+      creation = "${creation}/bin/persistence-creation";
+    };
   account_errors = account: account.errors;
   account_directories = account: account.directories;
   account_files = account: account.files;
@@ -326,7 +366,21 @@ adapter {
         initramfs_contribution
       ]
       ++ optional (accounts != [ ]) hierarchy_contribution;
-      outcome.contributions = persistence_contributions;
+      installed_directory = directory: {
+        path = running_location_path directory.path;
+        inherit (directory) mode;
+      };
+      installed_file_directory = file: {
+        path = dirOf (running_location_path file.path);
+        mode = file.directory_mode;
+      };
+      installed_directories =
+        map installed_directory (node.directories ++ received_directories)
+        ++ map installed_file_directory (node.files ++ received_files);
+      outcome = {
+        interface.installation = installation_programs installed_directories;
+        contributions = persistence_contributions;
+      };
     in
     if errors == [ ] then outcome else { inherit errors; };
 }

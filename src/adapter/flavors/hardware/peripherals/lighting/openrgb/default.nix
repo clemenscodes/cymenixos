@@ -265,7 +265,7 @@ adapter {
       client = writeShellApplication {
         name = "lighting";
         text = ''
-          exec ${crate_families.lighting}/bin/cymenixos-lighting \
+          exec ${crate_families.transition}/bin/cymenixos lighting \
             --configuration ${configuration_path} "$@"
         '';
       };

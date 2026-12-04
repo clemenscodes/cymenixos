@@ -109,7 +109,7 @@ let
     boot_code_absence =
       error:
       "${path_text error.path}: root pool ${error.pool_name} "
-      + "has no partition of purpose boot_code";
+      + "has no partition of kind ${error.kind_name} for the bootloader";
     installation_absence =
       error:
       "${path_text error.path}: bootloader has no installation "
@@ -202,6 +202,7 @@ system_error
     boot_code = error_value "boot_code_absence" [
       "path"
       "pool_name"
+      "kind_name"
     ];
     installation = error_value "installation_absence" [
       "path"

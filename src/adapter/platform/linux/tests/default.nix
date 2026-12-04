@@ -281,7 +281,8 @@ in
     outcome = map (file_system: file_system.device) machine.file_systems;
     expectation = [
       "PARTUUID=${
-        import ../../../system/storage/pools/gpt/identifier {
+        core.storage.identifiers.partition {
+          serial = "cymenixos-system";
           pool = "system";
           partition = "root";
         }

@@ -34,24 +34,40 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a partition contains data unless it states its purpose";
-    outcome = partitions.settings.fields.purpose.default;
-    expectation = "data";
+    name = "a partition takes the rest of its disk unless it states its size";
+    outcome = partitions.settings.fields.size.default;
+    expectation = "100%";
   }
   {
-    name = "a partition for the core image of a bootloader conforms";
+    name = "a partition belongs to the system unless it states a preservation";
+    outcome = partitions.settings.fields.preservation.default;
+    expectation = null;
+  }
+  {
+    name = "a foreign partition conforms with its identifier and the kind efi_system";
     outcome = errors {
       position = 1;
-      purpose = "boot_code";
+      preservation = {
+        identifier = "6f1e2a7c-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
+        kind = "efi_system";
+      };
     };
     expectation = [ ];
   }
   {
-    name = "a purpose beside data and boot_code is a type mismatch";
+    name = "a preservation without the identifier of the foreign partition misses a field";
     outcome = errors {
       position = 1;
-      purpose = "swap";
+      preservation.kind = "data";
     };
-    expectation = [ "type_mismatch" ];
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a purpose is no setting of a partition, since its firmware adds the boot partitions";
+    outcome = errors {
+      position = 1;
+      purpose = "boot_code";
+    };
+    expectation = [ "field_excess" ];
   }
 ]

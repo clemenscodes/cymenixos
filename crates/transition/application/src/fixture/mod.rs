@@ -7,6 +7,7 @@ pub mod plan_runner;
 pub mod profile_store;
 pub mod record_reader;
 pub mod state_store;
+pub mod storage;
 
 use transition_core_entry::content::Content;
 use transition_core_entry::entry::Entry;
@@ -25,6 +26,7 @@ use crate::boot_record::menu::Menu;
 use crate::boot_record::menu::parts::MenuParts;
 use crate::boot_record::parts::BootRecordParts;
 use crate::flavor_record::parts::FlavorRecordParts;
+use crate::machine_root::MachineRoot;
 use crate::transition::Transition;
 use crate::transition::parts::TransitionParts;
 use account_database::AccountDatabaseFixture;
@@ -144,6 +146,14 @@ fn file_system_factory() -> FileSystemFixture {
 }
 
 pub fn transition_factory(records: RecordReaderFixture) -> Transition<CompositionFixture> {
+    let root = MachineRoot::Running;
+    rooted_transition_factory(records, root)
+}
+
+pub fn rooted_transition_factory(
+    records: RecordReaderFixture,
+    root: MachineRoot,
+) -> Transition<CompositionFixture> {
     let file_system = file_system_factory();
     let parts = TransitionParts {
         file_system,
@@ -152,6 +162,7 @@ pub fn transition_factory(records: RecordReaderFixture) -> Transition<Compositio
         account_database: AccountDatabaseFixture::default(),
         profile_store: ProfileStoreFixture::default(),
         plan_runner: PlanRunnerFixture::default(),
+        root,
     };
     Transition::from(parts)
 }

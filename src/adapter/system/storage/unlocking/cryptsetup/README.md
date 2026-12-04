@@ -46,3 +46,17 @@ derived with the least memory and time the format admits.
 The initramfs contains `cbc` among the modules of `modules.demand`: the module `encrypted_keys`,
 which `dm_crypt` needs, requests the cipher `cbc(aes)` while it loads, and the kernel loads it
 through `modprobe` of the image.
+
+Its `installation` states `luks-probe`, which finds a header of LUKS through `signature-probe` and,
+where the format states an identifier, compares it, `luks-creation`, which formats the device in
+the `format` of the volume with the key file it receives at the least cost of derivation the format
+admits, since that key is random, and adds the passphrase of the file it receives as a slot of its
+own at the full cost of its derivation, `luks-opening`, which opens the device as
+`/dev/mapper/<name>` with the key file it receives or the passphrase cryptsetup requests, and
+`luks-closing`, `luks-growth`, which grows an opened volume to its partition with
+`cryptsetup resize`, and `luks-encryption`, its `migration`: where `luks-probe` finds a plaintext
+ext4 or btrfs instead of a header, it ends with the status `migration`, and `luks-encryption`
+encrypts the partition in place with `cryptsetup reencrypt --encrypt` in the `format` of the
+volume, giving the header the 32 MiB at the end of the partition that the file system gave up
+before, and adds the passphrase of the file it receives. Opening and closing leave a volume that is already open or closed as it is, and
+both run without the device manager of the system, as the initramfs does.

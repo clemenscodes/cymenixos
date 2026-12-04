@@ -145,7 +145,10 @@ in
   }
   {
     name = "the interface of a btrfs maps its subvolumes to their mount points";
-    outcome = removeAttrs home_interface [ "writer" ];
+    outcome = removeAttrs home_interface [
+      "writer"
+      "installation"
+    ];
     expectation = {
       format = "btrfs";
       device = "PARTUUID=5f39a1fb";
@@ -431,5 +434,33 @@ in
       cymenixos.storage.device_retry
       cymenixos.storage.device_retry
     ];
+  }
+  {
+    name = "the installation of a btrfs mounts its top and every subvolume by name";
+    outcome =
+      let
+        inherit (home_interface.installation) mount;
+      in
+      map (pattern: match pattern mount != null) [
+        ".*\n/[)]\n *options=\"subvolid=5\".*"
+        ".*\n/home[)]\n *options=\"subvol=home,noatime\".*"
+        ".*\n/var/log[)]\n *options=\"subvol=logs\".*"
+      ];
+    expectation = [
+      true
+      true
+      true
+    ];
+  }
+  {
+    name = "the installation of a btrfs creates only the subvolumes it lacks";
+    outcome =
+      let
+        creation_pattern =
+          ".*subvolume_names=[(]home logs[)].*"
+          + "if [[] ! -d .*btrfs --quiet subvolume create.*";
+      in
+      match creation_pattern home_interface.installation.creation != null;
+    expectation = true;
   }
 ]

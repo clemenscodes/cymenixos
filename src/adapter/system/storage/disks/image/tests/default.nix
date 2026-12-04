@@ -4,6 +4,8 @@ let
   inherit (cymenixos) authentication;
   unlocking_node =
     unlocking: if unlocking == null then { } else { inherit unlocking; };
+  firmware_node =
+    adapter: if adapter == null then { } else { firmware = { inherit adapter; }; };
   flavor = {
     startup = {
       kernel.adapter = "linux";
@@ -42,6 +44,8 @@ let
       roles ? [ "system" ],
       firmware ? "libreboot",
       bootloader ? "grub_libreboot",
+      pool_firmware ? null,
+      boot_files ? { },
       unlocking ? null,
     }:
     platform.machine {
@@ -52,7 +56,10 @@ let
           firmware.platform.adapter = firmware;
           processor.adapter = "amd";
         };
-        startup.bootloader.adapter = bootloader;
+        startup.bootloader = {
+          adapter = bootloader;
+        }
+        // boot_files;
         storage = {
           adapter = "linux";
           inherit root;
@@ -60,7 +67,8 @@ let
             adapter = "gpt";
             disks = roles;
             inherit partitions;
-          };
+          }
+          // firmware_node pool_firmware;
           disks.adapter = "image";
         }
         // unlocking_node unlocking;
@@ -94,24 +102,41 @@ let
     };
   };
   btrfs_presence = text_presence btrfs_text;
-  bios_partitions = {
-    bios_boot = {
-      position = 1;
-      size = "1M";
-      purpose = "boot_code";
-    };
-    root = ext4_root // {
-      position = 2;
-    };
-  };
   bios_arguments = {
-    partitions = bios_partitions;
     firmware = "bios";
     bootloader = "grub_bios";
+    pool_firmware = "bios";
   };
   bios_text = writer_text bios_arguments;
-  data_type = "0FC63DAF-8483-4772-8E79-3D69D8477DE4";
-  boot_code_type = "21686148-6449-6E6F-744E-656564454649";
+  uefi_text = writer_text {
+    firmware = "uefi";
+    bootloader = "grub_efi";
+    pool_firmware = "uefi";
+  };
+  limine_arguments = {
+    firmware = "bios";
+    bootloader = "limine";
+    pool_firmware = "hybrid";
+    boot_files.files = {
+      directory = "/boot/cymenixos";
+      mount_point = "/boot";
+    };
+    partitions = {
+      boot = {
+        position = 1;
+        size = "160M";
+        filesystem = {
+          adapter = "vfat";
+          mount_point = "/boot";
+        };
+      };
+      root = ext4_root // {
+        position = 2;
+      };
+    };
+  };
+  limine_text = writer_text limine_arguments;
+  installation_pattern = "bios-installation disk.raw \"[$]core_start\" \"[$]core_sectors\" 1";
   root_volume = {
     root = {
       position = 1;
@@ -403,20 +428,14 @@ in
     ];
   }
   {
-    name = "every partition states its type in the table of the partitions";
-    outcome = {
-      data = text_presence bios_text "type=${data_type}";
-      bios_boot = text_presence bios_text "type=${boot_code_type}";
-    };
-    expectation = {
-      data = true;
-      bios_boot = true;
-    };
+    name = "the writer writes the table of the pool with the creation of its disk";
+    outcome = text_presence ext4_text "cymenixos table /nix/store/[^ ]*-table[.]json disk[.]raw";
+    expectation = true;
   }
   {
     name = "a bootloader with an installation writes its code into the disk";
     outcome = {
-      installation = text_presence bios_text "grub-bios-installation disk.raw ";
+      installation = text_presence bios_text "grub-${installation_pattern}";
       plain = text_presence ext4_text "installation";
     };
     expectation = {
@@ -425,15 +444,57 @@ in
     };
   }
   {
-    name = "a bootloader with an installation needs a partition of boot_code";
-    outcome = descriptions (
-      bios_arguments // { partitions.root = bios_partitions.root; }
-    );
+    name = "a bootloader for the BIOS needs the BIOS boot partition of its pool";
+    outcome = descriptions (bios_arguments // { pool_firmware = null; });
     expectation = [
       (
-        "system.storage.disks: root pool system has no partition of purpose "
-        + "boot_code"
+        "system.storage.disks: root pool system has no partition of kind "
+        + "bios_boot for the bootloader"
       )
     ];
+  }
+  {
+    name = "the EFI system partition receives the tree of grub_efi and is written as vfat";
+    outcome = {
+      tree = text_presence uefi_text "grub-efi-system-tree/[.] \"[$]root/efi/\"";
+      partition = text_presence uefi_text "writing /efi";
+      writer = text_presence uefi_text "vfat-writer extra_tree extra[.]raw";
+    };
+    expectation = {
+      tree = true;
+      partition = true;
+      writer = true;
+    };
+  }
+  {
+    name = "limine fills both boot partitions and the boot files on their own vfat";
+    outcome = {
+      bios = text_presence limine_text "limine-${installation_pattern}";
+      efi = text_presence limine_text "limine-trees/efi_system/[.] \"[$]root/efi/\"";
+      boot = text_presence limine_text "limine-trees/boot/[.] \"[$]root/boot/\"";
+      partition = text_presence limine_text "writing /boot";
+    };
+    expectation = {
+      bios = true;
+      efi = true;
+      boot = true;
+      partition = true;
+    };
+  }
+  {
+    name = "grub_libreboot on a pool of the firmware bios cannot fill its BIOS boot partition";
+    outcome =
+      map (entry: entry.variant)
+        (machine { pool_firmware = "bios"; }).errors;
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "boot files of limine on ext4 are a mismatch, since limine reads FAT alone";
+    outcome =
+      map (entry: entry.variant)
+        (machine (
+          limine_arguments // { partitions.root = ext4_root; } // { boot_files = { }; }
+        )).errors;
+    expectation = [ "type_mismatch" ];
   }
 ]

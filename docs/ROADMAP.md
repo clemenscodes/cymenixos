@@ -236,6 +236,17 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   "Output": the name of what prints it, the event in a few words, numbers with their units, and
   `error:` before an error. A line that narrates, such as "which cost an activation" or "after the
   start of QEMU", is no output.
+- (owner, 2026-12-03) There is one command, `cymenixos`, and no program whose name joins it with a
+  hyphen: the executor is `cymenixos plan`, the client of the lighting `cymenixos lighting`, and
+  the wrapper of capabilities a copy of `cymenixos`.
+- (owner, 2026-12-03) The storage follows `docs/design/storage.md` of igris: the firmware of a pool
+  adds its boot partitions, sizes are amounts or shares, foreign partitions are kept, MBR is a
+  pool, and every difference has its class, with migrations in place.
+- (owner, 2026-12-03) Every adapter, each one, protects against the loss of data. Overwriting is
+  something a person wants and says, never a side effect.
+- (owner, 2026-12-03) There is one command line, `cymenixos`.
+- (owner, 2026-12-03) The storage is rebuilt with domain driven design and hexagonal
+  architecture, after the model of `rust-harness-template`.
 
 ## Open
 

@@ -31,6 +31,8 @@ let
   installation_interface = structure "bootloader installation" {
     disk = field (type.option type.text) { default = null; };
     optical_disc = field (type.option type.text) { default = null; };
+    efi_system = field (type.option type.text) { default = null; };
+    boot_tree = field (type.option type.text) { default = null; };
   };
 in
 port {
@@ -46,6 +48,7 @@ port {
     menu = field menu_interface { };
     files = field file_interface { };
     installation = field installation_interface { default = { }; };
+    formats = field (type.list type.text) { default = [ ]; };
     early_archive = field (type.option early_archive_interface) {
       default = null;
     };

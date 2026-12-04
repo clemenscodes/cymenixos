@@ -364,14 +364,14 @@ system
     bootloader                       port    (grub_libreboot, grub_bios, grub_efi, limine)
     signature                        Option  (unified_kernel_image)
   storage                            port    (linux) the root by its pool, its partition and its file system
-    pools.(pool)                     port    (gpt, iso9660) entire disks by their roles
-      firmware                       Option  (bios, uefi)
-      partitions.(partition)         port    size, position, lifetime, persistence, encryption
+    pools.(pool)                     port    (gpt, mbr, iso9660) entire disks by their roles
+      firmware                       Option  (bios, uefi, hybrid) the boot partitions of its disks
+      partitions.(partition)         port    size, position, encryption, preservation
         filesystem                   Option  (btrfs, ext4, squashfs, vfat)
         subpool                      Option  (lvm, zfs)
           volumes.(volume)           port    size
             filesystem               Option  (btrfs, ext4)
-    disks                            port    (image, optical_image)
+    disks                            port    (image, optical_image, device)
     unlocking                        Option  (cryptsetup) the one policy of factors of the machine
       factors.(factor)               port    (passphrase, key_file, fido2)
       endpoint                       Option  (dropbear, tinyssh) the early remote shell of the unlock
@@ -574,8 +574,18 @@ platform Linux.
 
 `system.hardware.firmware.platform` is a fact of the machine, such as `bios`, `uefi`, `libreboot` or
 `raspberry_pi`, and never a choice. An adapter of the bootloader depends on it: `grub_bios`
-requires `bios`, `grub_libreboot` requires `libreboot`, and `limine` takes `bios` and `uefi`. A
-bootloader that does not fit the firmware is an error of the evaluation.
+requires `bios`, `grub_libreboot` requires `libreboot`, `grub_efi` requires `uefi`, and `limine`
+takes `bios` and `uefi`. A bootloader that does not fit the firmware is an error of the evaluation.
+
+Which firmware can start a disk is a property of the disk, since only what is on the disk decides
+it, so it is the `firmware` of the pool that owns the disk, never of the machine: `bios` adds the
+BIOS boot partition of 1 MiB, `uefi` the EFI system partition of 300 MiB, FAT32 mounted at `/efi`,
+and `hybrid` both, so a disk moved to another machine still starts. The owner states no such
+partition, and the bootloader fills every one its pool has: the code of the BIOS into the BIOS
+boot partition, or into the gap of a disk of MBR, its tree onto every EFI system partition, and a
+tree of its own below its boot files where it needs one. A boot partition the bootloader cannot
+fill, a pool of the root without one it can fill, and boot files on a format it cannot read are
+errors of the evaluation.
 
 ### The bootloader
 
@@ -621,17 +631,25 @@ on the machine; a package of nixpkgs that has one compiled in is patched to the 
 Secure Boot is the port `system.startup.signature`, with an adapter such as
 `unified_kernel_image` that signs the kernel, the initramfs and the command line as one image.
 
-### Two programs
+### One program
 
-The logic that runs on the machine is written in Rust and never in a shell or Perl, as two
-programs below `crates/`, in the layers that "The layers" states, each built as a pure package.
+The logic that runs on the machine is written in Rust and never in a shell or Perl, as one
+program, the command line `cymenixos`, built as a pure package from the families below `crates/`,
+in the layers that "The layers" states. There is no other command: every family is a request of
+`cymenixos`.
 
-| Program | What it does |
+| Request | What it does |
 |---|---|
-| the executor | runs a plan of steps, in the initramfs and in the activation |
-| the command line `cymenixos` | `build`, `switch`, `boot`, `migrate` and `install`; compares the manifests and checks the cost of every change |
+| `cymenixos plan <file>` | the executor, which follows a plan of steps, in the initramfs and in the activation; every plan file names `cymenixos plan` as its interpreter |
+| `cymenixos activate`, `boot`, `switch`, `roll-back`, `place`, `home` and `rights` | compare the manifests, check the cost of every change and place the generations of a machine and of a home |
+| `cymenixos install`, `migrate` and `table` | install and migrate the storage |
+| `cymenixos lighting` | the client of the lighting |
 
-Neither knows a tool or systemd. Both run plans the adapters in Nix create.
+A copy of `cymenixos` whose last line names a program is the wrapper of capabilities: a program
+started under another name than `cymenixos` hands its capabilities to the program its last line
+names. No domain and no application knows systemd or names a tool: the executor runs plans the
+adapters in Nix create, and the command line reaches a tool, such as `sfdisk`, only through an
+adapter of one of its ports.
 
 ## The platform Linux
 
@@ -757,6 +775,21 @@ spans the partition of that name on every disk, so a raidz of ZFS across three d
 subpool of one partition. The EFI system partition is a contribution of the firmware of the pool
 and exists on every disk, and the bootloader writes the same content to each copy.
 
+The adapter of a pool is its partition table: `gpt`, or `mbr` for a firmware that cannot start a
+disk of GPT, which permits what MBR expresses, logical partitions from the fifth on and at most
+2 TiB with sectors of 512 bytes, and nothing more. The partitions follow on the disk in the order
+of their positions, after the partitions of the firmware. A size is an amount in powers of 1024,
+such as `256M` or `4G`, or a share of the space the partitions before it leave, such as `50%`, and
+`100%`, the default, takes the rest, after which no partition follows. The
+command line `cymenixos` places every partition at a boundary of 1 MiB and refuses a disk too small for
+its partitions, with the numbers. Every copy of a partition has an identifier of its own, from the
+serial of its disk and the names of its pool and of the partition, so two disks never share one.
+
+A partition of another system on a disk of the pool, such as Windows beside CymenixOS, states its
+`preservation`, its identifier on the disk and its kind: the pool keeps its place, its size and
+its content and puts its own partitions into the free space around it, and a foreign EFI system
+partition replaces the one of the firmware, so both systems share it.
+
 A partition or a volume with `encryption = "ciphertext"` encrypts its data, and the adapter that
 implements it chooses the format: a plain partition and every volume of LVM use LUKS, ZFS
 encrypts every dataset natively, and btrfs uses LUKS for its entire subpool. A mix that the
@@ -865,6 +898,56 @@ and `cymenixos unlock <machine>` on the client responds to it with the token of 
 the response with the passphrase. No token has to be at the machine, and no key is stored there.
 `cymenixos wake` and `cymenixos unlock` name each machine by its host, its hardware address and
 its endpoint.
+
+### Install and migrate
+
+The port `system.storage.disks` either writes images of the disks, through `image` and
+`optical_image`, or declares the real disks, through `device`, which writes the storage of the
+machine into its generation as `storage.json`: every disk by its role and serial, every pool with
+the partition table of every disk and the layer of every partition, its encryption, its subpool
+with the volumes and their file systems, or its file system with its mount points, the unlocking
+with its key source, the layers below the root such as the swap, and the code of the bootloader.
+Every layer names the programs its adapter of the module system writes for it: the `probe`, which
+ends with one of five states, the same for every layer, present, absent, contradicting the
+configuration, incomplete, or waiting for a migration its adapter can perform in place, and the
+`creation`, the `growth`, the `migration`, the `shrinkage`, the `mount`, the `opening` and the
+`closing`, each where the format has one.
+
+The command line `cymenixos` reads that document and walks the layers from the disks down to the
+mount points, in the bounded context of the storage of the family `transition`, built with the
+building blocks of `crates/domain_driven_design`: the domain decides every step, the
+`SettlementRule` from the state of the parent of a layer, the phase and the finding of its probe,
+and driven ports reach the disks by their serials below `/dev/disk/by-id`, the partition tables
+through `sfdisk`, the signatures through `blkid` and `lsblk`, the programs of the layers, and the
+person at the terminal. The domain also lays out every partition table itself, at boundaries of 1
+MiB, with amounts, shares, foreign partitions and the limits of MBR.
+
+| Request | What it does |
+|---|---|
+| `cymenixos install --plan <generation>` | reports every layer as present, missing, incomplete, waiting for a migration, contradicting or locked, and changes nothing; it ends with 0 where every layer is there, 4 where one is missing, 7 where one waits for a migration and 5 where one contradicts |
+| `cymenixos install <generation>` | creates every missing layer, completes every incomplete one, opens every layer and mounts every file system below `/mnt`, copies the closure of the generation into `/mnt/nix/store` and registers it, places the key of the unlocking at the source of its factor `key_file`, writes the boot files and the menu below `/mnt` and follows the plan `boot` inside that root, fills the boot partitions of every disk of the pool of the root, and unmounts and closes everything; a pending migration refuses it with 7 before anything changes |
+| `cymenixos migrate <generation>` | where a layer waits for a migration, such as a partition that grows into the free space after it with the LUKS, the physical volume of LVM and the file system inside it, an ext4 that becomes btrfs through `btrfs-convert`, or a plaintext partition that becomes encrypted through `cryptsetup reencrypt`, shows the plan, asks the person at the terminal to type `yes`, or takes `--confirmation`, and performs every migration; without a terminal and without `--confirmation` it ends with 2 and changes nothing |
+| `cymenixos migrate --plan <generation>` | the report of `install --plan` |
+| `cymenixos table <description> <disk>` | writes the partition table of a description onto an empty disk or the file of an image, which the writer of an image runs, and refuses a disk that has any signature |
+
+Every difference between the configuration and a disk has a class: a layer that is missing grows
+the storage and `install` creates it, a layer that keeps its content while it changes is a
+migration that only `migrate` performs, so no migration happens as a side effect, and a layer that
+contradicts the configuration is destructive. **No adapter ever destroys data as a side effect.**
+A contradiction stops `install` before anything changes, and the command line then names
+everything on the disk, every partition with its size, its format and its label, and asks the
+person to type the serial of the disk; only that typed serial, or `--overwrite <serial>` for a
+script, overwrites exactly that disk, and every other disk stays untouched. Every creation of a
+layer guards itself as well: where its device has its format already it does nothing, and where
+it has anything else it refuses, so no format is ever forced past a signature.
+
+`cymenixos boot` of a generation whose change costs a migration or an installation refuses it, with
+the status 1, unless `storage.json` of that generation agrees with every layer on the disks, so a
+machine never boots into a generation whose storage it does not have; `install` or `migrate` comes
+first. A generation without `storage.json`, whose disks are images, has nothing to compare.
+
+The README of the port `system.storage.disks` states how mdraid, ZFS, the challenge and response
+of a YubiKey, smartd and the growth of the boot volume plug into the installation.
 
 ### The points of extension
 

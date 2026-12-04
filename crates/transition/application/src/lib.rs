@@ -9,8 +9,10 @@ pub mod flavor_generation;
 pub mod flavor_record;
 pub mod home_placement;
 pub mod home_transition;
+pub mod machine_root;
 pub mod port;
 pub mod rights;
+pub mod storage;
 pub mod transition;
 
 mod entry_placement;

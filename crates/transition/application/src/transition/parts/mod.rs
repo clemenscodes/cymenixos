@@ -1,4 +1,5 @@
 use crate::composition::Composition;
+use crate::machine_root::MachineRoot;
 
 pub struct TransitionParts<C: Composition> {
     pub file_system: C::FileSystem,
@@ -7,4 +8,5 @@ pub struct TransitionParts<C: Composition> {
     pub account_database: C::AccountDatabase,
     pub profile_store: C::ProfileStore,
     pub plan_runner: C::PlanRunner,
+    pub root: MachineRoot,
 }

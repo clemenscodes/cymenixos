@@ -23,7 +23,7 @@ an escalation, since a write to a bus can damage the memory, so the authorizatio
 acknowledges it for `service_identities.openrgb`.
 
 The program `lighting` switches the lighting: `lighting on`, `lighting off`, `lighting toggle`,
-`lighting status` and `lighting brightness 50`, `+25` or `-25`. It runs `cymenixos-lighting` of the
+`lighting status` and `lighting brightness 50`, `+25` or `-25`. It runs `cymenixos lighting`, the
 family `crates/lighting` with `/etc/lighting/configuration.json`, which names the server and every
 server of `additional_servers`, each a `host` and a `port`, such as the server of `lian-li-linux`,
 and every device of the port with its controller, its looks and its zones. The client keeps its

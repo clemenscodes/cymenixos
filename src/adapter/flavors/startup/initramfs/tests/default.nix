@@ -61,13 +61,16 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the interface of the initramfs has its image";
+    name = "the interface of the initramfs has its image and its modules";
     outcome = map (entry: entry.variant) (
       type.errors {
         type = initramfs.interface;
         value = { };
       }
     );
-    expectation = [ "field_absence" ];
+    expectation = [
+      "field_absence"
+      "field_absence"
+    ];
   }
 ]

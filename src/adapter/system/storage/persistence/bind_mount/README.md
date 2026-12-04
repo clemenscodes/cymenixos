@@ -31,3 +31,8 @@ the name of the user and its own group, and so it gives every directory of the s
 persists a path. The identifier of an account is only known once the
 activation has allocated it, so the initramfs cannot set it, and from the next boot on the
 directories in the root take that owner from the mount point.
+
+Its `installation` states `persistence-probe` and `persistence-creation`, which find and create,
+below the root they receive, every directory of its settings and of the contributions it receives
+on the mount point of its location with its mode, and the directory of every file with its mode.
+The paths of a home follow at the first start, once the activation knows their owners.

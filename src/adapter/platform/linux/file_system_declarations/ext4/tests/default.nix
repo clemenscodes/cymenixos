@@ -8,6 +8,7 @@ let
   lib = {
     optional = condition: element: if condition then [ element ] else [ ];
     optionals = condition: elements: if condition then elements else [ ];
+    optionalString = condition: text: if condition then text else "";
   };
   declaration = import ../. {
     cymenixos = cymenixos // {
@@ -71,6 +72,13 @@ in
       mount_point = "/data";
       subvolumes = { };
       writer = "/ext4-writer/bin/ext4-writer";
+      installation = {
+        probe = "/ext4-probe/bin/ext4-probe";
+        creation = "/ext4-creation/bin/ext4-creation";
+        mount = "/ext4-mount/bin/ext4-mount";
+        growth = "/ext4-growth/bin/ext4-growth";
+        shrinkage = "/ext4-shrinkage/bin/ext4-shrinkage";
+      };
     };
   }
   {
@@ -101,7 +109,7 @@ in
       in
       map (pattern: match pattern writer_text != null) [
         ".*chown --recursive 0:0 \"[$]directory\".*"
-        ".*mke2fs -q -t ext4 -d \"[$]directory\" -L \"data\" \"[$]file\".*"
+        ".*mke2fs -q -t ext4 -b 4096 -d \"[$]directory\" -L \"data\" \"[$]file\".*"
       ];
     expectation = [
       true
@@ -205,5 +213,42 @@ in
     name = "the mount of another directory retries too";
     outcome = (elemAt (head data.contributions).value.steps.start 0).retry;
     expectation = cymenixos.storage.device_retry;
+  }
+  {
+    name = "the installation of an ext4 labels it by its partition and mounts it with its options";
+    outcome =
+      let
+        text_declaration = import ../. {
+          cymenixos = cymenixos // {
+            inherit ports;
+            packages = {
+              inherit lib;
+              util-linux = "/util-linux";
+              coreutils = "/coreutils";
+              e2fsprogs = "/e2fsprogs";
+              writeShellApplication = application: { outPath = application.text; };
+            };
+          };
+        };
+        installation =
+          (text_declaration.implementation {
+            node = {
+              mount_point = "/data";
+              options = [ "noatime" ];
+            };
+            device = plain_device;
+            entries.partition = "data";
+          }).interface.installation;
+        creation_pattern = ".*mke2fs -q -t ext4 -b 4096 -L \"data\" \"[$]device\".*";
+        mount_pattern = ".*mount --mkdir --types ext4 --options noatime \"[$]device\".*";
+      in
+      {
+        creation = match creation_pattern installation.creation != null;
+        mount = match mount_pattern installation.mount != null;
+      };
+    expectation = {
+      creation = true;
+      mount = true;
+    };
   }
 ]

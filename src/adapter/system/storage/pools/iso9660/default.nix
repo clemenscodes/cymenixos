@@ -51,7 +51,7 @@ let
       partition_path = name: "partitions/${name}";
       partition_record = name: {
         inherit name;
-        inherit (partitions.${name}) position size purpose;
+        inherit (partitions.${name}) position size;
         identifier = partition_path name;
       };
       device = name: {
@@ -90,6 +90,7 @@ let
       interface = {
         inherit (node) disks;
         inherit identifier;
+        table = "iso9660";
         partitions = map partition_record names;
         devices = listToAttrs (map device names);
       };

@@ -11,3 +11,19 @@ impl composition::Composition for Composition {
     type PlanRunner = transition_adapter_plan_runner_child_process::PlanRunner;
     type PackageStore = transition_adapter_package_store_nix_daemon::PackageStore;
 }
+
+impl transition_application::storage::composition::StorageComposition for Composition {
+    type DeclarationSource =
+        transition_adapter_storage_declaration_source_json_file::DeclarationSource;
+    type DiskFinder = transition_adapter_storage_disk_finder_device_directory::DiskFinder;
+    type PartitionTable = transition_adapter_storage_partition_table_sfdisk::PartitionTable;
+    type ContentReader = transition_adapter_storage_content_reader_util_linux::ContentReader;
+    type SignatureEraser = transition_adapter_storage_signature_eraser_wipefs::SignatureEraser;
+    type LayerTool = transition_adapter_storage_layer_tool_child_process::LayerTool;
+    type ConsentSource = transition_adapter_storage_consent_source_terminal::ConsentSource;
+    type KeyStore = transition_adapter_storage_key_store_run_directory::KeyStore;
+    type ClosureStore = transition_adapter_storage_closure_store_nix_store::ClosureStore;
+    type MountTable = transition_adapter_storage_mount_table_util_linux::MountTable;
+    type TreePlacement = transition_adapter_storage_tree_placement_standard::TreePlacement;
+    type ReportSink = transition_adapter_storage_report_sink_standard_output::ReportSink;
+}

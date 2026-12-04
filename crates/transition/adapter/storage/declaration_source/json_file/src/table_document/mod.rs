@@ -1,0 +1,135 @@
+mod partition;
+mod reference;
+mod scheme;
+
+use serde::Deserialize;
+use transition_core_storage_partition::identifier::Identifier;
+use transition_core_storage_partition::partition::Partition;
+use transition_core_storage_table::reference::Reference;
+use transition_core_storage_table::scheme::Scheme;
+use transition_core_storage_table::table::Table;
+use transition_core_storage_table::table::parts::TableParts;
+
+use crate::Error;
+use partition::PartitionDocument;
+use reference::ReferenceDocument;
+use scheme::SchemeDocument;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TableDocument {
+    #[serde(rename = "table")]
+    scheme: SchemeDocument,
+    identifier: String,
+    #[serde(default)]
+    reference: ReferenceDocument,
+    partitions: Vec<PartitionDocument>,
+}
+
+impl TryFrom<TableDocument> for Table {
+    type Error = Error;
+
+    fn try_from(document: TableDocument) -> Result<Self, Self::Error> {
+        let TableDocument {
+            scheme,
+            identifier,
+            reference,
+            partitions: partition_documents,
+        } = document;
+        let partitions = partition_documents
+            .into_iter()
+            .map(Partition::try_from)
+            .collect::<Result<Vec<Partition>, Error>>()?;
+        let parts = TableParts {
+            scheme: Scheme::from(scheme),
+            identifier: Identifier::from(identifier),
+            reference: Reference::from(reference),
+            partitions,
+        };
+        Ok(Self::from(parts))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use transition_core_storage_partition::kind::Kind;
+    use transition_core_storage_partition::preservation::Preservation;
+    use transition_core_storage_size::share::Share;
+    use transition_core_storage_size::size::Size;
+    use transition_core_storage_table::designation::Designation;
+
+    #[test]
+    fn a_description_decodes_into_its_table() -> Result<(), Box<dyn core::error::Error>> {
+        let text = r#"{"table": "gpt", "identifier": "8F3C0D2E-0000-4000-8000-000000000000", "partitions": [{"name": "bios_boot", "identifier": "A", "kind": "bios_boot", "size": "1M", "preservation": "creation"}, {"name": "windows", "identifier": "B", "kind": "data", "size": "100%", "preservation": "foreign"}, {"name": "home", "identifier": "C", "kind": "data", "size": "100%", "preservation": "creation"}]}"#;
+        let document: TableDocument = serde_json::from_str(text)?;
+        let amount = Size::try_from("1M")?;
+        let share = Share::Whole;
+
+        let table = Table::try_from(document)?;
+
+        let designation = table.scheme().designation();
+        let preservations: Vec<Preservation> = table
+            .partitions()
+            .iter()
+            .map(Partition::preservation)
+            .collect();
+        let kinds: Vec<Kind> = table.partitions().iter().map(Partition::kind).collect();
+        let expectation = vec![
+            Preservation::Creation { size: amount },
+            Preservation::Foreign,
+            Preservation::Creation {
+                size: Size::Share { share },
+            },
+        ];
+        assert_eq!(designation, &Designation::from("gpt"));
+        assert_eq!(table.reference(), Reference::Identifier);
+        assert_eq!(preservations, expectation);
+        assert_eq!(kinds, vec![Kind::BiosBoot, Kind::Data, Kind::Data]);
+        Ok(())
+    }
+
+    #[test]
+    fn a_reference_by_label_decodes_into_its_reference() -> Result<(), Box<dyn core::error::Error>>
+    {
+        let text = r#"{"table": "gpt", "identifier": "A", "reference": "label", "partitions": []}"#;
+        let document: TableDocument = serde_json::from_str(text)?;
+
+        let table = Table::try_from(document)?;
+
+        assert_eq!(table.reference(), Reference::Label);
+        Ok(())
+    }
+
+    #[test]
+    fn an_unknown_reference_is_an_error() {
+        let text = r#"{"table": "gpt", "identifier": "A", "reference": "uuid", "partitions": []}"#;
+
+        let document: Result<TableDocument, serde_json::Error> = serde_json::from_str(text);
+
+        assert!(document.is_err());
+    }
+
+    #[test]
+    fn an_unknown_field_is_an_error() {
+        let text = r#"{"table": "gpt", "identifier": "A", "partitions": [], "disk": "vda"}"#;
+
+        let document: Result<TableDocument, serde_json::Error> = serde_json::from_str(text);
+
+        assert!(document.is_err());
+    }
+
+    #[test]
+    fn a_size_that_is_neither_an_amount_nor_a_share_names_the_partition_and_the_text()
+    -> Result<(), serde_json::Error> {
+        let text = r#"{"table": "mbr", "identifier": "0x8f3c0d2e", "partitions": [{"name": "root", "identifier": "8f3c0d2e-01", "kind": "data", "size": "12X", "preservation": "creation"}]}"#;
+        let document: TableDocument = serde_json::from_str(text)?;
+
+        let table = Table::try_from(document);
+
+        let description = table.map_err(|error| error.to_string());
+        let expectation = "partition root: size 12X is neither an amount nor a share";
+        assert_eq!(description, Err(expectation.to_owned()));
+        Ok(())
+    }
+}

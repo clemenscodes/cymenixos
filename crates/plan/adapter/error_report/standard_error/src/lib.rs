@@ -11,6 +11,6 @@ impl From<()> for ErrorReport {
 
 impl error_report::ErrorReport for ErrorReport {
     fn report_error(&self, step_name: &str, status_text: &str) {
-        eprintln!("error: cymenixos-plan: step {step_name} failed ({status_text})");
+        eprintln!("error: cymenixos plan: step {step_name} failed ({status_text})");
     }
 }

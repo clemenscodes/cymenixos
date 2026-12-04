@@ -22,7 +22,6 @@ let
   root = {
     position = 2;
     size = null;
-    purpose = "data";
     encryption = "plaintext";
   };
   state = root // {
@@ -82,14 +81,12 @@ in
         identifier = "partitions/state";
         position = 1;
         size = null;
-        purpose = "data";
       }
       {
         name = "root";
         identifier = "partitions/root";
         position = 2;
         size = null;
-        purpose = "data";
       }
     ];
   }

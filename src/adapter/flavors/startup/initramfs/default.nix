@@ -29,5 +29,6 @@ port {
   };
   interface = structure "initramfs interface" {
     image = field type.text { };
+    modules = field type.text { };
   };
 }

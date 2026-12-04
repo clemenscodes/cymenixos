@@ -24,3 +24,6 @@ at the first start, the step does nothing.
 Where the file states its `size`, every start creates the swap file before it turns it on, if it
 is absent: `btrfs filesystem mkswapfile` on btrfs, and `fallocate`, the mode 0600 and `mkswap` on
 every other file system. A file that exists keeps its size.
+
+Where the file states its `size`, its interface states its `installation`: `swap-probe` finds the
+file below the root it receives, and `swap-creation` creates it there as every start does.

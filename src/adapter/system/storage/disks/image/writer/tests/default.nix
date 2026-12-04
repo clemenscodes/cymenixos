@@ -5,6 +5,7 @@ let
     fakeroot = "/fakeroot";
     gnused = "/gnused";
     nix = "/nix";
+    transition_program = "/transition";
     util-linux = "/util-linux";
     writeShellApplication = application: application;
     text = "truncate --size 1G disk.raw\n";
@@ -12,7 +13,7 @@ let
 in
 [
   {
-    name = "the writer of the image runs its text with the tools of no format";
+    name = "the writer of the image runs its text with the tools of no format and the command line";
     outcome = writer;
     expectation = {
       name = "disk-image";
@@ -21,6 +22,7 @@ in
         "/fakeroot"
         "/gnused"
         "/nix"
+        "/transition"
         "/util-linux"
       ];
       text = "truncate --size 1G disk.raw\n";

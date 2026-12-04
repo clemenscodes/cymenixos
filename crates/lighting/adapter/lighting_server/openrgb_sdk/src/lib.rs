@@ -26,7 +26,7 @@ use packet_kind::PacketKind;
 use reader::Reader;
 
 const CLIENT_VERSION: u32 = 4;
-const CLIENT_NAME: &str = "cymenixos-lighting";
+const CLIENT_NAME: &str = "cymenixos";
 const NEGOTIATION_BOUND: Duration = Duration::from_secs(1);
 const RESPONSE_BOUND: Duration = Duration::from_secs(10);
 

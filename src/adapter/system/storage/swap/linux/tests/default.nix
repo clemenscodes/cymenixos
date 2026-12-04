@@ -22,7 +22,6 @@ let
     cymenixos = cymenixos // {
       inherit ports;
       packages = {
-        inherit lib;
         btrfs-progs = "/btrfs-progs";
         coreutils = "/coreutils";
         e2fsprogs = "/e2fsprogs";
@@ -30,6 +29,9 @@ let
         runtimeShellPackage = "/shell";
         util-linux = "/util-linux";
         writeShellApplication = application: "/${application.name}";
+        lib = lib // {
+          escapeShellArg = text: "'${text}'";
+        };
       };
     };
   };
@@ -178,5 +180,18 @@ in
         arguments = [ "/swap/swapfile" ];
       }
     ];
+  }
+  {
+    name = "a swap file without a size has nothing to install";
+    outcome = (outcome "omission").interface.installation;
+    expectation = null;
+  }
+  {
+    name = "a swap file with a size states the programs of its installation";
+    outcome = sized.interface.installation;
+    expectation = {
+      probe = "/swap-probe/bin/swap-probe";
+      creation = "/swap-creation/bin/swap-creation";
+    };
   }
 ]

@@ -26,9 +26,8 @@ let
   inherit (core.generation) manifest_record;
   node_absence = core.module_system.error.absence.node;
   crate_families = import ../../../../crates { inherit callPackage lib; };
-  plan_program = crate_families.plan;
   transition_program = crate_families.transition;
-  plan_file = import ./plan_file { inherit packages plan_program; };
+  plan_file = import ./plan_file { inherit packages transition_program; };
   platform_packages = packages // import ./packages { inherit packages; };
   structures = import ./structures { inherit core; };
   session_environment = import ./session_environment { inherit core; };
@@ -40,8 +39,14 @@ let
     font_cache = "/usr/lib/fontconfig/cache";
   };
   boot_menu = import ./boot_menu;
-  grub_menu = import ./grub_menu { inherit boot_menu; };
+  early_archive = import ./early_archive;
+  grub_menu = import ./grub_menu { inherit boot_menu early_archive; };
+  grub_core_image = ./grub_core_image;
+  grub_installation = import ./grub_installation;
   image_writer = import ./image_writer { inherit boot_menu; };
+  pool_layout = import ./pool_layout;
+  signature_probe = import ./signature_probe;
+  creation_guard = import ./creation_guard;
   file_system_declarations = import ./file_system_declarations;
   terminal_login = import ./terminal_login;
   font_configuration = import ./font_configuration;
@@ -79,8 +84,14 @@ let
       session_environment
       paths
       grub_menu
+      grub_core_image
+      grub_installation
+      early_archive
       boot_menu
       image_writer
+      pool_layout
+      signature_probe
+      creation_guard
       file_system_declarations
       terminal_login
       font_configuration
@@ -270,12 +281,23 @@ let
         name = "flavors/${flavor}";
         path = flavor_generation flavor;
       };
+      disks_instances = port_instances outcome ports.system.storage.disks;
+      storage_document =
+        instance: (instance_interface outcome instance).storage or null;
+      storage_documents = filter (document: document != null) (
+        map storage_document disks_instances
+      );
+      storage_entry = document: {
+        name = "storage.json";
+        path = document;
+      };
       generation_entries = [
         {
           name = "flavors.json";
           path = flavors_record;
         }
       ]
+      ++ map storage_entry storage_documents
       ++ map flavor_link flavor_names;
       generation = linkFarm "generation" generation_entries;
       boot_entry = flavor: {
@@ -391,7 +413,6 @@ in
 {
   inherit
     tree
-    plan_program
     transition_program
     account_home
     account_profile

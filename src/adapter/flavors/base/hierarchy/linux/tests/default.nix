@@ -33,7 +33,10 @@ let
     image = "/boot/kernel";
     parameters = [ "console=ttyS0" ];
   };
-  initramfs.image = "/boot/initramfs";
+  initramfs = {
+    image = "/boot/initramfs";
+    modules = "/boot/modules";
+  };
   bootloader = {
     menu = { };
     files = [ ];
@@ -188,13 +191,14 @@ in
     expectation = [ ];
   }
   {
-    name = "a generation without a bootloader has seven entries";
+    name = "a generation without a bootloader has eight entries";
     outcome = entry_names without_bootloader;
     expectation = [
       "activation"
       "switch"
       "kernel"
       "initramfs"
+      "initramfs_modules"
       "configuration.json"
       "accounts.json"
       "groups.json"
@@ -208,6 +212,7 @@ in
       "switch"
       "kernel"
       "initramfs"
+      "initramfs_modules"
       "configuration.json"
       "accounts.json"
       "groups.json"

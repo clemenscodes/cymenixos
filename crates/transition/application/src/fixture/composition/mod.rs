@@ -19,3 +19,18 @@ impl Composition for CompositionFixture {
     type PlanRunner = PlanRunnerFixture;
     type PackageStore = PackageStoreFixture;
 }
+
+impl crate::storage::composition::StorageComposition for CompositionFixture {
+    type DeclarationSource = crate::fixture::storage::storage_fake::StorageFake;
+    type DiskFinder = crate::fixture::storage::storage_fake::StorageFake;
+    type PartitionTable = crate::fixture::storage::storage_fake::StorageFake;
+    type ContentReader = crate::fixture::storage::storage_fake::StorageFake;
+    type SignatureEraser = crate::fixture::storage::storage_fake::StorageFake;
+    type LayerTool = crate::fixture::storage::storage_fake::StorageFake;
+    type ConsentSource = crate::fixture::storage::storage_fake::StorageFake;
+    type KeyStore = crate::fixture::storage::storage_fake::StorageFake;
+    type ClosureStore = crate::fixture::storage::storage_fake::StorageFake;
+    type MountTable = crate::fixture::storage::storage_fake::StorageFake;
+    type TreePlacement = crate::fixture::storage::storage_fake::StorageFake;
+    type ReportSink = crate::fixture::storage::storage_fake::StorageFake;
+}

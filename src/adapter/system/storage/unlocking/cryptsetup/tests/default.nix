@@ -22,6 +22,7 @@ let
   lib = {
     optional = condition: element: if condition then [ element ] else [ ];
     optionals = condition: elements: if condition then elements else [ ];
+    optionalString = condition: text: if condition then text else "";
   };
   packages = {
     inherit lib;
@@ -242,5 +243,36 @@ in
         path = [ "policy" ];
       }
     ];
+  }
+  {
+    name = "the creation of an encrypted partition formats it with its key and adds a passphrase";
+    outcome =
+      let
+        inherit ((referenced_outcome "identifier" key_policy null).interface)
+          installation
+          ;
+        format_pattern = ".*luksFormat --batch-mode.*--pbkdf argon2id --pbkdf-memory 32.*";
+        slot_pattern = ".*luksAddKey --batch-mode.*--pbkdf argon2id .*";
+      in
+      {
+        format = match format_pattern installation.creation != null;
+        slot = match slot_pattern installation.creation != null;
+        inherit (installation) key_source;
+      };
+    expectation = {
+      format = true;
+      slot = true;
+      key_source = "/persist/luks.key";
+    };
+  }
+  {
+    name = "the probe of an encrypted partition with an identifier compares its header";
+    outcome =
+      let
+        result = header_outcome identifier "identifier" key_policy null;
+        identifier_pattern = ".*luksUUID.*!= \"${identifier}\".*";
+      in
+      match identifier_pattern result.interface.installation.probe != null;
+    expectation = true;
   }
 ]

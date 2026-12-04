@@ -16,6 +16,7 @@ port {
     start = structure.field (type.enumeration [
       "boot_sector"
       "grub_configuration"
+      "efi_application"
     ]) { };
   };
 }

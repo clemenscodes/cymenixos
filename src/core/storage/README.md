@@ -2,9 +2,17 @@
 
 The structures and the decisions that the ports of `system.storage` share.
 
-- `partition_record` is a partition as its pool states it: its name, its identifier, its position,
-  its size and its `purpose`, a `partition_purpose`: `data` by default, or `boot_code`, the
-  partition in which a bootloader keeps the code its firmware starts from the disk.
+- `partition_record` is a partition as its pool states it: its name, the identifier of its copy
+  on the first disk and the `identifiers` of the copy on every disk by its role, its position, its
+  `number` in the table, its size, its `kind`, a `partition_kind`, and its `ownership`, `system`
+  or `foreign` for a partition of another system the pool keeps. The kinds are `data`,
+  `bios_boot`, the partition in which a bootloader for the BIOS keeps its code, and `efi_system`,
+  the EFI system partition. `partition_table` names the tables a pool writes, `gpt`, `mbr` and
+  `iso9660`.
+- `firmware_partition` is a partition the firmware of a pool adds: its name, kind, size and the
+  file system it has, if any. `firmware_partitions` contains the two of the domain: `bios_boot`
+  of 1M without a file system, and `efi_system` of 300M with vfat at `/efi`.
+- `preservation` is what a foreign partition states: its identifier on the disk and its kind.
 - `block_device` is the device beneath a file system or a subpool: its path and the early step
   after which it exists, or none where the device is there once the devices are settled.
 - `partition_reference` is how a machine finds a partition on its disk: by its `identifier` or by
@@ -20,7 +28,33 @@ The structures and the decisions that the ports of `system.storage` share.
   the `subvolume_mount` of every subvolume by its name, and the `writer`, none where the format
   writes no image, the program that writes the file system with the tree of a directory, its first
   argument, into a file, its second, of the size that file has, or of its own size where the format
-  is read only, run by root or under fakeroot, so a writer of a disk knows no tool of a format.
+  is read only, run by root or under fakeroot, so a writer of a disk knows no tool of a format,
+  and the `installation`, none where the format installs on no real device: the `probe` of a
+  device, the `creation` of the file system on a device, the `mount` of a device at a mount
+  point below a root, each a program, the `growth` of the file system to its grown device,
+  none where the format cannot grow, and the `migration`, which changes the file system on a
+  device in place to its format where its probe ended with the status `migration`, none where no
+  other format converts, and the `shrinkage`, which shrinks the file system on a device by the bytes
+  it receives, so an encryption in place gains the room for its header.
+
+`identifiers` derive what a pool writes from the serial of a disk, the name of its pool and the
+name of a partition, so they never change and no two disks share one: `partition`, a GUID of
+version 4, `disk`, the GUID of a table, and `signature`, the eight hexadecimal digits of a disk of
+MBR. `size_errors` checks the sizes of the partitions of a pool: an amount in powers of 1024, such
+as `256M`, or a share above 0 and at most 100 percent, such as `33.3%`, and no partition of the
+system after one that takes the rest. `boot_errors` checks a bootloader against the pool of the
+root: it fills every boot partition the pool has, the pool has one it can fill, a disk of MBR
+keeping the code for the BIOS in its gap, and the file system at the mount point of its boot files
+is of a format it reads.
+
+`installation_status` is the status with which the `probe` of every layer of the storage ends, so
+the program that installs the storage knows no tool: 0, the `presence` of the layer as the
+configuration states it; 4, its `absence`, a device without any signature; 5, the
+`contradiction`, a device that contains something else; and 6, the `incompleteness` of a layer
+that exists but lacks a part, such as a volume of a subpool or a subvolume of btrfs; and 7, the
+`migration` of a layer that its adapter changes in place to the configuration, such as a
+partition that keeps its place and grows into the free space after it, or an ext4 that becomes
+btrfs.
 
 `mount_step_name` names the step that mounts a mount point:
 `root` for the root and `mount` followed by the mount point for every other one. `device_retry` is

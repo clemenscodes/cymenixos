@@ -1,0 +1,10 @@
+# transition_adapter_storage_tree_placement_standard
+
+The adapter of the port `tree_placement` that copies trees and secrets with the standard library
+alone. A tree, such as the boot files of a generation in the store, is copied into its target
+directory by directory: every directory is created with the mode 0755, and every file is written
+anew with the mode 0644, or 0755 where its source is executable by its owner, so the read-only
+modes of the store never reach the target and a file that already exists is replaced. The modes
+are set when a file is created and never changed afterwards, since a file system such as vfat
+refuses such a change. A secret, such as a key file, is copied with the mode 0400 below parent
+directories the adapter creates with the mode 0700.

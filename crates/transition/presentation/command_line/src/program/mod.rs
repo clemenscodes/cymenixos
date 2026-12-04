@@ -3,18 +3,34 @@ use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
+use domain_driven_design_core::command::SynchronousCommandHandler;
+use domain_driven_design_core::query::SynchronousQueryHandler;
 use transition_application::Error;
 use transition_application::home_placement::HomePlacement;
 use transition_application::home_placement::parts::HomePlacementParts;
 use transition_application::home_transition::HomeTransition;
 use transition_application::home_transition::parts::HomeTransitionParts;
+use transition_application::machine_root::MachineRoot;
 use transition_application::rights::Rights;
 use transition_application::rights::parts::RightsParts;
+use transition_application::storage::confirmation::Confirmation;
+use transition_application::storage::deployment::Deployment;
+use transition_application::storage::deployment::parts::DeploymentParts;
+use transition_application::storage::inspection_request::InspectionRequest;
+use transition_application::storage::installation_request::InstallationRequest;
+use transition_application::storage::key_choice::KeyChoice;
+use transition_application::storage::migration_request::MigrationRequest;
+use transition_application::storage::storage_service::INSTALLATION_ROOT;
+use transition_application::storage::storage_service::StorageService;
+use transition_application::storage::storage_service::parts::StorageServiceParts;
+use transition_application::storage::table_request::TableRequest;
 use transition_application::transition::Transition;
 use transition_application::transition::parts::TransitionParts;
 use transition_core_permission::grant::Grant;
+use transition_core_storage_declaration::serial::Serial;
+use transition_core_storage_plan::plan_verdict::PlanVerdict;
+use transition_core_storage_plan::storage_plan::StoragePlan;
 
-use crate::arguments::Arguments;
 use crate::arguments::request::Request;
 use crate::arguments::request::home_request::HomeRequest;
 use crate::composition::Composition;
@@ -25,18 +41,35 @@ pub struct Program {
     rights: Rights<Composition>,
     home_placement: HomePlacement<Composition>,
     home_transition: HomeTransition<Composition>,
+    storage: StorageService<Composition>,
+    deployment: Deployment<Composition>,
 }
 
-impl From<Arguments> for Program {
-    fn from(arguments: Arguments) -> Self {
-        let request = arguments.request().clone();
+impl From<Request> for Program {
+    fn from(request: Request) -> Self {
+        let maybe_root_path = match &request {
+            Request::Boot { root, .. } => root.clone(),
+            Request::Activate { .. }
+            | Request::Switch { .. }
+            | Request::RollBack
+            | Request::Place { .. }
+            | Request::Home { .. }
+            | Request::Rights { .. }
+            | Request::Install { .. }
+            | Request::Table { .. }
+            | Request::Migrate { .. } => None,
+        };
+        let root = MachineRoot::from(maybe_root_path);
+        let profile_root = root.clone();
+        let plan_root = root.clone();
         let parts = TransitionParts {
             file_system: ().into(),
             record_reader: ().into(),
             state_store: ().into(),
             account_database: ().into(),
-            profile_store: ().into(),
-            plan_runner: ().into(),
+            profile_store: profile_root.into(),
+            plan_runner: plan_root.into(),
+            root,
         };
         let transition = Transition::from(parts);
         let rights_parts = RightsParts {
@@ -52,27 +85,102 @@ impl From<Arguments> for Program {
         let home_transition_parts = HomeTransitionParts {
             file_system: ().into(),
             package_store: ().into(),
-            plan_runner: ().into(),
+            plan_runner: MachineRoot::Running.into(),
         };
         let home_transition = HomeTransition::from(home_transition_parts);
+        let storage = storage_service();
+        let deployment_parts = DeploymentParts {
+            transition: running_transition(),
+            storage: storage_service(),
+        };
+        let deployment = Deployment::from(deployment_parts);
         Self {
             request,
             transition,
             rights,
             home_placement,
             home_transition,
+            storage,
+            deployment,
         }
     }
 }
 
+fn running_transition() -> Transition<Composition> {
+    let root = MachineRoot::Running;
+    let profile_root = root.clone();
+    let plan_root = root.clone();
+    let parts = TransitionParts {
+        file_system: ().into(),
+        record_reader: ().into(),
+        state_store: ().into(),
+        account_database: ().into(),
+        profile_store: profile_root.into(),
+        plan_runner: plan_root.into(),
+        root,
+    };
+    Transition::from(parts)
+}
+
+fn storage_service() -> StorageService<Composition> {
+    let root = MachineRoot::Directory {
+        path: INSTALLATION_ROOT.to_owned(),
+    };
+    let profile_root = root.clone();
+    let plan_root = root.clone();
+    let transition_parts = TransitionParts {
+        file_system: ().into(),
+        record_reader: ().into(),
+        state_store: ().into(),
+        account_database: ().into(),
+        profile_store: profile_root.into(),
+        plan_runner: plan_root.into(),
+        root,
+    };
+    let transition = Transition::from(transition_parts);
+    let parts = StorageServiceParts {
+        declaration_source: ().into(),
+        disk_finder: ().into(),
+        partition_table: ().into(),
+        content_reader: ().into(),
+        signature_eraser: ().into(),
+        layer_tool: ().into(),
+        consent_source: ().into(),
+        key_store: ().into(),
+        closure_store: ().into(),
+        mount_table: ().into(),
+        tree_placement: ().into(),
+        report_sink: ().into(),
+        transition,
+    };
+    StorageService::from(parts)
+}
+
 const STATE_PATH: &str = ".local/state/cymenixos";
+
+const ABSENCE_STATUS: u8 = 4;
+const CONTRADICTION_STATUS: u8 = 5;
+const MIGRATION_STATUS: u8 = 7;
+const ARGUMENT_STATUS: u8 = 2;
 
 const BOOT_REQUIREMENT_STATUS: u8 = 3;
 
 fn failure_code(error: &Error) -> ExitCode {
     match error {
         Error::CostExcess { .. } => ExitCode::from(BOOT_REQUIREMENT_STATUS),
-        Error::Record { .. }
+        Error::StorageContradiction { .. } => ExitCode::from(CONTRADICTION_STATUS),
+        Error::StorageMigrationPending => ExitCode::from(MIGRATION_STATUS),
+        Error::StorageConfirmationAbsence => ExitCode::from(ARGUMENT_STATUS),
+        Error::StoragePort { .. }
+        | Error::StorageDeclaration { .. }
+        | Error::StorageLock
+        | Error::StorageKeyAbsence { .. }
+        | Error::StorageKeyPersistence
+        | Error::StorageShrinkageAbsence { .. }
+        | Error::StorageVolumeAbsence { .. }
+        | Error::StorageOccupation { .. }
+        | Error::StorageDifference
+        | Error::Record { .. }
         | Error::FileSystem { .. }
         | Error::State { .. }
         | Error::AccountDatabase { .. }
@@ -130,11 +238,13 @@ impl Program {
                     .try_activate(&generation)
                     .map(|()| vec![format!("activated {generation}")])
             }),
-            Request::Boot { generation } => {
+            Request::Boot { generation, root } => {
                 try_resolve_store_path(generation).and_then(|store_generation| {
-                    self.transition
-                        .try_boot(&store_generation)
-                        .map(|()| vec![format!("next boot {store_generation}")])
+                    let boot = match root {
+                        Some(_) => self.transition.try_boot(&store_generation),
+                        None => self.deployment.try_boot(&store_generation),
+                    };
+                    boot.map(|()| vec![format!("next boot {store_generation}")])
                 })
             }
             Request::Switch { generation } => {
@@ -161,6 +271,53 @@ impl Program {
                 let resource_name = resource.as_deref();
                 self.try_list_rights(account_name, resource_name)
             }
+            Request::Install {
+                generation,
+                plan,
+                overwrites,
+                key_file,
+                passphrase_file,
+                closure,
+            } => {
+                let key_choice = KeyChoice {
+                    key_file: key_file.clone(),
+                    passphrase_file: passphrase_file.clone(),
+                };
+                let consents = overwrites
+                    .iter()
+                    .map(|serial| Serial::from(serial.as_str()))
+                    .collect();
+                let installation = InstallationParts {
+                    generation,
+                    plan: *plan,
+                    key_choice,
+                    consents,
+                    closure_directory: closure.clone(),
+                };
+                return self.installation_exit_code(installation);
+            }
+            Request::Table { description, disk } => {
+                let request = TableRequest {
+                    description: description.clone(),
+                    disk: disk.clone(),
+                };
+                self.storage
+                    .dispatch_command(request)
+                    .map(|()| vec![format!("table written onto {disk}")])
+            }
+            Request::Migrate {
+                generation,
+                plan,
+                confirmation,
+                key_file,
+                passphrase_file,
+            } => {
+                let key_choice = KeyChoice {
+                    key_file: key_file.clone(),
+                    passphrase_file: passphrase_file.clone(),
+                };
+                return self.migration_exit_code(generation, *plan, *confirmation, key_choice);
+            }
         };
         match outcome {
             Ok(lines) => {
@@ -177,7 +334,111 @@ impl Program {
     }
 }
 
+struct InstallationParts<'request> {
+    generation: &'request str,
+    plan: bool,
+    key_choice: KeyChoice,
+    consents: Vec<Serial>,
+    closure_directory: Option<String>,
+}
+
+fn plan_exit_code(plan: &StoragePlan) -> ExitCode {
+    match plan.verdict() {
+        PlanVerdict::Agreement => ExitCode::SUCCESS,
+        PlanVerdict::Change => ExitCode::from(ABSENCE_STATUS),
+        PlanVerdict::Migration => ExitCode::from(MIGRATION_STATUS),
+        PlanVerdict::Contradiction => ExitCode::from(CONTRADICTION_STATUS),
+        PlanVerdict::Lock => ExitCode::FAILURE,
+    }
+}
+
+fn failure_exit_code(error: &Error) -> ExitCode {
+    eprintln!("error: cymenixos: {error}");
+    failure_code(error)
+}
+
 impl Program {
+    fn installation_exit_code(&self, installation: InstallationParts<'_>) -> ExitCode {
+        let InstallationParts {
+            generation,
+            plan,
+            key_choice,
+            consents,
+            closure_directory,
+        } = installation;
+        let store_generation = match try_resolve_store_path(generation) {
+            Ok(store_generation) => store_generation,
+            Err(error) => return failure_exit_code(&error),
+        };
+        if plan {
+            let request = InspectionRequest {
+                generation: store_generation,
+                key_choice,
+                consents,
+            };
+            return match self.storage.resolve_query(request) {
+                Ok(storage_plan) => plan_exit_code(&storage_plan),
+                Err(error) => failure_exit_code(&error),
+            };
+        }
+        let request = InstallationRequest {
+            generation: store_generation.clone(),
+            key_choice,
+            closure_directory,
+            consents,
+        };
+        match self.storage.dispatch_command(request) {
+            Ok(_) => {
+                println!("cymenixos: installed {store_generation}");
+                ExitCode::SUCCESS
+            }
+            Err(error) => failure_exit_code(&error),
+        }
+    }
+
+    fn migration_exit_code(
+        &self,
+        generation: &str,
+        plan: bool,
+        confirmation: bool,
+        key_choice: KeyChoice,
+    ) -> ExitCode {
+        let store_generation = match try_resolve_store_path(generation) {
+            Ok(store_generation) => store_generation,
+            Err(error) => return failure_exit_code(&error),
+        };
+        if plan {
+            let request = InspectionRequest {
+                generation: store_generation,
+                key_choice,
+                consents: Vec::new(),
+            };
+            return match self.storage.resolve_query(request) {
+                Ok(storage_plan) => plan_exit_code(&storage_plan),
+                Err(error) => failure_exit_code(&error),
+            };
+        }
+        let confirmation_kind = if confirmation {
+            Confirmation::Given
+        } else {
+            Confirmation::Request
+        };
+        let request = MigrationRequest {
+            generation: store_generation,
+            key_choice,
+            confirmation: confirmation_kind,
+        };
+        match self.storage.dispatch_command(request) {
+            Ok(storage_plan) => {
+                if storage_plan.verdict() == PlanVerdict::Agreement {
+                    println!("cymenixos: migrated");
+                }
+                plan_exit_code(&storage_plan)
+            }
+            Err(error) => failure_exit_code(&error),
+        }
+    }
+
     fn try_transition_home(&self, request: &HomeRequest) -> Result<Vec<String>, Error> {
         let state_directory = try_read_state_directory()?;
         match request {

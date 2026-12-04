@@ -1,4 +1,4 @@
-{ boot_menu }:
+{ boot_menu, early_archive }:
 { cymenixos }:
 let
   inherit (builtins) length;
@@ -8,7 +8,7 @@ let
   inherit (cymenixos) process storage;
   inherit (structure) field list_field;
   inherit (cymenixos) packages;
-  early_archive = import ./early_archive { inherit packages process storage; };
+  archive = early_archive { inherit packages process storage; };
   appearance = import ./appearance { inherit packages process; };
   submenu = structure "submenu" {
     title = field type.text { };
@@ -46,7 +46,7 @@ let
       inherit (node) files menu;
       menu_location = boot_menu.location files.mount_point;
       early_files = contribution.values [ "early_files" ] contributions;
-      archive_part = early_archive {
+      archive_part = archive {
         inherit early_files menu_location;
         boot_directory = files.directory;
       };
@@ -99,6 +99,12 @@ let
           '';
         };
         inherit files;
+        formats = [
+          "ext4"
+          "btrfs"
+          "vfat"
+          "squashfs"
+        ];
         early_archive =
           if archive_part.writer == null then
             null

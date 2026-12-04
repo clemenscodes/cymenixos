@@ -1,76 +1,28 @@
 { cymenixos, ... }:
 let
-  inherit (builtins)
-    attrNames
-    filter
-    length
-    listToAttrs
-    sort
-    toString
-    ;
+  inherit (builtins) length toString;
   inherit (cymenixos)
     adapter
-    contribution
     error
-    packages
+    linux
     ports
     structure
     ;
-  inherit (packages) lib;
-  inherit (lib) optional;
-  device_paths = {
-    identifier = record: "PARTUUID=${record.identifier}";
-    label = record: "PARTLABEL=${record.name}";
-  };
-  partition_identifier = import ./identifier;
-  pool_outcome =
+  inherit (cymenixos.packages.lib) optional;
+  inherit (cymenixos.storage) identifiers;
+  pool_layout = linux.pool_layout { inherit cymenixos; };
+  partition_identifier =
     {
-      node,
-      settings,
-      entries,
-      dependencies,
+      serial,
+      pool,
+      partition,
       ...
     }:
+    identifiers.partition { inherit serial pool partition; };
+  ambiguity_errors =
+    partition_reference: node:
     let
-      inherit (settings) partition_reference;
-      partitions = dependencies.partitions.entries;
-      position_order =
-        left: right: partitions.${left}.position < partitions.${right}.position;
-      names = sort position_order (attrNames partitions);
-      identifier =
-        name:
-        partition_identifier {
-          inherit (entries) pool;
-          partition = name;
-        };
-      partition_record = name: {
-        inherit name;
-        inherit (partitions.${name}) position size purpose;
-        identifier = identifier name;
-      };
-      device = name: {
-        inherit name;
-        value = {
-          path = device_paths.${partition_reference} (partition_record name);
-          step = null;
-        };
-      };
-      ciphertext_presence = name: partitions.${name}.encryption == "ciphertext";
-      encrypted_partition = name: {
-        inherit (entries) pool;
-        partition = name;
-        identifier = identifier name;
-        reference = partition_reference;
-      };
-      encrypted_partitions = map encrypted_partition (
-        filter ciphertext_presence names
-      );
-      unlocking_contributions = optional (encrypted_partitions != [ ]) (
-        contribution ports.system.storage.unlocking {
-          partitions = encrypted_partitions;
-        }
-      );
-      label_ambiguity = partition_reference == "label" && length node.disks > 1;
+      disk_count = length node.disks;
       ambiguity_error = error.mismatch.type {
         path = [
           "adapters"
@@ -78,23 +30,33 @@ let
           "partition_reference"
         ];
         expectation = "a reference by label on a pool of a single disk";
-        finding = "a pool of ${toString (length node.disks)} disks, whose labels repeat";
+        finding = "a pool of ${toString disk_count} disks, whose labels repeat";
       };
     in
-    {
-      errors = optional label_ambiguity ambiguity_error;
-      interface = {
-        inherit (node) disks;
-        partitions = map partition_record names;
-        devices = listToAttrs (map device names);
+    optional (partition_reference == "label" && disk_count > 1) ambiguity_error;
+  pool_outcome =
+    arguments:
+    let
+      inherit (arguments.settings) partition_reference;
+    in
+    pool_layout.outcome {
+      table = "gpt";
+      inherit partition_reference;
+      identifiers = {
+        partition = partition_identifier;
+        inherit (identifiers) disk;
       };
-      contributions = unlocking_contributions;
-    };
+      extra_errors = ambiguity_errors partition_reference;
+    } arguments;
 in
 adapter {
   port = ports.system.storage.pools;
   name = "gpt";
-  receivers = [ ports.system.storage.unlocking ];
+  receivers = [
+    ports.system.storage.unlocking
+    ports.flavors.startup.initramfs
+    ports.flavors.base.hierarchy
+  ];
   settings = structure "gpt" {
     partition_reference =
       structure.field cymenixos.storage.structures.partition_reference

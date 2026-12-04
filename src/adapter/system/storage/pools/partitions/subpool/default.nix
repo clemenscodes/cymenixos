@@ -13,6 +13,13 @@ let
     program = structure.field type.text { };
     overhead = structure.field type.integer { };
   };
+  installation = structure "subpool installation" {
+    probe = structure.field type.text { };
+    creation = structure.field type.text { };
+    opening = structure.field type.text { };
+    closing = structure.field type.text { };
+    growth = structure.field (type.option type.text) { default = null; };
+  };
 in
 port {
   adapter_cost = cost.installation;
@@ -29,5 +36,8 @@ port {
   interface = structure "subpool interface" {
     devices = structure.field (type.map block_device) { };
     writer = structure.field (type.option writer) { default = null; };
+    installation = structure.field (type.option installation) {
+      default = null;
+    };
   };
 }

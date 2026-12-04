@@ -28,11 +28,12 @@ impl From<Arguments> for Program {
 }
 
 impl Program {
+    #[must_use]
     pub fn exit_code(&self) -> ExitCode {
         match self.conductor.try_conduct_plan() {
             Ok(Conclusion::Completion) => ExitCode::SUCCESS,
             Err(error) => {
-                eprintln!("error: cymenixos-plan: {error}");
+                eprintln!("error: cymenixos plan: {error}");
                 ExitCode::FAILURE
             }
         }

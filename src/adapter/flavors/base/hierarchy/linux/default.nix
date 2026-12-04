@@ -364,6 +364,7 @@ adapter {
         (generation_entry "switch" switch)
         (generation_entry "kernel" dependencies.kernel.image)
         (generation_entry "initramfs" dependencies.initramfs.image)
+        (generation_entry "initramfs_modules" dependencies.initramfs.modules)
         (generation_entry "configuration.json" (
           writeText "configuration.json" (toJSON entries)
         ))

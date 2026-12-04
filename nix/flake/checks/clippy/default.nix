@@ -1,8 +1,8 @@
 {
   clippy,
-  plan,
+  cymenixos,
 }:
-plan.overrideAttrs (attributes: {
+cymenixos.overrideAttrs (attributes: {
   pname = "clippy";
   nativeBuildInputs = attributes.nativeBuildInputs ++ [ clippy ];
   buildPhase = ''

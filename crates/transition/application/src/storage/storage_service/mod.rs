@@ -1,0 +1,688 @@
+pub mod parts;
+
+use domain_driven_design_core::application_service::ApplicationService;
+use domain_driven_design_core::command::SynchronousCommandHandler;
+use domain_driven_design_core::layer::ApplicationLayer;
+use domain_driven_design_core::layer::Layer;
+use domain_driven_design_core::query::SynchronousQueryHandler;
+use transition_core_storage_declaration::declaration::Declaration;
+use transition_core_storage_declaration::serial::Serial;
+use transition_core_storage_layer::consent::Consent;
+use transition_core_storage_layer::phase::Phase;
+use transition_core_storage_loss::loss::Loss;
+use transition_core_storage_loss::loss::parts::LossParts;
+use transition_core_storage_plan::plan_verdict::PlanVerdict;
+use transition_core_storage_plan::storage_plan::StoragePlan;
+
+use crate::Error;
+use crate::error::storage_error;
+use crate::port::storage::closure_store::ClosureStore;
+use crate::port::storage::consent_source::ConsentSource;
+use crate::port::storage::content_reader::ContentReader;
+use crate::port::storage::declaration_source::DeclarationSource;
+use crate::port::storage::disk_finder::DiskFinder;
+use crate::port::storage::key_store::KeyStore;
+use crate::port::storage::mount_table::MountTable;
+use crate::port::storage::partition_table::PartitionTable;
+use crate::port::storage::report_sink::ReportSink;
+use crate::port::storage::tree_placement::TreePlacement;
+use crate::storage::composition::StorageComposition;
+use crate::storage::confirmation::Confirmation;
+use crate::storage::declaration_presence::DeclarationPresence;
+use crate::storage::inspection_outcome::InspectionOutcome;
+use crate::storage::inspection_request::InspectionRequest;
+use crate::storage::installation_request::InstallationRequest;
+use crate::storage::key_choice::KeyChoice;
+use crate::storage::key_presence::KeyPresence;
+use crate::storage::migration_request::MigrationRequest;
+use crate::storage::report_mode::ReportMode;
+use crate::storage::table_request::TableRequest;
+use crate::storage::walk::Walk;
+use crate::storage::walk::encryption_creation::EncryptionCreation;
+use crate::storage::walk::parts::WalkParts;
+use crate::transition::Transition;
+use domain_driven_design_core::factory::Factory;
+use parts::StorageServiceParts;
+use transition_core_storage_declaration::device_path::DevicePath;
+use transition_core_storage_inventory::inventory::Inventory;
+use transition_core_storage_placement::layout::parts::LayoutParts;
+use transition_core_storage_placement::layout_factory::LayoutFactory;
+
+pub const INSTALLATION_ROOT: &str = "/mnt";
+
+pub struct StorageService<C: StorageComposition> {
+    declaration_source: C::DeclarationSource,
+    disk_finder: C::DiskFinder,
+    partition_table: C::PartitionTable,
+    content_reader: C::ContentReader,
+    signature_eraser: C::SignatureEraser,
+    layer_tool: C::LayerTool,
+    consent_source: C::ConsentSource,
+    key_store: C::KeyStore,
+    closure_store: C::ClosureStore,
+    mount_table: C::MountTable,
+    tree_placement: C::TreePlacement,
+    report_sink: C::ReportSink,
+    transition: Transition<C>,
+}
+
+impl<C: StorageComposition> Layer for StorageService<C> {
+    type Layer = ApplicationLayer;
+}
+
+impl<C: StorageComposition> ApplicationService for StorageService<C> {}
+
+impl<C: StorageComposition> From<StorageServiceParts<C>> for StorageService<C> {
+    fn from(parts: StorageServiceParts<C>) -> Self {
+        let StorageServiceParts {
+            declaration_source,
+            disk_finder,
+            partition_table,
+            content_reader,
+            signature_eraser,
+            layer_tool,
+            consent_source,
+            key_store,
+            closure_store,
+            mount_table,
+            tree_placement,
+            report_sink,
+            transition,
+        } = parts;
+        Self {
+            declaration_source,
+            disk_finder,
+            partition_table,
+            content_reader,
+            signature_eraser,
+            layer_tool,
+            consent_source,
+            key_store,
+            closure_store,
+            mount_table,
+            tree_placement,
+            report_sink,
+            transition,
+        }
+    }
+}
+
+impl<C: StorageComposition> StorageService<C> {
+    pub(crate) fn try_read_declaration_presence(
+        &self,
+        generation: &str,
+    ) -> Result<DeclarationPresence, Error> {
+        self.declaration_source
+            .try_read_declaration_presence(generation)
+            .map_err(|error| storage_error("storage declaration", &error))
+    }
+
+    pub(crate) fn disk_finder(&self) -> &C::DiskFinder {
+        &self.disk_finder
+    }
+
+    pub(crate) fn partition_table(&self) -> &C::PartitionTable {
+        &self.partition_table
+    }
+
+    pub(crate) fn content_reader(&self) -> &C::ContentReader {
+        &self.content_reader
+    }
+
+    pub(crate) fn signature_eraser(&self) -> &C::SignatureEraser {
+        &self.signature_eraser
+    }
+
+    pub(crate) fn layer_tool(&self) -> &C::LayerTool {
+        &self.layer_tool
+    }
+
+    pub(crate) fn key_store(&self) -> &C::KeyStore {
+        &self.key_store
+    }
+
+    pub(crate) fn mount_table(&self) -> &C::MountTable {
+        &self.mount_table
+    }
+
+    pub(crate) fn tree_placement(&self) -> &C::TreePlacement {
+        &self.tree_placement
+    }
+
+    pub(crate) fn report_sink(&self) -> &C::ReportSink {
+        &self.report_sink
+    }
+
+    fn try_read_declaration(&self, generation: &str) -> Result<Declaration, Error> {
+        self.declaration_source
+            .try_read_declaration(generation)
+            .map_err(|error| storage_error("storage declaration", &error))
+    }
+
+    fn walk<'service>(
+        &'service self,
+        declaration: &'service Declaration,
+        key_choice: &'service KeyChoice,
+        consents: &'service [Serial],
+        phase: Phase,
+    ) -> Walk<'service, C> {
+        let report_mode = match phase {
+            Phase::Inspection => ReportMode::Every,
+            Phase::Creation | Phase::Migration => ReportMode::Changes,
+        };
+        let parts = WalkParts {
+            service: self,
+            declaration,
+            key_choice,
+            consents,
+            phase,
+            report_mode,
+        };
+        Walk::from(parts)
+    }
+
+    fn try_inspect(
+        &self,
+        declaration: &Declaration,
+        key_choice: &KeyChoice,
+        consents: &[Serial],
+    ) -> Result<InspectionOutcome, Error> {
+        let mut walk = self.walk(declaration, key_choice, consents, Phase::Inspection);
+        let walk_result = walk.try_walk_layers();
+        walk.try_finish(walk_result)?;
+        let plan = walk.plan();
+        let encryption_creation = walk.encryption_creation();
+        Ok(InspectionOutcome {
+            plan,
+            encryption_creation,
+        })
+    }
+
+    fn try_request_consents(
+        &self,
+        declaration: &Declaration,
+        plan: &StoragePlan,
+        consents: &mut Vec<Serial>,
+    ) -> Result<(), Error> {
+        let serials = plan.contradicting_serials();
+        for serial in &serials {
+            let maybe_disk = declaration
+                .disks()
+                .iter()
+                .find(|disk| disk.serial() == serial);
+            let disk = maybe_disk.ok_or_else(|| {
+                let description = format!("no disk states the serial {serial}");
+                Error::StorageDeclaration { description }
+            })?;
+            let device = self
+                .disk_finder
+                .try_find_disk(disk)
+                .map_err(|error| storage_error("disk finder", &error))?;
+            let disk_contents = self
+                .content_reader
+                .try_read_contents(&device)
+                .map_err(|error| storage_error("content reader", &error))?;
+            let loss_parts = LossParts {
+                serial: serial.clone(),
+                contents: disk_contents,
+            };
+            let loss = Loss::from(loss_parts);
+            self.report_sink.record_loss(&loss);
+            let consent = self
+                .consent_source
+                .try_request_consent(&loss)
+                .map_err(|error| storage_error("consent source", &error))?;
+            match consent {
+                Consent::Overwrite => consents.push(serial.clone()),
+                Consent::Refusal => {
+                    let serial_texts = serials.iter().map(ToString::to_string).collect();
+                    return Err(Error::StorageContradiction {
+                        serials: serial_texts,
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn try_confirm_plan(
+        &self,
+        declaration: &Declaration,
+        key_choice: &KeyChoice,
+        consents: &mut Vec<Serial>,
+    ) -> Result<EncryptionCreation, Error> {
+        let InspectionOutcome { plan, .. } = self.try_inspect(declaration, key_choice, consents)?;
+        if plan.verdict() == PlanVerdict::Contradiction {
+            self.try_request_consents(declaration, &plan, consents)?;
+        }
+        let InspectionOutcome {
+            plan: confirmed_plan,
+            encryption_creation,
+        } = self.try_inspect(declaration, key_choice, consents)?;
+        match confirmed_plan.verdict() {
+            PlanVerdict::Contradiction => {
+                let serials = confirmed_plan
+                    .contradicting_serials()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect();
+                Err(Error::StorageContradiction { serials })
+            }
+            PlanVerdict::Lock => Err(Error::StorageLock),
+            PlanVerdict::Migration => Err(Error::StorageMigrationPending),
+            PlanVerdict::Agreement | PlanVerdict::Change => Ok(encryption_creation),
+        }
+    }
+
+    fn try_confirm_key_persistence(
+        declaration: &Declaration,
+        key_choice: &KeyChoice,
+        encryption_creation: EncryptionCreation,
+    ) -> Result<(), Error> {
+        let key_source_presence = declaration
+            .maybe_unlocking()
+            .and_then(|unlocking| unlocking.maybe_key_source())
+            .is_some();
+        let persistence = key_source_presence
+            || key_choice.passphrase_file.is_some()
+            || key_choice.key_file.is_some();
+        match encryption_creation {
+            EncryptionCreation::Presence if !persistence => Err(Error::StorageKeyPersistence),
+            EncryptionCreation::Presence | EncryptionCreation::Absence => Ok(()),
+        }
+    }
+
+    fn try_place_key(
+        &self,
+        declaration: &Declaration,
+        key_choice: &KeyChoice,
+    ) -> Result<(), Error> {
+        let maybe_key_source = declaration
+            .maybe_unlocking()
+            .and_then(|unlocking| unlocking.maybe_key_source());
+        let Some(key_source) = maybe_key_source else {
+            return Ok(());
+        };
+        let key = if let Some(key_file) = &key_choice.key_file {
+            key_file.clone()
+        } else {
+            let key_presence = self
+                .key_store
+                .try_read_key()
+                .map_err(|error| storage_error("key store", &error))?;
+            match key_presence {
+                KeyPresence::Presence { path } => path,
+                KeyPresence::Absence => {
+                    return Err(Error::StorageKeyAbsence {
+                        key_source: key_source.to_string(),
+                    });
+                }
+            }
+        };
+        let target = format!("{INSTALLATION_ROOT}{key_source}");
+        self.tree_placement
+            .try_place_secret(&key, &target)
+            .map_err(|error| storage_error("tree placement", &error))?;
+        let line = format!("key placed at {key_source}");
+        self.report_sink.record_line(&line);
+        Ok(())
+    }
+
+    fn try_install(&self, request: InstallationRequest) -> Result<StoragePlan, Error> {
+        let InstallationRequest {
+            generation,
+            key_choice,
+            closure_directory,
+            consents: requested_consents,
+        } = request;
+        let declaration = self.try_read_declaration(&generation)?;
+        let mut consents = requested_consents;
+        let encryption_creation =
+            self.try_confirm_plan(&declaration, &key_choice, &mut consents)?;
+        Self::try_confirm_key_persistence(&declaration, &key_choice, encryption_creation)?;
+        let mut walk = self.walk(&declaration, &key_choice, &consents, Phase::Creation);
+        let installation_result = self.try_install_steps(
+            &mut walk,
+            &declaration,
+            &key_choice,
+            &generation,
+            closure_directory.as_deref(),
+        );
+        walk.try_finish(installation_result)?;
+        Ok(walk.plan())
+    }
+
+    fn try_install_steps(
+        &self,
+        walk: &mut Walk<'_, C>,
+        declaration: &Declaration,
+        key_choice: &KeyChoice,
+        generation: &str,
+        closure_directory: Option<&str>,
+    ) -> Result<(), Error> {
+        walk.try_walk_layers()?;
+        walk.try_mount_file_systems()?;
+        walk.try_settle_root_layers()?;
+        let copy_count = self
+            .closure_store
+            .try_copy_closure(generation, closure_directory, INSTALLATION_ROOT)
+            .map_err(|error| storage_error("closure store", &error))?;
+        let copy_line = format!("copied {copy_count} paths");
+        self.report_sink.record_line(&copy_line);
+        self.try_place_key(declaration, key_choice)?;
+        self.transition.try_boot(generation)?;
+        walk.try_install_boot_code()?;
+        self.mount_table
+            .try_unmount_tree(INSTALLATION_ROOT)
+            .map_err(|error| storage_error("mount table", &error))
+    }
+
+    fn try_migrate(&self, request: MigrationRequest) -> Result<StoragePlan, Error> {
+        let MigrationRequest {
+            generation,
+            key_choice,
+            confirmation,
+        } = request;
+        let declaration = self.try_read_declaration(&generation)?;
+        let consents: Vec<Serial> = Vec::new();
+        let InspectionOutcome { plan, .. } =
+            self.try_inspect(&declaration, &key_choice, &consents)?;
+        match plan.verdict() {
+            PlanVerdict::Contradiction => {
+                let serials = plan
+                    .contradicting_serials()
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect();
+                return Err(Error::StorageContradiction { serials });
+            }
+            PlanVerdict::Lock => return Err(Error::StorageLock),
+            PlanVerdict::Agreement | PlanVerdict::Change => return Ok(plan),
+            PlanVerdict::Migration => {}
+        }
+        let consent = match confirmation {
+            Confirmation::Given => Consent::Overwrite,
+            Confirmation::Request => self
+                .consent_source
+                .try_request_confirmation(&plan)
+                .map_err(|error| storage_error("consent source", &error))?,
+        };
+        if consent == Consent::Refusal {
+            return Err(Error::StorageConfirmationAbsence);
+        }
+        let mut walk = self.walk(&declaration, &key_choice, &consents, Phase::Migration);
+        let migration_result = walk.try_walk_layers();
+        walk.try_finish(migration_result)?;
+        Ok(walk.plan())
+    }
+}
+
+impl<C: StorageComposition> SynchronousCommandHandler<InstallationRequest> for StorageService<C> {
+    type Outcome = Result<StoragePlan, Error>;
+
+    fn dispatch_command(&self, request: InstallationRequest) -> Self::Outcome {
+        self.try_install(request)
+    }
+}
+
+impl<C: StorageComposition> SynchronousCommandHandler<MigrationRequest> for StorageService<C> {
+    type Outcome = Result<StoragePlan, Error>;
+
+    fn dispatch_command(&self, request: MigrationRequest) -> Self::Outcome {
+        self.try_migrate(request)
+    }
+}
+
+impl<C: StorageComposition> SynchronousCommandHandler<TableRequest> for StorageService<C> {
+    type Outcome = Result<(), Error>;
+
+    fn dispatch_command(&self, request: TableRequest) -> Self::Outcome {
+        let TableRequest { description, disk } = request;
+        let table = self
+            .declaration_source
+            .try_read_table(&description)
+            .map_err(|error| storage_error("storage declaration", &error))?;
+        let device = DevicePath::from(disk);
+        let signature = self
+            .content_reader
+            .try_read_signature(&device)
+            .map_err(|error| storage_error("content reader", &error))?;
+        if signature.maybe_format().is_some() {
+            return Err(Error::StorageOccupation {
+                device: device.to_string(),
+            });
+        }
+        let disk_value = self
+            .partition_table
+            .try_read_disk(&device)
+            .map_err(|error| storage_error("partition table", &error))?;
+        let inventory = Inventory::Absence;
+        let blueprint = LayoutParts {
+            table: &table,
+            disk: disk_value,
+            inventory: &inventory,
+        };
+        let layout = LayoutFactory
+            .try_create_product(blueprint)
+            .map_err(|error| {
+                let description = format!("{device}: {error}");
+                Error::StorageDeclaration { description }
+            })?;
+        self.partition_table
+            .try_write_layout(&device, &layout)
+            .map_err(|error| storage_error("partition table", &error))
+    }
+}
+
+impl<C: StorageComposition> SynchronousQueryHandler<InspectionRequest> for StorageService<C> {
+    fn resolve_query(&self, request: InspectionRequest) -> Result<StoragePlan, Error> {
+        let InspectionRequest {
+            generation,
+            key_choice,
+            consents,
+        } = request;
+        let declaration = self.try_read_declaration(&generation)?;
+        let InspectionOutcome { plan, .. } =
+            self.try_inspect(&declaration, &key_choice, &consents)?;
+        Ok(plan)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixture::storage::declaration_factory::STORAGE_SERIAL;
+    use crate::fixture::storage::declaration_factory::declaration_factory;
+    use crate::fixture::storage::declaration_factory::table_factory;
+    use crate::fixture::storage::service_fixture::STORAGE_GENERATION;
+    use crate::fixture::storage::service_fixture::ServiceFixture;
+    use crate::fixture::storage::service_fixture::ServiceFixtureParts;
+    use crate::fixture::storage::world::StorageWorld;
+
+    fn occupied_world(consent: Consent) -> StorageWorld {
+        let mut world = StorageWorld {
+            consent,
+            ..StorageWorld::default()
+        };
+        world
+            .signatures
+            .insert(String::from("/dev/target"), String::from("ext4"));
+        world
+    }
+
+    fn fixture_factory(world: StorageWorld) -> ServiceFixture {
+        let parts = ServiceFixtureParts {
+            declaration: declaration_factory(),
+            table: Some(table_factory()),
+            world,
+        };
+        ServiceFixture::from(parts)
+    }
+
+    fn inspection_request() -> InspectionRequest {
+        InspectionRequest {
+            generation: STORAGE_GENERATION.to_owned(),
+            key_choice: KeyChoice::default(),
+            consents: Vec::new(),
+        }
+    }
+
+    fn installation_request() -> InstallationRequest {
+        InstallationRequest {
+            generation: STORAGE_GENERATION.to_owned(),
+            key_choice: KeyChoice::default(),
+            closure_directory: None,
+            consents: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn the_inspection_of_a_blank_disk_reports_every_layer_missing_and_changes_nothing() {
+        let fixture = fixture_factory(StorageWorld::default());
+
+        let plan = fixture.service.resolve_query(inspection_request());
+
+        let verdict = plan.map(|storage_plan| storage_plan.verdict());
+        assert_eq!(verdict, Ok(PlanVerdict::Change));
+        let journal = fixture.journal.borrow();
+        assert_eq!(
+            journal.entries,
+            vec![
+                String::from("missing pool system disk target"),
+                String::from("missing file system system.root"),
+            ]
+        );
+        assert_eq!(journal.runs, Vec::<String>::new());
+        assert_eq!(journal.layouts, Vec::<String>::new());
+        assert_eq!(journal.erasures, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_disk_with_another_signature_contradicts_and_the_inspection_touches_nothing() {
+        let fixture = fixture_factory(occupied_world(Consent::Refusal));
+
+        let plan = fixture.service.resolve_query(inspection_request());
+
+        let verdict = plan.map(|storage_plan| storage_plan.verdict());
+        assert_eq!(verdict, Ok(PlanVerdict::Contradiction));
+        let journal = fixture.journal.borrow();
+        assert_eq!(journal.runs, Vec::<String>::new());
+        assert_eq!(journal.layouts, Vec::<String>::new());
+        assert_eq!(journal.erasures, Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_installation_without_consent_refuses_a_contradicting_disk_before_any_change() {
+        let fixture = fixture_factory(occupied_world(Consent::Refusal));
+
+        let outcome = fixture.service.dispatch_command(installation_request());
+
+        let refusal = Error::StorageContradiction {
+            serials: vec![String::from(STORAGE_SERIAL)],
+        };
+        assert_eq!(outcome, Err(refusal));
+        let journal = fixture.journal.borrow();
+        assert_eq!(journal.losses, vec![String::from(STORAGE_SERIAL); 2]);
+        assert_eq!(journal.runs, Vec::<String>::new());
+        assert_eq!(journal.layouts, Vec::<String>::new());
+        assert_eq!(journal.erasures, Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_installation_with_consent_erases_the_disk_and_creates_every_layer() {
+        let fixture = fixture_factory(occupied_world(Consent::Overwrite));
+
+        let outcome = fixture.service.dispatch_command(installation_request());
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        let journal = fixture.journal.borrow();
+        assert_eq!(
+            journal.erasures,
+            vec![String::from("/dev/target"), String::from("/dev/target1")]
+        );
+        assert_eq!(journal.layouts, vec![String::from("/dev/target 1")]);
+        assert!(
+            journal
+                .runs
+                .contains(&String::from("ext4-creation /dev/target1"))
+        );
+        assert!(
+            journal
+                .entries
+                .contains(&String::from("overwritten pool system disk target"))
+        );
+    }
+
+    #[test]
+    fn a_blank_disk_is_installed_without_any_erasure() {
+        let fixture = fixture_factory(StorageWorld::default());
+
+        let outcome = fixture.service.dispatch_command(installation_request());
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        let journal = fixture.journal.borrow();
+        assert_eq!(journal.erasures, Vec::<String>::new());
+        assert_eq!(journal.layouts, vec![String::from("/dev/target 1")]);
+        assert_eq!(
+            journal.runs,
+            vec![
+                String::from("ext4-creation /dev/target1"),
+                String::from("ext4-mount /dev/target1 /mnt /"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_migration_of_storage_that_waits_for_none_changes_nothing() {
+        let fixture = fixture_factory(StorageWorld::default());
+        let request = MigrationRequest {
+            generation: STORAGE_GENERATION.to_owned(),
+            key_choice: KeyChoice::default(),
+            confirmation: Confirmation::Given,
+        };
+
+        let outcome = fixture.service.dispatch_command(request);
+
+        let verdict = outcome.map(|storage_plan| storage_plan.verdict());
+        assert_eq!(verdict, Ok(PlanVerdict::Change));
+        assert_eq!(fixture.journal.borrow().runs, Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_table_of_an_empty_image_is_written() {
+        let fixture = fixture_factory(StorageWorld::default());
+        let request = TableRequest {
+            description: String::from("table.json"),
+            disk: String::from("disk.raw"),
+        };
+
+        let outcome = fixture.service.dispatch_command(request);
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            fixture.journal.borrow().layouts,
+            vec![String::from("disk.raw 1")]
+        );
+    }
+
+    #[test]
+    fn the_table_of_an_occupied_image_is_refused() {
+        let mut world = StorageWorld::default();
+        world
+            .signatures
+            .insert(String::from("disk.raw"), String::from("gpt"));
+        let fixture = fixture_factory(world);
+        let request = TableRequest {
+            description: String::from("table.json"),
+            disk: String::from("disk.raw"),
+        };
+
+        let outcome = fixture.service.dispatch_command(request);
+
+        let refusal = Error::StorageOccupation {
+            device: String::from("disk.raw"),
+        };
+        assert_eq!(outcome, Err(refusal));
+        assert_eq!(fixture.journal.borrow().layouts, Vec::<String>::new());
+    }
+}

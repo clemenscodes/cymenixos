@@ -7,8 +7,8 @@ let
     match
     ;
   inherit (core) process;
-  plan_program = packages.writeShellScriptBin "cymenixos-plan" "";
-  plan_file = import ../. { inherit packages plan_program; };
+  transition_program = packages.writeShellScriptBin "cymenixos" "";
+  plan_file = import ../. { inherit packages transition_program; };
   root_step = process.program_step "root" "/bin/mount" [ "/dev/vda" ] [ ];
   plan = {
     steps = [ (root_step // { retry = null; }) ];
@@ -19,9 +19,9 @@ let
 in
 [
   {
-    name = "a plan file names the executor of plans as its interpreter";
+    name = "a plan file names the command line with its request plan as its interpreter";
     outcome = head parts;
-    expectation = "${plan_program}/bin/cymenixos-plan";
+    expectation = "${transition_program}/bin/cymenixos plan";
   }
   {
     name = "a plan file is the plan as JSON without the values that are none";

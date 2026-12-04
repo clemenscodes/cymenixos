@@ -17,7 +17,8 @@ let
     util-linux
     writeShellApplication
     ;
-  inherit (lib) optional optionals;
+  inherit (lib) escapeShellArg optional optionals;
+  status = cymenixos.storage.installation_status;
   location_file = "/var/lib/swap/resumption";
   early_location_file = "/swap/resumption";
   location_program = writeShellApplication {
@@ -176,8 +177,31 @@ adapter {
           contents = [ "${runtimeShellPackage}" ];
         })
       ];
+      installation_probe = writeShellApplication {
+        name = "swap-probe";
+        runtimeInputs = [ coreutils ];
+        text = ''
+          root="$1"
+          if [ ! -e "$root"${escapeShellArg path} ]; then
+            exit ${toString status.absence}
+          fi
+        '';
+      };
+      installation_creation = writeShellApplication {
+        name = "swap-creation";
+        runtimeInputs = [ file_program ];
+        text = ''
+          root="$1"
+          swap-file "$root"${escapeShellArg path} ${escapeShellArg size}
+        '';
+      };
+      installation = {
+        probe = "${installation_probe}/bin/swap-probe";
+        creation = "${installation_creation}/bin/swap-creation";
+      };
     in
     {
+      interface.installation = if size_presence then installation else null;
       contributions = [
         (contribution ports.flavors.base.hierarchy {
           steps.start = file_steps ++ [ swap_step ];

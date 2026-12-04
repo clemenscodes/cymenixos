@@ -11,9 +11,9 @@ one namespace. Every constructor comes from `error_value` of the module system.
   one, a `volume` the root names on a partition with a subpool, a `concern` whose exception a
   role states while the flavor has no node of it, a `service` that the port a service depends on
   does not contribute, the `file_system` of the root partition, a `disk` of the pool of the root,
-  the `boot_code` partition on which the bootloader installs its code, the `installation` of the
-  bootloader for a medium, and the `identifier` by which the initramfs finds the medium of the
-  pool of the root;
+  the `boot_code` partition of the kind in which the bootloader installs its code, such as
+  `bios_boot` or `efi_system`, the `installation` of the bootloader for a medium, and the
+  `identifier` by which the initramfs finds the medium of the pool of the root;
 - `excess` of a `variant_field` the variant of a structure does not take, an `alternative`, where a
   structure states more than one, a `mount_point` the root states itself, and a `volume` the root
   names on a partition without a subpool;

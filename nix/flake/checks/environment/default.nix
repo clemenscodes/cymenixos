@@ -183,9 +183,15 @@ let
   ];
   session_end_program = writeShellApplication {
     name = "session-end";
-    runtimeInputs = [ procps ];
+    runtimeInputs = [
+      coreutils
+      procps
+    ];
     text = ''
-      ! pgrep --uid alice > /dev/null
+      if pgrep --quiet --uid alice; then
+        exit 1
+      fi
+      [ ! -e "${platform.paths.runtime_directory}/$(id --user alice)" ]
     '';
   };
   session_end_invocation =

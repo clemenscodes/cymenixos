@@ -31,9 +31,10 @@ let
     cryptsetup
     device_mapper_rules
     lib
+    util-linux
     writeShellApplication
     ;
-  inherit (lib) optional;
+  inherit (lib) optional optionalString;
   inherit (cymenixos.storage) error_outcome;
   inherit (structure) field;
   cryptsetup_program = "${cryptsetup.bin}/bin/cryptsetup";
@@ -126,28 +127,180 @@ let
         "--uuid"
         identifier
       ];
+  format_arguments =
+    stated_format:
+    [
+      "--type"
+      stated_format.version
+      "--cipher"
+      stated_format.cipher
+      "--hash"
+      stated_format.hash
+      "--key-size"
+      (toString stated_format.key.size)
+      "--pbkdf"
+      stated_format.key.derivation
+    ]
+    ++ derivation_arguments.${stated_format.key.derivation}
+    ++ identifier_arguments stated_format.identifier;
+  derivation_slot_arguments = stated_format: [
+    "--pbkdf"
+    stated_format.key.derivation
+  ];
+  minimal_slot_arguments =
+    stated_format:
+    derivation_slot_arguments stated_format
+    ++ derivation_arguments.${stated_format.key.derivation};
+  status = cymenixos.storage.installation_status;
+  signature_probe = cymenixos.linux.signature_probe { inherit cymenixos; };
+  creation_guard = cymenixos.linux.creation_guard { inherit cymenixos; };
+  installation_programs =
+    {
+      stated_format,
+      discard_arguments,
+      key_source,
+    }:
+    let
+      identifier_check = optionalString (stated_format.identifier != null) ''
+        identifier=$(cryptsetup luksUUID "$device")
+        if [ "$identifier" != "${stated_format.identifier}" ]; then
+          echo "luks-probe: $device contains header $identifier"
+          exit ${toString status.contradiction}
+        fi
+      '';
+      probe = writeShellApplication {
+        name = "luks-probe";
+        runtimeInputs = [
+          cryptsetup
+          signature_probe
+          util-linux
+        ];
+        text = ''
+          device="$1"
+          if signature-probe "$device" crypto_LUKS; then
+            probe_status=0
+          else
+            probe_status=$?
+          fi
+          if [ "$probe_status" -eq ${toString status.contradiction} ]; then
+            found_format=$(blkid --probe --match-tag TYPE --output value "$device")
+            case "$found_format" in
+            ext4 | btrfs)
+              echo "luks-probe: $device contains plaintext $found_format, which reencrypt encrypts"
+              exit ${toString status.migration}
+              ;;
+            esac
+          fi
+          if [ "$probe_status" -ne ${toString status.presence} ]; then
+            exit "$probe_status"
+          fi
+          ${identifier_check}'';
+      };
+      creation = writeShellApplication {
+        name = "luks-creation";
+        runtimeInputs = [
+          cryptsetup
+          signature_probe
+        ];
+        text = ''
+          device="$1"
+          key_file="$2"
+          passphrase_file="''${3-}"
+          ${
+            creation_guard {
+              program_name = "luks-creation";
+              format = "crypto_LUKS";
+            }
+          }cryptsetup luksFormat --batch-mode \
+            ${concatStringsSep " " (format_arguments stated_format)} \
+            --key-file "$key_file" "$device"
+          if [ -n "$passphrase_file" ]; then
+            cryptsetup luksAddKey --batch-mode \
+              ${concatStringsSep " " (derivation_slot_arguments stated_format)} \
+              --key-file "$key_file" "$device" "$passphrase_file"
+          fi
+        '';
+      };
+      opening = writeShellApplication {
+        name = "luks-opening";
+        runtimeInputs = [ cryptsetup ];
+        text = ''
+          device="$1"
+          name="$2"
+          key_file="''${3-}"
+          if [ -e "/dev/mapper/$name" ]; then
+            exit 0
+          fi
+          key_arguments=()
+          if [ -n "$key_file" ]; then
+            key_arguments=(--key-file "$key_file")
+          fi
+          DM_DISABLE_UDEV=1 cryptsetup open --type luks \
+            ${concatStringsSep " " discard_arguments} "''${key_arguments[@]}" \
+            "$device" "$name"
+        '';
+      };
+      closing = writeShellApplication {
+        name = "luks-closing";
+        runtimeInputs = [ cryptsetup ];
+        text = ''
+          name="$1"
+          if [ -e "/dev/mapper/$name" ]; then
+            DM_DISABLE_UDEV=1 cryptsetup close "$name"
+          fi
+        '';
+      };
+      growth = writeShellApplication {
+        name = "luks-growth";
+        runtimeInputs = [ cryptsetup ];
+        text = ''
+          name="$1"
+          key_file="''${2-}"
+          key_arguments=()
+          if [ -n "$key_file" ]; then
+            key_arguments=(--key-file "$key_file")
+          fi
+          DM_DISABLE_UDEV=1 cryptsetup resize "''${key_arguments[@]}" "$name"
+        '';
+      };
+      encryption = writeShellApplication {
+        name = "luks-encryption";
+        runtimeInputs = [
+          coreutils
+          cryptsetup
+        ];
+        text = ''
+          device="$1"
+          key_file="$2"
+          passphrase_file="''${3-}"
+          work_directory=$(mktemp --directory)
+          trap 'rm --recursive --force "$work_directory"' EXIT
+          cd "$work_directory"
+          DM_DISABLE_UDEV=1 cryptsetup reencrypt --encrypt --batch-mode \
+            ${concatStringsSep " " (format_arguments stated_format)} \
+            --reduce-device-size ${toString overhead_mebibytes}M \
+            --key-file "$key_file" "$device"
+          if [ -n "$passphrase_file" ]; then
+            cryptsetup luksAddKey --batch-mode \
+              ${concatStringsSep " " (derivation_slot_arguments stated_format)} \
+              --key-file "$key_file" "$device" "$passphrase_file"
+          fi
+        '';
+      };
+    in
+    {
+      probe = "${probe}/bin/luks-probe";
+      creation = "${creation}/bin/luks-creation";
+      opening = "${opening}/bin/luks-opening";
+      closing = "${closing}/bin/luks-closing";
+      growth = "${growth}/bin/luks-growth";
+      migration = "${encryption}/bin/luks-encryption";
+      inherit key_source;
+    };
   writer_program =
     stated_format:
     let
-      format_arguments = [
-        "--type"
-        stated_format.version
-        "--cipher"
-        stated_format.cipher
-        "--hash"
-        stated_format.hash
-        "--key-size"
-        (toString stated_format.key.size)
-        "--pbkdf"
-        stated_format.key.derivation
-      ]
-      ++ derivation_arguments.${stated_format.key.derivation}
-      ++ identifier_arguments stated_format.identifier;
-      slot_arguments = [
-        "--pbkdf"
-        stated_format.key.derivation
-      ]
-      ++ derivation_arguments.${stated_format.key.derivation};
+      slot_arguments = minimal_slot_arguments stated_format;
     in
     writeShellApplication {
       name = "luks-writer";
@@ -158,7 +311,7 @@ let
         passphrase_file="''${3-}"
         cryptsetup reencrypt --encrypt --batch-mode --disable-locks --resilience none \
           --reduce-device-size ${toString overhead_mebibytes}M \
-          ${concatStringsSep " " format_arguments} \
+          ${concatStringsSep " " (format_arguments stated_format)} \
           --key-file "$key_file" "$partition_file"
         if [ -n "$passphrase_file" ]; then
           cryptsetup luksAddKey --batch-mode --disable-locks \
@@ -357,6 +510,11 @@ adapter {
         interface = {
           devices = listToAttrs (map unlocking_device unlockings);
           inherit writer;
+          installation = installation_programs {
+            stated_format = settings.format;
+            inherit discard_arguments;
+            inherit (writer) key_source;
+          };
         };
         contributions = [
           (contribution ports.flavors.startup.kernel {

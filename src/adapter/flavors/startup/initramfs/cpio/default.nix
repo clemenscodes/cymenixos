@@ -181,6 +181,9 @@ adapter {
       };
     in
     {
-      interface.image = "${initrd}/initrd";
+      interface = {
+        image = "${initrd}/initrd";
+        modules = "${modules_closure}";
+      };
     };
 }

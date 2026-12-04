@@ -28,13 +28,18 @@ let
         device_mapper_rules = "/device-mapper-rules";
         writeText = name: _: "/${name}";
         coreutils = "/coreutils";
+        gnugrep = "/gnugrep";
         gzip = "/gzip";
-        lib.escapeShellArg = text: "'${text}'";
+        lib = {
+          escapeShellArg = text: "'${text}'";
+          concatStrings = builtins.concatStringsSep "";
+        };
         writeShellApplication = program: "/${program.name}\n${program.text}";
       };
     };
   };
-  identifier = import ../../../../gpt/identifier {
+  identifier = cymenixos.storage.identifiers.partition {
+    serial = "S6B0NL0W000001";
     pool = "system";
     partition = "vault";
   };
@@ -51,6 +56,10 @@ let
       name ? "vault",
       encryption ? "plaintext",
       unlocking ? null,
+      volumes ? {
+        root.size = "8G";
+        home = { };
+      },
     }:
     lvm.implementation {
       node = { inherit name; };
@@ -67,10 +76,7 @@ let
           }
         ];
         partitions.entries.vault = { inherit encryption; };
-        volumes.entries = {
-          root = { };
-          home = { };
-        };
+        volumes.entries = volumes;
         inherit unlocking;
       };
     };
@@ -213,5 +219,49 @@ in
       "dm_mod"
       "dm_snapshot"
     ];
+  }
+  {
+    name = "two volumes without a size are a mismatch at the size of the second";
+    outcome =
+      let
+        result = outcome {
+          volumes = {
+            root = { };
+            home = { };
+          };
+        };
+        error_record = entry: {
+          inherit (entry) variant path;
+        };
+      in
+      map error_record result.errors;
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "volumes"
+          "root"
+          "size"
+        ];
+      }
+    ];
+  }
+  {
+    name = "the creation of a subpool creates every sized volume before the rest of the group";
+    outcome =
+      match (
+        ".*--name 'root' --size '8G' \"[$]group_name\".*"
+        + "--name 'home' --extents 100%FREE \"[$]group_name\".*"
+      ) plain.interface.installation.creation != null;
+    expectation = true;
+  }
+  {
+    name = "the probe of a subpool asks for its group and every volume";
+    outcome =
+      let
+        probe_pattern = ".*group_name='vault'.*stated_volume_names=[(]'home' 'root'[)].*";
+      in
+      match probe_pattern plain.interface.installation.probe != null;
+    expectation = true;
   }
 ]

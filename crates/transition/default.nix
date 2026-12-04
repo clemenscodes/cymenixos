@@ -11,8 +11,6 @@ rustPlatform.buildRustPackage {
   cargoBuildFlags = [
     "--package"
     "transition_presentation_command_line"
-    "--package"
-    "wrapper_presentation_command_line"
   ];
   nativeCheckInputs = [ cargo-nextest ];
   useNextest = true;

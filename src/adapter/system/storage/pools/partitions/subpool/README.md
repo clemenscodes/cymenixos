@@ -10,3 +10,10 @@ Its interface also states its `writer`, where its adapter can write the subpool 
 a running kernel: the `program` that receives the file and the name and the file of every volume
 and writes the subpool with every volume in it, and the `overhead`, the bytes of the file beyond
 the volumes that the subpool keeps for itself.
+
+Its interface also states its `installation`, where its adapter installs the subpool on real
+devices: the `probe` and the `creation`, which receive the device of the partition on every disk of
+the pool, the `opening`, which makes every volume a block device, and the `closing`. The probe
+ends with incompleteness where the subpool lacks a volume, and the creation then creates only what
+is missing. The `growth`, none where the subpool cannot grow, receives the same devices once their
+partitions grew and grows the subpool into them.

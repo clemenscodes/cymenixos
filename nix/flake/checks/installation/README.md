@@ -1,0 +1,19 @@
+# Installation
+
+Boots an installer in QEMU, a machine of the platform Linux from the image of `machine_run`, with
+a second virtual disk beside its own, empty, of 4 GiB and with the serial `cymenixos-target` that
+the target machine declares. A program of the installer runs `cymenixos install` of the
+target machine with the generation of the target and its closure, which the store of the host
+shares, and and reports `probe: installed`. The target machine states
+the firmware `uefi`, the bootloader `grub_efi` and a pool `system` with the firmware `uefi`, whose
+EFI system partition comes first, a partition `vault` encrypted by a factor `key_file`, with a
+subpool of LVM whose volume `state` is btrfs with the subvolumes `home` and `persistent`, a
+partition `root` of ext4, a swap file and the persistence of a directory on the subvolume
+`persistent`, and the adapter `device` of its disks.
+
+The gate then boots the second disk alone through OVMF, without the disk of the installer and
+without the store of the host, and fails unless the console of the target shows `cymenixos login:` within 20
+seconds from the start of QEMU, the start of the installer within 20 seconds and its installation
+within 300 seconds more.
+
+`machines` states the target and the installer, which the gate `storage_plan` shares.

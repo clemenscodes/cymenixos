@@ -19,6 +19,10 @@ let
     mode = structure.field type.text { default = "0755"; };
     owner = structure.field (type.option type.text) { default = null; };
   };
+  installation = structure "persistence installation" {
+    probe = structure.field type.text { };
+    creation = structure.field type.text { };
+  };
   persisted_file = structure "persisted file" {
     path = structure.field type.text { };
     directory_mode = structure.field type.text { default = "0755"; };
@@ -39,6 +43,11 @@ port {
       default = [ ];
     };
     files = structure.field (type.list persisted_file) { default = [ ]; };
+  };
+  interface = structure "persistence interface" {
+    installation = structure.field (type.option installation) {
+      default = null;
+    };
   };
   settings = structure "persistence" {
     location = structure.field location { cost = cost.reboot; };

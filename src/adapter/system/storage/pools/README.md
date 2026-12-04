@@ -9,3 +9,9 @@ its disks, every partition with
 its identifier, its size and its position, from which a platform writes the disks, and the block
 device of every partition by its name, which a file system or a subpool of a plain partition
 reads.
+
+Its interface states its `table`, `gpt`, `mbr` or `iso9660`, the `file_systems` of the partitions
+its firmware adds by their names, and its `tables`, the description of the partition table of
+every role of its disks as JSON, which the command line `cymenixos` places, compares and writes
+onto a real disk or the file of an image. It depends on its `firmware`, whose partitions come
+before those of the owner.

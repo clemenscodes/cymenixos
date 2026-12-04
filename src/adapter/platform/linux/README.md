@@ -24,11 +24,11 @@ home the account runs now, which the login shell of the account reads, and `path
 `.local/state/cymenixos/home/services`, the services of that generation, which the account
 services start for the account, and `paths.font_cache`, `/usr/lib/fontconfig/cache`, the cache of
 fontconfig for `/usr/share/fonts` that the hierarchy builds with the generation and the fontconfig
-of the machine reads. Six parts are what several
+of the machine reads. Eight parts are what several
 adapters of one tool share. Three of them are each a function of the core, the ports where it needs
 them and the packages of the adapter that calls it: `grub_menu`, the menu of GRUB that
-`grub_libreboot` and `grub_bios` write; `file_system_declarations`, the declarations of `ext4` and
-`btrfs` that the adapters of a partition and of a volume implement; and `terminal_login`, the login
+`grub_libreboot` and `grub_bios` write; `file_system_declarations`, the declarations of `ext4`,
+`btrfs` and `vfat` that the adapters of a partition and of a volume implement; and `terminal_login`, the login
 on a terminal that `agetty` and `elogind` run. The fourth, `image_writer`, is a function of the
 core and the packages of the adapter that calls it: the start of the writer of an image of the
 first generation, its root and its errors, which `image` and `optical_image` share. The fifth,
@@ -37,7 +37,13 @@ adapters `fontconfig` of the machine and of a person write. The sixth, `boot_men
 them either: the menu of the first generation that the writers of the disks place beside the boot
 files, and the one place of the order of the flavors, of the activation parameter of a flavor and
 of the location of a boot file below the mount point of the boot files, which the platform, the
-menu of GRUB and the writers of the disks read. `applications` is what several adapters of the
+menu of GRUB and the writers of the disks read. The seventh, `pool_layout`, is a function of the
+core and the packages of the adapter that calls it: the outcome of a pool of a partition table,
+which `gpt` and `mbr` share, with the partitions its firmware adds, the identifier of every copy of a
+partition, the file system of the EFI system partition and the table of every disk, which the
+command line `cymenixos` writes. The eighth, `signature_probe`, is a function of
+the core and the packages of the adapter that calls it: the program that finds what a device
+contains, which the installation of every layer of the storage shares. `applications` is what several adapters of the
 applications of a person share, each a function of the packages of the adapter that calls it:
 `default_variables`, the variable that names the default entry of a role, such as `EDITOR`, by the
 name its caller passes; `chromium_arguments`, the command line of a program built on Chromium for
@@ -49,7 +55,7 @@ a tree of the store to a path of the home as a writable tree of the account, onl
 exists at that path, for every role whose configuration a person keeps as a checkout of its own,
 such as the flake of the machine and the configuration of an editor. The platform yields
 `structures`, `session_environment`, these
-six parts, `applications` and `bus_name_readiness` as well, and `packages`, the packages it hands
+eight parts, `applications` and `bus_name_readiness` as well, and `packages`, the packages it hands
 every declaration, so that a gate runs a program of the machine, such as Hyprland, from the same
 package the machine runs.
 

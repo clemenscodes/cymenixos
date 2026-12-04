@@ -1,0 +1,1224 @@
+pub(crate) mod closing;
+pub(crate) mod disk_place;
+pub(crate) mod encryption_creation;
+pub(crate) mod file_system_mount;
+pub(crate) mod layer_kind;
+pub(crate) mod layer_settling;
+pub(crate) mod parts;
+pub(crate) mod table_inspection;
+pub(crate) mod unlocked;
+
+use std::collections::BTreeMap;
+
+use domain_driven_design_core::factory::Factory;
+use transition_core_storage_declaration::declaration::Declaration;
+use transition_core_storage_declaration::device_path::DevicePath;
+use transition_core_storage_declaration::file_system::FileSystem;
+use transition_core_storage_declaration::opening::Opening;
+use transition_core_storage_declaration::partition_layer::PartitionLayer;
+use transition_core_storage_declaration::partition_number::PartitionNumber;
+use transition_core_storage_declaration::pool::Pool;
+use transition_core_storage_declaration::replication::Replication;
+use transition_core_storage_declaration::role::Role;
+use transition_core_storage_declaration::role_table::RoleTable;
+use transition_core_storage_declaration::serial::Serial;
+use transition_core_storage_declaration::subpool::Subpool;
+use transition_core_storage_declaration::tool::Tool;
+use transition_core_storage_declaration::tools::Tools;
+use transition_core_storage_inventory::inventory::Inventory;
+use transition_core_storage_layer::action::Action;
+use transition_core_storage_layer::combination::Combination;
+use transition_core_storage_layer::consent::Consent;
+use transition_core_storage_layer::finding::Finding;
+use transition_core_storage_layer::growth_mode::GrowthMode;
+use transition_core_storage_layer::layer_state::LayerState;
+use transition_core_storage_layer::layer_state::reachability::Reachability;
+use transition_core_storage_layer::phase::Phase;
+use transition_core_storage_layer::report::Report;
+use transition_core_storage_layer::report::change::Change;
+use transition_core_storage_layer::settlement_rule::SettlementRule;
+use transition_core_storage_layer::settlement_rule::approach::Approach;
+use transition_core_storage_layer::settlement_rule::finding_parts::FindingParts;
+use transition_core_storage_partition::kind::Kind;
+use transition_core_storage_partition::name::Name;
+use transition_core_storage_placement::comparison::Comparison;
+use transition_core_storage_placement::layout::parts::LayoutParts;
+use transition_core_storage_placement::layout_factory::LayoutFactory;
+use transition_core_storage_placement::observation::Observation;
+use transition_core_storage_placement::state::State;
+use transition_core_storage_placement::verdict::Verdict;
+use transition_core_storage_plan::plan_entry::PlanEntry;
+use transition_core_storage_plan::plan_entry::parts::PlanEntryParts;
+use transition_core_storage_plan::storage_plan::StoragePlan;
+use transition_core_storage_plan::subject::Subject;
+use transition_core_storage_table::scheme::slots::Slots;
+use transition_core_storage_table::table::Table;
+
+use crate::Error;
+use crate::error::storage_error;
+use crate::port::storage::content_reader::ContentReader;
+use crate::port::storage::disk_finder::DiskFinder;
+use crate::port::storage::key_store::KeyStore;
+use crate::port::storage::layer_tool::LayerTool;
+use crate::port::storage::mount_table::MountTable;
+use crate::port::storage::partition_table::PartitionTable;
+use crate::port::storage::report_sink::ReportSink;
+use crate::port::storage::signature_eraser::SignatureEraser;
+use crate::port::storage::tree_placement::TreePlacement;
+use crate::storage::composition::StorageComposition;
+use crate::storage::device_presence::DevicePresence;
+use crate::storage::key_choice::KeyChoice;
+use crate::storage::key_presence::KeyPresence;
+use crate::storage::mount_presence::MountPresence;
+use crate::storage::report_mode::ReportMode;
+use crate::storage::storage_service::INSTALLATION_ROOT;
+use crate::storage::storage_service::StorageService;
+use closing::Closing;
+use disk_place::DiskPlace;
+use encryption_creation::EncryptionCreation;
+use file_system_mount::FileSystemMount;
+use layer_kind::LayerKind;
+use layer_settling::LayerSettling;
+use parts::WalkParts;
+use table_inspection::TableInspection;
+use unlocked::Unlocked;
+
+const SYSTEM_PARTITION_DIRECTORY: &str = "/run/cymenixos/storage/system_partition";
+
+pub(crate) struct Walk<'service, C: StorageComposition> {
+    service: &'service StorageService<C>,
+    declaration: &'service Declaration,
+    key_choice: &'service KeyChoice,
+    consents: &'service [Serial],
+    phase: Phase,
+    report_mode: ReportMode,
+    entries: Vec<PlanEntry>,
+    closings: Vec<Closing>,
+    disks: BTreeMap<DiskPlace, DevicePath>,
+    table_states: BTreeMap<DiskPlace, LayerState>,
+    partition_sizes: BTreeMap<DevicePath, u64>,
+    mounts: Vec<FileSystemMount>,
+    encryption_creation: EncryptionCreation,
+    creation_key: Option<String>,
+}
+
+impl<'service, C: StorageComposition> From<WalkParts<'service, C>> for Walk<'service, C> {
+    fn from(parts: WalkParts<'service, C>) -> Self {
+        let WalkParts {
+            service,
+            declaration,
+            key_choice,
+            consents,
+            phase,
+            report_mode,
+        } = parts;
+        Self {
+            service,
+            declaration,
+            key_choice,
+            consents,
+            phase,
+            report_mode,
+            entries: Vec::new(),
+            closings: Vec::new(),
+            disks: BTreeMap::new(),
+            table_states: BTreeMap::new(),
+            partition_sizes: BTreeMap::new(),
+            mounts: Vec::new(),
+            encryption_creation: EncryptionCreation::Absence,
+            creation_key: None,
+        }
+    }
+}
+
+fn device_arguments(devices: &[DevicePath]) -> Vec<String> {
+    devices.iter().map(ToString::to_string).collect()
+}
+
+fn missing_tool(subject: &str, purpose: &str) -> Error {
+    let description = format!("{subject} has no tool for its {purpose}");
+    Error::StorageDeclaration { description }
+}
+
+impl<C: StorageComposition> Walk<'_, C> {
+    pub(crate) fn plan(&self) -> StoragePlan {
+        StoragePlan::from_iter(self.entries.iter().cloned())
+    }
+
+    pub(crate) fn encryption_creation(&self) -> EncryptionCreation {
+        self.encryption_creation
+    }
+
+    pub(crate) fn try_walk_layers(&mut self) -> Result<(), Error> {
+        let declaration = self.declaration;
+        for pool in declaration.pools() {
+            for role in pool.roles() {
+                self.try_settle_table(pool, role)?;
+            }
+            for partition in pool.partitions() {
+                self.try_settle_partition(pool, partition)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn try_finish(&mut self, result: Result<(), Error>) -> Result<(), Error> {
+        let closing_result = self.try_close_openings();
+        match (result, closing_result) {
+            (Err(error), Err(closing_error)) => {
+                let line = format!("error: {closing_error}");
+                self.service.report_sink().record_line(&line);
+                Err(error)
+            }
+            (Err(error), Ok(())) | (Ok(()), Err(error)) => Err(error),
+            (Ok(()), Ok(())) => Ok(()),
+        }
+    }
+
+    fn try_close_openings(&mut self) -> Result<(), Error> {
+        while let Some(closing) = self.closings.pop() {
+            let Closing { tool, arguments } = closing;
+            self.service
+                .layer_tool()
+                .try_run_tool(&tool, &arguments)
+                .map_err(|error| storage_error("layer tool", &error))?;
+        }
+        Ok(())
+    }
+
+    fn record(&mut self, subject: &str, serial: &Serial, report: Report) {
+        let parts = PlanEntryParts {
+            subject: Subject::from(subject),
+            serial: serial.clone(),
+            report,
+        };
+        let entry = PlanEntry::from(parts);
+        let printing = match self.report_mode {
+            ReportMode::Every => true,
+            ReportMode::Changes => {
+                report.change() == Change::Alteration
+                    || matches!(
+                        report,
+                        Report::Contradiction | Report::Locked | Report::Migration
+                    )
+            }
+        };
+        if printing {
+            self.service.report_sink().record_entry(&entry);
+        }
+        self.entries.push(entry);
+    }
+
+    fn consent(&self, serial: &Serial) -> Consent {
+        if self.consents.contains(serial) {
+            Consent::Overwrite
+        } else {
+            Consent::Refusal
+        }
+    }
+
+    fn try_disk_serial(&self, role: &Role) -> Result<Serial, Error> {
+        let disk = self.declaration.maybe_disk(role).ok_or_else(|| {
+            let description = format!("no disk states the role {role}");
+            Error::StorageDeclaration { description }
+        })?;
+        Ok(disk.serial().clone())
+    }
+
+    fn try_role_table<'pool>(pool: &'pool Pool, role: &Role) -> Result<&'pool Table, Error> {
+        pool.tables()
+            .iter()
+            .find(|role_table| role_table.role() == role)
+            .map(RoleTable::table)
+            .ok_or_else(|| {
+                let description = format!("pool {} states no table for {role}", pool.name());
+                Error::StorageDeclaration { description }
+            })
+    }
+
+    fn try_settle_table(&mut self, pool: &Pool, role: &Role) -> Result<(), Error> {
+        let disk = self.declaration.maybe_disk(role).ok_or_else(|| {
+            let description = format!("no disk states the role {role}");
+            Error::StorageDeclaration { description }
+        })?;
+        let device = self
+            .service
+            .disk_finder()
+            .try_find_disk(disk)
+            .map_err(|error| storage_error("disk finder", &error))?;
+        let serial = disk.serial().clone();
+        let table = Self::try_role_table(pool, role)?;
+        let inspection = self.try_inspect_table(pool, role, &device, table)?;
+        let parts = FindingParts {
+            parent: LayerState::Present,
+            phase: self.phase,
+            finding: inspection.finding,
+            consent: self.consent(&serial),
+            growth_mode: GrowthMode::Absence,
+        };
+        let settlement = SettlementRule.settle_finding(parts);
+        self.try_perform_table_action(settlement.action(), pool, &device, table, inspection)?;
+        if let Some(report) = settlement.maybe_report() {
+            let subject = format!("pool {} disk {role}", pool.name());
+            self.record(&subject, &serial, report);
+        }
+        let place = DiskPlace {
+            pool: pool.name().clone(),
+            role: role.clone(),
+        };
+        self.disks.insert(place.clone(), device);
+        self.table_states.insert(place, settlement.state());
+        Ok(())
+    }
+
+    fn try_inspect_table(
+        &self,
+        pool: &Pool,
+        role: &Role,
+        device: &DevicePath,
+        table: &Table,
+    ) -> Result<TableInspection, Error> {
+        let signature = self
+            .service
+            .content_reader()
+            .try_read_signature(device)
+            .map_err(|error| storage_error("content reader", &error))?;
+        let designation = table.scheme().designation().text();
+        let Some(format) = signature.maybe_format() else {
+            return Ok(TableInspection {
+                finding: Finding::Absence,
+                inventory: Inventory::Absence,
+                absent_names: Vec::new(),
+            });
+        };
+        if format.text() != designation {
+            let line = format!("{} {role}: {device} contains {format}", pool.name());
+            self.service.report_sink().record_line(&line);
+            return Ok(TableInspection {
+                finding: Finding::Contradiction,
+                inventory: Inventory::Absence,
+                absent_names: Vec::new(),
+            });
+        }
+        let disk = self
+            .service
+            .partition_table()
+            .try_read_disk(device)
+            .map_err(|error| storage_error("partition table", &error))?;
+        let inventory = self
+            .service
+            .partition_table()
+            .try_read_inventory(device)
+            .map_err(|error| storage_error("partition table", &error))?;
+        let layout_parts = LayoutParts {
+            table,
+            disk,
+            inventory: &inventory,
+        };
+        let comparison = Comparison::try_from(layout_parts).map_err(|error| {
+            let description = format!("{} {role}: {error}", pool.name());
+            Error::StorageDeclaration { description }
+        })?;
+        let mut absent_names = Vec::new();
+        for observation in comparison.observations() {
+            if observation.state() != State::Present {
+                let line = format!("{} {role}: {observation}", pool.name());
+                self.service.report_sink().record_line(&line);
+            }
+            if let Observation::Creation {
+                name,
+                state: State::Absent,
+            } = observation
+            {
+                absent_names.push(name.clone());
+            }
+        }
+        let finding = match comparison.verdict() {
+            Verdict::Agreement => Finding::Presence,
+            Verdict::Absence | Verdict::Incompleteness => Finding::Incompleteness,
+            Verdict::Growth => Finding::Migration,
+            Verdict::Contradiction => Finding::Contradiction,
+        };
+        Ok(TableInspection {
+            finding,
+            inventory,
+            absent_names,
+        })
+    }
+
+    fn try_write_table(
+        &self,
+        device: &DevicePath,
+        table: &Table,
+        inventory: &Inventory,
+    ) -> Result<(), Error> {
+        let partition_table = self.service.partition_table();
+        let disk = partition_table
+            .try_read_disk(device)
+            .map_err(|error| storage_error("partition table", &error))?;
+        let blueprint = LayoutParts {
+            table,
+            disk,
+            inventory,
+        };
+        let layout = LayoutFactory
+            .try_create_product(blueprint)
+            .map_err(|error| {
+                let description = format!("{device}: {error}");
+                Error::StorageDeclaration { description }
+            })?;
+        partition_table
+            .try_write_layout(device, &layout)
+            .map_err(|error| storage_error("partition table", &error))
+    }
+
+    fn try_erase_partitions(
+        &self,
+        pool: &Pool,
+        device: &DevicePath,
+        names: &[Name],
+    ) -> Result<(), Error> {
+        for partition in pool.partitions() {
+            let name = Name::from(partition.name().text());
+            if !names.contains(&name) {
+                continue;
+            }
+            let partition_device = self
+                .service
+                .disk_finder()
+                .try_find_partition(device, partition.number())
+                .map_err(|error| storage_error("disk finder", &error))?;
+            self.try_erase_device(&partition_device)?;
+        }
+        Ok(())
+    }
+
+    fn try_entry_number(position: usize) -> Result<PartitionNumber, Error> {
+        let count = u64::try_from(position).map_err(|error| {
+            let description = format!("partition {position}: {error}");
+            Error::StorageDeclaration { description }
+        })?;
+        Ok(PartitionNumber::from(count))
+    }
+
+    fn try_erase_device(&self, device: &DevicePath) -> Result<(), Error> {
+        self.service
+            .signature_eraser()
+            .try_erase_signatures(device)
+            .map_err(|error| storage_error("signature eraser", &error))
+    }
+
+    fn try_note_partition_sizes(
+        &mut self,
+        device: &DevicePath,
+        inventory: &Inventory,
+    ) -> Result<(), Error> {
+        for entry in inventory.entries() {
+            let number = Self::try_entry_number(entry.position())?;
+            let partition_device = self
+                .service
+                .disk_finder()
+                .try_find_partition(device, number)
+                .map_err(|error| storage_error("disk finder", &error))?;
+            let sector_count = self
+                .service
+                .disk_finder()
+                .try_read_sector_count(&partition_device)
+                .map_err(|error| storage_error("disk finder", &error))?;
+            self.partition_sizes.insert(partition_device, sector_count);
+        }
+        Ok(())
+    }
+
+    fn try_perform_table_action(
+        &mut self,
+        action: Action,
+        pool: &Pool,
+        device: &DevicePath,
+        table: &Table,
+        inspection: TableInspection,
+    ) -> Result<(), Error> {
+        let TableInspection {
+            inventory,
+            absent_names,
+            ..
+        } = inspection;
+        match action {
+            Action::Creation => self.try_write_table(device, table, &Inventory::Absence),
+            Action::Completion => {
+                self.try_write_table(device, table, &inventory)?;
+                self.try_erase_partitions(pool, device, &absent_names)
+            }
+            Action::Migration => {
+                self.try_note_partition_sizes(device, &inventory)?;
+                self.try_write_table(device, table, &inventory)
+            }
+            Action::Overwrite => {
+                for entry in inventory.entries() {
+                    let number = Self::try_entry_number(entry.position())?;
+                    let partition_device = self
+                        .service
+                        .disk_finder()
+                        .try_find_partition(device, number)
+                        .map_err(|error| storage_error("disk finder", &error))?;
+                    self.try_erase_device(&partition_device)?;
+                }
+                self.try_erase_device(device)?;
+                self.try_write_table(device, table, &Inventory::Absence)?;
+                let names: Vec<Name> = table
+                    .partitions()
+                    .iter()
+                    .map(|partition| partition.name().clone())
+                    .collect();
+                self.try_erase_partitions(pool, device, &names)
+            }
+            Action::Inaction | Action::Probe | Action::Growth => Ok(()),
+        }
+    }
+
+    fn try_settle_partition(
+        &mut self,
+        pool: &Pool,
+        partition: &PartitionLayer,
+    ) -> Result<(), Error> {
+        let roles = pool.roles();
+        let Some(first_role) = roles.first() else {
+            return Ok(());
+        };
+        let states: Vec<LayerState> = roles
+            .iter()
+            .map(|role| {
+                let place = DiskPlace {
+                    pool: pool.name().clone(),
+                    role: role.clone(),
+                };
+                self.table_states
+                    .get(&place)
+                    .copied()
+                    .unwrap_or(LayerState::Unknown)
+            })
+            .collect();
+        let mut state = Combination.combine_states(&states);
+        let first_place = DiskPlace {
+            pool: pool.name().clone(),
+            role: first_role.clone(),
+        };
+        let first_disk = self.disks.get(&first_place).cloned();
+        let number = partition.number();
+        if let (LayerState::Incomplete, Some(disk)) = (state, &first_disk) {
+            let presence = self
+                .service
+                .disk_finder()
+                .try_read_partition_presence(disk, number)
+                .map_err(|error| storage_error("disk finder", &error))?;
+            if presence == DevicePresence::Absence {
+                state = LayerState::Missing;
+            }
+        }
+        let mut devices = Vec::new();
+        if state.reachability() == Reachability::Reachable {
+            for role in roles {
+                let place = DiskPlace {
+                    pool: pool.name().clone(),
+                    role: role.clone(),
+                };
+                let Some(disk) = self.disks.get(&place) else {
+                    continue;
+                };
+                let partition_device = self
+                    .service
+                    .disk_finder()
+                    .try_find_partition(disk, number)
+                    .map_err(|error| storage_error("disk finder", &error))?;
+                devices.push(partition_device);
+            }
+        }
+        if state == LayerState::Grown {
+            state = self.try_refine_growth(&devices)?;
+        }
+        let serial = self.try_disk_serial(first_role)?;
+        let place = format!("{}.{}", pool.name(), partition.name());
+        if let Some(opening) = partition.maybe_opening() {
+            let file_system_shrinkage = partition
+                .maybe_file_system()
+                .and_then(|file_system| file_system.tools().maybe_shrinkage())
+                .or_else(|| partition.maybe_shrinkage())
+                .cloned();
+            let unlocked = self.try_settle_unlocking(
+                &place,
+                &serial,
+                state,
+                devices,
+                opening,
+                file_system_shrinkage,
+            )?;
+            state = unlocked.state;
+            devices = unlocked.devices;
+        }
+        if let Some(subpool) = partition.maybe_subpool() {
+            self.try_settle_subpool(&place, &serial, state, &devices, subpool)?;
+        }
+        if let Some(file_system) = partition.maybe_file_system() {
+            self.try_settle_partition_file_system(pool, &place, state, &devices, file_system)?;
+        }
+        Ok(())
+    }
+
+    fn try_refine_growth(&self, devices: &[DevicePath]) -> Result<LayerState, Error> {
+        let Some(device) = devices.first() else {
+            return Ok(LayerState::Grown);
+        };
+        let sector_count = self
+            .service
+            .disk_finder()
+            .try_read_sector_count(device)
+            .map_err(|error| storage_error("disk finder", &error))?;
+        if self.partition_sizes.get(device) == Some(&sector_count) {
+            Ok(LayerState::Present)
+        } else {
+            Ok(LayerState::Grown)
+        }
+    }
+
+    fn try_settle_unlocking(
+        &mut self,
+        place: &str,
+        serial: &Serial,
+        parent: LayerState,
+        devices: Vec<DevicePath>,
+        opening: &Opening,
+        shrinkage: Option<Tool>,
+    ) -> Result<Unlocked, Error> {
+        let declaration = self.declaration;
+        let unlocking = declaration.maybe_unlocking().ok_or_else(|| {
+            let description = format!("partition {place} is encrypted, no unlocking states how");
+            Error::StorageDeclaration { description }
+        })?;
+        let subject = format!("unlocking {place}");
+        let first_devices: Vec<DevicePath> = devices.iter().take(1).cloned().collect();
+        let settling = LayerSettling {
+            subject: subject.clone(),
+            serial: serial.clone(),
+            parent,
+            tools: unlocking.tools(),
+            devices: first_devices.clone(),
+            growth_mode: GrowthMode::Deferral,
+            kind: LayerKind::Encryption { shrinkage },
+        };
+        let mut state = self.try_settle_layer(&settling)?;
+        if state == LayerState::Missing && self.phase == Phase::Inspection {
+            self.encryption_creation = EncryptionCreation::Presence;
+        }
+        if matches!(
+            state,
+            LayerState::Present | LayerState::Fresh | LayerState::Grown
+        ) {
+            state = self.try_open_unlocking(
+                &subject,
+                serial,
+                state,
+                &first_devices,
+                opening,
+                unlocking.tools(),
+            )?;
+        }
+        if state == LayerState::Growth || state.reachability() == Reachability::Unreachable {
+            return Ok(Unlocked { state, devices });
+        }
+        let opened_devices = vec![opening.device().clone()];
+        Ok(Unlocked {
+            state,
+            devices: opened_devices,
+        })
+    }
+
+    fn try_select_key(&self) -> Result<Option<String>, Error> {
+        if let Some(key_file) = &self.key_choice.key_file {
+            return Ok(Some(key_file.clone()));
+        }
+        let key_presence = self
+            .service
+            .key_store()
+            .try_read_key()
+            .map_err(|error| storage_error("key store", &error))?;
+        match key_presence {
+            KeyPresence::Presence { path } => Ok(Some(path)),
+            KeyPresence::Absence => Ok(None),
+        }
+    }
+
+    fn try_open_unlocking(
+        &mut self,
+        subject: &str,
+        serial: &Serial,
+        state: LayerState,
+        devices: &[DevicePath],
+        opening: &Opening,
+        tools: &Tools,
+    ) -> Result<LayerState, Error> {
+        let key = self.try_select_key()?;
+        let mapper_presence = self
+            .service
+            .disk_finder()
+            .try_read_device_presence(opening.device())
+            .map_err(|error| storage_error("disk finder", &error))?;
+        let mapper_name = opening.mapper_name().to_string();
+        if mapper_presence == DevicePresence::Absence {
+            let Some(key_path) = key.clone() else {
+                self.record(subject, serial, Report::Locked);
+                return Ok(LayerState::Locked);
+            };
+            let opening_tool = tools
+                .maybe_opening()
+                .ok_or_else(|| missing_tool(subject, "opening"))?;
+            let mut arguments = device_arguments(devices);
+            arguments.push(mapper_name.clone());
+            arguments.push(key_path);
+            self.try_run(opening_tool, &arguments)?;
+            if let Some(closing_tool) = tools.maybe_closing() {
+                self.closings.push(Closing {
+                    tool: closing_tool.clone(),
+                    arguments: vec![mapper_name.clone()],
+                });
+            }
+        }
+        if state == LayerState::Grown {
+            let growth_tool = tools
+                .maybe_growth()
+                .ok_or_else(|| missing_tool(subject, "growth"))?;
+            let mut arguments = vec![mapper_name];
+            if let Some(key_path) = key {
+                arguments.push(key_path);
+            }
+            self.try_run(growth_tool, &arguments)?;
+            self.record(subject, serial, Report::Grown);
+        }
+        Ok(state)
+    }
+
+    fn try_settle_subpool(
+        &mut self,
+        place: &str,
+        serial: &Serial,
+        parent: LayerState,
+        devices: &[DevicePath],
+        subpool: &Subpool,
+    ) -> Result<(), Error> {
+        let tools = subpool.tools();
+        let growth_mode = match tools.maybe_growth() {
+            Some(_) => GrowthMode::Program,
+            None => GrowthMode::Absence,
+        };
+        let settling = LayerSettling {
+            subject: format!("subpool {place}"),
+            serial: serial.clone(),
+            parent,
+            tools,
+            devices: devices.to_vec(),
+            growth_mode,
+            kind: LayerKind::Plain,
+        };
+        let former_presence = self.try_read_subpool_presence(subpool)?;
+        let state = self.try_settle_layer(&settling)?;
+        if state.reachability() == Reachability::Reachable
+            && former_presence == DevicePresence::Absence
+        {
+            self.try_open_subpool(subpool)?;
+        }
+        for volume in subpool.volumes() {
+            let volume_place = format!("{place}.{}", volume.name());
+            let volume_tools = Tools::from(
+                transition_core_storage_declaration::tools::parts::ToolsParts {
+                    probe: None,
+                    creation: None,
+                    growth: None,
+                    migration: None,
+                    shrinkage: None,
+                    mount: None,
+                    opening: None,
+                    closing: None,
+                },
+            );
+            let volume_settling = LayerSettling {
+                subject: format!("volume {volume_place}"),
+                serial: serial.clone(),
+                parent: state,
+                tools: &volume_tools,
+                devices: vec![volume.device().clone()],
+                growth_mode: GrowthMode::Absence,
+                kind: LayerKind::Volume,
+            };
+            let volume_state = self.try_settle_layer(&volume_settling)?;
+            if let Some(file_system) = volume.maybe_file_system() {
+                let subject = format!("file system {volume_place}");
+                let volume_devices = vec![volume.device().clone()];
+                self.try_settle_file_system(
+                    &subject,
+                    serial,
+                    volume_state,
+                    &volume_devices,
+                    file_system,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    fn try_read_subpool_presence(&self, subpool: &Subpool) -> Result<DevicePresence, Error> {
+        let Some(first_volume) = subpool.volumes().first() else {
+            return Ok(DevicePresence::Presence);
+        };
+        self.service
+            .disk_finder()
+            .try_read_device_presence(first_volume.device())
+            .map_err(|error| storage_error("disk finder", &error))
+    }
+
+    fn try_open_subpool(&mut self, subpool: &Subpool) -> Result<(), Error> {
+        let presence = self.try_read_subpool_presence(subpool)?;
+        let tools = subpool.tools();
+        if let Some(opening_tool) = tools.maybe_opening()
+            && presence == DevicePresence::Absence
+        {
+            self.try_run(opening_tool, &[])?;
+        }
+        if let Some(closing_tool) = tools.maybe_closing() {
+            self.closings.push(Closing {
+                tool: closing_tool.clone(),
+                arguments: Vec::new(),
+            });
+        }
+        Ok(())
+    }
+
+    fn try_settle_partition_file_system(
+        &mut self,
+        pool: &Pool,
+        place: &str,
+        parent: LayerState,
+        devices: &[DevicePath],
+        file_system: &FileSystem,
+    ) -> Result<(), Error> {
+        match file_system.replication() {
+            Replication::First => {
+                let subject = format!("file system {place}");
+                let first_devices: Vec<DevicePath> = devices.iter().take(1).cloned().collect();
+                let Some(first_role) = pool.roles().first() else {
+                    return Ok(());
+                };
+                let serial = self.try_disk_serial(first_role)?;
+                self.try_settle_file_system(&subject, &serial, parent, &first_devices, file_system)
+            }
+            Replication::Every => {
+                for (index, role) in pool.roles().iter().enumerate() {
+                    let subject = format!("file system {place} {role}");
+                    let serial = self.try_disk_serial(role)?;
+                    let copy_devices: Vec<DevicePath> =
+                        devices.iter().skip(index).take(1).cloned().collect();
+                    self.try_settle_file_system(
+                        &subject,
+                        &serial,
+                        parent,
+                        &copy_devices,
+                        file_system,
+                    )?;
+                }
+                Ok(())
+            }
+        }
+    }
+
+    fn try_settle_file_system(
+        &mut self,
+        subject: &str,
+        serial: &Serial,
+        parent: LayerState,
+        devices: &[DevicePath],
+        file_system: &FileSystem,
+    ) -> Result<(), Error> {
+        let tools = file_system.tools();
+        let growth_mode = match tools.maybe_growth() {
+            Some(_) => GrowthMode::Program,
+            None => GrowthMode::Absence,
+        };
+        let settling = LayerSettling {
+            subject: subject.to_owned(),
+            serial: serial.clone(),
+            parent,
+            tools,
+            devices: devices.to_vec(),
+            growth_mode,
+            kind: LayerKind::Plain,
+        };
+        self.try_settle_layer(&settling)?;
+        let (Some(device), Some(mount_tool)) = (devices.first(), tools.maybe_mount()) else {
+            return Ok(());
+        };
+        for mount_point in file_system.mount_points() {
+            let known = self
+                .mounts
+                .iter()
+                .any(|mount| mount.mount_point == *mount_point);
+            if known {
+                continue;
+            }
+            self.mounts.push(FileSystemMount {
+                mount_point: mount_point.clone(),
+                tool: mount_tool.clone(),
+                device: device.clone(),
+            });
+        }
+        Ok(())
+    }
+
+    fn try_settle_layer(&mut self, settling: &LayerSettling<'_>) -> Result<LayerState, Error> {
+        let approach = SettlementRule.decide_approach(settling.parent, self.phase);
+        let settlement = match approach {
+            Approach::Conclusion { settlement } => settlement,
+            Approach::Probe => {
+                let finding = self.try_probe(settling)?;
+                let parts = FindingParts {
+                    parent: settling.parent,
+                    phase: self.phase,
+                    finding,
+                    consent: self.consent(&settling.serial),
+                    growth_mode: settling.growth_mode,
+                };
+                SettlementRule.settle_finding(parts)
+            }
+        };
+        self.try_perform(settlement.action(), settling)?;
+        if let Some(report) = settlement.maybe_report() {
+            self.record(&settling.subject, &settling.serial, report);
+        }
+        Ok(settlement.state())
+    }
+
+    fn try_probe(&self, settling: &LayerSettling<'_>) -> Result<Finding, Error> {
+        if settling.kind == LayerKind::Volume {
+            let Some(device) = settling.devices.first() else {
+                return Ok(Finding::Absence);
+            };
+            let presence = self
+                .service
+                .disk_finder()
+                .try_read_device_presence(device)
+                .map_err(|error| storage_error("disk finder", &error))?;
+            return Ok(match presence {
+                DevicePresence::Presence => Finding::Presence,
+                DevicePresence::Absence => Finding::Absence,
+            });
+        }
+        let probe = settling
+            .tools
+            .maybe_probe()
+            .ok_or_else(|| missing_tool(&settling.subject, "probe"))?;
+        let arguments = device_arguments(&settling.devices);
+        self.service
+            .layer_tool()
+            .try_probe_layer(probe, &arguments)
+            .map_err(|error| storage_error("layer tool", &error))
+    }
+
+    fn try_run(&self, tool: &Tool, arguments: &[String]) -> Result<(), Error> {
+        self.service
+            .layer_tool()
+            .try_run_tool(tool, arguments)
+            .map_err(|error| storage_error("layer tool", &error))
+    }
+
+    fn try_perform(&mut self, action: Action, settling: &LayerSettling<'_>) -> Result<(), Error> {
+        match action {
+            Action::Inaction | Action::Probe => Ok(()),
+            Action::Creation | Action::Completion => self.try_create(settling),
+            Action::Overwrite => {
+                for device in &settling.devices {
+                    self.try_erase_device(device)?;
+                }
+                self.try_create(settling)
+            }
+            Action::Growth => {
+                let growth = settling
+                    .tools
+                    .maybe_growth()
+                    .ok_or_else(|| missing_tool(&settling.subject, "growth"))?;
+                let arguments = device_arguments(&settling.devices);
+                self.try_run(growth, &arguments)
+            }
+            Action::Migration => self.try_migrate(settling),
+        }
+    }
+
+    fn try_create(&mut self, settling: &LayerSettling<'_>) -> Result<(), Error> {
+        match &settling.kind {
+            LayerKind::Volume => {
+                let Some(device) = settling.devices.first() else {
+                    return Ok(());
+                };
+                let presence = self
+                    .service
+                    .disk_finder()
+                    .try_read_device_presence(device)
+                    .map_err(|error| storage_error("disk finder", &error))?;
+                match presence {
+                    DevicePresence::Presence => Ok(()),
+                    DevicePresence::Absence => Err(Error::StorageVolumeAbsence {
+                        device: device.to_string(),
+                    }),
+                }
+            }
+            LayerKind::Plain => {
+                let creation = settling
+                    .tools
+                    .maybe_creation()
+                    .ok_or_else(|| missing_tool(&settling.subject, "creation"))?;
+                let arguments = device_arguments(&settling.devices);
+                self.try_run(creation, &arguments)
+            }
+            LayerKind::Encryption { .. } => {
+                let creation = settling
+                    .tools
+                    .maybe_creation()
+                    .ok_or_else(|| missing_tool(&settling.subject, "creation"))?;
+                let arguments = self.try_encryption_arguments(&settling.devices)?;
+                self.try_run(creation, &arguments)
+            }
+        }
+    }
+
+    fn try_encryption_arguments(&mut self, devices: &[DevicePath]) -> Result<Vec<String>, Error> {
+        let key = self.try_creation_key()?;
+        let mut arguments = device_arguments(devices);
+        arguments.push(key);
+        if let Some(passphrase_file) = &self.key_choice.passphrase_file {
+            arguments.push(passphrase_file.clone());
+        }
+        Ok(arguments)
+    }
+
+    fn try_creation_key(&mut self) -> Result<String, Error> {
+        if let Some(key_file) = &self.key_choice.key_file {
+            return Ok(key_file.clone());
+        }
+        if let Some(creation_key) = &self.creation_key {
+            return Ok(creation_key.clone());
+        }
+        let key_store = self.service.key_store();
+        let key_presence = key_store
+            .try_read_key()
+            .map_err(|error| storage_error("key store", &error))?;
+        let key = match key_presence {
+            KeyPresence::Presence { path } => path,
+            KeyPresence::Absence => key_store
+                .try_create_key()
+                .map_err(|error| storage_error("key store", &error))?,
+        };
+        self.creation_key = Some(key.clone());
+        Ok(key)
+    }
+
+    fn try_migrate(&mut self, settling: &LayerSettling<'_>) -> Result<(), Error> {
+        let migration = settling
+            .tools
+            .maybe_migration()
+            .ok_or_else(|| missing_tool(&settling.subject, "migration"))?;
+        match &settling.kind {
+            LayerKind::Encryption { shrinkage } => {
+                let Some(device) = settling.devices.first() else {
+                    return Ok(());
+                };
+                let shrinkage_tool =
+                    shrinkage
+                        .as_ref()
+                        .ok_or_else(|| Error::StorageShrinkageAbsence {
+                            device: device.to_string(),
+                        })?;
+                let overhead = self
+                    .declaration
+                    .maybe_unlocking()
+                    .map_or(0, |unlocking| unlocking.overhead().byte_count());
+                let shrinkage_arguments = vec![device.to_string(), overhead.to_string()];
+                self.try_run(shrinkage_tool, &shrinkage_arguments)?;
+                let arguments = self.try_encryption_arguments(&settling.devices)?;
+                self.try_run(migration, &arguments)
+            }
+            LayerKind::Plain | LayerKind::Volume => {
+                let arguments = device_arguments(&settling.devices);
+                self.try_run(migration, &arguments)
+            }
+        }
+    }
+
+    pub(crate) fn try_mount_file_systems(&self) -> Result<(), Error> {
+        let mut mounts = self.mounts.clone();
+        mounts.sort_by(|left, right| left.mount_point.text().cmp(right.mount_point.text()));
+        for mount in &mounts {
+            let mount_point = mount.mount_point.text();
+            let target = format!("{INSTALLATION_ROOT}{mount_point}");
+            let presence = self
+                .service
+                .mount_table()
+                .try_read_mount_presence(&target)
+                .map_err(|error| storage_error("mount table", &error))?;
+            if presence == MountPresence::Presence {
+                continue;
+            }
+            let arguments = vec![
+                mount.device.to_string(),
+                INSTALLATION_ROOT.to_owned(),
+                mount_point.to_owned(),
+            ];
+            self.try_run(&mount.tool, &arguments)?;
+            let line = format!("mounted {mount_point} at {target}");
+            self.service.report_sink().record_line(&line);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn try_settle_root_layers(&mut self) -> Result<(), Error> {
+        let declaration = self.declaration;
+        let Some(root_pool) = declaration.maybe_root_pool() else {
+            return Ok(());
+        };
+        let Some(first_role) = root_pool.roles().first() else {
+            return Ok(());
+        };
+        let serial = self.try_disk_serial(first_role)?;
+        for root_layer in declaration.root_layers() {
+            let settling = LayerSettling {
+                subject: root_layer.name().to_string(),
+                serial: serial.clone(),
+                parent: LayerState::Present,
+                tools: root_layer.tools(),
+                devices: vec![DevicePath::from(INSTALLATION_ROOT)],
+                growth_mode: GrowthMode::Absence,
+                kind: LayerKind::Plain,
+            };
+            self.try_settle_layer(&settling)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn try_install_boot_code(&self) -> Result<(), Error> {
+        let declaration = self.declaration;
+        let Some(root_pool) = declaration.maybe_root_pool() else {
+            return Ok(());
+        };
+        let boot_code = declaration.boot_code();
+        for role in root_pool.roles() {
+            let place = DiskPlace {
+                pool: root_pool.name().clone(),
+                role: role.clone(),
+            };
+            let Some(disk) = self.disks.get(&place) else {
+                continue;
+            };
+            let table = Self::try_role_table(root_pool, role)?;
+            if let Some(disk_tool) = boot_code.maybe_disk() {
+                self.try_write_disk_code(root_pool, disk, table, disk_tool)?;
+            }
+            if let Some(tree) = boot_code.maybe_efi_system() {
+                for partition in table.partitions() {
+                    if partition.kind() != Kind::EfiSystem {
+                        continue;
+                    }
+                    let Some(number) = Self::partition_number(root_pool, partition.name()) else {
+                        continue;
+                    };
+                    self.try_fill_system_partition(disk, number, tree.text())?;
+                }
+            }
+        }
+        if let Some(tree) = boot_code.maybe_boot_tree() {
+            let target = format!("{INSTALLATION_ROOT}{}", boot_code.boot_mount_point());
+            self.service
+                .tree_placement()
+                .try_place_tree(tree.text(), &target)
+                .map_err(|error| storage_error("tree placement", &error))?;
+        }
+        Ok(())
+    }
+
+    fn partition_number(pool: &Pool, name: &Name) -> Option<PartitionNumber> {
+        pool.partitions()
+            .iter()
+            .find(|partition| partition.name().text() == name.to_string())
+            .map(PartitionLayer::number)
+    }
+
+    fn try_write_disk_code(
+        &self,
+        pool: &Pool,
+        disk: &DevicePath,
+        table: &Table,
+        disk_tool: &Tool,
+    ) -> Result<(), Error> {
+        let partition_table = self.service.partition_table();
+        let bios_partition = table
+            .partitions()
+            .iter()
+            .find(|partition| partition.kind() == Kind::BiosBoot);
+        let arguments = match bios_partition {
+            Some(partition) => {
+                let Some(number) = Self::partition_number(pool, partition.name()) else {
+                    return Ok(());
+                };
+                let extent = partition_table
+                    .try_read_extent(disk, number)
+                    .map_err(|error| storage_error("partition table", &error))?;
+                vec![
+                    disk.to_string(),
+                    extent.start().to_string(),
+                    extent.sector_count().to_string(),
+                    number.to_string(),
+                ]
+            }
+            None => match table.scheme().slots() {
+                Slots::Bounded { .. } => {
+                    let first = PartitionNumber::from(1);
+                    let extent = partition_table
+                        .try_read_extent(disk, first)
+                        .map_err(|error| storage_error("partition table", &error))?;
+                    let gap_sector_count = extent.start().saturating_sub(1);
+                    vec![
+                        disk.to_string(),
+                        String::from("1"),
+                        gap_sector_count.to_string(),
+                        String::new(),
+                    ]
+                }
+                Slots::Unbounded => return Ok(()),
+            },
+        };
+        self.try_run(disk_tool, &arguments)
+    }
+
+    fn try_fill_system_partition(
+        &self,
+        disk: &DevicePath,
+        number: PartitionNumber,
+        tree: &str,
+    ) -> Result<(), Error> {
+        let device = self
+            .service
+            .disk_finder()
+            .try_find_partition(disk, number)
+            .map_err(|error| storage_error("disk finder", &error))?;
+        let mount_table = self.service.mount_table();
+        mount_table
+            .try_mount_system_partition(&device, SYSTEM_PARTITION_DIRECTORY)
+            .map_err(|error| storage_error("mount table", &error))?;
+        let placement = self
+            .service
+            .tree_placement()
+            .try_place_tree(tree, SYSTEM_PARTITION_DIRECTORY)
+            .map_err(|error| storage_error("tree placement", &error));
+        mount_table
+            .try_unmount(SYSTEM_PARTITION_DIRECTORY)
+            .map_err(|error| storage_error("mount table", &error))?;
+        placement?;
+        let line = format!("filled {device}");
+        self.service.report_sink().record_line(&line);
+        Ok(())
+    }
+}

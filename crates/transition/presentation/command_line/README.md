@@ -6,7 +6,10 @@ flavor generation of an entry, a flavor generation or a file directly inside it 
 `activation`, while the machine starts; `cymenixos boot <generation>` makes a machine generation
 the one the machine boots next, with an entry in the menu for every flavor of every machine
 generation of the profile and its default flavor as the first, and follows its plan `boot`, so it
-also runs on a machine that another system, such as NixOS, runs now; `cymenixos switch <generation>`
+also runs on a machine that another system, such as NixOS, runs now; with `--root <directory>`, it
+makes the generation the one the machine below that directory boots, such as the root an
+installation mounts at `/mnt`: its profile, its boot files and its menu below that directory, and
+its plan `boot` inside it through `chroot`; `cymenixos switch <generation>`
 switches the running machine to a machine generation whose change costs at most an activation, in
 the flavor that runs now where the generation has it and in its default flavor where it does not;
 `cymenixos roll-back` switches to the machine generation before the current one, with the same
@@ -33,3 +36,17 @@ program ends with the status 1, except a `switch` or a `roll-back` whose change 
 activation, which ends with the status 3, so a script tells that the generation needs `boot` and a
 restart from every other error without reading the text; the status 2 stays the one of an argument
 the program does not take.
+
+`cymenixos install <generation>` installs the storage the generation declares and the generation
+itself onto the real disks below `/mnt`; with `--plan` it reports every layer and changes nothing,
+ending with 0 where every layer is there, 4 where one is missing, 7 where one waits for a
+migration and 5 where one contradicts. A contradicting disk is overwritten only once the person
+types its serial at the terminal, or with `--overwrite <serial>` for exactly that disk; otherwise
+the request ends with 5 before anything changes. `--key-file` names the key of the encrypted
+partitions, `--passphrase-file` a passphrase every new encryption gains, and `--closure` the
+directory of `closureInfo` of the generation. `cymenixos migrate <generation>` performs the
+migrations the storage waits for, once the person types `yes` or with `--confirmation`, and ends
+with 2 without either; `--plan` reports as `install --plan` does. `cymenixos table <description>
+<disk>` writes the table of a description onto an empty disk or image. `cymenixos boot` of a
+generation whose change costs a migration or an installation on a running machine refuses it while
+the storage does not agree with the generation.

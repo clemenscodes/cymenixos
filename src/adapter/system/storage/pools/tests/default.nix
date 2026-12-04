@@ -25,6 +25,7 @@ let
   };
   interface = {
     disks = [ "system" ];
+    table = "gpt";
     partitions = [ partition ];
     devices.root = device;
   };
@@ -42,10 +43,11 @@ in
     };
   }
   {
-    name = "a pool depends on the disks of the machine and its partitions";
+    name = "a pool depends on the disks of the machine, its partitions and its firmware";
     outcome = attrNames pools.dependencies;
     expectation = [
       "disks"
+      "firmware"
       "partitions"
     ];
   }
@@ -78,7 +80,7 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "an interface with its disks, partitions and devices conforms";
+    name = "an interface with its disks, table, partitions and devices conforms";
     outcome = errors pools.interface interface;
     expectation = [ ];
   }

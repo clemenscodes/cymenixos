@@ -111,13 +111,8 @@ let
     };
   };
   gpt_partitions = {
-    boot_code = {
-      position = 1;
-      size = "1M";
-      purpose = "boot_code";
-    };
     root = squashfs_root // {
-      position = 2;
+      position = 1;
     };
   };
 in
@@ -160,7 +155,7 @@ in
   {
     name = "the disc starts the image of El Torito of its bootloader";
     outcome = {
-      copy = text_presence ''grub-bios-core-i386-pc-eltorito[.]img "[$]medium/boot_code[.]img"'';
+      copy = text_presence ''grub-core-i386-pc-eltorito[.]img "[$]medium/boot_code[.]img"'';
       boot = text_presence "-eltorito-boot boot_code[.]img -no-emul-boot ";
     };
     expectation = {
