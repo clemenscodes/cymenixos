@@ -40,7 +40,10 @@ let
   configuration_text =
     arguments: fixture.referenced_text "hyprlock[.]conf" (lock_text arguments);
   color_line =
-    arguments: match ".*(color=[^\n]*).*" (configuration_text arguments);
+    arguments:
+    match ".*background [{][^}]*(color=[^\n]*)[^}]*[}].*" (
+      configuration_text arguments
+    );
   wallpaper_line =
     arguments: match ".*(wallpapers=[^\n]*).*" (lock_text arguments);
   theme.appearance.theme.adapter = "catppuccin";
@@ -50,6 +53,7 @@ let
   service_summary = service: { inherit (service) name session; };
   stack_work = fixture.receiver_work stack_key default_screen.records;
   palette_exception.appearance.theme.palette.background = "#102030";
+  avatar_pattern = ".*image [{][^}]*path=/avatar[.]png[^}]*border_color=rgb[(]8aadf4[)].*";
 in
 [
   {
@@ -79,6 +83,19 @@ in
         session = null;
       }
     ];
+  }
+  {
+    name = "hyprlock frames the avatar of the person in the accent above the field";
+    outcome =
+      match avatar_pattern (configuration_text {
+        screen.adapters.hyprlock.avatar = "/avatar.png";
+      }) != null;
+    expectation = true;
+  }
+  {
+    name = "hyprlock shows no picture without an avatar";
+    outcome = match ".*image [{].*" (configuration_text { });
+    expectation = null;
   }
   {
     name = "hyprlock shows black without a theme";
