@@ -290,6 +290,13 @@
               cymenixos-scripts
               nil
               alejandra
+              self.formatter.${system}
+            ];
+          };
+          machine = pkgs.mkShell {
+            nativeBuildInputs = [
+              pkgs.nil
+              self.formatter.${system}
             ];
           };
         };
