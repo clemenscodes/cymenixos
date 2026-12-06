@@ -619,4 +619,23 @@ in
       carol = "farm:account-services-carol:[]";
     };
   }
+  {
+    name = "the graphical session supervises its services itself and ends them with its display";
+    outcome =
+      let
+        session_script = builtins.readFile ../graphical_session_services.sh;
+        services_script = builtins.readFile ../account_services.sh;
+        presence = script: text: packages.lib.hasInfix text script;
+      in
+      [
+        (presence session_script "runsvdir -P \"$services_directory\" &")
+        (presence session_script "kill -HUP \"$supervisor\"")
+        (presence services_script "session_dir=\"$XDG_RUNTIME_DIR/session_service\"")
+      ];
+    expectation = [
+      true
+      true
+      true
+    ];
+  }
 ]

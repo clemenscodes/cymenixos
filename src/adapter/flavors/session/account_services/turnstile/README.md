@@ -47,15 +47,21 @@ last session.
 
 A session service, one of the services of the graphical session, `services.graphical_session`,
 that the adapters of the machine or the roles of the user contribute, or a directory of the
-account with the marker file `session` beside its `run`, is down at the start. The program
+account with the marker file `session` beside its `run`, lives in its own directory,
+`$XDG_RUNTIME_DIR/session_service`, which the `runsvdir` of turnstile never reads. The program
 `graphical-session-services`, which turnstile hands to the hierarchy as its graphical session
 program and which the desktop session of the account runs through the path of the platform once it
 has started, waits where the flavor has a bus until the socket of the bus of the account exists,
 names it in `DBUS_SESSION_BUS_ADDRESS`, since the desktop may have started before the bus and
 without its address, runs the plan `bus-activation`, which hands off to the `activation` of the interface
 of the bus where the flavor has one, so turnstile knows no program of the bus, then writes the
-variables of the session into the directory `env` of every session service and starts it, so the
-session services run in the environment of the graphical session.
+variables of the session into the directory `env` of every session service and runs a `runsvdir`
+of its own over that directory. Since the desktop starts the program, that `runsvdir` and every
+session service belong to the session of the login, as elogind knows it, so a service such as the
+watcher of idleness finds its session and takes an inhibitor of the sleep. Once the socket of the
+display of the session is gone, the program sends that `runsvdir` its `HUP`, which ends every
+session service; a later session first ends a `runsvdir` of an earlier one that still runs, whose
+process it names in `$XDG_RUNTIME_DIR/session_supervisor`.
 
 The daemon opens the session of every account it serves through the service `turnstiled`, which
 the settings of its participant name as its `daemon_service`, and the stack gives that service a
@@ -78,9 +84,10 @@ of every transition, the step `account_services_<user>` runs it as that user, wh
 directory of services in its runtime directory, and does nothing where the user has no session, as
 during a start. A service the new generation adds is prepared in a hidden directory and renamed
 into place, so `runsvdir` starts it whole; a session service it adds receives the environment of
-the running graphical session from the `env` of another session service and starts, or stays down
-where no graphical session runs. Every service records the canonical path of its `run` in the file
-`revision`, and a running service whose `run` changed restarts with the new one; a service without a
+the running graphical session from the `env` of another session service, so the `runsvdir` of the
+session starts it, and waits for the next graphical session where none runs; a service changes its
+directory where it changes between the login and the graphical session. Every service records the canonical path of its `run` in the file
+`revision`, and a running service whose `run` changed restarts with the new one where a supervision runs it; a service without a
 `revision` yet, as before the first such step, records it and runs on. A directory with a `revision` whose
 service the generation no longer names is removed, so `runsvdir` stops its service, while a
 service of turnstile itself, such as `turnstile-ready`, which has none, stays. A switch

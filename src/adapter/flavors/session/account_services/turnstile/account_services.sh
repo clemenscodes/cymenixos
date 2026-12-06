@@ -2,9 +2,11 @@ if [ -z "${XDG_RUNTIME_DIR-}" ]; then
   XDG_RUNTIME_DIR="$runtime_root/$(id --user)"
 fi
 services_dir="$XDG_RUNTIME_DIR/service"
+session_dir="$XDG_RUNTIME_DIR/session_service"
 if [ ! -d "$services_dir" ]; then
   exit 0
 fi
+mkdir --parents "$session_dir"
 account_name=$(id --user --name)
 account_record=$(getent passwd "$(id --user)")
 account_home=$(cut --delimiter : --fields 6 <<< "$account_record")
@@ -13,21 +15,28 @@ if [ -d "$account_home/$home_services" ]; then
   account_directory="$account_home/$home_services"
 fi
 session_environment=""
-for service in "$services_dir"/*/; do
+for service in "$session_dir"/*/; do
   if [ -d "$service/env" ]; then
     session_environment="$service/env"
     break
   fi
 done
-declared_names=" "
+declared_login_names=" "
+declared_session_names=" "
 for definition in "$machine_root"/* "$account_directory"/* \
   "$account_home/$home_definitions"/*; do
   if [ ! -e "$definition/run" ]; then
     continue
   fi
   name=$(basename "$definition")
-  declared_names="$declared_names$name "
-  service="$services_dir/$name"
+  base_dir="$services_dir"
+  if [ -e "$definition/session" ]; then
+    base_dir="$session_dir"
+    declared_session_names="$declared_session_names$name "
+  else
+    declared_login_names="$declared_login_names$name "
+  fi
+  service="$base_dir/$name"
   revision=$(readlink --canonicalize "$definition/run")
   previous_revision=""
   if [ -f "$service/revision" ]; then
@@ -35,7 +44,7 @@ for definition in "$machine_root"/* "$account_directory"/* \
   fi
   target="$service"
   if [ ! -d "$service" ]; then
-    target="$services_dir/.$name"
+    target="$base_dir/.$name"
     rm --recursive --force "$target"
   fi
   mkdir --parents "$target" "$XDG_RUNTIME_DIR/supervise.$name"
@@ -46,19 +55,14 @@ for definition in "$machine_root"/* "$account_directory"/* \
   ln --symbolic --force --no-dereference "$XDG_RUNTIME_DIR/supervise.$name" \
     "$target/supervise"
   printf '%s\n' "$revision" > "$target/revision"
-  if [ -e "$definition/session" ]; then
-    ln --symbolic --force "$definition/session" "$target/session"
-    if [ "$target" != "$service" ]; then
-      if [ -n "$session_environment" ]; then
-        cp --recursive "$session_environment" "$target/env"
-      else
-        touch "$target/down"
-      fi
-    fi
+  if [ -e "$definition/session" ] && [ "$target" != "$service" ] &&
+    [ -n "$session_environment" ]; then
+    cp --recursive "$session_environment" "$target/env"
   fi
   if [ "$target" != "$service" ]; then
     mv "$target" "$service"
-  elif [ -n "$previous_revision" ] && [ "$previous_revision" != "$revision" ]; then
+  elif [ -n "$previous_revision" ] && [ "$previous_revision" != "$revision" ] &&
+    [ -p "$service/supervise/ok" ]; then
     case "$(sv status "$service")" in
       run:*) sv restart "$service" ;;
     esac
@@ -66,7 +70,13 @@ for definition in "$machine_root"/* "$account_directory"/* \
 done
 for service in "$services_dir"/*/; do
   name=$(basename "$service")
-  if [ -f "$service/revision" ] && [[ "$declared_names" != *" $name "* ]]; then
+  if [ -f "$service/revision" ] && [[ "$declared_login_names" != *" $name "* ]]; then
+    rm --recursive --force "$service"
+  fi
+done
+for service in "$session_dir"/*/; do
+  name=$(basename "$service")
+  if [ -f "$service/revision" ] && [[ "$declared_session_names" != *" $name "* ]]; then
     rm --recursive --force "$service"
   fi
 done
