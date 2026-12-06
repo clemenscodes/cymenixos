@@ -170,9 +170,9 @@ let
           target="$staging/$worker_name$file.sig"
           mkdir --parents "$(dirname "$target")"
           if [ -n "$card_pin" ]; then
-            GNUPGHOME="$worker_home" gpg --batch --yes --pinentry-mode loopback \
-              --passphrase-fd 3 ${signer_flag}--detach-sign --output "$target" "$file" \
-              3<<< "$card_pin" < /dev/null
+            GNUPGHOME="$worker_home" gpg --batch --yes "''${autostart_flags[@]}" \
+              --pinentry-mode loopback --passphrase-fd 3 ${signer_flag}--detach-sign \
+              --output "$target" "$file" 3<<< "$card_pin" < /dev/null
           else
             GNUPGHOME="$worker_home" gpg --batch --yes "''${autostart_flags[@]}" \
               ${signer_flag}--detach-sign --output "$target" "$file" < /dev/null
@@ -190,13 +190,28 @@ let
         fi
         sign_pending local "$local_home" "$card_pin"
       }
+      sign_there() {
+        pin_reply=$(GNUPGHOME="$remote_home" gpg-connect-agent --no-autostart \
+          "GET_PASSPHRASE --data X X PIN Boot+files+of+the+other+machine" /bye)
+        card_pin=""
+        while IFS= read -r reply_line; do
+          if [ "''${reply_line:0:2}" = "D " ]; then
+            printf -v card_pin '%b' "''${reply_line:2}"
+          fi
+        done <<< "''${pin_reply//%/\\x}"
+        if [ -z "$card_pin" ]; then
+          echo "error: boot-signature: the forwarded agent gave no PIN" >&2
+          return 1
+        fi
+        sign_pending remote "$remote_home" "$card_pin"
+      }
       if [ -n "$local_presence" ]; then
         sign_here &
         local_pid=$!
       fi
       if [ -n "$forwarded_socket" ]; then
         echo "boot-signature: signing through $forwarded_socket" >&2
-        sign_pending remote "$remote_home" "" &
+        sign_there &
         remote_pid=$!
       fi
       winner=""

@@ -47,9 +47,14 @@ in
     };
   }
   {
+    name = "a forwarded agent asks for the PIN once for every boot file";
+    outcome = hasInfix "GET_PASSPHRASE --data X X PIN" signed.program.text;
+    expectation = true;
+  }
+  {
     name = "the card here and a forwarded agent sign side by side, the first that signs wins";
     outcome =
-      match ".*sign_here &.*sign_pending remote.*wait -n -p finished.*" signed.program.text
+      match ".*sign_here &.*sign_there &.*wait -n -p finished.*" signed.program.text
       != null;
     expectation = true;
   }

@@ -29,8 +29,9 @@ card plugged into the machine, which `gpg --card-status` finds through a keyring
 gpg-agent of another machine that the person who runs the step through `sudo` forwarded to
 `/run/user/<uid>/gnupg/S.gpg-agent.remote`, such as with `RemoteForward` of OpenSSH, where that
 agent responds. The card here asks for its PIN once on the terminal of the step and hands it to
-every signature through the loopback of the pinentry; the forwarded agent asks with the pinentry of
-its own machine, so the prompt appears on both machines. Each signs into a directory of its own,
+every signature through the loopback of the pinentry; the forwarded agent asks for it once with the
+pinentry of its own machine and hands it to every signature the same way, so the prompt appears once
+on both machines. Each signs into a directory of its own,
 the first that signs every file wins, only its signatures reach the boot files, and the step then
 ends the other, its `gpg` as well, so the pinentry of the other machine closes, gives the terminal
 its echo back and stops the agent of its own keyring, never the forwarded one. Where only one of
