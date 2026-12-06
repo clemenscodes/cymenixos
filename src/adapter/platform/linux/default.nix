@@ -55,6 +55,7 @@ let
     // editor_packages;
   plan_file = import ./plan_file { inherit packages; };
   printable_value = import ./printable_value;
+  reference_page = import ./reference_page { inherit packages; };
   structures = import ./structures { inherit core; };
   session_environment = import ./session_environment { inherit core; };
   paths = {
@@ -356,6 +357,10 @@ let
           name = "reference.json";
           path = reference_record;
         }
+        {
+          name = "reference.html";
+          path = reference_page reference;
+        }
       ]
       ++ map storage_entry storage_documents
       ++ map flavor_link flavor_names;
@@ -481,9 +486,20 @@ let
         errors = [ ];
         homes = genAttrs flavor_names flavor_home;
       };
+  machine_reference =
+    { directory, self }:
+    reference_page
+      (machine_value (configuration {
+        inherit directory self;
+      })).reference;
+  offer_page = reference_page (
+    printable_value (core.module_system.reference.offer tree)
+  );
   platform = {
     inherit
       tree
+      offer_page
+      reference_page
       account_home
       account_profile
       machine_home
@@ -501,6 +517,7 @@ let
       ;
     inherit cymenixos configuration load;
     machine = machine_value;
+    reference = machine_reference;
     memory_machine = settings: machine_value (import ./memory_machine settings);
     inherit emulation;
     disk_image = disk_image.image;

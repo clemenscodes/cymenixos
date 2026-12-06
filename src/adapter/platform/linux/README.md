@@ -65,7 +65,11 @@ the entries of the generation of every flavor and the manifest of its instances,
 generation of the machine, which contains `flavors.json`, with the default flavor and every
 flavor, `reference.json`, the reference of the machine, `module_system.reference.machine` of the
 tree and the instances of the check of its configuration, which `cymenixos explain` reads and which
-the machine also yields as `reference`, and every flavor below `flavors`. The generation of a flavor
+the machine also yields as `reference`, `reference.html`, the page of that reference that
+`reference_page` writes, and every flavor below `flavors`. `reference` takes the directory of a
+configuration and `self` and yields the page of that machine, which the flake offers as
+`lib.<system>.reference`, and `offer_page` is the page of the tree alone, which the flake offers as
+`packages.<system>.reference`. The generation of a flavor
 is its file hierarchy, so a
 flavor without a node at `base.hierarchy` is an error at that node, and it contains at
 `homes/<name>` the home of every user the preferences bind in that flavor, built by `home` from

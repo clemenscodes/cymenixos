@@ -17,6 +17,7 @@ let
     sort
     substring
     ;
+  inherit (platform.packages.lib) hasInfix;
   generation_pattern = "/nix/store/[a-z0-9]+-generation";
   activation_pattern = "init=${generation_pattern}/flavors/console/activation";
   flavor = kernel_adapter: {
@@ -541,6 +542,11 @@ in
       in
       map instance_adapter kernel.instances;
     expectation = [ "linux" ];
+  }
+  {
+    name = "the page of the offer names every port of the tree";
+    outcome = hasInfix "flavors.(flavor).startup.kernel" platform.offer_page.text;
+    expectation = true;
   }
   {
     name = "the reference of a machine names the package of a setting by its name";

@@ -287,6 +287,7 @@
         ${system} = {
           inherit (pkgs) tongo vscode-powerpc-syntax;
           inherit (platform.packages) cymenixos;
+          reference = platform.offer_page;
         }
         // import ./nix/flake/packages {
           inherit (pkgs) callPackage lib;

@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CymenixOS reference</title>
+<style>
+:root {
+  --background: #fbfbfa;
+  --surface: #ffffff;
+  --text: #1d1d1f;
+  --muted: #6b6b70;
+  --line: #e3e3e0;
+  --accent: #3657c9;
+  --mark: #fff1c2;
+  --mark-text: #5b4300;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #16171a;
+    --surface: #1e1f23;
+    --text: #e8e8ea;
+    --muted: #9a9aa2;
+    --line: #2e3036;
+    --accent: #8ea6ff;
+    --mark: #4a3c10;
+    --mark-text: #ffe7a3;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 15px/1.5 system-ui, sans-serif;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+}
+header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+header input[type=search] {
+  flex: 1;
+  min-width: 200px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+  font: inherit;
+}
+header label { color: var(--muted); white-space: nowrap; }
+main { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; min-height: calc(100vh - 58px); }
+nav { border-right: 1px solid var(--line); overflow: auto; max-height: calc(100vh - 58px); position: sticky; top: 58px; }
+nav button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: 13px/1.4 ui-monospace, monospace;
+  padding: 4px 16px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+nav button:hover { background: var(--line); }
+nav button[aria-current=true] { color: var(--accent); font-weight: 600; }
+nav button.configured::after { content: " \25CF"; color: var(--mark-text); }
+section#node { padding: 16px 24px; min-width: 0; }
+section#node h2 { font: 600 17px/1.4 ui-monospace, monospace; margin: 0 0 4px; overflow-wrap: anywhere; }
+.facts { color: var(--muted); margin: 0 0 12px; }
+.description { white-space: pre-wrap; margin: 0 0 16px; }
+h3 { font-size: 14px; margin: 20px 0 8px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+h4 { margin: 16px 0 4px; font: 600 14px/1.4 ui-monospace, monospace; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; }
+td code, .value { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+tr.configuration td { background: var(--mark); color: var(--mark-text); }
+.adapter, .instance { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0; background: var(--surface); }
+.empty { color: var(--muted); }
+@media (max-width: 720px) {
+  main { grid-template-columns: 1fr; }
+  nav { position: static; max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  section#node { padding: 16px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>CymenixOS reference</h1>
+  <input type="search" id="search" placeholder="Search ports, adapters and settings">
+  <label id="configured-switch"><input type="checkbox" id="configured"> only configured nodes</label>
+</header>
+<main>
+  <nav id="keys"></nav>
+  <section id="node"></section>
+</main>
+<script type="application/json" id="reference">@reference@</script>
+<script>
+"use strict";
+const record = JSON.parse(document.getElementById("reference").textContent);
+const machinePresence = record.some((node) => Array.isArray(node.instances));
+const keys = document.getElementById("keys");
+const nodeView = document.getElementById("node");
+const search = document.getElementById("search");
+const configured = document.getElementById("configured");
+let current = null;
+
+if (!machinePresence) {
+  document.getElementById("configured-switch").hidden = true;
+}
+
+function element(name, text, className) {
+  const created = document.createElement(name);
+  if (text !== undefined && text !== null) created.textContent = text;
+  if (className) created.className = className;
+  return created;
+}
+
+function descriptionText(description) {
+  return description.replace(/^# [^\n]*\n+/, "");
+}
+
+function valueText(value) {
+  if (value === null || value === undefined) return "none";
+  if (typeof value === "string") return JSON.stringify(value);
+  return JSON.stringify(value, null, 1).replace(/\n\s*/g, " ");
+}
+
+function entryText(entryNames) {
+  return Object.keys(entryNames).sort().map((name) => name + " " + entryNames[name]).join(", ");
+}
+
+function configuredPresence(node) {
+  return (node.instances || []).some((instance) =>
+    instance.values.some((value) => value.origin === "configuration"));
+}
+
+function nodeText(node) {
+  const parts = [node.key, node.description || ""];
+  for (const setting of node.settings.concat(node.collection)) parts.push(setting.path.join("."));
+  for (const adapter of node.adapters) {
+    parts.push(adapter.name, adapter.description || "");
+    for (const setting of adapter.settings) parts.push(setting.path.join("."));
+  }
+  for (const instance of node.instances || []) {
+    parts.push(instance.adapter || "", entryText(instance.entry_names));
+  }
+  return parts.join("\n").toLowerCase();
+}
+
+const texts = new Map(record.map((node) => [node, nodeText(node)]));
+
+function settingTable(settings) {
+  if (settings.length === 0) return element("p", "No settings.", "empty");
+  const wrapper = element("div", null, "table");
+  const table = element("table");
+  const head = element("tr");
+  for (const title of ["Path", "Type", "Default"]) head.append(element("th", title));
+  table.append(head);
+  for (const setting of settings) {
+    const row = element("tr");
+    const path = element("td");
+    path.append(element("code", setting.path.join(".")));
+    row.append(path, element("td", setting.type),
+      element("td", setting.required ? "required" : valueText(setting.default), "value"));
+    table.append(row);
+  }
+  wrapper.append(table);
+  return wrapper;
+}
+
+function valueTable(values) {
+  if (values.length === 0) return element("p", "No values.", "empty");
+  const wrapper = element("div", null, "table");
+  const table = element("table");
+  const head = element("tr");
+  for (const title of ["Path", "Owner", "Value", "Origin"]) head.append(element("th", title));
+  table.append(head);
+  for (const value of values) {
+    const row = element("tr", null, value.origin);
+    const path = element("td");
+    path.append(element("code", value.path.join(".")));
+    row.append(path, element("td", value.owner), element("td", valueText(value.value), "value"),
+      element("td", value.origin));
+    table.append(row);
+  }
+  wrapper.append(table);
+  return wrapper;
+}
+
+function show(node) {
+  current = node;
+  nodeView.replaceChildren();
+  nodeView.append(element("h2", node.key));
+  const facts = [node.variant];
+  if (node.cardinality) facts.push("cardinality " + node.cardinality);
+  if (node.cost) facts.push("cost " + node.cost);
+  nodeView.append(element("p", facts.join(" · "), "facts"));
+  nodeView.append(element("p", node.description ? descriptionText(node.description) : "No description.",
+    node.description ? "description" : "description empty"));
+  if (node.instances) {
+    nodeView.append(element("h3", "This machine"));
+    if (node.instances.length === 0) nodeView.append(element("p", "No instance.", "empty"));
+    for (const instance of node.instances) {
+      const box = element("div", null, "instance");
+      const entries = entryText(instance.entry_names);
+      const name = entries.length > 0 ? entries + ": " : "";
+      box.append(element("h4", name + (instance.adapter || "no adapter")));
+      box.append(valueTable(instance.values));
+      nodeView.append(box);
+    }
+  }
+  if (node.variant === "port") {
+    nodeView.append(element("h3", "Settings of the port"));
+    nodeView.append(settingTable(node.settings));
+    if (node.collection.length > 0) {
+      nodeView.append(element("h3", "Settings of the collection"));
+      nodeView.append(settingTable(node.collection));
+    }
+  }
+  nodeView.append(element("h3", "Adapters"));
+  if (node.adapters.length === 0) nodeView.append(element("p", "No adapters.", "empty"));
+  for (const adapter of node.adapters) {
+    const box = element("div", null, "adapter");
+    box.append(element("h4", adapter.name));
+    box.append(element("p", adapter.description ? descriptionText(adapter.description) : "No description.",
+      adapter.description ? "description" : "description empty"));
+    if (adapter.dependencies.length > 0) {
+      box.append(element("p", "Depends on " + adapter.dependencies.join(", "), "facts"));
+    }
+    if (adapter.receivers.length > 0) {
+      box.append(element("p", "Contributes to " + adapter.receivers.join(", "), "facts"));
+    }
+    box.append(settingTable(adapter.settings));
+    nodeView.append(box);
+  }
+  for (const button of keys.children) {
+    button.setAttribute("aria-current", String(button.node === node));
+  }
+  if (location.hash.slice(1) !== encodeURIComponent(node.key)) {
+    history.replaceState(null, "", "#" + encodeURIComponent(node.key));
+  }
+}
+
+function list() {
+  const words = search.value.toLowerCase().split(/\s+/).filter((word) => word.length > 0);
+  keys.replaceChildren();
+  for (const node of record) {
+    if (configured.checked && !configuredPresence(node)) continue;
+    const text = texts.get(node);
+    if (!words.every((word) => text.includes(word))) continue;
+    const button = element("button", node.key, configuredPresence(node) ? "configured" : "");
+    button.node = node;
+    button.setAttribute("aria-current", String(node === current));
+    button.addEventListener("click", () => show(node));
+    keys.append(button);
+  }
+}
+
+search.addEventListener("input", list);
+configured.addEventListener("change", list);
+list();
+const wanted = decodeURIComponent(location.hash.slice(1));
+const first = record.find((node) => node.key === wanted) || record[0];
+if (first) show(first);
+</script>
+</body>
+</html>
