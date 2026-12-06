@@ -13,6 +13,7 @@ let
   contribution = import ./contribution;
   collection = import ./collection;
   filling = import ./filling { inherit table type; };
+  reference = import ./reference { inherit filling; };
   overlay = import ./overlay { inherit table type; };
   dependency = import ./dependency { inherit table type; };
   tree = import ./tree {
@@ -62,5 +63,6 @@ in
     collection
     tree
     configuration
+    reference
     ;
 }

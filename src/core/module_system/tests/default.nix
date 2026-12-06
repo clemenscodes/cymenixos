@@ -48,6 +48,7 @@ in
       "port"
       "presence"
       "record"
+      "reference"
       "structure"
       "table"
       "tree"
