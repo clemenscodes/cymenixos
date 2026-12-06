@@ -192,10 +192,12 @@ let
       }
       session_pin() {
         decoded_pin=""
-        if [ -z "''${SUDO_UID-}" ]; then
+        person_identifier="''${SUDO_UID-}"
+        person_group="''${SUDO_GID-}"
+        if [ -z "$person_identifier" ] || [ -z "$person_group" ]; then
           return 0
         fi
-        runtime_directory="/run/user/$SUDO_UID"
+        runtime_directory="/run/user/$person_identifier"
         display_name=""
         for display_socket in "$runtime_directory"/wayland-*; do
           if [ -S "$display_socket" ]; then
@@ -208,7 +210,7 @@ let
         fi
         pin_reply=$(printf '%s\n' "SETTITLE CymenixOS" \
           "SETDESC PIN of the card here for the boot files" "SETPROMPT PIN" GETPIN BYE |
-          setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups \
+          setpriv --reuid="$person_identifier" --regid="$person_group" --clear-groups \
             env XDG_RUNTIME_DIR="$runtime_directory" WAYLAND_DISPLAY="$display_name" \
             QT_QPA_PLATFORM=wayland ${pinentry-qt}/bin/pinentry-qt)
         decode_pin "$pin_reply"

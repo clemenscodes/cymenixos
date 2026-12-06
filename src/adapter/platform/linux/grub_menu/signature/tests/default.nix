@@ -51,7 +51,7 @@ in
     outcome = {
       prompt = hasInfix "/bin/pinentry-qt" signed.program.text;
       session = hasInfix "WAYLAND_DISPLAY=\"$display_name\"" signed.program.text;
-      person = hasInfix "setpriv --reuid=\"$SUDO_UID\"" signed.program.text;
+      person = hasInfix "setpriv --reuid=\"$person_identifier\"" signed.program.text;
     };
     expectation = {
       prompt = true;
