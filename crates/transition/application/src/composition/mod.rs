@@ -1,9 +1,11 @@
 use crate::port::account_database::AccountDatabase;
 use crate::port::card_reader::CardReader;
 use crate::port::file_system::FileSystem;
+use crate::port::generation_comparison::GenerationComparison;
 use crate::port::package_store::PackageStore;
 use crate::port::passphrase_source::PassphraseSource;
 use crate::port::plan_runner::PlanRunner;
+use crate::port::privilege_elevation::PrivilegeElevation;
 use crate::port::profile_store::ProfileStore;
 use crate::port::record_reader::RecordReader;
 use crate::port::remote_host::RemoteHost;
@@ -24,4 +26,6 @@ pub trait Composition {
     type WakeSender: WakeSender;
     type CardReader: CardReader;
     type PassphraseSource: PassphraseSource;
+    type GenerationComparison: GenerationComparison;
+    type PrivilegeElevation: PrivilegeElevation;
 }

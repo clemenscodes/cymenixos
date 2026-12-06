@@ -37,6 +37,16 @@ activation, which ends with the status 3, so a script tells that the generation 
 restart from every other error without reading the text; the status 2 stays the one of an argument
 the program does not take.
 
+Without a generation, `cymenixos switch` and `cymenixos boot` build one first, as the person who
+runs them and without privilege, so a private input of the flake reaches the agent of the keys of
+that person. They build the flake that `--flake` names, or the directory of the variable `FLAKE`,
+at the machine of the host name in `/etc/hostname` where the reference names no attribute after
+`#`, such as `cymenixos switch --flake .#nani`, through `nom build` with `--accept-flake-config`
+and every argument after `--`, such as `cymenixos switch -- --show-trace`. They compare the machine
+generation that runs now with the new one through `nvd diff` and hand the new one to `sudo
+cymenixos switch <generation>` or `sudo cymenixos boot <generation>`, so only the transition runs as
+root, and end with its status. `--root` takes a generation only.
+
 `cymenixos install <generation>` installs the storage the generation declares and the generation
 itself onto the real disks below `/mnt`; with `--plan` it reports every layer and changes nothing,
 ending with 0 where every layer is there, 4 where one is missing, 7 where one waits for a

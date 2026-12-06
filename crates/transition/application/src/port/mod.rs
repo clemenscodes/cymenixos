@@ -1,9 +1,11 @@
 pub mod account_database;
 pub mod card_reader;
 pub mod file_system;
+pub mod generation_comparison;
 pub mod package_store;
 pub mod passphrase_source;
 pub mod plan_runner;
+pub mod privilege_elevation;
 pub mod profile_store;
 pub mod record_reader;
 pub mod remote_host;

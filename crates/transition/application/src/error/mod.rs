@@ -1,5 +1,7 @@
 use core::fmt;
 
+use crate::machine_update::update_step::UpdateStep;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Error {
     Record {
@@ -89,6 +91,10 @@ pub enum Error {
         description: String,
     },
     Unlock {
+        description: String,
+    },
+    MachineUpdate {
+        step: UpdateStep,
         description: String,
     },
 }
@@ -194,6 +200,7 @@ impl fmt::Display for Error {
             }
             Self::Wake { description } => write!(formatter, "wake {description}"),
             Self::Unlock { description } => write!(formatter, "unlock {description}"),
+            Self::MachineUpdate { step, description } => write!(formatter, "{step}: {description}"),
             Self::IdentifierAbsence { account_name } => {
                 write!(formatter, "account {account_name}: no identifier")
             }

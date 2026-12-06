@@ -2,9 +2,11 @@ use crate::composition::Composition;
 use crate::fixture::account_database::AccountDatabaseFixture;
 use crate::fixture::card_reader::CardReaderFixture;
 use crate::fixture::file_system::FileSystemFixture;
+use crate::fixture::generation_comparison::GenerationComparisonFixture;
 use crate::fixture::package_store::PackageStoreFixture;
 use crate::fixture::passphrase_source::PassphraseSourceFixture;
 use crate::fixture::plan_runner::PlanRunnerFixture;
+use crate::fixture::privilege_elevation::PrivilegeElevationFixture;
 use crate::fixture::profile_store::ProfileStoreFixture;
 use crate::fixture::record_reader::RecordReaderFixture;
 use crate::fixture::remote_host::RemoteHostFixture;
@@ -28,6 +30,8 @@ impl Composition for CompositionFixture {
     type WakeSender = WakeSenderFixture;
     type CardReader = CardReaderFixture;
     type PassphraseSource = PassphraseSourceFixture;
+    type GenerationComparison = GenerationComparisonFixture;
+    type PrivilegeElevation = PrivilegeElevationFixture;
 }
 
 impl crate::storage::composition::StorageComposition for CompositionFixture {

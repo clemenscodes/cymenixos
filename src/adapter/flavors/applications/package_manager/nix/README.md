@@ -7,32 +7,18 @@ with no desktop entry and no media types. The shell of the user receives the ali
 which evaluates the flake of the working directory in `nix repl`.
 
 The setting `machine.flake` names the directory of the flake of the machine, such as
-`/home/clemens/.local/src/nani`, and `machine.name` the name of the machine in it, the content of
-`/etc/hostname` where it is null. Once the flake is stated, the session of the user receives the
-variable `FLAKE` with that directory, and the home of the user receives three programs, which
-update the machine with one command each:
-
-- `sw` and `sw-user` build the machine generation `packages.<system>.<name>` of the
-  flake as the user through `nom build` with `--accept-flake-config` and every argument they
-  receive, so private inputs reach the agent of the keys of the user, compare the machine
-  generation that runs now, the one `/run/cymenixos/generation` belongs to, with the new one
-  through `nvd diff`, and switch to it with `sudo cymenixos switch`. Where the switch refuses a
-  change that costs more than an activation, which `cymenixos` states with the status 3, they
-  report that the change needs a reboot and send the user to `sw-boot`, and they end with the
-  status of `cymenixos`.
-- `sw-boot` does the same and makes the new generation the one the machine boots next with
-  `sudo cymenixos boot`.
-
-Each of them builds into a temporary directory that it removes when it ends, so no link `result`
-remains, and `cymenixos` roots the generation in the profile of the machine itself. Without the
-flake, the user has neither the programs nor the variable.
+`/home/clemens/.local/src/nani`. Once the flake is stated, the session of the user receives the
+variable `FLAKE` with that directory, which `cymenixos switch` and `cymenixos boot` build from
+when they receive no generation. Every user of nix receives `nom` and `nvd`, with which `cymenixos`
+builds the machine generation as the user and compares it with the one that runs now, before it
+switches to it with `sudo`.
 
 The setting `machine.source` names the source of the flake, a tree of the store, such as the flake
 of the machine copied into the store by its own configuration. Where both the flake and its source
 are stated, the step `machine_configuration_checkout` of the activation of the home, the step
 `linux.checkout` of the platform, copies the source to the directory of the flake as a writable
 tree of the user, only while nothing exists there, so a freshly installed machine can switch with
-`sw` from its first login, and a checkout the user keeps stays as it is.
+`cymenixos switch` from its first login, and a checkout the user keeps stays as it is.
 
 Where the flake is inside the home of the user, nix contributes it to the directories of the user,
 `flavors.(flavor).applications.files.directories`, as `machine_configuration` by its path relative

@@ -11,6 +11,7 @@ pub mod flavor_record;
 pub mod home_placement;
 pub mod home_transition;
 pub mod machine_root;
+pub mod machine_update;
 pub mod network_wake;
 pub mod port;
 pub mod remote_deployment;

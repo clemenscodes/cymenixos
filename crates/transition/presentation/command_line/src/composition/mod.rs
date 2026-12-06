@@ -15,6 +15,8 @@ impl composition::Composition for Composition {
     type WakeSender = transition_adapter_wake_sender_udp_socket::WakeSender;
     type CardReader = transition_adapter_card_reader_libfido2::CardReader;
     type PassphraseSource = transition_adapter_passphrase_source_terminal::PassphraseSource;
+    type GenerationComparison = transition_adapter_generation_comparison_nvd::GenerationComparison;
+    type PrivilegeElevation = transition_adapter_privilege_elevation_sudo::PrivilegeElevation;
 }
 
 impl transition_application::storage::composition::StorageComposition for Composition {

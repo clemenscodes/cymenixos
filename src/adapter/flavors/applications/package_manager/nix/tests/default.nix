@@ -3,9 +3,7 @@ let
   inherit (cymenixos) contribution filling type;
   inherit (builtins)
     attrNames
-    concatStringsSep
     filter
-    head
     match
     ;
   inherit (cymenixos.packages) writeText;
@@ -34,17 +32,12 @@ let
   ];
   flake_preference.applications.package_manager.adapters.nix.machine.flake =
     "/home/alice/machine";
-  named_preference.applications.package_manager.adapters.nix.machine = {
-    flake = "/home/alice/machine";
-    name = "nani";
-  };
   default_manager = manager_instance { };
   flake_manager = manager_instance { alice = flake_preference; };
   flake_manager_bob = manager_instance {
     alice = flake_preference;
     user = "bob";
   };
-  named_manager = manager_instance { alice = named_preference; };
   secret_manager = manager_instance { alice = secret_preference; };
   secret_manager_bob = manager_instance {
     alice = secret_preference;
@@ -137,22 +130,6 @@ let
     "persistence"
     "directories"
   ] default_manager.contributions;
-  program_text =
-    manager: name:
-    let
-      programs = contribution.values [ "programs" ] manager.contributions;
-      name_presence = program: program.name == name;
-    in
-    (head (filter name_presence programs)).text;
-  text_presence = pattern: text: match ".*${pattern}.*" text != null;
-  flake_text = program_text flake_manager;
-  build_line = concatStringsSep " " [
-    "nom build \"[$]flake#[$]attribute\""
-    "--out-link \"[$]generation_link\" [\\]\n"
-    "+--accept-flake-config \"[$]@\"\n"
-  ];
-  attribute_pattern = "attribute=\"packages[.]x86_64-linux[.][$]host_name\"";
-  host_name_pattern = "host_name=\"[$][(]cat /etc/hostname[)]\"";
   error_summary = stated_error: {
     inherit (stated_error) variant path;
   };
@@ -176,7 +153,6 @@ in
     outcome = filled_settings.machine;
     expectation = {
       flake = null;
-      name = null;
       source = null;
     };
   }
@@ -186,113 +162,38 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a person without the flake of the machine has no commands and no variable";
-    outcome = {
-      programs = fixture.program_names default_manager.contributions;
-      variables = fixture.session_variables default_manager.contributions;
-    };
-    expectation = {
-      programs = [ ];
-      variables = [ ];
-    };
+    name = "the machine has no name in the settings, cymenixos takes the host name";
+    outcome = settings_errors { machine.name = "nani"; };
+    expectation = [ "field_excess" ];
   }
   {
-    name = "the flake of alice gives her the commands and the variable FLAKE, never bob";
+    name = "every person of nix has nom and nvd, which cymenixos switch builds and compares with";
+    outcome = fixture.program_names default_manager.contributions;
+    expectation = [
+      "nix-output-monitor"
+      "nvd"
+    ];
+  }
+  {
+    name = "a person without the flake of the machine has no variable";
+    outcome = fixture.session_variables default_manager.contributions;
+    expectation = [ ];
+  }
+  {
+    name = "the flake of alice gives her the variable FLAKE, never bob";
     outcome = {
-      alice = fixture.program_names flake_manager.contributions;
-      bob = fixture.program_names flake_manager_bob.contributions;
-      variables = fixture.session_variables flake_manager.contributions;
+      alice = fixture.session_variables flake_manager.contributions;
+      bob = fixture.session_variables flake_manager_bob.contributions;
     };
     expectation = {
       alice = [
-        "sw"
-        "sw-user"
-        "sw-boot"
-      ];
-      bob = [ ];
-      variables = [
         {
           name = "FLAKE";
           separator = null;
           value = "/home/alice/machine";
         }
       ];
-    };
-  }
-  {
-    name = "sw builds the generation of the machine of the host name from the flake";
-    outcome = {
-      flake = text_presence "\nflake=/home/alice/machine\n" (flake_text "sw");
-      host_name = text_presence host_name_pattern (flake_text "sw");
-      attribute = text_presence attribute_pattern (flake_text "sw");
-      build = text_presence build_line (flake_text "sw");
-    };
-    expectation = {
-      flake = true;
-      host_name = true;
-      attribute = true;
-      build = true;
-    };
-  }
-  {
-    name = "the name of the machine in the settings replaces the host name";
-    outcome = {
-      name = text_presence "\nhost_name=nani\n" (program_text named_manager "sw");
-      host_name_file = text_presence "/etc/hostname" (
-        program_text named_manager "sw"
-      );
-    };
-    expectation = {
-      name = true;
-      host_name_file = false;
-    };
-  }
-  {
-    name = "sw compares the running machine generation with the new one through nvd";
-    outcome = text_presence (concatStringsSep "" [
-      "running_link=\"/run/cymenixos/generation\".*"
-      "nvd diff \"[$]running_generation\" \"[$]machine_generation\""
-    ]) (flake_text "sw");
-    expectation = true;
-  }
-  {
-    name = "sw and sw-user switch, sw-boot boots the new generation";
-    outcome = {
-      sw = text_presence "sudo cymenixos switch \"[$]machine_generation\"" (
-        flake_text "sw"
-      );
-      sw_user = text_presence "sudo cymenixos switch \"[$]machine_generation\"" (
-        flake_text "sw-user"
-      );
-      sw_boot = text_presence "sudo cymenixos boot \"[$]machine_generation\"" (
-        flake_text "sw-boot"
-      );
-    };
-    expectation = {
-      sw = true;
-      sw_user = true;
-      sw_boot = true;
-    };
-  }
-  {
-    name = "a switch that needs a reboot sends the person to sw-boot";
-    outcome = text_presence (concatStringsSep "" [
-      "status. = 3 .; then.*"
-      "sw: reboot required, run sw-boot"
-    ]) (flake_text "sw");
-    expectation = true;
-  }
-  {
-    name = "sw builds into a temporary directory that it removes, never into a link result";
-    outcome = {
-      removal = text_presence "trap 'rm --recursive --force \"[$]directory\"' EXIT" (
-        flake_text "sw"
-      );
-      result = text_presence "result" (flake_text "sw");
-    };
-    expectation = {
-      removal = true;
-      result = false;
+      bob = [ ];
     };
   }
   {

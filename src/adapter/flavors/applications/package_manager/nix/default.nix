@@ -15,19 +15,15 @@ let
     lib
     nix-output-monitor
     nvd
-    stdenv
-    writeShellApplication
     writeText
     ;
   inherit (lib)
     concatMapStrings
-    escapeShellArg
     hasPrefix
     optional
     optionals
     removePrefix
     ;
-  inherit (stdenv.hostPlatform) system;
   inherit (structure) field;
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
@@ -37,53 +33,11 @@ let
   inclusion_line = file: "!include ${file}\n";
   machine_settings = structure "package manager nix machine" {
     flake = field (type.option type.text) { default = null; };
-    name = field (type.option type.text) { default = null; };
     source = field (type.option type.text) { default = null; };
   };
-  host_name_line =
-    name:
-    if name == null then
-      "host_name=\"$(cat /etc/hostname)\""
-    else
-      "host_name=${escapeShellArg name}";
-  machine_program =
-    machine: program_name: request:
-    writeShellApplication {
-      name = program_name;
-      runtimeInputs = [
-        coreutils
-        nix-output-monitor
-        nvd
-      ];
-      text = ''
-        flake=${escapeShellArg machine.flake}
-        ${host_name_line machine.name}
-        directory="$(mktemp --directory)"
-        trap 'rm --recursive --force "$directory"' EXIT
-        generation_link="$directory/generation"
-        attribute="packages.${system}.$host_name"
-        nom build "$flake#$attribute" --out-link "$generation_link" \
-          --accept-flake-config "$@"
-        machine_generation="$(readlink --canonicalize "$generation_link")"
-        running_link="/run/cymenixos/generation"
-        if [ -L "$running_link" ]; then
-          flavor_generation="$(readlink "$running_link")"
-          flavor_directory="$(dirname "$flavor_generation")"
-          running_generation="$(dirname "$flavor_directory")"
-          nvd diff "$running_generation" "$machine_generation"
-        fi
-        status=0
-        sudo cymenixos ${request} "$machine_generation" || status=$?
-        if [ "$status" = 3 ]; then
-          echo "${program_name}: reboot required, run sw-boot" >&2
-        fi
-        exit "$status"
-      '';
-    };
-  machine_programs = machine: [
-    (machine_program machine "sw" "switch")
-    (machine_program machine "sw-user" "switch")
-    (machine_program machine "sw-boot" "boot")
+  update_programs = [
+    nix-output-monitor
+    nvd
   ];
   flake_variable = flake: {
     name = "FLAKE";
@@ -109,7 +63,7 @@ adapter {
     let
       inherit (settings) included_files machine;
       flake_presence = machine.flake != null;
-      programs = optionals flake_presence (machine_programs machine);
+      programs = update_programs;
       variables = optionals flake_presence [ (flake_variable machine.flake) ];
       home = account_home entries.user;
       home_prefix = "${home}/";

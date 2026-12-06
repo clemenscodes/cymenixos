@@ -31,6 +31,8 @@ members = [
   "crates/transition/adapter/account_database/etc_files",
   "crates/transition/adapter/file_system/standard",
   "crates/transition/adapter/package_store/nix_daemon",
+  "crates/transition/adapter/generation_comparison/nvd",
+  "crates/transition/adapter/privilege_elevation/sudo",
   "crates/transition/adapter/plan_runner/child_process",
   "crates/transition/adapter/volume_growth/child_process",
   "crates/transition/adapter/remote_host/ssh_client",
@@ -106,6 +108,8 @@ plan_core_plan = { path = "crates/plan/core/plan" }
 transition_adapter_account_database_etc_files = { path = "crates/transition/adapter/account_database/etc_files" }
 transition_adapter_file_system_standard = { path = "crates/transition/adapter/file_system/standard" }
 transition_adapter_package_store_nix_daemon = { path = "crates/transition/adapter/package_store/nix_daemon" }
+transition_adapter_generation_comparison_nvd = { path = "crates/transition/adapter/generation_comparison/nvd" }
+transition_adapter_privilege_elevation_sudo = { path = "crates/transition/adapter/privilege_elevation/sudo" }
 transition_adapter_plan_runner_child_process = { path = "crates/transition/adapter/plan_runner/child_process" }
 transition_adapter_volume_growth_child_process = { path = "crates/transition/adapter/volume_growth/child_process" }
 transition_adapter_remote_host_ssh_client = { path = "crates/transition/adapter/remote_host/ssh_client" }

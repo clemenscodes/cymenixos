@@ -52,9 +52,16 @@ generation, `switch` realises a generation through the package store at the next
 and makes it current, and `roll_back` places the generation before the current one, or the home
 of the machine after the first one, which removes `homes/current_home`; a roll back while the home
 of the machine runs is an error. Every placement follows the plan `activation` of the generation.
-The driven ports are `file_system`, `record_reader`,
-`state_store`, `account_database`, `profile_store`, `plan_runner` and `package_store`, which
-realises a generation and roots it at a link, and a `composition` names them.
+`machine_update` updates a machine from its configuration without privilege: it realises the
+machine generation of a configuration through the package store, the location a request names or
+the default of the machine where it names none, compares the machine generation of the current
+flavor generation with the new one through `generation_comparison` where a current generation
+exists, and hands the new one to `privilege_elevation` for a `switch` or a `boot`, whose status it
+returns, so a refused transition, such as a switch that needs a reboot, keeps its status. Its
+errors name the `UpdateStep` that failed. The driven ports are `file_system`, `record_reader`,
+`state_store`, `account_database`, `profile_store`, `plan_runner`, `package_store`, which realises
+a generation and roots it at a link and realises the machine generation of a configuration,
+`generation_comparison` and `privilege_elevation`, and a `composition` names them.
 The synchronizer of the transition places the entries, reads the cost of a change, follows the plan
 of a switch and finds the generation before a given one in the profile. The placement of entries,
 which the synchronizer and the placement of a home share, reads what is at the path of every link,

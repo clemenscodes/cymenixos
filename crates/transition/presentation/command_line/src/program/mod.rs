@@ -13,10 +13,16 @@ use transition_application::home_placement::parts::HomePlacementParts;
 use transition_application::home_transition::HomeTransition;
 use transition_application::home_transition::parts::HomeTransitionParts;
 use transition_application::machine_root::MachineRoot;
+use transition_application::machine_update::MachineUpdate;
+use transition_application::machine_update::UpdateRequest;
+use transition_application::machine_update::parts::MachineUpdateParts;
 use transition_application::network_wake::NetworkWake;
 use transition_application::network_wake::WakeRequest;
 use transition_application::network_wake::parts::NetworkWakeParts;
 use transition_application::port::card_reader::CardChallenge;
+use transition_application::port::package_store::ConfigurationRequest;
+use transition_application::port::privilege_elevation::TransitionKind;
+use transition_application::port::privilege_elevation::TransitionStatus;
 use transition_application::port::remote_host::RemoteAddress;
 use transition_application::port::remote_host::RemoteInstallation;
 use transition_application::remote_deployment::DeploymentRequest;
@@ -46,6 +52,7 @@ use transition_core_storage_plan::storage_plan::StoragePlan;
 
 use crate::arguments::request::Request;
 use crate::arguments::request::deployment_arguments::DeploymentArguments;
+use crate::arguments::request::generation_source::GenerationSource;
 use crate::arguments::request::home_request::HomeRequest;
 use crate::arguments::request::installation_arguments::InstallationArguments;
 use crate::composition::Composition;
@@ -61,6 +68,7 @@ pub struct Program {
     remote_deployment: RemoteDeployment<Composition>,
     network_wake: NetworkWake<Composition>,
     remote_unlock: RemoteUnlock<Composition>,
+    machine_update: MachineUpdate<Composition>,
 }
 
 impl From<Request> for Program {
@@ -128,6 +136,12 @@ impl From<Request> for Program {
             card_reader: ().into(),
             passphrase_source: ().into(),
         });
+        let machine_update = MachineUpdate::from(MachineUpdateParts {
+            package_store: ().into(),
+            state_store: ().into(),
+            generation_comparison: ().into(),
+            privilege_elevation: ().into(),
+        });
         Self {
             request,
             transition,
@@ -139,6 +153,7 @@ impl From<Request> for Program {
             remote_deployment,
             network_wake,
             remote_unlock,
+            machine_update,
         }
     }
 }
@@ -237,7 +252,8 @@ fn failure_code(error: &Error) -> ExitCode {
         | Error::VolumeGrowth { .. }
         | Error::RemoteHost { .. }
         | Error::Wake { .. }
-        | Error::Unlock { .. } => ExitCode::FAILURE,
+        | Error::Unlock { .. }
+        | Error::MachineUpdate { .. } => ExitCode::FAILURE,
     }
 }
 
@@ -282,22 +298,11 @@ impl Program {
                     .try_activate(&generation)
                     .map(|()| vec![format!("activated {generation}")])
             }),
-            Request::Boot { generation, root } => {
-                try_resolve_store_path(generation).and_then(|store_generation| {
-                    let boot = match root {
-                        Some(_) => self.transition.try_boot(&store_generation),
-                        None => self.deployment.try_boot(&store_generation),
-                    };
-                    boot.map(|()| vec![format!("next boot {store_generation}")])
-                })
+            Request::Boot { source, root } => {
+                let root_directory = root.as_deref();
+                return self.boot_exit_code(source, root_directory);
             }
-            Request::Switch { generation } => {
-                try_resolve_store_path(generation).and_then(|store_generation| {
-                    self.transition
-                        .try_switch(&store_generation)
-                        .map(|_cost| vec![format!("switched to {store_generation}")])
-                })
-            }
+            Request::Switch { source } => return self.switch_exit_code(source),
             Request::RollBack => self
                 .transition
                 .try_roll_back()
@@ -358,18 +363,57 @@ impl Program {
                 return self.migration_exit_code(generation, *plan, *confirmation, key_choice);
             }
         };
-        match outcome {
-            Ok(lines) => {
-                for line in lines {
-                    writeln!(std::io::stdout(), "cymenixos: {line}").ok();
-                }
-                ExitCode::SUCCESS
+        outcome_exit_code(outcome)
+    }
+
+    fn boot_exit_code(&self, source: &GenerationSource, root: Option<&str>) -> ExitCode {
+        let GenerationSource {
+            generation,
+            flake,
+            build_arguments,
+        } = source;
+        let Some(generation_path) = generation else {
+            let location = flake.as_deref();
+            return self.update_exit_code(location, build_arguments, TransitionKind::Boot);
+        };
+        let outcome = try_resolve_store_path(generation_path).and_then(|store_generation| {
+            let boot = match root {
+                Some(_) => self.transition.try_boot(&store_generation),
+                None => self.deployment.try_boot(&store_generation),
+            };
+            boot.map(|()| vec![format!("next boot {store_generation}")])
+        });
+        outcome_exit_code(outcome)
+    }
+
+    fn switch_exit_code(&self, source: &GenerationSource) -> ExitCode {
+        let GenerationSource {
+            generation,
+            flake,
+            build_arguments,
+        } = source;
+        let Some(generation_path) = generation else {
+            let location = flake.as_deref();
+            return self.update_exit_code(location, build_arguments, TransitionKind::Switch);
+        };
+        let outcome = try_resolve_store_path(generation_path).and_then(|store_generation| {
+            self.transition
+                .try_switch(&store_generation)
+                .map(|_cost| vec![format!("switched to {store_generation}")])
+        });
+        outcome_exit_code(outcome)
+    }
+}
+
+fn outcome_exit_code(outcome: Result<Vec<String>, Error>) -> ExitCode {
+    match outcome {
+        Ok(lines) => {
+            for line in lines {
+                writeln!(std::io::stdout(), "cymenixos: {line}").ok();
             }
-            Err(error) => {
-                writeln!(std::io::stderr(), "error: cymenixos: {error}").ok();
-                failure_code(&error)
-            }
+            ExitCode::SUCCESS
         }
+        Err(error) => failure_exit_code(&error),
     }
 }
 
@@ -389,6 +433,26 @@ fn failure_exit_code(error: &Error) -> ExitCode {
 }
 
 impl Program {
+    fn update_exit_code(
+        &self,
+        location: Option<&str>,
+        build_arguments: &[String],
+        transition_kind: TransitionKind,
+    ) -> ExitCode {
+        let request = UpdateRequest {
+            configuration: ConfigurationRequest {
+                location: location.map(str::to_owned),
+                build_arguments: build_arguments.to_vec(),
+            },
+            transition_kind,
+        };
+        match self.machine_update.try_update_machine(&request) {
+            Ok(TransitionStatus::Success) => ExitCode::SUCCESS,
+            Ok(TransitionStatus::Refusal { status }) => ExitCode::from(status),
+            Err(error) => failure_exit_code(&error),
+        }
+    }
+
     fn installation_exit_code(&self, arguments: &InstallationArguments) -> ExitCode {
         let InstallationArguments {
             generation,

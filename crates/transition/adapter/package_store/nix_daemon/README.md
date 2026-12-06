@@ -9,3 +9,12 @@ generation outlives every collection of garbage while the link exists. It finds 
 through the `PATH` of its caller and reads the generation from the link once the realisation
 ends. An exit status other than success is an error that contains the standard error of
 `nix-store`.
+
+It realises the machine generation of a configuration with `nom build` as whoever runs it, so a
+private input reaches the agent of the keys of that person: the location of the request, or the
+directory of the variable `FLAKE` where the request names none, with the host name of
+`/etc/hostname` after `#` where the location names no attribute, with `--accept-flake-config`
+and every further argument of the request. It builds into a link below the temporary directory,
+reads the generation from it and removes the link, so no link `result` remains. Both `nom` and the
+standard error of the build reach the terminal of the person, and an exit status other than
+success is an error.

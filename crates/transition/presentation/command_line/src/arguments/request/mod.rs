@@ -1,10 +1,12 @@
 pub mod deployment_arguments;
+pub mod generation_source;
 pub mod home_request;
 pub mod installation_arguments;
 
 use clap::Subcommand;
 
 use deployment_arguments::DeploymentArguments;
+use generation_source::GenerationSource;
 use home_request::HomeRequest;
 use installation_arguments::InstallationArguments;
 
@@ -14,12 +16,14 @@ pub enum Request {
         entry: String,
     },
     Boot {
-        generation: String,
-        #[arg(long)]
+        #[command(flatten)]
+        source: GenerationSource,
+        #[arg(long, requires = "generation")]
         root: Option<String>,
     },
     Switch {
-        generation: String,
+        #[command(flatten)]
+        source: GenerationSource,
     },
     RollBack,
     Place {

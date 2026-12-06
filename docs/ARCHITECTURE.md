@@ -236,7 +236,9 @@ packages.x86_64-linux.nani = (cymenixos.lib.x86_64-linux.load ./machines/nani {
 ```
 
 A machine flake states only the outputs Nix knows. Its generation is the package named after the
-machine, `packages.<system>.<name>`, which `sw`, `sw-user` and `sw-boot` build.
+machine, `packages.<system>.<name>`, which `cymenixos switch` and `cymenixos boot` build, as the
+person who runs them, from the flake of `FLAKE` and the host name, before only the transition runs
+as root through `sudo`.
 
 Every module of the tree, a port, an adapter or a part of one, takes the same `cymenixos`: the
 module system (`port`, `adapter`, `contribution`, `structure`, `type` and the rest), the concepts
