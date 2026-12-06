@@ -1,5 +1,6 @@
 mod arguments;
 mod composition;
+mod explanation_lines;
 mod program;
 
 use std::ffi::OsStr;

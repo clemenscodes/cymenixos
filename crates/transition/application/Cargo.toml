@@ -20,6 +20,7 @@ transition_core_generation.workspace = true
 transition_core_entry.workspace = true
 transition_core_menu.workspace = true
 transition_core_permission.workspace = true
+transition_core_reference.workspace = true
 
 [lints]
 workspace = true

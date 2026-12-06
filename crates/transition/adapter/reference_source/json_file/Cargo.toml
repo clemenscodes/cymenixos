@@ -1,0 +1,14 @@
+[package]
+name = "transition_adapter_reference_source_json_file"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+transition_application.workspace = true
+transition_core_reference.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

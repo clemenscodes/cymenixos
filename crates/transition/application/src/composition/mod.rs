@@ -8,6 +8,7 @@ use crate::port::plan_runner::PlanRunner;
 use crate::port::privilege_elevation::PrivilegeElevation;
 use crate::port::profile_store::ProfileStore;
 use crate::port::record_reader::RecordReader;
+use crate::port::reference_source::ReferenceSource;
 use crate::port::remote_host::RemoteHost;
 use crate::port::state_store::StateStore;
 use crate::port::volume_growth::VolumeGrowth;
@@ -28,4 +29,5 @@ pub trait Composition {
     type PassphraseSource: PassphraseSource;
     type GenerationComparison: GenerationComparison;
     type PrivilegeElevation: PrivilegeElevation;
+    type ReferenceSource: ReferenceSource;
 }

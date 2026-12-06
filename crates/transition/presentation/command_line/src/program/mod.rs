@@ -8,6 +8,9 @@ use std::process::ExitCode;
 use domain_driven_design_core::command::SynchronousCommandHandler;
 use domain_driven_design_core::query::SynchronousQueryHandler;
 use transition_application::Error;
+use transition_application::explanation::Explanation;
+use transition_application::explanation::explanation_request::ExplanationRequest;
+use transition_application::explanation::parts::ExplanationParts;
 use transition_application::home_placement::HomePlacement;
 use transition_application::home_placement::parts::HomePlacementParts;
 use transition_application::home_transition::HomeTransition;
@@ -52,10 +55,12 @@ use transition_core_storage_plan::storage_plan::StoragePlan;
 
 use crate::arguments::request::Request;
 use crate::arguments::request::deployment_arguments::DeploymentArguments;
+use crate::arguments::request::explanation_arguments::ExplanationArguments;
 use crate::arguments::request::generation_source::GenerationSource;
 use crate::arguments::request::home_request::HomeRequest;
 use crate::arguments::request::installation_arguments::InstallationArguments;
 use crate::composition::Composition;
+use crate::explanation_lines;
 
 pub struct Program {
     request: Request,
@@ -69,6 +74,7 @@ pub struct Program {
     network_wake: NetworkWake<Composition>,
     remote_unlock: RemoteUnlock<Composition>,
     machine_update: MachineUpdate<Composition>,
+    explanation: Explanation<Composition>,
 }
 
 impl From<Request> for Program {
@@ -83,6 +89,7 @@ impl From<Request> for Program {
             | Request::Rights { .. }
             | Request::Install { .. }
             | Request::Deploy(_)
+            | Request::Explain(_)
             | Request::Wake { .. }
             | Request::Unlock { .. }
             | Request::Enroll { .. }
@@ -142,6 +149,10 @@ impl From<Request> for Program {
             generation_comparison: ().into(),
             privilege_elevation: ().into(),
         });
+        let explanation = Explanation::from(ExplanationParts {
+            state_store: ().into(),
+            reference_source: ().into(),
+        });
         Self {
             request,
             transition,
@@ -154,6 +165,7 @@ impl From<Request> for Program {
             network_wake,
             remote_unlock,
             machine_update,
+            explanation,
         }
     }
 }
@@ -253,7 +265,8 @@ fn failure_code(error: &Error) -> ExitCode {
         | Error::RemoteHost { .. }
         | Error::Wake { .. }
         | Error::Unlock { .. }
-        | Error::MachineUpdate { .. } => ExitCode::FAILURE,
+        | Error::MachineUpdate { .. }
+        | Error::Explanation { .. } => ExitCode::FAILURE,
     }
 }
 
@@ -322,6 +335,7 @@ impl Program {
             }
             Request::Install(arguments) => return self.installation_exit_code(arguments),
             Request::Deploy(arguments) => self.try_deploy(arguments),
+            Request::Explain(arguments) => self.try_explain(arguments),
             Request::Unlock { host, port } => self.try_unlock(host, *port),
             Request::Enroll {
                 salt,
@@ -599,6 +613,21 @@ impl Program {
                 description: format!("{output}: {error}"),
             })?;
         Ok(vec![format!("key of the card written to {output}")])
+    }
+
+    fn try_explain(&self, arguments: &ExplanationArguments) -> Result<Vec<String>, Error> {
+        let ExplanationArguments {
+            key,
+            adapter,
+            generation,
+        } = arguments;
+        let request = ExplanationRequest {
+            generation: generation.clone(),
+            key: key.clone(),
+            adapter: adapter.clone(),
+        };
+        let outcome = self.explanation.try_explain(&request)?;
+        Ok(explanation_lines::describe(&outcome))
     }
 
     fn try_deploy(&self, arguments: &DeploymentArguments) -> Result<Vec<String>, Error> {

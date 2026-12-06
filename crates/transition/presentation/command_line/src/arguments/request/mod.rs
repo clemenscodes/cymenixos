@@ -1,4 +1,5 @@
 pub mod deployment_arguments;
+pub mod explanation_arguments;
 pub mod generation_source;
 pub mod home_request;
 pub mod installation_arguments;
@@ -6,6 +7,7 @@ pub mod installation_arguments;
 use clap::Subcommand;
 
 use deployment_arguments::DeploymentArguments;
+use explanation_arguments::ExplanationArguments;
 use generation_source::GenerationSource;
 use home_request::HomeRequest;
 use installation_arguments::InstallationArguments;
@@ -42,6 +44,7 @@ pub enum Request {
     },
     Install(InstallationArguments),
     Deploy(DeploymentArguments),
+    Explain(ExplanationArguments),
     Unlock {
         host: String,
         #[arg(long, default_value_t = 22)]

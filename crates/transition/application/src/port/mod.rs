@@ -8,6 +8,7 @@ pub mod plan_runner;
 pub mod privilege_elevation;
 pub mod profile_store;
 pub mod record_reader;
+pub mod reference_source;
 pub mod remote_host;
 pub mod state_store;
 pub mod storage;

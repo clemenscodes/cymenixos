@@ -9,6 +9,7 @@ use crate::fixture::plan_runner::PlanRunnerFixture;
 use crate::fixture::privilege_elevation::PrivilegeElevationFixture;
 use crate::fixture::profile_store::ProfileStoreFixture;
 use crate::fixture::record_reader::RecordReaderFixture;
+use crate::fixture::reference_source::ReferenceSourceFixture;
 use crate::fixture::remote_host::RemoteHostFixture;
 use crate::fixture::state_store::StateStoreFixture;
 use crate::fixture::volume_growth::VolumeGrowthFixture;
@@ -32,6 +33,7 @@ impl Composition for CompositionFixture {
     type PassphraseSource = PassphraseSourceFixture;
     type GenerationComparison = GenerationComparisonFixture;
     type PrivilegeElevation = PrivilegeElevationFixture;
+    type ReferenceSource = ReferenceSourceFixture;
 }
 
 impl crate::storage::composition::StorageComposition for CompositionFixture {

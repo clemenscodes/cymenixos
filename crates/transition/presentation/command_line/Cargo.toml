@@ -26,6 +26,7 @@ transition_adapter_card_reader_libfido2.workspace = true
 transition_adapter_passphrase_source_terminal.workspace = true
 transition_adapter_profile_store_nix_profile.workspace = true
 transition_adapter_record_reader_json_file.workspace = true
+transition_adapter_reference_source_json_file.workspace = true
 transition_adapter_state_store_file_system.workspace = true
 transition_adapter_storage_closure_store_nix_store.workspace = true
 transition_adapter_storage_consent_source_terminal.workspace = true
@@ -44,6 +45,7 @@ transition_core_storage_declaration.workspace = true
 transition_core_storage_plan.workspace = true
 domain_driven_design_core.workspace = true
 transition_core_permission.workspace = true
+transition_core_reference.workspace = true
 
 [lints]
 workspace = true

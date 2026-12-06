@@ -17,6 +17,7 @@ impl composition::Composition for Composition {
     type PassphraseSource = transition_adapter_passphrase_source_terminal::PassphraseSource;
     type GenerationComparison = transition_adapter_generation_comparison_nvd::GenerationComparison;
     type PrivilegeElevation = transition_adapter_privilege_elevation_sudo::PrivilegeElevation;
+    type ReferenceSource = transition_adapter_reference_source_json_file::ReferenceSource;
 }
 
 impl transition_application::storage::composition::StorageComposition for Composition {

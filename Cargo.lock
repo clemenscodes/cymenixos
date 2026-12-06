@@ -479,6 +479,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition_adapter_reference_source_json_file"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "transition_application",
+ "transition_core_reference",
+]
+
+[[package]]
 name = "transition_adapter_remote_host_ssh_client"
 version = "0.1.0"
 dependencies = [
@@ -647,6 +657,7 @@ dependencies = [
  "transition_core_generation",
  "transition_core_menu",
  "transition_core_permission",
+ "transition_core_reference",
  "transition_core_storage_declaration",
  "transition_core_storage_disk",
  "transition_core_storage_inventory",
@@ -681,6 +692,10 @@ version = "0.1.0"
 
 [[package]]
 name = "transition_core_permission"
+version = "0.1.0"
+
+[[package]]
+name = "transition_core_reference"
 version = "0.1.0"
 
 [[package]]
@@ -787,6 +802,7 @@ dependencies = [
  "transition_adapter_privilege_elevation_sudo",
  "transition_adapter_profile_store_nix_profile",
  "transition_adapter_record_reader_json_file",
+ "transition_adapter_reference_source_json_file",
  "transition_adapter_remote_host_ssh_client",
  "transition_adapter_state_store_file_system",
  "transition_adapter_storage_closure_store_nix_store",
@@ -805,6 +821,7 @@ dependencies = [
  "transition_adapter_wake_sender_udp_socket",
  "transition_application",
  "transition_core_permission",
+ "transition_core_reference",
  "transition_core_storage_declaration",
  "transition_core_storage_plan",
  "wrapper_presentation_command_line",

@@ -6,6 +6,7 @@ pub mod current_generation;
 pub mod current_home;
 pub mod database_account;
 pub mod database_group;
+pub mod explanation;
 pub mod flavor_generation;
 pub mod flavor_record;
 pub mod home_placement;

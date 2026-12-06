@@ -41,6 +41,7 @@ members = [
   "crates/transition/adapter/wake_sender/udp_socket",
   "crates/transition/adapter/profile_store/nix_profile",
   "crates/transition/adapter/record_reader/json_file",
+  "crates/transition/adapter/reference_source/json_file",
   "crates/transition/adapter/state_store/file_system",
   "crates/transition/application",
   "crates/transition/adapter/storage/report_sink/standard_output",
@@ -60,6 +61,7 @@ members = [
   "crates/transition/core/entry",
   "crates/transition/core/menu",
   "crates/transition/core/permission",
+  "crates/transition/core/reference",
   "crates/transition/presentation/command_line",
   "crates/wrapper/core/handoff",
   "crates/wrapper/application",
@@ -118,6 +120,7 @@ transition_adapter_card_reader_libfido2 = { path = "crates/transition/adapter/ca
 transition_adapter_passphrase_source_terminal = { path = "crates/transition/adapter/passphrase_source/terminal" }
 transition_adapter_profile_store_nix_profile = { path = "crates/transition/adapter/profile_store/nix_profile" }
 transition_adapter_record_reader_json_file = { path = "crates/transition/adapter/record_reader/json_file" }
+transition_adapter_reference_source_json_file = { path = "crates/transition/adapter/reference_source/json_file" }
 transition_adapter_state_store_file_system = { path = "crates/transition/adapter/state_store/file_system" }
 transition_adapter_storage_declaration_source_json_file = { path = "crates/transition/adapter/storage/declaration_source/json_file" }
 transition_adapter_storage_disk_finder_device_directory = { path = "crates/transition/adapter/storage/disk_finder/device_directory" }
@@ -137,6 +140,7 @@ transition_core_generation = { path = "crates/transition/core/generation" }
 transition_core_entry = { path = "crates/transition/core/entry" }
 transition_core_menu = { path = "crates/transition/core/menu" }
 transition_core_permission = { path = "crates/transition/core/permission" }
+transition_core_reference = { path = "crates/transition/core/reference" }
 wrapper_adapter_capability_controller_linux = { path = "crates/wrapper/adapter/capability_controller/linux" }
 wrapper_adapter_loader_glibc = { path = "crates/wrapper/adapter/loader/glibc" }
 wrapper_adapter_process_replacement_execve = { path = "crates/wrapper/adapter/process_replacement/execve" }

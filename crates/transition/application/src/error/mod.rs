@@ -97,6 +97,9 @@ pub enum Error {
         step: UpdateStep,
         description: String,
     },
+    Explanation {
+        description: String,
+    },
 }
 
 pub(crate) fn record_error(path: &str, description: &impl fmt::Display) -> Error {
@@ -143,6 +146,69 @@ impl fmt::Display for Error {
                 description,
             } => write!(formatter, "plan failed: {description}"),
             Self::CostExcess { cost } => write!(formatter, "change needs {cost}, use boot"),
+            Self::StoragePort { .. }
+            | Self::StorageDeclaration { .. }
+            | Self::StorageContradiction { .. }
+            | Self::StorageLock
+            | Self::StorageMigrationPending
+            | Self::StorageConfirmationAbsence
+            | Self::StorageKeyAbsence { .. }
+            | Self::StorageKeyPersistence
+            | Self::StorageShrinkageAbsence { .. }
+            | Self::StorageVolumeAbsence { .. }
+            | Self::StorageDifference
+            | Self::StorageOccupation { .. } => self.write_storage(formatter),
+            Self::BootSpaceShortage {
+                needed_bytes,
+                available_bytes,
+            } => write!(
+                formatter,
+                "boot files need {needed_bytes} bytes, {available_bytes} available after growth \
+                 and retention, nothing written"
+            ),
+            Self::VolumeGrowth {
+                program,
+                description,
+            } => write!(formatter, "growth {program}: {description}"),
+            Self::RemoteHost { step, description } => {
+                write!(formatter, "deployment {step}: {description}")
+            }
+            Self::Wake { description } => write!(formatter, "wake {description}"),
+            Self::Unlock { description } => write!(formatter, "unlock {description}"),
+            Self::MachineUpdate { step, description } => write!(formatter, "{step}: {description}"),
+            Self::Explanation { description } => write!(formatter, "explain: {description}"),
+            Self::IdentifierAbsence { account_name } => {
+                write!(formatter, "account {account_name}: no identifier")
+            }
+            Self::PreviousGenerationAbsence => formatter.write_str("no previous generation"),
+            Self::PreviousHomeAbsence => formatter.write_str("no previous home generation"),
+            Self::HomeAbsence { path } => write!(formatter, "{path}: no home generation"),
+            Self::PackageStore {
+                store_path: _,
+                description,
+            } => write!(formatter, "build failed: {description}"),
+            Self::CurrentGenerationAbsence => formatter.write_str("no current generation"),
+            Self::DefaultFlavorAbsence {
+                default_flavor,
+                flavors,
+            } => {
+                let flavor_list = flavors.join(", ");
+                write!(
+                    formatter,
+                    "default flavor {default_flavor} not among {flavor_list}"
+                )
+            }
+            Self::FlavorGenerationForm { path } => write!(
+                formatter,
+                "{path}: not <machine generation>/flavors/<flavor>"
+            ),
+        }
+    }
+}
+
+impl Error {
+    fn write_storage(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
             Self::StoragePort { port, description } => write!(formatter, "{port}: {description}"),
             Self::StorageDeclaration { description } => {
                 write!(formatter, "storage declaration: {description}")
@@ -183,49 +249,28 @@ impl fmt::Display for Error {
             Self::StorageOccupation { device } => {
                 write!(formatter, "{device} is not empty, refused")
             }
-            Self::BootSpaceShortage {
-                needed_bytes,
-                available_bytes,
-            } => write!(
-                formatter,
-                "boot files need {needed_bytes} bytes, {available_bytes} available after growth \
-                 and retention, nothing written"
-            ),
-            Self::VolumeGrowth {
-                program,
-                description,
-            } => write!(formatter, "growth {program}: {description}"),
-            Self::RemoteHost { step, description } => {
-                write!(formatter, "deployment {step}: {description}")
-            }
-            Self::Wake { description } => write!(formatter, "wake {description}"),
-            Self::Unlock { description } => write!(formatter, "unlock {description}"),
-            Self::MachineUpdate { step, description } => write!(formatter, "{step}: {description}"),
-            Self::IdentifierAbsence { account_name } => {
-                write!(formatter, "account {account_name}: no identifier")
-            }
-            Self::PreviousGenerationAbsence => formatter.write_str("no previous generation"),
-            Self::PreviousHomeAbsence => formatter.write_str("no previous home generation"),
-            Self::HomeAbsence { path } => write!(formatter, "{path}: no home generation"),
-            Self::PackageStore {
-                store_path: _,
-                description,
-            } => write!(formatter, "build failed: {description}"),
-            Self::CurrentGenerationAbsence => formatter.write_str("no current generation"),
-            Self::DefaultFlavorAbsence {
-                default_flavor,
-                flavors,
-            } => {
-                let flavor_list = flavors.join(", ");
-                write!(
-                    formatter,
-                    "default flavor {default_flavor} not among {flavor_list}"
-                )
-            }
-            Self::FlavorGenerationForm { path } => write!(
-                formatter,
-                "{path}: not <machine generation>/flavors/<flavor>"
-            ),
+            Self::Record { .. }
+            | Self::FileSystem { .. }
+            | Self::State { .. }
+            | Self::AccountDatabase { .. }
+            | Self::Profile { .. }
+            | Self::Plan { .. }
+            | Self::CostExcess { .. }
+            | Self::IdentifierAbsence { .. }
+            | Self::PreviousGenerationAbsence
+            | Self::PreviousHomeAbsence
+            | Self::HomeAbsence { .. }
+            | Self::PackageStore { .. }
+            | Self::CurrentGenerationAbsence
+            | Self::DefaultFlavorAbsence { .. }
+            | Self::FlavorGenerationForm { .. }
+            | Self::BootSpaceShortage { .. }
+            | Self::VolumeGrowth { .. }
+            | Self::RemoteHost { .. }
+            | Self::Wake { .. }
+            | Self::Unlock { .. }
+            | Self::MachineUpdate { .. }
+            | Self::Explanation { .. } => Ok(()),
         }
     }
 }
