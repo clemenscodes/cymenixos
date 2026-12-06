@@ -110,9 +110,16 @@ fn stale_boot_file_names(placements: &[BootPlacement], present_names: &[String])
         .collect();
     present_names
         .iter()
-        .filter(|name| !stated_names.contains(name.as_str()))
+        .filter(|name| !companion_presence(&stated_names, name))
         .cloned()
         .collect()
+}
+
+fn companion_presence(stated_names: &BTreeSet<&str>, name: &str) -> bool {
+    stated_names.iter().any(|stated_name| {
+        let companion_prefix = format!("{stated_name}.");
+        name == *stated_name || name.starts_with(&companion_prefix)
+    })
 }
 
 fn directory_containment(outer_directory: &str, inner_directory: &str) -> bool {
@@ -1528,6 +1535,41 @@ mod tests {
         assert!(removal_position.is_some(), "{operations:?}");
         assert!(
             snapshot_removal_position < removal_position,
+            "{operations:?}"
+        );
+    }
+
+    #[test]
+    fn a_boot_keeps_every_companion_of_a_stated_boot_file_and_removes_those_of_a_stale_one() {
+        let generations = ["/nix/store/a-generation"];
+        let transition = spaced_transition_factory(&generations, None, &[]);
+        let kernel_name = "a-generation-flavors-desktop-kernel";
+        let companion_name = "a-generation-flavors-desktop-kernel.sig";
+        transition.file_system.insert_entry_names(
+            "/boot/cymenixos/files",
+            &[
+                kernel_name,
+                companion_name,
+                "stale-kernel",
+                "stale-kernel.sig",
+            ],
+        );
+
+        let outcome = transition.try_boot("/nix/store/a-generation");
+
+        let operations = transition.file_system.operations();
+        let removal = |name: &str| format!("remove /boot/cymenixos/files/{name}");
+        assert_eq!(outcome, Ok(()));
+        assert!(
+            !operations.contains(&removal(companion_name)),
+            "{operations:?}"
+        );
+        assert!(
+            operations.contains(&removal("stale-kernel")),
+            "{operations:?}"
+        );
+        assert!(
+            operations.contains(&removal("stale-kernel.sig")),
             "{operations:?}"
         );
     }

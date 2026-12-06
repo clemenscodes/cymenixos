@@ -25,7 +25,9 @@ new machine generation, such as the archive of the early files its menu loads, w
 the bootloader and follows the plan `signature`. Where any of them fails, such as a signature
 without the card, it restores both directories from the snapshot, so the previous menu with its
 valid signatures and the previous archive stay, and ends with the error. Only once all of them
-succeeded does it remove the snapshot and the files no entry names, add the new machine generation
+succeeded does it remove the snapshot and the files no entry names, where a file
+`<boot file>.<suffix>`, such as the signature of a kernel, belongs to its boot file and stays or
+goes with it, add the new machine generation
 to the profile and remove the generations it left out from it. The menu lists the machine generations newest
 first and the default flavor first inside every machine generation, every entry titled with its
 generation and its flavor, such as `cymenixos 3 of 5 gaming`, with the parameters of its record and
