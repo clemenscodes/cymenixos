@@ -61,67 +61,56 @@ let
     ];
     text = ''
       root="$1"
-      export GNUPGHOME=${home}
+      home=${home}
+      local_home="$home/local"
+      remote_home="$home/remote"
+      staging="$home/staging"
+      pending="$home/pending"
       forwarded_socket=""
-      agent_socket=""
-      release() {
-        if [ -n "$agent_socket" ]; then
-          rm --force "$agent_socket"
-        else
-          gpgconf --kill all
+      remote_agent_socket=""
+      local_presence=""
+      local_pid=""
+      remote_pid=""
+      stop_worker() {
+        worker_pid="$1"
+        if [ -z "$worker_pid" ] || [ ! -d "/proc/$worker_pid" ]; then
+          return 0
         fi
-        rm --recursive --force "$GNUPGHOME"
+        child_text=""
+        if [ -r "/proc/$worker_pid/task/$worker_pid/children" ]; then
+          child_text=$(cat "/proc/$worker_pid/task/$worker_pid/children")
+        fi
+        read -r -a child_pids <<< "$child_text"
+        kill "$worker_pid"
+        for child_pid in "''${child_pids[@]}"; do
+          if [ -d "/proc/$child_pid" ]; then
+            kill "$child_pid"
+          fi
+        done
+      }
+      release() {
+        stop_worker "$local_pid"
+        stop_worker "$remote_pid"
+        if [ -n "''${GPG_TTY-}" ]; then
+          stty echo < "$GPG_TTY"
+        fi
+        if [ -d "$local_home" ]; then
+          GNUPGHOME="$local_home" gpgconf --kill all
+        fi
+        if [ -n "$remote_agent_socket" ]; then
+          rm --force "$remote_agent_socket"
+        fi
+        rm --recursive --force "$home"
       }
       trap release EXIT
-      rm --recursive --force "$GNUPGHOME"
-      mkdir --parents "$(dirname "$GNUPGHOME")"
-      mkdir --mode 0700 "$GNUPGHOME"
-      printf 'pinentry-program %s\nallow-loopback-pinentry\n' \
-        ${pinentry-curses}/bin/pinentry-curses > "$GNUPGHOME/gpg-agent.conf"
-      printf 'disable-ccid\npcsc-shared\n' > "$GNUPGHOME/scdaemon.conf"
+      rm --recursive --force "$home"
+      mkdir --parents "$local_home" "$remote_home" "$staging/local" "$staging/remote"
+      chmod 0700 "$home" "$local_home" "$remote_home"
       if tty_path=$(tty); then
         export GPG_TTY="$tty_path"
       fi
-      ${key_imports}
-      autostart_flags=()
-      if ! gpg --batch --card-status > "$GNUPGHOME/card"; then
-        socket_candidate="/run/user/''${SUDO_UID-0}/gnupg/${forwarded_socket_name}"
-        if [ -S "$socket_candidate" ]; then
-          if gpg-connect-agent --no-autostart --raw-socket "$socket_candidate" \
-            /bye > /dev/null; then
-            forwarded_socket="$socket_candidate"
-          fi
-        fi
-        if [ -z "$forwarded_socket" ]; then
-          echo "error: boot-signature: no card here and no forwarded agent" >&2
-          exit 1
-        fi
-        gpgconf --kill all
-        agent_socket=$(gpgconf --list-dirs agent-socket)
-        mkdir --parents "$(dirname "$agent_socket")"
-        ln --symbolic --force "$forwarded_socket" "$agent_socket"
-        autostart_flags=(--no-autostart)
-        echo "boot-signature: signing through $forwarded_socket" >&2
-      fi
-      card_pin=""
-      if [ -n "''${GPG_TTY-}" ]; then
-        printf 'PIN of the card for the boot files: ' > "$GPG_TTY"
-        stty -echo < "$GPG_TTY"
-        IFS= read -r card_pin < "$GPG_TTY"
-        stty echo < "$GPG_TTY"
-        printf '\n' > "$GPG_TTY"
-      fi
-      sign_file() {
-        if [ -n "$card_pin" ]; then
-          printf '%s' "$card_pin" |
-            gpg --batch --yes "''${autostart_flags[@]}" --pinentry-mode loopback \
-              --passphrase-fd 0 ${signer_flag}--detach-sign --output "$1.sig" "$1"
-        else
-          gpg --batch --yes "''${autostart_flags[@]}" ${signer_flag}--detach-sign \
-            --output "$1.sig" "$1"
-        fi
-      }
-      ${efi_text}      for directory in "$root${boot_directory}" "$root${menu_directory}"; do
+      ${efi_text}      : > "$pending"
+      for directory in "$root${boot_directory}" "$root${menu_directory}"; do
         if [ ! -d "$directory" ]; then
           continue
         fi
@@ -134,10 +123,112 @@ let
         find "$directory" -type f ! -name '*.sig' -print0 |
           while IFS= read -r -d "" file; do
             if [ ! -e "$file.sig" ] || [ "$file" -nt "$file.sig" ]; then
-              sign_file "$file"
+              printf '%s\0' "$file" >> "$pending"
             fi
           done
       done
+      if [ ! -s "$pending" ]; then
+        exit 0
+      fi
+      import_keys() {
+        :
+        ${key_imports}
+      }
+      printf 'pinentry-program %s\nallow-loopback-pinentry\n' \
+        ${pinentry-curses}/bin/pinentry-curses > "$local_home/gpg-agent.conf"
+      printf 'disable-ccid\npcsc-shared\n' > "$local_home/scdaemon.conf"
+      if GNUPGHOME="$local_home" gpg --batch --card-status > "$local_home/card"; then
+        local_presence=yes
+        GNUPGHOME="$local_home" import_keys
+      else
+        GNUPGHOME="$local_home" gpgconf --kill all
+      fi
+      socket_candidate="/run/user/''${SUDO_UID-0}/gnupg/${forwarded_socket_name}"
+      if [ -S "$socket_candidate" ]; then
+        if gpg-connect-agent --no-autostart --raw-socket "$socket_candidate" \
+          /bye > /dev/null; then
+          forwarded_socket="$socket_candidate"
+          remote_agent_socket=$(GNUPGHOME="$remote_home" gpgconf --list-dirs agent-socket)
+          mkdir --parents "$(dirname "$remote_agent_socket")"
+          ln --symbolic --force "$forwarded_socket" "$remote_agent_socket"
+          GNUPGHOME="$remote_home" import_keys
+        fi
+      fi
+      if [ -z "$local_presence" ] && [ -z "$forwarded_socket" ]; then
+        echo "error: boot-signature: no card here and no forwarded agent" >&2
+        exit 1
+      fi
+      sign_pending() {
+        worker_name="$1"
+        worker_home="$2"
+        card_pin="$3"
+        autostart_flags=()
+        if [ "$worker_name" = remote ]; then
+          autostart_flags=(--no-autostart)
+        fi
+        while IFS= read -r -d "" file; do
+          target="$staging/$worker_name$file.sig"
+          mkdir --parents "$(dirname "$target")"
+          if [ -n "$card_pin" ]; then
+            GNUPGHOME="$worker_home" gpg --batch --yes --pinentry-mode loopback \
+              --passphrase-fd 3 ${signer_flag}--detach-sign --output "$target" "$file" \
+              3<<< "$card_pin" < /dev/null
+          else
+            GNUPGHOME="$worker_home" gpg --batch --yes "''${autostart_flags[@]}" \
+              ${signer_flag}--detach-sign --output "$target" "$file" < /dev/null
+          fi
+        done < "$pending"
+      }
+      sign_here() {
+        card_pin=""
+        if [ -n "''${GPG_TTY-}" ]; then
+          printf 'PIN of the card here for the boot files: ' > "$GPG_TTY"
+          stty -echo < "$GPG_TTY"
+          IFS= read -r card_pin < "$GPG_TTY"
+          stty echo < "$GPG_TTY"
+          printf '\n' > "$GPG_TTY"
+        fi
+        sign_pending local "$local_home" "$card_pin"
+      }
+      if [ -n "$local_presence" ]; then
+        sign_here &
+        local_pid=$!
+      fi
+      if [ -n "$forwarded_socket" ]; then
+        echo "boot-signature: signing through $forwarded_socket" >&2
+        sign_pending remote "$remote_home" "" &
+        remote_pid=$!
+      fi
+      winner=""
+      while [ -z "$winner" ]; do
+        workers=()
+        if [ -n "$local_pid" ]; then
+          workers+=("$local_pid")
+        fi
+        if [ -n "$remote_pid" ]; then
+          workers+=("$remote_pid")
+        fi
+        if [ "''${#workers[@]}" -eq 0 ]; then
+          echo "error: boot-signature: no card signed" >&2
+          exit 1
+        fi
+        finished=""
+        if wait -n -p finished "''${workers[@]}"; then
+          if [ "$finished" = "$local_pid" ]; then
+            winner=local
+          else
+            winner=remote
+          fi
+        elif [ "$finished" = "$local_pid" ]; then
+          local_pid=""
+        else
+          remote_pid=""
+        fi
+      done
+      while IFS= read -r -d "" file; do
+        cp "$staging/$winner$file.sig" "$file.sig"
+      done < "$pending"
+      echo "boot-signature: signed by the card $winner" >&2
     '';
   };
 in

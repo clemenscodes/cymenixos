@@ -23,15 +23,16 @@ It asks for the PIN of the card once, on the terminal of `GPG_TTY` without its e
 every signature of the run through the loopback of the pinentry of gpg, so a run of many boot files
 needs one PIN and a touch for each signature; the PIN stays in the memory of the run alone.
 
-Where no card is plugged into the machine, and the person who runs the step through `sudo`
-forwarded a gpg-agent of another machine to
-`/run/user/<uid>/gnupg/S.gpg-agent.remote`, such as with `RemoteForward` of OpenSSH from the
-machine the card is plugged into, and that agent responds, the step signs through it: it links the
-socket of its keyring to that socket, starts no agent of its own, reads no card here,
-and leaves the forwarded agent running when it ends. It reads the PIN once on its terminal, such
-as the terminal of `ssh -t` on the other machine, and hands it to every signature through the
-loopback of the pinentry, which only the standard socket of an agent admits, never its extra
-socket, so the other machine forwards its socket `S.gpg-agent`. The card then asks for
-the touch there, so a card plugged into another machine signs the boot files of
-this one. A card plugged into the machine always signs first, so the step never depends on
-another machine, and without a card and without a forwarded agent it ends with an error.
+The step first gathers every file whose signature is missing or older than the file, and ends
+without a prompt where there is none. It then signs with every card it reaches, side by side: the
+card plugged into the machine, which `gpg --card-status` finds through a keyring of its own, and the
+gpg-agent of another machine that the person who runs the step through `sudo` forwarded to
+`/run/user/<uid>/gnupg/S.gpg-agent.remote`, such as with `RemoteForward` of OpenSSH, where that
+agent responds. The card here asks for its PIN once on the terminal of the step and hands it to
+every signature through the loopback of the pinentry; the forwarded agent asks with the pinentry of
+its own machine, so the prompt appears on both machines. Each signs into a directory of its own,
+the first that signs every file wins, only its signatures reach the boot files, and the step then
+ends the other, its `gpg` as well, so the pinentry of the other machine closes, gives the terminal
+its echo back and stops the agent of its own keyring, never the forwarded one. Where only one of
+them is there, it signs alone, so the step never depends on another machine; without either, and
+where every card failed, it ends with an error.

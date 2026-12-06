@@ -47,9 +47,10 @@ in
     };
   }
   {
-    name = "a signature asks the card here before it asks a forwarded agent";
+    name = "the card here and a forwarded agent sign side by side, the first that signs wins";
     outcome =
-      match ".*--card-status.*socket_candidate=.*" signed.program.text != null;
+      match ".*sign_here &.*sign_pending remote.*wait -n -p finished.*" signed.program.text
+      != null;
     expectation = true;
   }
 ]
