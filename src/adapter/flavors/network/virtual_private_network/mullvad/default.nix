@@ -19,7 +19,7 @@ let
     writeShellApplication
     ;
   inherit (lib) optional;
-  inherit (structure) list_field;
+  inherit (structure) field list_field;
   inherit (process) program_step;
   account_filter = "sed --quiet '/account:/s/.* //p'";
   content_options = {
@@ -74,6 +74,7 @@ adapter {
   ];
   settings = structure "mullvad" {
     blocked_content = list_field content_kind;
+    lockdown = field type.boolean { default = false; };
   };
   implementation =
     {
@@ -85,6 +86,11 @@ adapter {
     let
       inherit (dependencies) name_resolution;
       local_network_line = local_network_lines.${node.local_network};
+      lockdown_state = if settings.lockdown then "on" else "off";
+      early_firewall_step = program_step "mullvad_early_firewall" daemon_program [
+        "--initialize-early-boot-firewall"
+      ] activation_predecessors;
+      start_steps = optional settings.lockdown early_firewall_step;
       blocking_options = concatStringsSep " " (
         map blocking_option settings.blocked_content
       );
@@ -108,6 +114,7 @@ adapter {
             mullvad account login "$account"
           fi
           mullvad auto-connect set on
+          mullvad lockdown-mode set ${lockdown_state}
           ${local_network_line}
           mullvad dns set default ${blocking_options}
           mullvad disconnect
@@ -161,6 +168,7 @@ adapter {
             }
           ];
           steps.transition = transition_steps;
+          steps.start = start_steps;
         })
         (contribution ports.system.storage.persistence {
           directories = [

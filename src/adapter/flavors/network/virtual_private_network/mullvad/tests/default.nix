@@ -46,6 +46,18 @@ let
       context = { };
     };
   implementation = implementation_outcome node;
+  locked_down = mullvad.implementation {
+    inherit node;
+    settings = filled_settings // {
+      lockdown = true;
+    };
+    dependencies.name_resolution = null;
+    contributions = [ ];
+    collection = { };
+    entries = { };
+    manifest = { };
+    context = { };
+  };
   isolated = implementation null;
   setup_program =
     local_network:
@@ -71,6 +83,7 @@ let
           mullvad account login "$account"
         fi
         mullvad auto-connect set on
+        mullvad lockdown-mode set off
         ${local_network_line}
         mullvad dns set default ${blocking_options}
         mullvad disconnect
@@ -217,6 +230,27 @@ in
     name = "the setup of a mullvad retries its configuration every five seconds and rests";
     outcome = (setup isolated).invocation.program;
     expectation = setup_file "mullvad lan set block";
+  }
+  {
+    name = "without lockdown a mullvad sets no firewall at the start of the machine";
+    outcome = (hierarchy isolated).steps.start;
+    expectation = [ ];
+  }
+  {
+    name = "a mullvad in lockdown blocks the network from the start until its tunnel connects";
+    outcome =
+      let
+        start_step = head (hierarchy locked_down).steps.start;
+      in
+      {
+        inherit (start_step) name predecessors;
+        arguments = map argument_text start_step.invocation.arguments;
+      };
+    expectation = {
+      name = "mullvad_early_firewall";
+      predecessors = [ "activation" ];
+      arguments = [ "--initialize-early-boot-firewall" ];
+    };
   }
   {
     name = "a mullvad makes its directories and loads tun after the activation";

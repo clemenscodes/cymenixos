@@ -3,7 +3,8 @@
 The adapter `mullvad` of the port `flavors.(flavor).network.virtual_private_network`: the
 daemon of Mullvad as the service `mullvad_daemon`, and the service `mullvad_setup`, which waits
 for the daemon, logs in with the account in the file `account_file` names unless the daemon
-already knows that account, switches on auto-connect, keeps the local network reachable where
+already knows that account, switches on auto-connect, switches lockdown mode on where its setting `lockdown` is true and
+off where it is false, the default, keeps the local network reachable where
 the `local_network` of the port is `access` and blocks it where it is `isolation`, blocks the kinds
 of content that `blocked_content` names in the DNS of Mullvad, among `advertisements`,
 `trackers`, `malware`, `gambling`, `adult_content` and `social_media`, and reconnects once, as the daemon does
@@ -24,3 +25,9 @@ among them its cache of relays, loads the module `tun`, and installs `mullvad-ex
 program of Mullvad belongs to a person: the role
 `flavors.(flavor).applications.network.virtual_private_network` starts it in the session of its
 user.
+
+With `lockdown`, no packet leaves the machine outside the tunnel: lockdown mode blocks all traffic
+while the daemon is not connected, and the start step `mullvad_early_firewall` runs
+`mullvad-daemon --initialize-early-boot-firewall` at every start of the machine, after its
+activation and before any service, so the rules of the firewall block the network before the
+connection of the network comes up and until the daemon takes them over.
