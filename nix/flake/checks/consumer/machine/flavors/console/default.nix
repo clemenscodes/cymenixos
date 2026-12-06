@@ -1,5 +1,5 @@
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.flavors {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.flavors {
   banner = ./banner;
   base = ./base;
   hardware = ./hardware;

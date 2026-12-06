@@ -294,6 +294,11 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-12-05) A port declares how many adapters it takes: a required port exactly one, an
   optional port none or one and still evaluates without one, and a port that admits several takes
   any number side by side, such as the browsers of a person, none or ten.
+- (owner, 2026-12-06) A file of a machine flake and a file of a configuration take `cymenixos`,
+  `system` and `self`, the flake of the machine, and name with `...` only what they use. The flake
+  names its system once and hands all three on, and the resolution calls every file of a
+  configuration with them, so no file of a machine spells out its system, such as
+  `cymenixos.lib.${system}.ports`.
 
 ## Open
 

@@ -1,5 +1,5 @@
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.system.storage {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.system.storage {
   adapter = "linux";
   root = {
     partition = "root";

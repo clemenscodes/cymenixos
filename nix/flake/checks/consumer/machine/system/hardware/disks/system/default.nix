@@ -1,4 +1,4 @@
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.system.hardware.disks {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.system.hardware.disks {
   serial = "cymenixos-system";
 }

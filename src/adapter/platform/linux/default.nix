@@ -214,30 +214,37 @@ let
   resolution_text =
     errors: concatStringsSep "\n" (map core.error.description errors);
   configuration =
-    directory:
+    { directory, self }:
     let
+      inherit (packages.stdenv.hostPlatform) system;
       file_argument = flake // {
         lib = flake.lib // {
-          ${packages.stdenv.hostPlatform.system} = library;
+          ${system} = library;
         };
       };
-      result = configuration_constructors.resolution {
+      file_arguments = {
         cymenixos = file_argument;
-      } directory;
+        inherit system self;
+      };
+      result = configuration_constructors.resolution file_arguments directory;
     in
     if result.errors == [ ] then
       result.configuration
     else
       throw (resolution_text result.errors);
   load =
-    directory:
     {
+      directory,
+      self,
       extensions ? [ ],
     }:
+    let
+      location = { inherit directory self; };
+    in
     if extensions == [ ] then
-      machine_value (configuration directory)
+      machine_value (configuration location)
     else
-      (platform_extension extensions).load directory { };
+      (platform_extension extensions).load location;
   machine_value =
     configuration:
     let

@@ -1,5 +1,5 @@
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.flavors.base {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.flavors.base {
   hierarchy = ./hierarchy;
   logging = ./logging;
   userland = ./userland;

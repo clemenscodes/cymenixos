@@ -117,7 +117,7 @@ in
       platform
       ;
   };
-  consumer = callPackage ./consumer { inherit emulation platform; };
+  consumer = callPackage ./consumer { inherit emulation platform flake; };
   desktop = callPackage ./desktop {
     inherit
       core

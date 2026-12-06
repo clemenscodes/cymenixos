@@ -1,4 +1,4 @@
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.flavors.base.logging {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.flavors.base.logging {
   adapter = "svlogd";
 }

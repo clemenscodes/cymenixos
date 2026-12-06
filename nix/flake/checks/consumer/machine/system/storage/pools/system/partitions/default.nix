@@ -1,4 +1,4 @@
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.system.storage.pools.partitions {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.system.storage.pools.partitions {
   root = ./root;
 }

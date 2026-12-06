@@ -1,4 +1,4 @@
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.flavors.virtualization.hardware {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.flavors.virtualization.hardware {
   adapter = "qemu";
 }

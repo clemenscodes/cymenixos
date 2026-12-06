@@ -1,4 +1,4 @@
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.flavors.startup.init {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.flavors.startup.init {
   adapter = "runit";
 }

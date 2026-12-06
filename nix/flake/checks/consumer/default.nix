@@ -1,6 +1,12 @@
-{ emulation, platform }:
+{
+  emulation,
+  platform,
+  flake,
+}:
 let
-  machine = platform.load ./machine {
+  machine = platform.load {
+    directory = ./machine;
+    self = flake;
     extensions = [ ./src/adapter ];
   };
 in

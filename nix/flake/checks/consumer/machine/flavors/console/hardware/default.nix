@@ -1,4 +1,4 @@
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.flavors.hardware {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.flavors.hardware {
   devices = ./devices;
 }

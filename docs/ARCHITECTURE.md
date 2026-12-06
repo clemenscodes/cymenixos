@@ -167,9 +167,10 @@ An adapter that no configuration selects is never evaluated. There is no global 
 ### The files of a configuration
 
 A machine states its configuration in a directory whose tree is the tree of the keys. Every
-directory has a `default.nix`, every file is a function of the flake of CymenixOS alone,
-`{ cymenixos }`, and it yields the value of the one constructor of its place,
-`cymenixos.lib.<system>.ports.<key>`, with its settings and its children, each a path to its
+directory has a `default.nix`, every file is a function of the flake of CymenixOS `cymenixos`, the
+`system` of the platform and `self`, the flake of the machine, of which it names only what it uses,
+such as `{ cymenixos, system, ... }`, and it yields the value of the one constructor of its place,
+`cymenixos.lib.${system}.ports.<key>`, with its settings and its children, each a path to its
 directory:
 
 | Directory | What its `default.nix` states |
@@ -181,22 +182,22 @@ directory:
 | an entry | the settings of the port of the entry and its children |
 
 The key of a constructor is the key of its node without its placeholders, such as
-`cymenixos.lib.x86_64-linux.ports.flavors.startup.kernel` for `flavors.(flavor).startup.kernel`,
+`cymenixos.lib.${system}.ports.flavors.startup.kernel` for `flavors.(flavor).startup.kernel`,
 and the keys of an entry of `preferences` are those of the roles it states, such as
-`cymenixos.lib.x86_64-linux.ports.preferences.applications.terminal`. A port below a placeholder
+`cymenixos.lib.${system}.ports.preferences.applications.terminal`. A port below a placeholder
 and its entries share the key, and the place of the file tells them apart:
 
 ```nix
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.flavors {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.flavors {
   default_flavor = "desktop";
   desktop = ./desktop;
 }
 ```
 
 ```nix
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.flavors.startup {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.flavors.startup {
   kernel = ./kernel;
   initramfs = ./initramfs;
   init = ./init;
@@ -204,8 +205,8 @@ cymenixos.lib.x86_64-linux.ports.flavors.startup {
 ```
 
 ```nix
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.flavors.startup.kernel {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.flavors.startup.kernel {
   adapter = "linux";
   parameters = [ "mem_sleep_default=s2idle" ];
 }
@@ -219,18 +220,21 @@ configuration, with every node below it, as if the file named no such node, so a
 switches an application off without deleting what it states for it. Where the port of that node is
 `required`, the check of the configuration reports the node as absent.
 
-`cymenixos.lib.<system>.configuration` resolves the directory: it imports the `default.nix` of
+`cymenixos.lib.<system>.configuration { directory; self; }` resolves the directory: it imports the `default.nix` of
 the root and every child that is a path, the files of the source alone and never an output of a
-build, and calls each with `cymenixos` alone, so a file names a file of its machine, such as the
+build, and calls each with `cymenixos`, `system` and `self`, so a file names a file of its machine, such as the
 encrypted file of its secrets, by a path relative to itself, and a file whose constructor is not
 the one of its place, or a child that no constructor made, is an error that names the place, the
-constructor that belongs there and the file. `cymenixos.lib.<system>.load` resolves the directory and assembles the
+constructor that belongs there and the file. `cymenixos.lib.<system>.load` resolves the directory of
+`directory` with `self` and assembles the
 machine; with `extensions`, the directories of the ports and adapters of a consumer, it assembles
 it with the tree of CymenixOS and those of the consumer, so a port of the consumer is a constructor
 like every port of CymenixOS:
 
 ```nix
-packages.x86_64-linux.nani = (cymenixos.lib.x86_64-linux.load ./machines/nani {
+packages.${system}.nani = (cymenixos.lib.${system}.load {
+  directory = ./machines/nani;
+  inherit self;
   extensions = [ ./src/adapter ];
 }).generation;
 ```

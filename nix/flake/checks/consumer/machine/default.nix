@@ -1,5 +1,5 @@
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports {
   flavors = ./flavors;
   system = ./system;
 }

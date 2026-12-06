@@ -1,4 +1,4 @@
-{ cymenixos }:
-cymenixos.lib.x86_64-linux.ports.system.users {
+{ cymenixos, system, ... }:
+cymenixos.lib.${system}.ports.system.users {
   adapter = "account_database";
 }
