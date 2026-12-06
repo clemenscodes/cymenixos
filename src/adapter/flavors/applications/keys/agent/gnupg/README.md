@@ -18,6 +18,14 @@ program ends, so exactly one agent runs, the one of the service. The agent ignor
 its socket, so it keeps running where another program, such as the detector of the touch of a
 YubiKey, moves the socket aside and listens in its place.
 
+The agent starts with the first login, before any graphical session, so a prompt that
+`pinentry-gnome3` draws in the session would find neither its display nor its bus, and a request
+without a terminal of its own, such as a signature through an agent forwarded to another machine,
+would end with an error. Once the graphical session of the user runs, the service
+`gpg_agent_session` therefore hands the agent the environment of that session through
+`updatestartuptty`, without a terminal, so the prompt of such a request appears in the session. It
+then rests, so the supervisor does not start it again.
+
 For every trusted key of the node, the activation of the home imports the public key from its
 file, then gives every such key ultimate trust and checks the trust database, so a signature by
 that key never warns that the key is not certified. Every such step runs with `--no-autostart`, since a public key needs no

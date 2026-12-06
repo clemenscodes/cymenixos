@@ -16,6 +16,7 @@ let
     gnupg
     lib
     pinentry-curses
+    writeShellApplication
     writeText
     ;
   inherit (lib)
@@ -126,6 +127,23 @@ adapter {
         "${coreutils}/bin/sleep"
         "infinity"
       ];
+      session_binding = writeShellApplication {
+        name = "gpg-agent-session";
+        runtimeInputs = [
+          package
+          coreutils
+        ];
+        text = ''
+          unset GPG_TTY
+          until gpg-connect-agent --no-autostart updatestartuptty /bye < /dev/null; do
+            sleep 1
+          done
+          exec sleep infinity
+        '';
+      };
+      session_binding_invocation =
+        process.invocation "${session_binding}/bin/gpg-agent-session"
+          [ ];
     in
     {
       interface.signing_program = "${package}/bin/gpg2";
@@ -150,6 +168,12 @@ adapter {
             {
               name = "gpg_agent";
               invocation = agent_invocation;
+            }
+          ];
+          session.services.graphical_session = [
+            {
+              name = "gpg_agent_session";
+              invocation = session_binding_invocation;
             }
           ];
           activation.steps = map import_step trusted_keys ++ trust_steps;

@@ -155,6 +155,13 @@ in
     ];
   }
   {
+    name = "once the graphical session runs, gnupg hands its agent the display and bus of it";
+    outcome = map service_name (
+      home_values [ "session" "services" "graphical_session" ] default_instance
+    );
+    expectation = [ "gpg_agent_session" ];
+  }
+  {
     name = "gnupg initializes zsh in the body of its initialization";
     outcome = attrNames (shell_work contributions).initialization.body;
     expectation = [ "zsh" ];
