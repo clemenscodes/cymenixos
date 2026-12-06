@@ -22,6 +22,6 @@ writeShellApplication {
         gpg --batch --yes --detach-sign --output "$file.sig" "$file"
       done
     gpgconf --kill all
-    rm --recursive "$GNUPGHOME"
+    rm --recursive --force "$GNUPGHOME"
   '';
 }
