@@ -77,11 +77,12 @@ in
     ];
   }
   {
-    name = "nix collects its outputs and optimises by hand by default";
+    name = "nix collects its outputs and its derivations and optimises by hand by default";
     outcome = {
-      inherit (settings_for { }) outputs optimisation;
+      inherit (settings_for { }) derivations outputs optimisation;
     };
     expectation = {
+      derivations = "collection";
       outputs = "collection";
       optimisation = "manual_control";
     };
@@ -261,6 +262,18 @@ in
     outcome =
       configuration_source plain
       == configuration_source (outcome { optimisation = "automation"; } { });
+    expectation = false;
+  }
+  {
+    name = "derivations that nix burns are no state of derivations";
+    outcome = settings_errors { derivations = "burning"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "derivations that nix retains change the configuration";
+    outcome =
+      configuration_source plain
+      == configuration_source (outcome { derivations = "retention"; } { });
     expectation = false;
   }
 ]

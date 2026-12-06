@@ -65,7 +65,7 @@ let
     "machine"
     "remote_builder"
   ];
-  output_states = type.enumeration [
+  retention_states = type.enumeration [
     "collection"
     "retention"
   ];
@@ -135,7 +135,8 @@ adapter {
       ];
     };
     build = field build_settings { default = { }; };
-    outputs = field output_states { default = "collection"; };
+    outputs = field retention_states { default = "collection"; };
+    derivations = field retention_states { default = "collection"; };
     optimisation = field optimisation_modes { default = "manual_control"; };
     registry = list_field registry_entry;
   };
@@ -148,6 +149,7 @@ adapter {
     let
       inherit (settings)
         build
+        derivations
         optimisation
         outputs
         registry
@@ -158,6 +160,7 @@ adapter {
       remote_substitution = boolToString builder_substitution;
       error_continuation = boolToString (build.error == "continuation");
       output_retention = boolToString (outputs == "retention");
+      derivation_retention = boolToString (derivations == "retention");
       registry_file = writeText "registry.json" (toJSON {
         version = 2;
         flakes = map registry_flake registry;
@@ -177,6 +180,7 @@ adapter {
         (list_line "experimental-features" settings.experimental_features)
         "flake-registry = /etc/nix/registry.json"
         "keep-going = ${error_continuation}"
+        "keep-derivations = ${derivation_retention}"
         "keep-outputs = ${output_retention}"
         "max-jobs = auto"
         "require-sigs = true"

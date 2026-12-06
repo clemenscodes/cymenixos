@@ -11,6 +11,9 @@ daemon only through a grant, and its trust only through a grant that the operato
 
 Its settings name its `experimental_features`, `nix-command` and `flakes` by default, its
 `outputs`, `collection` by default or `retention` with every derivation the store keeps, its
+`derivations`, `collection` by default, so a collection of the garbage removes every derivation no
+root names itself, such as the derivation of a package a machine no longer builds, or `retention`
+with every output the store keeps, its
 `optimisation`, `manual_control` by default or `automation`, which joins identical files of the
 store, and its `build`: the `account_count` of its build accounts, `nixbld1` to `nixbld32` by
 default, which belong to the group `nixbld`, its `error`, `halt` by default or `continuation`,

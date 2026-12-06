@@ -280,7 +280,7 @@
     in
     {
       formatter = {
-        ${system} = pkgs.callPackage ./nix/flake/formatter { };
+        ${system} = platform.packages.callPackage ./nix/flake/formatter { };
       };
 
       packages = {
@@ -295,17 +295,17 @@
 
       devShells = {
         ${system} = {
-          default = pkgs.mkShell {
-            nativeBuildInputs = with pkgs; [
+          default = platform.packages.mkShell {
+            nativeBuildInputs = with platform.packages; [
               cymenixos-scripts
               nil
               alejandra
               self.formatter.${system}
             ];
           };
-          machine = pkgs.mkShell {
+          machine = platform.packages.mkShell {
             nativeBuildInputs = [
-              pkgs.nil
+              platform.packages.nil
               self.formatter.${system}
             ];
           };
