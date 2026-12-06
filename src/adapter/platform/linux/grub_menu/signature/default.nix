@@ -83,16 +83,8 @@ let
         export GPG_TTY="$tty_path"
       fi
       ${key_imports}
-      card_pin=""
-      if gpg --batch --card-status > "$GNUPGHOME/card"; then
-        if [ -n "''${GPG_TTY-}" ]; then
-          printf 'PIN of the card for the boot files: ' > "$GPG_TTY"
-          stty -echo < "$GPG_TTY"
-          IFS= read -r card_pin < "$GPG_TTY"
-          stty echo < "$GPG_TTY"
-          printf '\n' > "$GPG_TTY"
-        fi
-      else
+      autostart_flags=()
+      if ! gpg --batch --card-status > "$GNUPGHOME/card"; then
         socket_candidate="/run/user/''${SUDO_UID-0}/gnupg/${forwarded_socket_name}"
         if [ -S "$socket_candidate" ]; then
           if gpg-connect-agent --no-autostart --raw-socket "$socket_candidate" \
@@ -108,18 +100,25 @@ let
         agent_socket=$(gpgconf --list-dirs agent-socket)
         mkdir --parents "$(dirname "$agent_socket")"
         ln --symbolic --force "$forwarded_socket" "$agent_socket"
+        autostart_flags=(--no-autostart)
         echo "boot-signature: signing through $forwarded_socket" >&2
       fi
+      card_pin=""
+      if [ -n "''${GPG_TTY-}" ]; then
+        printf 'PIN of the card for the boot files: ' > "$GPG_TTY"
+        stty -echo < "$GPG_TTY"
+        IFS= read -r card_pin < "$GPG_TTY"
+        stty echo < "$GPG_TTY"
+        printf '\n' > "$GPG_TTY"
+      fi
       sign_file() {
-        if [ -n "$forwarded_socket" ]; then
-          gpg --batch --yes --no-autostart \
-            ${signer_flag}--detach-sign --output "$1.sig" "$1"
-        elif [ -n "$card_pin" ]; then
+        if [ -n "$card_pin" ]; then
           printf '%s' "$card_pin" |
-            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
-              ${signer_flag}--detach-sign --output "$1.sig" "$1"
+            gpg --batch --yes "''${autostart_flags[@]}" --pinentry-mode loopback \
+              --passphrase-fd 0 ${signer_flag}--detach-sign --output "$1.sig" "$1"
         else
-          gpg --batch --yes ${signer_flag}--detach-sign --output "$1.sig" "$1"
+          gpg --batch --yes "''${autostart_flags[@]}" ${signer_flag}--detach-sign \
+            --output "$1.sig" "$1"
         fi
       }
       ${efi_text}      for directory in "$root${boot_directory}" "$root${menu_directory}"; do

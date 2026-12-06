@@ -27,8 +27,11 @@ Where no card is plugged into the machine, and the person who runs the step thro
 forwarded a gpg-agent of another machine to
 `/run/user/<uid>/gnupg/S.gpg-agent.remote`, such as with `RemoteForward` of OpenSSH from the
 machine the card is plugged into, and that agent responds, the step signs through it: it links the
-socket of its keyring to that socket, starts no agent of its own, reads no card and no PIN here,
-and leaves the forwarded agent running when it ends. The agent of the other machine then asks for
-the PIN and the touch there, so a card plugged into another machine signs the boot files of
+socket of its keyring to that socket, starts no agent of its own, reads no card here,
+and leaves the forwarded agent running when it ends. It reads the PIN once on its terminal, such
+as the terminal of `ssh -t` on the other machine, and hands it to every signature through the
+loopback of the pinentry, which only the standard socket of an agent admits, never its extra
+socket, so the other machine forwards its socket `S.gpg-agent`. The card then asks for
+the touch there, so a card plugged into another machine signs the boot files of
 this one. A card plugged into the machine always signs first, so the step never depends on
 another machine, and without a card and without a forwarded agent it ends with an error.
