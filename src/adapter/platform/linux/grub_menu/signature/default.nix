@@ -15,7 +15,7 @@ let
     gnupg
     lib
     pinentry-curses
-    pinentry-qt
+    pinentry-gnome3
     sbsigntool
     util-linux
     writeShellApplication
@@ -212,7 +212,8 @@ let
           "SETDESC PIN of the card here for the boot files" "SETPROMPT PIN" GETPIN BYE |
           setpriv --reuid="$person_identifier" --regid="$person_group" --clear-groups \
             env XDG_RUNTIME_DIR="$runtime_directory" WAYLAND_DISPLAY="$display_name" \
-            QT_QPA_PLATFORM=wayland ${pinentry-qt}/bin/pinentry-qt)
+            DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime_directory/bus" \
+            ${pinentry-gnome3}/bin/pinentry-gnome3)
         decode_pin "$pin_reply"
       }
       sign_here() {

@@ -30,8 +30,8 @@ gpg-agent of another machine that the person who runs the step through `sudo` fo
 `/run/user/<uid>/gnupg/S.gpg-agent.remote`, such as with `RemoteForward` of OpenSSH, where that
 agent responds. The card here asks for its PIN once on the terminal of the step, or, where the step has no
 terminal, as when the person starts it from another machine, in the graphical session of the person
-who runs it through `sudo`, with `pinentry-qt` as that person on the first Wayland display of their
-runtime directory, and hands it to
+who runs it through `sudo`, with `pinentry-gnome3` as that person on the first Wayland display of their
+runtime directory and the bus of their session, whose prompter of gcr draws the window, and hands it to
 every signature through the loopback of the pinentry; the forwarded agent asks for it once with the
 pinentry of its own machine and hands it to every signature the same way, so the prompt appears once
 on both machines. Each signs into a directory of its own,

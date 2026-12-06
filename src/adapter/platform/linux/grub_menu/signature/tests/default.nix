@@ -49,7 +49,7 @@ in
   {
     name = "without a terminal the card here asks in the graphical session of the person";
     outcome = {
-      prompt = hasInfix "/bin/pinentry-qt" signed.program.text;
+      prompt = hasInfix "/bin/pinentry-gnome3" signed.program.text;
       session = hasInfix "WAYLAND_DISPLAY=\"$display_name\"" signed.program.text;
       person = hasInfix "setpriv --reuid=\"$person_identifier\"" signed.program.text;
     };
