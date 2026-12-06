@@ -10,8 +10,9 @@ of content that `blocked_content` names in the DNS of Mullvad, among `advertisem
 not reconnect after a suspend by itself. It then rests, so the service manager does not restart
 it. Every step after the wait is the program `mullvad-configuration`, and where it ends with an
 error, as when the daemon cannot reach the API of Mullvad without a network, the setup runs it
-again a minute later and keeps running meanwhile, so a setup without a network never restarts
-every second. A second login would register the machine as a further device of the account, so the setup
+again five seconds later and keeps running meanwhile, so the machine logs in with the account of
+the file as soon as its network comes up, and a setup without a network never restarts every
+second. A second login would register the machine as a further device of the account, so the setup
 compares the account number the daemon reports with the one of the file first.
 
 Where the machine has a name resolution, its program `resolvconf` is on the path of the daemon,

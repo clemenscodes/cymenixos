@@ -62,7 +62,7 @@ let
   ];
   daemon_program = "${mullvad}/bin/mullvad-daemon";
   daemon_invocation = process.invocation daemon_program daemon_arguments;
-  configuration_retry.seconds = 60;
+  configuration_retry.seconds = 5;
 in
 adapter {
   port = ports.flavors.network.virtual_private_network;

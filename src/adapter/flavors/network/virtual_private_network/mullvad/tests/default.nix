@@ -94,7 +94,7 @@ let
           sleep 1
         done
         while ! "${configuration}/bin/mullvad-configuration"; do
-          sleep 60
+          sleep 5
         done
         exec sleep infinity
       '';
@@ -214,7 +214,7 @@ in
     };
   }
   {
-    name = "the setup of a mullvad retries its configuration every minute and rests";
+    name = "the setup of a mullvad retries its configuration every five seconds and rests";
     outcome = (setup isolated).invocation.program;
     expectation = setup_file "mullvad lan set block";
   }

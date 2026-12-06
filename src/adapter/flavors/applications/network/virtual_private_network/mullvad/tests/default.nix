@@ -54,6 +54,14 @@ in
     expectation = true;
   }
   {
+    name = "the program of Mullvad keeps its settings across starts";
+    outcome = values [
+      "persistence"
+      "directories"
+    ];
+    expectation = [ ".config/Mullvad VPN" ];
+  }
+  {
     name = "an instance of the program of Mullvad has no errors";
     outcome = application.errors;
     expectation = [ ];

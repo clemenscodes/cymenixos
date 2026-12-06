@@ -8,7 +8,9 @@ keys in `Mullvad VPN/gui_settings.json` below the directory of the configuration
 `startMinimized`, so the window stays closed at the start, `monochromaticIcon`, so the icon in the
 tray has one color, and `enableSystemNotifications` off, so the program sends no notifications.
 The program writes that file itself whenever the person changes a setting, so the service keeps
-every other key as it is.
+every other key as it is. The directory `Mullvad VPN` persists, so the program finds its settings
+at every start of a machine whose root is renewed: at a first start the program writes its own
+defaults, among them a tray icon of many colors, over the keys of the service.
 
 The program reaches the daemon of Mullvad that the virtual private network of the machine,
 `flavors.(flavor).network.virtual_private_network`, runs, through the socket of that daemon.

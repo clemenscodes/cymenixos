@@ -62,6 +62,7 @@ adapter {
         (contribution ports.preferences {
           programs = [ package ];
           session.services.graphical_session = [ application_service ];
+          persistence.directories = [ ".config/Mullvad VPN" ];
         })
       ];
     };
