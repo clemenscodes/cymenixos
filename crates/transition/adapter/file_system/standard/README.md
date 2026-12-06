@@ -10,7 +10,11 @@ execution bit of its source, and it replaces the previous tree at once. A direct
 its parents and receives its mode, and a real directory that is already there keeps its content.
 Where a real directory is at the path of a link or a file, it is removed first. The adapter also
 removes whatever is at a path, a link, a file or a whole tree, reads a text, copies a file once,
-and writes a text through a temporary file renamed onto its path.
+and writes a text through a temporary file renamed onto its path. It mirrors a directory into
+another: every entry of the target that no excluded path names is removed, and every file, link
+and directory of the source but the excluded paths is copied, files with their mode and links as
+links, so a boot saves the directories of its boot files and restores them; an absent source
+empties the target but its excluded paths.
 
 The capabilities of a file are set after its mode, as `setcap` sets them: as the extended
 attribute `security.capability`, in revision 2 of the format `vfs_cap_data`, with the flag of the

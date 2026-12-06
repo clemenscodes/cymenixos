@@ -128,6 +128,41 @@ impl FileSystem for FileSystemFixture {
         Ok(())
     }
 
+    fn try_mirror_directory(
+        &self,
+        source: &str,
+        target: &str,
+        excluded_paths: &[String],
+    ) -> Result<(), Self::Error> {
+        let source_prefix = format!("{source}/");
+        let target_prefix = format!("{target}/");
+        let exclusion_presence = |relative_path: &str| {
+            excluded_paths.iter().any(|excluded_path| {
+                relative_path == excluded_path
+                    || relative_path.starts_with(&format!("{excluded_path}/"))
+            })
+        };
+        let mut texts = self.texts.borrow_mut();
+        texts.retain(|path, _| {
+            path.strip_prefix(&target_prefix)
+                .is_none_or(exclusion_presence)
+        });
+        let source_texts: Vec<(String, String)> = texts
+            .iter()
+            .filter_map(|(path, text)| {
+                let relative_path = path.strip_prefix(&source_prefix)?;
+                if exclusion_presence(relative_path) {
+                    return None;
+                }
+                Some((format!("{target_prefix}{relative_path}"), text.clone()))
+            })
+            .collect();
+        texts.extend(source_texts);
+        let operation = format!("mirror {source} {target}");
+        self.operations.borrow_mut().push(operation);
+        Ok(())
+    }
+
     fn try_write_text(&self, path: &str, text: &str) -> Result<(), Self::Error> {
         self.insert_text(path, text);
         Ok(())

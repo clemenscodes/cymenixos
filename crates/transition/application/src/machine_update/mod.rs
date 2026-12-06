@@ -12,12 +12,15 @@ use crate::port::generation_comparison::GenerationComparison;
 use crate::port::package_store::ConfigurationRequest;
 use crate::port::package_store::PackageStore;
 use crate::port::privilege_elevation::ElevatedTransition;
+use crate::port::privilege_elevation::Privilege;
 use crate::port::privilege_elevation::PrivilegeElevation;
 use crate::port::privilege_elevation::TransitionKind;
 use crate::port::privilege_elevation::TransitionStatus;
 use crate::port::state_store::StateStore;
 use parts::MachineUpdateParts;
 use update_step::UpdateStep;
+
+const ROOT_REFUSAL: &str = "refused as root, run without sudo";
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct UpdateRequest {
@@ -62,6 +65,16 @@ impl<C: Composition> MachineUpdate<C> {
             configuration,
             transition_kind,
         } = request;
+        let privilege = self
+            .privilege_elevation
+            .try_read_privilege()
+            .map_err(|error| update_error(UpdateStep::Elevation, &error))?;
+        match privilege {
+            Privilege::Root => {
+                return Err(update_error(UpdateStep::Realisation, &ROOT_REFUSAL));
+            }
+            Privilege::Person => {}
+        }
         let generation = self
             .package_store
             .try_realise_configuration(configuration)
@@ -206,6 +219,25 @@ mod tests {
                 ..
             })
         ));
+        assert_eq!(update.privilege_elevation.transitions(), Vec::new());
+    }
+
+    #[test]
+    fn an_update_as_root_builds_nothing_and_elevates_nothing() {
+        let mut update = update_factory(TransitionStatus::Success, None);
+        update.privilege_elevation.insert_privilege(Privilege::Root);
+        let request = request_factory(TransitionKind::Switch);
+
+        let outcome = update.try_update_machine(&request);
+
+        assert!(matches!(
+            outcome,
+            Err(Error::MachineUpdate {
+                step: UpdateStep::Realisation,
+                ..
+            })
+        ));
+        assert_eq!(update.package_store.configurations(), Vec::new());
         assert_eq!(update.privilege_elevation.transitions(), Vec::new());
     }
 }

@@ -68,6 +68,97 @@ fn try_remove_path(path: &str) -> Result<(), Error> {
     }
 }
 
+fn excluded_presence(relative_path: &Path, excluded_paths: &[String]) -> bool {
+    excluded_paths
+        .iter()
+        .any(|excluded_path| relative_path.starts_with(excluded_path))
+}
+
+fn ancestor_presence(relative_path: &Path, excluded_paths: &[String]) -> bool {
+    excluded_paths
+        .iter()
+        .any(|excluded_path| Path::new(excluded_path).starts_with(relative_path))
+}
+
+fn try_read_relative_children(
+    root: &Path,
+    relative_path: &Path,
+) -> Result<Vec<std::path::PathBuf>, Error> {
+    let directory = root.join(relative_path);
+    let directory_text = directory.display().to_string();
+    let reader = fs::read_dir(&directory).map_err(|source| path_error(&directory_text, &source))?;
+    let mut children = Vec::new();
+    for item in reader {
+        let child = item.map_err(|source| path_error(&directory_text, &source))?;
+        let file_name = child.file_name();
+        children.push(relative_path.join(file_name));
+    }
+    Ok(children)
+}
+
+fn try_clear_directory(target: &Path, excluded_paths: &[String]) -> Result<(), Error> {
+    let target_text = target.display().to_string();
+    let target_presence = fs::exists(target).map_err(|source| path_error(&target_text, &source))?;
+    if !target_presence {
+        return Ok(());
+    }
+    let mut pending_paths = try_read_relative_children(target, Path::new(""))?;
+    while let Some(relative_path) = pending_paths.pop() {
+        if excluded_presence(&relative_path, excluded_paths) {
+            continue;
+        }
+        let path = target.join(&relative_path);
+        let path_text = path.display().to_string();
+        let metadata =
+            fs::symlink_metadata(&path).map_err(|source| path_error(&path_text, &source))?;
+        if metadata.is_dir() && ancestor_presence(&relative_path, excluded_paths) {
+            let children = try_read_relative_children(target, &relative_path)?;
+            pending_paths.extend(children);
+            continue;
+        }
+        try_remove_path(&path_text)?;
+    }
+    Ok(())
+}
+
+fn try_copy_directory(
+    source: &Path,
+    target: &Path,
+    excluded_paths: &[String],
+) -> Result<(), Error> {
+    let target_text = target.display().to_string();
+    fs::create_dir_all(target).map_err(|error| path_error(&target_text, &error))?;
+    let mut pending_paths = try_read_relative_children(source, Path::new(""))?;
+    while let Some(relative_path) = pending_paths.pop() {
+        if excluded_presence(&relative_path, excluded_paths) {
+            continue;
+        }
+        let source_path = source.join(&relative_path);
+        let source_text = source_path.display().to_string();
+        let target_path = target.join(&relative_path);
+        let target_path_text = target_path.display().to_string();
+        let metadata =
+            fs::symlink_metadata(&source_path).map_err(|error| path_error(&source_text, &error))?;
+        if metadata.is_symlink() {
+            let link_target =
+                fs::read_link(&source_path).map_err(|error| path_error(&source_text, &error))?;
+            symlink(&link_target, &target_path)
+                .map_err(|error| path_error(&target_path_text, &error))?;
+        } else if metadata.is_dir() {
+            fs::create_dir_all(&target_path)
+                .map_err(|error| path_error(&target_path_text, &error))?;
+            fs::set_permissions(&target_path, metadata.permissions())
+                .map_err(|error| path_error(&target_path_text, &error))?;
+            let children = try_read_relative_children(source, &relative_path)?;
+            pending_paths.extend(children);
+        } else {
+            fs::copy(&source_path, &target_path)
+                .map_err(|error| path_error(&target_path_text, &error))?;
+        }
+    }
+    Ok(())
+}
+
 fn try_remove_directory(path: &str) -> Result<(), Error> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() => {
@@ -296,6 +387,23 @@ impl file_system::FileSystem for FileSystem {
         try_create_parent(target)?;
         fs::copy(source, &temporary_path).map_err(|error| path_error(source, &error))?;
         fs::rename(&temporary_path, target).map_err(|error| path_error(target, &error))
+    }
+
+    fn try_mirror_directory(
+        &self,
+        source: &str,
+        target: &str,
+        excluded_paths: &[String],
+    ) -> Result<(), Self::Error> {
+        let source_path = Path::new(source);
+        let target_path = Path::new(target);
+        try_clear_directory(target_path, excluded_paths)?;
+        let source_presence =
+            fs::exists(source_path).map_err(|error| path_error(source, &error))?;
+        if !source_presence {
+            return Ok(());
+        }
+        try_copy_directory(source_path, target_path, excluded_paths)
     }
 
     fn try_write_text(&self, path: &str, text: &str) -> Result<(), Self::Error> {
@@ -767,6 +875,62 @@ mod tests {
         let presence = FileSystem.try_read_presence(&path);
 
         assert_eq!(presence, Ok(Presence::Absence));
+        Ok(())
+    }
+
+    #[test]
+    fn a_mirror_makes_the_target_the_source_and_keeps_every_excluded_path()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("mirror")?;
+        let source = format!("{root}/boot");
+        let target = format!("{root}/snapshot");
+        fixture::try_place_text(&format!("{source}/grub/grub.cfg"), "menu of a")?;
+        fixture::try_place_text(&format!("{source}/grub/grub.cfg.sig"), "signature of a")?;
+        fixture::try_place_text(&format!("{source}/files/kernel"), "kernel of the source")?;
+        symlink(".", format!("{source}/boot"))?;
+        fixture::try_place_text(&format!("{target}/grub/grub.cfg"), "menu of b")?;
+        fixture::try_place_text(&format!("{target}/stray"), "stray")?;
+        fixture::try_place_text(&format!("{target}/files/kernel"), "kernel of the target")?;
+        let excluded_paths = vec!["files".to_owned()];
+
+        let outcome = FileSystem.try_mirror_directory(&source, &target, &excluded_paths);
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            fs::read_to_string(format!("{target}/grub/grub.cfg"))?,
+            "menu of a"
+        );
+        assert_eq!(
+            fs::read_to_string(format!("{target}/grub/grub.cfg.sig"))?,
+            "signature of a"
+        );
+        assert_eq!(
+            fs::read_to_string(format!("{target}/files/kernel"))?,
+            "kernel of the target"
+        );
+        assert_eq!(fs::read_link(format!("{target}/boot"))?, Path::new("."));
+        assert!(!fs::exists(format!("{target}/stray"))?);
+        Ok(())
+    }
+
+    #[test]
+    fn a_mirror_of_an_absent_source_empties_the_target_but_its_excluded_paths()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("mirror_absent")?;
+        let source = format!("{root}/absent");
+        let target = format!("{root}/boot");
+        fixture::try_place_text(&format!("{target}/grub/grub.cfg"), "menu")?;
+        fixture::try_place_text(&format!("{target}/cymenixos/files/kernel"), "kernel")?;
+        let excluded_paths = vec!["cymenixos/files".to_owned()];
+
+        let outcome = FileSystem.try_mirror_directory(&source, &target, &excluded_paths);
+
+        assert_eq!(outcome, Ok(()));
+        assert!(!fs::exists(format!("{target}/grub"))?);
+        assert_eq!(
+            fs::read_to_string(format!("{target}/cymenixos/files/kernel"))?,
+            "kernel"
+        );
         Ok(())
     }
 }

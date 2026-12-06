@@ -16,6 +16,13 @@ pub trait FileSystem {
 
     fn try_copy_file(&self, source: &str, target: &str) -> Result<(), Self::Error>;
 
+    fn try_mirror_directory(
+        &self,
+        source: &str,
+        target: &str,
+        excluded_paths: &[String],
+    ) -> Result<(), Self::Error>;
+
     fn try_write_text(&self, path: &str, text: &str) -> Result<(), Self::Error>;
 
     fn try_read_size(&self, path: &str) -> Result<u64, Self::Error>;

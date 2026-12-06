@@ -18,10 +18,15 @@ the files no generation names any more: it places them where they fit, removes t
 where that suffices, runs the `growths` of `boot.json` through the port `volume_growth` while one
 enlarges the volume, leaves out the oldest machine generation the `retention` of the boot files does
 not keep, and refuses with the needed and the available bytes where nothing helps, before it removes,
-writes or adds anything. It follows the plan `boot` of the default flavor of the new machine
-generation, such as the archive of the early files its menu loads, writes the menu of the
-bootloader, removes the files no entry names, adds the new machine generation to the profile and
-removes the generations it left out from it. The menu lists the machine generations newest
+writes or adds anything. Before its first write, it saves the directory of the boot files and the
+directory of the menu, without the kernels and the initramfs below `files`, which a boot only adds,
+into `/run/cymenixos/boot_snapshot`. It then follows the plan `boot` of the default flavor of the
+new machine generation, such as the archive of the early files its menu loads, writes the menu of
+the bootloader and follows the plan `signature`. Where any of them fails, such as a signature
+without the card, it restores both directories from the snapshot, so the previous menu with its
+valid signatures and the previous archive stay, and ends with the error. Only once all of them
+succeeded does it remove the snapshot and the files no entry names, add the new machine generation
+to the profile and remove the generations it left out from it. The menu lists the machine generations newest
 first and the default flavor first inside every machine generation, every entry titled with its
 generation and its flavor, such as `cymenixos 3 of 5 gaming`, with the parameters of its record and
 `init`, the activation of its flavor generation. The header and the template of the menu come from
@@ -52,7 +57,8 @@ generation, `switch` realises a generation through the package store at the next
 and makes it current, and `roll_back` places the generation before the current one, or the home
 of the machine after the first one, which removes `homes/current_home`; a roll back while the home
 of the machine runs is an error. Every placement follows the plan `activation` of the generation.
-`machine_update` updates a machine from its configuration without privilege: it realises the
+`machine_update` updates a machine from its configuration without privilege: it refuses to build
+as root, since a private input reaches only the agent of the keys of a person, then realises the
 machine generation of a configuration through the package store, the location a request names or
 the default of the machine where it names none, compares the machine generation of the current
 flavor generation with the new one through `generation_comparison` where a current generation

@@ -49,6 +49,8 @@ use crate::synchronizer::parts::SynchronizerParts;
 use crate::synchronizer::record_path;
 use parts::TransitionParts;
 
+const BOOT_SNAPSHOT_DIRECTORY: &str = "/run/cymenixos/boot_snapshot";
+
 pub struct Transition<C: Composition> {
     file_system: C::FileSystem,
     record_reader: C::RecordReader,
@@ -113,6 +115,37 @@ fn stale_boot_file_names(placements: &[BootPlacement], present_names: &[String])
         .collect()
 }
 
+fn directory_containment(outer_directory: &str, inner_directory: &str) -> bool {
+    let outer_prefix = format!("{}/", outer_directory.trim_end_matches('/'));
+    inner_directory == outer_directory || inner_directory.starts_with(&outer_prefix)
+}
+
+fn boot_directories(boot_directory: &str, menu_path: &str) -> Vec<String> {
+    let menu_directory = menu_path
+        .rsplit_once('/')
+        .map_or(menu_path, |(parent, _)| parent);
+    if directory_containment(boot_directory, menu_directory) {
+        return vec![boot_directory.to_owned()];
+    }
+    if directory_containment(menu_directory, boot_directory) {
+        return vec![menu_directory.to_owned()];
+    }
+    vec![boot_directory.to_owned(), menu_directory.to_owned()]
+}
+
+fn excluded_boot_paths(directory: &str, files_directory: &str) -> Vec<String> {
+    let directory_prefix = format!("{}/", directory.trim_end_matches('/'));
+    files_directory
+        .strip_prefix(&directory_prefix)
+        .map(str::to_owned)
+        .into_iter()
+        .collect()
+}
+
+fn boot_snapshot_path(position: usize) -> String {
+    format!("{BOOT_SNAPSHOT_DIRECTORY}/{position}")
+}
+
 fn menu_relative_path(system_path: &str, mount_point: &str) -> String {
     let trimmed_mount_point = mount_point.trim_end_matches('/');
     let relative_path = system_path
@@ -159,42 +192,25 @@ impl<C: Composition> Transition<C> {
         let placed_files_directory = self.root.place_path(&files_directory);
         let (placements, released_generations) =
             self.try_settle_boot_space(files, &placed_files_directory, &mut machine_generations)?;
-        let generation_count = machine_generations.len();
-        let mut entries = Vec::new();
-        for machine_generation_path in machine_generations.iter().rev() {
-            let generation_placements = placements.iter().filter(|placement| {
-                placement.flavor_generation.machine_generation() == machine_generation_path
-            });
-            for placement in generation_placements {
-                let entry = self.try_install_boot_files(
-                    placement,
-                    &machine_generations,
-                    generation_count,
-                    &files_directory,
-                )?;
-                entries.push(entry);
-            }
-        }
-        self.synchronizer()
-            .try_follow_plan(&newest_generation, "boot")?;
         let record_menu = newest_record.menu();
-        let menu_parts = MenuParts {
-            header: record_menu.header().to_owned(),
-            entry_template: record_menu.entry_template().to_owned(),
-            entries,
-        };
-        let menu = Menu::from(menu_parts);
-        let menu_text = menu.to_string();
-        let record_menu_path = record_menu.path();
-        let menu_path = self.root.place_path(record_menu_path);
+        let directories = boot_directories(files.directory(), record_menu.path());
+        self.try_save_boot_directories(&directories, &files_directory)?;
+        let writing = self.try_write_boot(
+            &newest_generation,
+            &newest_record,
+            &placements,
+            &machine_generations,
+            &files_directory,
+        );
+        if let Err(error) = writing {
+            return Err(self.restoration_error(&directories, &files_directory, error));
+        }
         self.file_system
-            .try_write_text(&menu_path, &menu_text)
-            .map_err(|error| file_system_error(&menu_path, &error))?;
+            .try_remove_entry(BOOT_SNAPSHOT_DIRECTORY)
+            .map_err(|error| file_system_error(BOOT_SNAPSHOT_DIRECTORY, &error))?;
         let present_names = self.try_read_boot_file_names(&placed_files_directory)?;
         let stale_names = stale_boot_file_names(&placements, &present_names);
         self.try_remove_boot_files(&placed_files_directory, &stale_names)?;
-        self.synchronizer()
-            .try_follow_plan(&newest_generation, "signature")?;
         self.profile_store
             .try_add_generation(machine_generation)
             .map_err(|error| profile_error(&error))?;
@@ -204,6 +220,95 @@ impl<C: Composition> Transition<C> {
                 .map_err(|error| profile_error(&error))?;
         }
         Ok(())
+    }
+
+    fn try_write_boot(
+        &self,
+        newest_generation: &str,
+        newest_record: &BootRecord,
+        placements: &[BootPlacement],
+        machine_generations: &[String],
+        files_directory: &str,
+    ) -> Result<(), Error> {
+        let generation_count = machine_generations.len();
+        let mut entries = Vec::new();
+        for machine_generation_path in machine_generations.iter().rev() {
+            let generation_placements = placements.iter().filter(|placement| {
+                placement.flavor_generation.machine_generation() == machine_generation_path
+            });
+            for placement in generation_placements {
+                let entry = self.try_install_boot_files(
+                    placement,
+                    machine_generations,
+                    generation_count,
+                    files_directory,
+                )?;
+                entries.push(entry);
+            }
+        }
+        self.synchronizer()
+            .try_follow_plan(newest_generation, "boot")?;
+        let record_menu = newest_record.menu();
+        let menu_parts = MenuParts {
+            header: record_menu.header().to_owned(),
+            entry_template: record_menu.entry_template().to_owned(),
+            entries,
+        };
+        let menu = Menu::from(menu_parts);
+        let menu_text = menu.to_string();
+        let menu_path = self.root.place_path(record_menu.path());
+        self.file_system
+            .try_write_text(&menu_path, &menu_text)
+            .map_err(|error| file_system_error(&menu_path, &error))?;
+        self.synchronizer()
+            .try_follow_plan(newest_generation, "signature")
+    }
+
+    fn try_save_boot_directories(
+        &self,
+        directories: &[String],
+        files_directory: &str,
+    ) -> Result<(), Error> {
+        for (position, directory) in directories.iter().enumerate() {
+            let placed_directory = self.root.place_path(directory);
+            let snapshot = boot_snapshot_path(position);
+            let excluded_paths = excluded_boot_paths(directory, files_directory);
+            self.file_system
+                .try_mirror_directory(&placed_directory, &snapshot, &excluded_paths)
+                .map_err(|error| file_system_error(&placed_directory, &error))?;
+        }
+        Ok(())
+    }
+
+    fn try_restore_boot_directories(
+        &self,
+        directories: &[String],
+        files_directory: &str,
+    ) -> Result<(), Error> {
+        for (position, directory) in directories.iter().enumerate() {
+            let placed_directory = self.root.place_path(directory);
+            let snapshot = boot_snapshot_path(position);
+            let excluded_paths = excluded_boot_paths(directory, files_directory);
+            self.file_system
+                .try_mirror_directory(&snapshot, &placed_directory, &excluded_paths)
+                .map_err(|error| file_system_error(&placed_directory, &error))?;
+        }
+        Ok(())
+    }
+
+    fn restoration_error(
+        &self,
+        directories: &[String],
+        files_directory: &str,
+        error: Error,
+    ) -> Error {
+        match self.try_restore_boot_directories(directories, files_directory) {
+            Ok(()) => error,
+            Err(restoration) => Error::FileSystem {
+                path: BOOT_SNAPSHOT_DIRECTORY.to_owned(),
+                description: format!("restoration after {error} failed: {restoration}"),
+            },
+        }
     }
 
     fn try_settle_boot_space(
@@ -1357,6 +1462,73 @@ mod tests {
         assert_eq!(
             transition.profile_store.generations(),
             vec!["/nix/store/a-generation"]
+        );
+    }
+
+    #[test]
+    fn a_boot_whose_signature_fails_restores_the_menu_and_keeps_every_boot_file_it_found() {
+        let generations = ["/nix/store/a-generation", "/nix/store/b-generation"];
+        let transition = spaced_transition_factory(&generations, None, &[]);
+        let first = transition.try_boot("/nix/store/a-generation");
+        let menu_path = "/boot/grub/grub.cfg";
+        let archive_path = "/boot/cymenixos/early_files/archive";
+        let first_menu = transition.file_system.texts().get(menu_path).cloned();
+        transition
+            .file_system
+            .insert_entry_names("/boot/cymenixos/files", &["stale-kernel"]);
+        transition
+            .file_system
+            .insert_text(archive_path, "archive of a");
+        transition.plan_runner.insert_failing_plan_name("signature");
+
+        let second = transition.try_boot("/nix/store/b-generation");
+
+        let texts = transition.file_system.texts();
+        let operations = transition.file_system.operations();
+        assert_eq!(first, Ok(()));
+        assert!(matches!(second, Err(Error::Plan { .. })), "{second:?}");
+        assert_eq!(texts.get(menu_path).cloned(), first_menu);
+        assert_eq!(
+            texts.get(archive_path).map(String::as_str),
+            Some("archive of a")
+        );
+        assert!(
+            !operations.contains(&"remove /boot/cymenixos/files/stale-kernel".to_owned()),
+            "{operations:?}"
+        );
+        assert_eq!(
+            transition.profile_store.generations(),
+            vec!["/nix/store/a-generation"]
+        );
+    }
+
+    #[test]
+    fn a_boot_removes_the_stale_boot_files_only_once_the_signature_succeeded() {
+        let generations = ["/nix/store/a-generation"];
+        let transition = spaced_transition_factory(&generations, None, &[]);
+        transition
+            .file_system
+            .insert_entry_names("/boot/cymenixos/files", &["stale-kernel"]);
+
+        let outcome = transition.try_boot("/nix/store/a-generation");
+
+        let operations = transition.file_system.operations();
+        let plans = transition.plan_runner.plans();
+        let removal_position = operations
+            .iter()
+            .position(|operation| operation == "remove /boot/cymenixos/files/stale-kernel");
+        let snapshot_removal_position = operations
+            .iter()
+            .position(|operation| operation == "remove /run/cymenixos/boot_snapshot");
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            plans.last().map(String::as_str),
+            Some("/nix/store/a-generation/flavors/desktop/signature")
+        );
+        assert!(removal_position.is_some(), "{operations:?}");
+        assert!(
+            snapshot_removal_position < removal_position,
+            "{operations:?}"
         );
     }
 }

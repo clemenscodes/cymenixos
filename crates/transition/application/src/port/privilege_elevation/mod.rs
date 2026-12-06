@@ -27,6 +27,12 @@ pub enum TransitionStatus {
     Refusal { status: u8 },
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
+pub enum Privilege {
+    Person,
+    Root,
+}
+
 pub trait PrivilegeElevation {
     type Error: core::error::Error;
 
@@ -34,4 +40,6 @@ pub trait PrivilegeElevation {
         &self,
         transition: &ElevatedTransition,
     ) -> Result<TransitionStatus, Self::Error>;
+
+    fn try_read_privilege(&self) -> Result<Privilege, Self::Error>;
 }

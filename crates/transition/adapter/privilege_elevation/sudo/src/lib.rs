@@ -1,12 +1,17 @@
 use core::fmt;
+use std::fs;
+use std::os::unix::fs::MetadataExt as _;
 use std::process::Command;
 
 use transition_application::port::privilege_elevation;
 use transition_application::port::privilege_elevation::ElevatedTransition;
+use transition_application::port::privilege_elevation::Privilege;
 use transition_application::port::privilege_elevation::TransitionStatus;
 
 const PROGRAM_NAME: &str = "sudo";
 const TRANSITION_PROGRAM_NAME: &str = "cymenixos";
+const PROCESS_PATH: &str = "/proc/self";
+const ROOT_IDENTIFIER: u32 = 0;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Error {
@@ -68,6 +73,21 @@ impl privilege_elevation::PrivilegeElevation for PrivilegeElevation {
             status: refusal_status,
         })
     }
+
+    fn try_read_privilege(&self) -> Result<Privilege, Self::Error> {
+        let metadata = fs::metadata(PROCESS_PATH).map_err(|source| Error {
+            description: format!("{PROCESS_PATH}: {source}"),
+        })?;
+        let identifier = metadata.uid();
+        Ok(privilege(identifier))
+    }
+}
+
+fn privilege(identifier: u32) -> Privilege {
+    if identifier == ROOT_IDENTIFIER {
+        return Privilege::Root;
+    }
+    Privilege::Person
 }
 
 #[cfg(test)]
@@ -92,5 +112,17 @@ mod tests {
                 "/nix/store/b-generation".to_owned(),
             ]
         );
+    }
+
+    #[test]
+    fn the_identifier_0_is_root_and_every_other_identifier_a_person() {
+        let root_identifier = 0;
+        let person_identifier = 1000;
+
+        let root_privilege = privilege(root_identifier);
+        let person_privilege = privilege(person_identifier);
+
+        assert_eq!(root_privilege, Privilege::Root);
+        assert_eq!(person_privilege, Privilege::Person);
     }
 }

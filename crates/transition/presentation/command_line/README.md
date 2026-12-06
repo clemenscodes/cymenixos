@@ -45,7 +45,9 @@ at the machine of the host name in `/etc/hostname` where the reference names no 
 and every argument after `--`, such as `cymenixos switch -- --show-trace`. They compare the machine
 generation that runs now with the new one through `nvd diff` and hand the new one to `sudo
 cymenixos switch <generation>` or `sudo cymenixos boot <generation>`, so only the transition runs as
-root, and end with its status. `--root` takes a generation only.
+root, and end with its status. As root, such as through `sudo cymenixos switch`, they build
+nothing and end with `error: cymenixos: build: refused as root, run without sudo`. `--root` takes a
+generation only.
 
 `cymenixos install <generation>` installs the storage the generation declares and the generation
 itself onto the real disks below `/mnt`; with `--plan` it reports every layer and changes nothing,
