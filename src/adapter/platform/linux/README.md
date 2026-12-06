@@ -63,7 +63,10 @@ package the machine runs.
 preferences of its users, and yields its errors, or its outcome, the generation of every flavor,
 the entries of the generation of every flavor and the manifest of its instances, and the
 generation of the machine, which contains `flavors.json`, with the default flavor and every
-flavor, and every flavor below `flavors`. The generation of a flavor is its file hierarchy, so a
+flavor, `reference.json`, the reference of the machine, `module_system.reference.machine` of the
+tree and the instances of the check of its configuration, which `cymenixos explain` reads and which
+the machine also yields as `reference`, and every flavor below `flavors`. The generation of a flavor
+is its file hierarchy, so a
 flavor without a node at `base.hierarchy` is an error at that node, and it contains at
 `homes/<name>` the home of every user the preferences bind in that flavor, built by `home` from
 the directory of the services of that user the account services of the flavor name in their

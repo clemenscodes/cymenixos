@@ -54,6 +54,7 @@ let
     }
     // editor_packages;
   plan_file = import ./plan_file { inherit packages; };
+  printable_value = import ./printable_value;
   structures = import ./structures { inherit core; };
   session_environment = import ./session_environment { inherit core; };
   paths = {
@@ -321,6 +322,13 @@ let
           farm_entries = flavor_entries flavor;
         in
         linkFarm "flavor-${flavor}" farm_entries;
+      reference = printable_value (
+        core.module_system.reference.machine {
+          inherit tree;
+          inherit (outcome.configuration_check) instances;
+        }
+      );
+      reference_record = writeText "reference.json" (toJSON reference);
       flavors_record = writeText "flavors.json" (toJSON {
         inherit default_flavor;
         flavors = flavor_names;
@@ -343,6 +351,10 @@ let
         {
           name = "flavors.json";
           path = flavors_record;
+        }
+        {
+          name = "reference.json";
+          path = reference_record;
         }
       ]
       ++ map storage_entry storage_documents
@@ -431,6 +443,7 @@ let
         errors = [ ];
         inherit
           outcome
+          reference
           generation
           default_flavor
           flavors

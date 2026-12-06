@@ -6,6 +6,7 @@ let
   inherit (builtins)
     all
     attrNames
+    concatMap
     elem
     elemAt
     filter
@@ -529,5 +530,52 @@ in
       alice = true;
       bob = true;
     };
+  }
+  {
+    name = "the reference of a machine names the adapter of its kernel";
+    outcome =
+      let
+        kernel_presence = node: node.key == "flavors.(flavor).startup.kernel";
+        kernel = head (filter kernel_presence machine.reference);
+        instance_adapter = instance: instance.adapter;
+      in
+      map instance_adapter kernel.instances;
+    expectation = [ "linux" ];
+  }
+  {
+    name = "the reference of a machine names the package of a setting by its name";
+    outcome =
+      let
+        containers_presence =
+          node: node.key == "flavors.(flavor).virtualization.containers.(engine)";
+        containers = head (filter containers_presence machine.reference);
+        podman_presence = record: record.name == "podman";
+        podman = head (filter podman_presence containers.adapters);
+        package_presence = record: record.path == [ "package" ];
+        package = head (filter package_presence podman.settings);
+      in
+      match "podman-[0-9.]+" package.default != null;
+    expectation = true;
+  }
+  {
+    name = "every port and every adapter of the tree has the text of its README";
+    outcome =
+      let
+        offer = core.module_system.reference.offer platform.cymenixos.tree;
+        port_presence = node: node.variant == "port";
+        text_absence = value: value.description == null || value.description == "";
+        adapter_absences =
+          node:
+          let
+            absent_adapters = filter text_absence node.adapters;
+            adapter_text = adapter: "${node.key} ${adapter.name}";
+          in
+          map adapter_text absent_adapters;
+        port_nodes = filter port_presence offer;
+        node_key = node: node.key;
+        absent_ports = map node_key (filter text_absence port_nodes);
+      in
+      absent_ports ++ concatMap adapter_absences port_nodes;
+    expectation = [ ];
   }
 ]
