@@ -168,6 +168,11 @@ in
     ];
   }
   {
+    name = "the bluetooth daemon starts only once the system bus runs";
+    outcome = map (port: port.key) (builtins.head (services { })).dependencies;
+    expectation = [ "flavors.(flavor).services.message_bus" ];
+  }
+  {
     name = "a manager adds its mechanism as a second service";
     outcome = map service_summary (services managed_settings);
     expectation = [

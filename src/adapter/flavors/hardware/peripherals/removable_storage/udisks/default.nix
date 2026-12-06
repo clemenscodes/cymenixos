@@ -11,6 +11,7 @@ let
     name = "udisks";
     log.name = "udisks";
     invocation = process.invocation "${udisks2}/libexec/udisks2/udisksd" [ ];
+    dependencies = [ ports.flavors.services.message_bus ];
   };
 in
 adapter {

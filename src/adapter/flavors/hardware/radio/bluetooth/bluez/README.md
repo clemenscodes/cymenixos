@@ -2,6 +2,7 @@
 
 The adapter `bluez` of the port `flavors.(flavor).hardware.radio.bluetooth`, with the bluez of its
 `package`, that of nixpkgs by default. It runs the daemon of BlueZ as the service `bluetooth`,
+which starts only once the system bus runs, since the daemon ends where it finds no bus, and
 writes `/etc/bluetooth/main.conf` from the `controller` of the port and the `enabled_features` of
 its settings, and `/etc/bluetooth/input.conf`, which states whether the `human_interface_devices`
 of its settings are handled by the `kernel`, as by default, or by the daemon in `userspace`.

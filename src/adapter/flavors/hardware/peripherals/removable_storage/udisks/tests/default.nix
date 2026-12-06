@@ -74,6 +74,11 @@ in
     };
   }
   {
+    name = "udisks starts only once the system bus runs";
+    outcome = map (port: port.key) service.dependencies;
+    expectation = [ "flavors.(flavor).services.message_bus" ];
+  }
+  {
     name = "the devices receive the rule file of udisks";
     outcome = map package_file (received_value "hardware.devices").rules.files;
     expectation = [ "/lib/udev/rules.d/80-udisks2.rules" ];

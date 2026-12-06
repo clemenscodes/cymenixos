@@ -163,6 +163,7 @@ adapter {
           "--configfile"
           "/etc/bluetooth/main.conf"
         ];
+        dependencies = [ ports.flavors.services.message_bus ];
       };
     in
     {
