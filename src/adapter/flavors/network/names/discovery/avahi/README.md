@@ -2,7 +2,8 @@
 
 The adapter `avahi` of the port `flavors.(flavor).network.names.discovery`: `avahi-daemon` as
 the service `avahi`, which publishes the name of the machine through multicast DNS in the domain
-`local` and responds for it on the local network, running as the account `avahi` and configured
+`local` and responds for it on the local network, running as the account `avahi`, beside the group `netdev`, which its policy of the bus names as the
+accounts that may change the daemon, and configured
 by `/etc/avahi/avahi-daemon.conf`: no domain, no hardware information,
 no workstation, no reflector and no limits of resources. The daemon takes the host name of
 the kernel, which the identity of the machine sets. It opens UDP port 5353 in the firewall and

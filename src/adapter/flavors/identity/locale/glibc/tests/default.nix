@@ -65,4 +65,12 @@ in
     outcome = map (file: file.path) hierarchy.configuration_files;
     expectation = [ "/etc/locale.conf" ];
   }
+  {
+    name = "the interface of the locale states its language and its archive";
+    outcome = outcome.interface;
+    expectation = {
+      language_tag = "de_DE.UTF-8";
+      archive = "/usr/lib/locale/locale-archive";
+    };
+  }
 ]

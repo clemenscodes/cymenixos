@@ -39,6 +39,10 @@ adapter {
       configuration = writeText "locale.conf" (concatLines lines);
     in
     {
+      interface = {
+        inherit (node) language_tag;
+        archive = archive_variable.value;
+      };
       contributions = [
         (contribution ports.flavors.base.hierarchy {
           programs = [ glibcLocales ];

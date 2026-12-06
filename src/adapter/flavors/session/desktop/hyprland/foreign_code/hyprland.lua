@@ -48,6 +48,7 @@ end)
 
 -- Wake the display from NightLight's display off on any key or mouse movement
 hl.config({ misc = { key_press_enables_dpms = true, mouse_move_enables_dpms = true } })
+hl.config({ debug = { disable_time = false } })
 
 local mod = "SUPER"
 

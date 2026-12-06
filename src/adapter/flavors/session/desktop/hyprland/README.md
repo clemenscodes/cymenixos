@@ -51,3 +51,6 @@ It states to the authorization of its flavor that its account needs `graphics.us
 the desktop as its role, so a flavor whose authorization does not grant it to the user is a grant
 absence at the grants of that user in the authorization, which names the user, the desktop and the
 grant.
+
+Its log, `hyprland.log` below the directory of its instance, states the time of every line, so the
+start of a session shows where it spends its time.

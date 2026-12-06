@@ -91,6 +91,7 @@ adapter {
   dependencies = {
     login = type.adapter ports.flavors.session.login;
     userland = type.adapter ports.flavors.base.userland;
+    locale = type.option (type.adapter ports.flavors.identity.locale);
   };
   settings = structure "sddm" {
     package = field type.derivation { default = kdePackages.sddm; };
@@ -178,11 +179,22 @@ adapter {
       configuration = ini.generate "sddm.conf" (
         general_sections // server_section // login_section
       );
+      inherit (dependencies) locale;
+      locale_environment =
+        if locale == null then
+          { }
+        else
+          {
+            LANG = locale.language_tag;
+            LOCALE_ARCHIVE = locale.archive;
+          };
       service = {
         name = "sddm";
         log.name = "sddm";
         dependencies = [ ports.flavors.session.login ];
-        invocation = process.invocation "${sddm}/bin/sddm" [ ];
+        invocation = process.invocation "${sddm}/bin/sddm" [ ] // {
+          environment = locale_environment;
+        };
       };
       outcome = {
         contributions = [

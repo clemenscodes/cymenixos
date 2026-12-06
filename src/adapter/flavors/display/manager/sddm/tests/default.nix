@@ -67,6 +67,10 @@ let
       dependencies = {
         login = { inherit actions; };
         userland.shell.refusal = "/usr/bin/nologin";
+        locale = {
+          language_tag = "de_DE.UTF-8";
+          archive = "/usr/lib/locale/locale-archive";
+        };
       };
     };
   outcome = yielded login_actions node;
@@ -317,5 +321,17 @@ in
       [ "/sddm" ]
       [ "/sddm" ]
     ];
+  }
+  {
+    name = "SDDM speaks the language of the locale of its flavor";
+    outcome =
+      let
+        init = contribution_value { } "flavors.(flavor).startup.init";
+      in
+      (head init.services).invocation.environment;
+    expectation = {
+      LANG = "de_DE.UTF-8";
+      LOCALE_ARCHIVE = "/usr/lib/locale/locale-archive";
+    };
   }
 ]

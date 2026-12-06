@@ -91,6 +91,7 @@ adapter {
             nssmdns
           ];
           service_accounts = [ { name = "avahi"; } ];
+          groups = [ "netdev" ];
           host_names.sources = [ "mdns4_minimal [NOTFOUND=return]" ];
           directories = [
             { path = "/run/nscd"; }

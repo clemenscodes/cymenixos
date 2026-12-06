@@ -26,3 +26,7 @@ every account from identifier 1000 on. The greeter, `sddm-greeter`, admits the a
 `sddm` alone without a password, and the automatic login every ordinary account, both through the
 admission `passage`, which the stack of authentication turns into its own format. The bus receives
 the policy of SDDM.
+
+Where the flavor has a locale, the service `sddm` starts with `LANG` set to its `language_tag` and
+`LOCALE_ARCHIVE` to its `archive`, so SDDM and its greeter speak the language of the flavor instead
+of the locale `C`.
