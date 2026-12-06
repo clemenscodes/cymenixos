@@ -52,16 +52,24 @@ let
     type = gtk.port.settings;
     value = { };
   };
-  contribution =
-    dependencies:
+  adapter_settings =
+    value:
+    filling {
+      type = gtk.settings;
+      inherit value;
+    };
+  themed_contribution =
+    settings_value: dependencies:
     let
       outcome = gtk.implementation {
         node = toolkit_node;
+        settings = adapter_settings settings_value;
         inherit dependencies;
         entries.user = "alice";
       };
     in
     elemAt outcome.contributions 0;
+  contribution = themed_contribution { };
   home = dependencies: (contribution dependencies).value;
   reception_errors =
     dependencies:
@@ -99,6 +107,7 @@ let
         type = gtk.port.settings;
         value.appearance = exception;
       };
+      settings = adapter_settings { };
       inherit dependencies;
       entries.user = "alice";
     };
@@ -240,6 +249,48 @@ in
         [ "#0000ff" ]
         [ "#ff0000" ]
       ];
+    };
+  }
+  {
+    name = "a widget theme of gtk is named by every settings file and dconf and joins the programs";
+    outcome =
+      let
+        widget_package = writeText "colloid" "";
+        themed_home =
+          (themed_contribution {
+            widget_theme = {
+              name = "Colloid-Dark-Catppuccin";
+              package = widget_package;
+            };
+          } empty_dependencies).value;
+        interface_step = head themed_home.activation.steps;
+        argument_text =
+          position: (elemAt interface_step.invocation.arguments position).text;
+      in
+      {
+        settings = file_source ".config/gtk-3.0/settings.ini" themed_home;
+        second_version = file_source ".config/gtk-2.0/settings.ini" themed_home;
+        interface = map argument_text [
+          4
+          5
+        ];
+        package = builtins.elem widget_package themed_home.programs;
+      };
+    expectation = {
+      settings = text_source "settings.ini" ''
+        [Settings]
+        gtk-application-prefer-dark-theme=1
+        gtk-theme-name=Colloid-Dark-Catppuccin
+      '';
+      second_version = text_source "gtkrc-2.0" ''
+        gtk-theme-name = "Colloid-Dark-Catppuccin"
+        gtk-application-prefer-dark-theme=1
+      '';
+      interface = [
+        "gtk-theme"
+        "'Colloid-Dark-Catppuccin'"
+      ];
+      package = true;
     };
   }
   {

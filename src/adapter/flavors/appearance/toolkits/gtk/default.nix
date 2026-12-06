@@ -13,6 +13,8 @@ let
     contribution
     ports
     process
+    structure
+    type
     ;
   inherit (cymenixos.packages)
     dbus
@@ -31,6 +33,11 @@ let
     optionals
     ;
   inherit (cymenixos.ports) preferences;
+  inherit (structure) field;
+  widget_theme_structure = structure "gtk widget theme" {
+    name = field type.text { };
+    package = field type.derivation { };
+  };
   font_text = font: "${font.family} ${toString font.size}";
   value_presence = entry: entry.value != null;
   stated_entries = named_values: filter value_presence named_values;
@@ -101,9 +108,13 @@ adapter {
   port = ports.flavors.appearance.toolkits;
   name = "gtk";
   receivers = [ preferences ];
+  settings = structure "gtk" {
+    widget_theme = field (type.option widget_theme_structure) { default = null; };
+  };
   implementation =
     {
       node,
+      settings,
       dependencies,
       entries,
       ...
@@ -160,7 +171,11 @@ adapter {
       cursor_name = if cursor == null then null else cursor.name;
       cursor_size = if cursor == null then null else toString cursor.size;
       icons_name = if icons == null then null else icons.name;
+      inherit (settings) widget_theme;
+      widget_theme_name = if widget_theme == null then null else widget_theme.name;
+      widget_theme_packages = optional (widget_theme != null) widget_theme.package;
       settings_entries = stated_entries [
+        (nameValuePair "gtk-theme-name" widget_theme_name)
         (nameValuePair "gtk-cursor-theme-name" cursor_name)
         (nameValuePair "gtk-cursor-theme-size" cursor_size)
         (nameValuePair "gtk-icon-theme-name" icons_name)
@@ -191,6 +206,7 @@ adapter {
       };
       color_scheme = if theme_presence then scheme_names.${theme_mode} else null;
       interface_entries = stated_entries [
+        (nameValuePair "gtk-theme" widget_theme_name)
         (nameValuePair "font-name" font_name)
         (nameValuePair "cursor-theme" cursor_name)
         (nameValuePair "icon-theme" icons_name)
@@ -225,7 +241,8 @@ adapter {
             hicolor-icon-theme
             dconf
             desktop_entry
-          ];
+          ]
+          ++ widget_theme_packages;
           files = [
             (settings_entry "gtk-2.0" second_version_settings)
             (settings_entry "gtk-3.0" settings_file)
