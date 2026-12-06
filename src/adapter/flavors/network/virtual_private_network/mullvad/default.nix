@@ -36,8 +36,9 @@ let
     isolation = "mullvad lan set block";
   };
   blocking_option = kind: "--block-${content_options.${kind}}";
+  device_directory = "/etc/mullvad-vpn";
   state_directories = [
-    "/etc/mullvad-vpn"
+    device_directory
     "/var/cache/mullvad-vpn"
     "/var/log/mullvad-vpn"
   ];
@@ -69,6 +70,7 @@ adapter {
   receivers = [
     ports.flavors.startup.init
     ports.flavors.base.hierarchy
+    ports.system.storage.persistence
   ];
   settings = structure "mullvad" {
     blocked_content = list_field content_kind;
@@ -159,6 +161,14 @@ adapter {
             }
           ];
           steps.transition = transition_steps;
+        })
+        (contribution ports.system.storage.persistence {
+          directories = [
+            {
+              path = device_directory;
+              mode = "0700";
+            }
+          ];
         })
       ];
     };

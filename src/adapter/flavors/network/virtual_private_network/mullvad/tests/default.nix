@@ -165,7 +165,20 @@ in
     expectation = [
       "flavors.startup.init"
       "flavors.base.hierarchy"
+      "system.storage.persistence"
     ];
+  }
+  {
+    name = "a mullvad keeps its device and its settings across a renewed root";
+    outcome = receiver_contribution isolated "system.storage.persistence";
+    expectation = {
+      directories = [
+        {
+          path = "/etc/mullvad-vpn";
+          mode = "0700";
+        }
+      ];
+    };
   }
   {
     name = "a mullvad runs its daemon and its setup as services";
