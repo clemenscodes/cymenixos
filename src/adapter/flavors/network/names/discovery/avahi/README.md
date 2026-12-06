@@ -17,4 +17,8 @@ glibc of nixpkgs loads no module of names from `/usr/lib`, so the service `name_
 `nsncd` with that library on its path, responds to every lookup on `/run/nscd/socket`, which that
 glibc queries first.
 
-The daemon writes its log to its standard error, which the log of its service keeps.
+The daemon starts only once the system bus runs, since it announces itself there at its start, and
+it has the same library on its path, so its own lookup finds the module of mDNS and it publishes
+with the support of NSS. The directory `/etc/avahi/services`, which it reads for the services
+it publishes, exists and is empty. The daemon writes its log to its standard error, which the log
+of its service keeps.

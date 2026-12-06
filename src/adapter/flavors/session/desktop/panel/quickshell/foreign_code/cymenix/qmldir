@@ -5,6 +5,7 @@ singleton Brightness 1.0 Brightness.qml
 singleton NightLight 1.0 NightLight.qml
 singleton Rgb 1.0 Rgb.qml
 singleton Keylight 1.0 Keylight.qml
+singleton Widgets 1.0 Widgets.qml
 Pill 1.0 Pill.qml
 JsonPill 1.0 JsonPill.qml
 SliderPopup 1.0 SliderPopup.qml

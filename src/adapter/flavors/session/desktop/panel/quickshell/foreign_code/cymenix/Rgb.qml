@@ -83,7 +83,7 @@ QtObject {
     }
 
     readonly property Timer _poll: Timer {
-        running: true
+        running: Widgets.lighting
         interval: 5000
         repeat: true
         triggeredOnStart: true

@@ -12,10 +12,7 @@ let
     prepended_archives = [ "${microcode-intel}/intel-ucode.img" ];
   };
   kernel_work = {
-    parameters = [
-      "i915.fastboot=1"
-      "i915.enable_gvt=1"
-    ];
+    parameters = [ "i915.enable_gvt=1" ];
   };
 in
 adapter {

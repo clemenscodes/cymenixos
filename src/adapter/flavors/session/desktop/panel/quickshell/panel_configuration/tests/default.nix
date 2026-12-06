@@ -6,6 +6,7 @@ let
     source = "/panel";
     theme_file = "/theme.qml";
     power_menu_file = "/power_menu.qml";
+    widgets_file = "/widgets.qml";
   };
 in
 [
@@ -31,6 +32,13 @@ in
     name = "the power menu of the flavor replaces the power menu of the source";
     outcome =
       match ".*cp \"/power_menu.qml\" \"[$]out/PowerMenu.qml\".*" configuration.installPhase
+      != null;
+    expectation = true;
+  }
+  {
+    name = "the widgets of the flavor replace the widgets of the source";
+    outcome =
+      match ".*cp \"/widgets.qml\" \"[$]out/Widgets.qml\".*" configuration.installPhase
       != null;
     expectation = true;
   }

@@ -109,14 +109,22 @@ let
     interval.milliseconds = 100;
     time_bound.milliseconds = 15000;
   };
+  readiness_program = writeShellApplication {
+    name = "readiness";
+    runtimeInputs = [ runit ];
+    text = ''
+      service_directory="$1"
+      if [ ! -p "$service_directory/supervise/ok" ]; then
+        exit 1
+      fi
+      sv -w 1 check "$service_directory" > /dev/null
+    '';
+  };
   readiness_step =
     dependency_service:
     let
       inherit (dependency_service) name;
-      check_invocation = process.invocation "${runit}/bin/sv" [
-        "-w"
-        "1"
-        "check"
+      check_invocation = process.invocation "${readiness_program}/bin/readiness" [
         "${service_path}/${name}"
       ];
     in

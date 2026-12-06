@@ -98,4 +98,9 @@ in
     outcome = setting_variants { unknown = true; };
     expectation = [ "field_excess" ];
   }
+  {
+    name = "thermald starts only once the system bus runs, whose name it takes";
+    outcome = map (port: port.key) service.dependencies;
+    expectation = [ "flavors.(flavor).services.message_bus" ];
+  }
 ]

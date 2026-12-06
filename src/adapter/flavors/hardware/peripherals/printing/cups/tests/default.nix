@@ -164,14 +164,21 @@ in
     ];
   }
   {
-    name = "the browser of CUPS finds the programs of CUPS in its path";
+    name = "the browser of CUPS finds the programs of CUPS and the basic programs in its path";
     outcome = {
       package = package_name discovery_service.invocation.program;
-      path = package_file discovery_service.invocation.environment.PATH;
+      path = map package_file (
+        builtins.filter builtins.isString (
+          builtins.split ":" discovery_service.invocation.environment.PATH
+        )
+      );
     };
     expectation = {
       package = "cups-browsed";
-      path = "/bin";
+      path = [
+        "/bin"
+        "/bin"
+      ];
     };
   }
   {
@@ -385,5 +392,20 @@ in
       "ErrorLog stderr"
       "PageLog stderr"
     ];
+  }
+  {
+    name = "the helper of the policies waits for the bus and for the socket of the print server";
+    outcome =
+      let
+        helper = elemAt (received_value { } "startup.init").services 1;
+      in
+      {
+        dependencies = map (port: port.key) helper.dependencies;
+        program = baseNameOf helper.invocation.program;
+      };
+    expectation = {
+      dependencies = [ "flavors.(flavor).services.message_bus" ];
+      program = "cups-pk-helper-start";
+    };
   }
 ]

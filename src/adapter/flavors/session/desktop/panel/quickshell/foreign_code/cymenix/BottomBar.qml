@@ -237,7 +237,7 @@ PanelWindow {
             Layout.alignment: Qt.AlignVCenter
             tooltipHost: barTooltip
             tooltipHostWindow: bar
-            command: ["wootswitch", "list", "--waybar"]
+            command: Widgets.keyboardSwitch ? ["wootswitch", "list", "--waybar"] : []
             intervalMs: 1000
             onLeftClick: () => Quickshell.execDetached(["wootswitch", "switch", "--next"])
             onRightClick: () => Quickshell.execDetached(["wootswitch", "switch", "--previous"])

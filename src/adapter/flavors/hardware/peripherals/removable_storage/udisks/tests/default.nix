@@ -113,4 +113,11 @@ in
     outcome = setting_variants { unknown = true; };
     expectation = [ "field_excess" ];
   }
+  {
+    name = "udisks reads the configuration its package states";
+    outcome =
+      map (file: file.path)
+        (received_value "base.hierarchy").configuration_files;
+    expectation = [ "/etc/udisks2/udisks2.conf" ];
+  }
 ]

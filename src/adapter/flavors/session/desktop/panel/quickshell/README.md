@@ -13,7 +13,11 @@ node laid over it, or with the look of `foreign_code/default_look.json` where th
 neither. Where the person has icons, `QS_ICON_THEME` in the session of its user names the theme
 of icons of the appearance, with the exception of the node laid over it, and Quickshell looks every
 icon up in it, since the configuration `cymenix` names no theme of icons of its own; a
-configuration of its own that does, through the pragma `IconTheme`, keeps its own. The
+configuration of its own that does, through the pragma `IconTheme`, keeps its own. It
+replaces the `Widgets.qml` of `cymenix` with the `widgets` of the `configuration`, each off by
+default, so a widget polls its program only on a machine that has it: `graphics_load` the load of
+the graphics through `qs-nvidia`, `keyboard_switch` the keyboard of `wootswitch`, `lighting` the
+lighting of `rgb-status` and `key_lights` the lights of `keylight`. The
 configuration `cymenix` is an integrated panel: its bars, the launcher of applications, the center
 and the popups of the notifications, the menu of power, the menu of Bluetooth, the picker of emoji
 and the night light. Since it owns

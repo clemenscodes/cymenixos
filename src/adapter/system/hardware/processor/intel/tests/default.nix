@@ -70,10 +70,7 @@ in
   {
     name = "the kernel receives the parameters of the graphics of the processor";
     outcome = contribution_value 1;
-    expectation.parameters = [
-      "i915.fastboot=1"
-      "i915.enable_gvt=1"
-    ];
+    expectation.parameters = [ "i915.enable_gvt=1" ];
   }
   {
     name = "the hierarchy provides the tools of the graphics of the processor";

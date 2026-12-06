@@ -332,6 +332,12 @@ in
         inherit (step) name retry;
         program = baseNameOf step.invocation.program;
         arguments = map argument_text step.invocation.arguments;
+        waits_for_supervision =
+          let
+            script = head (match "script:(.*)/bin/readiness" step.invocation.program);
+            presence = text: cymenixos.packages.lib.hasInfix text script;
+          in
+          presence "-p \"$service_directory/supervise/ok\"" && presence "sv -w 1 check";
       };
     expectation = {
       name = "readiness dbus";
@@ -339,13 +345,9 @@ in
         interval.milliseconds = 100;
         time_bound.milliseconds = 15000;
       };
-      program = "sv";
-      arguments = [
-        "-w"
-        "1"
-        "check"
-        "/run/runit/service/dbus"
-      ];
+      program = "readiness";
+      arguments = [ "/run/runit/service/dbus" ];
+      waits_for_supervision = true;
     };
   }
   {

@@ -46,8 +46,11 @@ without a logging is an error that names the dependency `logging`.
 
 A service that depends on ports, by their values in `dependencies`, waits for every service that
 the node of such a port contributes: its `run` follows, before it hands off to its invocation, a
-step for every such service that runs `sv -w 1 check`, which waits up to one second itself, and
-repeats it every 100 milliseconds for up to 15 seconds until the service is ready. A service whose
+step for every such service that runs the program `readiness`: it fails at once while `runsv` has
+not yet created the supervision of that service, its `supervise/ok`, and otherwise runs
+`sv -w 1 check`, which waits up to one second itself, so no step ever asks a supervision that does
+not exist yet; the step repeats it every 100 milliseconds for up to 15 seconds until the service is
+ready. A service whose
 readiness is a `probe` gets a `check` beside its `run`, a plan that hands off to its probe, which
 `sv check` runs; any other service is ready once it runs. A dependency on a port that contributes
 no service, a readiness of `notification`, which runit cannot realize, and services that wait for

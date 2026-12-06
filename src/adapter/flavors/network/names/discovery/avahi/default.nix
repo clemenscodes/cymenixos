@@ -25,7 +25,10 @@ let
     {
       name = "avahi";
       log.name = "avahi";
-      invocation = process.invocation daemon_program daemon_arguments;
+      invocation = process.invocation daemon_program daemon_arguments // {
+        environment.LD_LIBRARY_PATH = "${nssmdns}/lib";
+      };
+      dependencies = [ ports.flavors.services.message_bus ];
     }
     {
       name = "name_service_cache";
@@ -89,7 +92,10 @@ adapter {
           ];
           service_accounts = [ { name = "avahi"; } ];
           host_names.sources = [ "mdns4_minimal [NOTFOUND=return]" ];
-          directories = [ { path = "/run/nscd"; } ];
+          directories = [
+            { path = "/run/nscd"; }
+            { path = "/etc/avahi/services"; }
+          ];
           configuration_files = [
             {
               path = "/etc/avahi/avahi-daemon.conf";

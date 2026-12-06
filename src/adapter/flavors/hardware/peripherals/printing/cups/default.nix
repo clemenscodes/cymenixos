@@ -74,11 +74,20 @@ let
     {
       name = "cups-pk-helper";
       log.name = "cups-pk-helper";
-      invocation =
-        process.invocation "${cups-pk-helper}/libexec/cups-pk-helper-mechanism"
-          [ ];
+      invocation = process.invocation "${helper_start}/bin/cups-pk-helper-start" [ ];
+      dependencies = [ ports.flavors.services.message_bus ];
     }
   ];
+  helper_start = writeShellApplication {
+    name = "cups-pk-helper-start";
+    runtimeInputs = [ coreutils ];
+    text = ''
+      until [ -S /run/cups/cups.sock ]; do
+        sleep 0.1
+      done
+      exec ${cups-pk-helper}/libexec/cups-pk-helper-mechanism
+    '';
+  };
   discovery_invocation =
     process.invocation "${cups-browsed}/bin/cups-browsed"
       [ ];
@@ -86,7 +95,7 @@ let
     name = "cups-browsed";
     log.name = "cups-browsed";
     invocation = discovery_invocation // {
-      environment.PATH = "${cups}/bin";
+      environment.PATH = "${cups}/bin:${coreutils}/bin";
     };
   };
   discovery_file = {

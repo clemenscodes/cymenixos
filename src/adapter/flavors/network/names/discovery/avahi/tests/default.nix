@@ -91,8 +91,26 @@ in
     expectation = {
       host_names.sources = [ "mdns4_minimal [NOTFOUND=return]" ];
       service_accounts = [ { name = "avahi"; } ];
-      directories = [ { path = "/run/nscd"; } ];
+      directories = [
+        { path = "/run/nscd"; }
+        { path = "/etc/avahi/services"; }
+      ];
       files = [ "/etc/avahi/avahi-daemon.conf" ];
+    };
+  }
+  {
+    name = "avahi starts only once the system bus runs and finds the mDNS module of NSS itself";
+    outcome =
+      let
+        daemon_service = head services;
+      in
+      {
+        dependencies = map (port: port.key) daemon_service.dependencies;
+        library = daemon_service.invocation.environment.LD_LIBRARY_PATH;
+      };
+    expectation = {
+      dependencies = [ "flavors.(flavor).services.message_bus" ];
+      library = cache_library;
     };
   }
 ]

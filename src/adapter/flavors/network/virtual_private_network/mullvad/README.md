@@ -31,3 +31,10 @@ while the daemon is not connected, and the start step `mullvad_early_firewall` r
 `mullvad-daemon --initialize-early-boot-firewall` at every start of the machine, after its
 activation and before any service, so the rules of the firewall block the network before the
 connection of the network comes up and until the daemon takes them over.
+
+The daemon starts once the machine has a default route, through `mullvad-daemon-start`, and logs
+what it does without its messages of debugging, so it never validates its device or asks for the
+account while no network exists; until then the early firewall of `lockdown` blocks the network,
+so no packet leaves before the daemon takes over. The setup waits for the socket of the daemon,
+`/var/run/mullvad-vpn`, before it asks the daemon anything. Its cache in `/var/cache/mullvad-vpn`,
+with the relays and the versions it knows, persists beside its device, so every start finds them.

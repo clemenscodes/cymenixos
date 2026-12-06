@@ -91,6 +91,22 @@ let
       source = ../foreign_code/cymenix;
       theme_file = writeText "Theme.qml" (theme_text palette);
       power_menu_file = writeText "PowerMenu.qml" power_menu_text;
+      widgets_file = writeText "Widgets.qml" (
+        replaceStrings
+          [
+            "@graphics_load@"
+            "@keyboard_switch@"
+            "@lighting@"
+            "@key_lights@"
+          ]
+          [
+            "false"
+            "false"
+            "false"
+            "false"
+          ]
+          (readFile ../foreign_code/cymenix/Widgets.qml)
+      );
     };
   theme_adapter =
     cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;

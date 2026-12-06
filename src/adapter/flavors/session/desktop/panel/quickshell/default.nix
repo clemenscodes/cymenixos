@@ -34,6 +34,30 @@ let
     name = "cymenix";
     directory = "${./foreign_code/cymenix}";
   };
+  widgets = structure "quickshell widgets" {
+    graphics_load = field type.boolean { default = false; };
+    keyboard_switch = field type.boolean { default = false; };
+    lighting = field type.boolean { default = false; };
+    key_lights = field type.boolean { default = false; };
+  };
+  widgets_template = readFile ./foreign_code/cymenix/Widgets.qml;
+  boolean_text = value: if value then "true" else "false";
+  widgets_text =
+    stated_widgets:
+    replaceStrings
+      [
+        "@graphics_load@"
+        "@keyboard_switch@"
+        "@lighting@"
+        "@key_lights@"
+      ]
+      [
+        (boolean_text stated_widgets.graphics_load)
+        (boolean_text stated_widgets.keyboard_switch)
+        (boolean_text stated_widgets.lighting)
+        (boolean_text stated_widgets.key_lights)
+      ]
+      widgets_template;
   configuration = structure "quickshell configuration" {
     name = field type.text { default = default_configuration.name; };
     directory = field type.text { default = default_configuration.directory; };
@@ -41,6 +65,7 @@ let
       "presence"
       "absence"
     ]) { default = "presence"; };
+    widgets = field widgets { default = { }; };
   };
   default_look = fromJSON (readFile ./foreign_code/default_look.json);
   theme_template = readFile ./foreign_code/cymenix/Theme.qml;
@@ -179,11 +204,14 @@ adapter {
       login_actions =
         if dependencies.login == null then null else dependencies.login.actions;
       power_menu_file = writeText "PowerMenu.qml" (power_menu_text login_actions);
+      widgets_file = writeText "Widgets.qml" (
+        widgets_text settings.configuration.widgets
+      );
       own_directory = settings.configuration.directory;
       cymenix_presence = own_directory == default_configuration.directory;
       cymenix_directory = callPackage ./panel_configuration {
         source = ./foreign_code/cymenix;
-        inherit theme_file power_menu_file;
+        inherit theme_file power_menu_file widgets_file;
       };
       directory = if cymenix_presence then "${cymenix_directory}" else own_directory;
       synchronization = dependencies.mail_synchronization;

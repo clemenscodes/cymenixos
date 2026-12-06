@@ -14,6 +14,7 @@ let
       "--no-daemon"
       "--dbus-enable"
     ];
+    dependencies = [ ports.flavors.services.message_bus ];
   };
 in
 adapter {

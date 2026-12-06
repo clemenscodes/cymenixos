@@ -103,8 +103,8 @@ let
         coreutils
       ];
       text = ''
-        while ! mullvad status > /dev/null; do
-          sleep 1
+        until [ -S /var/run/mullvad-vpn ]; do
+          sleep 0.1
         done
         while ! "${configuration}/bin/mullvad-configuration"; do
           sleep 5
@@ -190,6 +190,10 @@ in
           path = "/etc/mullvad-vpn";
           mode = "0700";
         }
+        {
+          path = "/var/cache/mullvad-vpn";
+          mode = "0755";
+        }
       ];
     };
   }
@@ -202,17 +206,14 @@ in
     ];
   }
   {
-    name = "the daemon of a mullvad runs with verbose logs and no timestamps";
+    name = "the daemon of a mullvad starts once the machine has a route and logs no debugging";
     outcome = {
       program = baseNameOf (daemon isolated).invocation.program;
       arguments = map argument_text (daemon isolated).invocation.arguments;
     };
     expectation = {
-      program = "mullvad-daemon";
-      arguments = [
-        "-vv"
-        "--disable-stdout-timestamps"
-      ];
+      program = "mullvad-daemon-start";
+      arguments = [ ];
     };
   }
   {

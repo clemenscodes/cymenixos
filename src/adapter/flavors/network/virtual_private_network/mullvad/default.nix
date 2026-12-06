@@ -37,9 +37,11 @@ let
   };
   blocking_option = kind: "--block-${content_options.${kind}}";
   device_directory = "/etc/mullvad-vpn";
+  cache_directory = "/var/cache/mullvad-vpn";
+  socket_path = "/var/run/mullvad-vpn";
   state_directories = [
     device_directory
-    "/var/cache/mullvad-vpn"
+    cache_directory
     "/var/log/mullvad-vpn"
   ];
   directory_arguments = [ "--parents" ] ++ state_directories;
@@ -56,12 +58,23 @@ let
     directory_step
     module_step
   ];
-  daemon_arguments = [
-    "-vv"
-    "--disable-stdout-timestamps"
-  ];
   daemon_program = "${mullvad}/bin/mullvad-daemon";
-  daemon_invocation = process.invocation daemon_program daemon_arguments;
+  daemon_start = writeShellApplication {
+    name = "mullvad-daemon-start";
+    runtimeInputs = [
+      iproute2
+      coreutils
+    ];
+    text = ''
+      until [ -n "$(ip route show default)" ] || [ -n "$(ip -6 route show default)" ]; do
+        sleep 0.5
+      done
+      exec ${daemon_program} -v --disable-stdout-timestamps
+    '';
+  };
+  daemon_invocation =
+    process.invocation "${daemon_start}/bin/mullvad-daemon-start"
+      [ ];
   configuration_retry.seconds = 5;
 in
 adapter {
@@ -131,8 +144,8 @@ adapter {
           coreutils
         ];
         text = ''
-          while ! mullvad status > /dev/null; do
-            sleep 1
+          until [ -S ${socket_path} ]; do
+            sleep 0.1
           done
           while ! "${configuration_program}"; do
             sleep ${toString configuration_retry.seconds}
@@ -175,6 +188,10 @@ adapter {
             {
               path = device_directory;
               mode = "0700";
+            }
+            {
+              path = cache_directory;
+              mode = "0755";
             }
           ];
         })

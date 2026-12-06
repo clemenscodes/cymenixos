@@ -15,7 +15,8 @@ The system group is `root` alone, so no group administers the server beside the 
 server runs its filters and backends as the service account `cups` in the group `lp`, which the
 rules of the devices give the printers. Its authentication is the service `cups`, and the mechanism
 of `cups-pk-helper`, a service of the init and a provider of the bus and of the authorization,
-administers the printers through polkit for whom the authorization admits. The server writes its
+which starts once the system bus runs and the socket `/run/cups/cups.sock` of the server exists,
+since the mechanism connects to both at its start, administers the printers through polkit for whom the authorization admits. The server writes its
 access, error and page logs to its standard error, which the log of its service keeps. The device
 manager receives the rules of the drivers, and the kernel never loads `usblp` by itself, since the
 server reaches a printer on USB through libusb.
@@ -25,5 +26,6 @@ The state of the server, its printers and its certificates, lives below `/var/li
 replaces the links there by a link to every file of `/etc/cups`, beside the files the server writes,
 so the server reads the types and conversions of its drivers there. Once the flavor has a discovery
 of names, `flavors.(flavor).network.names.discovery`, the service `cups-browsed` adds the printers
-it announces, with its empty `/etc/cups/cups-browsed.conf`. Where its `firewall` is `opening`
+it announces, with its empty `/etc/cups/cups-browsed.conf`, with the programs of CUPS and the basic
+programs, such as `echo`, which `ippfind` runs for every printer it finds, on its path. Where its `firewall` is `opening`
 instead of `closure`, its default, the adapter opens TCP port 631 of the server in the firewall.

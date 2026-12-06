@@ -206,7 +206,7 @@ PanelWindow {
             Layout.alignment: Qt.AlignVCenter
             tooltipHost: barTooltip
             tooltipHostWindow: bar
-            command: ["qs-nvidia"]
+            command: Widgets.graphicsLoad ? ["qs-nvidia"] : []
             intervalMs: 5000
             onLeftClick: () => Quickshell.execDetached(["sh", "-c", "kitty -1 --title=kitty nvtop"])
         }

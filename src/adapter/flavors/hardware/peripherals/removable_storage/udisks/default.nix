@@ -42,6 +42,12 @@ adapter {
           { path = "/var/lib/udisks2"; }
           { path = "/run/udisks2"; }
         ];
+        configuration_files = [
+          {
+            path = "/etc/udisks2/udisks2.conf";
+            source = "${udisks2}/etc/udisks2/udisks2.conf";
+          }
+        ];
       })
     ];
   };
