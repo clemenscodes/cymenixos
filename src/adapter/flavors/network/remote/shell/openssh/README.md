@@ -8,7 +8,9 @@ of its words between `@`: keys only unless `login.password` of the port is `acce
 `refusal`,
 no login as root at all, so an account reaches the authority of the machine through its grants
 alone, no principals
-file, no forwarded gateway ports, no lookup of client names, the curated algorithms of OpenSSH,
+file, no forwarded gateway ports, a forwarded socket that replaces a socket a dropped connection
+left at its path, such as the forwarded gpg-agent of a person, no lookup of client names, the
+curated algorithms of OpenSSH,
 and the authorized keys of every account in `/etc/ssh/authorized_keys.d`. It opens every port in
 the firewall. The `known_hosts` of the settings are `/etc/ssh/ssh_known_hosts`, and `/etc/ssh`
 keeps the mode 0755, so that `sshd` reads the authorized keys as the account that logs in.

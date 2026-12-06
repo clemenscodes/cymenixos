@@ -10,6 +10,7 @@ PasswordAuthentication @password_authentication@
 PermitRootLogin no
 PrintMotd no
 StrictModes yes
+StreamLocalBindUnlink yes
 UseDns no
 UsePAM yes
 X11Forwarding no

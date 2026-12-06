@@ -26,6 +26,7 @@ let
     ;
   inherit (process) program_step;
   home = "/run/cymenixos/signature";
+  forwarded_socket_name = "S.gpg-agent.remote";
   signer_flag = optionalString (
     settings != null && settings.signer != null
   ) "--local-user ${escapeShellArg settings.signer} ";
@@ -61,8 +62,14 @@ let
     text = ''
       root="$1"
       export GNUPGHOME=${home}
+      forwarded_socket=""
+      agent_socket=""
       release() {
-        gpgconf --kill all
+        if [ -n "$agent_socket" ]; then
+          rm --force "$agent_socket"
+        else
+          gpgconf --kill all
+        fi
         rm --recursive --force "$GNUPGHOME"
       }
       trap release EXIT
@@ -76,17 +83,38 @@ let
         export GPG_TTY="$tty_path"
       fi
       ${key_imports}
-      gpg --batch --card-status > "$GNUPGHOME/card"
       card_pin=""
-      if [ -n "''${GPG_TTY-}" ]; then
-        printf 'PIN of the card for the boot files: ' > "$GPG_TTY"
-        stty -echo < "$GPG_TTY"
-        IFS= read -r card_pin < "$GPG_TTY"
-        stty echo < "$GPG_TTY"
-        printf '\n' > "$GPG_TTY"
+      if gpg --batch --card-status > "$GNUPGHOME/card"; then
+        if [ -n "''${GPG_TTY-}" ]; then
+          printf 'PIN of the card for the boot files: ' > "$GPG_TTY"
+          stty -echo < "$GPG_TTY"
+          IFS= read -r card_pin < "$GPG_TTY"
+          stty echo < "$GPG_TTY"
+          printf '\n' > "$GPG_TTY"
+        fi
+      else
+        socket_candidate="/run/user/''${SUDO_UID-0}/gnupg/${forwarded_socket_name}"
+        if [ -S "$socket_candidate" ]; then
+          if gpg-connect-agent --no-autostart --raw-socket "$socket_candidate" \
+            /bye > /dev/null; then
+            forwarded_socket="$socket_candidate"
+          fi
+        fi
+        if [ -z "$forwarded_socket" ]; then
+          echo "error: boot-signature: no card here and no forwarded agent" >&2
+          exit 1
+        fi
+        gpgconf --kill all
+        agent_socket=$(gpgconf --list-dirs agent-socket)
+        mkdir --parents "$(dirname "$agent_socket")"
+        ln --symbolic --force "$forwarded_socket" "$agent_socket"
+        echo "boot-signature: signing through $forwarded_socket" >&2
       fi
       sign_file() {
-        if [ -n "$card_pin" ]; then
+        if [ -n "$forwarded_socket" ]; then
+          gpg --batch --yes --no-autostart \
+            ${signer_flag}--detach-sign --output "$1.sig" "$1"
+        elif [ -n "$card_pin" ]; then
           printf '%s' "$card_pin" |
             gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
               ${signer_flag}--detach-sign --output "$1.sig" "$1"
@@ -115,6 +143,7 @@ let
   };
 in
 {
+  program = signature_program;
   steps = optionals (settings != null) [
     (program_step "boot_signature" "${signature_program}/bin/boot-signature"
       [ "" ]

@@ -22,3 +22,13 @@ the person may use the card at the same time.
 It asks for the PIN of the card once, on the terminal of `GPG_TTY` without its echo, and hands it to
 every signature of the run through the loopback of the pinentry of gpg, so a run of many boot files
 needs one PIN and a touch for each signature; the PIN stays in the memory of the run alone.
+
+Where no card is plugged into the machine, and the person who runs the step through `sudo`
+forwarded a gpg-agent of another machine to
+`/run/user/<uid>/gnupg/S.gpg-agent.remote`, such as with `RemoteForward` of OpenSSH from the
+machine the card is plugged into, and that agent responds, the step signs through it: it links the
+socket of its keyring to that socket, starts no agent of its own, reads no card and no PIN here,
+and leaves the forwarded agent running when it ends. The agent of the other machine then asks for
+the PIN and the touch there, so a card plugged into another machine signs the boot files of
+this one. A card plugged into the machine always signs first, so the step never depends on
+another machine, and without a card and without a forwarded agent it ends with an error.
