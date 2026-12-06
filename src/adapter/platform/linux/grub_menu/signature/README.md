@@ -28,7 +28,10 @@ without a prompt where there is none. It then signs with every card it reaches, 
 card plugged into the machine, which `gpg --card-status` finds through a keyring of its own, and the
 gpg-agent of another machine that the person who runs the step through `sudo` forwarded to
 `/run/user/<uid>/gnupg/S.gpg-agent.remote`, such as with `RemoteForward` of OpenSSH, where that
-agent responds. The card here asks for its PIN once on the terminal of the step and hands it to
+agent responds. The card here asks for its PIN once on the terminal of the step, or, where the step has no
+terminal, as when the person starts it from another machine, in the graphical session of the person
+who runs it through `sudo`, with `pinentry-qt` as that person on the first Wayland display of their
+runtime directory, and hands it to
 every signature through the loopback of the pinentry; the forwarded agent asks for it once with the
 pinentry of its own machine and hands it to every signature the same way, so the prompt appears once
 on both machines. Each signs into a directory of its own,

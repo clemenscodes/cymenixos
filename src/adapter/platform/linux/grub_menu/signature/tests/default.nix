@@ -47,6 +47,19 @@ in
     };
   }
   {
+    name = "without a terminal the card here asks in the graphical session of the person";
+    outcome = {
+      prompt = hasInfix "/bin/pinentry-qt" signed.program.text;
+      session = hasInfix "WAYLAND_DISPLAY=\"$display_name\"" signed.program.text;
+      person = hasInfix "setpriv --reuid=\"$SUDO_UID\"" signed.program.text;
+    };
+    expectation = {
+      prompt = true;
+      session = true;
+      person = true;
+    };
+  }
+  {
     name = "a forwarded agent asks for the PIN once for every boot file";
     outcome = hasInfix "GET_PASSPHRASE --data X X PIN" signed.program.text;
     expectation = true;

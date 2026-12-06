@@ -15,7 +15,9 @@ let
     gnupg
     lib
     pinentry-curses
+    pinentry-qt
     sbsigntool
+    util-linux
     writeShellApplication
     ;
   inherit (lib)
@@ -58,6 +60,7 @@ let
       findutils
       gnupg
       sbsigntool
+      util-linux
     ];
     text = ''
       root="$1"
@@ -179,6 +182,37 @@ let
           fi
         done < "$pending"
       }
+      decode_pin() {
+        decoded_pin=""
+        while IFS= read -r reply_line; do
+          if [ "''${reply_line:0:2}" = "D " ]; then
+            printf -v decoded_pin '%b' "''${reply_line:2}"
+          fi
+        done <<< "''${1//%/\\x}"
+      }
+      session_pin() {
+        decoded_pin=""
+        if [ -z "''${SUDO_UID-}" ]; then
+          return 0
+        fi
+        runtime_directory="/run/user/$SUDO_UID"
+        display_name=""
+        for display_socket in "$runtime_directory"/wayland-*; do
+          if [ -S "$display_socket" ]; then
+            display_name="''${display_socket##*/}"
+            break
+          fi
+        done
+        if [ -z "$display_name" ]; then
+          return 0
+        fi
+        pin_reply=$(printf '%s\n' "SETTITLE CymenixOS" \
+          "SETDESC PIN of the card here for the boot files" "SETPROMPT PIN" GETPIN BYE |
+          setpriv --reuid="$SUDO_UID" --regid="$SUDO_GID" --clear-groups \
+            env XDG_RUNTIME_DIR="$runtime_directory" WAYLAND_DISPLAY="$display_name" \
+            QT_QPA_PLATFORM=wayland ${pinentry-qt}/bin/pinentry-qt)
+        decode_pin "$pin_reply"
+      }
       sign_here() {
         card_pin=""
         if [ -n "''${GPG_TTY-}" ]; then
@@ -187,18 +221,17 @@ let
           IFS= read -r card_pin < "$GPG_TTY"
           stty echo < "$GPG_TTY"
           printf '\n' > "$GPG_TTY"
+        else
+          session_pin
+          card_pin="$decoded_pin"
         fi
         sign_pending local "$local_home" "$card_pin"
       }
       sign_there() {
         pin_reply=$(GNUPGHOME="$remote_home" gpg-connect-agent --no-autostart \
           "GET_PASSPHRASE --data X X PIN Boot+files+of+the+other+machine" /bye)
-        card_pin=""
-        while IFS= read -r reply_line; do
-          if [ "''${reply_line:0:2}" = "D " ]; then
-            printf -v card_pin '%b' "''${reply_line:2}"
-          fi
-        done <<< "''${pin_reply//%/\\x}"
+        decode_pin "$pin_reply"
+        card_pin="$decoded_pin"
         if [ -z "$card_pin" ]; then
           echo "error: boot-signature: the forwarded agent gave no PIN" >&2
           return 1
