@@ -66,7 +66,7 @@ for definition in "$machine_root"/* "$account_directory"/* \
 done
 for service in "$services_dir"/*/; do
   name=$(basename "$service")
-  if [ -d "$service" ] && [[ "$declared_names" != *" $name "* ]]; then
+  if [ -f "$service/revision" ] && [[ "$declared_names" != *" $name "* ]]; then
     rm --recursive --force "$service"
   fi
 done

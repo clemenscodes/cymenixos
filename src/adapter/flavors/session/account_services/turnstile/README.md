@@ -81,6 +81,7 @@ into place, so `runsvdir` starts it whole; a session service it adds receives th
 the running graphical session from the `env` of another session service and starts, or stays down
 where no graphical session runs. Every service records the canonical path of its `run` in the file
 `revision`, and a running service whose `run` changed restarts with the new one; a service without a
-`revision` yet, as before the first such step, records it and runs on. A directory whose
-service the generation no longer names is removed, so `runsvdir` stops its service. A switch
+`revision` yet, as before the first such step, records it and runs on. A directory with a `revision` whose
+service the generation no longer names is removed, so `runsvdir` stops its service, while a
+service of turnstile itself, such as `turnstile-ready`, which has none, stays. A switch
 therefore leaves every account with exactly the services of the new generation, without a login.
