@@ -2,6 +2,7 @@
 let
   inherit (builtins)
     attrNames
+    head
     concatMap
     concatStringsSep
     filter
@@ -15,10 +16,18 @@ let
     linkFarm
     runit
     turnstile
+    util-linux
     writeShellApplication
     writeText
     ;
-  inherit (lib) concatLines optional optionals;
+  inherit (lib)
+    concatLines
+    optional
+    optionals
+    splitString
+    unique
+    ;
+  key_account = key: head (splitString "." key);
   inherit (cymenixos)
     adapter
     contribution
@@ -215,39 +224,44 @@ let
       };
     }
   ];
+  account_services_program = writeShellApplication {
+    name = "account-services";
+    runtimeInputs = [
+      coreutils
+      getent
+      runit
+    ];
+    text = concatLines [
+      "runtime_root=${cymenixos.linux.paths.runtime_directory}"
+      "machine_root=${definition_directories.machine}"
+      "account_root=${definition_directories.account}"
+      "home_services=${cymenixos.linux.paths.home_services}"
+      "home_definitions=${definition_directories.home}"
+      (readFile ./account_services.sh)
+    ];
+  };
   backend_configuration = writeText "runit.conf" ''
     services_dir="$XDG_RUNTIME_DIR/service"
     if [ -r "$HOME/.profile" ]; then
       . "$HOME/.profile"
     fi
     ${coreutils}/bin/mkdir --parents "$services_dir"
-    account_directory=${definition_directories.account}/"$USER"
-    if [ -d "$HOME/${cymenixos.linux.paths.home_services}" ]; then
-      account_directory="$HOME/${cymenixos.linux.paths.home_services}"
-    fi
-    for definition in ${definition_directories.machine}/* \
-      "$account_directory"/* \
-      "$HOME"/${definition_directories.home}/*; do
-      if [ -e "$definition/run" ]; then
-        name=$(${coreutils}/bin/basename "$definition")
-        ${coreutils}/bin/mkdir --parents "$services_dir/$name" \
-          "$XDG_RUNTIME_DIR/supervise.$name"
-        ${coreutils}/bin/ln --symbolic --force "$definition/run" \
-          "$services_dir/$name/run"
-        if [ -e "$definition/finish" ]; then
-          ${coreutils}/bin/ln --symbolic --force "$definition/finish" \
-            "$services_dir/$name/finish"
-        fi
-        ${coreutils}/bin/ln --symbolic --force --no-dereference \
-          "$XDG_RUNTIME_DIR/supervise.$name" "$services_dir/$name/supervise"
-        if [ -e "$definition/session" ]; then
-          ${coreutils}/bin/touch "$services_dir/$name/down"
-          ${coreutils}/bin/ln --symbolic --force "$definition/session" \
-            "$services_dir/$name/session"
-        fi
-      fi
-    done
+    XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" ${account_services_program}/bin/account-services
   '';
+  synchronization_step =
+    account_name:
+    process.program_step "account_services_${account_name}"
+      "${util-linux}/bin/setpriv"
+      [
+        "--reuid"
+        account_name
+        "--regid"
+        account_name
+        "--init-groups"
+        "--reset-env"
+        "${account_services_program}/bin/account-services"
+      ]
+      [ "home_${account_name}" ];
   daemon_invocation = process.invocation "${turnstile}/bin/turnstiled" [ ];
   daemon_service = {
     name = "turnstiled";
@@ -345,6 +359,9 @@ adapter {
           ]
           ++ account_files;
           directories = [ { path = "/run/turnstiled"; } ];
+          steps.transition = map synchronization_step (
+            unique (map key_account account_names)
+          );
           graphical_session_programs = [
             "${session_program}/bin/graphical-session-services"
           ];

@@ -20,6 +20,8 @@ let
     linkFarm = name: entries: "farm:${name}:${toJSON entries}";
     runit = "/runit";
     turnstile = "/turnstile";
+    util-linux = "/util-linux";
+    getent = "/getent";
     writeShellApplication = attributes: {
       inherit (attributes) name text;
       outPath = "/${attributes.name}";
@@ -416,10 +418,8 @@ in
   }
   {
     name =
-      "the backend links the services of the machine, of the current home of"
-      + " its user or else of its account, and of its home, each with its"
-      + " finish program where it has one, so a later one of the same name"
-      + " wins";
+      "the backend builds the services of the session of an account through"
+      + " account-services, after the profile of the account";
     outcome = configuration_file "/etc/turnstile/backend/runit.conf" [ ];
     expectation = ''
       services_dir="$XDG_RUNTIME_DIR/service"
@@ -427,33 +427,60 @@ in
         . "$HOME/.profile"
       fi
       /coreutils/bin/mkdir --parents "$services_dir"
-      account_directory=/etc/turnstile/account/"$USER"
-      if [ -d "$HOME/.local/state/cymenixos/home/services" ]; then
-        account_directory="$HOME/.local/state/cymenixos/home/services"
-      fi
-      for definition in /etc/turnstile/service/* \
-        "$account_directory"/* \
-        "$HOME"/.config/service/*; do
-        if [ -e "$definition/run" ]; then
-          name=$(/coreutils/bin/basename "$definition")
-          /coreutils/bin/mkdir --parents "$services_dir/$name" \
-            "$XDG_RUNTIME_DIR/supervise.$name"
-          /coreutils/bin/ln --symbolic --force "$definition/run" \
-            "$services_dir/$name/run"
-          if [ -e "$definition/finish" ]; then
-            /coreutils/bin/ln --symbolic --force "$definition/finish" \
-              "$services_dir/$name/finish"
-          fi
-          /coreutils/bin/ln --symbolic --force --no-dereference \
-            "$XDG_RUNTIME_DIR/supervise.$name" "$services_dir/$name/supervise"
-          if [ -e "$definition/session" ]; then
-            /coreutils/bin/touch "$services_dir/$name/down"
-            /coreutils/bin/ln --symbolic --force "$definition/session" \
-              "$services_dir/$name/session"
-          fi
-        fi
-      done
+      XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" /account-services/bin/account-services
     '';
+  }
+  {
+    name =
+      "after the home of every user, a transition brings the running services"
+      + " of its session to those of the new generation";
+    outcome =
+      let
+        step_summary = step: {
+          inherit (step) name predecessors;
+          arguments = map argument_text step.invocation.arguments;
+        };
+      in
+      map step_summary account_hierarchy.steps.transition;
+    expectation =
+      let
+        step_summary = account_name: {
+          name = "account_services_${account_name}";
+          predecessors = [ "home_${account_name}" ];
+          arguments = [
+            "--reuid"
+            account_name
+            "--regid"
+            account_name
+            "--init-groups"
+            "--reset-env"
+            "/account-services/bin/account-services"
+          ];
+        };
+      in
+      map step_summary [
+        "alice"
+        "bob"
+        "carol"
+      ];
+  }
+  {
+    name = "account-services adds, restarts and removes the services of a running session";
+    outcome =
+      let
+        script = builtins.readFile ../account_services.sh;
+        presence = text: packages.lib.hasInfix text script;
+      in
+      map presence [
+        "mv \"$target\" \"$service\""
+        "run:*) sv restart \"$service\""
+        "rm --recursive --force \"$service\""
+      ];
+    expectation = [
+      true
+      true
+      true
+    ];
   }
   {
     name = "turnstile starts no session bus of its own";

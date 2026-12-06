@@ -23,7 +23,8 @@ home an account builds and switches to itself links the services of its own role
 may also keep
 services of its own, each a directory with `run` at `$HOME/.config/service/<name>`. The file
 `/etc/turnstile/backend/runit.conf`, which the backend reads from the directory `backend` of the
-configuration of turnstile, builds the directory of the session from all three, those of the
+configuration of turnstile, has the program `account-services` build the directory of the session
+from all three, those of the
 machine, those of the account and those of the home, in that order, where the services of the
 account are those of the generation of the home the account runs now, at
 `paths.home_services` of the platform, and those below `/etc/turnstile/account/<user>` only
@@ -71,3 +72,15 @@ Turnstile starts every service of an account once it runs and orders none after 
 service of an account, of the machine or of a user, that states dependencies, a readiness other
 than `execution` or a log, which turnstile keeps for none, is an error of the adapter at that
 service, never a service started in silence.
+
+The same program keeps a running session in step with the generation. After the step `home_<user>`
+of every transition, the step `account_services_<user>` runs it as that user, where the user has a
+directory of services in its runtime directory, and does nothing where the user has no session, as
+during a start. A service the new generation adds is prepared in a hidden directory and renamed
+into place, so `runsvdir` starts it whole; a session service it adds receives the environment of
+the running graphical session from the `env` of another session service and starts, or stays down
+where no graphical session runs. Every service records the canonical path of its `run` in the file
+`revision`, and a running service whose `run` changed restarts with the new one; a service without a
+`revision` yet, as before the first such step, records it and runs on. A directory whose
+service the generation no longer names is removed, so `runsvdir` stops its service. A switch
+therefore leaves every account with exactly the services of the new generation, without a login.
