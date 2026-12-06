@@ -21,6 +21,7 @@ let
     coreutils
     dbus
     lib
+    writeShellApplication
     writeText
     ;
   inherit (lib) concatStrings optional unique;
@@ -81,6 +82,21 @@ let
     "-S"
     socket_path
   ];
+  configuration_path = "/etc/dbus-1/system.conf";
+  reload_program = writeShellApplication {
+    name = "bus-reload";
+    runtimeInputs = [ dbus ];
+    text = ''
+      if [ -S ${socket_path} ]; then
+        dbus-send --system --type=method_call --print-reply \
+          --dest=org.freedesktop.DBus / org.freedesktop.DBus.ReloadConfig > /dev/null
+      fi
+    '';
+  };
+  reload_step =
+    program_step "bus_reload" "${reload_program}/bin/bus-reload"
+      [ ]
+      [ "activation" ];
   identifier_step =
     program_step "machine_identifier" "${dbus}/bin/dbus-uuidgen"
       [ "--ensure=/etc/machine-id" ]
@@ -117,7 +133,7 @@ adapter {
           probe = socket_probe;
         };
         invocation = process.invocation "${dbus}/bin/dbus-daemon" [
-          "--config-file=${configuration}"
+          "--config-file=${configuration_path}"
           "--nofork"
           "--nopidfile"
           "--nosyslog"
@@ -150,6 +166,10 @@ adapter {
               path = "/etc/dbus-1/session.conf";
               source = "${session_configuration}";
             }
+            {
+              path = configuration_path;
+              source = "${configuration}";
+            }
           ];
           service_accounts = [
             {
@@ -166,6 +186,7 @@ adapter {
           steps.transition = [
             directory_step
             identifier_step
+            reload_step
           ];
         })
       ];

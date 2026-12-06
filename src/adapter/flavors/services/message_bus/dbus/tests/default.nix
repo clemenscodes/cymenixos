@@ -2,7 +2,6 @@
 let
   inherit (builtins)
     concatStringsSep
-    elemAt
     filter
     head
     isList
@@ -19,6 +18,10 @@ let
     dbus = "/dbus";
     inherit (cymenixos.packages) lib;
     writeText = _: text: text;
+    writeShellApplication = attributes: {
+      inherit (attributes) name text;
+      outPath = "/${attributes.name}";
+    };
   };
   dbus = import ../. {
     cymenixos = cymenixos // {
@@ -49,13 +52,20 @@ let
   arguments =
     provided_contributions:
     map argument_text (service provided_contributions).invocation.arguments;
+  configuration_file =
+    provided_contributions:
+    let
+      files = (keyed_value hierarchy_key provided_contributions).configuration_files;
+      system_file = file: file.path == "/etc/dbus-1/system.conf";
+    in
+    head (filter system_file files);
   configuration =
-    provided_contributions: elemAt (arguments provided_contributions) 0;
+    provided_contributions: (configuration_file provided_contributions).source;
   system_includes = "<includedir>/dbus/share/dbus-1/system.d</includedir>";
   provider_includes = "<includedir>/elogind/share/dbus-1/system.d</includedir>";
   provider_directory = "/elogind/share/dbus-1/system-services";
   provider_services = "<servicedir>${provider_directory}</servicedir>";
-  configuration_header = "--config-file=<!DOCTYPE busconfig.*";
+  configuration_header = "<!DOCTYPE busconfig.*";
   occurrences =
     pattern: text:
     let
@@ -151,9 +161,15 @@ in
     };
   }
   {
-    name = "the daemon of D-Bus reads its system configuration first";
-    outcome = match configuration_header (head (arguments [ ])) != null;
-    expectation = true;
+    name = "the daemon of D-Bus reads its system configuration first, at its stable path";
+    outcome = {
+      argument = head (arguments [ ]);
+      template = match configuration_header (configuration [ ]) != null;
+    };
+    expectation = {
+      argument = "--config-file=/etc/dbus-1/system.conf";
+      template = true;
+    };
   }
   {
     name = "the system bus listens on its socket for its own user";
@@ -227,20 +243,19 @@ in
   }
   {
     name = "D-Bus links the session configuration into /etc/dbus-1";
-    outcome = hierarchy.configuration_files;
-    expectation = [
-      {
-        path = "/etc/dbus-1/session.conf";
-        source = "/session.conf";
-      }
-    ];
+    outcome = head hierarchy.configuration_files;
+    expectation = {
+      path = "/etc/dbus-1/session.conf";
+      source = "/session.conf";
+    };
   }
   {
-    name = "D-Bus creates its directory and its identifier in the transition";
+    name = "D-Bus creates its directory and identifier and reloads a running bus in the transition";
     outcome = map step_name hierarchy.steps.transition;
     expectation = [
       "bus_directory"
       "machine_identifier"
+      "bus_reload"
     ];
   }
   {
@@ -253,15 +268,13 @@ in
           readFile ../foreign_code/directories.conf
         );
       in
-      "--config-file="
-      +
-        replaceStrings
-          [ "@socket@" "@configuration@" ]
-          [
-            "/run/dbus/system_bus_socket"
-            directories
-          ]
-          template;
+      replaceStrings
+        [ "@socket@" "@configuration@" ]
+        [
+          "/run/dbus/system_bus_socket"
+          directories
+        ]
+        template;
   }
   {
     name = "D-Bus hands every variable of a session to the activation of the session bus";

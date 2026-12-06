@@ -2,7 +2,8 @@
 
 The adapter `dbus` of the port `flavors.(flavor).services.message_bus`: `dbus-daemon` as the bus of
 the system on `/run/dbus/system_bus_socket`, running as the account `messagebus`, which reads the
-policies and the services of every provider it receives and of itself. For every account an access
+policies and the services of every provider it receives and of itself from
+`/etc/dbus-1/system.conf`. For every account an access
 it receives names, its configuration states a policy of that account that allows every message of
 those accesses, each to its destination and, where the message names them, to its interface and
 its member. Every activation ensures
@@ -30,3 +31,10 @@ configuration of the bus of the system, filled with its socket and its configura
 `directories.conf`, the directories of the policies of one package, `policy.conf`, the
 policy of one account, `message.conf`, one message it allows, and `attribute.conf`, one attribute
 of that message.
+
+The service names the configuration by its path in `/etc`, never by its path in the store, so a
+generation that changes a policy, such as a grant of the authorization, leaves the service as it
+is and a switch never restarts the bus, which every service of the bus would lose. The step
+`bus_reload` of every transition asks the running bus through `ReloadConfig` to read its
+configuration anew once the activation placed it; at a start, before the bus runs, its socket does
+not exist and the step does nothing.
