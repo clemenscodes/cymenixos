@@ -246,4 +246,18 @@ in
       "kernel"
     ];
   }
+  {
+    name = "a node and its adapters have the text of their README";
+    outcome = {
+      port = fixture.tree.nodes."system/startup/bootloader".description;
+      adapter =
+        fixture.tree.nodes."system/startup/bootloader".adapters.grub.description;
+      scope = fixture.tree.nodes."system/startup".description;
+    };
+    expectation = {
+      port = "The bootloader.";
+      adapter = "GRUB.";
+      scope = null;
+    };
+  }
 ]

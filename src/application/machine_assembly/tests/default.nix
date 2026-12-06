@@ -12,7 +12,10 @@ let
     ;
   inherit (structure) field;
   machine_assembly = import ../. { inherit core; };
-  directory = declaration: children: { inherit declaration children; };
+  directory = declaration: children: {
+    inherit declaration children;
+    description = null;
+  };
   scope = directory null;
   machine_marker = [ authority.machine_marker ];
   account_marker = [ authority.account_marker ];

@@ -7,7 +7,10 @@ let
     port
     tree
     ;
-  directory = declaration: children: { inherit declaration children; };
+  directory = declaration: children: {
+    inherit declaration children;
+    description = null;
+  };
   scope = directory null;
   machine_port = port {
     adapters = cardinality.optional;

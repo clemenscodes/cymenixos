@@ -8,7 +8,9 @@ lives directly beneath its port, in the directory of its name.
 
 The tree yields `ports`, the port records at the paths of their directories, which every
 declaration receives to name a port by its value, `nodes`, every port and scope with its key, its
-entries, its children and the adapters beneath it, and `errors`: an adapter beneath anything but
+`description`, the text of the `README.md` of its directory or `null`,
+its entries, its children and the adapters beneath it, each with the `description` of its own
+directory, and `errors`: an adapter beneath anything but
 its port, an adapter whose name differs from its directory, a directory named like a key of the
 node of its port, a declaration that is neither a port nor an adapter, settings of a collection
 without an entry, a dependency that is no place of adapters, no collection and no reception, and

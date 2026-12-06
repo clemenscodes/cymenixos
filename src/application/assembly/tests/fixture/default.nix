@@ -14,7 +14,10 @@ let
   inherit (structure) field list_field;
   inherit (tree) ports;
   theme_reference = ports.flavors.appearance.theme;
-  directory = declaration: children: { inherit declaration children; };
+  directory = declaration: children: {
+    inherit declaration children;
+    description = null;
+  };
   scope = directory null;
   role_marker = marker "role";
   machine_marker = marker "machine";

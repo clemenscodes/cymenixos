@@ -17,6 +17,7 @@ let
     length
     pathExists
     readDir
+    readFile
     readFileType
     ;
   inherit (lib) unique;
@@ -105,8 +106,25 @@ let
       child_directory = name: directories.${identifier (item.path ++ [ name ])};
     in
     table identity child_directory item.names;
+  readme_location = path: source: location source path + "/README.md";
+  readme_sources =
+    path:
+    let
+      readme_presence = source: pathExists (readme_location path source);
+    in
+    filter readme_presence (present_sources path);
+  description =
+    item:
+    let
+      sources = readme_sources item.path;
+    in
+    if sources == [ ] then
+      null
+    else
+      readFile (readme_location item.path (head sources));
   directory_value = item: {
     inherit (item) declaration;
+    description = description item;
     children = child_directories item;
   };
   directories = table item_key directory_value items;

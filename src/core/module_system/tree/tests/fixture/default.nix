@@ -12,7 +12,11 @@ let
   inherit (builtins) attrNames concatStringsSep;
   inherit (structure) field list_field;
   inherit (tree) ports;
-  directory = declaration: children: { inherit declaration children; };
+  directory = declaration: children: {
+    inherit declaration children;
+    description = null;
+  };
+  described = text: value: value // { description = text; };
   scope = directory null;
   bootloader_port = port {
     adapters = cardinality.optional;
@@ -150,7 +154,9 @@ let
   root = scope {
     system = scope {
       startup = scope {
-        bootloader = directory bootloader_port { grub = directory grub { }; };
+        bootloader = described "The bootloader." (
+          directory bootloader_port { grub = described "GRUB." (directory grub { }); }
+        );
       };
       text = scope {
         editors = directory editors_port {

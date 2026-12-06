@@ -11,7 +11,10 @@ let
     ;
   inherit (structure) field;
   inherit (tree) ports;
-  directory = declaration: children: { inherit declaration children; };
+  directory = declaration: children: {
+    inherit declaration children;
+    description = null;
+  };
   scope = directory null;
   role_marker = marker "role";
   machine_marker = marker "machine";

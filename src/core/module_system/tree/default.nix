@@ -147,7 +147,9 @@ let
         item:
         let
           inherit (item.directory) children;
-          adapter_declaration = name: children.${name}.declaration;
+          adapter_declaration =
+            name:
+            children.${name}.declaration // { inherit (children.${name}) description; };
         in
         table identity adapter_declaration (adapter_children item);
       node = item: {
@@ -161,6 +163,7 @@ let
         children = key_children item;
         port = if item.variant == "port" then views.${item.key} else null;
         adapters = adapter_declarations item;
+        inherit (item.directory) description;
       };
       nodes = table item_key node key_items;
       parent_item = item: item_table.${identifier item.parent_path};
