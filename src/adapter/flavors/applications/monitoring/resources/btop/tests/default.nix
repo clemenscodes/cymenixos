@@ -1,9 +1,15 @@
 { cymenixos, platform }:
 let
-  inherit (cymenixos) type;
-  inherit (builtins) match readFile;
+  inherit (cymenixos) filling type;
+  inherit (builtins) readFile replaceStrings;
+  inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
-  inherit (fixture) instance program_names entry_paths;
+  inherit (fixture)
+    instance
+    program_names
+    entry_paths
+    file_source
+    ;
   key = "monitoring.resources";
   port_node = cymenixos.tree.nodes."flavors/applications/monitoring/resources";
   adapter = port_node.adapters.btop;
@@ -20,20 +26,35 @@ let
   alice_exception.applications.monitoring.resources.appearance = {
     theme.palette.background = "#102030";
   };
-  file_value =
-    path: pattern: contributions:
-    match ".*${pattern}.*" (readFile (fixture.file_source path contributions));
-  background =
-    contributions:
-    file_value ".config/btop/themes/palette.theme" "theme[[]main_bg[]]=\"([^\"]*)\""
-      contributions;
-  color_theme =
-    assembly:
-    file_value ".config/btop/btop.conf" "color_theme = \"([^\"]*)\""
-      assembly.contributions;
-  exception_background =
+  configuration_template = readFile ../foreign_code/btop.conf;
+  theme_template = readFile ../foreign_code/palette.theme;
+  configuration_file =
+    theme_name:
+    writeText "btop.conf" (
+      replaceStrings [ "@color_theme@" ] [ theme_name ] configuration_template
+    );
+  theme_file =
+    palette:
+    writeText "palette.theme" (
+      cymenixos.appearance.palette_text palette theme_template
+    );
+  theme_source = file_source ".config/btop/themes/palette.theme";
+  configuration_source =
+    assembly: file_source ".config/btop/btop.conf" assembly.contributions;
+  theme_adapter =
+    cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
+  theme_settings = filling {
+    type = theme_adapter.settings;
+    value = { };
+  };
+  flavor_palette =
+    (theme_adapter.implementation { settings = theme_settings; }).interface.palette;
+  exception_palette = flavor_palette // {
+    background = "#102030";
+  };
+  exception_theme_source =
     user:
-    background
+    theme_source
       (instance {
         applications.monitoring = { inherit resources; };
         flavor.appearance.theme.adapter = "catppuccin";
@@ -76,23 +97,23 @@ in
   {
     name = "btop shows its theme Default without a theme and the palette with one";
     outcome = {
-      plain_instance = color_theme plain_instance;
-      themed_instance = color_theme themed_instance;
+      plain_instance = configuration_source plain_instance;
+      themed_instance = configuration_source themed_instance;
     };
     expectation = {
-      plain_instance = [ "Default" ];
-      themed_instance = [ "palette.theme" ];
+      plain_instance = "${configuration_file "Default"}";
+      themed_instance = "${configuration_file "palette.theme"}";
     };
   }
   {
     name = "the exception of the appearance alice states reaches the btop of alice alone";
     outcome = {
-      alice = exception_background "alice";
-      bob = exception_background "bob";
+      alice = exception_theme_source "alice";
+      bob = exception_theme_source "bob";
     };
     expectation = {
-      alice = [ "#102030" ];
-      bob = [ "#24273a" ];
+      alice = "${theme_file exception_palette}";
+      bob = "${theme_file flavor_palette}";
     };
   }
   {

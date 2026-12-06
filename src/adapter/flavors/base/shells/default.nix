@@ -2,18 +2,17 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
   inherit (structure) list_field;
 in
 port {
-  entry = "shell";
+  adapters = cardinality.multiple "shell";
   adapter_cost = cost.activation;
-  presence = presence.option;
   markers = [ authority.machine_marker ];
   settings = structure "shell" {
     program_directories = list_field type.text;

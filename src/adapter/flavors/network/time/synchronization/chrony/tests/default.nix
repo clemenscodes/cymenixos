@@ -7,11 +7,16 @@ let
     head
     isString
     match
-    readFile
     split
     ;
-  node_path = "flavors/network/time/synchronization";
-  chrony = cymenixos.tree.nodes.${node_path}.adapters.chrony;
+  text_packages = cymenixos.packages // {
+    writeText = _: text: text;
+  };
+  chrony = import ../. {
+    cymenixos = cymenixos // {
+      packages = text_packages;
+    };
+  };
   implementation = chrony.implementation {
     node.servers = [ "time.example.org" ];
     settings = { };
@@ -35,7 +40,7 @@ let
   argument_text = argument: argument.text;
   configuration_source = (head hierarchy.configuration_files).source;
   source_line = line: isString line && match "pool .*" line != null;
-  source_lines = filter source_line (split "\n" (readFile configuration_source));
+  source_lines = filter source_line (split "\n" configuration_source);
 in
 [
   {

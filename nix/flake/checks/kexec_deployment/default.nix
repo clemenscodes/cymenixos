@@ -3,7 +3,7 @@
   core,
   dropbear,
   lib,
-  machine_run,
+  emulation,
   openssh,
   platform,
   writeShellScript,
@@ -16,7 +16,7 @@ let
   passphrase = "test-passphrase";
   forwarded_port = "2222";
   access_key = builtins.readFile ./foreign_code/access_key.pub;
-  remote_flavor = lib.recursiveUpdate machine_run.console_flavor {
+  remote_flavor = lib.recursiveUpdate emulation.console_flavor {
     network = {
       connection.adapter = "udhcpc";
       remote.shell = {
@@ -26,50 +26,20 @@ let
     };
   };
   source = platform.machine {
-    inherit (machine_run) system;
+    inherit (emulation) system;
     flavors = {
       default_flavor = "console";
       console = remote_flavor;
     };
   };
-  memory_system = {
-    users.adapter = "account_database";
-    hardware = {
-      disks.memory.serial = "cymenixos-memory";
-      firmware.platform.adapter = "bios";
-      processor.adapter = "amd";
-    };
-    startup.bootloader.adapter = "grub_bios";
-    storage = {
-      adapter = "linux";
-      root = {
-        pool = "system";
-        partition = "root";
-      };
-      pools.system = {
-        adapter = "memory";
-        disks = [ "memory" ];
-        partitions.root = {
-          position = 1;
-          filesystem.adapter = "squashfs";
-        };
-      };
-      disks.adapter = "memory_image";
-    };
+  memory_machine = platform.memory_machine {
+    processor = "amd";
+    authorized_keys = [ access_key ];
+    terminals = [ "ttyS0" ];
+    extension.virtualization.hardware.adapter = "qemu";
   };
-  memory_machine = platform.machine {
-    system = memory_system;
-    flavors = {
-      default_flavor = "console";
-      console = lib.recursiveUpdate remote_flavor {
-        package_store.adapter = "nix";
-        security.authorization.adapter = "polkit";
-        services.message_bus.adapter = "dbus";
-      };
-    };
-  };
-  memory_image = machine_run.disk_image (
-    builtins.seq (machine_run.machine_outcome memory_machine) memory_machine
+  memory_image = platform.disk_image (
+    builtins.seq (emulation.machine_outcome memory_machine) memory_machine
   );
   target_system = {
     users.adapter = "account_database";
@@ -126,13 +96,13 @@ let
     system = target_system;
     flavors = {
       default_flavor = "console";
-      console = lib.recursiveUpdate machine_run.console_flavor {
+      console = lib.recursiveUpdate emulation.console_flavor {
         base.userland.adapter = "busybox";
         inherit (remote_flavor) network;
       };
     };
   };
-  target_generation = builtins.seq (machine_run.machine_outcome target) target.generation;
+  target_generation = builtins.seq (emulation.machine_outcome target) target.generation;
   closure = closureInfo { rootPaths = [ target_generation ]; };
   passphrase_file = writeText "passphrase" passphrase;
   ssh_configuration = writeText "ssh_config" ''
@@ -144,7 +114,7 @@ let
   ssh_wrapper = writeShellScript "ssh" ''
     exec ${openssh}/bin/ssh -F ${ssh_configuration} "$@"
   '';
-  cymenixos = "${platform.transition_program}/bin/cymenixos";
+  cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
   secret_target = "/var/lib/deployment/secret";
   secret_probe = lib.concatStringsSep " && " [
     "grep -qx deployment-secret ${secret_target}"
@@ -203,7 +173,7 @@ let
     "-device e1000,netdev=network"
   ];
 in
-machine_run.gate {
+emulation.gate {
   name = "kexec_deployment";
   machine = source;
   report_tag = "kexec_deployment";

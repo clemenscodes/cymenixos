@@ -1,15 +1,20 @@
 { cymenixos, platform, ... }:
 let
   inherit (cymenixos) type;
-  inherit (cymenixos.tree) nodes;
   inherit (builtins)
     elemAt
     length
     match
-    readFile
     split
     ;
-  fontconfig = nodes."flavors/appearance/fonts".adapters.fontconfig;
+  file_text = _: text: text;
+  text_packages = cymenixos.packages // {
+    writeText = file_text;
+  };
+  text_cymenixos = cymenixos // {
+    packages = text_packages;
+  };
+  fontconfig = import ../. { cymenixos = text_cymenixos; };
   font_package = name: {
     type = "derivation";
     inherit name;
@@ -47,7 +52,7 @@ let
     let
       file = elemAt (home dependencies).files 0;
     in
-    readFile file.source;
+    file.source;
   every_text = configuration every_use;
   cache_pattern = ".*<cachedir>/nix/store/[a-z0-9]+-fontconfig-cache</cachedir>.*";
   monospace_text = configuration monospace_use;
@@ -74,7 +79,9 @@ let
     adapter = "fontconfig";
     monospace.adapter = "iosevka_nerd_font";
   };
-  symbol_fonts.appearance.fonts.symbols.adapter = "noto_color_emoji";
+  symbol_font.symbols.adapter = "noto_color_emoji";
+  symbol_fonts.appearance.fonts = symbol_font;
+  symbol_flavor.appearance.fonts = fonts_flavor.appearance.fonts // symbol_font;
   fonts_instance =
     arguments:
     fixture.instance (
@@ -93,9 +100,8 @@ let
       stated_home = fixture.receiver_work "preferences.(user)" records;
     in
     (elemAt stated_home.files 0).source;
-  emoji_preference =
-    arguments:
-    preference_presence (readFile (rules_source arguments)) "emoji" symbol_family;
+  symbol_rules = rules_source { flavor = symbol_flavor; };
+  plain_rules = rules_source { user = "bob"; };
 in
 [
   {
@@ -181,15 +187,15 @@ in
   {
     name = "the font of symbols alice prefers reaches her rules alone";
     outcome = {
-      alice = emoji_preference { alice = symbol_fonts; };
-      bob = emoji_preference {
+      alice = rules_source { alice = symbol_fonts; };
+      bob = rules_source {
         alice = symbol_fonts;
         user = "bob";
       };
     };
     expectation = {
-      alice = true;
-      bob = false;
+      alice = symbol_rules;
+      bob = plain_rules;
     };
   }
 ]

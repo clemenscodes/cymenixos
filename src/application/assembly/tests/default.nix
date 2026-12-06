@@ -7,6 +7,7 @@ let
     ;
   inherit (module_system)
     adapter
+    cardinality
     contribution
     cost
     port
@@ -50,10 +51,12 @@ let
     let
       inherit (dependency_loop) ports;
       producer_port = port {
+        adapters = cardinality.optional;
         adapter_cost = cost.activation;
         dependencies.consumer = type.adapter ports.consumer;
       };
       consumer_port = port {
+        adapters = cardinality.optional;
         adapter_cost = cost.activation;
         dependencies.producer = type.adapter ports.producer;
       };
@@ -79,18 +82,25 @@ let
     let
       inherit (stray) ports;
       stray = module_system.tree (scope {
-        log = directory (port { adapter_cost = cost.activation; }) {
-          svlogd = directory (adapter {
-            port = ports.log;
-            name = "svlogd";
-            implementation = _: {
-              contributions = [ (contribution ports.sink { line = "x"; }) ];
+        log =
+          directory
+            (port {
+              adapters = cardinality.optional;
+              adapter_cost = cost.activation;
+            })
+            {
+              svlogd = directory (adapter {
+                port = ports.log;
+                name = "svlogd";
+                implementation = _: {
+                  contributions = [ (contribution ports.sink { line = "x"; }) ];
+                };
+              }) { };
             };
-          }) { };
-        };
         sink =
           directory
             (port {
+              adapters = cardinality.optional;
               adapter_cost = cost.activation;
               reception.structure = structure "sink contribution" {
                 line = structure.field type.text { };
@@ -114,19 +124,26 @@ let
         level = structure.field type.text { default = "info"; };
       };
       filling = module_system.tree (scope {
-        log = directory (port { adapter_cost = cost.activation; }) {
-          svlogd = directory (adapter {
-            port = ports.log;
-            name = "svlogd";
-            receivers = [ ports.sink ];
-            implementation = _: {
-              contributions = [ (contribution ports.sink { line = "x"; }) ];
+        log =
+          directory
+            (port {
+              adapters = cardinality.optional;
+              adapter_cost = cost.activation;
+            })
+            {
+              svlogd = directory (adapter {
+                port = ports.log;
+                name = "svlogd";
+                receivers = [ ports.sink ];
+                implementation = _: {
+                  contributions = [ (contribution ports.sink { line = "x"; }) ];
+                };
+              }) { };
             };
-          }) { };
-        };
         sink =
           directory
             (port {
+              adapters = cardinality.optional;
               adapter_cost = cost.activation;
               reception.structure = sink_contribution;
               interface = structure "sink interface" {
@@ -170,19 +187,26 @@ let
                 [ ];
           };
       specification = module_system.tree (scope {
-        log = directory (port { adapter_cost = cost.activation; }) {
-          svlogd = directory (adapter {
-            port = ports.log;
-            name = "svlogd";
-            receivers = [ ports.sink ];
-            implementation = _: {
-              contributions = [ (contribution ports.sink { line = ""; }) ];
+        log =
+          directory
+            (port {
+              adapters = cardinality.optional;
+              adapter_cost = cost.activation;
+            })
+            {
+              svlogd = directory (adapter {
+                port = ports.log;
+                name = "svlogd";
+                receivers = [ ports.sink ];
+                implementation = _: {
+                  contributions = [ (contribution ports.sink { line = ""; }) ];
+                };
+              }) { };
             };
-          }) { };
-        };
         sink =
           directory
             (port {
+              adapters = cardinality.optional;
               adapter_cost = cost.activation;
               reception.structure = sink_contribution;
             })
@@ -201,19 +225,26 @@ let
       inherit (records) ports;
       contributor_path = record: record.path;
       records = module_system.tree (scope {
-        log = directory (port { adapter_cost = cost.activation; }) {
-          svlogd = directory (adapter {
-            port = ports.log;
-            name = "svlogd";
-            receivers = [ ports.sink ];
-            implementation = _: {
-              contributions = [ (contribution ports.sink { line = "x"; }) ];
+        log =
+          directory
+            (port {
+              adapters = cardinality.optional;
+              adapter_cost = cost.activation;
+            })
+            {
+              svlogd = directory (adapter {
+                port = ports.log;
+                name = "svlogd";
+                receivers = [ ports.sink ];
+                implementation = _: {
+                  contributions = [ (contribution ports.sink { line = "x"; }) ];
+                };
+              }) { };
             };
-          }) { };
-        };
         sink =
           directory
             (port {
+              adapters = cardinality.optional;
               adapter_cost = cost.activation;
               reception.structure = structure "sink contribution" {
                 line = structure.field type.text { };
@@ -240,21 +271,27 @@ let
     let
       inherit (refusal) ports;
       refusal = module_system.tree (scope {
-        log = directory (port { adapter_cost = cost.activation; }) {
-          auditor = directory (adapter {
-            port = ports.log;
-            name = "auditor";
-            implementation = _: {
-              errors = [
-                (module_system.error.absence.entry {
-                  path = [ "target" ];
-                  key = "log";
-                  entry_name = "journal";
-                })
-              ];
+        log =
+          directory
+            (port {
+              adapters = cardinality.optional;
+              adapter_cost = cost.activation;
+            })
+            {
+              auditor = directory (adapter {
+                port = ports.log;
+                name = "auditor";
+                implementation = _: {
+                  errors = [
+                    (module_system.error.absence.entry {
+                      path = [ "target" ];
+                      key = "log";
+                      entry_name = "journal";
+                    })
+                  ];
+                };
+              }) { };
             };
-          }) { };
-        };
       });
     in
     refusal;
@@ -280,6 +317,7 @@ let
     let
       inherit (delivery) ports;
       source_port = port {
+        adapters = cardinality.optional;
         adapter_cost = cost.activation;
         settings = structure "source" {
           flavor_name = structure.field type.text { };
@@ -311,8 +349,8 @@ let
         flavors =
           directory
             (port {
+              adapters = cardinality.multiple "flavor";
               adapter_cost = cost.reboot;
-              entry = "flavor";
               collection = structure "flavors" {
                 default_flavor = structure.field type.entry { };
               };
@@ -321,6 +359,7 @@ let
               sink =
                 directory
                   (port {
+                    adapters = cardinality.optional;
                     adapter_cost = cost.activation;
                     reception.structure = line_reception;
                     reception.presence = presence.requirement;
@@ -379,8 +418,8 @@ let
           editors =
             directory
               (port {
+                adapters = cardinality.multiple "editor";
                 adapter_cost = cost.activation;
-                entry = "editor";
                 collection = structure "editors" {
                   default_editor = structure.field type.entry { };
                 };
@@ -401,6 +440,7 @@ let
           git =
             directory
               (port {
+                adapters = cardinality.optional;
                 adapter_cost = cost.activation;
                 dependencies.editors = type.collection ports.system.editors;
                 interface = structure "git interface" {
@@ -432,6 +472,7 @@ let
       clock =
         directory
           (port {
+            adapters = cardinality.optional;
             adapter_cost = cost.activation;
             settings = structure "clock" {
               package = structure.field type.text {
@@ -473,6 +514,7 @@ let
       reception_loop = module_system.tree (scope {
         system = scope {
           users = directory (port {
+            adapters = cardinality.optional;
             adapter_cost = cost.migration;
             settings = structure "users" {
               accounts = structure.field (type.map (structure "account" { })) {
@@ -484,8 +526,8 @@ let
         flavors =
           directory
             (port {
+              adapters = cardinality.multiple "flavor";
               adapter_cost = cost.reboot;
-              entry = "flavor";
               collection = structure "flavors" {
                 default_flavor = structure.field type.entry { };
               };
@@ -494,6 +536,7 @@ let
               terminal =
                 directory
                   (port {
+                    adapters = cardinality.optional;
                     adapter_cost = cost.activation;
                     markers = [ role_marker ];
                     dependencies.services = type.adapter ports.flavors.services;
@@ -515,6 +558,7 @@ let
               services =
                 directory
                   (port {
+                    adapters = cardinality.optional;
                     adapter_cost = cost.activation;
                     dependencies.homes = type.reception ports.preferences;
                   })
@@ -527,8 +571,8 @@ let
                   };
             };
         preferences = directory (port {
+          adapters = cardinality.multiple "user";
           adapter_cost = cost.activation;
-          entry = "user";
           markers = [ role_marker ];
           admission = {
             port = ports.system.users;
@@ -891,10 +935,7 @@ in
     outcome =
       map (assembly_error: assembly_error.variant)
         (machine_assembly { flavors.default_flavor = "desktop"; }).errors;
-    expectation = [
-      "entry_absence"
-      "node_absence"
-    ];
+    expectation = [ "entry_absence" ];
   }
   {
     name = "a required port is a presence that the fixture states";
@@ -912,6 +953,7 @@ in
           policy =
             directory
               (port {
+                adapters = cardinality.optional;
                 adapter_cost = cost.activation;
                 dependencies.factors = factor_place;
                 interface = structure "policy interface" {
@@ -934,8 +976,8 @@ in
                 }) { };
               };
           factors = directory (port {
+            adapters = cardinality.multiple "factor";
             adapter_cost = cost.activation;
-            entry = "factor";
           }) { };
         });
         factor_names =

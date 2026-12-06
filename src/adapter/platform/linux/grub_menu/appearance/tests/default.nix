@@ -77,15 +77,21 @@ in
       if [ "''${grub_platform}" = "efi" ]; then
         insmod efi_gop
         insmod efi_uga
-      else
+      elif [ "''${grub_platform}" = "pc" ]; then
         insmod vbe
       fi
-      insmod font
-      if loadfont /boot/cymenixos/grub/font.pf2; then
+      if [ "''${grub_platform}" != "coreboot" ]; then
+        insmod font
         insmod gfxterm
+      fi
+      if loadfont /boot/cymenixos/grub/font.pf2; then
         set gfxmode=1920x1080,auto
         set gfxpayload=keep
-        terminal_output gfxterm
+        if [ "''${serial_terminal}" = "present" ]; then
+          terminal_output gfxterm serial
+        else
+          terminal_output gfxterm
+        fi
       fi
     '';
   }
@@ -191,15 +197,21 @@ in
       if [ "''${grub_platform}" = "efi" ]; then
         insmod efi_gop
         insmod efi_uga
-      else
+      elif [ "''${grub_platform}" = "pc" ]; then
         insmod vbe
       fi
-      insmod font
-      if loadfont (hd0)/boot/cymenixos/grub/font.pf2; then
+      if [ "''${grub_platform}" != "coreboot" ]; then
+        insmod font
         insmod gfxterm
+      fi
+      if loadfont (hd0)/boot/cymenixos/grub/font.pf2; then
         set gfxmode=1920x1080,auto
         set gfxpayload=keep
-        terminal_output gfxterm
+        if [ "''${serial_terminal}" = "present" ]; then
+          terminal_output gfxterm serial
+        else
+          terminal_output gfxterm
+        fi
       fi
     '';
   }

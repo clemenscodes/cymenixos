@@ -1,13 +1,14 @@
-# Machine run
+# Emulation
 
-The run of a machine of the platform Linux in QEMU that the gates `bios_boot`, `boot`,
-`btrfs_root`, `consumer`, `desktop`, `environment`, `installation`, `optical_boot`, `preferences`,
-`remote_stream`, `storage_plan`,
-`seat`, `session` and `transition` share, and which the flake offers as the output
-`machine_run.x86_64-linux`, so the flake of a machine boots its own configuration in a check of
-its own, with what it must change for QEMU stated in that check. `disk_image` of a machine is the derivation
-whose `disk.raw` is the image of its disks with the closure of its generation, and
-`installation`, in `installation`, is the stick, its image and the rehearsal of the first
+The part `emulation` of the platform Linux: the start of a machine of the platform in QEMU that
+the gates `bios_boot`, `boot`, `btrfs_root`, `consumer`, `desktop`, `environment`,
+`installation`, `optical_boot`, `preferences`, `remote_stream`, `storage_plan`, `seat`,
+`session` and `transition` share, and which the flake offers as
+`lib.x86_64-linux.emulation`, so the flake of a machine boots its own configuration in a check of
+its own, with what it must change for QEMU stated in that check. It is built from the packages of
+nixpkgs as the flake receives them, not from those the platform fixes, since QEMU and its tools
+run on the host of the build. It writes the disks of a machine through `writing` of the part
+`disk_image` of the platform, and `installation`, in `installation`, is the stick, its image and the rehearsal of the first
 installation of any machine on real hardware. `gate` takes the disks of the machine from the interface of its
 port
 `system.storage.disks`: it runs their writer in the build directory of the gate with the
@@ -42,7 +43,7 @@ With the `boot_source` `secure_uefi`, QEMU starts OVMF built with Secure Boot, i
 and the store of its variables from `firmware_variables`, of the gate or of a single boot, in a
 snapshot, so every boot starts from the same keys and a gate states the keys of Secure Boot as a
 file of variables.
-The gate writes its disks in a derivation of their own, `<name>-disk`, and places them in each run by
+The gate writes its disks in a derivation of their own, `<name>-disk`, and places them at each start by
 a clone of that output, so a change of the probes, the inputs or the reports of a gate boots the
 same disks again without writing them, and only a change of the machine writes them anew.
 `disk_size` is the size of the image. Without it, the
@@ -121,8 +122,12 @@ new generation over SSH, the `port` of the host that QEMU forwards to port 22 of
 the `authorized_keys_file`, the path in the root of the disk where the window places its key, such
 as a file below a persisted home that the server of SSH of the machine reads. Optionally it takes
 its `memory`, `board`, `disk_bus`, `disk_passphrase`, the `passphrase_prompt` of the bootloader,
-`Enter passphrase for` by default, and its `display_arguments`, a virtio GPU with OpenGL in a
-window of GTK by default, or `-display none` for a start without a window.
+`Enter passphrase for` by default, its `boot_signing`, and its `display_arguments`, a virtio GPU
+with OpenGL in a window of GTK by default, or `-display none` for a start without a window. The
+`boot_signing` is a program that signs the boot files below a root it receives, none by default,
+for a machine whose flash loads only signed files: the window runs it with the root of the disk it
+writes, and after every `cymenixos switch` or `cymenixos boot` on the machine itself, as root with
+`/`, once it has copied the program into the store of the machine.
 
 The program takes a directory and keeps there the disk, a key of SSH that it generates once,
 `access_key`, the generation the disk contains and the fingerprint

@@ -29,7 +29,6 @@ let
   inherit (packages)
     callPackage
     firefox
-    gnome-browser-connector
     lib
     nixos-icons
     writeText
@@ -376,9 +375,7 @@ adapter {
       default = null;
     };
     extensions = list_field type.derivation;
-    native_messaging_hosts = field (type.list type.derivation) {
-      default = [ gnome-browser-connector ];
-    };
+    native_messaging_hosts = list_field type.derivation;
     bookmarks = list_field bookmark;
   };
   implementation =

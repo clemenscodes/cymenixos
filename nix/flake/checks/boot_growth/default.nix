@@ -4,7 +4,7 @@
   coreutils,
   gnugrep,
   lib,
-  machine_run,
+  emulation,
   nix,
   platform,
   runCommand,
@@ -13,7 +13,7 @@
 }:
 let
   inherit (core) process;
-  inherit (machine_run) report_program rest_invocation;
+  inherit (emulation) report_program rest_invocation;
   board_platform = platform.extension [ ./src/adapter ];
   target_serial = "cymenixos-target";
   padding =
@@ -82,7 +82,7 @@ let
   };
   target_flavor =
     extra:
-    lib.recursiveUpdate machine_run.console_flavor (
+    lib.recursiveUpdate emulation.console_flavor (
       {
         base.userland.adapter = "busybox";
       }
@@ -101,7 +101,7 @@ let
   third = generation "third" 200;
   fourth = generation "fourth" 200;
   oversized = generation "oversized" 600;
-  cymenixos = "${platform.transition_program}/bin/cymenixos";
+  cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
   growth_probe = writeShellApplication {
     name = "growth-probe";
     runtimeInputs = [
@@ -178,7 +178,7 @@ let
       };
     };
   };
-  first_generation = builtins.seq (machine_run.machine_outcome first) first.generation;
+  first_generation = builtins.seq (emulation.machine_outcome first) first.generation;
   closure = closureInfo { rootPaths = [ first_generation ]; };
   installation_probe = writeShellApplication {
     name = "boot-growth-installation";
@@ -200,7 +200,7 @@ let
     process.invocation "${installation_probe}/bin/boot-growth-installation"
       [ ];
   installation_step = process.step "installation" installation_invocation { };
-  installer_flavor = removeAttrs machine_run.console_flavor [ "session" ] // {
+  installer_flavor = removeAttrs emulation.console_flavor [ "session" ] // {
     services.programs.installation = {
       adapter = "plan";
       output = "console";
@@ -210,14 +210,14 @@ let
     };
   };
   installer = platform.machine {
-    inherit (machine_run) system;
+    inherit (emulation) system;
     flavors = {
       default_flavor = "console";
       console = installer_flavor;
     };
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "boot_growth";
   machine = installer;
   report_tag = "boot_growth";

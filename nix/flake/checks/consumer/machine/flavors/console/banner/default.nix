@@ -1,5 +1,5 @@
-{ cymenixos, ... }:
-cymenixos.settings.flavors.banner {
+{ cymenixos }:
+cymenixos.lib.x86_64-linux.ports.flavors.banner {
   adapter = "console";
   text = "consumer: banner in place";
 }

@@ -89,45 +89,34 @@ let
       node = real_node name;
     in
     node.variant == "port" && node.port.entry != null;
-  node_kind = name: if collection_presence name then "collection" else "settings";
   constructor_text =
-    kind: name:
-    if kind == "machine" then
-      "cymenixos.machine"
-    else if kind == "collection" then
-      "cymenixos.collections.${concatStringsSep "." (segments name)}"
+    name:
+    if name == "" then
+      "cymenixos.lib.<system>.ports"
     else
-      "cymenixos.settings.${concatStringsSep "." (segments name)}";
-  configuration_node = kind: name: value: {
-    configuration_kind = kind;
+      "cymenixos.lib.<system>.ports.${concatStringsSep "." (segments name)}";
+  configuration_node = name: value: {
+    configuration_kind = "port";
     identifier = name;
     inherit value;
   };
   constructor_level =
-    kind: callability: name:
+    name:
     let
-      own =
-        if name != "" && callability name then
-          { __functor = _: configuration_node kind name; }
-        else
-          { };
+      own = {
+        __functor = _: configuration_node name;
+      };
       child_entry = child: {
         name = child_name child;
-        value = constructor_level kind callability child;
+        value = constructor_level child;
       };
     in
     own // listToAttrs (map child_entry (child_identifiers name));
-  settings = constructor_level "settings" (_: true) "";
-  collections = constructor_level "collection" collection_presence "";
-  machine = configuration_node "machine" "";
+  ports = constructor_level "";
   stated_text =
     value:
-    let
-      inherit (value) configuration_kind identifier;
-      constructor = constructor_text configuration_kind identifier;
-    in
     if isAttrs value && value ? configuration_kind then
-      constructor
+      constructor_text value.identifier
     else
       "a value without a constructor";
   empty_result = {
@@ -140,8 +129,17 @@ let
       configuration = merged.configuration // result.configuration;
       errors = merged.errors ++ result.errors;
     }) empty_result results;
+  nested_result =
+    name: result:
+    if result.omission or false then
+      empty_result
+    else
+      result // { configuration.${name} = result.configuration; };
+  omitted_result = empty_result // {
+    omission = true;
+  };
   resolution =
-    arguments:
+    arguments: root:
     let
       loaded =
         raw:
@@ -154,86 +152,51 @@ let
           raw;
       location = raw: if isPath raw then " (${toString raw})" else "";
       resolved =
-        expectation: path: raw:
+        name: entry_level: path: raw:
         let
           value = loaded raw;
-          inherit (expectation) kind name;
           constructed =
             isAttrs value
             && value ? configuration_kind
-            && value.configuration_kind == kind
+            && value.configuration_kind == "port"
             && value.identifier == name;
           mismatch = error.mismatch.type {
             inherit path;
-            expectation = constructor_text kind name;
+            expectation = constructor_text name;
             finding = stated_text value + location raw;
           };
+          stated = removeAttrs value.value [ "inclusion" ];
+          members = map (member_result name entry_level path stated) (attrNames stated);
         in
-        if constructed then
-          converted value path
+        if !constructed then
+          empty_result // { errors = [ mismatch ]; }
+        else if (value.value.inclusion or true) == false then
+          omitted_result
         else
-          empty_result // { errors = [ mismatch ]; };
-      child_result =
-        node_name: path: value: name:
-        let
-          children = filter (child: child_name child == name) (
-            child_identifiers node_name
-          );
-          child = head children;
-          stated = value.${name};
-          inner = resolved {
-            kind = node_kind child;
-            name = child;
-          } (path ++ [ name ]) stated;
-        in
-        if children == [ ] then
-          empty_result // { configuration.${name} = stated; }
-        else
-          inner;
-      nested_result =
-        name: result: result // { configuration.${name} = result.configuration; };
-      entry_result =
-        node_name: path: value: name:
-        let
-          setting_names = attrNames (real_node node_name).port.collection.fields;
-          stated = value.${name};
-          inner = resolved {
-            kind = "settings";
-            name = node_name;
-          } (path ++ [ name ]) stated;
-        in
-        if elem name setting_names then
-          empty_result // { configuration.${name} = stated; }
-        else
-          nested_result name inner;
+          combination members;
       member_result =
-        node: path: value: name:
-        if node.configuration_kind == "collection" then
-          entry_result node.identifier path value name
-        else
-          let
-            children = filter (child: child_name child == name) (
-              child_identifiers node.identifier
-            );
-          in
-          if children == [ ] then
-            child_result node.identifier path value name
+        name: entry_level: path: stated: member:
+        let
+          member_value = stated.${member};
+          member_path = path ++ [ member ];
+          setting_names = attrNames (real_node name).port.collection.fields;
+          children = filter (child: child_name child == member) (child_identifiers name);
+          plain = empty_result // {
+            configuration.${member} = member_value;
+          };
+        in
+        if name != "" && collection_presence name && !entry_level then
+          if elem member setting_names then
+            plain
           else
-            nested_result name (child_result node.identifier path value name);
-      converted =
-        node: path:
-        combination (map (member_result node path node.value) (attrNames node.value));
+            nested_result member (resolved name true member_path member_value)
+        else if children != [ ] then
+          nested_result member (resolved (head children) false member_path member_value)
+        else
+          plain;
     in
-    resolved {
-      kind = "machine";
-      name = "";
-    } [ ];
+    resolved "" false [ ] root;
 in
 {
-  inherit
-    settings
-    collections
-    machine
-    resolution
-    ;
+  inherit ports resolution;
 }

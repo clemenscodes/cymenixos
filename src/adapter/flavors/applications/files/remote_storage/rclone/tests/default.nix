@@ -1,13 +1,11 @@
 { cymenixos, platform }:
 let
-  inherit (cymenixos) contribution type;
+  inherit (cymenixos) contribution filling type;
   inherit (builtins)
     filter
     head
     match
-    readFile
     removeAttrs
-    storeDir
     ;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
@@ -21,6 +19,21 @@ let
       node = cymenixos.tree.nodes."flavors/applications/files/remote_storage";
     in
     node.adapters.rclone;
+  port_node = cymenixos.tree.nodes."flavors/applications/files/remote_storage";
+  application_program =
+    arguments:
+    cymenixos.packages.writeShellApplication arguments
+    // {
+      inherit (arguments) runtimeInputs;
+    };
+  input_packages = cymenixos.packages // {
+    writeShellApplication = application_program;
+  };
+  input_adapter = import ../. {
+    cymenixos = cymenixos // {
+      packages = input_packages;
+    };
+  };
   key = "files.remote_storage";
   secret_files = {
     client = {
@@ -48,7 +61,6 @@ let
   storage_instance =
     stated_machine: instance (stated_machine // { inherit key; });
   default_storage = storage_instance (storage secret_files.token);
-  moved_storage = storage_instance (storage "/run/secrets/other");
   without_file_systems = storage_instance {
     applications.files.remote_storage = remote_storage secret_files.token;
   };
@@ -64,26 +76,57 @@ let
   receiver_path = record: record.receiver_path;
   variable_name = variable: variable.name;
   variable_value = variable: variable.value;
-  program_text =
-    assembly: name:
-    let
-      programs = contribution.values [ "programs" ] assembly.contributions;
-      name_presence = program: program.name == name;
-      program = head (filter name_presence programs);
-    in
-    readFile "${program}/bin/${name}";
-  configuration_program =
-    assembly:
-    head (
-      match ".*(${storeDir}/[a-z0-9]+-configure-gdrive)/bin.*" (
-        program_text assembly "mount-gdrive"
-      )
+  input_node = filling {
+    type = port_node.port.settings;
+    value = {
+      name = "gdrive";
+      service = "google_drive";
+    };
+  };
+  input_settings =
+    token_file:
+    filling {
+      type = adapter.settings;
+      value.secret_files = secret_files // {
+        token = token_file;
+      };
+    };
+  input_contributions =
+    token_file:
+    fixture.implementation_values (
+      input_adapter.implementation {
+        node = input_node;
+        settings = input_settings token_file;
+        dependencies = {
+          file_systems = { };
+          manager = null;
+        };
+        entries.user = "alice";
+      }
     );
+  default_programs = input_contributions secret_files.token;
+  moved_programs = input_contributions "/run/secrets/other";
+  named_program =
+    name: programs:
+    let
+      name_presence = program: program.name == name;
+    in
+    head (filter name_presence programs);
+  program_text =
+    contributions: name:
+    (named_program name (contribution.values [ "programs" ] contributions)).text;
   configuration_text =
-    assembly: readFile "${configuration_program assembly}/bin/configure-gdrive";
+    contributions:
+    (named_program "configure-gdrive"
+      (named_program "mount-gdrive" (
+        contribution.values [ "programs" ] contributions
+      )).runtimeInputs
+    ).text;
   token_files =
-    assembly:
-    match ".*token=\"[$][(]cat \"([^\"]*)\"[)]\".*" (configuration_text assembly);
+    contributions:
+    match ".*token=\"[$][(]cat \"([^\"]*)\"[)]\".*" (
+      configuration_text contributions
+    );
   file_systems_error =
     user:
     "preferences.${user}.flavors.console.applications.${key}: dependency "
@@ -160,7 +203,7 @@ in
     name = "the mount of the storage mounts its remote by the name of the storage";
     outcome =
       match ".*mount gdrive_mount: \"[$]storage\".*" (
-        program_text default_storage "mount-gdrive"
+        program_text default_programs "mount-gdrive"
       ) != null;
     expectation = true;
   }
@@ -175,14 +218,14 @@ in
           + "[^\n]*\n *sleep 30\ndone\n"
           + "exec rclone --config [^\n]*\n *mount gdrive_mount: .*";
       in
-      match waiting (program_text default_storage "mount-gdrive") != null;
+      match waiting (program_text default_programs "mount-gdrive") != null;
     expectation = true;
   }
   {
     name = "the configuration reads the token from its file while it runs";
     outcome = {
-      default_storage = token_files default_storage;
-      moved_storage = token_files moved_storage;
+      default_storage = token_files default_programs;
+      moved_storage = token_files moved_programs;
     };
     expectation = {
       default_storage = [ "/run/secrets/rclone/token" ];
@@ -196,7 +239,7 @@ in
         drive = "[[]gdrive[]]\ntype = drive\n";
         crypt = "[[]gdrive_crypt[]]\ntype = crypt\nremote = gdrive:\n";
       in
-      match ".*${drive}.*${crypt}.*" (configuration_text default_storage) != null;
+      match ".*${drive}.*${crypt}.*" (configuration_text default_programs) != null;
     expectation = true;
   }
   {

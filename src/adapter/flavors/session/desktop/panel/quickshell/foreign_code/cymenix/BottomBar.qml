@@ -231,7 +231,6 @@ PanelWindow {
                 "transcribing": "🟡",
                 "stopped": "⚪"
             })
-            onLeftClick: () => Quickshell.execDetached(["systemctl", "--user", "restart", "voxtype"])
         }
 
         JsonPill {

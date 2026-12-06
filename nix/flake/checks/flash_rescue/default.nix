@@ -1,13 +1,13 @@
 {
   callPackage,
   lib,
-  machine_run,
+  emulation,
   openssh,
   platform,
 }:
 let
   forwarded_port = "2222";
-  inherit (callPackage ./flash_machine { inherit machine_run platform; })
+  inherit (callPackage ./flash_machine { inherit emulation platform; })
     machine
     flash_image
     ;
@@ -33,7 +33,7 @@ let
     ${session ./foreign_code/owner_key "'${capability_probe}'"}
   '';
 in
-machine_run.gate {
+emulation.gate {
   name = "flash_rescue";
   inherit machine;
   report_tag = "flash_rescue";

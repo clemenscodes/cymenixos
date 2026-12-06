@@ -1,4 +1,5 @@
 {
+  cardinality,
   dependency,
   error,
   port,
@@ -29,6 +30,7 @@ let
     "path"
   ];
   port_names = attrNames (port {
+    adapters = cardinality.optional;
     adapter_cost = null;
   });
   record_names = port_names ++ view_names;

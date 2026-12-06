@@ -7,8 +7,8 @@ let
     filter
     head
     match
-    readFile
     ;
+  inherit (cymenixos.packages) writeText;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   adapter =
     cymenixos.tree.nodes."flavors/applications/package_manager".adapters.nix;
@@ -109,8 +109,7 @@ let
   secret_source = configuration_source secret_manager;
   bob_source = configuration_source secret_manager_bob;
   default_source = configuration_source default_manager;
-  inclusion_presence =
-    source: match "(.*\n)?!include /run/secrets/nix\n.*" (readFile source) != null;
+  configuration_text_source = text: "${writeText "nix.conf" text}";
   filled_settings = filling {
     type = adapter.settings;
     value = { };
@@ -152,10 +151,7 @@ let
     "--out-link \"[$]generation_link\" [\\]\n"
     "+--accept-flake-config \"[$]@\"\n"
   ];
-  attribute_pattern = concatStringsSep "" [
-    "attribute=\"machines[.]x86_64-linux[.]"
-    "[$]host_name[.]generation\""
-  ];
+  attribute_pattern = "attribute=\"packages[.]x86_64-linux[.][$]host_name\"";
   host_name_pattern = "host_name=\"[$][(]cat /etc/hostname[)]\"";
   error_summary = stated_error: {
     inherit (stated_error) variant path;
@@ -354,12 +350,12 @@ in
   {
     name = "a file alice includes is included in her configuration alone";
     outcome = {
-      alice = inclusion_presence secret_source;
-      bob = inclusion_presence bob_source;
+      alice = secret_source;
+      bob = bob_source;
     };
     expectation = {
-      alice = true;
-      bob = false;
+      alice = configuration_text_source "!include /run/secrets/nix\n";
+      bob = configuration_text_source "";
     };
   }
   {

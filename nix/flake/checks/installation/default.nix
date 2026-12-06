@@ -1,11 +1,11 @@
 {
   callPackage,
   core,
-  machine_run,
+  emulation,
   platform,
 }:
 let
-  machines = callPackage ./machines { inherit core machine_run platform; };
+  machines = callPackage ./machines { inherit core emulation platform; };
   inherit (machines) installation_boot;
   target_boot = {
     attachment = "blank_disks";
@@ -21,7 +21,7 @@ let
     success_report = "cymenixos login:";
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "installation";
   machine = machines.installer;
   report_tag = "installation";

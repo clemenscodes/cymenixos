@@ -13,15 +13,15 @@ let
 in
 [
   {
-    name = "a factor is an entry, a machine must state one, and a change is cheap";
+    name = "a factor is an entry of any number, and a change is cheap";
     outcome = {
       inherit (factors) entry;
-      presence = factors.presence.name;
+      cardinality = factors.adapters.name;
       cost = factors.adapter_cost.name;
     };
     expectation = {
       entry = "factor";
-      presence = "requirement";
+      cardinality = "multiple";
       cost = "activation";
     };
   }

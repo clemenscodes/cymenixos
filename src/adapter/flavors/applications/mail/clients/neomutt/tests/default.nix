@@ -1,7 +1,7 @@
 { cymenixos, platform }:
 let
   inherit (cymenixos) contribution filling type;
-  inherit (builtins) filter match readFile;
+  inherit (builtins) concatStringsSep filter match;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
@@ -80,11 +80,42 @@ let
     documents.viewer.adapter = "zathura";
     media.player.adapter = "mpv";
   };
-  mailcap_line =
-    pattern: outcome:
-    match ".*\n(${pattern}[^\n]*)\n.*" (
-      readFile (file_source ".config/neomutt/mailcap" outcome.contributions)
-    );
+  inherit (cymenixos.packages)
+    gnupg
+    lynx
+    util-linux
+    writeText
+    ;
+  lynx_program = "${lynx}/bin/lynx";
+  setsid_program = "${util-linux}/bin/setsid";
+  gpg_program = "${gnupg}/bin/gpg";
+  lynx_options = "-assume_charset=%{charset} -display_charset=utf-8 -dump -width=1024";
+  text_lines = [
+    "text/plain; $EDITOR %s ;"
+  ];
+  lynx_command = "${lynx_program} ${lynx_options} %s";
+  html_dump_line = "text/html; ${lynx_command}; nametemplate=%s.html; copiousoutput;";
+  key_lines = [
+    "application/pgp-encrypted; ${gpg_program} -d '%s'; copiousoutput;"
+    "application/pgp-keys; ${gpg_program} --import '%s'; copiousoutput;"
+    "application/x-subrip; $EDITOR %s ;"
+    ""
+  ];
+  role_lines = [
+    "text/html; zathura %s ; nametemplate=%s.html"
+    html_dump_line
+    "image/*; zathura %s ;"
+    "video/*; ${setsid_program} mpv %s &; copiousoutput"
+    "audio/*; mpv %s ;"
+    "application/pdf; zathura %s ;"
+  ];
+  mailcap_file = lines: writeText "mailcap" (concatStringsSep "\n" lines);
+  role_mailcap_file = mailcap_file (text_lines ++ role_lines ++ key_lines);
+  plain_mailcap_file = mailcap_file (
+    text_lines ++ [ html_dump_line ] ++ key_lines
+  );
+  mailcap_source =
+    outcome: file_source ".config/neomutt/mailcap" outcome.contributions;
   role_mailcap = client { terminal = viewer_roles; };
 in
 [
@@ -224,26 +255,12 @@ in
   }
   {
     name = "the mailcap of neomutt opens documents and media in the roles of its user";
-    outcome = {
-      document = mailcap_line "application/pdf;" role_mailcap;
-      audio = mailcap_line "audio/[*];" role_mailcap;
-    };
-    expectation = {
-      document = [ "application/pdf; zathura %s ;" ];
-      audio = [ "audio/*; mpv %s ;" ];
-    };
+    outcome = mailcap_source role_mailcap;
+    expectation = "${role_mailcap_file}";
   }
   {
     name = "the mailcap of neomutt leaves out a role its user does not have";
-    outcome = {
-      document = mailcap_line "application/pdf;" default_assembly;
-      audio = mailcap_line "audio/[*];" default_assembly;
-      key = mailcap_line "application/pgp-keys;" default_assembly != null;
-    };
-    expectation = {
-      document = null;
-      audio = null;
-      key = true;
-    };
+    outcome = mailcap_source default_assembly;
+    expectation = "${plain_mailcap_file}";
   }
 ]

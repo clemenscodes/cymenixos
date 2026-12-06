@@ -5,14 +5,39 @@ let
     baseNameOf
     concatStringsSep
     elemAt
+    filter
     fromJSON
+    head
     map
     match
-    readFile
     split
+    toJSON
     ;
   inherit (cymenixos) process;
   adapter = cymenixos.tree.nodes."flavors/startup/init".adapters.runit;
+  farm_document = entry: {
+    inherit (entry) name;
+    path = entry.path.text or entry.path;
+  };
+  farm_text = _: entries: "farm:${toJSON (map farm_document entries)}";
+  script_program =
+    attributes:
+    let
+      program = cymenixos.packages.writeShellApplication attributes;
+    in
+    {
+      inherit (program) name text;
+      outPath = "script:${program.text}";
+    };
+  text_packages = cymenixos.packages // {
+    linkFarm = farm_text;
+    writeShellApplication = script_program;
+  };
+  text_adapter = import ../. {
+    cymenixos = cymenixos // {
+      packages = text_packages;
+    };
+  };
   service = {
     name = "nix_daemon";
     invocation = process.invocation "/bin/daemon" [ ];
@@ -65,9 +90,10 @@ let
   dependent_bus_service = bus_service // {
     dependencies = [ bus_port ];
   };
-  bus_outcome =
-    bus_services:
-    adapter.implementation {
+  bus_outcome = adapter_outcome adapter;
+  adapter_outcome =
+    stated_adapter: bus_services:
+    stated_adapter.implementation {
       contributions = [ (work ([ dependent_service ] ++ bus_services)) ];
       contribution_records = [
         {
@@ -83,16 +109,21 @@ let
     };
   bus_farm =
     let
-      bus_hierarchy = (elemAt (bus_outcome [ bus_service ]).contributions 0).value;
+      text_outcome = adapter_outcome text_adapter [ bus_service ];
+      bus_hierarchy = (elemAt text_outcome.contributions 0).value;
       successor = elemAt bus_hierarchy.steps.completion 0;
     in
     (elemAt successor.invocation.arguments 3).text;
-  plan_document =
-    path:
+  farm_entries = text: fromJSON (head (match "farm:(.*)" text));
+  farm_path =
+    text: name:
     let
-      text = readFile "${bus_farm}/${path}";
+      name_presence = entry: entry.name == name;
     in
-    fromJSON (elemAt (split "\n" text) 2);
+    (head (filter name_presence (farm_entries text))).path;
+  service_file = service: file: farm_path (farm_path bus_farm service) file;
+  plan_document =
+    service: file: fromJSON (elemAt (split "\n" (service_file service file)) 2);
   readiness_errors =
     readiness:
     let
@@ -294,7 +325,7 @@ in
     name = "a service waits until every service of the port it depends on is ready";
     outcome =
       let
-        document = plan_document "rtkit/run";
+        document = plan_document "rtkit" "run";
         step = elemAt document.steps 0;
       in
       {
@@ -321,7 +352,9 @@ in
     name = "a service that exits with an error restarts after five seconds";
     outcome =
       let
-        finish_text = readFile "${bus_farm}/dbus/finish";
+        finish_text = head (
+          match "script:(.*)/bin/finish" (service_file "dbus" "finish")
+        );
         delay_pattern =
           ".*\nexit_status=\"\\$1\"\n"
           + "if \\[ \"\\$exit_status\" -gt 0 ]; then\n  sleep 5\nfi\n+";
@@ -331,7 +364,7 @@ in
   }
   {
     name = "a service whose readiness is a probe checks with its probe";
-    outcome = (plan_document "dbus/check").handoff.program;
+    outcome = (plan_document "dbus" "check").handoff.program;
     expectation = "/bin/test";
   }
   {

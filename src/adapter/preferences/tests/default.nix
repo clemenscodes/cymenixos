@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     filling
     port
@@ -8,12 +9,22 @@ let
     ;
   inherit (cymenixos.authority) account_marker;
   ports = {
-    system.users = port { adapter_cost = cost.migration; } // {
-      key = "system.users";
-    };
-    flavors = port { adapter_cost = cost.reboot; } // {
-      key = "flavors.(flavor)";
-    };
+    system.users =
+      port {
+        adapters = cardinality.optional;
+        adapter_cost = cost.migration;
+      }
+      // {
+        key = "system.users";
+      };
+    flavors =
+      port {
+        adapters = cardinality.optional;
+        adapter_cost = cost.reboot;
+      }
+      // {
+        key = "flavors.(flavor)";
+      };
   };
   preferences = import ../. {
     cymenixos = cymenixos // {

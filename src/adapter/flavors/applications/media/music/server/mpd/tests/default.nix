@@ -1,12 +1,7 @@
 { cymenixos, platform }:
 let
-  inherit (cymenixos) contribution type;
-  inherit (builtins)
-    head
-    match
-    readFile
-    storeDir
-    ;
+  inherit (cymenixos) contribution filling type;
+  inherit (builtins) head match;
   fixture = import ../../../../../../tests/fixture {
     inherit cymenixos platform;
   };
@@ -14,6 +9,33 @@ let
   mpd =
     cymenixos.tree.nodes."flavors/applications/media/music/server".adapters.mpd;
   key = "media.music.server";
+  script_text = arguments: arguments.text;
+  text_packages = cymenixos.packages // {
+    writeShellApplication = script_text;
+    writeText = _: text: text;
+  };
+  text_mpd = import ../. {
+    cymenixos = cymenixos // {
+      packages = text_packages;
+    };
+  };
+  text_settings = filling {
+    type = mpd.settings;
+    value = { };
+  };
+  text_services =
+    let
+      outcome = text_mpd.implementation {
+        settings = text_settings;
+        dependencies.directories.paths.music = "Music";
+      };
+    in
+    contribution.values [
+      "session"
+      "services"
+      "login"
+    ] (fixture.implementation_values outcome);
+  configuration_pattern = ".*[|]g\" [\\]\n *\"(.*)\" > \"[$]runtime_directory/mpd[.]conf\"\n.*";
   flavor_server = applications: instance { inherit applications key; };
   directories.adapter = "xdg_user_dirs";
   server = flavor_server {
@@ -38,13 +60,9 @@ let
   receiver_path = record: record.receiver_path;
   configuration =
     let
-      service = head login_services;
+      service = head text_services;
     in
-    head (
-      match ".*(${storeDir}/[^\"]*-mpd[.]conf).*" (
-        readFile service.invocation.program
-      )
-    );
+    head (match configuration_pattern service.invocation.program);
   directory_absence = flavor_server { media.music.server.adapter = "mpd"; };
   directory_absence_error =
     user:
@@ -139,15 +157,14 @@ in
   }
   {
     name = "mpd listens on no address of the network";
-    outcome = match ".*bind_to_address \"[0-9].*" (readFile configuration);
+    outcome = match ".*bind_to_address \"[0-9].*" configuration;
     expectation = null;
   }
   {
     name = "mpd listens on the socket in the runtime directory of its user";
     outcome =
-      match ".*bind_to_address \"@runtime_directory@/mpd/socket\".*" (
-        readFile configuration
-      ) != null;
+      match ".*bind_to_address \"@runtime_directory@/mpd/socket\".*" configuration
+      != null;
     expectation = true;
   }
   {

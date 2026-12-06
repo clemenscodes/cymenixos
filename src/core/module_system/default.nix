@@ -2,12 +2,13 @@ let
   error = import ./error;
   cost = import ./cost;
   presence = import ./presence;
+  cardinality = import ./cardinality;
   type = import ./type { inherit error table; };
   structure = import ./structure { inherit cost type; };
   record = import ./record { inherit filling type; };
   table = import ./table;
   marker = import ./marker;
-  port = import ./port { inherit presence structure; };
+  port = import ./port { inherit cardinality presence structure; };
   adapter = import ./adapter { inherit error structure; };
   contribution = import ./contribution;
   collection = import ./collection;
@@ -16,6 +17,7 @@ let
   dependency = import ./dependency { inherit table type; };
   tree = import ./tree {
     inherit
+      cardinality
       dependency
       error
       port
@@ -44,6 +46,7 @@ in
   inherit
     error
     cost
+    cardinality
     presence
     type
     structure

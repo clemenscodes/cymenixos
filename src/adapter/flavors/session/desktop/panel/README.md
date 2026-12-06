@@ -9,7 +9,10 @@ the notifications of the desktop as well, and its interface states it in `notifi
 notifications beside a panel that serves them is an error of the evaluation, never a race of the
 session bus over who takes the name first.
 
-It reads the theme, the icons and the monospace font of the appearance of its user and the
+It reads the actions of the login of its flavor, `flavors.(flavor).session.login`, where the
+flavor has one, so the menu of power locks, logs out, suspends, hibernates, restarts and shuts
+down through the programs of the login alone. It reads the theme, the icons and the monospace
+font of the appearance of its user and the
 synchronization of the mail of its user, `flavors.(flavor).applications.mail.synchronization`,
 each where the flavor has one, so a panel shows the colors, the icons and the font of the person
 and counts the new mail in the directory of its mailboxes. Its setting `appearance` is the exception of the appearance of

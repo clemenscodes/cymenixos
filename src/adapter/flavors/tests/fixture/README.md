@@ -22,10 +22,8 @@ each its `program_name`, its `pname`, or the name of its derivation without its 
 has none.
 `entry_paths` are the paths of the files, links or directories of a field, `session_variables`
 the variables of the session of the user, and `file_source` the source of the file at a path of
-the home. `referenced_text` takes the name of a file of the store as a pattern, such as
-`hyprlock[.]conf`, and a text that refers to that file, such as the text of a program, and yields
-the content of the file, which the evaluation builds where it must. `second_capture` yields the
-second capture of a match, or `null` where the pattern matches nothing.
+the home. `second_capture` yields the second capture of a match, or `null` where the pattern
+matches nothing.
 
 `desktop_flavor` takes the node of a desktop and yields the scopes of a flavor that serve every
 need of the desktop of `flavors.(flavor).session.desktop`: the login `elogind` with its actions,

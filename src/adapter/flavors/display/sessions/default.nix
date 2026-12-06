@@ -1,14 +1,13 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
-    presence
     ;
 in
 port {
-  entry = "session";
+  adapters = cardinality.multiple "session";
   adapter_cost = cost.activation;
-  presence = presence.option;
   markers = [ cymenixos.authority.machine_marker ];
 }

@@ -1,11 +1,22 @@
 { cymenixos, platform }:
 let
   inherit (cymenixos) filling;
+  inherit (cymenixos.appearance) palette_text;
+  inherit (cymenixos.packages)
+    lazygit
+    lib
+    starship
+    substitute
+    writeText
+    yaziPlugins
+    ;
+  inherit (lib) getExe;
   inherit (builtins)
     attrNames
     elem
     match
     readFile
+    replaceStrings
     ;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
@@ -48,19 +59,41 @@ let
     flavor.appearance.theme.adapter = "catppuccin";
   };
   unthemed_exception = stated { applications = exception; };
-  configuration_text =
-    assembly:
-    readFile (file_source ".config/yazi/yazi.toml" assembly.contributions);
+  foreign_text = name: readFile (../foreign_code + "/${name}");
+  text_source = name: text: "${writeText name text}";
+  role_fragment =
+    name: placeholder: command:
+    replaceStrings [ placeholder ] [ command ] (foreign_text name);
+  configuration_source =
+    assembly: file_source ".config/yazi/yazi.toml" assembly.contributions;
   text_presence = pattern: text: match ".*${pattern}.*" text != null;
-  plain_text = configuration_text default_assembly;
-  role_text = configuration_text roles;
+  plain_text = foreign_text "yazi.toml";
+  role_text =
+    plain_text
+    + role_fragment "video_opener.toml" "@player@" "mpv"
+    + role_fragment "image_opener.toml" "@viewer@" "swayimg"
+    + role_fragment "table_previewer.toml" "@highlighter@" "bat --color=always";
   file_chooser_path = ".config/xdg-desktop-portal-termfilechooser/config";
   theme_path = ".config/yazi/theme.toml";
+  catppuccin =
+    cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
+  catppuccin_settings = filling {
+    type = catppuccin.settings;
+    value = { };
+  };
+  catppuccin_palette =
+    (catppuccin.implementation { settings = catppuccin_settings; })
+    .interface.palette;
+  theme_text = palette: palette_text palette (foreign_text "palette.toml");
   hovered_colors =
-    assembly:
+    palette:
     match ".*\nhovered += [{] fg = \"([^\"]*)\", bg = \"([^\"]*)\" [}]\n.*" (
-      readFile (file_source theme_path assembly.contributions)
+      theme_text palette
     );
+  theme_source = assembly: file_source theme_path assembly.contributions;
+  exception_palette = catppuccin_palette // {
+    accent = "#102030";
+  };
   plain_files = entry_paths "files" default_assembly.contributions;
   role_files = entry_paths "files" roles.contributions;
   yazi = cymenixos.tree.nodes."flavors/applications/files/manager".adapters.yazi;
@@ -102,17 +135,34 @@ let
     };
   };
   person_contributions = implementation_values person;
-  home_text = path: contributions: readFile (file_source path contributions);
+  plain_keymap_text = foreign_text "keymap.toml";
+  client_keymap_text =
+    plain_keymap_text + role_fragment "client_binding.toml" "@client@" "gitui";
+  plain_initialization_text = foreign_text "init.lua";
+  prompt_initialization_text =
+    plain_initialization_text + foreign_text "prompt_setup.lua";
   keymap_path = ".config/yazi/keymap.toml";
   initialization_path = ".config/yazi/init.lua";
   client_path = ".config/yazi/plugins/version-control.yazi/main.lua";
   prompt_path = ".config/yazi/plugins/prompt.yazi/main.lua";
-  prompt_argument = ":arg\\(\"prompt\"\\)";
-  stub_prompt_call = "Command\\(\"starship\"\\)${prompt_argument}";
-  starship_program = "/nix/store/.*/bin/starship";
-  store_prompt_call = "Command\\(\"${starship_program}\"\\)${prompt_argument}";
   person_files = entry_paths "files" person_contributions;
-  client_text = home_text client_path person_contributions;
+  plugin_source =
+    plugin: upstream_call: call:
+    "${substitute {
+      src = "${plugin}/main.lua";
+      substitutions = [
+        "--replace-fail"
+        upstream_call
+        call
+      ];
+    }}";
+  client_source =
+    command: plugin_source yaziPlugins.lazygit "\"lazygit\"," command;
+  prompt_source =
+    program:
+    plugin_source yaziPlugins.starship
+      "Command(\"starship\")\n                :arg(\"prompt\")"
+      "Command(\"${program}\"):arg(\"prompt\")";
   versioned = stated {
     applications.development.version_control = {
       adapter = "git";
@@ -122,7 +172,6 @@ let
       };
     };
   };
-  versioned_client_text = home_text client_path versioned.contributions;
   prompted = stated {
     flavor.session.shell = {
       adapter = "zsh";
@@ -321,34 +370,50 @@ in
   {
     name = "a person without a player or a viewer opens no video and no image";
     outcome = {
+      source = configuration_source default_assembly;
       video = text_presence "video/\\*" plain_text;
       image = text_presence "image/\\*\"\nuse" plain_text;
     };
     expectation = {
+      source = text_source "yazi.toml" plain_text;
       video = false;
       image = false;
     };
   }
   {
     name = "a person without a text viewer previews no table through it";
-    outcome = text_presence "\\*\\.csv" plain_text;
-    expectation = false;
+    outcome = {
+      source = configuration_source default_assembly;
+      table = text_presence "\\*\\.csv" plain_text;
+    };
+    expectation = {
+      source = text_source "yazi.toml" plain_text;
+      table = false;
+    };
   }
   {
     name = "the player and the viewer of the person open videos and images";
     outcome = {
+      source = configuration_source roles;
       player = text_presence "run = \"mpv %s\"" role_text;
       viewer = text_presence "run = \"swayimg %s\"" role_text;
     };
     expectation = {
+      source = text_source "yazi.toml" role_text;
       player = true;
       viewer = true;
     };
   }
   {
     name = "the text viewer of the person previews a table";
-    outcome = text_presence "piper -- bat --color=always \"\\$1\"" role_text;
-    expectation = true;
+    outcome = {
+      source = configuration_source roles;
+      table = text_presence "piper -- bat --color=always \"\\$1\"" role_text;
+    };
+    expectation = {
+      source = text_source "yazi.toml" role_text;
+      table = true;
+    };
   }
   {
     name = "only a person with a terminal has the file chooser of yazi";
@@ -367,59 +432,61 @@ in
   }
   {
     name = "the palette of the theme colors the hovered entry of yazi";
-    outcome = hovered_colors themed;
-    expectation = [
-      "#24273a"
-      "#8aadf4"
-    ];
+    outcome = {
+      source = theme_source themed;
+      colors = hovered_colors catppuccin_palette;
+    };
+    expectation = {
+      source = text_source "theme.toml" (theme_text catppuccin_palette);
+      colors = [
+        "#24273a"
+        "#8aadf4"
+      ];
+    };
   }
   {
     name = "a person without a prompt or a client has neither plugin";
     outcome = {
       client = elem client_path plain_files;
       prompt = elem prompt_path plain_files;
-      binding = text_presence "\"g\", \"i\"" (
-        home_text keymap_path default_assembly.contributions
-      );
-      setup = text_presence "prompt" (
-        home_text initialization_path default_assembly.contributions
-      );
+      keymap = file_source keymap_path default_assembly.contributions;
+      binding = text_presence "\"g\", \"i\"" plain_keymap_text;
+      initialization = file_source initialization_path default_assembly.contributions;
+      setup = text_presence "prompt" plain_initialization_text;
     };
     expectation = {
       client = false;
       prompt = false;
+      keymap = text_source "keymap.toml" plain_keymap_text;
       binding = false;
+      initialization = text_source "init.lua" plain_initialization_text;
       setup = false;
     };
   }
   {
     name = "g i runs the client of version control of the person";
     outcome = {
-      call = text_presence "\"gitui\"," client_text;
-      upstream = text_presence "lazygit" client_text;
-      binding = text_presence "desc = \"run gitui\"" (
-        home_text keymap_path person_contributions
-      );
+      call = file_source client_path person_contributions;
+      keymap = file_source keymap_path person_contributions;
+      binding = text_presence "desc = \"run gitui\"" client_keymap_text;
     };
     expectation = {
-      call = true;
-      upstream = false;
+      call = client_source "\"gitui\",";
+      keymap = text_source "keymap.toml" client_keymap_text;
       binding = true;
     };
   }
   {
     name = "the header shows the prompt of the person";
     outcome = {
-      call = text_presence stub_prompt_call (
-        home_text prompt_path person_contributions
-      );
-      setup = text_presence "require\\(\"prompt\"\\):setup\\(\\)" (
-        home_text initialization_path person_contributions
-      );
+      call = file_source prompt_path person_contributions;
+      initialization = file_source initialization_path person_contributions;
+      setup = text_presence "require\\(\"prompt\"\\):setup\\(\\)" prompt_initialization_text;
       license = elem ".config/yazi/plugins/prompt.yazi/LICENSE" person_files;
     };
     expectation = {
-      call = true;
+      call = prompt_source "starship";
+      initialization = text_source "init.lua" prompt_initialization_text;
       setup = true;
       license = true;
     };
@@ -428,11 +495,11 @@ in
     name = "g i runs the default client of version control of the person";
     outcome = {
       inherit (versioned) errors;
-      call = text_presence "bin/lazygit\"," versioned_client_text;
+      call = file_source client_path versioned.contributions;
     };
     expectation = {
       errors = [ ];
-      call = true;
+      call = client_source "\"${getExe lazygit}\",";
     };
   }
   {
@@ -444,23 +511,23 @@ in
     name = "the header shows the prompt that the prompt of the person prints";
     outcome = {
       inherit (prompted) errors;
-      call = text_presence store_prompt_call (
-        home_text prompt_path prompted.contributions
-      );
+      call = file_source prompt_path prompted.contributions;
     };
     expectation = {
       errors = [ ];
-      call = true;
+      call = prompt_source (getExe starship);
     };
   }
   {
     name = "an exception of the palette at the manager wins over the theme";
     outcome = {
       inherit (excepted) errors;
-      colors = hovered_colors excepted;
+      source = theme_source excepted;
+      colors = hovered_colors exception_palette;
     };
     expectation = {
       errors = [ ];
+      source = text_source "theme.toml" (theme_text exception_palette);
       colors = [
         "#24273a"
         "#102030"

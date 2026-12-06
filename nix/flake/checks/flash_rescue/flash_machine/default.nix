@@ -3,13 +3,13 @@
   dropbear,
   gnupg,
   lib,
-  machine_run,
+  emulation,
   platform,
   stdenvNoCC,
 }:
 let
   board_platform = platform.extension [ ../src/adapter ];
-  system = lib.recursiveUpdate machine_run.system {
+  system = lib.recursiveUpdate emulation.system {
     hardware.model.adapter = "sata_board";
     startup.bootloader.adapters.grub_libreboot.signature.public_keys = [
       "${../foreign_code/card_public.gpg}"
@@ -31,12 +31,11 @@ let
     inherit system;
     flavors = {
       default_flavor = "console";
-      console = machine_run.console_flavor;
+      console = emulation.console_flavor;
     };
   };
   flash =
-    (machine_run.machine_outcome machine)
-    .interfaces."system.hardware.firmware.flash";
+    (emulation.machine_outcome machine).interfaces."system.hardware.firmware.flash";
   saved_image = callPackage ../coreboot_image { };
   flash_image = stdenvNoCC.mkDerivation {
     name = "flash-rescue-image";

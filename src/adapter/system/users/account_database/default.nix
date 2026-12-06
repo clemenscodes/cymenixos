@@ -8,7 +8,6 @@ let
     machine_home
     packages
     ports
-    transition_program
     type
     ;
   inherit (packages) lib util-linux;
@@ -47,7 +46,7 @@ let
         name
         "--init-groups"
         "--reset-env"
-        "${transition_program}/bin/cymenixos"
+        "${packages.cymenixos}/bin/cymenixos"
         "home"
         "activate"
         (machine_home name)

@@ -1,12 +1,20 @@
 { cymenixos, platform }:
 let
   inherit (cymenixos) filling type;
-  inherit (builtins) match readFile;
+  inherit (builtins) match;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   key = "development.assistants.daily_assistant";
   port_node = cymenixos.tree.nodes."flavors/applications/development/assistants";
   adapter = port_node.adapters.opencode;
+  stub_packages = cymenixos.packages // {
+    writeText = _: text: text;
+  };
+  text_adapter = import ../. {
+    cymenixos = cymenixos // {
+      packages = stub_packages;
+    };
+  };
   assistants.daily_assistant.adapter = "opencode";
   plain_instance = instance {
     applications.development = { inherit assistants; };
@@ -17,14 +25,12 @@ let
     flavor.appearance.theme.adapter = "catppuccin";
     inherit key;
   };
-  exception_instance = instance {
-    applications.development.assistants.daily_assistant = {
-      adapter = "opencode";
-      appearance.theme.palette.accent = "#102030";
-    };
+  theme_path = "preferences.alice.flavors.console.appearance.theme";
+  themed_machine = fixture.machine {
+    applications.development = { inherit assistants; };
     flavor.appearance.theme.adapter = "catppuccin";
-    inherit key;
   };
+  flavor_theme = themed_machine.outcome.interfaces.${theme_path};
   states = {
     error = "#ff0000";
     success = "#00ff00";
@@ -50,31 +56,40 @@ let
     type = adapter.settings;
     value = { };
   };
-  node = filling {
-    type = port_node.port.settings;
-    value = { };
-  };
-  palette_contributions =
-    stated_palette:
+  node =
+    value:
+    filling {
+      type = port_node.port.settings;
+      inherit value;
+    };
+  text_contributions =
+    value: theme:
     let
-      outcome = adapter.implementation {
-        inherit node settings;
-        dependencies.theme = palette_theme stated_palette;
+      outcome = text_adapter.implementation {
+        node = node value;
+        inherit settings;
+        dependencies = { inherit theme; };
       };
     in
     fixture.implementation_values outcome;
+  palette_contributions =
+    stated_palette: text_contributions { } (palette_theme stated_palette);
+  exception = {
+    appearance.theme.palette.accent = "#102030";
+  };
   theme_color =
     name: contributions:
     match ".*\"${name}\": \"([^\"]*)\".*" (
-      readFile (
-        fixture.file_source ".config/opencode/themes/palette.json" contributions
-      )
+      fixture.file_source ".config/opencode/themes/palette.json" contributions
     );
+  instructions = {
+    instructions = "Be brief.";
+  };
   instructed_instance = instance {
     applications.development.assistants.daily_assistant = {
       adapter = "opencode";
-      instructions = "Be brief.";
-    };
+    }
+    // instructions;
     inherit key;
   };
   settings_errors =
@@ -113,7 +128,7 @@ in
   {
     name = "the accent of the palette is the primary color of OpenCode";
     outcome = {
-      theme = theme_color "primary" themed_instance.contributions;
+      theme = theme_color "primary" (text_contributions { } flavor_theme);
       palette = theme_color "primary" (palette_contributions palette);
     };
     expectation = {
@@ -123,15 +138,21 @@ in
   }
   {
     name = "the exception of the appearance of the assistant wins over the theme";
-    outcome = theme_color "primary" exception_instance.contributions;
+    outcome = theme_color "primary" (text_contributions exception flavor_theme);
     expectation = [ "#102030" ];
   }
   {
     name = "the instructions of the role are AGENTS.md of OpenCode";
-    outcome = readFile (
-      fixture.file_source ".config/opencode/AGENTS.md" instructed_instance.contributions
-    );
-    expectation = "Be brief.";
+    outcome = {
+      paths = entry_paths "files" instructed_instance.contributions;
+      text = fixture.file_source ".config/opencode/AGENTS.md" (
+        text_contributions instructions null
+      );
+    };
+    expectation = {
+      paths = [ ".config/opencode/AGENTS.md" ];
+      text = "Be brief.";
+    };
   }
   {
     name = "the package of opencode is a derivation, never a text";

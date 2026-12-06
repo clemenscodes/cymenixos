@@ -209,6 +209,15 @@
     let
       inherit (pkgs) lib;
       system = "x86_64-linux";
+      core = import ./src/core;
+      platform = import ./src/adapter/platform/linux {
+        inherit core;
+        flake = self;
+        nixpkgs = pkgs;
+        editor = inputs.cymenixvim.packages.${system}.default // {
+          source = inputs.cymenixvim.outPath;
+        };
+      };
       overlays = import ./overlays {
         inherit
           inputs
@@ -277,6 +286,7 @@
       packages = {
         ${system} = {
           inherit (pkgs) tongo vscode-powerpc-syntax;
+          inherit (platform.packages) cymenixos;
         }
         // import ./nix/flake/packages {
           inherit (pkgs) callPackage lib;
@@ -302,39 +312,18 @@
         };
       };
 
-      core = import ./src/core;
-
       legacyPackages = {
-        ${system} = pkgs;
-      };
-
-      platforms = {
-        ${system} = {
-          linux = import ./src/adapter/platform/linux {
-            core = import ./src/core;
-            packages = pkgs // {
-              cymenixvim = inputs.cymenixvim.packages.${system}.default // {
-                source = inputs.cymenixvim.outPath;
-              };
-            };
-          };
-        };
+        ${system} = platform.packages;
       };
 
       lib = {
-        ${system} = self.platforms.${system}.linux;
-      };
-
-      machine_run = {
-        ${system} = pkgs.callPackage ./nix/flake/machine_run {
-          core = import ./src/core;
-        };
+        ${system} = platform.library;
       };
 
       checks = {
         ${system} = import ./nix/flake/checks {
-          inherit (pkgs) callPackage lib;
-          packages = pkgs;
+          nixpkgs = pkgs;
+          flake = self;
         };
       };
 

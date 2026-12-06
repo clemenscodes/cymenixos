@@ -2,6 +2,7 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
     presence
@@ -10,8 +11,8 @@ let
     ;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.reboot;
-  presence = presence.option;
   markers = [ authority.machine_marker ];
   reception.structure = cymenixos.linux.structures.services.bus_work;
   reception.presence = presence.requirement;

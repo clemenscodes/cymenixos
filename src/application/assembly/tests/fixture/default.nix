@@ -3,11 +3,11 @@ let
   inherit (builtins) attrNames concatMap mapAttrs;
   inherit (module_system)
     adapter
+    cardinality
     contribution
     cost
     marker
     port
-    presence
     structure
     type
     ;
@@ -19,6 +19,7 @@ let
   role_marker = marker "role";
   machine_marker = marker "machine";
   users_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.migration;
     markers = [ machine_marker ];
     settings = structure "users" {
@@ -26,15 +27,15 @@ let
     };
   };
   flavors_port = port {
+    adapters = cardinality.multiple "flavor";
     adapter_cost = cost.reboot;
-    entry = "flavor";
-    presence = presence.requirement;
     markers = [ machine_marker ];
     collection = structure "flavors" {
       default_flavor = field type.entry { };
     };
   };
   theme_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.activation;
     markers = [ role_marker ];
     interface = structure "theme interface" {
@@ -42,6 +43,7 @@ let
     };
   };
   terminal_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.activation;
     markers = [ role_marker ];
     dependencies.theme = type.option (type.adapter theme_reference);
@@ -50,6 +52,7 @@ let
     };
   };
   greeter_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.activation;
     markers = [ machine_marker ];
     dependencies.terminals = type.map (
@@ -60,6 +63,7 @@ let
     };
   };
   services_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.activation;
     markers = [ machine_marker ];
     dependencies.homes = type.reception ports.preferences;
@@ -68,6 +72,7 @@ let
     };
   };
   archive_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.activation;
     markers = [ machine_marker ];
     dependencies.homes = type.reception ports.preferences;
@@ -79,8 +84,8 @@ let
     files = list_field type.text;
   };
   preferences_port = port {
+    adapters = cardinality.multiple "user";
     adapter_cost = cost.activation;
-    entry = "user";
     markers = [ role_marker ];
     admission = {
       port = ports.system.users;

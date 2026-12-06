@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     ports
@@ -11,7 +12,7 @@ let
   inherit (cymenixos.process.structures) invocation;
 in
 port {
-  entry = "assistant";
+  adapters = cardinality.multiple "assistant";
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);

@@ -2,6 +2,7 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
     structure
@@ -10,6 +11,7 @@ let
   inherit (structure) field;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ authority.account_marker ];
   settings = structure "cursor" {

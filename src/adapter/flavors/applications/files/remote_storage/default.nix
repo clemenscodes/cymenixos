@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     structure
@@ -10,6 +11,7 @@ let
   services = type.enumeration [ "google_drive" ];
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   settings = structure "remote storage" {

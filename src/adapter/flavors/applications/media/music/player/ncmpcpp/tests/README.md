@@ -6,3 +6,9 @@ programs, its configuration and its bindings, the error of a player without a se
 user, the library of the server and the default editor of text that change its configuration, an
 editor in a terminal against one in a window, editors without a default, and the rule that its
 package is a derivation.
+
+No case reads a file that a build produced, so the cases evaluate without building anything. A
+case states the configuration it expects, built from the templates of `foreign_code` with the
+library, the editor and the pipe of the visualizer, compares the path in the store that the
+adapter names with the path of `writeText` of that text, which is the same exactly when the text
+is the same, and reads the music directory and the editor from that text.

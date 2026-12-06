@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     ports
@@ -15,7 +16,7 @@ let
   };
 in
 port {
-  entry = "forge";
+  adapters = cardinality.multiple "forge";
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);

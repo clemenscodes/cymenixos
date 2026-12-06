@@ -1,13 +1,13 @@
 {
   core,
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
 let
   inherit (packages) lib util-linux;
   inherit (core) process;
-  inherit (machine_run) report_invocation rest_invocation successor_step;
+  inherit (emulation) report_invocation rest_invocation successor_step;
   findmnt = "${util-linux}/bin/findmnt";
   mount_check =
     mount_point: options:
@@ -38,10 +38,10 @@ let
     adapter = "btrfs";
     adapters.btrfs.subvolumes.home.mount_point = "/home";
   };
-  btrfs_system = lib.recursiveUpdate machine_run.system {
+  btrfs_system = lib.recursiveUpdate emulation.system {
     storage.pools.system.partitions.root.filesystem = btrfs_file_system;
   };
-  probe_flavor = lib.recursiveUpdate machine_run.console_flavor {
+  probe_flavor = lib.recursiveUpdate emulation.console_flavor {
     services.programs.root_probe = {
       adapter = "plan";
       output = "console";
@@ -58,7 +58,7 @@ let
     };
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "btrfs_root";
   inherit machine;
   report_tag = "btrfs_root";

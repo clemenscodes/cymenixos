@@ -7,3 +7,7 @@ session names, it starts in the body of the initialization of zsh, its interface
 rendering of the program starship with the argument `prompt`, and the theme of the appearance
 changes its configuration. Where alice alone prefers starship and the flavor names no prompt,
 alice alone has the instance of the prompt.
+
+No case builds a package or reads a built file. The cases about the palette compare the path of
+the configuration in the home with the path of a `writeText` of the text they expect, which they
+compose from the files in `foreign_code` and the colors they name.

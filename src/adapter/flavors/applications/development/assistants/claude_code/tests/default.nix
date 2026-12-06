@@ -4,12 +4,10 @@ let
   inherit (builtins)
     elem
     filter
-    fromJSON
     length
     match
-    readFile
-    unsafeDiscardStringContext
     ;
+  inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   key = "development.assistants.daily_assistant";
@@ -86,23 +84,39 @@ let
         "steps"
       ] (stated_contributions settings)
     );
-  instructions_text = readFile (
-    fixture.file_source ".config/claude/CLAUDE.md" instructed_instance.contributions
-  );
-  settings_document =
-    settings:
-    fromJSON (
-      unsafeDiscardStringContext (
-        readFile (
-          fixture.file_source ".config/claude/settings.json" (
-            stated_contributions settings
-          )
-        )
-      )
-    );
+  instructions_path = ".config/claude/CLAUDE.md";
+  instructions_source = fixture.file_source instructions_path instructed_instance.contributions;
+  file_text = _: text: text;
+  text_packages = cymenixos.packages // {
+    writeText = file_text;
+  };
+  text_cymenixos = cymenixos // {
+    packages = text_packages;
+  };
+  text_adapter = import ../. { cymenixos = text_cymenixos; };
+  settings_path = ".config/claude/settings.json";
+  settings_text =
+    value:
+    let
+      outcome = text_adapter.implementation {
+        node = filling {
+          type = port_node.port.settings;
+          value = { };
+        };
+        settings = filling {
+          type = adapter.settings;
+          inherit value;
+        };
+      };
+    in
+    fixture.file_source settings_path (fixture.implementation_values outcome);
+  settings_value =
+    pattern: settings: match ".*${pattern}.*" (settings_text settings);
+  prompt_pattern = ''"skipDangerousModePermissionPrompt":(true|false)'';
+  mode_pattern = ''"defaultMode":"([^"]*)"'';
   permission_document = settings: {
-    inherit (settings_document settings) skipDangerousModePermissionPrompt;
-    inherit ((settings_document settings).permissions) defaultMode;
+    skipDangerousModePermissionPrompt = settings_value prompt_pattern settings;
+    defaultMode = settings_value mode_pattern settings;
   };
   settings_errors =
     value:
@@ -276,23 +290,28 @@ in
   }
   {
     name = "the instructions of the role are the file CLAUDE.md of every account";
-    outcome = instructions_text;
-    expectation = "Be brief.";
+    outcome = instructions_source;
+    expectation = "${writeText "CLAUDE.md" "Be brief."}";
+  }
+  {
+    name = "the settings of claude_code in the machine are the text of its implementation";
+    outcome = fixture.file_source settings_path plain_instance.contributions;
+    expectation = "${writeText "claude-code-settings.json" (settings_text { })}";
   }
   {
     name = "claude_code requests every permission by default";
     outcome = permission_document { };
     expectation = {
-      skipDangerousModePermissionPrompt = false;
-      defaultMode = "default";
+      skipDangerousModePermissionPrompt = [ "false" ];
+      defaultMode = [ "default" ];
     };
   }
   {
     name = "the bypass of permissions is a setting and skips its warning";
     outcome = permission_document { permission_mode = "permission_bypass"; };
     expectation = {
-      skipDangerousModePermissionPrompt = true;
-      defaultMode = "bypassPermissions";
+      skipDangerousModePermissionPrompt = [ "true" ];
+      defaultMode = [ "bypassPermissions" ];
     };
   }
   {

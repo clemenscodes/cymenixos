@@ -11,7 +11,6 @@ let
     length
     head
     match
-    readFile
     unsafeDiscardStringContext
     ;
   inherit (packages.lib) recursiveUpdate;
@@ -25,8 +24,16 @@ let
     file_source
     session_variables
     ;
-  adapter =
-    cymenixos.tree.nodes."flavors/applications/text/editors".adapters.vscode;
+  editors_node = cymenixos.tree.nodes."flavors/applications/text/editors";
+  adapter = editors_node.adapters.vscode;
+  text_packages = packages // {
+    writeText = _: text: text;
+  };
+  text_cymenixos = cymenixos // {
+    packages = text_packages;
+  };
+  text_adapter = import ../. { cymenixos = text_cymenixos; };
+  zed_adapter = import ../../zed { cymenixos = text_cymenixos; };
   editor = settings: {
     default_editor = "work_editor";
     work_editor = {
@@ -58,8 +65,9 @@ let
   ] contributions;
   settings_source =
     settings:
-    file_source ".config/Code/User/settings.json" (editor_instance settings)
-    .contributions;
+    file_source ".config/Code/User/settings.json" (
+      implementation_values (settings_outcome settings plain_node { })
+    );
   shell_aliases = (shell_work contributions).aliases;
   filled_settings = filling {
     type = adapter.settings;
@@ -89,10 +97,14 @@ let
     name = "Files";
     kind = "bindings";
   };
-  direct_settings = filling {
-    type = adapter.settings;
-    value.extensions.packages.marketplace = [ ];
-  };
+  direct_settings =
+    settings:
+    filling {
+      type = adapter.settings;
+      value = recursiveUpdate {
+        extensions.packages.marketplace = [ ];
+      } settings;
+    };
   port_node =
     value:
     filling {
@@ -101,11 +113,11 @@ let
     };
   plain_node = port_node { };
   exception_node = port_node { appearance.fonts.monospace.size = 17; };
-  direct_outcome =
-    node: dependencies:
-    adapter.implementation {
+  settings_outcome =
+    settings: node: dependencies:
+    text_adapter.implementation {
       inherit node;
-      settings = direct_settings;
+      settings = direct_settings settings;
       collection.default_editor = null;
       entries.editor = "work_editor";
       dependencies = {
@@ -116,6 +128,7 @@ let
       }
       // dependencies;
     };
+  direct_outcome = settings_outcome { };
   plain_outcome = direct_outcome plain_node { };
   keyring_outcome = direct_outcome plain_node { keyring = { }; };
   wayland_pattern =
@@ -187,16 +200,16 @@ let
     };
     code_editor.adapter = "zed";
   };
+  font_assembly = size: {
+    applications.text.editors = font_editors;
+    flavor.appearance.fonts.monospace = {
+      adapter = "iosevka_nerd_font";
+      inherit size;
+    };
+  };
   font_instance =
     size: entry:
-    instance {
-      applications.text.editors = font_editors;
-      flavor.appearance.fonts.monospace = {
-        adapter = "iosevka_nerd_font";
-        inherit size;
-      };
-      key = "text.editors.${entry}";
-    };
+    instance (font_assembly size // { key = "text.editors.${entry}"; });
   settings_paths = {
     work_editor = ".config/Code/User/settings.json";
     code_editor = ".config/zed/settings.json";
@@ -208,14 +221,62 @@ let
     in
     file_source settings_paths.${entry} font_contributions;
   font_machine_errors = (font_instance 12 "work_editor").errors;
-  source_document =
-    source: fromJSON (unsafeDiscardStringContext (readFile source));
+  source_document = text: fromJSON (unsafeDiscardStringContext text);
+  font_path = "preferences.alice.flavors.console.appearance.fonts";
+  machine_fonts =
+    size:
+    let
+      inherit ((fixture.machine (font_assembly size)).outcome) interfaces;
+    in
+    {
+      monospace = interfaces."${font_path}.monospace";
+      text = interfaces."${font_path}.text" or null;
+    };
+  machine_texts = size: {
+    work_editor = file_source settings_paths.work_editor (
+      implementation_values (
+        direct_outcome exception_node { fonts = machine_fonts size; }
+      )
+    );
+    code_editor = file_source settings_paths.code_editor (
+      implementation_values (
+        zed_adapter.implementation {
+          node = filling {
+            type = editors_node.port.settings;
+            value = { };
+          };
+          settings = filling {
+            type = zed_adapter.settings;
+            value = { };
+          };
+          collection.default_editor = "work_editor";
+          entries.editor = "code_editor";
+          dependencies = {
+            fonts = machine_fonts size;
+            theme = null;
+            clients = null;
+            assistants = null;
+          };
+        }
+      )
+    );
+  };
+  machine_text =
+    size: entry:
+    let
+      text = (machine_texts size).${entry};
+      machine_source = font_settings_source size entry;
+    in
+    {
+      inherit text;
+      identity = machine_source == "${packages.writeText "settings.json" text}";
+    };
   vscode_size =
     size:
-    (source_document (font_settings_source size "work_editor"))."editor.fontSize";
+    (source_document (machine_text size "work_editor").text)."editor.fontSize";
   zed_size =
-    size:
-    (source_document (font_settings_source size "code_editor")).buffer_font_size;
+    size: (source_document (machine_text size "code_editor").text).buffer_font_size;
+  machine_identity = size: entry: (machine_text size entry).identity;
   installed_package = head (contribution.values [ "programs" ] contributions);
   program = "${installed_package}/bin/code";
   argument_text = argument: argument.text;
@@ -456,11 +517,19 @@ in
       errors = map cymenixos.error.description font_machine_errors;
       vscode = vscode_size 20;
       zed = zed_size 20;
+      identities = map (machine_identity 20) [
+        "work_editor"
+        "code_editor"
+      ];
     };
     expectation = {
       errors = [ ];
       vscode = 17;
       zed = 20;
+      identities = [
+        true
+        true
+      ];
     };
   }
   {

@@ -3,7 +3,7 @@
   core,
   coreutils,
   lib,
-  machine_run,
+  emulation,
   nix,
   platform,
   util-linux,
@@ -11,7 +11,7 @@
 }:
 let
   inherit (core) authentication process;
-  inherit (machine_run) report_program rest_invocation;
+  inherit (emulation) report_program rest_invocation;
   board_platform = platform.extension [ ./src/adapter ];
   target_serial = "cymenixos-target";
   passphrase = "test-passphrase";
@@ -67,7 +67,7 @@ let
       disks.adapter = "device";
     };
   };
-  target_flavor = lib.recursiveUpdate machine_run.console_flavor {
+  target_flavor = lib.recursiveUpdate emulation.console_flavor {
     base.userland.adapter = "busybox";
   };
   target = board_platform.machine {
@@ -77,8 +77,8 @@ let
       console = target_flavor;
     };
   };
-  target_generation = builtins.seq (machine_run.machine_outcome target) target.generation;
-  cymenixos = "${platform.transition_program}/bin/cymenixos";
+  target_generation = builtins.seq (emulation.machine_outcome target) target.generation;
+  cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
   closure = closureInfo { rootPaths = [ target_generation ]; };
   installation_probe = writeShellApplication {
     name = "remote-unlock-installation";
@@ -102,7 +102,7 @@ let
     process.invocation "${installation_probe}/bin/remote-unlock-installation"
       [ ];
   installation_step = process.step "installation" installation_invocation { };
-  installer_flavor = removeAttrs machine_run.console_flavor [ "session" ] // {
+  installer_flavor = removeAttrs emulation.console_flavor [ "session" ] // {
     services.programs.installation = {
       adapter = "plan";
       output = "console";
@@ -112,7 +112,7 @@ let
     };
   };
   installer = platform.machine {
-    inherit (machine_run) system;
+    inherit (emulation) system;
     flavors = {
       default_flavor = "console";
       console = installer_flavor;
@@ -133,7 +133,7 @@ let
     "-device e1000,netdev=network"
   ];
 in
-machine_run.gate {
+emulation.gate {
   name = "remote_unlock";
   machine = installer;
   report_tag = "remote_unlock";

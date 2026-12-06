@@ -49,11 +49,11 @@ concept and nothing of any tool.
   core,
   ports,
 }: let
-  inherit (core.module_system) cost port presence structure type;
+  inherit (core.module_system) cardinality cost port structure type;
 in
   port {
+    adapters = cardinality.required;
     adapter_cost = cost.activation;
-    presence = presence.requirement;
     dependencies = {kernel = type.adapter ports.flavors.startup.kernel;};
     settings = structure "initramfs settings" {
       modules = structure.list_field type.text;
@@ -64,9 +64,8 @@ in
 
 | Field | What it states |
 |---|---|
-| `entry` | the name of the placeholder by which a configuration names the entries of the port, such as `flavor`, or `null` for one node; the key of the port follows from its directory, so `src/flavors` with the entry `flavor` is the key `flavors.(flavor)` |
-| `collection` | the structure of the settings a configuration states beside the entries, such as `default_flavor` |
-| `presence` | `requirement`, so the node, or at least one entry, is stated wherever the key above it is, or `option` |
+| `adapters` | how many adapters the port takes, its `cardinality`: `required`, exactly one wherever the key above it is stated; `optional`, none or one, so a configuration without its node still evaluates; or `multiple`, any number side by side, each in an entry, with the noun of one entry, such as `cardinality.multiple "flavor"`; the key of the port follows from its directory and that noun, so `src/flavors` with `multiple "flavor"` is the key `flavors.(flavor)` |
+| `collection` | the structure of the settings a configuration states beside the entries of a port of `multiple` adapters, such as `default_flavor` |
 | `adapter_cost` | the cost of replacing one adapter of the port by another |
 | `dependencies` | the ports whose interface an adapter of this port receives, each by its value and nested by the domain, such as `fonts.text` and `fonts.monospace`; below a placeholder, the node of the same entry, so the initramfs of the flavor `gaming` reads the kernel of the flavor `gaming` |
 | `settings` | the settings of the port, which a configuration states in the node of the port, each with the cost of a change of its value |
@@ -167,25 +166,37 @@ An adapter that no configuration selects is never evaluated. There is no global 
 
 ### The files of a configuration
 
-A machine states its configuration in a directory whose tree is the tree of the keys, and every
-file names the API it fills. Every directory has a `default.nix`, every file is a function of one
-set of arguments, `{ cymenixos, ... }`, and it yields the value of one constructor of `cymenixos`:
+A machine states its configuration in a directory whose tree is the tree of the keys. Every
+directory has a `default.nix`, every file is a function of the flake of CymenixOS alone,
+`{ cymenixos }`, and it yields the value of the one constructor of its place,
+`cymenixos.lib.<system>.ports.<key>`, with its settings and its children, each a path to its
+directory:
 
-| File | Constructor | What it states |
-|---|---|---|
-| the root | `cymenixos.machine` | the roots `system`, `flavors` and `preferences` |
-| a port or a scope | `cymenixos.settings.<key>` | the settings of that port, its `adapter` and its `adapters`, or nothing but children for a scope |
-| a port below a placeholder | `cymenixos.collections.<key>` | the settings of the collection and its entries by name |
-| an entry of a collection | `cymenixos.settings.<key>` | the settings of the port of the entry |
+| Directory | What its `default.nix` states |
+|---|---|
+| the root | `cymenixos.lib.<system>.ports` with the roots `system`, `flavors` and `preferences` |
+| a port | the settings of the port, its `adapter` and its `adapters`, and its children |
+| a scope | its children |
+| a port below a placeholder | the settings of the collection, such as `default_flavor`, and its entries by name |
+| an entry | the settings of the port of the entry and its children |
 
 The key of a constructor is the key of its node without its placeholders, such as
-`cymenixos.settings.flavors.startup.kernel` for `flavors.(flavor).startup.kernel`, and the keys of
-an entry of `preferences` are those of the roles it states, such as
-`cymenixos.settings.preferences.applications.terminal`. A child is a path to its directory:
+`cymenixos.lib.x86_64-linux.ports.flavors.startup.kernel` for `flavors.(flavor).startup.kernel`,
+and the keys of an entry of `preferences` are those of the roles it states, such as
+`cymenixos.lib.x86_64-linux.ports.preferences.applications.terminal`. A port below a placeholder
+and its entries share the key, and the place of the file tells them apart:
 
 ```nix
-{ cymenixos, ... }:
-cymenixos.settings.flavors.startup {
+{ cymenixos }:
+cymenixos.lib.x86_64-linux.ports.flavors {
+  default_flavor = "desktop";
+  desktop = ./desktop;
+}
+```
+
+```nix
+{ cymenixos }:
+cymenixos.lib.x86_64-linux.ports.flavors.startup {
   kernel = ./kernel;
   initramfs = ./initramfs;
   init = ./init;
@@ -193,49 +204,61 @@ cymenixos.settings.flavors.startup {
 ```
 
 ```nix
-{ cymenixos, ... }:
-cymenixos.settings.flavors.startup.kernel {
+{ cymenixos }:
+cymenixos.lib.x86_64-linux.ports.flavors.startup.kernel {
   adapter = "linux";
   parameters = [ "mem_sleep_default=s2idle" ];
 }
 ```
 
-`cymenixos.lib.<system>.configuration` resolves the directory: it calls every file with
-`cymenixos` alone, so a file names a file of its machine, such as the encrypted file of its
-secrets, by a path relative to itself, and a file whose constructor is not the one of its place,
-or a child that no constructor made, is an error that names the place, the constructor that
-belongs there and the file. `cymenixos.lib.<system>.load` resolves the directory and assembles the
+A file reaches the packages of the platform as `cymenixos.legacyPackages.<system>` and the concepts
+of the core as `cymenixos.lib.<system>.core`, such as `authentication`.
+
+A file that states `inclusion = false` keeps its settings and leaves its node out of the
+configuration, with every node below it, as if the file named no such node, so a machine
+switches an application off without deleting what it states for it. Where the port of that node is
+`required`, the check of the configuration reports the node as absent.
+
+`cymenixos.lib.<system>.configuration` resolves the directory: it imports the `default.nix` of
+the root and every child that is a path, the files of the source alone and never an output of a
+build, and calls each with `cymenixos` alone, so a file names a file of its machine, such as the
+encrypted file of its secrets, by a path relative to itself, and a file whose constructor is not
+the one of its place, or a child that no constructor made, is an error that names the place, the
+constructor that belongs there and the file. `cymenixos.lib.<system>.load` resolves the directory and assembles the
 machine; with `extensions`, the directories of the ports and adapters of a consumer, it assembles
 it with the tree of CymenixOS and those of the consumer, so a port of the consumer is a constructor
 like every port of CymenixOS:
 
 ```nix
-machines.nani = cymenixos.lib.x86_64-linux.load ./machines/nani {
+packages.x86_64-linux.nani = (cymenixos.lib.x86_64-linux.load ./machines/nani {
   extensions = [ ./src/adapter ];
-};
+}).generation;
 ```
+
+A machine flake states only the outputs Nix knows. Its generation is the package named after the
+machine, `packages.<system>.<name>`, which `sw`, `sw-user` and `sw-boot` build.
 
 Every module of the tree, a port, an adapter or a part of one, takes the same `cymenixos`: the
 module system (`port`, `adapter`, `contribution`, `structure`, `type` and the rest), the concepts
 of the core (`process`, `permission`, `authentication` and the rest), `ports`, the tree of ports
-an adapter names, `tree`, `packages`, the packages of the platform, `linux`, the parts of the
-platform Linux, and the constructors of a configuration.
+an adapter names, `tree`, `packages`, the packages of the platform, and `linux`, the parts of the
+platform Linux. A file of a configuration takes the flake instead, as stated above.
 
 ### How many adapters a node takes
 
-A node takes exactly one adapter, the one its key `adapter` selects. A port takes several adapters
-side by side only through the entries of a placeholder, where the domain of the port allows it.
+Every port states in `adapters` how many adapters it takes, and a node selects an adapter with its
+key `adapter`.
 
-| Form in the tree | Adapters |
-|---|---|
-| a port, such as `system.startup.bootloader` | exactly one |
-| an `Option`, such as `flavors.(flavor).network.protection.firewall` | none or one |
-| a port below a placeholder, such as `system.storage.pools.(pool)` | one in every entry, and as many entries as the configuration names |
+| Cardinality | Adapters | Example |
+|---|---|---|
+| `required` | exactly one, no more and no fewer | `system.startup.bootloader` |
+| `optional` | none or one, and the configuration evaluates without the node | `flavors.(flavor).network.protection.firewall` |
+| `multiple` | any number side by side, each entry with one | `preferences.(user).applications.browsers.(browser)`, none or ten browsers |
 
-A second adapter at one node is no value, since `adapter` takes one. A port below a placeholder
-that is no `Option` has at least one entry. Where the entries of a placeholder are alternatives,
-the port has a setting that names the default entry, such as `default_flavor`, of a type that
-admits exactly the names of the entries.
+A second adapter at one node is no value, since `adapter` takes one, so several adapters of a port
+of `multiple` are several entries, each named by its directory. Where the entries are
+alternatives, the port has a setting that names the default entry, such as `default_flavor`, of a
+type that admits exactly the names of the entries.
 
 ### The assembly
 
@@ -273,7 +296,7 @@ default flavor that is not among the flavors.
 
 ### The module system
 
-The module system knows no machine. It is the port, the adapter, the presence, the structure, the
+The module system knows no machine. It is the port, the adapter, the cardinality, the presence of a reception, the structure, the
 field, the types of settings and of places, the contribution, the cost, the tree of ports, the
 check of a configuration against that tree, the assembly and the manifest, as Carte knows no
 domain.
@@ -653,15 +676,17 @@ adapter of one of its ports.
 
 ## The platform Linux
 
-The flake offers the platform as `platforms.x86_64-linux.linux`, built with the packages of the
-flake, the core as `core`, and those packages, with the overlays of the flake and the unfree
-packages it permits, as `legacyPackages.x86_64-linux`. A machine is a flake of its own that calls
-`platforms.x86_64-linux.linux.machine` with its configuration and builds the generation the
-result names, so a machine takes the same packages, overlays and permitted unfree packages the
-platform is built with. A machine that brings ports or adapters of its own calls
-`platforms.x86_64-linux.linux.extension [./src/adapter]` first, which merges its `src/adapter`
-into the tree. A machine checks its own configuration in QEMU through `machine_run.x86_64-linux`,
-the run of a machine that the gates share, as `nix/flake/machine_run/README.md` states, and its
+The flake offers only the outputs Nix knows. `lib.x86_64-linux` contains the functions of the
+platform, built with the packages of the flake, and the core as `core`, and no package;
+`packages.x86_64-linux.cymenixos` is the program `cymenixos`; and the packages of the flake, with
+its overlays and the unfree packages it permits, are `legacyPackages.x86_64-linux`. A machine is a
+flake of its own that calls `lib.x86_64-linux.machine` with its configuration and builds the
+generation the result names, so a machine takes the same packages, overlays and permitted unfree
+packages the platform is built with. A machine that brings ports or adapters of its own calls
+`lib.x86_64-linux.extension [./src/adapter]` first, which merges its `src/adapter` into the
+tree. A machine checks its own configuration in QEMU through `lib.x86_64-linux.emulation`,
+the start of a machine in QEMU that the gates share, as
+`src/adapter/platform/linux/emulation/README.md` states, and its
 check states every value it changes for QEMU, such as the disk or the secrets.
 
 ### The file hierarchy

@@ -48,7 +48,10 @@ in
     name = "a port conforms to the type port";
     outcome = type.errors {
       type = type.port;
-      value = module_system.port { adapter_cost = null; };
+      value = module_system.port {
+        adapters = module_system.cardinality.optional;
+        adapter_cost = null;
+      };
     };
     expectation = [ ];
   }

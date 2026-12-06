@@ -2,17 +2,17 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
   inherit (structure) field;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
-  presence = presence.option;
   markers = [ authority.machine_marker ];
   settings = structure "banner" { text = field type.text { }; };
 }

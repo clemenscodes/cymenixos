@@ -2,27 +2,33 @@
 let
   inherit (builtins) attrNames;
   inherit (module_system)
+    cardinality
     cost
     marker
     port
-    presence
     ;
-  bare_port = port { adapter_cost = cost.reboot; };
+  bare_port = port {
+    adapters = cardinality.optional;
+    adapter_cost = cost.reboot;
+  };
   required_port = port {
+    adapters = cardinality.required;
     adapter_cost = cost.migration;
-    presence = presence.requirement;
-    entry = "flavor";
+  };
+  multiple_port = port {
+    adapters = cardinality.multiple "flavor";
+    adapter_cost = cost.migration;
   };
   role_marker = marker "role";
   binding_port = port {
+    adapters = cardinality.multiple "user";
     adapter_cost = cost.activation;
-    entry = "user";
     admission = {
       port = bare_port;
       setting = "accounts";
     };
     binding = {
-      port = required_port;
+      port = multiple_port;
       marker = role_marker;
     };
   };
@@ -54,15 +60,32 @@ in
     };
   }
   {
-    name = "a port keeps the presence and the entry it states";
-    outcome = {
-      presence = required_port.presence.name;
-      inherit (required_port) entry;
-    };
-    expectation = {
-      presence = "requirement";
-      entry = "flavor";
-    };
+    name = "a port states how many adapters it takes, and the noun of an entry of several";
+    outcome =
+      map
+        (stated: {
+          presence = stated.presence.name;
+          inherit (stated) entry;
+        })
+        [
+          required_port
+          bare_port
+          multiple_port
+        ];
+    expectation = [
+      {
+        presence = "requirement";
+        entry = null;
+      }
+      {
+        presence = "option";
+        entry = null;
+      }
+      {
+        presence = "option";
+        entry = "flavor";
+      }
+    ];
   }
   {
     name = "a port with an entry keeps its admission and its binding";
@@ -81,10 +104,12 @@ in
     name = "a port receives its contributions as an option unless it requires them";
     outcome = map (reception_port: reception_port.reception.presence.name) [
       (module_system.port {
+        adapters = cardinality.optional;
         adapter_cost = module_system.cost.activation;
         reception.structure = module_system.structure "work" { };
       })
       (module_system.port {
+        adapters = cardinality.optional;
         adapter_cost = module_system.cost.activation;
         reception = {
           structure = module_system.structure "work" { };

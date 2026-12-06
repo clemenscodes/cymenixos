@@ -129,7 +129,7 @@ let
   commands =
     installed_target:
     let
-      cymenixos = "${platform.transition_program}/bin/cymenixos";
+      cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
       inherit (installed_target) generation;
       closure = closureInfo { rootPaths = [ generation ]; };
       command =

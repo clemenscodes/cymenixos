@@ -6,6 +6,7 @@ let
     match
     readFile
     ;
+  inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../../tests/fixture {
     inherit cymenixos platform;
   };
@@ -37,13 +38,27 @@ let
     flavor.appearance.theme.adapter = "catppuccin";
     inherit key;
   };
-  primary_color =
+  dashboard_template = readFile ../foreign_code/gh-dash.yml;
+  dashboard_text =
+    palette: cymenixos.appearance.palette_text palette dashboard_template;
+  dashboard_file = palette: writeText "config.yml" (dashboard_text palette);
+  dashboard_source =
     assembly:
-    match ".*\n    border:\n      faint: '[^']*'\n      primary: '([^']*)'\n.*" (
-      readFile (
-        fixture.file_source ".config/gh-dash/config.yml" assembly.contributions
-      )
-    );
+    fixture.file_source ".config/gh-dash/config.yml" assembly.contributions;
+  primary_color =
+    text:
+    match ".*\n    border:\n      faint: '[^']*'\n      primary: '([^']*)'\n.*" text;
+  theme_adapter =
+    cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
+  theme_settings = filling {
+    type = theme_adapter.settings;
+    value = { };
+  };
+  flavor_palette =
+    (theme_adapter.implementation { settings = theme_settings; }).interface.palette;
+  exception_palette = flavor_palette // {
+    accent = "#ff0000";
+  };
   token_instance = instance {
     applications.development.version_control = version_control // {
       forges.github = {
@@ -114,14 +129,19 @@ in
     ];
   }
   {
+    name = "the configuration of the dashboard is its template filled with the palette";
+    outcome = dashboard_source themed_instance;
+    expectation = "${dashboard_file flavor_palette}";
+  }
+  {
     name = "the accent of the palette is the primary color of the borders of the dashboard";
-    outcome = primary_color themed_instance;
+    outcome = primary_color (dashboard_text flavor_palette);
     expectation = [ "#8aadf4" ];
   }
   {
     name = "the exception of the appearance of the forge wins over the theme";
-    outcome = primary_color exception_instance;
-    expectation = [ "#ff0000" ];
+    outcome = dashboard_source exception_instance;
+    expectation = "${dashboard_file exception_palette}";
   }
   {
     name = "gh links its dashboard as an extension";

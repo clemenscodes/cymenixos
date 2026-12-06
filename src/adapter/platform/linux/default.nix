@@ -1,6 +1,8 @@
 {
   core,
-  packages,
+  nixpkgs,
+  editor ? null,
+  flake,
   sources ? [ ],
 }:
 let
@@ -18,6 +20,7 @@ let
     ;
   inherit (packages)
     callPackage
+    closureInfo
     lib
     linkFarm
     writeText
@@ -26,9 +29,31 @@ let
   inherit (core.generation) manifest_record;
   node_absence = core.module_system.error.absence.node;
   crate_families = import ../../../../crates { inherit callPackage lib; };
-  transition_program = crate_families.transition;
-  plan_file = import ./plan_file { inherit packages transition_program; };
-  platform_packages = packages // import ./packages { inherit packages; };
+  disk_image = callPackage ./disk_image { };
+  emulation = callPackage ./emulation { inherit core disk_image; };
+  package_fixes = _: previous: import ./packages { packages = previous; };
+  systemd_free_packages = nixpkgs.appendOverlays [ package_fixes ];
+  editor_build =
+    editor:
+    let
+      editor_packages = "${editor.source}/nix/flake/packages";
+      syntax = systemd_free_packages.callPackage "${editor_packages}/syntax" { };
+      build = systemd_free_packages.callPackage "${editor_packages}/default" {
+        inherit (editor) source;
+        inherit syntax;
+      };
+    in
+    build // { inherit (editor) source; };
+  editor_packages =
+    if editor != null then { cymenixvim = editor_build editor; } else { };
+  packages =
+    systemd_free_packages
+    // {
+      linux-pam = systemd_free_packages.login_pam;
+      cymenixos = crate_families.transition;
+    }
+    // editor_packages;
+  plan_file = import ./plan_file { inherit packages; };
   structures = import ./structures { inherit core; };
   session_environment = import ./session_environment { inherit core; };
   paths = {
@@ -58,7 +83,7 @@ let
   applications = import ./applications;
   checkout = import ./checkout { inherit core; };
   capability_wrapper = callPackage ./capability_wrapper {
-    inherit transition_program;
+    inherit (packages) cymenixos;
   };
   bus_name_readiness = callPackage ./bus_name_readiness { inherit core; };
   account_home =
@@ -72,11 +97,10 @@ let
   machine_home = account_name: "${generation_link}/homes/${account_name}";
   inherit (core.authority) machine_roots account_roots;
   home = import ./home {
+    inherit packages;
     inherit
       core
-      packages
       plan_file
-      transition_program
       account_home
       state_path
       profile_path
@@ -129,15 +153,13 @@ let
         tree
         linux
         plan_file
-        transition_program
         crate_families
         capability_wrapper
         account_home
         account_profile
         machine_home
         ;
-      inherit (configuration_constructors) settings collections machine;
-      packages = platform_packages;
+      inherit packages;
     };
   tree = import ../tree { inherit core lib; } {
     sources = [ ../.. ] ++ sources;
@@ -181,7 +203,12 @@ let
   platform_extension =
     consumer_sources:
     import ./. {
-      inherit core packages;
+      inherit
+        core
+        nixpkgs
+        editor
+        flake
+        ;
       sources = sources ++ consumer_sources;
     };
   resolution_text =
@@ -189,7 +216,14 @@ let
   configuration =
     directory:
     let
-      result = configuration_constructors.resolution { inherit cymenixos; } directory;
+      file_argument = flake // {
+        lib = flake.lib // {
+          ${packages.stdenv.hostPlatform.system} = library;
+        };
+      };
+      result = configuration_constructors.resolution {
+        cymenixos = file_argument;
+      } directory;
     in
     if result.errors == [ ] then
       result.configuration
@@ -306,7 +340,18 @@ let
       ]
       ++ map storage_entry storage_documents
       ++ map flavor_link flavor_names;
-      generation = linkFarm "generation" generation_entries;
+      store_generation = linkFarm "generation" generation_entries;
+      endpoint = configuration.system.storage.unlocking.endpoint or { };
+      memory_settings = {
+        processor = configuration.system.hardware.processor.adapter;
+        authorized_keys = endpoint.authorized_keys or [ ];
+        terminals = [ "tty1" ];
+      };
+      memory_machine = machine_value (import ./memory_machine memory_settings);
+      generation = store_generation // {
+        closure = closureInfo { rootPaths = [ store_generation ]; };
+        memory_image = disk_image.image memory_machine;
+      };
       boot_entry = flavor: {
         generation = flavor_generation flavor;
         inherit (hierarchy flavor) kernel initramfs;
@@ -416,29 +461,39 @@ let
         errors = [ ];
         homes = genAttrs flavor_names flavor_home;
       };
+  platform = {
+    inherit
+      tree
+      account_home
+      account_profile
+      machine_home
+      home
+      structures
+      session_environment
+      paths
+      grub_menu
+      boot_menu
+      image_writer
+      file_system_declarations
+      terminal_login
+      font_configuration
+      applications
+      ;
+    inherit cymenixos configuration load;
+    machine = machine_value;
+    memory_machine = settings: machine_value (import ./memory_machine settings);
+    inherit emulation;
+    disk_image = disk_image.image;
+    account = account_value;
+    inherit packages;
+    extension = platform_extension;
+  };
+  library = removeAttrs platform [ "packages" ] // {
+    inherit core;
+    inherit (configuration_constructors) ports;
+  };
 in
-{
-  inherit
-    tree
-    transition_program
-    account_home
-    account_profile
-    machine_home
-    home
-    structures
-    session_environment
-    paths
-    grub_menu
-    boot_menu
-    image_writer
-    file_system_declarations
-    terminal_login
-    font_configuration
-    applications
-    ;
-  inherit cymenixos configuration load;
-  machine = machine_value;
-  account = account_value;
-  packages = platform_packages;
-  extension = platform_extension;
+platform
+// {
+  inherit library;
 }

@@ -1,7 +1,7 @@
 {
   eudev,
   lib,
-  machine_run,
+  emulation,
   openssh,
   platform,
 }:
@@ -9,7 +9,7 @@ let
   forwarded_port = "2222";
   hardware_address = "52:54:00:12:34:56";
   access_key = builtins.readFile ./foreign_code/access_key.pub;
-  console = lib.recursiveUpdate machine_run.console_flavor {
+  console = lib.recursiveUpdate emulation.console_flavor {
     base.userland.adapter = "busybox";
     network = {
       connection.adapter = "udhcpc";
@@ -20,7 +20,7 @@ let
     };
   };
   machine = platform.machine {
-    system = lib.recursiveUpdate machine_run.system {
+    system = lib.recursiveUpdate emulation.system {
       hardware.network_interfaces.wired = {
         inherit hardware_address;
         wake = [ "magic_packet" ];
@@ -52,7 +52,7 @@ let
     done
   '';
 in
-machine_run.gate {
+emulation.gate {
   name = "network_wake";
   inherit machine;
   report_tag = "network_wake";

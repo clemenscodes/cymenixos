@@ -36,6 +36,7 @@ let
   };
   inherit (module_system)
     adapter
+    cardinality
     cost
     port
     structure
@@ -56,6 +57,7 @@ let
       level = structure.field type.text { default = "info"; };
     }) { errors = refusal_error; };
   log_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.activation;
     settings = refusing_settings "log";
   };
@@ -354,7 +356,7 @@ in
     ];
   }
   {
-    name = "a required collection without an entry is a node absence";
+    name = "a port of multiple adapters without an entry lacks only the settings it requires";
     outcome = machine_errors { flavors = { }; };
     expectation = [
       {
@@ -365,23 +367,12 @@ in
         ];
         structure_name = "flavors";
       }
-      {
-        variant = "node_absence";
-        path = [ "flavors" ];
-        key = "flavors.(flavor)";
-      }
     ];
   }
   {
-    name = "a required port left out entirely is a node absence";
+    name = "a port of multiple adapters left out entirely takes none and evaluates";
     outcome = machine_errors { };
-    expectation = [
-      {
-        variant = "node_absence";
-        path = [ "flavors" ];
-        key = "flavors.(flavor)";
-      }
-    ];
+    expectation = [ ];
   }
   {
     name =

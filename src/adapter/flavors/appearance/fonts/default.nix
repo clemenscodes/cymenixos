@@ -2,6 +2,7 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
     type
@@ -9,6 +10,7 @@ let
   inherit (cymenixos.ports.flavors.appearance) fonts;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ authority.account_marker ];
   dependencies = {

@@ -1,9 +1,9 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
@@ -28,8 +28,8 @@ let
   };
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
-  presence = presence.option;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "bluetooth" {
     controller = field controller { default = { }; };

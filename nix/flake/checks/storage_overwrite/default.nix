@@ -4,7 +4,7 @@
   coreutils,
   e2fsprogs,
   lib,
-  machine_run,
+  emulation,
   nix,
   platform,
   util-linux,
@@ -12,7 +12,7 @@
 }:
 let
   inherit (core) process;
-  inherit (machine_run) report_program rest_invocation;
+  inherit (emulation) report_program rest_invocation;
   target_serial = "cymenixos-target";
   target_disk = "/dev/disk/by-id/virtio-${target_serial}";
   data_type = "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7";
@@ -45,7 +45,7 @@ let
       disks.adapter = "device";
     };
   };
-  target_flavor = lib.recursiveUpdate machine_run.console_flavor {
+  target_flavor = lib.recursiveUpdate emulation.console_flavor {
     base.userland.adapter = "busybox";
   };
   target = platform.machine {
@@ -55,7 +55,7 @@ let
       console = target_flavor;
     };
   };
-  cymenixos = "${platform.transition_program}/bin/cymenixos";
+  cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
   closure = closureInfo { rootPaths = [ target.generation ]; };
   overwrite_probe = writeShellApplication {
     name = "overwrite-probe";
@@ -126,7 +126,7 @@ let
     process.invocation "${overwrite_probe}/bin/overwrite-probe"
       [ ];
   overwrite_step = process.step "overwrite" overwrite_invocation { };
-  installer_flavor = removeAttrs machine_run.console_flavor [ "session" ] // {
+  installer_flavor = removeAttrs emulation.console_flavor [ "session" ] // {
     services.programs.overwrite = {
       adapter = "plan";
       output = "console";
@@ -136,7 +136,7 @@ let
     };
   };
   installer = platform.machine {
-    inherit (machine_run) system;
+    inherit (emulation) system;
     flavors = {
       default_flavor = "console";
       console = installer_flavor;
@@ -148,7 +148,7 @@ let
     success_report = "cymenixos login:";
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "storage_overwrite";
   machine = installer;
   report_tag = "storage_overwrite";

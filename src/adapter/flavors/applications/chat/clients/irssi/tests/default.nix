@@ -1,7 +1,8 @@
 { cymenixos, platform }:
 let
   inherit (cymenixos) contribution type;
-  inherit (builtins) match readFile;
+  inherit (builtins) match readFile replaceStrings;
+  inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
@@ -25,9 +26,22 @@ let
   configuration_path = ".irssi/config";
   configuration_source =
     nick: file_source configuration_path (client nick).contributions;
+  template = readFile ../foreign_code/config;
+  configuration_text = nick: replaceStrings [ "@nick@" ] [ nick ] template;
   nick_line =
-    nick:
-    match ".*\n    nick = \"([^\"]*)\";\n.*" (readFile (configuration_source nick));
+    nick: match ".*\n    nick = \"([^\"]*)\";\n.*" (configuration_text nick);
+  nick_configuration = nick: {
+    source = configuration_source nick;
+    nick = nick_line nick;
+  };
+  expected_configuration = nick: {
+    source = "${writeText "irssi-config" (configuration_text nick)}";
+    nick = [ nick ];
+  };
+  nicks = [
+    "alice"
+    "bob"
+  ];
   settings_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -55,14 +69,8 @@ in
   }
   {
     name = "the nick of irssi is the nick of its configuration";
-    outcome = map nick_line [
-      "alice"
-      "bob"
-    ];
-    expectation = [
-      [ "alice" ]
-      [ "bob" ]
-    ];
+    outcome = map nick_configuration nicks;
+    expectation = map expected_configuration nicks;
   }
   {
     name = "irssi without its nick misses a field";

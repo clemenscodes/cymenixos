@@ -3,9 +3,9 @@ let
   inherit (core) authority;
   inherit (core.module_system)
     adapter
+    cardinality
     cost
     port
-    presence
     structure
     tree
     type
@@ -19,8 +19,8 @@ let
   bootloader_port =
     markers:
     port {
+      adapters = cardinality.required;
       adapter_cost = cost.migration;
-      presence = presence.requirement;
       inherit markers;
       settings = structure "bootloader" {
         timeout = field type.integer { default = 5; };

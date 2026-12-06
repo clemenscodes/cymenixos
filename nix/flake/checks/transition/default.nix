@@ -1,6 +1,6 @@
 {
   core,
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
@@ -12,9 +12,8 @@ let
     lib
     replaceVarsWith
     ;
-  inherit (platform) transition_program;
   inherit (core) process;
-  inherit (machine_run) report_invocation rest_invocation successor_step;
+  inherit (emulation) report_invocation rest_invocation successor_step;
   marker_path = "/var/lib/cymenixos-gate/rollback";
   second_text = "probe: generation 2 reached";
   second_report = report_invocation second_text;
@@ -40,7 +39,7 @@ let
   first_pass_invocation = program_invocation first_pass_check;
   hierarchy_invocation = program_invocation hierarchy_check;
   replacement_invocation = program_invocation replacement_check;
-  cymenixos_program = "${transition_program}/bin/cymenixos";
+  cymenixos_program = "${platform.packages.cymenixos}/bin/cymenixos";
   cymenixos = arguments: process.invocation cymenixos_program arguments;
   program_invocation = program: process.invocation "${program}" [ ];
   program_service = steps: {
@@ -53,10 +52,10 @@ let
   machine =
     programs:
     platform.machine {
-      inherit (machine_run) system;
+      inherit (emulation) system;
       flavors = {
         default_flavor = "console";
-        console = lib.recursiveUpdate machine_run.console_flavor {
+        console = lib.recursiveUpdate emulation.console_flavor {
           services.programs = programs;
         };
       };
@@ -110,7 +109,7 @@ in
 if second_machine.errors != [ ] then
   throw (concatStringsSep "\n" second_errors)
 else
-  machine_run.gate {
+  emulation.gate {
     name = "transition";
     machine = first_machine;
     boot_source = "kernel";

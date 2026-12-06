@@ -8,9 +8,11 @@ let
     isString
     match
     readFile
+    replaceStrings
     split
     ;
   inherit (cymenixos) filling type;
+  inherit (cymenixos.packages) writeText;
   node_path = "flavors/network/remote/shell";
   openssh = cymenixos.tree.nodes.${node_path}.adapters.openssh;
   filled_settings =
@@ -52,8 +54,25 @@ let
     };
   key_outcome = login_outcome "refusal";
   implementation = key_outcome { alice = [ "ssh-ed25519 AAAA alice" ]; };
+  configuration_template = readFile ../foreign_code/sshd_config;
+  configuration_text =
+    authentication:
+    replaceStrings
+      [
+        "@password_authentication@"
+        "@port_lines@"
+        "@sftp_server@"
+        "@host_key_file@"
+      ]
+      [
+        authentication
+        "Port 22\nPort 2222"
+        "${cymenixos.packages.openssh}/libexec/sftp-server"
+        "/etc/ssh/ssh_host_ed25519_key"
+      ]
+      configuration_template;
   password_line =
-    password:
+    { password, authentication }:
     let
       outcome = login_outcome password { };
       receiver_presence =
@@ -61,11 +80,17 @@ let
       outcome_hierarchy =
         (head (filter receiver_presence outcome.contributions)).value;
       configuration_file = head outcome_hierarchy.configuration_files;
+      text = configuration_text authentication;
     in
-    match ".*\n(PasswordAuthentication [a-z]+)\n.*" (
-      readFile configuration_file.source
-    );
-  configuration_lines = split "\n" (readFile ../foreign_code/sshd_config);
+    {
+      inherit (configuration_file) source;
+      line = match ".*\n(PasswordAuthentication [a-z]+)\n.*" text;
+    };
+  expected_line = authentication: line: {
+    source = "${writeText "sshd_config" (configuration_text authentication)}";
+    inherit line;
+  };
+  configuration_lines = split "\n" configuration_template;
   root_login_line =
     line: isString line && match "PermitRootLogin .*" line != null;
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
@@ -87,12 +112,18 @@ in
   {
     name = "an openssh accepts or refuses passwords as the login of the port states";
     outcome = map password_line [
-      "acceptance"
-      "refusal"
+      {
+        password = "acceptance";
+        authentication = "yes";
+      }
+      {
+        password = "refusal";
+        authentication = "no";
+      }
     ];
     expectation = [
-      [ "PasswordAuthentication yes" ]
-      [ "PasswordAuthentication no" ]
+      (expected_line "yes" [ "PasswordAuthentication yes" ])
+      (expected_line "no" [ "PasswordAuthentication no" ])
     ];
   }
   {

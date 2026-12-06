@@ -41,3 +41,14 @@ of util-linux read the sessions only once `/run/systemd/system` exists. `pam_elo
 its own sd-login, but `pam_limits` runs in its host, and in a host that links `libsystemd`, such
 as `sddm-helper` or `hyprlock`, a limit `maxlogins` counts no session until the packages are
 built without systemd.
+
+The platform applies these packages as an overlay to the whole set of packages of nixpkgs, so
+every package that depends on one of them is built against it. In that overlay `systemd`,
+`systemdMinimal` and `systemdLibs` are `absent-service-manager`, a package available on no
+platform, and `udev` is eudev: every package whose switch for systemd asks
+`lib.meta.availableOn` builds without it, and every package that takes systemd without such a
+switch has a build of its own here, against eudev, against `libelogind` or without the feature,
+as `docs/plans/SYSTEMD.md` lists. The `linux-pam` with `libelogind` is `login_pam` in the
+overlay, which no package depends on, and reaches the adapters as `linux-pam`, since as the
+`linux-pam` of the overlay it would depend on itself through elogind and libcap.
+

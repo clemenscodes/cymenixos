@@ -3,8 +3,8 @@
 A running system in QEMU with a blank disk beside its own admits root over SSH with the key of
 `foreign_code`, through the remote shell `dropbear` and a lease of `udhcpc`, and QEMU forwards a
 port of the gate to its port 22. Once its login prompt appears and its SSH answers, the gate runs `cymenixos deploy`
-on its own side with that key: it sends the image of a system in memory, a machine whose pool is
-`memory` and whose disks are `memory_image`, kexecs into it, sends the closure of the target and
+on its own side with that key: it sends the image of a system in memory, the `memory_machine` of
+the platform with that key, the serial console and the guest drivers of QEMU, kexecs into it, sends the closure of the target and
 installs the target onto the blank disk with the consent to overwrite it, a passphrase and a
 secret of the gate at `/var/lib/deployment/secret`, and restarts. The deployment gives the system
 in memory a host key of dropbear the gate creates, and fails unless that system shows this key. The target starts from that disk through BIOS, its root a volume of LUKS with the

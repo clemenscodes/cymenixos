@@ -18,9 +18,10 @@ its own: a service for every terminal, of the type `vt100` for a serial terminal
 every other, whose login is `login` of shadow, authenticated through the service `login`, which
 accepts an empty password and records every login.
 
-Its interface states the actions of a session, `lock`, `suspension`, `shutdown` and `restart`,
-each a program in the store that hands over to `loginctl`: `lock-session` for the session of its
-caller, `suspend`, `poweroff` and `reboot`. Its presence names the device marker `uaccess`, the
+Its interface states the actions of a session, `lock`, `logout`, `suspension`, `hibernation`,
+`shutdown` and `restart`, each a program in the store that hands over to `loginctl`:
+`lock-session` for the session of its caller, `terminate-user` for every session of its caller,
+`suspend`, `hibernate`, `poweroff` and `reboot`. Its presence names the device marker `uaccess`, the
 tag its rules turn into access of the active session to the device, and the program
 `active-account`, which requests the active session from `loginctl`
 of the seat `seat0` and prints the name of its account, or nothing where the seat has no active

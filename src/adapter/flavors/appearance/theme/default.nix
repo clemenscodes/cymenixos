@@ -2,6 +2,7 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
     structure
@@ -11,6 +12,7 @@ let
   inherit (cymenixos.appearance) mode structures;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ authority.account_marker ];
   interface = structure "theme interface" {

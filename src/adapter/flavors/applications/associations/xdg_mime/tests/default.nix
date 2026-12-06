@@ -1,22 +1,25 @@
 { cymenixos, platform }:
 let
-  inherit (cymenixos) filling;
+  inherit (cymenixos) filling packages;
   inherit (builtins)
-    match
-    readFile
+    concatMap
+    concatStringsSep
+    lessThan
+    sort
     ;
+  inherit (packages) writeText;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     file_source
     implementation_values
     instance
+    machine
     program_names
     ;
   key = "associations";
   association_path = ".config/mimeapps.list";
   zathura_entry = "org.pwmt.zathura-pdf-mupdf.desktop";
-  document_line = "\napplication/pdf=${zathura_entry}\n";
   stated =
     {
       applications,
@@ -51,10 +54,61 @@ let
     alice.applications.associations.defaults."text/plain" = "text.viewer";
   };
   association_text =
-    assembly: readFile (file_source association_path assembly.contributions);
-  text_presence = pattern: text: match ".*${pattern}.*" text != null;
-  plain_text = association_text default_assembly;
-  chosen_text = association_text chosen;
+    lines:
+    let
+      line_text = concatStringsSep "\n" lines;
+    in
+    ''
+      [Added Associations]
+      ${line_text}
+
+      [Default Applications]
+      ${line_text}
+    '';
+  association_file =
+    lines: "${writeText "mimeapps.list" (association_text lines)}";
+  assembly_source = assembly: file_source association_path assembly.contributions;
+  outcome_source =
+    outcome: file_source association_path (implementation_values outcome);
+  viewer_machine = machine {
+    applications = {
+      associations.adapter = "xdg_mime";
+    }
+    // viewers;
+  };
+  role_application =
+    role:
+    let
+      path = "preferences.alice.flavors.console.applications.${role}";
+    in
+    viewer_machine.outcome.interfaces.${path}.application;
+  claim = desktop_entry: media_type: { inherit desktop_entry media_type; };
+  application_claims =
+    role:
+    let
+      inherit (role_application role) desktop_entry media_types;
+    in
+    map (claim desktop_entry) media_types;
+  viewer_claims = concatMap application_claims [
+    "media.player"
+    "images.viewer"
+    "documents.viewer"
+  ];
+  claim_order =
+    first_claim: second_claim:
+    lessThan first_claim.media_type second_claim.media_type;
+  claim_line =
+    stated_claim: "${stated_claim.media_type}=${stated_claim.desktop_entry}";
+  claim_lines = claims: map claim_line (sort claim_order claims);
+  viewer_file = association_file (claim_lines viewer_claims);
+  plain_text_claim = claim zathura_entry "text/plain";
+  chosen_file = association_file (
+    claim_lines (viewer_claims ++ [ plain_text_claim ])
+  );
+  section_file = writeText "mimeapps.list" (
+    "[Added Associations]\nimage/gif=viewer.desktop\n\n"
+    + "[Default Applications]\nimage/gif=viewer.desktop\n"
+  );
   descriptions = assembly: map cymenixos.error.description assembly.errors;
   alice_place = "preferences.alice.flavors.console.applications.associations";
   xdg_mime =
@@ -110,9 +164,6 @@ let
     node = node { "image/gif" = "images.viewer"; };
     dependencies = rivals;
   };
-  decided_text = readFile (
-    file_source association_path (implementation_values decided)
-  );
   editors = xdg_mime.implementation {
     node = node { };
     dependencies = absent_roles // {
@@ -127,9 +178,6 @@ let
       };
     };
   };
-  editor_text = readFile (
-    file_source association_path (implementation_values editors)
-  );
   undecided = xdg_mime.implementation {
     node = node { };
     dependencies = absent_roles // {
@@ -153,10 +201,12 @@ let
       };
     };
   };
-  chatting_text = association_text chatting;
-  discord_line = "\nx-scheme-handler/discord=discord.desktop\n";
-  element_line = "\nx-scheme-handler/element=element-desktop.desktop\n";
-  teams_line = "\nx-scheme-handler/msteams=teams-for-linux.desktop\n";
+  chatting_file = association_file [
+    "x-scheme-handler/discord=discord.desktop"
+    "x-scheme-handler/element=element-desktop.desktop"
+    "x-scheme-handler/io.element.desktop=element-desktop.desktop"
+    "x-scheme-handler/msteams=teams-for-linux.desktop"
+  ];
   browser_application = desktop_entry: {
     command = "browser";
     inherit desktop_entry;
@@ -180,13 +230,7 @@ let
       };
     };
   chosen_browsing = browsing "spare_browser";
-  chosen_browsing_text = readFile (
-    file_source association_path (implementation_values chosen_browsing)
-  );
   undecided_browsing = browsing null;
-  undecided_text = readFile (
-    file_source association_path (implementation_values undecided)
-  );
   error_variant = stated_error: stated_error.variant;
   variables = outcome: fixture.session_variables (implementation_values outcome);
   daily_editor = stated {
@@ -221,27 +265,13 @@ in
   }
   {
     name = "every role opens the media types it claims";
-    outcome = {
-      video = text_presence "\nvideo/mp4=mpv.desktop\n" plain_text;
-      image = text_presence "\nimage/png=swayimg.desktop\n" plain_text;
-      document = text_presence document_line plain_text;
-    };
-    expectation = {
-      video = true;
-      image = true;
-      document = true;
-    };
+    outcome = assembly_source default_assembly;
+    expectation = viewer_file;
   }
   {
     name = "the associations are added and are the defaults";
-    outcome = {
-      added = text_presence "[[]Added Associations[]]\n" plain_text;
-      defaults = text_presence "\n[[]Default Applications[]]\n" plain_text;
-    };
-    expectation = {
-      added = true;
-      defaults = true;
-    };
+    outcome = outcome_source decided;
+    expectation = "${section_file}";
   }
   {
     name = "a person whose roles claim no media type has no associations";
@@ -250,8 +280,8 @@ in
   }
   {
     name = "a default adds a media type that no role claims";
-    outcome = text_presence "\ntext/plain=${zathura_entry}\n" chosen_text;
-    expectation = true;
+    outcome = assembly_source chosen;
+    expectation = chosen_file;
   }
   {
     name = "a default that names a role alice does not state is an error";
@@ -284,47 +314,43 @@ in
     name = "a default decides a media type that two roles claim";
     outcome = {
       inherit (decided) errors;
-      line = text_presence "\nimage/gif=viewer.desktop\n" decided_text;
+      file = outcome_source decided;
     };
     expectation = {
       errors = [ ];
-      line = true;
+      file = association_file [ "image/gif=viewer.desktop" ];
     };
   }
   {
     name = "the default editor opens the media types it claims";
-    outcome = text_presence "\nimage/gif=editor.desktop\n" editor_text;
-    expectation = true;
+    outcome = outcome_source editors;
+    expectation = association_file [ "image/gif=editor.desktop" ];
   }
   {
     name = "the single editor opens its media types without a default editor";
-    outcome = text_presence "\nimage/gif=editor.desktop\n" undecided_text;
-    expectation = true;
+    outcome = outcome_source undecided;
+    expectation = association_file [ "image/gif=editor.desktop" ];
   }
   {
     name = "every chat client opens its own links without a default client";
     outcome = {
       inherit (chatting) errors;
-      discord = text_presence discord_line chatting_text;
-      element = text_presence element_line chatting_text;
-      teams = text_presence teams_line chatting_text;
+      file = assembly_source chatting;
     };
     expectation = {
       errors = [ ];
-      discord = true;
-      element = true;
-      teams = true;
+      file = chatting_file;
     };
   }
   {
     name = "the default entry decides a type two entries of one role claim";
     outcome = {
       inherit (chosen_browsing) errors;
-      line = text_presence "\ntext/html=spare.desktop\n" chosen_browsing_text;
+      file = outcome_source chosen_browsing;
     };
     expectation = {
       errors = [ ];
-      line = true;
+      file = association_file [ "text/html=spare.desktop" ];
     };
   }
   {

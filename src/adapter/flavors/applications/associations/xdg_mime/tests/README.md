@@ -10,3 +10,8 @@ the default that decides it, the default editor and the single editor, every cha
 own links, two browsers of one person, which the default browser decides and which are a collision
 without one, and the absence of `EDITOR` and `BROWSER`, which the default entries state
 themselves.
+
+A case never reads the built file of the associations. It compares the path of the file in the
+home with the path of a file of the same name whose text the case states: the lines of the media
+types every role claims, which the interfaces of the roles of the same machine name, or the lines a
+case lists, in both sections.

@@ -12,7 +12,10 @@ let
     head
     match
     readFile
+    replaceStrings
     ;
+  inherit (packages) lib writeText;
+  inherit (lib) getExe;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
@@ -84,14 +87,15 @@ let
     value = { };
   };
   agent_source = file_source ".gnupg/gpg-agent.conf";
-  pinentry_program =
-    stated_contributions:
+  agent_template = readFile ../foreign_code/gpg-agent.conf;
+  agent_file =
+    prompt:
     let
-      captures = match "pinentry-program [^\n]*-(pinentry-[a-z]+)-[0-9][^\n]*(\n.*)?" (
-        readFile (agent_source stated_contributions)
-      );
+      prompt_program = getExe prompt;
+      agent_text = replaceStrings [ "@pinentry@" ] [ prompt_program ] agent_template;
     in
-    if captures == null then null else head captures;
+    "${writeText "gpg-agent.conf" agent_text}";
+  prompt_line = match "(.*\n)?pinentry-program @pinentry@\n.*" agent_template;
   signing_pattern = "/nix/store/[a-z0-9]{32}-gnupg-[0-9.]+/bin/gpg2";
   prompt_instance = agent_instance {
     agent.adapters.gnupg.passphrase.prompt = packages.pinentry-tty;
@@ -170,14 +174,20 @@ in
   }
   {
     name = "the prompt for the passphrase is the pinentry program of the agent";
-    outcome = map pinentry_program [
-      contributions
-      prompt_instance.contributions
-    ];
-    expectation = [
-      "pinentry-curses"
-      "pinentry-tty"
-    ];
+    outcome = {
+      sources = map agent_source [
+        contributions
+        prompt_instance.contributions
+      ];
+      presence = prompt_line != null;
+    };
+    expectation = {
+      sources = map agent_file [
+        packages.pinentry-curses
+        packages.pinentry-tty
+      ];
+      presence = true;
+    };
   }
   {
     name = "gnupg without a trusted key runs no step";

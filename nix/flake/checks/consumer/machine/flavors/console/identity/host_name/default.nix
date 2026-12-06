@@ -1,5 +1,5 @@
-{ cymenixos, ... }:
-cymenixos.settings.flavors.identity.host_name {
+{ cymenixos }:
+cymenixos.lib.x86_64-linux.ports.flavors.identity.host_name {
   adapter = "linux";
   name = "cymenixos";
 }

@@ -13,10 +13,11 @@ lid and the power key realizes them, and with none stated it reacts as their def
 login that cannot react to them reports stated actions as an error at `actions`.
 
 Its interface states the `actions` of a session, or none: `lock`, the program that locks the
-session of its caller, and `suspension`, `shutdown` and `restart`, the programs that suspend,
-shut down and restart the machine, each the path of a program in the store. Every other port
-locks, suspends, shuts down and restarts through these programs alone, as a dependency on the
-login, and never through the tool of a login.
+session of its caller, `logout`, the program that ends every session of its caller, and
+`suspension`, `hibernation`, `shutdown` and `restart`, the programs that suspend, hibernate, shut
+down and restart the machine, each the path of a program in the store. Every other port locks,
+logs out, suspends, hibernates, shuts down and restarts through these programs alone, as a
+dependency on the login, and never through the tool of a login.
 
 Its interface also states its `presence`, or none: a login that knows which session is active and
 local at a seat names the `device_marker`, the mark a device rule sets on a device so that the

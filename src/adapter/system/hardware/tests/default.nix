@@ -22,9 +22,9 @@ in
     expectation = "option";
   }
   {
-    name = "a machine that states its hardware states its disks";
-    outcome = disks.presence.name;
-    expectation = "requirement";
+    name = "a machine that states its hardware names its disks as entries";
+    outcome = disks.adapters.name;
+    expectation = "multiple";
   }
   {
     name = "the network interfaces of a machine may be left out";

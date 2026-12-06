@@ -1,6 +1,6 @@
 {
   core,
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
@@ -22,7 +22,7 @@ let
   inherit (lib) getExe recursiveUpdate;
   inherit (core) permission process;
   inherit (permission) condition resources;
-  inherit (machine_run)
+  inherit (emulation)
     account_process_probe
     login_program
     report_invocation
@@ -322,7 +322,7 @@ let
     condition = condition.presence;
   };
   realtime_grant = permission.grant resources.realtime_scheduling [ "use" ] { };
-  desktop_flavor = recursiveUpdate machine_run.console_flavor {
+  desktop_flavor = recursiveUpdate emulation.console_flavor {
     base.hierarchy.programs = [ dejavu_fonts.minimal ];
     hardware.graphics.virtio.adapter = "mesa";
     audio.server.adapter = "pipewire";
@@ -430,7 +430,7 @@ let
     };
   };
   machine = platform.machine {
-    system = recursiveUpdate machine_run.system {
+    system = recursiveUpdate emulation.system {
       users.accounts = {
         alice = { };
         bob = { };
@@ -443,7 +443,7 @@ let
     preferences.alice = alice_preferences;
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "desktop";
   inherit machine;
   boot_source = "kernel";

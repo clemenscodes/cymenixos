@@ -3,13 +3,18 @@ let
   inherit (builtins) attrNames;
   inherit (module_system)
     adapter
+    cardinality
     cost
     port
     structure
     type
     ;
-  kernel_port = port { adapter_cost = cost.reboot; };
+  kernel_port = port {
+    adapters = cardinality.optional;
+    adapter_cost = cost.reboot;
+  };
   bootloader_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.migration;
     dependencies = {
       kernel = type.adapter kernel_port;
@@ -34,7 +39,10 @@ in
       + "dependencies and reception states empty ones and is optional";
     outcome =
       let
-        bare_port = port { adapter_cost = cost.reboot; };
+        bare_port = port {
+          adapters = cardinality.optional;
+          adapter_cost = cost.reboot;
+        };
       in
       {
         settings = attrNames bare_port.settings.fields;

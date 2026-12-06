@@ -1,17 +1,17 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     ports
-    presence
     structure
     type
     ;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.reboot;
-  presence = presence.option;
   markers = [ cymenixos.authority.machine_marker ];
   dependencies = {
     preferences = type.reception ports.preferences;

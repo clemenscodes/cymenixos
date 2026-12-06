@@ -1,5 +1,8 @@
 # Tests
 
 The cases of the configuration constructors: `machine` is a machine of files, from the root through
-the collection of the flavors, a flavor and a scope to the settings of the kernel, and `mismatch` the same machine whose file at the place of the
-kernel states the settings of the initramfs.
+the flavors with their settings and their entries, a flavor and a scope, each naming its children
+by their paths, to the settings of the kernel; `mismatch` is the same machine whose file at the
+place of the kernel states the settings of the initramfs; and `omission` is the machine whose init
+states `inclusion = false`, which the resolution leaves out. A root stated inline with a plain set
+in place of the flavors shows a child that no constructor made.

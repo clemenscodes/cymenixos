@@ -1,15 +1,33 @@
 { cymenixos, ... }:
 let
   inherit (builtins) elemAt head match;
-  inherit (cymenixos) authentication cost port;
-  factors_port = port { adapter_cost = cost.activation; } // {
-    key = "system.storage.unlocking.factors.(factor)";
-  };
-  receiver = port { adapter_cost = cost.reboot; };
-  ports = {
-    system.storage.unlocking = port { adapter_cost = cost.installation; } // {
-      factors = factors_port;
+  inherit (cymenixos)
+    authentication
+    cardinality
+    cost
+    port
+    ;
+  factors_port =
+    port {
+      adapters = cardinality.optional;
+      adapter_cost = cost.activation;
+    }
+    // {
+      key = "system.storage.unlocking.factors.(factor)";
     };
+  receiver = port {
+    adapters = cardinality.optional;
+    adapter_cost = cost.reboot;
+  };
+  ports = {
+    system.storage.unlocking =
+      port {
+        adapters = cardinality.optional;
+        adapter_cost = cost.installation;
+      }
+      // {
+        factors = factors_port;
+      };
     flavors = {
       startup = {
         initramfs = receiver;

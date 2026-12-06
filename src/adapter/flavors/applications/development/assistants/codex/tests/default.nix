@@ -6,7 +6,14 @@ let
     packages
     type
     ;
-  inherit (builtins) match readFile;
+  inherit (builtins)
+    elemAt
+    match
+    readFile
+    replaceStrings
+    ;
+  inherit (packages) writeText;
+  inherit (packages.lib) getExe;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   key = "development.assistants.daily_assistant";
@@ -37,12 +44,29 @@ let
   instructed_instance = role_instance { instructions = "Be brief."; };
   plain_instance = assistant_instance { };
   announced_instance = assistant_instance { inherit announcement; };
-  file_text =
+  file_source =
     path: settings:
-    readFile (
-      fixture.file_source ".config/codex/${path}" (assistant_instance settings)
-      .contributions
-    );
+    fixture.file_source ".config/codex/${path}" (assistant_instance settings)
+    .contributions;
+  text_source = name: text: "${writeText name text}";
+  base_text = readFile ../foreign_code/config.toml;
+  notification_template = readFile ../foreign_code/notification.toml;
+  announced_programs = contribution.values [
+    "programs"
+  ] announced_instance.contributions;
+  notification_program = getExe (elemAt announced_programs 1);
+  announced_text =
+    base_text
+    +
+      replaceStrings [ "@notification_program@" ] [ notification_program ]
+        notification_template;
+  table_template = readFile ../foreign_code/project.toml;
+  notification_pattern = "notify = [[]\"[^\"]*/bin/peon-codex-adapter\"[]]";
+  table_pattern = "\\[projects.\"/home/alice/project\"]\ntrust_level = \"trusted\"";
+  trusted_text =
+    base_text
+    + readFile ../foreign_code/projects.toml
+    + replaceStrings [ "@project@" ] [ project ] table_template;
   text_presence = pattern: text: match "(.*\n)?${pattern}(\n.*)?" text != null;
   settings_errors =
     value:
@@ -123,24 +147,30 @@ in
   }
   {
     name = "an announcement notifies through its program";
-    outcome = text_presence "notify = [[]\"[^\"]*/bin/peon-codex-adapter\"[]]" (
-      file_text "config.toml" { inherit announcement; }
-    );
-    expectation = true;
+    outcome = {
+      source = file_source "config.toml" { inherit announcement; };
+      notification = text_presence notification_pattern announced_text;
+    };
+    expectation = {
+      source = text_source "config.toml" announced_text;
+      notification = true;
+    };
   }
   {
     name = "a trusted project is a table of its own with its trust level";
-    outcome =
-      text_presence "\\[projects.\"/home/alice/project\"]\ntrust_level = \"trusted\""
-        (file_text "config.toml" { trusted_projects = [ project ]; });
-    expectation = true;
+    outcome = {
+      source = file_source "config.toml" { trusted_projects = [ project ]; };
+      table = text_presence table_pattern trusted_text;
+    };
+    expectation = {
+      source = text_source "config.toml" trusted_text;
+      table = true;
+    };
   }
   {
     name = "the instructions of the role are the file AGENTS.md";
-    outcome = readFile (
-      fixture.file_source ".config/codex/AGENTS.md" instructed_instance.contributions
-    );
-    expectation = "Be brief.";
+    outcome = fixture.file_source ".config/codex/AGENTS.md" instructed_instance.contributions;
+    expectation = text_source "AGENTS.md" "Be brief.";
   }
   {
     name = "codex trusts no project and announces nothing by default";

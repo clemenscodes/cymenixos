@@ -2,10 +2,10 @@
 let
   inherit (module_system)
     adapter
+    cardinality
     contribution
     cost
     port
-    presence
     structure
     type
     ;
@@ -15,6 +15,7 @@ let
   directory = declaration: children: { inherit declaration children; };
   scope = directory null;
   bootloader_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.migration;
     dependencies = {
       kernels = type.map (type.adapter ports.flavors.startup.kernel);
@@ -55,16 +56,15 @@ let
       };
   };
   flavors_port = port {
+    adapters = cardinality.multiple "flavor";
     adapter_cost = cost.reboot;
-    entry = "flavor";
-    presence = presence.requirement;
     collection = structure "flavors" {
       default_flavor = field type.entry { };
     };
   };
   kernel_port = port {
+    adapters = cardinality.required;
     adapter_cost = cost.reboot;
-    presence = presence.requirement;
     settings = structure "kernel" {
       version = field type.text { default = "6.18"; };
     };
@@ -82,8 +82,8 @@ let
       };
     };
   init_port = port {
+    adapters = cardinality.required;
     adapter_cost = cost.reboot;
-    presence = presence.requirement;
     dependencies = {
       kernel = type.adapter ports.flavors.startup.kernel;
     };
@@ -115,8 +115,8 @@ let
       };
   };
   editors_port = port {
+    adapters = cardinality.multiple "editor";
     adapter_cost = cost.activation;
-    entry = "editor";
     collection = structure "editors" {
       default_editor = field (type.option type.entry) { default = null; };
     };

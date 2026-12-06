@@ -1,8 +1,14 @@
 { cymenixos, platform, ... }:
 let
-  inherit (builtins) filter head match;
+  inherit (builtins)
+    filter
+    head
+    match
+    removeAttrs
+    ;
   inherit (cymenixos)
     contribution
+    filling
     ;
   fixture = import ../../../../../../tests/fixture {
     inherit cymenixos platform;
@@ -37,8 +43,51 @@ let
     in
     head (filter lock_presence programs);
   lock_text = arguments: (lock_program arguments).text;
+  port_node = cymenixos.tree.nodes."flavors/session/desktop/lock/screen";
+  hyprlock = port_node.adapters.hyprlock;
+  text_packages = cymenixos.packages // {
+    writeText = _: text: text;
+  };
+  text_hyprlock = import ../. {
+    cymenixos = cymenixos // {
+      packages = text_packages;
+    };
+  };
+  theme_path = "preferences.alice.flavors.console.appearance.theme";
+  theme_interface =
+    extension:
+    (fixture.machine {
+      flavor = fixture.desktop_flavor (desktop { }) // extension;
+    }).outcome.interfaces.${theme_path} or null;
+  configuration_pattern = ".*[|]\" \"(.*)\" > \"[$]configuration\"\n.*";
   configuration_text =
-    arguments: fixture.referenced_text "hyprlock[.]conf" (lock_text arguments);
+    {
+      screen ? { },
+      extension ? { },
+    }:
+    let
+      screen_settings = screen.adapters.hyprlock or { };
+      outcome = text_hyprlock.implementation {
+        node = filling {
+          type = port_node.port.settings;
+          value = removeAttrs screen [ "adapters" ];
+        };
+        settings = filling {
+          type = hyprlock.settings;
+          value = screen_settings;
+        };
+        dependencies = {
+          theme = theme_interface extension;
+          directories = null;
+        };
+      };
+      programs = contribution.values [ "programs" ] (
+        fixture.implementation_values outcome
+      );
+      lock_presence = program: program.name == "lock-screen";
+      lock = head (filter lock_presence programs);
+    in
+    head (match configuration_pattern lock.text);
   color_line =
     arguments:
     match ".*background [{][^}]*(color=[^\n]*)[^}]*[}].*" (

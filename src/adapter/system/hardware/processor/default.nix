@@ -1,9 +1,9 @@
 { cymenixos, ... }:
 let
-  inherit (cymenixos) cost port presence;
+  inherit (cymenixos) cardinality cost port;
 in
 port {
+  adapters = cardinality.required;
   adapter_cost = cost.reboot;
-  presence = presence.requirement;
   markers = [ cymenixos.authority.machine_marker ];
 }

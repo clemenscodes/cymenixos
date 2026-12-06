@@ -4,7 +4,7 @@
   coreutils,
   e2fsprogs,
   lib,
-  machine_run,
+  emulation,
   nix,
   platform,
   util-linux,
@@ -12,7 +12,7 @@
 }:
 let
   inherit (core) authentication process;
-  inherit (machine_run) report_program rest_invocation;
+  inherit (emulation) report_program rest_invocation;
   target_serial = "cymenixos-target";
   neighbour_serial = "cymenixos-neighbour";
   neighbour_disk = "/dev/disk/by-id/virtio-${neighbour_serial}";
@@ -75,7 +75,7 @@ let
       disks.adapter = "device";
     };
   };
-  target_flavor = lib.recursiveUpdate machine_run.console_flavor {
+  target_flavor = lib.recursiveUpdate emulation.console_flavor {
     base.userland.adapter = "busybox";
   };
   board_platform = platform.extension [ ./src/adapter ];
@@ -86,7 +86,7 @@ let
       console = target_flavor;
     };
   };
-  cymenixos = "${platform.transition_program}/bin/cymenixos";
+  cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
   closure = closureInfo { rootPaths = [ target.generation ]; };
   nvme_probe = writeShellApplication {
     name = "nvme-probe";
@@ -143,7 +143,7 @@ let
   };
   nvme_invocation = process.invocation "${nvme_probe}/bin/nvme-probe" [ ];
   nvme_step = process.step "nvme" nvme_invocation { };
-  installer_flavor = removeAttrs machine_run.console_flavor [ "session" ] // {
+  installer_flavor = removeAttrs emulation.console_flavor [ "session" ] // {
     services.programs.nvme = {
       adapter = "plan";
       output = "console";
@@ -153,7 +153,7 @@ let
     };
   };
   installer = platform.machine {
-    inherit (machine_run) system;
+    inherit (emulation) system;
     flavors = {
       default_flavor = "console";
       console = installer_flavor;
@@ -173,7 +173,7 @@ let
     success_report = "cymenixos login:";
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "nvme_installation";
   machine = installer;
   report_tag = "nvme_installation";

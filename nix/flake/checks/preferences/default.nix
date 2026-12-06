@@ -3,7 +3,7 @@
   coreutils,
   gnugrep,
   lib,
-  machine_run,
+  emulation,
   platform,
   util-linux,
   writeShellApplication,
@@ -11,7 +11,7 @@
 let
   inherit (core) process;
   inherit (lib) recursiveUpdate;
-  inherit (machine_run)
+  inherit (emulation)
     account_process_probe
     login_program
     report_invocation
@@ -79,7 +79,7 @@ let
     (successor_step "absence" absence_probe [ "bus" ])
     (successor_step "absence_report" absence_report [ "absence" ])
   ];
-  console_flavor = recursiveUpdate machine_run.console_flavor {
+  console_flavor = recursiveUpdate emulation.console_flavor {
     applications.terminal.adapter = "kitty";
     session = {
       login.adapter = "elogind";
@@ -105,7 +105,7 @@ let
     };
   };
   machine = platform.machine {
-    system = recursiveUpdate machine_run.system {
+    system = recursiveUpdate emulation.system {
       users.accounts = {
         alice = { };
         bob = { };
@@ -121,7 +121,7 @@ let
     };
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "preferences";
   inherit machine;
   report_tag = "preferences";

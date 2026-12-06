@@ -1,11 +1,11 @@
 {
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
 let
   inherit (packages) lib;
-  bios_system = lib.recursiveUpdate machine_run.system {
+  bios_system = lib.recursiveUpdate emulation.system {
     hardware.firmware.platform.adapter = "bios";
     startup.bootloader.adapter = "grub_bios";
     storage.pools.system.firmware.adapter = "bios";
@@ -14,11 +14,11 @@ let
     system = bios_system;
     flavors = {
       default_flavor = "console";
-      console = machine_run.console_flavor;
+      console = emulation.console_flavor;
     };
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "bios_boot";
   inherit machine;
   boot_source = "disk";

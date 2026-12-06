@@ -2,6 +2,7 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
     structure
@@ -10,6 +11,7 @@ let
   pool_servers = [ "pool.ntp.org" ];
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ authority.machine_marker ];
   settings = structure "synchronization" {

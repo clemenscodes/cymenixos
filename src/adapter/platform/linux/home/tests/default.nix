@@ -98,6 +98,8 @@ let
       name_presence = step: step.name == name;
     in
     head (filter name_presence alice_home.plan.steps);
+  unit_directories = "\"[$]out/lib/systemd\" \"[$]out/share/systemd\" \"[$]out/etc/systemd\"";
+  unit_pattern = ".*rm --recursive --force ${unit_directories}.*";
 in
 [
   {
@@ -177,6 +179,11 @@ in
       "environment"
       "profile"
     ];
+  }
+  {
+    name = "the profile leaves out every unit of systemd the programs bring";
+    outcome = match unit_pattern alice_home.profile.postBuild != null;
+    expectation = true;
   }
   {
     name = "a variable that two roles state with the same value is one line";

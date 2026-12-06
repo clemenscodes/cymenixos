@@ -13,9 +13,9 @@ let
 in
 [
   {
-    name = "every machine requires its flavors";
-    outcome = flavors.presence.name;
-    expectation = "requirement";
+    name = "a machine names its flavors as entries of any number";
+    outcome = flavors.adapters.name;
+    expectation = "multiple";
   }
   {
     name = "replacing a flavor costs a reboot";

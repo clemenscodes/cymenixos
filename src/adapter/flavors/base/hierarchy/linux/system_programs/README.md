@@ -2,7 +2,8 @@
 
 The one environment of the store that becomes the programs below `/usr` of a flavor: every program
 a port contributes, the packages of the userland and the loader of the platform, with `sbin`
-merged into `bin`, where every program of `sbin` keeps its name, the database of media
+merged into `bin`, where every program of `sbin` keeps its name, without the units of systemd
+that packages bring below `lib/systemd`, `share/systemd` and `etc/systemd`, the database of media
 types and of desktop entries built, the cache of every theme of icons written, and, where the
 programs bring fonts below `share/fonts`, the cache of fontconfig for them written at the path the
 hierarchy receives as `cymenixos.linux.paths.font_cache`, so a program finds what it

@@ -3,10 +3,10 @@ let
   inherit (builtins) attrNames concatMap;
   inherit (cymenixos)
     authority
+    cardinality
     cost
     error
     port
-    presence
     process
     structure
     type
@@ -75,9 +75,8 @@ let
     };
 in
 port {
+  adapters = cardinality.multiple "engine";
   adapter_cost = cost.activation;
-  entry = "engine";
-  presence = presence.option;
   markers = [ authority.machine_marker ];
   settings = structure.specification engine {
     errors = authority_pruning_errors;

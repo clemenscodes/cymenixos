@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     ports
@@ -43,6 +44,7 @@ let
   start_commands = list_field type.text;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {

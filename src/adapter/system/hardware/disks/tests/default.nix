@@ -13,16 +13,16 @@ let
 in
 [
   {
-    name = "a disk is a required entry of the machine without an adapter";
+    name = "a disk is an entry of any number of the machine without an adapter";
     outcome = {
       inherit (disks) entry;
-      presence = disks.presence.name;
+      cardinality = disks.adapters.name;
       cost = disks.adapter_cost.name;
       markers = map (marker: marker.name) disks.markers;
     };
     expectation = {
       entry = "disk";
-      presence = "requirement";
+      cardinality = "multiple";
       cost = "installation";
       markers = [ cymenixos.authority.machine_marker.name ];
     };

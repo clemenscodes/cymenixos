@@ -6,7 +6,7 @@
   e2fsprogs,
   gnugrep,
   lib,
-  machine_run,
+  emulation,
   mtools,
   nix,
   platform,
@@ -15,7 +15,7 @@
 }:
 let
   inherit (core) process;
-  inherit (machine_run) report_program rest_invocation;
+  inherit (emulation) report_program rest_invocation;
   target_serial = "cymenixos-target";
   target_disk = "/dev/disk/by-id/virtio-${target_serial}";
   system_identifier = "5b6a4f8e-2d1c-4e3b-9a7f-1c2d3e4f5a6b";
@@ -64,7 +64,7 @@ let
       disks.adapter = "device";
     };
   };
-  target_flavor = lib.recursiveUpdate machine_run.console_flavor {
+  target_flavor = lib.recursiveUpdate emulation.console_flavor {
     base.userland.adapter = "busybox";
   };
   target = platform.machine {
@@ -74,7 +74,7 @@ let
       console = target_flavor;
     };
   };
-  cymenixos = "${platform.transition_program}/bin/cymenixos";
+  cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
   closure = closureInfo { rootPaths = [ target.generation ]; };
   preservation_probe = writeShellApplication {
     name = "preservation-probe";
@@ -153,7 +153,7 @@ let
     process.invocation "${preservation_probe}/bin/preservation-probe"
       [ ];
   preservation_step = process.step "preservation" preservation_invocation { };
-  installer_flavor = removeAttrs machine_run.console_flavor [ "session" ] // {
+  installer_flavor = removeAttrs emulation.console_flavor [ "session" ] // {
     services.programs.preservation = {
       adapter = "plan";
       output = "console";
@@ -163,7 +163,7 @@ let
     };
   };
   installer = platform.machine {
-    inherit (machine_run) system;
+    inherit (emulation) system;
     flavors = {
       default_flavor = "console";
       console = installer_flavor;
@@ -175,7 +175,7 @@ let
     success_report = "cymenixos login:";
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "storage_preservation";
   machine = installer;
   report_tag = "storage_preservation";

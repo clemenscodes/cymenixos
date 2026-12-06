@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     linux
     port
@@ -30,8 +31,8 @@ let
   };
 in
 port {
+  adapters = cardinality.multiple "user";
   adapter_cost = cost.activation;
-  entry = "user";
   markers = [ account_marker ];
   admission = {
     port = ports.system.users;

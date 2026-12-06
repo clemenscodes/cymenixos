@@ -1,6 +1,6 @@
 {
   core,
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
@@ -8,7 +8,7 @@ let
   inherit (packages) lib util-linux;
   inherit (lib) recursiveUpdate;
   inherit (core) process;
-  inherit (machine_run) report_invocation rest_invocation successor_step;
+  inherit (emulation) report_invocation rest_invocation successor_step;
   overlay_check = process.invocation "${util-linux}/bin/findmnt" [
     "--types"
     "overlay"
@@ -21,7 +21,7 @@ let
     (successor_step "overlay_check" overlay_check [ ])
     (successor_step "overlay_report" overlay_report [ "overlay_check" ])
   ];
-  optical_system = recursiveUpdate machine_run.system {
+  optical_system = recursiveUpdate emulation.system {
     hardware.firmware.platform.adapter = "bios";
     startup.bootloader.adapter = "grub_bios";
     storage = {
@@ -32,7 +32,7 @@ let
       disks.adapter = "optical_image";
     };
   };
-  probe_flavor = recursiveUpdate machine_run.console_flavor {
+  probe_flavor = recursiveUpdate emulation.console_flavor {
     services.programs.root_probe = {
       adapter = "plan";
       output = "console";
@@ -49,7 +49,7 @@ let
     };
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "optical_boot";
   inherit machine;
   boot_source = "optical_disc";

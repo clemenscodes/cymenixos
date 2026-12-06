@@ -90,18 +90,30 @@ the configuration or of the machine with the entry, or `homes`, the generation o
 account in every flavor, which the account switches to with `cymenixos home switch` without
 privilege.
 
+`memory_machine` assembles the system in memory into which `cymenixos deploy` brings a machine
+through kexec, as `memory_machine/README.md` states, and `disk_image` writes the images of the
+disks of a machine, such as the image of that system. The generation `machine` yields contains the
+parts of its deployment: `closure`, the closure of the generation, and `memory_image`, the image
+of the memory machine with the processor of the machine, its console on `tty1` and root admitted
+by the `authorized_keys` of the endpoint of its unlocking. `emulation` starts a machine in QEMU for the
+gates and for the checks of a machine flake, as `emulation/README.md` states.
+
 `extension` takes the `sources` of a consumer and yields the platform with the tree of CymenixOS
 and those sources merged, so a consumer brings ports and adapters of its own, such as the model of
 its hardware.
 
-`cymenixos` is the one argument of every module of the tree and of every file of a configuration:
-the module system and the concepts of the core, `ports`, `tree`, `packages`, `linux`, the parts of
-this platform such as its `paths`, its structures and its menus, the programs of the platform such
-as `plan_file` and `transition_program`, and the constructors of a configuration from
-`configuration_constructors`. `configuration` resolves a directory of a configuration into its
+`cymenixos` is the one argument of every module of the tree: the module system and the concepts
+of the core, `ports`, `tree`, `packages`, `linux`, the parts of this platform such as its `paths`,
+its structures and its menus, and the programs of the platform such as `plan_file`. A file of a
+configuration takes the flake of CymenixOS instead, whose `lib.<system>` is this platform without
+its packages, with the core and with `ports`, the constructors of `configuration_constructors`;
+the platform receives the flake as `flake` and hands every file that flake with its own library,
+so the files of a machine with `extensions` reach the ports of those extensions too.
+`configuration` resolves a directory of a configuration into its
 value, as `docs/ARCHITECTURE.md` states under "The files of a configuration", and `load` resolves
 it and assembles the machine, with the tree of every directory of its `extensions` merged in. The
 flake hands the platform to a consumer as `lib.<system>`, with the packages of nixpkgs and
 `cymenixvim`, the editor of the input of the same name, so a configuration names it as
-`cymenixos.packages.cymenixvim` like every other package, and the tree of the sources of that
-input, its configuration of neovim, as `cymenixos.packages.cymenixvim.source`.
+`cymenixos.legacyPackages.<system>.cymenixvim` like every other package, and the tree of the sources of that
+input, its configuration of neovim, as `cymenixos.legacyPackages.<system>.cymenixvim.source`. The platform builds
+that editor anew from those sources with its own packages, so it links nothing of systemd either.

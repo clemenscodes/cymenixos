@@ -1,20 +1,34 @@
 { cymenixos, ... }:
 let
   inherit (builtins) head;
-  inherit (cymenixos) cost port;
+  inherit (cymenixos) cardinality cost port;
   ports = {
-    system.users = port { adapter_cost = cost.migration; } // {
-      key = "system.users";
-    };
-    flavors =
+    system.users =
       port {
-        adapter_cost = cost.reboot;
-        entry = "flavor";
+        adapters = cardinality.optional;
+        adapter_cost = cost.migration;
       }
       // {
-        base.hierarchy = port { adapter_cost = cost.activation; };
-        base.userland = port { adapter_cost = cost.activation; };
-        session.shell = port { adapter_cost = cost.activation; };
+        key = "system.users";
+      };
+    flavors =
+      port {
+        adapters = cardinality.multiple "flavor";
+        adapter_cost = cost.reboot;
+      }
+      // {
+        base.hierarchy = port {
+          adapters = cardinality.optional;
+          adapter_cost = cost.activation;
+        };
+        base.userland = port {
+          adapters = cardinality.optional;
+          adapter_cost = cost.activation;
+        };
+        session.shell = port {
+          adapters = cardinality.optional;
+          adapter_cost = cost.activation;
+        };
       };
   };
   lib.unique = elements: elements;
@@ -24,10 +38,12 @@ let
   };
   account_database = import ../. {
     cymenixos = cymenixos // {
-      inherit ports packages;
+      inherit ports;
+      packages = packages // {
+        cymenixos = "/cymenixos";
+      };
       account_home = name: if name == "root" then "/root" else "/home/${name}";
       machine_home = name: "/generation/homes/${name}";
-      transition_program = "/transition";
     };
   };
   zsh = {
@@ -168,7 +184,7 @@ in
             "alice"
             "--init-groups"
             "--reset-env"
-            "/transition/bin/cymenixos"
+            "/cymenixos/bin/cymenixos"
             "home"
             "activate"
             "/generation/homes/alice"

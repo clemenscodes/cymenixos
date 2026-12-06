@@ -21,6 +21,8 @@ let
     suspension = "suspend";
     shutdown = "poweroff";
     restart = "reboot";
+    hibernation = "hibernate";
+    logout = "terminate-user \"$USER\"";
   };
   session_program =
     name: command:

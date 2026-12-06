@@ -1,11 +1,11 @@
 {
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
 let
   inherit (packages) lib;
-  uefi_system = lib.recursiveUpdate machine_run.system {
+  uefi_system = lib.recursiveUpdate emulation.system {
     hardware.firmware.platform.adapter = "uefi";
     startup.bootloader.adapter = "grub_efi";
     storage.pools.system.firmware.adapter = "uefi";
@@ -14,11 +14,11 @@ let
     system = uefi_system;
     flavors = {
       default_flavor = "console";
-      console = machine_run.console_flavor;
+      console = emulation.console_flavor;
     };
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "uefi_boot";
   inherit machine;
   boot_source = "uefi";

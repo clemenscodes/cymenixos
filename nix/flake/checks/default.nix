@@ -1,7 +1,6 @@
 {
-  callPackage,
-  lib,
-  packages,
+  nixpkgs,
+  flake,
 }:
 let
   inherit (builtins)
@@ -35,16 +34,19 @@ let
   core = import (repository_path "src/core");
   inherit (core) module_system;
   platform = import (repository_path "src/adapter/platform/linux") {
-    inherit core packages;
+    inherit core nixpkgs flake;
   };
-  inherit (platform) transition_program;
-  machine_run = callPackage ../machine_run { inherit core; };
+  inherit (platform) packages;
+  inherit (packages) callPackage lib;
+  inherit (platform.packages) cymenixos;
+  inherit (platform) emulation;
   case_arguments = {
     inherit (platform) cymenixos;
     inherit
       core
-      machine_run
+      emulation
       module_system
+      nixpkgs
       packages
       platform
       ;
@@ -69,21 +71,18 @@ let
     && !(foreign_case file);
   source_files = listFilesRecursive (repository_path "src");
   case_files = filter case_file source_files;
-  source_case_directories = map case_directory case_files;
-  case_directories = source_case_directories ++ [
-    "nix/flake/machine_run"
-  ];
+  case_directories = map case_directory case_files;
   zfs_installation = callPackage ./zfs_installation {
-    inherit core machine_run platform;
+    inherit core emulation platform;
   };
   usb_installation_set = callPackage ./usb_installation {
-    inherit machine_run platform;
+    inherit emulation platform;
   };
   bios_installation_set = callPackage ./bios_installation {
-    inherit machine_run platform;
+    inherit emulation platform;
   };
   libreboot_installation_set = callPackage ./libreboot_installation {
-    inherit machine_run platform;
+    inherit emulation platform;
   };
 in
 {
@@ -91,47 +90,47 @@ in
   core = callPackage ./core { inherit source; };
   deadnix = callPackage ./deadnix { inherit source; };
   bios_boot = callPackage ./bios_boot {
-    inherit machine_run packages platform;
+    inherit emulation packages platform;
   };
-  boot = callPackage ./boot { inherit machine_run platform; };
-  rescue_shell = callPackage ./rescue_shell { inherit machine_run platform; };
-  network_wake = callPackage ./network_wake { inherit machine_run platform; };
-  secure_boot = callPackage ./secure_boot { inherit machine_run platform; };
-  card_unlock = callPackage ./card_unlock { inherit core machine_run platform; };
+  boot = callPackage ./boot { inherit emulation platform; };
+  rescue_shell = callPackage ./rescue_shell { inherit emulation platform; };
+  network_wake = callPackage ./network_wake { inherit emulation platform; };
+  secure_boot = callPackage ./secure_boot { inherit emulation platform; };
+  card_unlock = callPackage ./card_unlock { inherit core emulation platform; };
   mbr_boot = callPackage ./mbr_boot {
-    inherit machine_run packages platform;
+    inherit emulation packages platform;
   };
   grub_hybrid_boot = callPackage ./grub_hybrid_boot {
-    inherit machine_run packages platform;
+    inherit emulation packages platform;
   };
   hybrid_boot = callPackage ./hybrid_boot {
-    inherit machine_run packages platform;
+    inherit emulation packages platform;
   };
   uefi_boot = callPackage ./uefi_boot {
-    inherit machine_run packages platform;
+    inherit emulation packages platform;
   };
   btrfs_root = callPackage ./btrfs_root {
     inherit
       core
-      machine_run
+      emulation
       packages
       platform
       ;
   };
-  consumer = callPackage ./consumer { inherit machine_run platform; };
+  consumer = callPackage ./consumer { inherit emulation platform; };
   desktop = callPackage ./desktop {
     inherit
       core
-      machine_run
+      emulation
       packages
       platform
       ;
   };
-  clippy = callPackage ./clippy { cymenixos = transition_program; };
+  clippy = callPackage ./clippy { inherit cymenixos; };
   environment = callPackage ./environment {
     inherit
       core
-      machine_run
+      emulation
       packages
       platform
       ;
@@ -140,37 +139,37 @@ in
     cases = concatMap directory_cases case_directories;
   };
   boot_growth = callPackage ./boot_growth {
-    inherit core machine_run platform;
+    inherit core emulation platform;
   };
   flash_signed_boot = callPackage ./flash_signed_boot {
-    inherit machine_run platform;
+    inherit emulation platform;
   };
   flash_protection = callPackage ./flash_protection {
-    inherit machine_run platform;
+    inherit emulation platform;
   };
   flash_rescue = callPackage ./flash_rescue {
-    inherit machine_run platform;
+    inherit emulation platform;
   };
   kexec_deployment = callPackage ./kexec_deployment {
-    inherit core machine_run platform;
+    inherit core emulation platform;
   };
   remote_unlock = callPackage ./remote_unlock {
-    inherit core machine_run platform;
+    inherit core emulation platform;
   };
   installation = callPackage ./installation {
-    inherit core machine_run platform;
+    inherit core emulation platform;
   };
   storage_migration = callPackage ./storage_migration {
-    inherit core machine_run platform;
+    inherit core emulation platform;
   };
   storage_preservation = callPackage ./storage_preservation {
-    inherit core machine_run platform;
+    inherit core emulation platform;
   };
   storage_overwrite = callPackage ./storage_overwrite {
-    inherit core machine_run platform;
+    inherit core emulation platform;
   };
   nvme_installation = callPackage ./nvme_installation {
-    inherit core machine_run platform;
+    inherit core emulation platform;
   };
   usb_installation = usb_installation_set.rehearsal;
   usb_installation_image = usb_installation_set.image;
@@ -197,29 +196,29 @@ in
   libreboot_installation = libreboot_installation_set.rehearsal;
   libreboot_installation_image = libreboot_installation_set.image;
   storage_plan = callPackage ./storage_plan {
-    inherit core machine_run platform;
+    inherit core emulation platform;
   };
   optical_boot = callPackage ./optical_boot {
     inherit
       core
-      machine_run
+      emulation
       packages
       platform
       ;
   };
-  rust = transition_program;
+  rust = cymenixos;
   rustfmt = callPackage ./rustfmt { inherit source; };
   preferences = callPackage ./preferences {
     inherit
       core
-      machine_run
+      emulation
       platform
       ;
   };
   remote_stream = callPackage ./remote_stream {
     inherit
       core
-      machine_run
+      emulation
       packages
       platform
       ;
@@ -227,7 +226,7 @@ in
   seat = callPackage ./seat {
     inherit
       core
-      machine_run
+      emulation
       packages
       platform
       ;
@@ -235,7 +234,7 @@ in
   session = callPackage ./session {
     inherit
       core
-      machine_run
+      emulation
       packages
       platform
       ;
@@ -243,7 +242,7 @@ in
   transition = callPackage ./transition {
     inherit
       core
-      machine_run
+      emulation
       packages
       platform
       ;

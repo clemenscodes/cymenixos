@@ -29,15 +29,21 @@ let
     if [ "''${grub_platform}" = "efi" ]; then
       insmod efi_gop
       insmod efi_uga
-    else
+    elif [ "''${grub_platform}" = "pc" ]; then
       insmod vbe
     fi
-    insmod font
-    if loadfont ${menu_location font_path}; then
+    if [ "''${grub_platform}" != "coreboot" ]; then
+      insmod font
       insmod gfxterm
+    fi
+    if loadfont ${menu_location font_path}; then
       set gfxmode=${graphics_modes}
       set gfxpayload=keep
-      terminal_output gfxterm
+      if [ "''${serial_terminal}" = "present" ]; then
+        terminal_output gfxterm serial
+      else
+        terminal_output gfxterm
+      fi
     fi
   '';
   background_text = optionalString (background_image != null) ''

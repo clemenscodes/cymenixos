@@ -1,30 +1,80 @@
 { packages }:
 let
   inherit (builtins)
+    elem
     filter
+    listToAttrs
     intersectAttrs
+    match
     replaceStrings
     ;
   inherit (packages.lib) concatMapStrings;
   inherit (packages)
+    accountsservice
     addDriverRunpath
     aquamarine
+    bluez
+    brightnessctl
+    brltty
+    buildVscode
+    cef-binary
+    crun
+    dbus
+    drbd
     discord
     elogind
+    eudev
+    freerdp
+    gcr_4
+    gjs
     glibc
+    gtkmm4
+    hypridle
     hyprland
+    hyprlock
+    ibus
+    kdePackages
+    libcanberra
+    libei
+    libgudev
+    libnma
+    libnvme
+    libsecret
     libvirt
+    lxc
     linux-pam
     lvm2
+    mpd
+    msmtp
     networkmanager
+    networkmanagerapplet
+    newScope
+    nix
+    nfs-utils
     polkit
+    podman
+    pythonPackagesExtensions
+    qt6
+    qt6Packages
+    rtkit
     runCommand
+    samba
     sdbus-cpp_2
+    sdl3
     seatd
+    speechd
     sudo
-    systemdLibs
+    udisks
+    umockdev
+    vlc
+    weechat-unwrapped
     weston
     wireplumber
+    xdg-desktop-portal
+    xdg-desktop-portal-hyprland
+    xdg-desktop-portal-termfilechooser
+    xwayland
+    zfs
     ;
   loader_cache_patch_absence =
     patch: baseNameOf patch != "dont-use-system-ld-so-cache.patch";
@@ -69,7 +119,11 @@ let
         ""
         "/usr/share"
       ];
-  plain_discord = discord.override { useFHSEnv = false; };
+  device_library_scope = newScope { systemdLibs = eudev; };
+  plain_discord = discord.override {
+    useFHSEnv = false;
+    callPackage = device_library_scope;
+  };
   device_mapper_rule_names = [
     "10-dm.rules"
     "11-dm-lvm.rules"
@@ -77,12 +131,12 @@ let
     "95-dm-notify.rules"
   ];
   rule_link = rule_name: ''
-    ln --symbolic ${lvm2.out}/lib/udev/rules.d/${rule_name} "$rule_directory"
+    ln --symbolic ${unit_free_device_mapper.out}/lib/udev/rules.d/${rule_name} "$rule_directory"
   '';
   state_directory_patch = ''
     grep --recursive --files-with-matches --fixed-strings --null \
       /run/systemd src \
-      | xargs --null sed --in-place "s|/run/systemd|/run/elogind|g"
+      | xargs --null --no-run-if-empty sed --in-place "s|/run/systemd|/run/elogind|g"
   '';
   login_manager = elogind.overrideAttrs (previous: {
     mesonFlags = map hierarchy_paths previous.mesonFlags;
@@ -100,7 +154,10 @@ let
     replaceStrings
       [ "-Dlibseat-logind=disabled" ]
       [ "-Dlibseat-logind=elogind" ];
-  login_library_absence = input: input != systemdLibs;
+  login_library_absence =
+    input:
+    match "(systemd-minimal-libs|absent-service-manager)-?.*" (input.name or "")
+    == null;
   seat_manager =
     (seatd.override { systemdSupport = false; }).overrideAttrs
       (previous: {
@@ -109,8 +166,9 @@ let
       });
   compositor_backend = aquamarine.override { seatd = seat_manager; };
   bus_library = sdbus-cpp_2.overrideAttrs (previous: {
+    buildInputs = filter login_library_absence previous.buildInputs;
     propagatedBuildInputs =
-      filter login_library_absence previous.propagatedBuildInputs
+      filter login_library_absence (previous.propagatedBuildInputs or [ ])
       ++ [ login_manager ];
     cmakeFlags = previous.cmakeFlags ++ [ "-DSDBUSCPP_SDBUS_LIB=elogind" ];
   });
@@ -119,63 +177,331 @@ let
     aquamarine = compositor_backend;
     sdbus-cpp_2 = bus_library;
   };
-in
-{
-  linux-pam =
-    (linux-pam.override { withLogind = false; }).overrideAttrs
-      (previous: {
-        postPatch = hierarchy_paths previous.postPatch;
-        buildInputs = previous.buildInputs ++ [ login_manager ];
-        mesonFlags = map elogind_feature_flag previous.mesonFlags;
-      });
-  polkit =
-    (polkit.override {
-      useSystemd = false;
-      elogind = login_manager;
-    }).overrideAttrs
-      (previous: {
-        mesonFlags = map hierarchy_paths previous.mesonFlags;
-        postPatch = hierarchy_paths previous.postPatch;
-        postInstall = hierarchy_paths previous.postInstall;
-      });
-  elogind = login_manager;
-  networkmanager = networkmanager.overrideAttrs (previous: {
-    mesonFlags = map hierarchy_paths previous.mesonFlags;
-    postPatch =
-      previous.postPatch + seat_directory_patch "src/core/nm-session-monitor.c";
-  });
-  seatd = seat_manager;
-  hyprland = hyprland.override (
+  compositor = hyprland.override (
     intersectAttrs hyprland.override.__functionArgs compositor_arguments
   );
-  weston = weston.override { seatd = seat_manager; };
-  wireplumber = wireplumber.overrideAttrs (previous: {
-    buildInputs = filter login_library_absence previous.buildInputs ++ [
-      login_manager
+  compositor_path = replaceStrings [ "${hyprland}" ] [ "${compositor}" ];
+  network_file_system = nfs-utils.override { enableSystemd = false; };
+  session_tracking_flag =
+    replaceStrings
+      [ "-Dsession_tracking=no" ]
+      [ "-Dsession_tracking=elogind" ];
+  network_feature_flags = [
+    "-Dsuspend_resume=elogind"
+    "-Dsession_tracking_consolekit=false"
+    "-Dnm_cloud_setup=false"
+  ];
+  network_manager =
+    (networkmanager.override {
+      withSystemd = false;
+      udev = eudev;
+    }).overrideAttrs
+      (previous: {
+        mesonFlags =
+          map hierarchy_paths (map session_tracking_flag previous.mesonFlags)
+          ++ network_feature_flags;
+        buildInputs = previous.buildInputs ++ [ login_manager ];
+        postPatch =
+          previous.postPatch + seat_directory_patch "src/core/nm-session-monitor.c";
+      });
+  network_library = libnma.override { networkmanager = network_manager; };
+  service_manager_feature_flag =
+    replaceStrings
+      [ "-Dsystemd=enabled" ]
+      [ "-Dsystemd=disabled" ];
+  service_manager_flag_absence =
+    flag: match "-Dsystemd_system_unit_dir=.*" flag == null;
+  interface_fix = _: scope: {
+    qtbase = scope.qtbase.override { systemdSupport = false; };
+  };
+  display_manager_fix = _: scope: {
+    sddm-unwrapped = scope.sddm-unwrapped.override { systemdSupport = false; };
+  };
+  fixed_scope =
+    fix: scope:
+    scope.overrideScope fix
+    // {
+      override = arguments: fixed_scope fix (scope.override arguments);
+    };
+  login_library_patch = file: ''
+    substituteInPlace ${file} --replace-fail libsystemd libelogind
+  '';
+  bus_provider_flag =
+    replaceStrings
+      [ "-Dsd-bus-provider=libsystemd" ]
+      [ "-Dsd-bus-provider=libelogind" ];
+  terminal_test_absence = _: python: {
+    typer = python.typer.overridePythonAttrs { doCheck = false; };
+    shtab = python.shtab.overridePythonAttrs { doCheck = false; };
+    mss = python.mss.overridePythonAttrs { doCheck = false; };
+  };
+  web_engine_absence =
+    input:
+    !(elem (input.pname or "") [
+      "qtwebengine"
+      "qtwebview"
+    ]);
+  binding_engine_absence = _: python: {
+    pyside6 = python.pyside6.overrideAttrs (previous: {
+      buildInputs = filter web_engine_absence previous.buildInputs;
+    });
+  };
+  login_dependency_patch = ''
+    substituteInPlace meson.build \
+      --replace-fail "dependency('libsystemd'" "dependency('libelogind'"
+  '';
+  absent_service_manager =
+    runCommand "absent-service-manager" { meta.platforms = [ ]; }
+      ''
+        echo "absent-service-manager: the platform builds every package without systemd" >&2
+        exit 1
+      '';
+  service_manager_directories =
+    concatMapStrings (directory: " \"$output_path/${directory}\"")
+      [
+        "lib/systemd"
+        "share/systemd"
+        "etc/systemd"
+        "lib/tmpfiles.d"
+        "lib/sysusers.d"
+        "lib/dracut"
+      ];
+  unit_removal = ''
+    for output in $(getAllOutputNames); do
+      output_path="''${!output}"
+      rm --recursive --force${service_manager_directories}
+    done
+  '';
+  unit_absence =
+    package:
+    package.overrideAttrs (
+      previous:
+      if previous.dontFixup or false then
+        { installPhase = previous.installPhase + unit_removal; }
+      else
+        { postFixup = (previous.postFixup or "") + unit_removal; }
+    );
+  unit_names = [
+    "auto-cpufreq"
+    "brltty"
+    "cryptsetup"
+    "crun"
+    "cups"
+    "dconf"
+    "drbd"
+    "flatpak"
+    "geoclue2"
+    "glib-networking"
+    "hplip"
+    "hypridle"
+    "hyprsunset"
+    "libvirt"
+    "linux-pam"
+    "login_pam"
+    "lvm2"
+    "lxc"
+    "mdadm"
+    "modemmanager"
+    "mpd-mpris"
+    "nix"
+    "openldap"
+    "pcsclite"
+    "podman"
+    "polkit"
+    "rdma-core"
+    "rtkit"
+    "thermald"
+    "tinysparql"
+    "udisks"
+    "upower"
+    "wireguard-tools"
+    "wireplumber"
+    "wpa_supplicant"
+    "xdg-desktop-portal"
+    "xdg-desktop-portal-gtk"
+    "xdg-desktop-portal-hyprland"
+    "xdg-user-dirs"
+    "xfsprogs"
+    "yubikey-touch-detector"
+    "zfs"
+  ];
+  unit_free_device_mapper = unit_absence lvm2;
+  command_line_fix = _: scope: {
+    nix-cli = unit_absence scope.nix-cli;
+  };
+  agent_fix = _: scope: {
+    polkit-kde-agent-1 = unit_absence scope.polkit-kde-agent-1;
+  };
+  fixes = {
+    systemd = absent_service_manager;
+    brltty = brltty.override {
+      systemdSupport = false;
+      systemdMinimal = eudev;
+    };
+    nix = nix.overrideScope command_line_fix;
+    systemdMinimal = absent_service_manager;
+    systemdLibs = absent_service_manager;
+    udev = eudev;
+    umockdev = umockdev.override { systemdMinimal = eudev; };
+    buildVscode = buildVscode.override { systemdLibs = eudev; };
+    libei = (libei.override { systemdSupport = false; }).overrideAttrs (previous: {
+      buildInputs = previous.buildInputs ++ [ login_manager ];
+      mesonFlags = previous.mesonFlags ++ [ "-Dsd-bus-provider=libelogind" ];
+    });
+    sdl3 = sdl3.override { systemdLibs = eudev; };
+    ibus = (ibus.override { systemd = null; }).overrideAttrs (previous: {
+      configureFlags = previous.configureFlags ++ [ "--disable-systemd-services" ];
+      enableParallelInstalling = false;
+    });
+    samba = (samba.override { systemdLibs = null; }).overrideAttrs (previous: {
+      wafConfigureFlags = previous.wafConfigureFlags ++ [ "--without-systemd" ];
+    });
+    mpd = (mpd.override { systemdLibs = null; }).overrideAttrs (previous: {
+      mesonFlags = filter service_manager_flag_absence (
+        map service_manager_feature_flag previous.mesonFlags
+      );
+    });
+    speechd = speechd.override { withSystemd = false; };
+    xwayland = xwayland.override { systemdLibs = eudev; };
+    sdbus-cpp_2 = bus_library;
+    hyprlock = hyprlock.override { systemdLibs = null; };
+    hypridle = hypridle.override { systemdLibs = null; };
+    weechat-unwrapped = weechat-unwrapped.overrideAttrs (previous: {
+      buildInputs = filter login_library_absence previous.buildInputs;
+    });
+    brightnessctl =
+      (brightnessctl.override { systemd = login_manager; }).overrideAttrs
+        (previous: {
+          postPatch = (previous.postPatch or "") + login_library_patch "Makefile";
+        });
+    cef-binary = cef-binary.override { systemdLibs = eudev; };
+    freerdp = (freerdp.override { systemd = null; }).overrideAttrs (previous: {
+      cmakeFlags = previous.cmakeFlags ++ [ "-DWITH_LIBSYSTEMD=OFF" ];
+    });
+    libnvme = libnvme.override { systemd = null; };
+    rtkit =
+      (rtkit.override { systemdLibs = login_manager; }).overrideAttrs
+        (previous: {
+          postPatch = (previous.postPatch or "") + login_dependency_patch;
+        });
+    udisks = udisks.override { systemdLibs = login_manager; };
+    xdg-desktop-portal = xdg-desktop-portal.override { enableSystemd = false; };
+    xdg-desktop-portal-termfilechooser =
+      (xdg-desktop-portal-termfilechooser.override { systemdLibs = login_manager; })
+      .overrideAttrs
+        (previous: {
+          mesonFlags = map bus_provider_flag previous.mesonFlags;
+        });
+
+    accountsservice =
+      (accountsservice.override { systemdLibs = login_manager; }).overrideAttrs
+        (previous: {
+          mesonFlags = previous.mesonFlags ++ [ "-Delogind=true" ];
+        });
+
+    vlc = vlc.override { systemdLibs = eudev; };
+    lxc = lxc.override { systemd = eudev; };
+    crun = crun.override { systemdMinimal = eudev; };
+    drbd = drbd.override { systemd = eudev; };
+    podman = podman.override { systemdLibs = login_manager; };
+    libgudev = libgudev.overrideAttrs { doCheck = false; };
+    gjs = gjs.overrideAttrs { doCheck = false; };
+    libsecret = libsecret.overrideAttrs { doCheck = false; };
+    gtkmm4 = gtkmm4.overrideAttrs { doCheck = false; };
+    libcanberra = libcanberra.overrideAttrs { enableParallelInstalling = false; };
+    pythonPackagesExtensions = pythonPackagesExtensions ++ [
+      terminal_test_absence
+      binding_engine_absence
     ];
-    mesonFlags = map elogind_feature_flag previous.mesonFlags ++ [
-      "-Dsystemd=disabled"
-    ];
-  });
-  sudo = sudo.overrideAttrs (previous: {
-    configureFlags = map hierarchy_paths previous.configureFlags;
-  });
-  libvirt = libvirt.overrideAttrs (previous: {
-    preConfigure = hierarchy_paths previous.preConfigure;
-    postInstall = hierarchy_paths previous.postInstall;
-  });
-  discord = plain_discord.overrideAttrs (previous: {
-    installPhase = driver_paths previous.installPhase;
-  });
-  glibc_loader = glibc.overrideAttrs (previous: {
-    pname = "glibc-loader";
-    patches = filter loader_cache_patch_absence previous.patches;
-  });
-  device_mapper_rules = runCommand "device-mapper-rules" { } (
-    ''
-      rule_directory="$out/lib/udev/rules.d"
-      mkdir --parents "$rule_directory"
-    ''
-    + concatMapStrings rule_link device_mapper_rule_names
-  );
+    qt6 = fixed_scope interface_fix qt6;
+    qt6Packages = fixed_scope display_manager_fix qt6Packages;
+    login_pam =
+      (linux-pam.override { withLogind = false; }).overrideAttrs
+        (previous: {
+          postPatch = hierarchy_paths previous.postPatch;
+          buildInputs = previous.buildInputs ++ [ login_manager ];
+          mesonFlags = map elogind_feature_flag previous.mesonFlags;
+        });
+    polkit =
+      (polkit.override {
+        useSystemd = false;
+        elogind = login_manager;
+      }).overrideAttrs
+        (previous: {
+          mesonFlags = map hierarchy_paths previous.mesonFlags;
+          postPatch = hierarchy_paths previous.postPatch;
+          postInstall = hierarchy_paths previous.postInstall;
+        });
+    elogind = login_manager;
+    networkmanager = network_manager;
+    libnma = network_library;
+    networkmanagerapplet = networkmanagerapplet.override {
+      networkmanager = network_manager;
+      libnma = network_library;
+    };
+    dbus = dbus.override { enableSystemd = false; };
+    gcr_4 = gcr_4.override { systemdSupport = false; };
+    seatd = seat_manager;
+    hyprland = compositor;
+    xdg-desktop-portal-hyprland =
+      xdg-desktop-portal-hyprland.overrideAttrs
+        (previous: {
+          postInstall = compositor_path previous.postInstall;
+        });
+    msmtp = msmtp.override { withSystemd = false; };
+    bluez = bluez.override { udev = eudev; };
+    nfs-utils = network_file_system;
+    zfs = zfs.override {
+      nfs-utils = network_file_system;
+      systemdMinimal = eudev;
+      systemdLibs = eudev;
+    };
+    weston = (weston.override { seatd = seat_manager; }).overrideAttrs (previous: {
+      mesonFlags = previous.mesonFlags ++ [ "-Dsystemd=false" ];
+    });
+    wireplumber = wireplumber.overrideAttrs (previous: {
+      buildInputs = filter login_library_absence previous.buildInputs ++ [
+        login_manager
+      ];
+      mesonFlags = map elogind_feature_flag previous.mesonFlags ++ [
+        "-Dsystemd=disabled"
+      ];
+    });
+    sudo = sudo.overrideAttrs (previous: {
+      configureFlags = map hierarchy_paths previous.configureFlags;
+    });
+    libvirt =
+      (libvirt.override {
+        systemd = eudev;
+        enableXen = false;
+      }).overrideAttrs
+        (previous: {
+          preConfigure = hierarchy_paths previous.preConfigure;
+          postInstall = hierarchy_paths previous.postInstall;
+        });
+    discord = plain_discord.overrideAttrs (previous: {
+      installPhase = driver_paths previous.installPhase;
+      buildInputs = previous.buildInputs ++ [ eudev ];
+    });
+    glibc_loader = glibc.overrideAttrs (previous: {
+      pname = "glibc-loader";
+      patches = filter loader_cache_patch_absence previous.patches;
+    });
+    device_mapper_rules = runCommand "device-mapper-rules" { } (
+      ''
+        rule_directory="$out/lib/udev/rules.d"
+        mkdir --parents "$rule_directory"
+      ''
+      + concatMapStrings rule_link device_mapper_rule_names
+    );
+  };
+  unit_free_package = name: {
+    inherit name;
+    value = unit_absence (fixes.${name} or packages.${name});
+  };
+in
+fixes
+// listToAttrs (map unit_free_package unit_names)
+// {
+  kdePackages = fixed_scope agent_fix kdePackages;
 }

@@ -1,6 +1,6 @@
 {
   core,
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
@@ -18,8 +18,8 @@ let
   inherit (platform.packages) elogind hyprland polkit;
   inherit (core) permission process;
   inherit (permission) condition resources;
-  inherit (platform) transition_program;
-  inherit (machine_run)
+  inherit (platform.packages) cymenixos;
+  inherit (emulation)
     machine_outcome
     report_invocation
     rest_invocation
@@ -94,7 +94,7 @@ let
     name = "rights-probe";
     runtimeInputs = [
       gnugrep
-      transition_program
+      cymenixos
     ];
     text = ''
       rights=$(cymenixos rights alice)
@@ -131,7 +131,7 @@ let
     "org.freedesktop.login1.power-off"
   ];
   machine_configuration = desktop: {
-    system = lib.recursiveUpdate machine_run.system {
+    system = lib.recursiveUpdate emulation.system {
       users.accounts.alice = { };
     };
     flavors = {
@@ -139,7 +139,7 @@ let
       inherit desktop;
     };
   };
-  desktop_base = lib.recursiveUpdate machine_run.console_flavor {
+  desktop_base = lib.recursiveUpdate emulation.console_flavor {
     hardware.graphics.virtio.adapter = "mesa";
     session.login.adapter = "elogind";
     services.message_bus.adapter = "dbus";
@@ -205,7 +205,7 @@ let
   };
   machine = platform.machine (machine_configuration desktop_flavor);
 in
-machine_run.gate {
+emulation.gate {
   name = "session";
   inherit machine;
   boot_source = "kernel";

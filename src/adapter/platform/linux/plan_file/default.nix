@@ -1,10 +1,9 @@
 {
   packages,
-  transition_program,
 }:
 let
   inherit (builtins) toJSON;
-  inherit (packages) lib writeTextFile;
+  inherit (packages) cymenixos lib writeTextFile;
   inherit (lib) filterAttrs;
   value_presence = _: value: value != null;
   present_attributes = filterAttrs value_presence;
@@ -33,10 +32,10 @@ let
       handoff = optional_document (plan.handoff or null);
       rescue = optional_document (plan.rescue or null);
     };
-  plan_header = "#!${transition_program}/bin/cymenixos plan\n";
+  plan_header = "#!${cymenixos}/bin/cymenixos plan\n";
 in
 {
-  program = transition_program;
+  program = cymenixos;
   executable =
     name: plan:
     writeTextFile {

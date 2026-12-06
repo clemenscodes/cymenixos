@@ -1,16 +1,16 @@
 {
   lib,
-  machine_run,
+  emulation,
   platform,
   util-linux,
   writeShellScript,
 }:
 let
-  console = lib.recursiveUpdate machine_run.console_flavor {
+  console = lib.recursiveUpdate emulation.console_flavor {
     base.userland.adapter = "busybox";
   };
   machine = platform.machine {
-    inherit (machine_run) system;
+    inherit (emulation) system;
     flavors = {
       default_flavor = "console";
       inherit console;
@@ -23,7 +23,7 @@ let
     done
   '';
 in
-machine_run.gate {
+emulation.gate {
   name = "rescue_shell";
   inherit machine;
   report_tag = "rescue_shell";

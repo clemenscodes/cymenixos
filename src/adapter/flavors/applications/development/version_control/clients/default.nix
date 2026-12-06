@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     ports
@@ -11,7 +12,7 @@ let
   inherit (ports.flavors.applications.development) version_control;
 in
 port {
-  entry = "client";
+  adapters = cardinality.multiple "client";
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   collection = structure "clients" {

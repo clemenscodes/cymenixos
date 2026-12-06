@@ -22,9 +22,7 @@ let
     ;
   inherit (cymenixos.packages)
     coreutils
-    elogind
     envsubst
-    eudev
     formats
     kmod
     lib
@@ -37,23 +35,7 @@ let
     ;
   inherit (lib) mapAttrsToList optional;
   inherit (process) program_step;
-  session_tracking_flag =
-    replaceStrings
-      [ "-Dsession_tracking=no" ]
-      [ "-Dsession_tracking=elogind" ];
-  feature_flags = [
-    "-Dsuspend_resume=elogind"
-    "-Dsession_tracking_consolekit=false"
-    "-Dnm_cloud_setup=false"
-  ];
-  systemd_free_package = packages.networkmanager.override {
-    withSystemd = false;
-    udev = eudev;
-  };
-  networkmanager = systemd_free_package.overrideAttrs (previous: {
-    mesonFlags = map session_tracking_flag previous.mesonFlags ++ feature_flags;
-    buildInputs = previous.buildInputs ++ [ elogind ];
-  });
+  inherit (packages) networkmanager;
   ini = formats.ini { };
   connection_directory = "/run/NetworkManager/system-connections";
   state_directory = "/var/lib/NetworkManager";

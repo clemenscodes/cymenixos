@@ -3,6 +3,7 @@ let
   inherit (builtins) attrNames foldl';
   inherit (module_system)
     adapter
+    cardinality
     cost
     port
     structure
@@ -11,7 +12,10 @@ let
   fixture = import ./fixture { inherit module_system; };
   inherit (fixture) directory scope;
   tree_errors = root: (module_system.tree root).errors;
-  bare_port = port { adapter_cost = cost.activation; };
+  bare_port = port {
+    adapters = cardinality.optional;
+    adapter_cost = cost.activation;
+  };
   port_view = view: name: view.${name};
   port_key = path: (foldl' port_view fixture.tree.ports path).key;
   tree_bootloader = fixture.tree.ports.system.startup.bootloader;
@@ -192,6 +196,7 @@ in
     name = "settings of a collection without an entry are a collection absence";
     outcome = tree_errors (scope {
       editors = directory (port {
+        adapters = cardinality.optional;
         adapter_cost = cost.activation;
         collection = structure "editors" {
           default_editor = structure.field type.entry { };
@@ -209,6 +214,7 @@ in
     name = "a dependency beside adapters and collections is a dependency shape";
     outcome = tree_errors (scope {
       kernel = directory (port {
+        adapters = cardinality.optional;
         adapter_cost = cost.activation;
         dependencies = {
           version = type.text;

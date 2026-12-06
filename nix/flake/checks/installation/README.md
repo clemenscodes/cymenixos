@@ -1,6 +1,6 @@
 # Installation
 
-Boots an installer in QEMU, a machine of the platform Linux from the image of `machine_run`, with a
+Boots an installer in QEMU, a machine of the platform Linux from the image of `emulation`, with a
 second virtual disk beside its own, empty, of 4 GiB and with the serial `cymenixos-target` that the
 target machine declares. A program of the installer runs `cymenixos install` of the target machine
 with the generation of the target and its closure, which the store of the host shares, and and

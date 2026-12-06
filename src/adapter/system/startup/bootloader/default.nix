@@ -1,9 +1,9 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
@@ -39,8 +39,8 @@ let
   };
 in
 port {
+  adapters = cardinality.required;
   adapter_cost = cost.migration;
-  presence = presence.requirement;
   markers = [ cymenixos.authority.machine_marker ];
   reception.structure = cymenixos.startup.structures.work.boot;
   settings = structure "bootloader" {

@@ -7,8 +7,12 @@ let
     match
     ;
   inherit (core) process;
-  transition_program = packages.writeShellScriptBin "cymenixos" "";
-  plan_file = import ../. { inherit packages transition_program; };
+  cymenixos_stub = packages.writeShellScriptBin "cymenixos" "";
+  plan_file = import ../. {
+    packages = packages // {
+      cymenixos = cymenixos_stub;
+    };
+  };
   root_step = process.program_step "root" "/bin/mount" [ "/dev/vda" ] [ ];
   plan = {
     steps = [ (root_step // { retry = null; }) ];
@@ -21,7 +25,7 @@ in
   {
     name = "a plan file names the command line with its request plan as its interpreter";
     outcome = head parts;
-    expectation = "${transition_program}/bin/cymenixos plan";
+    expectation = "${cymenixos_stub}/bin/cymenixos plan";
   }
   {
     name = "a plan file is the plan as JSON without the values that are none";

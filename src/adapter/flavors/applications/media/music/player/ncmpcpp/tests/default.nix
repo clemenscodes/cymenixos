@@ -1,7 +1,15 @@
 { cymenixos, platform }:
 let
   inherit (cymenixos) type;
-  inherit (builtins) match readFile;
+  inherit (builtins)
+    concatStringsSep
+    filter
+    match
+    readFile
+    replaceStrings
+    ;
+  inherit (cymenixos.packages) lib writeText;
+  inherit (lib) hasInfix splitString;
   fixture = import ../../../../../../tests/fixture {
     inherit cymenixos platform;
   };
@@ -41,24 +49,62 @@ let
       };
     };
   configuration_path = ".config/ncmpcpp/config";
-  setting_value =
-    name: stated_player:
+  template = readFile ../foreign_code/config;
+  visualizer_template = readFile ../foreign_code/visualizer;
+  editor_absence =
+    line: !(hasInfix "@external_editor@" line || hasInfix "@console_editor@" line);
+  editor_free_text =
+    text: concatStringsSep "\n" (filter editor_absence (splitString "\n" text));
+  editor_text =
+    editor: text:
+    if editor == null then
+      editor_free_text text
+    else
+      replaceStrings
+        [ "@external_editor@" "@console_editor@" ]
+        [ editor.external editor.console ]
+        text;
+  visualizer_text =
+    replaceStrings [ "@visualizer_data_source@" ] [ "~/.config/mpd/fifo" ]
+      visualizer_template;
+  configuration_text =
+    {
+      directory ? "Music",
+      editor ? null,
+    }:
     let
-      text = readFile (file_source configuration_path stated_player.contributions);
+      library_text = replaceStrings [ "@music_directory@" ] [ directory ] template;
     in
-    second_capture (match "(.*\n)?${name}=([^\n]*)\n.*" text);
-  library_directory =
-    directory: setting_value "mpd_music_dir" (library_player directory);
+    editor_text editor library_text + visualizer_text;
+  text_source = text: "${writeText "config" text}";
+  configuration_source =
+    stated_player: file_source configuration_path stated_player.contributions;
+  setting_value =
+    name: text: second_capture (match "(.*\n)?${name}=([^\n]*)\n.*" text);
+  library_text = configuration_text { directory = "Tunes"; };
   editor_player =
     editors:
     flavor_player {
       media.music = music;
       text = { inherit editors; };
     };
-  editor_settings = stated_player: {
-    external = setting_value "external_editor" stated_player;
-    console = setting_value "use_console_editor" stated_player;
+  editor_settings = text: {
+    external = setting_value "external_editor" text;
+    console = setting_value "use_console_editor" text;
   };
+  terminal_text = configuration_text {
+    editor = {
+      external = "nvim";
+      console = "yes";
+    };
+  };
+  window_text = configuration_text {
+    editor = {
+      external = "code";
+      console = "no";
+    };
+  };
+  undecided_text = configuration_text { };
   terminal_editors = {
     default_editor = "daily_editor";
     daily_editor.adapter = "neovim";
@@ -137,8 +183,14 @@ in
   }
   {
     name = "the library of the server is the music directory of ncmpcpp";
-    outcome = library_directory "Tunes";
-    expectation = "\"~/Tunes\"";
+    outcome = {
+      source = configuration_source (library_player "Tunes");
+      directory = setting_value "mpd_music_dir" library_text;
+    };
+    expectation = {
+      source = text_source library_text;
+      directory = "\"~/Tunes\"";
+    };
   }
   {
     name = "ncmpcpp beside a default editor of text assembles";
@@ -147,23 +199,41 @@ in
   }
   {
     name = "the default editor of the terminal is the console editor of ncmpcpp";
-    outcome = editor_settings (editor_player terminal_editors);
+    outcome = {
+      source = configuration_source (editor_player terminal_editors);
+      settings = editor_settings terminal_text;
+    };
     expectation = {
-      external = "nvim";
-      console = "yes";
+      source = text_source terminal_text;
+      settings = {
+        external = "nvim";
+        console = "yes";
+      };
     };
   }
   {
     name = "the default editor in a window is no console editor of ncmpcpp";
-    outcome = (editor_settings (editor_player window_editors)).console;
-    expectation = "no";
+    outcome = {
+      source = configuration_source (editor_player window_editors);
+      inherit (editor_settings window_text) console;
+    };
+    expectation = {
+      source = text_source window_text;
+      console = "no";
+    };
   }
   {
     name = "editors without a default leave ncmpcpp without an external editor";
-    outcome = editor_settings (editor_player undecided_editors);
+    outcome = {
+      source = configuration_source (editor_player undecided_editors);
+      settings = editor_settings undecided_text;
+    };
     expectation = {
-      external = null;
-      console = null;
+      source = text_source undecided_text;
+      settings = {
+        external = null;
+        console = null;
+      };
     };
   }
   {

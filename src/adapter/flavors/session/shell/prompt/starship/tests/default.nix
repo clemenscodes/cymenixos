@@ -1,6 +1,12 @@
 { cymenixos, platform, ... }:
 let
-  inherit (builtins) attrNames match readFile;
+  inherit (builtins)
+    attrNames
+    match
+    readFile
+    replaceStrings
+    ;
+  inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
@@ -28,15 +34,24 @@ let
   program_pattern = "/nix/store/[a-z0-9]+-starship-[0-9.]+/bin/starship";
   argument_text = argument: argument.text;
   configuration_path = ".config/starship.toml";
-  palette_colors =
-    stated_contributions:
+  configuration_template = readFile ../foreign_code/starship.toml;
+  terminal_palette = readFile ../foreign_code/terminal_palette.toml;
+  palette_template = readFile ../foreign_code/palette.toml;
+  theme_palette =
+    replaceStrings
+      [ "@accent@" "@error@" "@highlight@" "@success@" "@warning@" ]
+      [ "#8aadf4" "#ed8796" "#f4dbd6" "#a6da95" "#eed49f" ]
+      palette_template;
+  configuration_file =
+    palette:
     let
-      table = "[[]palettes.appearance[]]";
-      colors = "accent = \"([^\"]*)\"\nerror = \"([^\"]*)\"";
+      configuration_text =
+        replaceStrings [ "@palettes@" ] [ palette ]
+          configuration_template;
     in
-    match ".*palette = \"appearance\"\n.*\n${table}\n${colors}\n.*" (
-      readFile (file_source configuration_path stated_contributions)
-    );
+    "${writeText "starship.toml" configuration_text}";
+  configuration_source =
+    stated_contributions: file_source configuration_path stated_contributions;
   theme_instance = starship_instance {
     session.shell = starship_shell;
     appearance.theme.adapter = "catppuccin";
@@ -95,19 +110,13 @@ in
   }
   {
     name = "starship colors its prompt from the colors of the terminal without a theme";
-    outcome = palette_colors contributions;
-    expectation = [
-      "purple"
-      "red"
-    ];
+    outcome = configuration_source contributions;
+    expectation = configuration_file terminal_palette;
   }
   {
     name = "starship colors its prompt from the palette of the theme";
-    outcome = palette_colors theme_instance.contributions;
-    expectation = [
-      "#8aadf4"
-      "#ed8796"
-    ];
+    outcome = configuration_source theme_instance.contributions;
+    expectation = configuration_file theme_palette;
   }
   {
     name = "starship shows for alice alone where alice alone prefers it";

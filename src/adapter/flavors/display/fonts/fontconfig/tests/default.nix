@@ -1,11 +1,11 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    concatStringsSep
     filter
     head
     length
     match
-    readFile
     ;
   inherit (cymenixos)
     filling
@@ -36,15 +36,30 @@ let
   program_names = map package_name hierarchy.programs;
   matching_names = pattern: filter (name: match pattern name != null);
   source_pattern = "/nix/store/[a-z0-9]+-fontconfig-configuration";
-  entry_text = readFile "${configuration_file.source}/fonts.conf";
-  entry_presence = pattern: match ".*${pattern}.*" entry_text != null;
+  file_text = _: text: text;
+  link_line = entry: "${entry.name} -> ${entry.path}";
+  link_listing = _: entries: concatStringsSep "\n" (map link_line entries);
+  text_packages = cymenixos.packages // {
+    writeText = file_text;
+    linkFarm = link_listing;
+  };
+  text_cymenixos = cymenixos // {
+    packages = text_packages;
+  };
+  text_fontconfig = import ../. { cymenixos = text_cymenixos; };
+  text_outcome = text_fontconfig.implementation { inherit node; };
+  text_hierarchy = (head text_outcome.contributions).value;
+  text_file = head text_hierarchy.configuration_files;
+  entry_pattern = "fonts[.]conf -> (.*)\nlocal[.]conf -> .*";
+  entry_text = head (match entry_pattern text_file.source);
+  pattern_presence = pattern: match ".*${pattern}.*" entry_text != null;
 in
 [
   {
     name = "fonts.conf reads /usr/share/fonts with the cache the hierarchy built";
     outcome = {
-      hierarchy = entry_presence "<dir>/usr/share/fonts</dir>";
-      cache = entry_presence "<cachedir>/usr/lib/fontconfig/cache</cachedir>";
+      hierarchy = pattern_presence "<dir>/usr/share/fonts</dir>";
+      cache = pattern_presence "<cachedir>/usr/lib/fontconfig/cache</cachedir>";
     };
     expectation = {
       hierarchy = true;
@@ -53,7 +68,7 @@ in
   }
   {
     name = "fonts.conf names no directory of the store";
-    outcome = entry_presence "<dir>/nix/store/[^<]*</dir>";
+    outcome = pattern_presence "<dir>/nix/store/[^<]*</dir>";
     expectation = false;
   }
   {

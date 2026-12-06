@@ -1,6 +1,6 @@
 {
   stdenvNoCC,
-  transition_program,
+  cymenixos,
 }:
 {
   name,
@@ -11,7 +11,7 @@ stdenvNoCC.mkDerivation {
   dontUnpack = true;
   dontFixup = true;
   buildPhase = ''
-    cat "${transition_program}/bin/cymenixos" > wrapper
+    cat "${cymenixos}/bin/cymenixos" > wrapper
     printf '\ncymenixos wrapper target %s\n' "${program}" >> wrapper
   '';
   installPhase = ''

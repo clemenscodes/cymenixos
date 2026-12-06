@@ -59,6 +59,7 @@ in
     outcome = module_system_names;
     expectation = [
       "adapter"
+      "cardinality"
       "collection"
       "configuration"
       "contribution"

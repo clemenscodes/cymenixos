@@ -1,4 +1,4 @@
-{ cymenixos, ... }:
-cymenixos.settings.flavors {
+{ cymenixos }:
+cymenixos.lib.x86_64-linux.ports.flavors {
   startup = ./startup;
 }

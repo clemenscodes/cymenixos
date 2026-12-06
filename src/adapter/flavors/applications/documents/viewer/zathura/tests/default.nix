@@ -1,13 +1,7 @@
 { cymenixos, platform }:
 let
   inherit (cymenixos) filling packages type;
-  inherit (builtins)
-    match
-    readFile
-    replaceStrings
-    stringLength
-    substring
-    ;
+  inherit (builtins) readFile replaceStrings;
   inherit (packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
@@ -26,6 +20,7 @@ let
   configuration_path = ".config/zathura/zathurarc";
   foreign_text = readFile ../foreign_code/zathurarc;
   synctex_template = readFile ../foreign_code/synctex_editor;
+  colors_template = readFile ../foreign_code/colors.zathurarc;
   synctex_text = replaceStrings [ "@editor@" ] [ "nvim" ] synctex_template;
   editor_applications = applications // {
     text.editors = {
@@ -69,10 +64,28 @@ let
     };
   };
   theme_values = implementation_values theme_outcome;
-  theme_text = readFile (file_source configuration_path theme_values);
-  theme_tail = substring (
-    stringLength theme_text - stringLength foreign_text
-  ) (stringLength foreign_text) theme_text;
+  theme_source = file_source configuration_path theme_values;
+  theme_colors =
+    replaceStrings
+      [
+        "@background@"
+        "@foreground@"
+        "@selection@"
+        "@border@"
+        "@accent@"
+        "@error@"
+        "@warning@"
+      ]
+      [
+        "#000000"
+        "#ffffff"
+        "#111111"
+        "#222222"
+        "#0000ff"
+        "#ff0000"
+        "#ffff00"
+      ]
+      colors_template;
   settings_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -119,16 +132,8 @@ in
   }
   {
     name = "the colors of the palette come first in the configuration, the foreign text after";
-    outcome = {
-      background = match "set default-bg \"(#[0-9a-f]+)\"\n.*" theme_text;
-      highlight = match ".*\nset highlight-color \"(#[0-9a-f]+)\"\n.*" theme_text;
-      foreign_text = theme_tail == foreign_text;
-    };
-    expectation = {
-      background = [ "#000000" ];
-      highlight = [ "#ffff00" ];
-      foreign_text = true;
-    };
+    outcome = theme_source;
+    expectation = "${writeText "zathurarc" (theme_colors + foreign_text)}";
   }
   {
     name = "the package of zathura is a derivation, never a text";

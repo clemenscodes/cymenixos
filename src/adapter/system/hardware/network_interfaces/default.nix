@@ -2,6 +2,7 @@
 let
   inherit (builtins) match;
   inherit (cymenixos)
+    cardinality
     cost
     error
     port
@@ -40,8 +41,8 @@ let
   };
 in
 port {
+  adapters = cardinality.multiple "interface";
   adapter_cost = cost.reboot;
-  entry = "interface";
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure.specification interface_structure {
     errors = address_errors;

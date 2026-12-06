@@ -301,6 +301,7 @@ in
     outcome =
       let
         font_port = core.module_system.port {
+          adapters = core.module_system.cardinality.optional;
           adapter_cost = core.module_system.cost.activation;
           settings = structures.font_settings;
           interface = structures.font;

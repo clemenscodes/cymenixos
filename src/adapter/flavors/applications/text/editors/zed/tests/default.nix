@@ -10,12 +10,13 @@ let
     fromJSON
     length
     readFile
+    replaceStrings
     toJSON
-    unsafeDiscardStringContext
     ;
   inherit (packages) lib writeText;
   inherit (lib) const genAttrs recursiveUpdate;
   inherit (cymenixos.process) argument;
+  inherit (cymenixos.appearance) palette_text;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
@@ -79,19 +80,16 @@ let
   settings_path = ".config/zed/settings.json";
   tasks_path = ".config/zed/tasks.json";
   default_outcome = direct_outcome { };
-  source_document =
-    source: fromJSON (unsafeDiscardStringContext (readFile source));
-  settings_document =
-    outcome: source_document (outcome_source settings_path outcome);
-  font_settings =
-    outcome:
-    let
-      document = settings_document outcome;
-    in
-    {
-      inherit (document) buffer_font_family buffer_font_size ui_font_size;
-      terminal_font_family = document.terminal.font_family;
-    };
+  settings_source = outcome_source settings_path;
+  tasks_source = outcome_source tasks_path;
+  font_settings = font_size: {
+    buffer_font_family = "Lilex";
+    buffer_font_size = font_size;
+    terminal.font_family = "Lilex";
+    ui_font_family = "Lilex";
+    ui_font_size = font_size;
+    agent_ui_font_size = font_size;
+  };
   font = {
     family = "Lilex";
     size = 12;
@@ -157,17 +155,37 @@ let
   theme_exception_outcome = node_outcome theme_exception_node {
     theme = night_theme;
   };
-  theme_summary =
-    outcome:
+  theme_template = readFile ../foreign_code/theme.json;
+  theme_settings =
+    theme_mode: palette:
     let
-      document = settings_document outcome;
-      overrides = document."experimental.theme_overrides";
+      mode_template = replaceStrings [ "@theme_mode@" ] [ theme_mode ] theme_template;
     in
-    {
-      inherit (document.theme) mode;
-      inherit (overrides) background;
-      accent = overrides."text.accent";
-    };
+    fromJSON (palette_text palette mode_template);
+  exception_palette = night_theme.palette // {
+    accent = "#102030";
+  };
+  task_template = readFile ../foreign_code/tasks.json;
+  client_task_template = readFile ../foreign_code/version_control_task.json;
+  base_tasks = fromJSON task_template;
+  client_tasks = base_tasks ++ [ (fromJSON client_task_template) ];
+  tasks_file =
+    outcome: client_command: tasks:
+    let
+      editor_program = outcome.interface.comparison.difference.invocation.program;
+      placeholders = [
+        "@editor@"
+        "@television@"
+        "@client@"
+      ];
+      replacements = [
+        editor_program
+        "${packages.television}/bin/tv"
+        client_command
+      ];
+      task_text = replaceStrings placeholders replacements (toJSON tasks);
+    in
+    "${writeText "tasks.json" task_text}";
   agent_server = {
     program = "/bin/agent";
     arguments = [ (argument.text "--stdio") ];
@@ -290,62 +308,48 @@ in
   }
   {
     name = "zed states no font without the fonts of the appearance";
-    outcome = settings_document default_outcome ? buffer_font_family;
-    expectation = false;
+    outcome = settings_source default_outcome;
+    expectation = expected_source [ ] { };
   }
   {
     name = "the fonts of the appearance are the fonts of zed with their sizes";
-    outcome = font_settings large_font_outcome;
-    expectation = {
-      buffer_font_family = "Lilex";
-      buffer_font_size = 20;
-      ui_font_size = 20;
-      terminal_font_family = "Lilex";
-    };
+    outcome = settings_source large_font_outcome;
+    expectation = expected_source [ ] (font_settings 20);
   }
   {
     name = "a size stated at the editor zed wins over the size of the appearance";
-    outcome = font_settings exception_large_font_outcome;
-    expectation = {
-      buffer_font_family = "Lilex";
-      buffer_font_size = 16;
-      ui_font_size = 16;
-      terminal_font_family = "Lilex";
-    };
+    outcome = settings_source exception_large_font_outcome;
+    expectation = expected_source [ ] (font_settings 16);
   }
   {
     name = "a default client of version control adds its task to zed";
-    outcome =
-      length (source_document (outcome_source tasks_path client_outcome))
-      - length (source_document (outcome_source tasks_path default_outcome));
-    expectation = 1;
+    outcome = {
+      default_tasks = tasks_source default_outcome;
+      client_tasks = tasks_source client_outcome;
+    };
+    expectation = {
+      default_tasks = tasks_file default_outcome "" base_tasks;
+      client_tasks = tasks_file client_outcome "lazygit" client_tasks;
+    };
   }
   {
     name = "zed states no theme of its own without a theme";
-    outcome = outcome_source settings_path default_outcome;
+    outcome = settings_source default_outcome;
     expectation = expected_source [ ] { };
   }
   {
     name = "the mode and the palette of the theme are the theme of zed";
-    outcome = theme_summary theme_outcome;
-    expectation = {
-      mode = "dark";
-      background = "#000000";
-      accent = "#0000ff";
-    };
+    outcome = settings_source theme_outcome;
+    expectation = expected_source [ ] (theme_settings "dark" night_theme.palette);
   }
   {
     name = "the exception at the editor zed wins over the mode and the palette";
-    outcome = theme_summary theme_exception_outcome;
-    expectation = {
-      mode = "light";
-      background = "#000000";
-      accent = "#102030";
-    };
+    outcome = settings_source theme_exception_outcome;
+    expectation = expected_source [ ] (theme_settings "light" exception_palette);
   }
   {
     name = "every assistant with an agent server is an agent server of zed";
-    outcome = outcome_source settings_path server_outcome;
+    outcome = settings_source server_outcome;
     expectation = expected_source [ ] {
       agent_servers.coding_assistant = {
         type = "custom";
@@ -357,8 +361,8 @@ in
   }
   {
     name = "an assistant without an agent server adds no agent server to zed";
-    outcome = settings_document serverless_outcome ? agent_servers;
-    expectation = false;
+    outcome = settings_source serverless_outcome;
+    expectation = expected_source [ ] { };
   }
   {
     name = "a machine with zed, claude_code and catppuccin assembles without errors";

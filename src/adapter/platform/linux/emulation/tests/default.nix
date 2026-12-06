@@ -1,7 +1,7 @@
-{ machine_run }:
+{ platform }:
 let
   inherit (builtins) match;
-  inherit (machine_run)
+  inherit (platform.emulation)
     report_invocation
     report_program
     report_script

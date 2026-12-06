@@ -1,4 +1,4 @@
-{ cymenixos, ... }:
-cymenixos.settings.flavors.virtualization {
+{ cymenixos }:
+cymenixos.lib.x86_64-linux.ports.flavors.virtualization {
   hardware = ./hardware;
 }

@@ -1,18 +1,18 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     ports
-    presence
     structure
     type
     ;
   inherit (structure) field list_field;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.reboot;
-  presence = presence.option;
   markers = [ cymenixos.authority.machine_marker ];
   dependencies = {
     unlocking = type.adapter ports.system.storage.unlocking;

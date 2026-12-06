@@ -2,8 +2,8 @@
 let
   inherit (builtins) match;
   inherit (packages) callPackage writeShellScriptBin;
-  transition_program = writeShellScriptBin "cymenixos" "";
-  capability_wrapper = callPackage ../. { inherit transition_program; };
+  cymenixos_stub = writeShellScriptBin "cymenixos" "";
+  capability_wrapper = callPackage ../. { cymenixos = cymenixos_stub; };
   wrapper = capability_wrapper {
     name = "gamescope";
     program = "/nix/store/example-gamescope/bin/gamescope";

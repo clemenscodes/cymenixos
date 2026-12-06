@@ -1,4 +1,4 @@
-{ cymenixos, ... }:
-cymenixos.settings.flavors.base.userland {
+{ cymenixos }:
+cymenixos.lib.x86_64-linux.ports.flavors.base.userland {
   adapter = "gnu";
 }

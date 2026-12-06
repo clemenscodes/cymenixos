@@ -1,12 +1,21 @@
 # Configuration constructors
 
 The constructors of the files of a configuration and their resolution, as `docs/ARCHITECTURE.md`
-states under "The files of a configuration". `settings` is a constructor at the key of every
-port and every scope of the tree, without its placeholders, `collections` one at the key of every
-port below a placeholder, and `machine` the one of the root; each yields a record of its kind, its
-node and its value. A node of a port with a binding, such as `preferences`, offers the constructors
-of the ports it binds below its own key. `resolution` takes the arguments of the files and the root
-of a configuration: it imports every child that is a path and calls it with those arguments, checks
+states under "The files of a configuration". `ports` is the constructor of the root and contains a
+constructor at the key of every port and every scope of the tree, without its placeholders, which
+the flake offers as `lib.<system>.ports`; each yields a record of its node and its value. A port
+below a placeholder and its entries share one constructor, and the place of the file tells them
+apart. A node of a port with a binding, such as `preferences`, offers the constructors of the
+ports it binds below its own key.
+
+`resolution` takes the arguments of the files and the root of a configuration: it imports every
+child that is a path, the `default.nix` of its directory, and calls it with those arguments, checks
 that the record of every child is the one of its place, and yields the configuration as a plain
 value together with every error, each naming the place, the constructor that belongs there and what
-it found there instead.
+it found there instead. Below a placeholder, every member that is no setting of the collection is
+an entry. It imports the files of the source alone, so the resolution builds nothing.
+
+A file that states `inclusion = false` keeps its settings in the repository and leaves its node out
+of the configuration, with every node below it, as if its parent named no such child, so a machine
+switches an application off without deleting what it states for it. Where the port of that node is
+`required`, the check of the configuration then reports the node as absent.

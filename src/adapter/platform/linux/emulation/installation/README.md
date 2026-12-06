@@ -1,6 +1,6 @@
 # Installation
 
-`machine_run.installation` takes the `system` and the `flavor` of any machine, its `platform`
+`emulation.installation` takes the `system` and the `flavor` of any machine, its `platform`
 with the adapters of the machine, such as `platform.extension [ ./src/adapter ]`, a `name` and the
 `stick_serial` of a USB stick, and returns what the first installation of that machine on real
 hardware needs:
@@ -15,7 +15,7 @@ hardware needs:
   logs root in on `tty1` without a password;
 - `image`, the derivation whose `disk.raw` is the image of the stick, with the closure of the
   stick and of the target in its store, to write onto the stick by its link in `/dev/disk/by-id`;
-- `rehearsal`, a gate of `machine_run` that boots the same stick in QEMU from a USB stick behind
+- `rehearsal`, a gate of `emulation` that boots the same stick in QEMU from a USB stick behind
   xHCI, with the qemu adapter added to the flavor and the console and the login on `ttyS0`,
   attaches a blank disk for every disk of the machine with its serial, its `controller`, `nvme` by
   default, its `sector_size`, 512 by default, and its size `disk_size`, on the `board`, `pc` by

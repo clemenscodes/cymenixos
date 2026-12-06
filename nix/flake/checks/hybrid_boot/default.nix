@@ -1,11 +1,11 @@
 {
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
 let
   inherit (packages) lib;
-  hybrid_system = lib.recursiveUpdate machine_run.system {
+  hybrid_system = lib.recursiveUpdate emulation.system {
     hardware.firmware.platform.adapter = "bios";
     startup.bootloader = {
       adapter = "limine";
@@ -33,7 +33,7 @@ let
     system = hybrid_system;
     flavors = {
       default_flavor = "console";
-      console = machine_run.console_flavor;
+      console = emulation.console_flavor;
     };
   };
   uefi_boot = {
@@ -41,7 +41,7 @@ let
     success_report = "cymenixos login:";
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "hybrid_boot";
   inherit machine;
   boot_source = "disk";

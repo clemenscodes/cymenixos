@@ -12,7 +12,7 @@ The setting `machine.flake` names the directory of the flake of the machine, suc
 variable `FLAKE` with that directory, and the home of the user receives three programs, which
 update the machine with one command each:
 
-- `sw` and `sw-user` build the machine generation `machines.<system>.<name>.generation` of the
+- `sw` and `sw-user` build the machine generation `packages.<system>.<name>` of the
   flake as the user through `nom build` with `--accept-flake-config` and every argument they
   receive, so private inputs reach the agent of the keys of the user, compare the machine
   generation that runs now, the one `/run/cymenixos/generation` belongs to, with the new one

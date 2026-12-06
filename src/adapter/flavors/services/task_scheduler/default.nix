@@ -2,9 +2,9 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
@@ -22,8 +22,8 @@ let
   };
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
-  presence = presence.option;
   markers = [ authority.machine_marker ];
   settings = structure "task scheduler" {
     tasks = list_field task;

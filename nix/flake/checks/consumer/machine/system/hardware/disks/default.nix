@@ -1,4 +1,4 @@
-{ cymenixos, ... }:
-cymenixos.collections.system.hardware.disks {
+{ cymenixos }:
+cymenixos.lib.x86_64-linux.ports.system.hardware.disks {
   system = ./system;
 }

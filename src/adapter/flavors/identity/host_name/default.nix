@@ -1,16 +1,16 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
 in
 port {
+  adapters = cardinality.required;
   adapter_cost = cost.activation;
-  presence = presence.requirement;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "host name" {
     name = structure.field type.text { };

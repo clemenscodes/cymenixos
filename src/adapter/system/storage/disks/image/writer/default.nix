@@ -6,7 +6,7 @@
   util-linux,
   writeShellApplication,
   text,
-  transition_program,
+  cymenixos,
 }:
 writeShellApplication {
   name = "disk-image";
@@ -14,8 +14,8 @@ writeShellApplication {
     coreutils
     fakeroot
     gnused
+    cymenixos
     nix
-    transition_program
     util-linux
   ];
   inherit text;

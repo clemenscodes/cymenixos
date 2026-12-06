@@ -170,6 +170,8 @@ in
       suspension = "/session-suspension/bin/session-suspension";
       shutdown = "/session-shutdown/bin/session-shutdown";
       restart = "/session-restart/bin/session-restart";
+      hibernation = "/session-hibernation/bin/session-hibernation";
+      logout = "/session-logout/bin/session-logout";
     };
   }
   {

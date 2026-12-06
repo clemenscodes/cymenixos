@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     structure
@@ -23,8 +24,8 @@ let
   };
 in
 port {
+  adapters = cardinality.multiple "account";
   adapter_cost = cost.activation;
-  entry = "account";
   markers = [ cymenixos.authority.account_marker ];
   collection = structure "mail accounts" {
     default_account = field type.entry { };

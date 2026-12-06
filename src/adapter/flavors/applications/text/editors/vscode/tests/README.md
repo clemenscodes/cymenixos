@@ -9,3 +9,8 @@ the surface of a window and no comparison, the defaults of its extensions, the l
 extension below its identifier and to its package, the effect of a binding of which-key, of the
 program of neovim, of a keyring, of a desktop of Wayland and of the monospace font of the
 appearance, and the values its settings refuse.
+
+A case that reads the settings of an editor calls the implementation of `vscode`, or of `zed`,
+loaded with a `writeText` whose file is its own text, so no case builds a file. The case of both
+editors in one machine calls them with the fonts the machine gives the flavor and checks that the
+settings the machine places are the file `writeText` makes of that very text.

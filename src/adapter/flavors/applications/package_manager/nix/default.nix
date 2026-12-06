@@ -61,7 +61,7 @@ let
         directory="$(mktemp --directory)"
         trap 'rm --recursive --force "$directory"' EXIT
         generation_link="$directory/generation"
-        attribute="machines.${system}.$host_name.generation"
+        attribute="packages.${system}.$host_name"
         nom build "$flake#$attribute" --out-link "$generation_link" \
           --accept-flake-config "$@"
         machine_generation="$(readlink --canonicalize "$generation_link")"

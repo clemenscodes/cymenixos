@@ -1,7 +1,9 @@
 { cymenixos, platform }:
 let
-  inherit (cymenixos) type;
+  inherit (cymenixos) packages type;
+  inherit (cymenixos.appearance) palette_text;
   inherit (builtins) length match readFile;
+  inherit (packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
@@ -46,11 +48,16 @@ let
     inherit key;
   };
   configuration_path = ".config/mpv/mpv.conf";
-  background_color =
-    stated_player:
-    match "background-color='([^']*)'\n.*" (
-      readFile (file_source configuration_path stated_player.contributions)
-    );
+  configuration_source =
+    stated_player: file_source configuration_path stated_player.contributions;
+  template = readFile ../foreign_code/mpv.conf;
+  background_placeholder = match "background-color='([^']*)'\n.*" template;
+  theme_machine = fixture.machine { flavor = theme_flavor; };
+  theme_path = "preferences.alice.flavors.console.appearance.theme";
+  theme_palette = theme_machine.outcome.interfaces.${theme_path}.palette;
+  exception_palette = theme_palette // exception.theme.palette;
+  configuration_file =
+    palette: "${writeText "mpv.conf" (palette_text palette template)}";
   receiver_path = record: record.receiver_path;
   settings_errors =
     value:
@@ -101,18 +108,26 @@ in
   }
   {
     name = "the background of the palette is the background of mpv";
-    outcome = background_color themed_player;
-    expectation = [ "#24273a" ];
+    outcome = {
+      source = configuration_source themed_player;
+      placeholder = background_placeholder;
+      inherit (theme_palette) background;
+    };
+    expectation = {
+      source = configuration_file theme_palette;
+      placeholder = [ "@background@" ];
+      background = "#24273a";
+    };
   }
   {
     name = "an exception at the player wins over the palette of the theme";
-    outcome = background_color excepted_player;
-    expectation = [ "#102030" ];
+    outcome = configuration_source excepted_player;
+    expectation = configuration_file exception_palette;
   }
   {
     name = "alice states the exception in her preferences";
-    outcome = background_color preferred_player;
-    expectation = [ "#102030" ];
+    outcome = configuration_source preferred_player;
+    expectation = configuration_file exception_palette;
   }
   {
     name = "an exception without a theme of the flavor is an error of its concern";

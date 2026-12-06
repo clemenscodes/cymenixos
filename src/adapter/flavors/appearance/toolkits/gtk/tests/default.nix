@@ -1,6 +1,8 @@
 { cymenixos, platform, ... }:
 let
   inherit (cymenixos) filling type;
+  inherit (cymenixos.appearance) palette_text;
+  inherit (cymenixos.packages) writeText;
   inherit (cymenixos.tree) nodes;
   inherit (builtins)
     elemAt
@@ -78,17 +80,18 @@ let
   step_names = dependencies: map step_name (home dependencies).activation.steps;
   variable_values =
     dependencies: map variable_value (home dependencies).session.variables;
-  file_text =
+  file_source =
     settings_path: stated_home:
     let
       path_presence = file: file.path == settings_path;
       files = filter path_presence stated_home.files;
     in
-    readFile (head files).source;
-  settings_text =
-    dependencies: file_text ".config/gtk-3.0/settings.ini" (home dependencies);
-  second_version_text =
-    dependencies: file_text ".config/gtk-2.0/settings.ini" (home dependencies);
+    (head files).source;
+  text_source = name: text: "${writeText name text}";
+  settings_source =
+    dependencies: file_source ".config/gtk-3.0/settings.ini" (home dependencies);
+  second_version_source =
+    dependencies: file_source ".config/gtk-2.0/settings.ini" (home dependencies);
   exception_outcome =
     { dependencies, exception }:
     gtk.implementation {
@@ -99,12 +102,12 @@ let
       inherit dependencies;
       entries.user = "alice";
     };
-  settings_text_with_exception =
+  settings_source_with_exception =
     arguments:
     let
       stated_contribution = elemAt (exception_outcome arguments).contributions 0;
     in
-    file_text ".config/gtk-3.0/settings.ini" stated_contribution.value;
+    file_source ".config/gtk-3.0/settings.ini" stated_contribution.value;
   error_variant = stated_error: stated_error.variant;
   interface_arguments =
     dependencies:
@@ -124,15 +127,11 @@ let
     fonts.text = font;
     desktop.display_protocol = "wayland";
   };
-  dark_style_color =
-    name: style_color name (empty_dependencies // { theme = dark_theme; });
-  style_color =
-    name: dependencies:
-    let
-      path_presence = file: file.path == ".config/gtk-4.0/gtk.css";
-      files = filter path_presence (home dependencies).files;
-    in
-    match ".*@define-color ${name} ([^;]*);.*" (readFile (head files).source);
+  style_text = palette_text palette (readFile ../foreign_code/gtk.css);
+  style_color = name: match ".*@define-color ${name} ([^;]*);.*" style_text;
+  dark_style_source = file_source ".config/gtk-4.0/gtk.css" (
+    home (empty_dependencies // { theme = dark_theme; })
+  );
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   gtk_flavor.appearance = {
     toolkits.gtk.adapter = "gtk";
@@ -226,16 +225,22 @@ in
   }
   {
     name = "the style of gtk names the colors of the palette";
-    outcome = map dark_style_color [
-      "window_bg_color"
-      "accent_bg_color"
-      "error_color"
-    ];
-    expectation = [
-      [ "#000000" ]
-      [ "#0000ff" ]
-      [ "#ff0000" ]
-    ];
+    outcome = {
+      source = dark_style_source;
+      colors = map style_color [
+        "window_bg_color"
+        "accent_bg_color"
+        "error_color"
+      ];
+    };
+    expectation = {
+      source = text_source "gtk.css" style_text;
+      colors = [
+        [ "#000000" ]
+        [ "#0000ff" ]
+        [ "#ff0000" ]
+      ];
+    };
   }
   {
     name = "every stated value of gtk is written in one step on one bus";
@@ -244,8 +249,8 @@ in
   }
   {
     name = "the settings of gtk name every stated value";
-    outcome = settings_text every_value;
-    expectation = ''
+    outcome = settings_source every_value;
+    expectation = text_source "settings.ini" ''
       [Settings]
       gtk-application-prefer-dark-theme=1
       gtk-cursor-theme-name=Bibata-Modern-Classic
@@ -256,8 +261,8 @@ in
   }
   {
     name = "the settings of GTK 2 name the theme of icons in quotes";
-    outcome = second_version_text (empty_dependencies // { inherit icons; });
-    expectation = ''
+    outcome = second_version_source (empty_dependencies // { inherit icons; });
+    expectation = text_source "gtkrc-2.0" ''
       gtk-icon-theme-name = "Papirus-Dark"
       gtk-application-prefer-dark-theme=1
     '';
@@ -272,13 +277,13 @@ in
   }
   {
     name = "an exception of gtk names a theme of icons of its own";
-    outcome = settings_text_with_exception {
+    outcome = settings_source_with_exception {
       dependencies = empty_dependencies // {
         inherit icons;
       };
       exception.icons.name = "Papirus-Light";
     };
-    expectation = ''
+    expectation = text_source "settings.ini" ''
       [Settings]
       gtk-application-prefer-dark-theme=1
       gtk-icon-theme-name=Papirus-Light
@@ -296,8 +301,8 @@ in
   }
   {
     name = "a light theme makes gtk prefer no dark theme";
-    outcome = settings_text (empty_dependencies // { theme = light_theme; });
-    expectation = ''
+    outcome = settings_source (empty_dependencies // { theme = light_theme; });
+    expectation = text_source "settings.ini" ''
       [Settings]
       gtk-application-prefer-dark-theme=0
     '';

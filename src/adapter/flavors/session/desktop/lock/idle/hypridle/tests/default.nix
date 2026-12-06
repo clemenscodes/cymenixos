@@ -6,8 +6,19 @@ let
     isList
     match
     readFile
+    replaceStrings
     split
     ;
+  inherit (cymenixos.packages)
+    brightnessctl
+    lib
+    libnotify
+    playerctl
+    ripgrep
+    writeShellApplication
+    writeText
+    ;
+  inherit (lib) getExe;
   inherit (cymenixos)
     contribution
     ;
@@ -47,16 +58,71 @@ let
       })
     );
   configuration_source = idle: (head (values idle [ "files" ])).source;
+  template = readFile ../foreign_code/hypridle.conf;
+  placeholders = [
+    "@session_lock@"
+    "@hyprlock@"
+    "@notify_send@"
+    "@brightnessctl@"
+    "@dimming_warning@"
+    "@dimming@"
+    "@lock_warning@"
+    "@lock@"
+    "@display_off@"
+    "@suspension@"
+    "@suspension_time@"
+  ];
+  suspension_program =
+    suspension:
+    writeShellApplication {
+      name = "suspension";
+      runtimeInputs = [
+        playerctl
+        ripgrep
+      ];
+      text = ''
+        if ! playerctl --all-players status | rg --quiet Playing; then
+          exec ${suspension}
+        fi
+      '';
+    };
+  configuration_text =
+    idle:
+    let
+      assembly = fixture.machine {
+        flavor = fixture.desktop_flavor (desktop idle);
+      };
+      inherit (assembly.outcome) interfaces;
+      inherit (interfaces."flavors.console.session.login") actions;
+      screen_path = "preferences.alice.flavors.console.session.desktop.lock.screen";
+      screen = interfaces.${screen_path};
+      timeout = idle.timeout.seconds;
+      replacements = [
+        actions.lock
+        screen.command
+        "${libnotify}/bin/notify-send"
+        "${brightnessctl}/bin/brightnessctl"
+        (toString (timeout / 2 - 30))
+        (toString (timeout / 2 - 10))
+        (toString (timeout - 30))
+        (toString timeout)
+        (toString (timeout + 30))
+        (getExe (suspension_program actions.suspension))
+        (toString (timeout * 2))
+      ];
+    in
+    replaceStrings placeholders replacements template;
   timeouts =
     idle:
     let
-      lines = split "\n" (readFile (configuration_source idle));
+      lines = split "\n" (configuration_text idle);
       timeout_match =
         line: if isList line then null else match "  timeout=([0-9]+)" line;
       timeout_presence = timeout_value: timeout_value != null;
       captures = filter timeout_presence (map timeout_match lines);
     in
     map head captures;
+  timeout_idle.timeout.seconds = 600;
   screenless_desktop = {
     adapter = "hyprland";
     lock.idle.adapter = "hypridle";
@@ -110,15 +176,21 @@ in
   }
   {
     name = "the timeout of hypridle dims at half of it, locks at it and suspends at twice it";
-    outcome = timeouts { timeout.seconds = 600; };
-    expectation = [
-      "270"
-      "290"
-      "570"
-      "600"
-      "630"
-      "1200"
-    ];
+    outcome = {
+      source = configuration_source timeout_idle;
+      timeouts = timeouts timeout_idle;
+    };
+    expectation = {
+      source = "${writeText "hypridle.conf" (configuration_text timeout_idle)}";
+      timeouts = [
+        "270"
+        "290"
+        "570"
+        "600"
+        "630"
+        "1200"
+      ];
+    };
   }
   {
     name = "hypridle without a lock screen is an error of its dependency";

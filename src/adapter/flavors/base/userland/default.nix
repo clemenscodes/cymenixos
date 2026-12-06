@@ -2,9 +2,9 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
@@ -27,8 +27,8 @@ let
   };
 in
 port {
+  adapters = cardinality.required;
   adapter_cost = cost.activation;
-  presence = presence.requirement;
   markers = [ authority.machine_marker ];
   interface = structure "userland interface" {
     shell = field shell { };

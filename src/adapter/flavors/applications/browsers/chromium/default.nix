@@ -53,7 +53,7 @@ let
     "application/x-extension-xht"
   ];
   web_store_address = "https://clients2.google.com/service/update2/crx";
-  brave = callPackage ./brave { };
+  brave = callPackage ./brave { udev = packages.eudev; };
   sandbox_probe = readFile ./foreign_code/sandbox_probe.sh;
   store_sandbox = readFile ./foreign_code/store_sandbox.sh;
   sandbox_command =

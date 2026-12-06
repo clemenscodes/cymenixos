@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     structure
@@ -10,8 +11,8 @@ let
   inherit (cymenixos.storage.structures) preservation;
 in
 port {
+  adapters = cardinality.multiple "partition";
   adapter_cost = cost.installation;
-  entry = "partition";
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "partition" {
     position = field type.integer { cost = cost.installation; };

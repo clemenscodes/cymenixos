@@ -55,6 +55,8 @@ let
     suspension = "/session-suspension";
     shutdown = "/session-shutdown";
     restart = "/session-restart";
+    hibernation = "/session-hibernation";
+    logout = "/session-logout";
   };
   node.automatic_login = null;
   yielded =

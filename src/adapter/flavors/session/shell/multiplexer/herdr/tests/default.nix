@@ -5,7 +5,10 @@ let
     baseNameOf
     match
     readFile
+    replaceStrings
     ;
+  inherit (cymenixos.packages) writeText;
+  inherit (cymenixos.appearance) palette_text;
   inherit (cymenixos)
     contribution
     filling
@@ -37,22 +40,35 @@ let
       };
     };
   herdr = herdr_instance { };
+  themed_flavor = {
+    session.shell = {
+      adapter = "zsh";
+      multiplexer.adapter = "herdr";
+    };
+    appearance.theme.adapter = "catppuccin";
+  };
   themed_herdr = instance {
     key = "shell.multiplexer";
     scope = "session";
-    flavor = {
-      session.shell = {
-        adapter = "zsh";
-        multiplexer.adapter = "herdr";
-      };
-      appearance.theme.adapter = "catppuccin";
-    };
+    flavor = themed_flavor;
   };
+  theme_instance = instance {
+    key = "appearance.theme";
+    scope = null;
+    flavor = themed_flavor;
+  };
+  theme_interface = theme_instance.interface;
   configuration_path = ".config/herdr/config.toml";
-  configuration_text =
-    outcome: readFile (file_source configuration_path outcome.contributions);
-  theme_value =
-    pattern: outcome: match ".*${pattern}.*" (configuration_text outcome);
+  configuration_source =
+    outcome: file_source configuration_path outcome.contributions;
+  foreign_configuration = readFile ../foreign_code/config.toml;
+  theme_template = readFile ../foreign_code/theme.toml;
+  theme_text = palette_text theme_interface.palette (
+    replaceStrings [ "@theme_name@" ] [ "catppuccin" ] theme_template
+  );
+  themed_configuration = foreign_configuration + theme_text;
+  text_source = text: "${writeText "config.toml" text}";
+  theme_value = pattern: text: match ".*${pattern}.*" text;
   inherit (herdr) contributions;
   work = shell_work contributions;
   step_name = step: step.name;
@@ -181,18 +197,26 @@ in
   }
   {
     name = "herdr without a theme of its user names no theme of its own";
-    outcome = theme_value "([[]theme).*" herdr;
-    expectation = null;
+    outcome = {
+      source = configuration_source herdr;
+      theme = theme_value "([[]theme).*" foreign_configuration;
+    };
+    expectation = {
+      source = text_source foreign_configuration;
+      theme = null;
+    };
   }
   {
     name = "the palette of the theme of its user colors herdr";
     outcome = {
-      name = theme_value "\n[[]theme[]]\nname = \"([^\"]*)\"\n" themed_herdr;
-      accent = theme_value "\naccent = \"([^\"]*)\"\n" themed_herdr;
-      panel = theme_value "\npanel_bg = \"([^\"]*)\"\n" themed_herdr;
-      error = theme_value "\nred = \"([^\"]*)\"\n" themed_herdr;
+      source = configuration_source themed_herdr;
+      name = theme_value "\n[[]theme[]]\nname = \"([^\"]*)\"\n" theme_text;
+      accent = theme_value "\naccent = \"([^\"]*)\"\n" theme_text;
+      panel = theme_value "\npanel_bg = \"([^\"]*)\"\n" theme_text;
+      error = theme_value "\nred = \"([^\"]*)\"\n" theme_text;
     };
     expectation = {
+      source = text_source themed_configuration;
       name = [ "catppuccin" ];
       accent = [ "#8aadf4" ];
       panel = [ "#24273a" ];

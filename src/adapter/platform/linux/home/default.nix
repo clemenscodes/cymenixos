@@ -2,7 +2,6 @@
   core,
   packages,
   plan_file,
-  transition_program,
   account_home,
   state_path,
   profile_path,
@@ -17,6 +16,7 @@ let
   inherit (builtins) attrNames toJSON;
   inherit (packages)
     buildEnv
+    cymenixos
     lib
     linkFarm
     writeText
@@ -29,6 +29,9 @@ let
   profile = buildEnv {
     name = "home-${user_name}-programs";
     paths = values [ "programs" ] contributions;
+    postBuild = ''
+      rm --recursive --force "$out/lib/systemd" "$out/share/systemd" "$out/etc/systemd"
+    '';
   };
   profile_link = {
     path = profile_path;
@@ -111,7 +114,7 @@ let
   record = linkFarm "home-${user_name}-record" [ record_entry ];
   state_directory = home_path state_path;
   placement_step =
-    program_step "placement" "${transition_program}/bin/cymenixos"
+    program_step "placement" "${cymenixos}/bin/cymenixos"
       [
         "place"
         "${record}"

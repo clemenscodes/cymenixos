@@ -1,7 +1,8 @@
 { cymenixos, platform }:
 let
   inherit (cymenixos) contribution;
-  inherit (builtins) filter readFile;
+  inherit (builtins) filter;
+  inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
@@ -37,12 +38,11 @@ let
       directory_path = directory: directory.path;
     in
     map directory_path private_directories;
+  configuration_file = text: "${writeText "ssh-config" text}";
   configuration =
     hosts:
-    readFile (
-      file_source ".ssh/config"
-        (shell_instance { shell = { inherit hosts; }; }).contributions
-    );
+    file_source ".ssh/config"
+      (shell_instance { shell = { inherit hosts; }; }).contributions;
   exclusive_server = server // {
     identity.offering = "exclusivity";
   };
@@ -61,7 +61,7 @@ let
         inherit user;
       };
     in
-    readFile (file_source ".ssh/config" role_instance.contributions);
+    file_source ".ssh/config" role_instance.contributions;
   server_text = ''
     Host server
       HostName 192.0.2.1
@@ -125,12 +125,12 @@ in
   {
     name = "a host is a block Host with its address as HostName";
     outcome = configuration { inherit server; };
-    expectation = server_text;
+    expectation = configuration_file server_text;
   }
   {
     name = "an exclusive identity adds IdentitiesOnly yes to its host";
     outcome = configuration { server = exclusive_server; };
-    expectation = ''
+    expectation = configuration_file ''
       Host server
         HostName 192.0.2.1
         IdentitiesOnly yes
@@ -139,7 +139,7 @@ in
   {
     name = "a fallback is a block Match before the block of its host";
     outcome = configuration { server = fallback_server; };
-    expectation = ''
+    expectation = configuration_file ''
       Match originalhost server exec "true"
         HostName 10.0.0.1
 
@@ -154,8 +154,8 @@ in
       bob = user_configuration "bob";
     };
     expectation = {
-      alice = laptop_text;
-      bob = server_text;
+      alice = configuration_file laptop_text;
+      bob = configuration_file server_text;
     };
   }
 ]

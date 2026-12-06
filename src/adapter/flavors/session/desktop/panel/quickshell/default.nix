@@ -4,6 +4,7 @@ let
     fromJSON
     readFile
     replaceStrings
+    toJSON
     toString
     ;
   inherit (packages)
@@ -43,6 +44,55 @@ let
   };
   default_look = fromJSON (readFile ./foreign_code/default_look.json);
   theme_template = readFile ./foreign_code/cymenix/Theme.qml;
+  power_menu_template = readFile ./foreign_code/cymenix/PowerMenu.qml;
+  locked_command = actions: action: [
+    "sh"
+    "-c"
+    "${actions.lock} && sleep 1 && ${action}"
+  ];
+  power_commands =
+    actions:
+    if actions == null then
+      {
+        lock = [ ];
+        logout = [ ];
+        suspension = [ ];
+        hibernation = [ ];
+        restart = [ ];
+        shutdown = [ ];
+      }
+    else
+      {
+        lock = [ actions.lock ];
+        logout = [ actions.logout ];
+        suspension = locked_command actions actions.suspension;
+        hibernation = locked_command actions actions.hibernation;
+        restart = [ actions.restart ];
+        shutdown = [ actions.shutdown ];
+      };
+  power_menu_text =
+    actions:
+    let
+      commands = power_commands actions;
+    in
+    replaceStrings
+      [
+        "@lock@"
+        "@logout@"
+        "@suspension@"
+        "@hibernation@"
+        "@restart@"
+        "@shutdown@"
+      ]
+      [
+        (toJSON commands.lock)
+        (toJSON commands.logout)
+        (toJSON commands.suspension)
+        (toJSON commands.hibernation)
+        (toJSON commands.restart)
+        (toJSON commands.shutdown)
+      ]
+      power_menu_template;
   super_binding = key: command: {
     chord = {
       modifiers = [ "SUPER" ];
@@ -126,11 +176,14 @@ adapter {
       palette = if theme == null then default_look.palette else theme.palette;
       font = if monospace_font == null then default_look.font else monospace_font;
       theme_file = writeText "Theme.qml" (theme_text palette font);
+      login_actions =
+        if dependencies.login == null then null else dependencies.login.actions;
+      power_menu_file = writeText "PowerMenu.qml" (power_menu_text login_actions);
       own_directory = settings.configuration.directory;
       cymenix_presence = own_directory == default_configuration.directory;
       cymenix_directory = callPackage ./panel_configuration {
         source = ./foreign_code/cymenix;
-        inherit theme_file;
+        inherit theme_file power_menu_file;
       };
       directory = if cymenix_presence then "${cymenix_directory}" else own_directory;
       synchronization = dependencies.mail_synchronization;

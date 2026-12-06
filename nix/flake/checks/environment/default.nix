@@ -1,6 +1,6 @@
 {
   core,
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
@@ -18,8 +18,8 @@ let
     ;
   inherit (lib) recursiveUpdate;
   inherit (core) permission process;
-  inherit (platform) transition_program;
-  inherit (machine_run)
+  inherit (platform.packages) cymenixos;
+  inherit (emulation)
     report_invocation
     rest_invocation
     retried_step
@@ -38,17 +38,17 @@ let
   package_store_grant = permission.grant permission.resources.package_store [
     "use"
   ] { };
-  store_share = recursiveUpdate machine_run.store_share {
+  store_share = recursiveUpdate emulation.store_share {
     adapters.nine_p.writes = "memory";
   };
   role_configuration = {
-    system = recursiveUpdate machine_run.system {
+    system = recursiveUpdate emulation.system {
       users.accounts.alice = { };
       storage.shares.store = store_share;
     };
     flavors = {
       default_flavor = "console";
-      console = recursiveUpdate machine_run.console_flavor {
+      console = recursiveUpdate emulation.console_flavor {
         applications.terminal.adapter = "kitty";
         package_store.adapter = "nix";
         session.account_services.adapter = "turnstile";
@@ -172,9 +172,9 @@ let
       command
     ];
   program_command = program: "${program}/bin/${program.name}";
-  cymenixos = "${transition_program}/bin/cymenixos";
-  switch_command = "${cymenixos} home switch ${account_home}";
-  rollback_command = "${cymenixos} home roll-back";
+  cymenixos_command = "${cymenixos}/bin/cymenixos";
+  switch_command = "${cymenixos_command} home switch ${account_home}";
+  rollback_command = "${cymenixos_command} home roll-back";
   registration_command = program_command registration_program;
   registration_invocation = process.invocation registration_command [ ];
   socket_probe = process.invocation "${coreutils}/bin/test" [
@@ -253,7 +253,7 @@ in
 if account.errors != [ ] then
   throw (concatStringsSep "\n" account_errors)
 else
-  machine_run.gate {
+  emulation.gate {
     name = "environment";
     inherit machine;
     report_tag = "environment";

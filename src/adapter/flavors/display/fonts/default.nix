@@ -1,10 +1,10 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     packages
     port
-    presence
     structure
     type
     ;
@@ -22,8 +22,8 @@ let
   };
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
-  presence = presence.option;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "fonts" {
     packages = field (type.list type.derivation) {

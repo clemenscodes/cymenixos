@@ -58,7 +58,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the panel reads its appearance and the mail where the flavor has them";
+    name = "the panel reads its appearance, the login and the mail where the flavor has them";
     outcome = table place_name option_key (dependency.places panel.dependencies);
     expectation = {
       theme = {
@@ -72,6 +72,10 @@ in
       "fonts.monospace" = {
         variant = "option";
         key = "flavors.(flavor).appearance.fonts.monospace";
+      };
+      login = {
+        variant = "option";
+        key = "flavors.(flavor).session.login";
       };
       mail_synchronization = {
         variant = "option";

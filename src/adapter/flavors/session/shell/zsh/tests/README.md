@@ -9,3 +9,9 @@ refused values and the flat key of the history, and the run commands that the in
 prompt, the conclusion of a multiplexer, the history and the aliases alice prefers, and the theme
 of the appearance each change, down to the separators, the options and the first word of a command,
 while the run commands of bob stay as the flavor states them.
+
+No case reads a file that a build produced, so the cases evaluate without building anything. A
+case states the run commands it expects, built from `foreign_code/zshrc` with the settings, the
+contributions the machine hands to the shell of the user and the palette of the theme, compares
+the path in the store that the adapter names with the path of `writeText` of that text, which is
+the same exactly when the text is the same, and reads its lines from that text.

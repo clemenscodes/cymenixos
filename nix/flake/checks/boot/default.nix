@@ -1,21 +1,21 @@
 {
   lib,
-  machine_run,
+  emulation,
   platform,
 }:
 let
-  console = lib.recursiveUpdate machine_run.console_flavor {
+  console = lib.recursiveUpdate emulation.console_flavor {
     base.userland.adapter = "busybox";
   };
   machine = platform.machine {
-    inherit (machine_run) system;
+    inherit (emulation) system;
     flavors = {
       default_flavor = "console";
       inherit console;
     };
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "boot";
   inherit machine;
   report_tag = "boot";

@@ -13,15 +13,15 @@ let
 in
 [
   {
-    name = "a volume is an entry, a subpool must state one, and a change installs";
+    name = "a volume is an entry of any number, and a change installs";
     outcome = {
       inherit (volumes) entry;
-      presence = volumes.presence.name;
+      cardinality = volumes.adapters.name;
       cost = volumes.adapter_cost.name;
     };
     expectation = {
       entry = "volume";
-      presence = "requirement";
+      cardinality = "multiple";
       cost = "installation";
     };
   }

@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     structure
@@ -19,6 +20,7 @@ let
   };
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.reboot;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "swap" {

@@ -18,7 +18,8 @@ whose roles state a `separator` joins their values with it in their order, and a
 quote or a backtick of a value is escaped. A value names another variable as `${NAME}`, such as
 `${XDG_RUNTIME_DIR}/ssh-agent`, which the shell expands when it reads the file, and a role states
 the home as an absolute path, never as `$HOME`. The profile is one environment of every program
-the roles of the user contribute. Where the account services of its flavor name a directory of
+the roles of the user contribute, without the units of systemd that packages bring below
+`lib/systemd`, `share/systemd` and `etc/systemd`. Where the account services of its flavor name a directory of
 the services of the user, the generation links it as `services`, so the services of the user
 follow the generation of the home the user runs.
 

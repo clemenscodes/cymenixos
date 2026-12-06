@@ -9,12 +9,34 @@ let
     head
     map
     match
-    readFile
-    split
-    unsafeDiscardStringContext
+    toJSON
     ;
   inherit (cymenixos) process;
   adapter = cymenixos.tree.nodes."flavors/base/hierarchy".adapters.linux;
+  store_path = name: "/nix/store/a-${name}";
+  text_packages = cymenixos.packages // {
+    writeText = _: text: text;
+    writeShellApplication = application: application.text;
+    buildEnv = environment: store_path environment.name;
+    glibc_loader = {
+      out = store_path "glibc-loader";
+      bin = store_path "glibc-loader-bin";
+    };
+    iana-etc = store_path "iana-etc";
+    util-linux = store_path "util-linux";
+    cymenixos = store_path "cymenixos";
+  };
+  text_linux = cymenixos.linux // {
+    rescue_shell.program = store_path "rescue-shell";
+  };
+  text_plan_file.executable = _: toJSON;
+  text_adapter = import ../. {
+    cymenixos = cymenixos // {
+      packages = text_packages;
+      linux = text_linux;
+      plan_file = text_plan_file;
+    };
+  };
   userland = {
     shell = {
       program = "/nix/store/a-shell/bin/sh";
@@ -45,9 +67,9 @@ let
     path = [ "contributor" ];
     inherit value;
   };
-  outcome =
-    bootloader_choice: contributions:
-    adapter.implementation {
+  implementation_outcome =
+    stated_adapter: bootloader_choice: contributions:
+    stated_adapter.implementation {
       node = {
         programs = [ ];
         configuration_files = [ ];
@@ -62,6 +84,8 @@ let
       inherit contributions;
       contribution_records = map contribution_record contributions;
     };
+  outcome = implementation_outcome adapter;
+  text_outcome = implementation_outcome text_adapter;
   contributed = [
     {
       accounts = [
@@ -94,12 +118,10 @@ let
   managed_entry =
     contributions: path:
     let
-      result = outcome null contributions;
+      result = text_outcome null contributions;
       configuration_presence = entry: entry.name == "configuration.json";
       configuration = head (filter configuration_presence result.interface.entries);
-      managed_entries = fromJSON (
-        unsafeDiscardStringContext (readFile configuration.path)
-      );
+      managed_entries = fromJSON configuration.path;
       path_presence = entry: entry.path == path;
     in
     head (filter path_presence managed_entries);
@@ -108,17 +130,15 @@ let
     let
       plan_presence = entry: entry.name == plan_name;
       plan = head (filter plan_presence result.interface.entries);
-      plan_text = unsafeDiscardStringContext (readFile plan.path);
-      plan_lines = split "\n" plan_text;
     in
-    (fromJSON (elemAt plan_lines 2)).steps;
-  activation_steps = plan_steps without_bootloader "activation";
+    (fromJSON plan.path).steps;
+  activation_steps = plan_steps (text_outcome null [ ]) "activation";
   archive_step =
     process.program_step "early_archive" "/nix/store/a-writer/bin/writer"
       [ "" ]
       [ "activation" ];
   boot_contribution.steps.boot = [ archive_step ];
-  boot_steps = plan_steps (outcome bootloader [ boot_contribution ]) "boot";
+  boot_steps = plan_steps (text_outcome bootloader [ boot_contribution ]) "boot";
   step_order = step: {
     inherit (step) name;
     predecessors = step.predecessors or [ ];
@@ -147,10 +167,11 @@ let
       inherit (cymenixos.linux.paths) graphical_session_program;
       session_entry = managed_entry contributions graphical_session_program;
     in
-    readFile session_entry.target;
-  profile_text = readFile (managed_entry [ ] "/etc/profile").source;
+    session_entry.target;
+  profile_text = (managed_entry [ ] "/etc/profile").source;
   start_program = "/nix/store/a-start/bin/start";
-  start_line_presence = text: match ".*\n\"${start_program}\"\n.*" text != null;
+  start_line_presence =
+    text: match "(.*\n)?\"${start_program}\"\n.*" text != null;
 in
 [
   {

@@ -7,3 +7,6 @@ of the login, the initialization of zsh, the defaults of the card daemon, the pr
 passphrase as a package, the steps that import a trusted key and its trust in the order of their
 predecessors in the directory of their user, a key alice trusts that bob never receives, and the
 program that signs.
+
+No case reads a built file: the configuration of the agent is compared by its path with a file of
+the same name that fills `foreign_code/gpg-agent.conf` with the program of the stated prompt.

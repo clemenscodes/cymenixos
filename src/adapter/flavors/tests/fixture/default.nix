@@ -1,22 +1,16 @@
 { cymenixos, platform }:
 let
   inherit (builtins)
-    appendContext
-    attrNames
     concatStringsSep
     elemAt
     filter
-    getContext
     hasAttr
     head
     isString
-    listToAttrs
     mapAttrs
     match
     parseDrvName
-    readFile
     split
-    storeDir
     ;
   inherit (cymenixos) contribution permission;
   desktop_role = permission.role "desktop" [
@@ -178,27 +172,11 @@ let
       path_presence = file: file.path == path;
     in
     (head (filter path_presence files)).source;
-  referenced_text =
-    name: text:
-    let
-      path = head (match ".*(${storeDir}/[a-z0-9]+-${name}).*" text);
-      context = getContext text;
-      derivation_presence =
-        derivation_path: match ".*-${name}[.]drv" derivation_path != null;
-      derivation_paths = filter derivation_presence (attrNames context);
-      context_entry = derivation_path: {
-        name = derivation_path;
-        value = context.${derivation_path};
-      };
-      file_context = listToAttrs (map context_entry derivation_paths);
-    in
-    readFile (appendContext path file_context);
   second_capture = captures: if captures == null then null else elemAt captures 1;
 in
 {
   inherit
     machine
-    referenced_text
     desktop_flavor
     instance
     receiver_work

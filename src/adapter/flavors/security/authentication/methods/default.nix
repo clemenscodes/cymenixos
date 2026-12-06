@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     structure
@@ -8,8 +9,8 @@ let
     ;
 in
 port {
+  adapters = cardinality.multiple "method";
   adapter_cost = cost.activation;
-  entry = "method";
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "method" {
     services = structure.list_field type.text;

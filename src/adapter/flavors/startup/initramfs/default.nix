@@ -2,10 +2,10 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
     ports
-    presence
     startup
     structure
     type
@@ -17,8 +17,8 @@ let
   };
 in
 port {
+  adapters = cardinality.required;
   adapter_cost = cost.reboot;
-  presence = presence.requirement;
   markers = [ authority.machine_marker ];
   dependencies = {
     kernel = type.adapter ports.flavors.startup.kernel;

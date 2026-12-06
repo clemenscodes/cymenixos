@@ -1,8 +1,10 @@
 # Port
 
 A port is the record of a concept, declared in its directory below `src/adapter`, whose path is its
-key: the cost of replacing its adapter, its presence, its `entry`, the name of the placeholder by
-which a configuration names its entries, or `null` for a single node, the settings of its node, the
+key: the cost of replacing its adapter, its `adapters`, the `cardinality` of the adapters it takes,
+from which follow its presence, `requirement` for `required` and `option` otherwise, and its
+`entry`, the noun of one entry by which a configuration names the entries of a port of `multiple`
+adapters, or `null` for a single node, the settings of its node, the
 settings of its collection beside the entries, its interface, its dependencies, the structure of
 the contributions it receives, its `reception`, and its markers. A port names no tool and none of
 its adapters.

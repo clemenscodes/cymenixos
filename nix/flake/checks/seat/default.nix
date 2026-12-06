@@ -1,6 +1,6 @@
 {
   core,
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
@@ -16,7 +16,7 @@ let
     ;
   inherit (core) permission process;
   inherit (permission) resources;
-  inherit (machine_run)
+  inherit (emulation)
     report_invocation
     rest_invocation
     session_output_commands
@@ -77,7 +77,7 @@ let
     (successor_step "seat" seat_invocation [ "hyprland_report" ])
     (successor_step "seat_report" seat_report [ "seat" ])
   ];
-  desktop = lib.recursiveUpdate machine_run.console_flavor {
+  desktop = lib.recursiveUpdate emulation.console_flavor {
     hardware.graphics.virtio.adapter = "mesa";
     session = {
       seat.adapter = "seatd";
@@ -112,7 +112,7 @@ let
     };
   };
   machine = platform.machine {
-    system = lib.recursiveUpdate machine_run.system {
+    system = lib.recursiveUpdate emulation.system {
       users.accounts.alice = { };
     };
     flavors = {
@@ -121,7 +121,7 @@ let
     };
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "seat";
   inherit machine;
   boot_source = "kernel";

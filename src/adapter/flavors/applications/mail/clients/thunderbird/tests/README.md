@@ -5,3 +5,7 @@ the adapter `thunderbird` as the client `daily_client`, without a synchronizatio
 alice receives: the name of the profile is required and names the directory of the preferences,
 the key that starts thunderbird, the directory that persists, and the effect of the accounts and
 of the default account on the preferences.
+
+No case builds a file. A case compares the store path of `user.js` with the path of a file whose
+text is the preferences the case expects for its accounts, its default account and its theme, so
+two paths agree only where the texts agree.

@@ -31,6 +31,7 @@ buildEnv {
   extraOutputsToInstall = outputs;
   ignoreCollisions = false;
   postBuild = ''
+    rm --recursive --force "$out/lib/systemd" "$out/share/systemd" "$out/etc/systemd"
     for directory in ${concatStringsSep " " directories}; do
       mkdir --parents "$out/$directory"
     done

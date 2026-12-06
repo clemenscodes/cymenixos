@@ -1,7 +1,14 @@
 { cymenixos, platform }:
 let
-  inherit (cymenixos) contribution type;
-  inherit (builtins) head match readFile;
+  inherit (cymenixos) contribution packages type;
+  inherit (cymenixos.appearance) palette_text;
+  inherit (builtins)
+    head
+    match
+    readFile
+    replaceStrings
+    ;
+  inherit (packages) writeText;
   fixture = import ../../../../../../tests/fixture {
     inherit cymenixos platform;
   };
@@ -46,14 +53,30 @@ let
   variable_values =
     contributions: map variable_value (session_variables contributions);
   variable_pattern = "/nix/store/[^,]+-theme[.]yml,/home/alice/[.]config/lazygit/config[.]yml";
-  theme_text =
-    contributions:
-    fixture.referenced_text "theme[.]yml" (head (variable_values contributions));
-  active_border =
-    contributions:
-    match ".*\n    activeBorderColor:\n      - '([^']*)'\n.*" (
-      theme_text contributions
-    );
+  theme_template = readFile ../foreign_code/theme.yml;
+  border_pattern = ".*\n    activeBorderColor:\n      - '([^']*)'\n.*";
+  border_placeholder = match border_pattern theme_template;
+  theme_machine = fixture.machine {
+    flavor.appearance.theme.adapter = "catppuccin";
+  };
+  theme_path = "preferences.alice.flavors.console.appearance.theme";
+  theme_palette = theme_machine.outcome.interfaces.${theme_path}.palette;
+  exception_palette = theme_palette // {
+    accent = "#102030";
+  };
+  configuration_variable =
+    palette:
+    let
+      theme_file = writeText "theme.yml" (palette_text palette theme_template);
+    in
+    "${theme_file},/home/alice/.config/lazygit/config.yml";
+  configuration_value = contributions: head (variable_values contributions);
+  template = readFile ../foreign_code/config.yml;
+  comparison_program = "${packages.difftastic}";
+  configuration_text =
+    replaceStrings [ "@difftastic@" ] [ comparison_program ]
+      template;
+  configuration_file = "${writeText "config.yml" configuration_text}";
   settings_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -121,22 +144,32 @@ in
   }
   {
     name = "the accent of the palette colors the border of the active panel";
-    outcome = active_border themed_instance.contributions;
-    expectation = [ "#8aadf4" ];
+    outcome = {
+      variable = configuration_value themed_instance.contributions;
+      placeholder = border_placeholder;
+      inherit (theme_palette) accent;
+    };
+    expectation = {
+      variable = configuration_variable theme_palette;
+      placeholder = [ "@accent@" ];
+      accent = "#8aadf4";
+    };
   }
   {
     name = "the exception of the appearance of the client wins over the theme";
-    outcome = active_border exception_instance.contributions;
-    expectation = [ "#102030" ];
+    outcome = configuration_value exception_instance.contributions;
+    expectation = configuration_variable exception_palette;
   }
   {
     name = "the configuration of lazygit states no color of its own";
-    outcome = match ".*theme:.*" (
-      readFile (
-        fixture.file_source ".config/lazygit/config.yml" plain_instance.contributions
-      )
-    );
-    expectation = null;
+    outcome = {
+      source = fixture.file_source ".config/lazygit/config.yml" plain_instance.contributions;
+      theme = match ".*theme:.*" template;
+    };
+    expectation = {
+      source = configuration_file;
+      theme = null;
+    };
   }
   {
     name = "a package of lazygit is a derivation, never a text";

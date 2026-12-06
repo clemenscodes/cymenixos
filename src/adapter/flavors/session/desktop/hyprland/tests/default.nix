@@ -4,8 +4,8 @@ let
     concatStringsSep
     filter
     head
+    mapAttrs
     match
-    readFile
     removeAttrs
     ;
   inherit (cymenixos)
@@ -13,6 +13,7 @@ let
     filling
     type
     ;
+  inherit (cymenixos.packages) writeText;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   hyprland = cymenixos.tree.nodes."flavors/session/desktop".adapters.hyprland;
   desktop_node = node_settings: { adapter = "hyprland"; } // node_settings;
@@ -36,23 +37,79 @@ let
   desktop_values = desktop: values { inherit desktop; };
   entry_path = entry: entry.path;
   inherit (fixture) program_name;
+  configuration_path = ".config/hypr/hyprland.lua";
   configuration_source =
     arguments:
     let
-      files = values arguments [ "files" ];
-      configuration_presence = file: file.path == ".config/hypr/hyprland.lua";
+      inherit (desktop_instance arguments) contributions;
     in
-    (head (filter configuration_presence files)).source;
-  desktop_source = desktop: configuration_source { inherit desktop; };
-  extension_source =
-    extension:
-    configuration_source {
-      desktop = default_node;
-      inherit extension;
-    };
-  line_presence =
-    pattern: source: match "(.*\n)?${pattern}\n.*" (readFile source) != null;
-  default_source = desktop_source default_node;
+    fixture.file_source configuration_path contributions;
+  file_text = _: text: text;
+  text_packages = cymenixos.packages // {
+    writeText = file_text;
+  };
+  text_cymenixos = cymenixos // {
+    packages = text_packages;
+  };
+  text_hyprland = import ../. { cymenixos = text_cymenixos; };
+  dependency_keys = {
+    lock = "session.desktop.lock.screen";
+    directories = "applications.files.directories";
+    keyboard = "input.keyboard";
+    pointer = "input.pointer";
+    cursor = "appearance.cursor";
+    theme = "appearance.theme";
+  };
+  configuration_text =
+    {
+      desktop,
+      extension ? { },
+      alice ? { },
+    }:
+    let
+      assembly = fixture.machine {
+        flavor = fixture.desktop_flavor desktop // extension;
+        inherit alice;
+      };
+      inherit (assembly.outcome) interfaces;
+      dependency =
+        _: key: interfaces."preferences.alice.flavors.console.${key}" or null;
+      node = filling {
+        type = hyprland.port.settings;
+        value = removeAttrs desktop [
+          "adapter"
+          "adapters"
+        ];
+      };
+      settings = filling {
+        type = hyprland.settings;
+        value = desktop.adapters.hyprland or { };
+      };
+      outcome = text_hyprland.implementation {
+        inherit node settings;
+        dependencies = mapAttrs dependency dependency_keys;
+        contributions = [ ];
+        entries = {
+          user = "alice";
+          flavor = "console";
+        };
+      };
+    in
+    fixture.file_source configuration_path (fixture.implementation_values outcome);
+  configuration_file = text: "${writeText "hyprland.lua" text}";
+  configuration_identity =
+    arguments:
+    configuration_source arguments
+    == configuration_file (configuration_text arguments);
+  desktop_arguments = desktop: { inherit desktop; };
+  desktop_text = desktop: configuration_text (desktop_arguments desktop);
+  extension_arguments = extension: {
+    desktop = default_node;
+    inherit extension;
+  };
+  extension_text = extension: configuration_text (extension_arguments extension);
+  line_presence = pattern: text: match "(.*\n)?${pattern}\n.*" text != null;
+  default_text = desktop_text default_node;
   translucent_node = desktop_node {
     appearance.theme.palette = {
       accent = "#33ccffee";
@@ -60,16 +117,17 @@ let
       border = "#595959aa";
     };
   };
-  translucent_source = configuration_source {
+  translucent_arguments = {
     desktop = translucent_node;
     extension = theme;
   };
-  translucent_presence = source_presence translucent_source;
+  translucent_text = configuration_text translucent_arguments;
+  translucent_presence = text_presence translucent_text;
   active_translucent_pattern = concatStringsSep ", " [
     ".*active_border.*rgb[(]\"#33ccffee\"[)]"
     "rgb[(]\"#00ff99ee\"[)].*"
   ];
-  source_presence = source: pattern: line_presence pattern source;
+  text_presence = text: pattern: line_presence pattern text;
   default_security = (fixture.desktop_flavor default_node).security;
   grantless_security = default_security // {
     authorization.adapter = "polkit";
@@ -192,6 +250,62 @@ let
   ];
   theme.appearance.theme.adapter = "catppuccin";
   default_instance = desktop_instance { desktop = default_node; };
+  layout_keyboard = keyboard {
+    layout = "us";
+    variant = "nodeadkeys";
+    options = [ "ctrl:nocaps" ];
+  };
+  repetition_keyboard = keyboard {
+    repetition = {
+      delay = 300;
+      rate = 50;
+    };
+  };
+  flat_pointer = pointer { acceleration = "flat_profile"; };
+  natural_pointer = pointer { scrolling = "natural_scrolling"; };
+  traditional_pointer = pointer { scrolling = "traditional_scrolling"; };
+  plain_pointer = pointer { };
+  large_cursor_arguments = {
+    desktop = large_cursor_node;
+    extension = cursor;
+  };
+  floating_rule = window_rule // {
+    arrangement = "floating_window";
+  };
+  floating_rule_node = rule_node floating_rule;
+  floating_rule_pattern = concatStringsSep "" [
+    "hl.window_rule[(][{] match = [{] class = \"kitty\" [}]"
+    ", float = true [}][)]"
+  ];
+  start_node = desktop_node { start_commands = [ "true" ]; };
+  alice_keyboard_arguments = {
+    desktop = default_node;
+    alice.input.keyboard.layout = "us";
+  };
+  configuration_arguments =
+    map desktop_arguments [
+      default_node
+      lid_node
+      (rule_node window_rule)
+      floating_rule_node
+      binding_node
+      start_node
+    ]
+    ++ map extension_arguments [
+      layout_keyboard
+      repetition_keyboard
+      flat_pointer
+      natural_pointer
+      traditional_pointer
+      plain_pointer
+      cursor
+      theme
+    ]
+    ++ [
+      large_cursor_arguments
+      translucent_arguments
+      alice_keyboard_arguments
+    ];
 in
 [
   {
@@ -283,16 +397,21 @@ in
     ];
   }
   {
+    name = "every configuration the cases read is the configuration of the machine";
+    outcome = map configuration_identity configuration_arguments;
+    expectation = map (_: true) configuration_arguments;
+  }
+  {
     name = "the display of the lid binds the switch of the lid also while locked";
     outcome = line_presence (
       "hl.bind[(]\"switch:on:Lid Switch\", "
       + "hl.dsp.exec_cmd[(]\"lidhandle on\"[)], [{] locked = true [}][)]"
-    ) (desktop_source lid_node);
+    ) (desktop_text lid_node);
     expectation = true;
   }
   {
     name = "the keyboard of the flavor is the input of hyprland";
-    outcome = map (source_presence default_source) [
+    outcome = map (text_presence default_text) [
       "    [[]\"kb_layout\"[]] = \"de\","
       "    [[]\"kb_variant\"[]] = \"\","
       "    [[]\"kb_options\"[]] = \"\","
@@ -307,13 +426,9 @@ in
     name = "the layout, the variant and the options of the keyboard reach hyprland";
     outcome =
       let
-        source = extension_source (keyboard {
-          layout = "us";
-          variant = "nodeadkeys";
-          options = [ "ctrl:nocaps" ];
-        });
+        text = extension_text layout_keyboard;
       in
-      map (source_presence source) [
+      map (text_presence text) [
         "    [[]\"kb_layout\"[]] = \"us\","
         "    [[]\"kb_variant\"[]] = \"nodeadkeys\","
         "    [[]\"kb_options\"[]] = \"ctrl:nocaps\","
@@ -328,14 +443,9 @@ in
     name = "the repetition of the keyboard is its delay and its rate";
     outcome =
       let
-        source = extension_source (keyboard {
-          repetition = {
-            delay = 300;
-            rate = 50;
-          };
-        });
+        text = extension_text repetition_keyboard;
       in
-      map (source_presence source) [
+      map (text_presence text) [
         "    [[]\"repeat_delay\"[]] = 300,"
         "    [[]\"repeat_rate\"[]] = 50,"
       ];
@@ -347,9 +457,7 @@ in
   {
     name = "the acceleration of the pointer is its profile";
     outcome = line_presence "    [[]\"accel_profile\"[]] = \"flat\"," (
-      extension_source (pointer {
-        acceleration = "flat_profile";
-      })
+      extension_text flat_pointer
     );
     expectation = true;
   }
@@ -357,14 +465,10 @@ in
     name = "the direction of scrolling is natural or traditional";
     outcome = {
       natural = line_presence "    [[]\"natural_scroll\"[]] = true," (
-        extension_source (pointer {
-          scrolling = "natural_scrolling";
-        })
+        extension_text natural_pointer
       );
       traditional = line_presence "    [[]\"natural_scroll\"[]] = false," (
-        extension_source (pointer {
-          scrolling = "traditional_scrolling";
-        })
+        extension_text traditional_pointer
       );
     };
     expectation = {
@@ -374,39 +478,36 @@ in
   }
   {
     name = "a pointer that states nothing states no scrolling";
-    outcome = line_presence ".*natural_scroll.*" (extension_source (pointer { }));
+    outcome = line_presence ".*natural_scroll.*" (extension_text plain_pointer);
     expectation = false;
   }
   {
     name = "the cursor of the appearance is set by its name and its size";
     outcome = line_presence ".*/bin/hyprctl setcursor Bibata-Modern-Classic 16\"[)]" (
-      extension_source cursor
+      extension_text cursor
     );
     expectation = true;
   }
   {
     name = "an exception of the size of the cursor wins over the cursor";
-    outcome =
-      line_presence ".*/bin/hyprctl setcursor Bibata-Modern-Classic 48\"[)]"
-        (configuration_source {
-          desktop = large_cursor_node;
-          extension = cursor;
-        });
+    outcome = line_presence ".*/bin/hyprctl setcursor Bibata-Modern-Classic 48\"[)]" (
+      configuration_text large_cursor_arguments
+    );
     expectation = true;
   }
   {
     name = "hyprland sets no variable of the cursor, which the cursor owns";
-    outcome = line_presence ".*XCURSOR.*" (extension_source cursor);
+    outcome = line_presence ".*XCURSOR.*" (extension_text cursor);
     expectation = false;
   }
   {
     name = "the palette of the theme colors the borders of the windows";
     outcome = {
       active = line_presence ".*active_border.*rgb[(]\"#8aadf4\"[)], rgb[(]\"#f4dbd6\"[)].*" (
-        extension_source theme
+        extension_text theme
       );
       inactive = line_presence ".*inactive_border.*rgb[(]\"#494d64\"[)]" (
-        extension_source theme
+        extension_text theme
       );
     };
     expectation = {
@@ -429,50 +530,38 @@ in
   }
   {
     name = "hyprland keeps its own colors without a theme";
-    outcome = line_presence ".*active_border.*" default_source;
+    outcome = line_presence ".*active_border.*" default_text;
     expectation = false;
   }
   {
     name = "a window rule matches its class";
     outcome = line_presence "hl.window_rule[(][{] match = [{] class = \"kitty\" [}] [}][)]" (
-      desktop_source (rule_node window_rule)
+      desktop_text (rule_node window_rule)
     );
     expectation = true;
   }
   {
     name = "a floating window floats";
-    outcome =
-      line_presence
-        "hl.window_rule[(][{] match = [{] class = \"kitty\" [}], float = true [}][)]"
-        (
-          desktop_source (rule_node (window_rule // { arrangement = "floating_window"; }))
-        );
+    outcome = line_presence floating_rule_pattern (desktop_text floating_rule_node);
     expectation = true;
   }
   {
     name = "a key binding of the desktop is a binding of hyprland";
     outcome = line_presence "hl.bind[(]\"F12\", hl.dsp.exec_cmd[(]\"true\"[)][)]" (
-      desktop_source binding_node
+      desktop_text binding_node
     );
     expectation = true;
   }
   {
     name = "a start command of the desktop runs at the start of hyprland";
-    outcome = line_presence "  hl.exec_cmd[(]\"true\"[)]" (
-      desktop_source (desktop_node {
-        start_commands = [ "true" ];
-      })
-    );
+    outcome = line_presence "  hl.exec_cmd[(]\"true\"[)]" (desktop_text start_node);
     expectation = true;
   }
   {
     name = "the layout of the keyboard of alice wins over that of the flavor";
-    outcome =
-      line_presence "    [[]\"kb_layout\"[]] = \"us\","
-        (configuration_source {
-          desktop = default_node;
-          alice.input.keyboard.layout = "us";
-        });
+    outcome = line_presence "    [[]\"kb_layout\"[]] = \"us\"," (
+      configuration_text alice_keyboard_arguments
+    );
     expectation = true;
   }
   {

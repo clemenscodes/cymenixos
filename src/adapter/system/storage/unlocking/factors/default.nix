@@ -1,9 +1,9 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
@@ -20,9 +20,8 @@ let
   };
 in
 port {
+  adapters = cardinality.multiple "factor";
   adapter_cost = cost.activation;
-  entry = "factor";
-  presence = presence.requirement;
   markers = [ cymenixos.authority.machine_marker ];
   interface = structure "factor interface" {
     key = structure.field key { };

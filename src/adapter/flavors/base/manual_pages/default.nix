@@ -2,13 +2,13 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
-    presence
     ;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
-  presence = presence.option;
   markers = [ authority.machine_marker ];
 }

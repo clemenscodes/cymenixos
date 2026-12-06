@@ -4,17 +4,16 @@
   coreutils,
   lib,
   libfido2,
-  machine_run,
+  emulation,
   nix,
   openssh,
   platform,
-  qemu_kvm,
   util-linux,
   writeShellApplication,
 }:
 let
   inherit (core) authentication process;
-  inherit (machine_run) report_program rest_invocation;
+  inherit (emulation) report_program rest_invocation;
   target_serial = "cymenixos-target";
   passphrase = "test-passphrase";
   salt = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
@@ -84,12 +83,12 @@ let
     system = target_system;
     flavors = {
       default_flavor = "console";
-      console = lib.recursiveUpdate machine_run.console_flavor {
+      console = lib.recursiveUpdate emulation.console_flavor {
         base.userland.adapter = "busybox";
       };
     };
   };
-  cymenixos = "${platform.transition_program}/bin/cymenixos";
+  cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
   closure = closureInfo { rootPaths = [ target.generation ]; };
   enrollment_probe = writeShellApplication {
     name = "enrollment-probe";
@@ -132,7 +131,7 @@ let
     process.invocation "${enrollment_probe}/bin/enrollment-probe"
       [ ];
   enrollment_step = process.step "enrollment" enrollment_invocation { };
-  installer_flavor = removeAttrs machine_run.console_flavor [ "session" ] // {
+  installer_flavor = removeAttrs emulation.console_flavor [ "session" ] // {
     services.programs.enrollment = {
       adapter = "plan";
       output = "console";
@@ -142,7 +141,7 @@ let
     };
   };
   installer = platform.machine {
-    inherit (machine_run) system;
+    inherit (emulation) system;
     flavors = {
       default_flavor = "console";
       console = installer_flavor;
@@ -198,11 +197,11 @@ let
     success_report = "cymenixos login:";
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "card_unlock";
   machine = installer;
   report_tag = "card_unlock";
-  emulator = qemu_kvm.override { canokeySupport = true; };
+  emulator = emulation.card_emulator;
   display_arguments = lib.concatStringsSep " " [
     "-device qemu-xhci,id=card_bus"
     "-device canokey,bus=card_bus.0,file=card.state"

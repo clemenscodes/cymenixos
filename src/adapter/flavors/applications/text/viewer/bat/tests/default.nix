@@ -2,6 +2,7 @@
 let
   inherit (cymenixos) contribution filling type;
   inherit (builtins) match readFile;
+  inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
@@ -30,26 +31,28 @@ let
   theme_outcome = adapter.implementation {
     node = filled_node;
     settings = filled_settings;
-    dependencies.theme.palette = {
-      background = "#000000";
-      foreground = "#ffffff";
-      accent = "#0000ff";
-      selection = "#111111";
-      border = "#222222";
-      shadow = "#333333";
-      subtext = "#444444";
-      highlight = "#555555";
-      states = {
-        error = "#ff0000";
-        success = "#00ff00";
-        warning = "#ffff00";
-      };
+    dependencies.theme = { inherit palette; };
+  };
+  palette = {
+    background = "#000000";
+    foreground = "#ffffff";
+    accent = "#0000ff";
+    selection = "#111111";
+    border = "#222222";
+    shadow = "#333333";
+    subtext = "#444444";
+    highlight = "#555555";
+    states = {
+      error = "#ff0000";
+      success = "#00ff00";
+      warning = "#ffff00";
     };
   };
   theme_contributions = implementation_values theme_outcome;
-  theme_text = readFile (
-    file_source ".config/bat/themes/palette.tmTheme" theme_contributions
-  );
+  theme_source = file_source ".config/bat/themes/palette.tmTheme" theme_contributions;
+  theme_template = readFile ../foreign_code/palette.tmTheme;
+  theme_text = cymenixos.appearance.palette_text palette theme_template;
+  theme_file = writeText "palette.tmTheme" theme_text;
   scope_color =
     scope:
     match ".*<string>${scope}</string>[^#]*<string>(#[0-9a-f]+)</string>.*" theme_text;
@@ -114,6 +117,11 @@ in
     name = "the configuration of bat names the theme palette";
     outcome = readFile (file_source ".config/bat/config" theme_contributions);
     expectation = "--theme='palette'\n";
+  }
+  {
+    name = "the theme of bat is the template of its theme filled with the palette";
+    outcome = theme_source;
+    expectation = "${theme_file}";
   }
   {
     name = "the theme of bat colors comments, strings and keywords from the palette";

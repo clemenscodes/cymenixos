@@ -8,8 +8,9 @@ authorization reach, and reads what the instance of a user
 contributes to its home: the programs, the files of the clock and of ALSA, the services of the
 login and the variable of JACK.
 
-A file is a store path that nothing builds, so a setting that changes it shows as another path:
-the quantum alice prefers changes her clock while bob keeps that of the flavor, the rates she
-prefers change it as well, the clock leaves the configuration of ALSA as it is, and an i686
-package changes that configuration. A flavor without the audio of the machine refuses the sound
+The evaluation builds nothing. The clock and the configuration of ALSA are files the adapter
+writes from text, so a case states the text it expects and compares its store path with the source
+the adapter places: the rate, the allowed rates and the quantum of the clock, the quantum alice
+prefers in her clock while bob keeps that of the flavor, the rates she prefers, and the plugins of
+ALSA, which name the libraries of a package of compatibility only where one is stated. A flavor without the audio of the machine refuses the sound
 server of every user with an error at its path.

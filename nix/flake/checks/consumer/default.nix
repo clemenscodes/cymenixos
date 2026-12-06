@@ -1,10 +1,10 @@
-{ machine_run, platform }:
+{ emulation, platform }:
 let
   machine = platform.load ./machine {
     extensions = [ ./src/adapter ];
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "consumer";
   inherit machine;
   report_tag = "consumer";

@@ -1,4 +1,4 @@
-{ packages, ... }:
+{ nixpkgs, ... }:
 let
   inherit (builtins)
     any
@@ -7,7 +7,7 @@ let
     elem
     match
     ;
-  patched = import ../. { inherit packages; };
+  patched = import ../. { packages = nixpkgs; };
   nixos_path = text: match ".*/run/(current-system|wrappers).*" text != null;
   libvirt_pattern = ".*/run/(wrappers|booted-system|libvirt/nix-[a-z]+).*";
   libvirt_path = text: match libvirt_pattern text != null;
@@ -27,7 +27,7 @@ let
   backend_seat_manager_presence =
     input: any seat_manager_presence (input.buildInputs or [ ]);
   flag_presence = package: flag: elem flag package.mesonFlags;
-  login_library_derivation = packages.systemdLibs.drvPath;
+  login_library_derivation = nixpkgs.systemdLibs.drvPath;
   login_library_presence =
     input: (input.drvPath or null) == login_library_derivation;
   state_directory_presence =
@@ -114,7 +114,7 @@ in
     name = "every reader of the sessions links the elogind of the platform";
     outcome = map login_manager_presence [
       patched.polkit
-      patched.linux-pam
+      patched.login_pam
       patched.seatd
       patched.wireplumber
     ];
@@ -128,7 +128,7 @@ in
   {
     name = "the readers of the sessions are built for elogind";
     outcome = {
-      linux_pam = map (flag_presence patched.linux-pam) [
+      linux_pam = map (flag_presence patched.login_pam) [
         "-Dlogind=disabled"
         "-Delogind=enabled"
       ];

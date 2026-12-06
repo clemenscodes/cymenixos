@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     permission
     port
@@ -12,6 +13,7 @@ let
   factor_port = ports.flavors.security.authentication.factors;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.machine_marker ];
   dependencies = {

@@ -1,9 +1,9 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
@@ -14,8 +14,8 @@ let
   };
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.installation;
-  presence = presence.option;
   markers = [ cymenixos.authority.machine_marker ];
   interface = structure "signature interface" {
     image = structure.field (type.option type.text) { default = null; };

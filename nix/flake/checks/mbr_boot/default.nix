@@ -1,5 +1,5 @@
 {
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
@@ -8,7 +8,7 @@ let
   spare_partition = position: size: {
     inherit position size;
   };
-  mbr_system = lib.recursiveUpdate machine_run.system {
+  mbr_system = lib.recursiveUpdate emulation.system {
     hardware.firmware.platform.adapter = "bios";
     startup.bootloader.adapter = "grub_bios";
     storage.pools.system = {
@@ -27,11 +27,11 @@ let
     system = mbr_system;
     flavors = {
       default_flavor = "console";
-      console = machine_run.console_flavor;
+      console = emulation.console_flavor;
     };
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "mbr_boot";
   inherit machine;
   boot_source = "disk";

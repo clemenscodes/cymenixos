@@ -2,6 +2,7 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
     structure
@@ -10,8 +11,8 @@ let
   inherit (cymenixos.ports.flavors) appearance session;
 in
 port {
+  adapters = cardinality.multiple "toolkit";
   adapter_cost = cost.activation;
-  entry = "toolkit";
   markers = [ authority.account_marker ];
   dependencies = {
     theme = type.option (type.adapter appearance.theme);

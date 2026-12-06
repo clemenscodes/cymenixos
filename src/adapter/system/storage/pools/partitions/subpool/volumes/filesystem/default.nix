@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     ports
@@ -8,6 +9,7 @@ let
     ;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.installation;
   markers = [ cymenixos.authority.machine_marker ];
   dependencies = {

@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     ports
@@ -40,8 +41,8 @@ let
   };
 in
 port {
+  adapters = cardinality.multiple "editor";
   adapter_cost = cost.activation;
-  entry = "editor";
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {
     theme = type.option (type.adapter appearance.theme);

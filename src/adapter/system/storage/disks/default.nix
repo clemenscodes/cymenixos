@@ -1,10 +1,10 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     ports
-    presence
     structure
     type
     ;
@@ -23,8 +23,8 @@ let
   };
 in
 port {
+  adapters = cardinality.required;
   adapter_cost = cost.installation;
-  presence = presence.requirement;
   markers = [ cymenixos.authority.machine_marker ];
   dependencies = {
     storage = type.adapter ports.system.storage;

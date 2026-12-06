@@ -4,14 +4,14 @@
   e2fsprogs,
   findutils,
   gnupg,
-  machine_run,
+  emulation,
   platform,
   util-linux,
   writeShellApplication,
 }:
 let
   inherit
-    (callPackage ../flash_rescue/flash_machine { inherit machine_run platform; })
+    (callPackage ../flash_rescue/flash_machine { inherit emulation platform; })
     machine
     flash_image
     ;
@@ -48,7 +48,7 @@ let
     '';
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "flash_signed_boot";
   inherit machine;
   report_tag = "flash_signed_boot";

@@ -5,7 +5,7 @@
   findutils,
   gnupg,
   lib,
-  machine_run,
+  emulation,
   openssl,
   platform,
   python3Packages,
@@ -54,7 +54,7 @@ let
     lib.optionalAttrs (signature != null) { startup.signature = signature; };
   secure_system =
     signature:
-    lib.recursiveUpdate (lib.recursiveUpdate machine_run.system machine_settings) (
+    lib.recursiveUpdate (lib.recursiveUpdate emulation.system machine_settings) (
       signature_settings signature
     );
   secure_machine =
@@ -63,11 +63,11 @@ let
       system = secure_system signature;
       flavors = {
         default_flavor = "console";
-        console = machine_run.console_flavor;
+        console = emulation.console_flavor;
       };
     };
   unsigned_tree =
-    (machine_run.machine_outcome (secure_machine null))
+    (emulation.machine_outcome (secure_machine null))
     .interfaces."system.startup.bootloader".installation.efi_system;
   signed_image =
     runCommand "BOOTX64.EFI" { nativeBuildInputs = [ sbsigntool ]; }
@@ -139,7 +139,7 @@ let
     '';
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "secure_boot";
   inherit machine;
   report_tag = "secure_boot";

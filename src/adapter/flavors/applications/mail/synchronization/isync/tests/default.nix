@@ -1,21 +1,38 @@
 { cymenixos, platform }:
 let
-  inherit (cymenixos) contribution;
+  inherit (cymenixos) contribution filling;
   inherit (builtins)
     storeDir
     filter
     head
+    mapAttrs
     match
-    readFile
     ;
+  inherit (cymenixos.ports.flavors.applications) mail;
+  inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
     file_source
+    implementation_values
     second_capture
     program_names
     ;
+  file_text = _: text: text;
+  script_text = script: {
+    type = "derivation";
+    outPath = script.text;
+    meta.mainProgram = script.name;
+  };
+  text_packages = cymenixos.packages // {
+    writeText = file_text;
+    writeShellApplication = script_text;
+  };
+  text_cymenixos = cymenixos // {
+    packages = text_packages;
+  };
+  text_isync = import ../. { cymenixos = text_cymenixos; };
   account = address: {
     inherit address;
     display_name = "Alice";
@@ -55,10 +72,39 @@ let
   };
   default_assembly = synchronization { };
   inherit (default_assembly) contributions interface;
+  account_filling =
+    _: value:
+    filling {
+      type = mail.accounts.settings;
+      inherit value;
+    };
+  text_contributions =
+    {
+      node ? { },
+      accounts ? {
+        default_account = "private";
+        private = private_account;
+      },
+    }:
+    let
+      inherit (accounts) default_account;
+      account_entries = removeAttrs accounts [ "default_account" ];
+      outcome = text_isync.implementation {
+        node = filling {
+          type = mail.synchronization.settings;
+          value = node;
+        };
+        dependencies.accounts = {
+          entries = mapAttrs account_filling account_entries;
+          settings = { inherit default_account; };
+        };
+        entries.user = "alice";
+      };
+    in
+    implementation_values outcome;
+  synchronization_text = file_source ".config/isyncrc" (text_contributions { });
   password_command = head (
-    match ".*\nPassCmd \"([^\n]*)\"\n.*" (
-      readFile (file_source ".config/isyncrc" contributions)
-    )
+    match ".*\nPassCmd \"([^\n]*)\"\n.*" synchronization_text
   );
   double_contributions =
     default_account:
@@ -66,6 +112,12 @@ let
       accounts = double_accounts default_account;
     in
     (synchronization { inherit accounts; }).contributions;
+  double_text_contributions =
+    default_account:
+    let
+      accounts = double_accounts default_account;
+    in
+    text_contributions { inherit accounts; };
   msmtp_pattern = "/nix/store/[a-z0-9]+-msmtp-[0-9.]+/bin/msmtp";
   entry_name = entry: entry.name;
   entry_value = entry: entry.value;
@@ -82,21 +134,25 @@ let
   file_value =
     path: pattern: stated_contributions:
     let
-      text = readFile (file_source path stated_contributions);
+      text = file_source path stated_contributions;
     in
     second_capture (match "(.*\n)?${pattern}(\n.*)?" text);
-  service_pause =
-    node: match ".*sleep ([0-9]+)\n.*" (readFile (service_program node));
+  service_pause = node: match ".*sleep ([0-9]+)\n.*" (service_program node);
   index_path = ".config/notmuch/default/config";
   submission_path = ".config/msmtp/config";
   service_program =
     node:
     let
-      services = contribution.values [
-        "session"
-        "services"
-        "login"
-      ] (synchronization { inherit node; }).contributions;
+      services =
+        contribution.values
+          [
+            "session"
+            "services"
+            "login"
+          ]
+          (text_contributions {
+            inherit node;
+          });
     in
     (head services).invocation.program;
 in
@@ -105,6 +161,11 @@ in
     name = "a machine whose flavor names isync assembles without errors";
     outcome = map cymenixos.error.description default_assembly.errors;
     expectation = [ ];
+  }
+  {
+    name = "the configuration of isync in the machine is the text of its implementation";
+    outcome = file_source ".config/isyncrc" contributions;
+    expectation = "${writeText "isyncrc" synchronization_text}";
   }
   {
     name = "isync places its configuration in the home";
@@ -213,10 +274,10 @@ in
     name = "the default account is the primary address of notmuch";
     outcome = {
       private = file_value index_path "primary_email=([^\n]*)" (
-        double_contributions "private"
+        double_text_contributions "private"
       );
       work = file_value index_path "primary_email=([^\n]*)" (
-        double_contributions "work"
+        double_text_contributions "work"
       );
     };
     expectation = {
@@ -228,10 +289,10 @@ in
     name = "the default account is the default of msmtp";
     outcome = {
       private = file_value submission_path "account default : ([^\n]*)" (
-        double_contributions "private"
+        double_text_contributions "private"
       );
       work = file_value submission_path "account default : ([^\n]*)" (
-        double_contributions "work"
+        double_text_contributions "work"
       );
     };
     expectation = {

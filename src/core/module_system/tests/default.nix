@@ -4,6 +4,7 @@ let
   inherit (core) module_system;
   inherit (module_system)
     adapter
+    cardinality
     contribution
     cost
     error
@@ -12,7 +13,10 @@ let
     structure
     type
     ;
-  stated_port = port { adapter_cost = cost.reboot; };
+  stated_port = port {
+    adapters = cardinality.optional;
+    adapter_cost = cost.reboot;
+  };
   colliding_adapter = adapter {
     port = stated_port // {
       dependencies.pool = { };
@@ -31,6 +35,7 @@ in
     outcome = attrNames module_system;
     expectation = [
       "adapter"
+      "cardinality"
       "collection"
       "configuration"
       "contribution"

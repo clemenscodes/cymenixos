@@ -1,4 +1,5 @@
 {
+  cardinality,
   presence,
   structure,
 }:
@@ -16,9 +17,13 @@ let
 in
 {
   module_system_variant = "port";
-  inherit (declaration) adapter_cost;
-  presence = declaration.presence or presence.option;
-  entry = declaration.entry or null;
+  inherit (declaration) adapter_cost adapters;
+  presence =
+    if declaration.adapters == cardinality.required then
+      presence.requirement
+    else
+      presence.option;
+  entry = declaration.adapters.entry_name;
   settings = declaration.settings or (structure "port" { });
   collection = declaration.collection or (structure "collection" { });
   interface = declaration.interface or (structure "interface" { });

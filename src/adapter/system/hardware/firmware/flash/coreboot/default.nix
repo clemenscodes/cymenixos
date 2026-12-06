@@ -73,6 +73,8 @@ let
       serial --unit=0 --speed=115200
       terminal_input --append serial
       terminal_output --append serial
+      set serial_terminal=present
+      export serial_terminal
       set timeout=2
       set default=0
       set fallback=1

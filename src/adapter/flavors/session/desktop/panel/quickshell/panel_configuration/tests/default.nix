@@ -5,6 +5,7 @@ let
     stdenvNoCC.mkDerivation = attributes: attributes;
     source = "/panel";
     theme_file = "/theme.qml";
+    power_menu_file = "/power_menu.qml";
   };
 in
 [
@@ -23,6 +24,13 @@ in
     name = "the theme file of the flavor replaces the theme of the source";
     outcome =
       match ".*cp \"/theme.qml\" \"[$]out/Theme.qml\".*" configuration.installPhase
+      != null;
+    expectation = true;
+  }
+  {
+    name = "the power menu of the flavor replaces the power menu of the source";
+    outcome =
+      match ".*cp \"/power_menu.qml\" \"[$]out/PowerMenu.qml\".*" configuration.installPhase
       != null;
     expectation = true;
   }

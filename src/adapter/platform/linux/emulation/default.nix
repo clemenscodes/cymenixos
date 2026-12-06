@@ -1,5 +1,6 @@
 {
   busybox,
+  callPackage,
   closureInfo,
   coreutils,
   core,
@@ -25,6 +26,7 @@
   writeShellApplication,
   writeText,
   xorriso,
+  disk_image,
 }:
 let
   inherit (builtins)
@@ -53,6 +55,8 @@ let
     serial --unit=0 --speed=115200
     terminal_input serial
     terminal_output serial
+    set serial_terminal=present
+    export serial_terminal
     insmod part_gpt
     insmod ext2
     insmod btrfs
@@ -91,10 +95,7 @@ let
     copies = 2;
     addition = 8589934592;
   };
-  window_closure_room = {
-    copies = 2;
-    addition = 1073741824;
-  };
+  window_closure_room = disk_image.image_closure_room;
   storage_reserve_bytes = 2147483648;
   storage_prefixes = [
     [
@@ -256,7 +257,6 @@ let
     }:
     let
       disks = machine.outcome.interfaces."system.storage.disks";
-      disk_writer = getExe disks.writer;
       drive_options = {
         fixed_disk = "format=raw";
         optical_disc = "format=raw,media=cdrom,readonly=on";
@@ -319,46 +319,25 @@ let
           device = "${device_name},drive=${role},serial=${serial},${sectors}";
         in
         "-drive ${drive} -device ${device}";
-      store_closure = closureInfo {
-        rootPaths = [ machine.generation ] ++ closure_roots;
+      writing = disk_image.writing {
+        inherit
+          machine
+          disk_size
+          store_placement
+          disk_passphrase
+          root_preparation
+          closure_roots
+          closure_room
+          report_tag
+          ;
       };
       store_arguments = {
         share = "-virtfs local,path=/nix/store,${store_access}";
         closure = "";
       };
-      store_path_files = {
-        share = "''";
-        closure = "${store_closure}/store-paths";
-      };
-      closure_copies = toString closure_room.copies;
-      closure_addition = toString closure_room.addition;
-      gibibyte_format = "BEGIN { printf \"%.1f GiB\", bytes / 1073741824 }";
-      closure_disk_size = ''
-        closure_bytes=$(cat ${store_closure}/total-nar-size)
-        room_bytes=$((closure_bytes * ${closure_copies} + ${closure_addition}))
-        disk_size=$(((room_bytes + 1048575) / 1048576 * 1048576))
-        disk_size_text=$(awk -v bytes="$disk_size" '${gibibyte_format}')
-      '';
-      stated_size = if disk_size == null then "1G" else disk_size;
-      stated_disk_size = ''
-        disk_size=${stated_size}
-        disk_size_text=${stated_size}
-      '';
-      disk_report = ''echo "${report_tag}: writing disk ($disk_size_text)"'';
-      disk_size_commands =
-        if disk_size == null && store_placement == "closure" then
-          closure_disk_size
-        else
-          stated_disk_size;
-      passphrase_file = if disk_passphrase == null then "''" else "passphrase.txt";
-      passphrase_commands = optionalString (disk_passphrase != null) ''
-        printf '%s' ${escapeShellArg disk_passphrase} > passphrase.txt
-      '';
-      preparation_argument =
-        if root_preparation == null then "" else " ${root_preparation}";
     in
     {
-      inherit store_closure;
+      inherit (writing) store_closure write_commands;
       device_arguments = [
         controller_arguments.${disk_bus}
       ]
@@ -370,15 +349,8 @@ let
       ]
       ++ blank_controller_arguments
       ++ map blank_drive_arguments blank_disks;
-      write_commands = ''
-        ${passphrase_commands}${disk_size_commands}${disk_report}
-        ${disk_writer} ${machine.generation} "$disk_size" \
-          ${
-            store_path_files.${store_placement}
-          } ${passphrase_file}${preparation_argument}
-      '';
     };
-  run = {
+  emulation = {
     inherit
       store_share
       report_script
@@ -484,6 +456,8 @@ let
         plan_error_reports = optional (!rescue_expectation) "error: cymenixos plan: ";
         machine_error_reports = plan_error_reports ++ [
           "Kernel panic"
+          "[Ff]atal"
+          "FATAL"
           "error: probe:"
         ];
         every_error_report = machine_error_reports ++ error_reports;
@@ -755,6 +729,10 @@ let
               qemu-system-x86_64 ${qemu_arguments} "''${source_arguments[@]}" \
                 "''${attachment_arguments[@]}" &
               qemu=$!
+              tail --pid="$qemu" --follow=name --lines=+1 serial.log |
+                sed --unbuffered 's/[\r\x00]//g; s/\x1b\[[0-9;?]*[A-Za-z]//g' |
+                sed --unbuffered "s/^/${report_tag}: console: /" &
+              console_stream=$!
               outcome="timed out"
               while [ "$(date +%s%N)" -lt "$boot_deadline" ]; do
                 if [ -z "$boot_milliseconds" ] && [ -n "$boot_mark" ] &&
@@ -794,6 +772,7 @@ let
               else
                 qemu_status=$?
               fi
+              wait "$console_stream" || true
               echo "${report_tag}: boot $boot_ordinal qemu exited" \
                 "(status $qemu_status)"
               tr --delete '\r\000' < serial.log |
@@ -847,6 +826,7 @@ let
         disk_bus ? "ahci",
         disk_passphrase ? null,
         passphrase_prompt ? "Enter passphrase for",
+        boot_signing ? null,
         display_arguments ? [
           "-device virtio-vga-gl,addr=0x2,xres=1920,yres=1080"
           "-display gtk,gl=on,zoom-to-fit=on,show-menubar=off"
@@ -867,8 +847,20 @@ let
             mkdir --parents "$(dirname "$key_file")"
             cp access_key.pub "$key_file"
             chmod 0644 "$key_file"
+            ${optionalString (boot_signing != null) ''${getExe boot_signing} "$root"''}
           '';
         };
+        signing_commands = optionalString (boot_signing != null) ''
+          if ! nix_command copy --no-check-sigs --to ${escapeShellArg store_url} \
+            ${boot_signing}; then
+            echo "error: ${name}: copy of the boot signing failed" >&2
+            return 1
+          fi
+          if ! ${remote_command} sudo ${getExe boot_signing} /; then
+            echo "error: ${name}: signing of the boot files failed" >&2
+            return 1
+          fi
+        '';
         setup = disk_setup {
           inherit
             machine
@@ -1106,7 +1098,8 @@ let
               fi
               if ${remote_command} sudo cymenixos switch ${generation} 2> switch.log; then
                 cat switch.log
-                echo "${name}: switched to $generation_name ($((SECONDS - machine_start))s)"
+                ${signing_commands}echo "${name}: switched to $generation_name" \
+                  "($((SECONDS - machine_start))s)"
               else
                 cat switch.log >&2
                 if ! grep --quiet --fixed-strings ${escapeShellArg reboot_report} switch.log; then
@@ -1115,7 +1108,7 @@ let
                 if ! ${remote_command} sudo cymenixos boot ${generation}; then
                   return 1
                 fi
-                echo "${name}: rebooting into $generation_name"
+                ${signing_commands}echo "${name}: rebooting into $generation_name"
                 if ! ${remote_command} sudo reboot; then
                   echo "${name}: remote shell closed by reboot"
                 fi
@@ -1156,33 +1149,6 @@ let
           '';
         };
   };
-  disk_image =
-    machine:
-    let
-      setup = disk_setup {
-        inherit machine;
-        board = "pc";
-        disk_bus = "virtio";
-        disk_size = null;
-        store_placement = "closure";
-        disk_passphrase = null;
-        root_preparation = null;
-        closure_roots = [ ];
-        closure_room = window_closure_room;
-        report_tag = "disk_image";
-      };
-      disks = machine.outcome.interfaces."system.storage.disks";
-      disk_names = concatMapStringsSep " " (disk: disk.file) disks.disks;
-    in
-    stdenvNoCC.mkDerivation {
-      name = "disk-image";
-      dontUnpack = true;
-      buildPhase = setup.write_commands;
-      installPhase = ''
-        mkdir "$out"
-        mv ${disk_names} "$out/"
-      '';
-    };
   installation = import ./installation {
     inherit
       closureInfo
@@ -1197,11 +1163,42 @@ let
       util-linux
       writeShellApplication
       ;
-    inherit (run) gate rest_invocation;
-    inherit disk_image;
+    inherit (emulation) gate rest_invocation;
+    disk_image = disk_image.image;
   };
+  test_card = callPackage ./test_card { };
+  card_secret = "${test_card}/card_secret.asc";
+  boot_signing = callPackage ./boot_signing { inherit card_secret; };
+  coreboot_image = callPackage ./coreboot_image { };
+  flash_image =
+    machine:
+    callPackage ./flash_image {
+      inherit coreboot_image card_secret;
+      flash_writer =
+        machine.outcome.interfaces."system.hardware.firmware.flash".writer;
+    };
+  flash_overrides = {
+    system = {
+      hardware.firmware.flash = {
+        protection = null;
+        signature = {
+          public_keys = [ "${test_card}/card_public.gpg" ];
+          signer = null;
+        };
+      };
+      startup.bootloader.adapters.grub_libreboot.signature = null;
+    };
+  };
+  card_emulator = qemu_kvm.override { canokeySupport = true; };
 in
-run
+emulation
 // {
-  inherit disk_image installation;
+  inherit
+    installation
+    test_card
+    boot_signing
+    flash_image
+    flash_overrides
+    card_emulator
+    ;
 }

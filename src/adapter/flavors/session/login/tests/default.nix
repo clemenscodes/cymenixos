@@ -22,6 +22,8 @@ let
     suspension = "/store/session-suspension";
     shutdown = "/store/session-shutdown";
     restart = "/store/session-restart";
+    hibernation = "/store/session-hibernation";
+    logout = "/store/session-logout";
   };
 in
 [
@@ -117,7 +119,9 @@ in
     name = "the interface of the login states the actions of a session";
     outcome = attrNames login.interface.fields.actions.type.element.fields;
     expectation = [
+      "hibernation"
       "lock"
+      "logout"
       "restart"
       "shutdown"
       "suspension"
@@ -188,7 +192,7 @@ in
     name = "an action the login does not know is an error";
     outcome = interface_errors {
       actions = actions // {
-        hibernation = "/store/hibernation";
+        hybrid_sleep = "/store/hybrid-sleep";
       };
     };
     expectation = [ "field_excess" ];

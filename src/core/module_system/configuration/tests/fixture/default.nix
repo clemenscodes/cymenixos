@@ -2,10 +2,10 @@
 let
   inherit (module_system)
     adapter
+    cardinality
     cost
     marker
     port
-    presence
     structure
     type
     ;
@@ -16,6 +16,7 @@ let
   role_marker = marker "role";
   machine_marker = marker "machine";
   users_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.migration;
     markers = [ machine_marker ];
     settings = structure "users" {
@@ -23,25 +24,26 @@ let
     };
   };
   flavors_port = port {
+    adapters = cardinality.multiple "flavor";
     adapter_cost = cost.reboot;
-    entry = "flavor";
-    presence = presence.requirement;
     markers = [ machine_marker ];
     collection = structure "flavors" {
       default_flavor = field type.entry { };
     };
   };
   kernel_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.reboot;
     markers = [ machine_marker ];
   };
   terminal_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.activation;
     markers = [ role_marker ];
   };
   editors_port = port {
+    adapters = cardinality.multiple "editor";
     adapter_cost = cost.activation;
-    entry = "editor";
     markers = [ role_marker ];
     collection = structure "editors" {
       default_editor = field (type.option type.entry) { default = null; };
@@ -55,8 +57,8 @@ let
       implementation = _: { };
     };
   preferences_port = port {
+    adapters = cardinality.multiple "user";
     adapter_cost = cost.activation;
-    entry = "user";
     markers = [ role_marker ];
     admission = {
       port = ports.system.users;

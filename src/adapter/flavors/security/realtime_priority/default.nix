@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     structure
@@ -10,6 +11,7 @@ let
   inherit (cymenixos.process.structures) duration;
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "realtime priority" {

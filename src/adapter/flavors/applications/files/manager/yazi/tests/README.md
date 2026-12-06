@@ -14,3 +14,11 @@ person names no default client, the plugin that shows the prompt of the person t
 rendering, the file chooser, which only a person with a terminal has, the theme in the format of
 yazi, which replaces the default theme and its syntax theme, and the exception of the theme at the
 manager, which replaces the theme of the person and changes nothing where the person has none.
+
+No case reads a file that a build produced, so the cases evaluate without building anything. A
+case states the text it expects in a configuration, built from the templates of `foreign_code`
+and the palette of the theme, compares the path in the store that the adapter names with the path
+of `writeText` of that text, and reads the openers, the previewer, the binding, the setup and the
+colors from that text. The plugins of the client and of the prompt change the file `main.lua` of a
+package, so their cases compare the path the adapter names with the path of `substitute` of that
+file with the call that replaces the call of the package.

@@ -1,5 +1,5 @@
-{ cymenixos, ... }:
-cymenixos.settings.system {
+{ cymenixos }:
+cymenixos.lib.x86_64-linux.ports.system {
   hardware = ./hardware;
   startup = ./startup;
   storage = ./storage;

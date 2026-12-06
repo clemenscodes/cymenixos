@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     ports
@@ -11,8 +12,8 @@ let
   inherit (ports.flavors.appearance) theme;
 in
 port {
+  adapters = cardinality.multiple "browser";
   adapter_cost = cost.activation;
-  entry = "browser";
   markers = [ cymenixos.authority.account_marker ];
   collection = structure "browsers" {
     default_browser = field (type.option type.entry) { default = null; };

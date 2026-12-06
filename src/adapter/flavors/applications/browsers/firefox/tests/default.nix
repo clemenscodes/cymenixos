@@ -2,14 +2,19 @@
 let
   inherit (cymenixos) contribution filling type;
   inherit (builtins)
-    attrNames
-    fromJSON
+    concatStringsSep
     head
     length
+    listToAttrs
     match
     readFile
-    unsafeDiscardStringContext
+    removeAttrs
+    replaceStrings
+    split
+    storeDir
     ;
+  inherit (cymenixos.packages) firefox lib writeText;
+  inherit (lib) optionalAttrs;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
@@ -68,37 +73,89 @@ let
     };
     key = "browsers.daily_browser";
   };
-  preference_text =
+  preference_source =
+    stated_contributions: file_source preferences_path stated_contributions;
+  preference_file =
+    lines: writeText "user.js" (concatStringsSep "\n" lines + "\n");
+  scope_line = ''user_pref("extensions.autoDisableScopes", 0);'';
+  theme_lines = mode: [
+    ''user_pref("browser.theme.content-theme", ${mode});''
+    ''user_pref("browser.theme.toolbar-theme", ${mode});''
+    scope_line
+  ];
+  bookmark_template = readFile ../foreign_code/bookmarks.html;
+  bookmark_anchor = concatStringsSep " " [
+    ''<A HREF="https://example.org"''
+    ''ADD_DATE="1" LAST_MODIFIED="1">Example</A>''
+  ];
+  bookmark_line = "  <DT>${bookmark_anchor}";
+  bookmark_file = writeText "bookmarks.html" (
+    replaceStrings [ "@bookmarks@" ] [ bookmark_line ] bookmark_template
+  );
+  bookmark_lines = [
+    ''user_pref("browser.bookmarks.file", "${bookmark_file}");''
+    ''user_pref("browser.places.importBookmarksHTML", true);''
+    scope_line
+  ];
+  region_lines = [
+    scope_line
+    ''user_pref("intl.locale.requested", "de-DE");''
+  ];
+  browser_program =
     stated_contributions:
-    readFile (file_source preferences_path stated_contributions);
-  preference_value =
-    name: stated_contributions:
-    let
-      captures = match ".*user_pref[(]\"${name}\", ([^)]*)[)];.*" (
-        preference_text stated_contributions
-      );
-    in
-    if captures == null then null else head captures;
-  policies =
-    stated_contributions:
-    let
-      browser_program = head (
-        contribution.values [ "programs" ] stated_contributions
-      );
-      policy_text = fixture.referenced_text "policies[.]json" browser_program.buildCommand;
-    in
-    (fromJSON (unsafeDiscardStringContext policy_text)).policies;
-  connector_presence =
+    head (contribution.values [ "programs" ] stated_contributions);
+  release = head (split "-" firefox.version);
+  release_directory =
+    "https://releases.mozilla.org/pub/firefox/releases/"
+    + "${release}/linux-x86_64/xpi";
+  pack_policy = language: {
+    name = "langpack-${language}@firefox.mozilla.org";
+    value = {
+      installation_mode = "normal_installed";
+      install_url = "${release_directory}/${language}.xpi";
+    };
+  };
+  pack_policies =
+    languages:
+    optionalAttrs (languages != [ ]) {
+      ExtensionSettings = listToAttrs (map pack_policy languages);
+    };
+  pack_arguments = languages: arguments: {
+    extraPolicies =
+      removeAttrs arguments.extraPolicies [ "ExtensionSettings" ]
+      // pack_policies languages;
+  };
+  pack_browser =
+    languages: stated_contributions:
+    (browser_program stated_contributions).override (pack_arguments languages);
+  browser_derivation =
+    stated_contributions: (browser_program stated_contributions).drvPath;
+  pack_derivation =
+    languages: stated_contributions:
+    (pack_browser languages stated_contributions).drvPath;
+  pack_contributions = contributions { language_packs = [ "fr" ]; };
+  profile_list = name: ''
+    [General]
+    StartWithLastProfile=1
+    Version=2
+
+    [Profile0]
+    Default=1
+    IsRelative=1
+    Name=${name}
+    Path=default
+  '';
+  profile_file = name: writeText "profiles.ini" (profile_list name);
+  messaging_host = derivation {
+    name = "messaging-host";
+    system = "x86_64-linux";
+    builder = "/bin/sh";
+  };
+  host_pattern = ".*${storeDir}/[a-z0-9]{32}-messaging-host.*";
+  host_presence =
     settings:
-    let
-      browser_program = head (
-        contribution.values [ "programs" ] (contributions settings)
-      );
-    in
-    match ".*gnome-browser-connector.*" browser_program.buildCommand != null;
-  language_packs =
-    stated_contributions:
-    attrNames (policies stated_contributions).ExtensionSettings or { };
+    match host_pattern (browser_program (contributions settings)).buildCommand
+    != null;
   home_paths = settings: name: entry_paths name (contributions settings);
   persistent_paths =
     settings:
@@ -129,9 +186,6 @@ let
   preferences_path = "${profile_directory}/user.js";
   addon_file = "extension@example.org.xpi";
   extension_link_path = "${profile_directory}/extensions/${addon_file}";
-  host_absence = {
-    native_messaging_hosts = [ ];
-  };
   profile_list_path = ".config/mozilla/firefox/profiles.ini";
   bob_browser = instance {
     applications.browsers = browser_set { };
@@ -205,9 +259,9 @@ in
     };
   }
   {
-    name = "firefox has one host of native messaging by default";
+    name = "firefox has no host of native messaging by default";
     outcome = length default_settings.native_messaging_hosts;
-    expectation = 1;
+    expectation = 0;
   }
   {
     name = "a bookmark is an entry of the menu by default";
@@ -249,60 +303,52 @@ in
   }
   {
     name = "a bookmark makes firefox import the file of its bookmarks";
-    outcome = preference_value "browser.places.importBookmarksHTML" (contributions {
+    outcome = preference_source (contributions {
       bookmarks = [ bookmark ];
     });
-    expectation = "true";
+    expectation = "${preference_file bookmark_lines}";
   }
   {
     name = "the name of the profile is the name in the list of the profiles";
-    outcome =
-      match ".*Name=work\n.*" (
-        readFile (source profile_list_path { profile_name = "work"; })
-      ) != null;
-    expectation = true;
+    outcome = source profile_list_path { profile_name = "work"; };
+    expectation = "${profile_file "work"}";
   }
   {
     name = "firefox installs the language pack of the language of its region";
     outcome = {
-      packs = language_packs regional_browser.contributions;
-      locale = preference_value "intl.locale.requested" regional_browser.contributions;
+      packs = browser_derivation regional_browser.contributions;
+      locale = preference_source regional_browser.contributions;
     };
     expectation = {
-      packs = [ "langpack-de@firefox.mozilla.org" ];
-      locale = "\"de-DE\"";
+      packs = pack_derivation [ "de" ] pack_contributions;
+      locale = "${preference_file region_lines}";
     };
   }
   {
     name = "the language packs of the settings replace those of the region";
-    outcome = language_packs (contributions {
-      language_packs = [ "fr" ];
-    });
-    expectation = [ "langpack-fr@firefox.mozilla.org" ];
+    outcome = browser_derivation pack_contributions;
+    expectation = pack_derivation [ "fr" ] regional_browser.contributions;
   }
   {
     name = "firefox without a region installs no language pack";
-    outcome = language_packs (contributions { });
-    expectation = [ ];
+    outcome = browser_derivation (contributions { });
+    expectation = pack_derivation [ ] regional_browser.contributions;
   }
   {
-    name = "the host of native messaging of GNOME reaches the browser, and none where left out";
+    name = "a stated host of native messaging reaches the browser, and none by default";
     outcome = {
-      default_host = connector_presence { };
-      host_absence = connector_presence host_absence;
+      stated_host = host_presence { native_messaging_hosts = [ messaging_host ]; };
+      default_host = host_presence { };
     };
     expectation = {
-      default_host = true;
-      host_absence = false;
+      stated_host = true;
+      default_host = false;
     };
   }
   {
     name = "the profile alice prefers leaves bob the profile of the flavor";
-    outcome =
-      match ".*Name=default\n.*" (
-        readFile (file_source profile_list_path bob_browser.contributions)
-      ) != null;
-    expectation = true;
+    outcome = file_source profile_list_path bob_browser.contributions;
+    expectation = "${profile_file "default"}";
   }
   {
     name = "the default browser firefox states firefox in BROWSER";
@@ -322,24 +368,14 @@ in
   }
   {
     name = "a dark theme makes the pages and the toolbar of firefox dark";
-    outcome = {
-      content = preference_value "browser.theme.content-theme" (
-        themed_contributions { }
-      );
-      toolbar = preference_value "browser.theme.toolbar-theme" (
-        themed_contributions { }
-      );
-    };
-    expectation = {
-      content = "0";
-      toolbar = "0";
-    };
+    outcome = preference_source (themed_contributions { });
+    expectation = "${preference_file (theme_lines "0")}";
   }
   {
     name = "a light theme of the exception of its node makes firefox light";
-    outcome = preference_value "browser.theme.content-theme" (themed_contributions {
+    outcome = preference_source (themed_contributions {
       theme.mode = "light_mode";
     });
-    expectation = "1";
+    expectation = "${preference_file (theme_lines "1")}";
   }
 ]

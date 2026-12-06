@@ -2,9 +2,9 @@
 let
   inherit (cymenixos)
     authority
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
@@ -12,9 +12,8 @@ let
   inherit (cymenixos.process.structures) invocation step;
 in
 port {
-  entry = "program";
+  adapters = cardinality.multiple "program";
   adapter_cost = cost.activation;
-  presence = presence.option;
   markers = [ authority.machine_marker ];
   settings = structure "program" {
     steps = list_field step;

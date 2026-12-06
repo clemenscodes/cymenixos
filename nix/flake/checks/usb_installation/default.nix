@@ -1,4 +1,4 @@
-{ machine_run, platform }:
+{ emulation, platform }:
 let
   board_platform = platform.extension [ ./src/adapter ];
   flavor = {
@@ -57,7 +57,7 @@ let
     };
   };
 in
-machine_run.installation {
+emulation.installation {
   name = "usb_installation";
   platform = board_platform;
   inherit system flavor;

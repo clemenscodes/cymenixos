@@ -4,7 +4,7 @@
   coreutils,
   gnugrep,
   lib,
-  machine_run,
+  emulation,
   nix,
   platform,
   util-linux,
@@ -20,7 +20,7 @@ let
   inherit (builtins) genList listToAttrs;
   inherit (core) authentication process;
   inherit (lib) optionalAttrs optionalString;
-  inherit (machine_run) report_program rest_invocation;
+  inherit (emulation) report_program rest_invocation;
   name = "zfs_installation_${toString disk_count}${optionalString encryption "_encrypted"}";
   passphrase = "test-passphrase";
   vault_encryption = optionalAttrs encryption { encryption = "ciphertext"; };
@@ -150,7 +150,7 @@ let
   };
   marker_invocation = process.invocation "${marker_probe}/bin/marker-probe" [ ];
   marker_step = process.step "marker" marker_invocation { };
-  target_flavor = lib.recursiveUpdate machine_run.console_flavor {
+  target_flavor = lib.recursiveUpdate emulation.console_flavor {
     base.userland.adapter = "busybox";
     services.programs.marker = {
       adapter = "plan";
@@ -167,8 +167,8 @@ let
       console = target_flavor;
     };
   };
-  cymenixos = "${platform.transition_program}/bin/cymenixos";
-  target_generation = builtins.seq (machine_run.machine_outcome target) target.generation;
+  cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
+  target_generation = builtins.seq (emulation.machine_outcome target) target.generation;
   closure = closureInfo { rootPaths = [ target_generation ]; };
   installation_probe = writeShellApplication {
     name = "zfs-installation-probe";
@@ -201,7 +201,7 @@ let
     process.invocation "${installation_probe}/bin/zfs-installation-probe"
       [ ];
   installation_step = process.step "installation" installation_invocation { };
-  installer_flavor = removeAttrs machine_run.console_flavor [ "session" ] // {
+  installer_flavor = removeAttrs emulation.console_flavor [ "session" ] // {
     services.programs.installation = {
       adapter = "plan";
       output = "console";
@@ -211,7 +211,7 @@ let
     };
   };
   installer = platform.machine {
-    inherit (machine_run) system;
+    inherit (emulation) system;
     flavors = {
       default_flavor = "console";
       console = installer_flavor;
@@ -239,7 +239,7 @@ let
       probe_bound_seconds = 60;
     };
 in
-machine_run.gate {
+emulation.gate {
   inherit name;
   machine = installer;
   report_tag = name;

@@ -1,6 +1,6 @@
 # The gate of USB
 
-The rehearsal of `machine_run.installation` for a machine of UEFI: the stick boots in QEMU through
+The rehearsal of `emulation.installation` for a machine of UEFI: the stick boots in QEMU through
 OVMF from a USB stick behind a controller of xHCI, and the disk of the target hangs on a controller
 of NVMe. The stick and the target bring the adapter `usb_board` of `system.hardware.model` in
 their own `src`, as a real machine brings the adapter of its model with the modules its storage

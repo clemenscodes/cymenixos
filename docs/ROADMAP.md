@@ -277,6 +277,23 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   initramfs, where the passphrase is typed and the card of the owner at the client answers the
   challenge with a touch; at the machine, the card plugged into it does. No key of a disk is
   in a file of the machine.
+- (owner, 2026-12-05) systemd leaves CymenixOS completely: after a deployment and a collection of
+  the garbage, no derivation of systemd, active or passive, exists on the disk of a machine, and
+  NixOS leaves every machine that moved to CymenixOS.
+- (owner, 2026-12-05) A flake has only the outputs Nix knows. `lib` contains functions and the core,
+  never a package; the program `cymenixos` is `packages.<system>.cymenixos`. "run" is no noun of
+  any identifier.
+- (owner, 2026-12-05) A machine flake is a pure consumer: everything that is not the machine
+  itself, such as the image of a deployment, the start in QEMU or the signature of its boot files
+  in a check, belongs to CymenixOS, and every file of a machine flake takes the input `cymenixos`
+  alone.
+- (owner, 2026-12-05) A file of a configuration takes the flake `cymenixos` alone and uses the one
+  constructor of its place, `cymenixos.lib.<system>.ports.<key>`. There are no collections. Every
+  directory has a `default.nix`, which names its children and entries as paths; the resolution
+  follows those paths alone, reads no directory and builds nothing to evaluate.
+- (owner, 2026-12-05) A port declares how many adapters it takes: a required port exactly one, an
+  optional port none or one and still evaluates without one, and a port that admits several takes
+  any number side by side, such as the browsers of a person, none or ten.
 
 ## Open
 

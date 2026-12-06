@@ -268,7 +268,7 @@ let
     text:
     callPackage ./writer {
       inherit text;
-      inherit (cymenixos) transition_program;
+      inherit (packages) cymenixos;
     };
   image =
     { dependencies, ... }:

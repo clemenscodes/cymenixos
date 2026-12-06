@@ -5,13 +5,13 @@
   gnugrep,
   gnupg,
   lib,
-  machine_run,
+  emulation,
   platform,
   stdenvNoCC,
 }:
 let
   configuration = ./foreign_code/w541_configuration;
-  system = lib.recursiveUpdate machine_run.system {
+  system = lib.recursiveUpdate emulation.system {
     hardware.firmware.flash = {
       adapter = "coreboot";
       rescue.authorized_keys = [
@@ -26,12 +26,11 @@ let
     inherit system;
     flavors = {
       default_flavor = "console";
-      console = machine_run.console_flavor;
+      console = emulation.console_flavor;
     };
   };
   flash =
-    (machine_run.machine_outcome machine)
-    .interfaces."system.hardware.firmware.flash";
+    (emulation.machine_outcome machine).interfaces."system.hardware.firmware.flash";
   board_image = ../../../../src/adapter/system/hardware/firmware/flash/coreboot/board_image;
   board = callPackage board_image { inherit configuration; };
   locked_board = callPackage board_image {

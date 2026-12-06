@@ -3,6 +3,7 @@ let
   inherit (core) authentication;
   inherit (core.module_system)
     adapter
+    cardinality
     cost
     port
     type
@@ -12,7 +13,10 @@ let
     (authentication.threshold 1 [ (authentication.factor "token") ])
   ];
   key = "system.storage.unlocking.factors.(factor)";
-  factor_port = port { adapter_cost = cost.activation; };
+  factor_port = port {
+    adapters = cardinality.optional;
+    adapter_cost = cost.activation;
+  };
   passphrase = adapter {
     port = factor_port;
     name = "passphrase";

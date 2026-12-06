@@ -16,8 +16,15 @@ let
   link_pattern =
     "[^%]*ln --symbolic \"\\$\\(readlink \"\\$program\"\\)\" "
     + "\"\\$out/bin/\\$program_name\"[^%]*";
+  unit_directories = "\"[$]out/lib/systemd\" \"[$]out/share/systemd\" \"[$]out/etc/systemd\"";
+  unit_pattern = ".*rm --recursive --force ${unit_directories}.*";
 in
 [
+  {
+    name = "the environment leaves out every unit of systemd the programs bring";
+    outcome = match unit_pattern script != null;
+    expectation = true;
+  }
   {
     name = "the environment of the programs is named system-programs";
     outcome = environment.name;

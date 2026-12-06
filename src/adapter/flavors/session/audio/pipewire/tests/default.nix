@@ -4,8 +4,6 @@ let
     attrNames
     baseNameOf
     elemAt
-    match
-    readFile
     ;
   inherit (cymenixos)
     contribution
@@ -13,6 +11,8 @@ let
     packages
     type
     ;
+  inherit (packages) lib pipewire writeText;
+  inherit (lib) concatMapStrings;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   adapter = cymenixos.tree.nodes."flavors/session/audio".adapters.pipewire;
   clock_path = ".config/pipewire/pipewire.conf.d/10-clock.conf";
@@ -57,19 +57,64 @@ let
     key = "audio";
     flavor.session.audio.adapter = "pipewire";
   };
-  clock_text =
-    audio: readFile (fixture.file_source clock_path audio.contributions);
-  alsa_text = audio: readFile (fixture.file_source alsa_path audio.contributions);
-  clock_lines =
-    audio:
-    let
-      rate = "default.clock.rate = ([0-9]+)";
-      allowed_rates = "default.clock.allowed-rates = [[] ([0-9 ]+) []]";
-      quantum = "default.clock.quantum = ([0-9]+)";
-    in
-    match ".*${rate}\n  ${allowed_rates}\n  ${quantum}\n.*" (clock_text audio);
-  compatibility_libraries =
-    audio: match ".*libs.32Bit = ([^ ]*)/lib/alsa-lib/.*" (alsa_text audio);
+  clock_source = audio: fixture.file_source clock_path audio.contributions;
+  alsa_source = audio: fixture.file_source alsa_path audio.contributions;
+  clock_file =
+    {
+      rate,
+      allowed_rates,
+      quantum,
+    }:
+    writeText "10-clock.conf" ''
+      context.properties = {
+        default.clock.rate = ${rate}
+        default.clock.allowed-rates = [ ${allowed_rates} ]
+        default.clock.quantum = ${quantum}
+        default.clock.min-quantum = 32
+        default.clock.max-quantum = 2048
+      }
+    '';
+  flavor_clock = {
+    rate = "48000";
+    allowed_rates = "48000";
+    quantum = "1024";
+  };
+  quantum_clock = flavor_clock // {
+    quantum = "256";
+  };
+  rate_clock = flavor_clock // {
+    allowed_rates = "44100 48000";
+  };
+  plugin_library =
+    package: plugin:
+    "${package}/lib/alsa-lib/libasound_module_${plugin}_pipewire.so";
+  native_line = plugin: "  libs.native = ${plugin_library pipewire plugin} ;\n";
+  compatibility_line =
+    plugin: "  libs.32Bit = ${plugin_library compatibility_package plugin} ;\n";
+  library_text = plugin: line: line plugin;
+  plugin_block =
+    library_lines: plugin:
+    "${plugin}_type.pipewire {\n"
+    + concatMapStrings (library_text plugin) library_lines
+    + "}\n";
+  definition_line = name: "<${pipewire}/share/alsa/alsa.conf.d/${name}>\n";
+  alsa_file =
+    library_lines:
+    writeText "asoundrc" (
+      concatMapStrings (plugin_block library_lines) [
+        "pcm"
+        "ctl"
+      ]
+      + concatMapStrings definition_line [
+        "50-pipewire.conf"
+        "99-pipewire-default.conf"
+      ]
+    );
+  plain_alsa_file = alsa_file [ native_line ];
+  compatibility_alsa_file = alsa_file [
+    native_line
+    compatibility_line
+  ];
   filled_settings = filling {
     type = adapter.settings;
     value = { };
@@ -168,50 +213,34 @@ in
   }
   {
     name = "the clock states the rate, the allowed rates and the quantum of the port";
-    outcome = clock_lines default_audio;
-    expectation = [
-      "48000"
-      "48000"
-      "1024"
-    ];
+    outcome = clock_source default_audio;
+    expectation = "${clock_file flavor_clock}";
   }
   {
     name = "the quantum alice prefers reaches her clock, and bob keeps that of the flavor";
     outcome = {
-      alice = clock_lines quantum_audio;
-      bob = clock_lines quantum_audio_bob;
+      alice = clock_source quantum_audio;
+      bob = clock_source quantum_audio_bob;
     };
     expectation = {
-      alice = [
-        "48000"
-        "48000"
-        "256"
-      ];
-      bob = [
-        "48000"
-        "48000"
-        "1024"
-      ];
+      alice = "${clock_file quantum_clock}";
+      bob = "${clock_file flavor_clock}";
     };
   }
   {
     name = "the rates alice prefers reach her clock";
-    outcome = clock_lines rate_audio;
-    expectation = [
-      "48000"
-      "44100 48000"
-      "1024"
-    ];
+    outcome = clock_source rate_audio;
+    expectation = "${clock_file rate_clock}";
   }
   {
     name = "the configuration of alsa names no library of 32 bits by default";
-    outcome = compatibility_libraries default_audio;
-    expectation = null;
+    outcome = alsa_source default_audio;
+    expectation = "${plain_alsa_file}";
   }
   {
     name = "a package of compatibility names its plugins for programs of 32 bits";
-    outcome = compatibility_libraries compatibility_audio;
-    expectation = [ "${compatibility_package}" ];
+    outcome = alsa_source compatibility_audio;
+    expectation = "${compatibility_alsa_file}";
   }
   {
     name =

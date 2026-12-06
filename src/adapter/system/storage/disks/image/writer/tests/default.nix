@@ -5,7 +5,7 @@ let
     fakeroot = "/fakeroot";
     gnused = "/gnused";
     nix = "/nix";
-    transition_program = "/transition";
+    cymenixos = "/cymenixos";
     util-linux = "/util-linux";
     writeShellApplication = application: application;
     text = "truncate --size 1G disk.raw\n";
@@ -21,8 +21,8 @@ in
         "/coreutils"
         "/fakeroot"
         "/gnused"
+        "/cymenixos"
         "/nix"
-        "/transition"
         "/util-linux"
       ];
       text = "truncate --size 1G disk.raw\n";

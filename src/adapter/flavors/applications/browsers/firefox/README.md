@@ -8,8 +8,8 @@ policies of the adapter, which turn off updates, studies, accounts, telemetry, P
 of profiles, the history of forms, the password manager and every suggestion and sponsored site,
 lock the protection against tracking, open the previous session, resolve names over HTTPS through
 the blocking resolver of Mullvad, force HTTPS and lock the preferences of the cache of the canvas
-and of the connections, and the `native_messaging_hosts` of its settings, the connector of GNOME
-by default. Every one of its `language_packs` is installed from Mozilla for the release of the
+and of the connections, and the `native_messaging_hosts` of its settings, none by default, since
+the connector of GNOME needs gnome-shell, which needs systemd. Every one of its `language_packs` is installed from Mozilla for the release of the
 package; where its settings state none, the pack of the language of the region of its user, such as
 `de` for the tag `de-DE`, is the one, and none for English, which Firefox contains, and `user.js`
 requests the tag of the region as the language of Firefox.

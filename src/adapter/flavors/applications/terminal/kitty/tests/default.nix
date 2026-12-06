@@ -4,11 +4,19 @@ let
   inherit (builtins)
     attrNames
     attrValues
+    concatStringsSep
+    elemAt
     filter
+    genList
     head
+    length
     match
     readFile
+    replaceStrings
     ;
+  inherit (cymenixos.appearance) palette_text;
+  inherit (cymenixos.packages) lib writeText;
+  inherit (lib) recursiveUpdate take;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   kitty = cymenixos.tree.nodes."flavors/applications/terminal".adapters.kitty;
   terminal_path = "preferences.alice.flavors.console.applications.terminal";
@@ -81,20 +89,91 @@ let
       );
     in
     (head files).source;
-  setting_line =
-    name: assembled_machine:
-    match "(.*\n)?${name} ([^\n]*)\n.*" (
-      readFile (configuration_source assembled_machine)
-    );
-  setting_value =
-    name: assembled_machine:
-    fixture.second_capture (setting_line name assembled_machine);
-  appearance_values =
-    names: assembled_machine:
+  template = readFile ../foreign_code/kitty.conf;
+  colors_template = readFile ../foreign_code/colors.conf;
+  mark_template = readFile ../foreign_code/mark.conf;
+  mark_lines =
+    marks:
     let
-      value = name: setting_value name assembled_machine;
+      kitty_marks = take 3 marks;
+      mark_line =
+        index:
+        replaceStrings
+          [ "@index@" "@mark@" ]
+          [
+            (toString (index + 1))
+            (elemAt kitty_marks index)
+          ]
+          mark_template;
     in
-    map value names;
+    concatStringsSep "" (genList mark_line (length kitty_marks));
+  colors_text =
+    palette:
+    palette_text palette (
+      replaceStrings [ "@marks@" ] [ (mark_lines palette.terminal.marks) ]
+        colors_template
+    );
+  font_lines = font: ''
+    font_family ${font.family}
+    font_size ${toString font.size}
+
+  '';
+  configuration_text =
+    {
+      font ? null,
+      palette ? null,
+      socket ? "unix:/tmp/kitty",
+    }:
+    replaceStrings
+      [ "@fonts@" "@theme@" "@socket@" "@shell@" ]
+      [
+        (if font == null then "" else font_lines font)
+        (if palette == null then "" else colors_text palette)
+        socket
+        "."
+      ]
+      template;
+  catppuccin =
+    cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
+  catppuccin_settings = filling {
+    type = catppuccin.settings;
+    value = { };
+  };
+  catppuccin_palette =
+    (catppuccin.implementation { settings = catppuccin_settings; })
+    .interface.palette;
+  theme_text = configuration_text { palette = catppuccin_palette; };
+  monospace_font = size: {
+    family = "Iosevka Nerd Font Mono";
+    inherit size;
+  };
+  setting_value =
+    name: text: fixture.second_capture (match "(.*\n)?${name} ([^\n]*)\n.*" text);
+  appearance_values =
+    names: assembled_machine: text:
+    let
+      value = name: setting_value name text;
+    in
+    {
+      source = configuration_source assembled_machine;
+      values = map value names;
+    };
+  expected_values = text: values: {
+    source = "${writeText "kitty.conf" text}";
+    inherit values;
+  };
+  exception_text = configuration_text {
+    palette = recursiveUpdate catppuccin_palette {
+      terminal.regular_colors.blue = "#0000ff";
+    };
+  };
+  larger_font_text = configuration_text { font = monospace_font 14; };
+  family_text = configuration_text {
+    font = {
+      family = "Iosevka Nerd Font";
+      size = 12;
+    };
+  };
   font_names = [
     "font_family"
     "font_size"
@@ -183,18 +262,28 @@ in
   }
   {
     name = "the socket of the entry of alice wins over that of the flavor";
-    outcome = setting_value "listen_on" (machine "unix:/tmp/kitty" alice_socket);
-    expectation = "unix:/tmp/alice";
+    outcome =
+      appearance_values [ "listen_on" ] (machine "unix:/tmp/kitty" alice_socket)
+        (configuration_text {
+          socket = "unix:/tmp/alice";
+        });
+    expectation = expected_values (configuration_text {
+      socket = "unix:/tmp/alice";
+    }) [ "unix:/tmp/alice" ];
   }
   {
     name = "kitty listens on the socket of its remote control";
-    outcome = setting_value "listen_on" flavor_machine;
-    expectation = "unix:/tmp/kitty";
+    outcome = appearance_values [ "listen_on" ] flavor_machine (
+      configuration_text { }
+    );
+    expectation = expected_values (configuration_text { }) [ "unix:/tmp/kitty" ];
   }
   {
     name = "kitty states no font and no color without an appearance";
-    outcome = appearance_values (font_names ++ [ "background" ]) flavor_machine;
-    expectation = [
+    outcome = appearance_values (font_names ++ [ "background" ]) flavor_machine (
+      configuration_text { }
+    );
+    expectation = expected_values (configuration_text { }) [
       null
       null
       null
@@ -202,13 +291,18 @@ in
   }
   {
     name = "the monospace font of the appearance is the font of kitty with its size";
-    outcome = appearance_values font_names (
-      appearance_machine (font_appearance 12) "unix:/tmp/kitty" { }
-    );
-    expectation = [
-      "Iosevka Nerd Font Mono"
-      "12"
-    ];
+    outcome =
+      appearance_values font_names
+        (appearance_machine (font_appearance 12) "unix:/tmp/kitty" { })
+        (configuration_text {
+          font = monospace_font 12;
+        });
+    expectation =
+      expected_values (configuration_text { font = monospace_font 12; })
+        [
+          "Iosevka Nerd Font Mono"
+          "12"
+        ];
   }
   {
     name = "the palette of the theme colors kitty";
@@ -217,8 +311,8 @@ in
       "background"
       "color1"
       "url_color"
-    ] (appearance_machine theme_appearance "unix:/tmp/kitty" { });
-    expectation = [
+    ] (appearance_machine theme_appearance "unix:/tmp/kitty" { }) theme_text;
+    expectation = expected_values theme_text [
       "#cad3f5"
       "#24273a"
       "#ed8796"
@@ -227,8 +321,10 @@ in
   }
   {
     name = "catppuccin macchiato colors kitty as its theme of catppuccin does";
-    outcome = appearance_values (attrNames macchiato_colors) theme_machine;
-    expectation = attrValues macchiato_colors;
+    outcome =
+      appearance_values (attrNames macchiato_colors) theme_machine
+        theme_text;
+    expectation = expected_values theme_text (attrValues macchiato_colors);
   }
   {
     name = "kitty colors one mark of its own for every mark of the theme";
@@ -237,8 +333,8 @@ in
       "mark2_background"
       "mark3_background"
       "mark4_background"
-    ] theme_machine;
-    expectation = [
+    ] theme_machine theme_text;
+    expectation = expected_values theme_text [
       "#b7bdf8"
       "#c6a0f6"
       "#7dc4e4"
@@ -247,41 +343,48 @@ in
   }
   {
     name = "the exception of the terminal of alice binds a color of its own";
-    outcome = setting_value "color4" (
-      appearance_machine theme_appearance "unix:/tmp/kitty" {
+    outcome = appearance_values [ "color4" ] (appearance_machine theme_appearance
+      "unix:/tmp/kitty"
+      {
         alice.applications.terminal.appearance.theme.palette = {
           terminal.regular_colors.blue = "#0000ff";
         };
       }
-    );
-    expectation = "#0000ff";
+    ) exception_text;
+    expectation = expected_values exception_text [ "#0000ff" ];
   }
   {
     name = "the exception of the terminal of alice binds its monospace font";
-    outcome = setting_value "font_size" (
-      appearance_machine (font_appearance 12) "unix:/tmp/kitty" {
+    outcome = appearance_values [ "font_size" ] (appearance_machine
+      (font_appearance 12)
+      "unix:/tmp/kitty"
+      {
         alice.applications.terminal.appearance.fonts.monospace.size = 14;
       }
-    );
-    expectation = "14";
+    ) larger_font_text;
+    expectation = expected_values larger_font_text [ "14" ];
   }
   {
     name = "the exception of the terminal of alice binds a family of its own";
-    outcome = setting_value "font_family" (
-      appearance_machine (font_appearance 12) "unix:/tmp/kitty" {
+    outcome = appearance_values [ "font_family" ] (appearance_machine
+      (font_appearance 12)
+      "unix:/tmp/kitty"
+      {
         alice.applications.terminal.appearance.fonts.monospace.family =
           "Iosevka Nerd Font";
       }
-    );
-    expectation = "Iosevka Nerd Font";
+    ) family_text;
+    expectation = expected_values family_text [ "Iosevka Nerd Font" ];
   }
   {
     name = "the font the entry of alice states wins over that of the flavor";
-    outcome = setting_value "font_size" (
-      appearance_machine (font_appearance 12) "unix:/tmp/kitty" {
+    outcome = appearance_values [ "font_size" ] (appearance_machine
+      (font_appearance 12)
+      "unix:/tmp/kitty"
+      {
         alice.appearance.fonts.monospace.size = 14;
       }
-    );
-    expectation = "14";
+    ) larger_font_text;
+    expectation = expected_values larger_font_text [ "14" ];
   }
 ]

@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
     structure
@@ -12,6 +13,8 @@ let
     suspension = field type.text { };
     shutdown = field type.text { };
     restart = field type.text { };
+    hibernation = field type.text { };
+    logout = field type.text { };
   };
   presence = structure "login presence" {
     device_marker = field type.text { };
@@ -46,6 +49,7 @@ let
   };
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.reboot;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "login" {

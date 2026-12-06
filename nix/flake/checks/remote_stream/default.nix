@@ -1,6 +1,6 @@
 {
   core,
-  machine_run,
+  emulation,
   packages,
   platform,
 }:
@@ -20,7 +20,7 @@ let
   inherit (lib) getExe recursiveUpdate;
   inherit (core) permission process;
   inherit (permission) condition resources;
-  inherit (machine_run)
+  inherit (emulation)
     report_invocation
     rest_invocation
     retried_step
@@ -207,7 +207,7 @@ let
   alice_grant = permission.grant resources.graphics [ "use" ] {
     condition = condition.presence;
   };
-  stream_flavor = recursiveUpdate machine_run.console_flavor {
+  stream_flavor = recursiveUpdate emulation.console_flavor {
     hardware.graphics.virtio.adapter = "mesa";
     audio.server.adapter = "pipewire";
     session = {
@@ -247,7 +247,7 @@ let
     };
   };
   machine = platform.machine {
-    system = recursiveUpdate machine_run.system {
+    system = recursiveUpdate emulation.system {
       users.accounts.alice = { };
     };
     flavors = {
@@ -257,7 +257,7 @@ let
     preferences.alice.session.audio.adapter = "pipewire";
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "remote_stream";
   inherit machine;
   boot_source = "kernel";

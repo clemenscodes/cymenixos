@@ -2,6 +2,7 @@
 let
   inherit (core) authority composition;
   inherit (core.module_system)
+    cardinality
     cost
     port
     tree
@@ -9,17 +10,22 @@ let
   directory = declaration: children: { inherit declaration children; };
   scope = directory null;
   machine_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.migration;
     markers = [ authority.machine_marker ];
   };
   account_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.activation;
     markers = [ authority.account_marker ];
   };
-  bare_port = port { adapter_cost = cost.activation; };
-  preferences_port = port {
+  bare_port = port {
+    adapters = cardinality.optional;
     adapter_cost = cost.activation;
-    entry = "user";
+  };
+  preferences_port = port {
+    adapters = cardinality.multiple "user";
+    adapter_cost = cost.activation;
     markers = [ authority.account_marker ];
     binding = {
       port = checked_tree.ports.flavors;
@@ -31,8 +37,8 @@ let
     flavors =
       directory
         (port {
+          adapters = cardinality.multiple "flavor";
           adapter_cost = cost.reboot;
-          entry = "flavor";
           markers = [ authority.machine_marker ];
         })
         {

@@ -15,8 +15,9 @@ the name of the settings in its place, the attribute of the machine generation, 
 request `switch` or `boot` of `cymenixos`, and the hint to `sw-boot` where a switch needs a
 reboot.
 
-The configuration of nix is a store path that nothing builds, so a file alice includes shows as
-another path for her, while bob keeps the configuration of the flavor. A flavor without the store
+The configuration of nix is a store path that nothing builds, so the configuration of alice is the
+path of a file whose text includes her file, while bob keeps the path of the empty configuration of
+the flavor. A flavor without the store
 of packages refuses the package manager of every user with an error at its path.
 
 The flake of alice with its source copies the source to the flake through the step

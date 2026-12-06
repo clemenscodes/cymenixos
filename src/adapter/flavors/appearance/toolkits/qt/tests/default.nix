@@ -1,14 +1,19 @@
 { cymenixos, platform, ... }:
 let
   inherit (cymenixos) filling type;
-  inherit (cymenixos.tree) nodes;
   inherit (builtins)
     elemAt
     filter
     head
-    readFile
     ;
-  qt = nodes."flavors/appearance/toolkits".adapters.qt;
+  stub_packages = cymenixos.packages // {
+    writeText = _: text: text;
+  };
+  qt = import ../. {
+    cymenixos = cymenixos // {
+      packages = stub_packages;
+    };
+  };
   toolkit_node =
     exception:
     filling {
@@ -45,7 +50,7 @@ let
       path_presence = file: file.path == ".config/${program}/${program}.conf";
       files = filter path_presence stated_home.files;
     in
-    readFile (head files).source;
+    (head files).source;
   exception_home =
     dependencies:
     (elemAt (outcome { icons.name = "Papirus-Light"; } dependencies).contributions

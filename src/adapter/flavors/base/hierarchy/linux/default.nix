@@ -13,7 +13,6 @@ let
     plan_file
     ports
     process
-    transition_program
     ;
   inherit (cymenixos.packages)
     concatText
@@ -173,7 +172,7 @@ adapter {
         standard_hierarchy.programs
         ++ userland.packages
         ++ node.programs
-        ++ [ transition_program ];
+        ++ [ cymenixos.packages.cymenixos ];
       programs = system_programs {
         paths = stated_programs ++ values [ "programs" ] contributions;
         outputs = unique (values [ "package_outputs" ] contributions);
@@ -268,7 +267,7 @@ adapter {
       ]
       ++ values [ "steps" "transition" ] contributions;
       activation_invocation = {
-        program = "${transition_program}/bin/cymenixos";
+        program = "${cymenixos.packages.cymenixos}/bin/cymenixos";
         arguments = [
           (process.argument.text "activate")
           (process.argument.kernel_parameter "init")

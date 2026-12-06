@@ -1,12 +1,12 @@
 {
   callPackage,
   core,
-  machine_run,
+  emulation,
   platform,
 }:
 let
   machines = callPackage ../installation/machines {
-    inherit core machine_run platform;
+    inherit core emulation platform;
   };
   inherit (machines) installation_boot;
   inspection_boot = {
@@ -15,7 +15,7 @@ let
     success_report = "probe: install refused contradiction";
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "storage_plan";
   machine = machines.installer;
   report_tag = "storage_plan";

@@ -1,4 +1,4 @@
-{ cymenixos, ... }:
-cymenixos.settings.system.hardware.firmware {
+{ cymenixos }:
+cymenixos.lib.x86_64-linux.ports.system.hardware.firmware {
   platform = ./platform;
 }

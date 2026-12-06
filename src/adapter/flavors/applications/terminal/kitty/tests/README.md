@@ -8,3 +8,9 @@ of her entry, which wins over the socket of the flavor and changes the configura
 monospace font, its size and the theme of the appearance, which each change the configuration, the
 exception of the appearance at her terminal, and the font of her entry, which wins over the font of
 the flavor.
+
+No case reads a file that a build produced, so the cases evaluate without building anything. A
+case states the configuration it expects, built from the templates of `foreign_code` with the
+font, the palette of the theme and the socket, compares the path in the store that the adapter
+names with the path of `writeText` of that text, which is the same exactly when the text is the
+same, and reads the font, the colors, the marks and the socket from that text.

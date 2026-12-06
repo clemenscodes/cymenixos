@@ -5,14 +5,14 @@
   cryptsetup,
   nix,
   lib,
-  machine_run,
+  emulation,
   platform,
   util-linux,
   writeShellApplication,
 }:
 let
   inherit (core) authentication process;
-  inherit (machine_run) report_program rest_invocation;
+  inherit (emulation) report_program rest_invocation;
   target_serial = "cymenixos-target";
   spare_serial = "cymenixos-spare";
   target_disk = "/dev/disk/by-id/virtio-${target_serial}";
@@ -105,7 +105,7 @@ let
         disks.adapter = "device";
       };
     };
-  target_flavor = lib.recursiveUpdate machine_run.console_flavor {
+  target_flavor = lib.recursiveUpdate emulation.console_flavor {
     base.userland.adapter = "busybox";
   };
   target_machine =
@@ -129,7 +129,7 @@ let
     notes_format = "btrfs";
     secrets_encryption = "ciphertext";
   };
-  cymenixos = "${platform.transition_program}/bin/cymenixos";
+  cymenixos = "${platform.packages.cymenixos}/bin/cymenixos";
   spare_disk = "/dev/disk/by-id/virtio-${spare_serial}";
   passphrase = "test-passphrase";
   key_file = "/run/passphrase";
@@ -237,7 +237,7 @@ let
     process.invocation "${migration_probe}/bin/migration-probe"
       [ ];
   migration_step = process.step "migration" migration_invocation { };
-  installer_flavor = removeAttrs machine_run.console_flavor [ "session" ] // {
+  installer_flavor = removeAttrs emulation.console_flavor [ "session" ] // {
     services.programs.migration = {
       adapter = "plan";
       output = "console";
@@ -247,7 +247,7 @@ let
     };
   };
   installer = platform.machine {
-    inherit (machine_run) system;
+    inherit (emulation) system;
     flavors = {
       default_flavor = "console";
       console = installer_flavor;
@@ -271,7 +271,7 @@ let
     success_report = "cymenixos login:";
   };
 in
-machine_run.gate {
+emulation.gate {
   name = "storage_migration";
   machine = installer;
   report_tag = "storage_migration";

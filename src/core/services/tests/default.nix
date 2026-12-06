@@ -27,7 +27,10 @@ let
       }
     );
   probe = core.process.invocation "/usr/bin/test" [ "-S" ];
-  bus_port = core.module_system.port { adapter_cost = null; };
+  bus_port = core.module_system.port {
+    adapters = core.module_system.cardinality.optional;
+    adapter_cost = null;
+  };
 in
 [
   {

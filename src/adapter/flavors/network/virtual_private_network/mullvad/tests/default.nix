@@ -7,9 +7,14 @@ let
     filter
     head
     match
-    readFile
     ;
-  inherit (cymenixos) filling type;
+  inherit (cymenixos) filling packages type;
+  inherit (packages)
+    coreutils
+    gnused
+    writeShellApplication
+    ;
+  mullvad_package = packages.mullvad;
   node_path = "flavors/network/virtual_private_network";
   mullvad = cymenixos.tree.nodes.${node_path}.adapters.mullvad;
   filled_settings = filling {
@@ -42,16 +47,60 @@ let
     };
   implementation = implementation_outcome node;
   isolated = implementation null;
-  configuration_pattern = ".*\nwhile ! \"([^\"]*)\"; do\n.*";
-  local_network_line =
+  setup_program =
     local_network:
     let
       outcome = implementation_outcome (node // { inherit local_network; }) null;
-      setup_text = readFile (setup outcome).invocation.program;
-      configuration_program = head (match configuration_pattern setup_text);
-      configuration_text = readFile configuration_program;
     in
-    match ".*\n(mullvad lan set [a-z]+)\n.*" configuration_text;
+    (setup outcome).invocation.program;
+  account_filter = "sed --quiet '/account:/s/.* //p'";
+  blocking_options = "";
+  configuration_script =
+    local_network_line:
+    writeShellApplication {
+      name = "mullvad-configuration";
+      runtimeInputs = [
+        mullvad_package
+        coreutils
+        gnused
+      ];
+      text = ''
+        account="$(cat "/run/secrets/account")"
+        current_account="$(mullvad account get | ${account_filter})"
+        if [ "$current_account" != "$account" ]; then
+          mullvad account login "$account"
+        fi
+        mullvad auto-connect set on
+        ${local_network_line}
+        mullvad dns set default ${blocking_options}
+        mullvad disconnect
+        sleep 0.1
+        mullvad connect
+      '';
+    };
+  setup_script =
+    local_network_line:
+    let
+      configuration = configuration_script local_network_line;
+    in
+    writeShellApplication {
+      name = "mullvad-setup";
+      runtimeInputs = [
+        mullvad_package
+        coreutils
+      ];
+      text = ''
+        while ! mullvad status > /dev/null; do
+          sleep 1
+        done
+        while ! "${configuration}/bin/mullvad-configuration"; do
+          sleep 60
+        done
+        exec sleep infinity
+      '';
+    };
+  setup_file =
+    local_network_line: "${setup_script local_network_line}/bin/mullvad-setup";
   resolved = implementation {
     record_program = "/nix/store/hash-openresolv/bin/resolvconf";
   };
@@ -96,13 +145,13 @@ in
   }
   {
     name = "mullvad keeps the local network reachable or blocks it as the port states";
-    outcome = map local_network_line [
+    outcome = map setup_program [
       "access"
       "isolation"
     ];
-    expectation = [
-      [ "mullvad lan set allow" ]
-      [ "mullvad lan set block" ]
+    expectation = map setup_file [
+      "mullvad lan set allow"
+      "mullvad lan set block"
     ];
   }
   {
@@ -153,16 +202,8 @@ in
   }
   {
     name = "the setup of a mullvad retries its configuration every minute and rests";
-    outcome =
-      let
-        setup_text = readFile (setup isolated).invocation.program;
-        retry_pattern =
-          ".*\nwhile ! \"/nix/store/[a-z0-9]+-mullvad-configuration/bin/"
-          + "mullvad-configuration\"; do\n  sleep 60\ndone\n"
-          + "exec sleep infinity\n+";
-      in
-      match retry_pattern setup_text;
-    expectation = [ ];
+    outcome = (setup isolated).invocation.program;
+    expectation = setup_file "mullvad lan set block";
   }
   {
     name = "a mullvad makes its directories and loads tun after the activation";

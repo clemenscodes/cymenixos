@@ -2,9 +2,27 @@
 let
   inherit (builtins)
     attrNames
+    attrValues
+    concatMap
+    concatStringsSep
     elem
+    filter
     match
     readFile
+    replaceStrings
+    ;
+  inherit (cymenixos.packages)
+    lib
+    writeText
+    zsh-autosuggestions
+    zsh-history-substring-search
+    zsh-syntax-highlighting
+    ;
+  inherit (lib)
+    foldr
+    optional
+    optionalString
+    take
     ;
   inherit (cymenixos)
     filling
@@ -31,14 +49,103 @@ let
   zsh_flavor.session.shell.adapter = "zsh";
   zsh_instance = shell_instance { flavor = zsh_flavor; };
   inherit (zsh_instance) contributions interface;
-  run_commands =
+  run_command_source =
     instance_arguments:
     let
       run_command_instance = shell_instance instance_arguments;
     in
-    readFile (file_source ".config/zsh/.zshrc" run_command_instance.contributions);
+    file_source ".config/zsh/.zshrc" run_command_instance.contributions;
+  run_command_template = readFile ../foreign_code/zshrc;
+  highlighting_template = readFile ../foreign_code/highlighting.zsh;
+  quotation = text: "'${replaceStrings [ "'" ] [ "'\\''" ] text}'";
+  language_texts =
+    part: stated_work:
+    let
+      text = stated_work.initialization.${part}.zsh or null;
+    in
+    optional (text != null) text;
+  initialization_text =
+    part: stated_contributions:
+    concatStringsSep "\n" (concatMap (language_texts part) stated_contributions);
+  record_aliases = stated_record: aliases: aliases // stated_record.value.aliases;
+  catppuccin =
+    cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
+  catppuccin_settings = filling {
+    type = catppuccin.settings;
+    value = { };
+  };
+  catppuccin_palette =
+    (catppuccin.implementation { settings = catppuccin_settings; })
+    .interface.palette;
+  run_command_text =
+    {
+      settings ? { },
+      records ? [ ],
+      palette ? null,
+    }:
+    let
+      stated_settings = filling {
+        type = adapter.settings;
+        value = settings;
+      };
+      stated_contributions = map (stated_record: stated_record.value) records;
+      aliases = foldr record_aliases { } records // stated_settings.aliases;
+      alias_line = name: "alias -- ${name}=${quotation aliases.${name}}";
+      replacements = {
+        "@zsh@" = "${stated_settings.package}";
+        "@zsh_autosuggestions@" = "${zsh-autosuggestions}";
+        "@plugins@" = concatStringsSep " " stated_settings.plugins;
+        "@history_size@" = toString stated_settings.history.size;
+        "@highlighting_styles@" = optionalString (palette != null) (
+          cymenixos.appearance.palette_text palette highlighting_template
+        );
+        "@initializations@" = initialization_text "body" stated_contributions;
+        "@closing_initializations@" =
+          initialization_text "conclusion" stated_contributions;
+        "@initialization@" = stated_settings.initialization;
+        "@aliases@" = concatStringsSep "\n" (map alias_line (attrNames aliases));
+        "@zsh_syntax_highlighting@" = "${zsh-syntax-highlighting}";
+        "@zsh_history_substring_search@" = "${zsh-history-substring-search}";
+      };
+    in
+    replaceStrings (attrNames replacements) (attrValues replacements)
+      run_command_template;
+  shell_records =
+    {
+      flavor,
+      alice ? { },
+      user ? "alice",
+    }:
+    let
+      assembly = fixture.machine { inherit flavor alice; };
+      shell_record =
+        stated_record:
+        stated_record.receiver_path == [
+          "flavors"
+          "session"
+          "shell"
+        ]
+        &&
+          take 2 stated_record.path == [
+            "preferences"
+            user
+          ];
+    in
+    filter shell_record assembly.outcome.contribution_records;
+  text_source = text: "${writeText "zshrc" text}";
   line_presence = pattern: text: match "(.*\n)?${pattern}\n.*" text != null;
-  run_command_presence = pattern: line_presence pattern zsh_run_commands;
+  run_command_line = pattern: instance_arguments: text: {
+    source = run_command_source instance_arguments;
+    line = line_presence pattern text;
+  };
+  expected_line = text: {
+    source = text_source text;
+    line = true;
+  };
+  zsh_text = run_command_text {
+    records = shell_records { flavor = zsh_flavor; };
+  };
+  run_command_presence = pattern: line_presence pattern zsh_text;
   shell_node = filling {
     type = adapter.port.settings;
     value = { };
@@ -70,12 +177,13 @@ let
     (record "first" { g = "lazygit"; })
     (record "second" { g = "git"; })
   ];
-  alias_text =
+  alias_source =
     outcome:
-    readFile (
-      file_source ".config/zsh/.zshrc" (fixture.implementation_values outcome)
-    );
-  zsh_run_commands = run_commands { flavor = zsh_flavor; };
+    file_source ".config/zsh/.zshrc" (fixture.implementation_values outcome);
+  tig_text = run_command_text {
+    settings.aliases.g = "tig";
+    records = rival_records;
+  };
   settings_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -106,9 +214,39 @@ let
   theme_flavor = zsh_flavor // {
     appearance.theme.adapter = "catppuccin";
   };
-  themed_run_commands = run_commands { flavor = theme_flavor; };
+  theme_text = run_command_text {
+    records = shell_records { flavor = theme_flavor; };
+    palette = catppuccin_palette;
+  };
   style_presence =
-    pattern: line_presence "ZSH_HIGHLIGHT_STYLES[[]${pattern}" themed_run_commands;
+    pattern: line_presence "ZSH_HIGHLIGHT_STYLES[[]${pattern}" theme_text;
+  prompt_text = run_command_text {
+    records = shell_records { flavor = prompt_flavor; };
+  };
+  multiplexer_text = run_command_text {
+    records = shell_records { flavor = multiplexer_flavor; };
+  };
+  history_text = run_command_text {
+    settings.history.size = 500;
+    records = shell_records {
+      flavor = zsh_flavor;
+      alice = history_preference;
+    };
+  };
+  alias_preference_text = run_command_text {
+    settings.aliases.ll = "ls -l";
+    records = shell_records {
+      flavor = zsh_flavor;
+      alice = alias_preference;
+    };
+  };
+  bob_text = run_command_text {
+    records = shell_records {
+      flavor = zsh_flavor;
+      alice = history_preference;
+      user = "bob";
+    };
+  };
   program_pattern = "/nix/store/[a-z0-9]+-zsh-[0-9.]+/bin/zsh";
 in
 [
@@ -213,18 +351,24 @@ in
   }
   {
     name = "zsh runs no program of another role and no path of one machine";
-    outcome = map run_command_presence [
-      ".*nvim.*"
-      ".*lfcd.*"
-      ".*EXPLORER.*"
-      ".*/mnt/raid.*"
-    ];
-    expectation = [
-      false
-      false
-      false
-      false
-    ];
+    outcome = {
+      source = run_command_source { flavor = zsh_flavor; };
+      lines = map run_command_presence [
+        ".*nvim.*"
+        ".*lfcd.*"
+        ".*EXPLORER.*"
+        ".*/mnt/raid.*"
+      ];
+    };
+    expectation = {
+      source = text_source zsh_text;
+      lines = [
+        false
+        false
+        false
+        false
+      ];
+    };
   }
   {
     name = "two contributions of one alias with different values are an error naming both";
@@ -239,12 +383,12 @@ in
     name = "an alias of the settings of zsh wins over every contribution";
     outcome = {
       inherit (alias_outcome { aliases.g = "tig"; } rival_records) errors;
-      line = line_presence "alias -- g='tig'" (
-        alias_text (alias_outcome { aliases.g = "tig"; } rival_records)
-      );
+      source = alias_source (alias_outcome { aliases.g = "tig"; } rival_records);
+      line = line_presence "alias -- g='tig'" tig_text;
     };
     expectation = {
       errors = [ ];
+      source = text_source tig_text;
       line = true;
     };
   }
@@ -255,70 +399,79 @@ in
   }
   {
     name = "the initialization of a prompt reaches the run commands of zsh";
-    outcome = line_presence ".*/bin/starship init zsh[)]\"" (run_commands {
+    outcome = run_command_line ".*/bin/starship init zsh[)]\"" {
       flavor = prompt_flavor;
-    });
-    expectation = true;
+    } prompt_text;
+    expectation = expected_line prompt_text;
   }
   {
     name = "the conclusion of a multiplexer reaches the run commands of zsh";
-    outcome = line_presence "tma[(][)] [{]" (run_commands {
+    outcome = run_command_line "tma[(][)] [{]" {
       flavor = multiplexer_flavor;
-    });
-    expectation = true;
+    } multiplexer_text;
+    expectation = expected_line multiplexer_text;
   }
   {
     name = "the history alice prefers reaches the run commands of alice";
-    outcome = line_presence "HISTSIZE=\"500\"" (run_commands {
+    outcome = run_command_line "HISTSIZE=\"500\"" {
       flavor = zsh_flavor;
       alice = history_preference;
-    });
-    expectation = true;
+    } history_text;
+    expectation = expected_line history_text;
   }
   {
     name = "an alias alice prefers reaches the run commands of alice";
-    outcome = line_presence "alias -- ll='ls -l'" (run_commands {
+    outcome = run_command_line "alias -- ll='ls -l'" {
       flavor = zsh_flavor;
       alice = alias_preference;
-    });
-    expectation = true;
+    } alias_preference_text;
+    expectation = expected_line alias_preference_text;
   }
   {
     name = "what alice prefers leaves the run commands of bob as they are";
-    outcome = line_presence "HISTSIZE=\"10000\"" (run_commands {
+    outcome = run_command_line "HISTSIZE=\"10000\"" {
       flavor = zsh_flavor;
       alice = history_preference;
       user = "bob";
-    });
-    expectation = true;
+    } bob_text;
+    expectation = expected_line bob_text;
   }
   {
     name = "the palette of the theme colors the highlighting of zsh";
-    outcome =
-      line_presence "ZSH_HIGHLIGHT_STYLES[[]command[]]='fg=#a6da95'"
-        (run_commands {
-          flavor = theme_flavor;
-        });
-    expectation = true;
+    outcome = run_command_line "ZSH_HIGHLIGHT_STYLES[[]command[]]='fg=#a6da95'" {
+      flavor = theme_flavor;
+    } theme_text;
+    expectation = expected_line theme_text;
   }
   {
     name = "the palette colors separators, options and the arguments of a command";
-    outcome = map style_presence [
-      "commandseparator[]]='fg=#ed8796'"
-      "path_pathseparator[]]='fg=#ed8796,underline'"
-      "double-hyphen-option[]]='fg=#eed49f'"
-      "arg0[]]='fg=#cad3f5'"
-    ];
-    expectation = [
-      true
-      true
-      true
-      true
-    ];
+    outcome = {
+      source = run_command_source { flavor = theme_flavor; };
+      styles = map style_presence [
+        "commandseparator[]]='fg=#ed8796'"
+        "path_pathseparator[]]='fg=#ed8796,underline'"
+        "double-hyphen-option[]]='fg=#eed49f'"
+        "arg0[]]='fg=#cad3f5'"
+      ];
+    };
+    expectation = {
+      source = text_source theme_text;
+      styles = [
+        true
+        true
+        true
+        true
+      ];
+    };
   }
   {
     name = "zsh states no style of the highlighting without a theme";
-    outcome = line_presence ".*ZSH_HIGHLIGHT_STYLES[[].*" zsh_run_commands;
-    expectation = false;
+    outcome = run_command_line ".*ZSH_HIGHLIGHT_STYLES[[].*" {
+      flavor = zsh_flavor;
+    } zsh_text;
+    expectation = {
+      source = text_source zsh_text;
+      line = false;
+    };
   }
 ]

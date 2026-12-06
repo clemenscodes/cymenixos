@@ -1,9 +1,9 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
@@ -15,9 +15,8 @@ let
   };
 in
 port {
+  adapters = cardinality.multiple "volume";
   adapter_cost = cost.installation;
-  entry = "volume";
-  presence = presence.requirement;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "volume" {
     size = field (type.option type.text) {

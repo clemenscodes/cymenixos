@@ -1,18 +1,17 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     port
-    presence
     structure
     type
     ;
   inherit (structure) field;
 in
 port {
+  adapters = cardinality.multiple "disk";
   adapter_cost = cost.installation;
-  entry = "disk";
-  presence = presence.requirement;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "disk" {
     serial = field type.text { cost = cost.installation; };

@@ -1,18 +1,18 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos)
+    cardinality
     cost
     linux
     port
-    presence
     structure
     type
     ;
   inherit (structure) field;
 in
 port {
+  adapters = cardinality.required;
   adapter_cost = cost.migration;
-  presence = presence.requirement;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "users" {
     accounts = field (type.map linux.structures.login.login) { default = { }; };

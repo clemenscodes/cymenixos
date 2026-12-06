@@ -4,6 +4,9 @@ The adapter `quickshell` of the role `flavors.(flavor).session.desktop.panel`: Q
 with the `configuration` its settings name, `cymenix` by default, whose directory of
 QML is `foreign_code/cymenix` beside this file unless the settings name another, placed at
 `.config/quickshell/<name>` in the home of its user. Its part `panel_configuration` replaces the
+`PowerMenu.qml` of `cymenix` with the programs of the actions of the login, `lock`, `logout`,
+`suspension` and `hibernation` after a lock, `restart` and `shutdown`, and leaves out every entry
+where the flavor has no login with actions. It replaces the
 `Theme.qml` of `cymenix` with that file filled with the palette of the theme and the family and
 the size of the monospace font of the appearance, each with the exception of the appearance of the
 node laid over it, or with the look of `foreign_code/default_look.json` where the person has

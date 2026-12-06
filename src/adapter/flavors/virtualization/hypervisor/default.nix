@@ -9,10 +9,10 @@ let
     ;
   inherit (cymenixos)
     authority
+    cardinality
     cost
     error
     port
-    presence
     structure
     type
     ;
@@ -96,8 +96,8 @@ let
   }) { errors = hook_errors; };
 in
 port {
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
-  presence = presence.option;
   markers = [ authority.machine_marker ];
   settings = structure "hypervisor" {
     authority = field authorities { default = "account"; };

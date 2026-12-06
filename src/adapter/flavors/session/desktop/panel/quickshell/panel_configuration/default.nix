@@ -2,6 +2,7 @@
   stdenvNoCC,
   source,
   theme_file,
+  power_menu_file,
 }:
 stdenvNoCC.mkDerivation {
   name = "cymenix";
@@ -11,5 +12,6 @@ stdenvNoCC.mkDerivation {
     cp --recursive . "$out"
     chmod --recursive u+w "$out"
     cp "${theme_file}" "$out/Theme.qml"
+    cp "${power_menu_file}" "$out/PowerMenu.qml"
   '';
 }

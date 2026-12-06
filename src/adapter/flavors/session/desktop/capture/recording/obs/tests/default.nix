@@ -7,7 +7,9 @@ let
     head
     match
     readFile
+    replaceStrings
     ;
+  inherit (cymenixos.packages) writeText;
   inherit (cymenixos)
     contribution
     filling
@@ -67,14 +69,42 @@ let
   };
   basic_path = ".config/obs-studio/basic/profiles/Default/basic.ini";
   websocket_path = ".config/obs-studio/plugin_config/obs-websocket/config.json";
-  profile_value =
-    name: assembly:
+  profile_source =
+    assembly:
     let
       files = contribution.values [ "files" ] assembly.contributions;
       profile_presence = file: file.path == basic_path;
-      profile_text = readFile (head (filter profile_presence files)).source;
     in
-    second_capture (match "(.*\n)?${name}=([^\n]*)\n.*" profile_text);
+    (head (filter profile_presence files)).source;
+  profile_template = readFile ../foreign_code/basic.ini;
+  profile_text =
+    {
+      directory,
+      stream_encoder ? "obs_x264",
+    }:
+    replaceStrings
+      [
+        "@recording_directory@"
+        "@recording_encoder@"
+        "@stream_encoder@"
+      ]
+      [
+        directory
+        "obs_x264"
+        stream_encoder
+      ]
+      profile_template;
+  expected_profile_source =
+    profile: "${writeText "basic.ini" (profile_text profile)}";
+  profile_value =
+    name: profile:
+    second_capture (match "(.*\n)?${name}=([^\n]*)\n.*" (profile_text profile));
+  stream_profile = {
+    directory = "/home/alice/Videos";
+    stream_encoder = "obs_nvenc_h264_tex";
+  };
+  default_profile.directory = "/home/alice/Videos";
+  clip_profile.directory = "/home/alice/Clips";
 in
 [
   {
@@ -159,24 +189,32 @@ in
   }
   {
     name = "the encoder of the stream is the encoder of the profile of obs";
-    outcome = profile_value "Encoder" (
-      recorder (videos {
-        encoders.stream = "obs_nvenc_h264_tex";
-      })
-    );
-    expectation = "obs_nvenc_h264_tex";
+    outcome = {
+      source = profile_source (
+        recorder (videos {
+          encoders.stream = "obs_nvenc_h264_tex";
+        })
+      );
+      encoder = profile_value "Encoder" stream_profile;
+    };
+    expectation = {
+      source = expected_profile_source stream_profile;
+      encoder = "obs_nvenc_h264_tex";
+    };
   }
   {
     name = "the place videos of the directories of the person receives the recordings";
     outcome = {
-      default_directory = profile_value "RecFilePath" (recorder (videos { }));
-      own_directory = profile_value "RecFilePath" (
-        recorder_instance (videos { }) clips
-      );
+      default_directory = profile_source (recorder (videos { }));
+      own_directory = profile_source (recorder_instance (videos { }) clips);
+      default_path = profile_value "RecFilePath" default_profile;
+      own_path = profile_value "RecFilePath" clip_profile;
     };
     expectation = {
-      default_directory = "/home/alice/Videos";
-      own_directory = "/home/alice/Clips";
+      default_directory = expected_profile_source default_profile;
+      own_directory = expected_profile_source clip_profile;
+      default_path = "/home/alice/Videos";
+      own_path = "/home/alice/Clips";
     };
   }
   {
