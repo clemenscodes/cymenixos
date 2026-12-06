@@ -1,0 +1,7 @@
+# Removable storage
+
+The port `flavors.(flavor).applications.files.removable_storage`: the program with which a person
+mounts the removable storage of the machine, such as a stick of USB, in its graphical session, and
+sees it in the tray of the panel. It needs the removable storage of the machine,
+`flavors.(flavor).hardware.peripherals.removable_storage`, whose daemon mounts on its behalf, so a
+flavor that states the program without it is an error that names both sides.
