@@ -56,15 +56,24 @@ let
     ];
   restriction =
     host: if host.identity.offering == "exclusivity" then "yes" else null;
+  remote_forwarding_option =
+    forwarding:
+    nameValuePair "RemoteForward" "${forwarding.host_socket} ${forwarding.local_socket}";
   host_block =
     name: host:
-    block "Host ${name}" [
-      (nameValuePair "HostKeyAlias" host.key_alias)
-      (nameValuePair "HostName" host.address)
-      (nameValuePair "IdentitiesOnly" (restriction host))
-      (nameValuePair "IdentityFile" host.identity.file)
-      (nameValuePair "User" host.account)
-    ];
+    let
+      forwarding_options = map remote_forwarding_option host.forwardings.remote;
+    in
+    block "Host ${name}" (
+      [
+        (nameValuePair "HostKeyAlias" host.key_alias)
+        (nameValuePair "HostName" host.address)
+        (nameValuePair "IdentitiesOnly" (restriction host))
+        (nameValuePair "IdentityFile" host.identity.file)
+        (nameValuePair "User" host.account)
+      ]
+      ++ forwarding_options
+    );
   host_blocks =
     name: host:
     optional (host.fallback != null) (fallback_block name host)

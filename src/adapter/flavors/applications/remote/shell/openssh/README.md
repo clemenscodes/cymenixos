@@ -8,6 +8,8 @@ as `HostKeyAlias`, its account as `User` and the file of its identity as `Identi
 identity whose offering is `exclusivity` adds `IdentitiesOnly yes`, so ssh offers that identity
 alone. A host with a fallback has a block `Match originalhost` before its own, which sets the
 address of the fallback as `HostName` whenever the program of its condition exits with success.
+Every remote forwarding of a host is a line `RemoteForward <host socket> <local socket>` of its
+block, after its other lines, in the order the host states them.
 
 The agent of OpenSSH is a service of the user at `$XDG_RUNTIME_DIR/ssh-agent`, which
 `SSH_AUTH_SOCK` names for every session of the user as `${XDG_RUNTIME_DIR}/ssh-agent`, the form

@@ -87,4 +87,31 @@ in
     outcome = host_errors (server // { user = "alice"; });
     expectation = [ "field_excess" ];
   }
+  {
+    name = "a host forwards a socket here to a socket on the host";
+    outcome = host_errors (
+      server
+      // {
+        forwardings.remote = [
+          {
+            host_socket = "/run/user/1000/gnupg/d.remote/S.gpg-agent";
+            local_socket = "/run/user/1000/gnupg/S.gpg-agent.extra";
+          }
+        ];
+      }
+    );
+    expectation = [ ];
+  }
+  {
+    name = "a forwarding without the socket here misses a field";
+    outcome = host_errors (
+      server
+      // {
+        forwardings.remote = [
+          { host_socket = "/run/user/1000/gnupg/d.remote/S.gpg-agent"; }
+        ];
+      }
+    );
+    expectation = [ "field_absence" ];
+  }
 ]

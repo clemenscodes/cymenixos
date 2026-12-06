@@ -158,4 +158,22 @@ in
       bob = configuration_file server_text;
     };
   }
+  {
+    name = "a remote forwarding is a line RemoteForward of its host";
+    outcome = configuration {
+      server = server // {
+        forwardings.remote = [
+          {
+            host_socket = "/run/remote/S.gpg-agent";
+            local_socket = "/run/local/S.gpg-agent.extra";
+          }
+        ];
+      };
+    };
+    expectation = configuration_file ''
+      Host server
+        HostName 192.0.2.1
+        RemoteForward /run/remote/S.gpg-agent /run/local/S.gpg-agent.extra
+    '';
+  }
 ]

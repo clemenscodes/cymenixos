@@ -9,7 +9,11 @@ name the person calls it, each with its `address`, the `account` the person logs
 key the person proves itself with, and its `offering`, `inclusion` by default, which offers that
 identity beside every other, or `exclusivity`, which offers that identity alone. A host with a
 `fallback` is reached at the `address` of the fallback whenever the program of its `condition`
-exits with success, such as a program that finds the address of the host unreachable.
+exits with success, such as a program that finds the address of the host unreachable. Its
+`forwardings.remote` are sockets of this machine that the host reaches while the person is
+connected, each with the `host_socket` it binds on the host and the `local_socket` it leads to
+here, such as the extra socket of the gpg-agent of the person, so a program on the host signs with
+the card plugged into this machine and asks for its PIN and its touch here.
 
 The server through which other machines reach the shell of this machine is the port
 `flavors.(flavor).network.remote.shell`.
