@@ -181,6 +181,14 @@ let
     intersectAttrs hyprland.override.__functionArgs compositor_arguments
   );
   compositor_path = replaceStrings [ "${hyprland}" ] [ "${compositor}" ];
+  portal_exit_patch = ''
+    substituteInPlace src/main.cpp \
+      --replace-fail "g_pPortalManager->init();" \
+        "g_pPortalManager->init(); static_cast<void>(g_pPortalManager.release());"
+    substituteInPlace src/core/PortalManager.cpp \
+      --replace-fail '"sleep 5 && kill -9 {}", m_iPID' \
+        '"sleep 5 && if [ -d /proc/{0} ]; then kill -9 {0}; fi", m_iPID'
+  '';
   network_file_system = nfs-utils.override { enableSystemd = false; };
   session_tracking_flag =
     replaceStrings
@@ -447,6 +455,7 @@ let
       xdg-desktop-portal-hyprland.overrideAttrs
         (previous: {
           postInstall = compositor_path previous.postInstall;
+          postPatch = (previous.postPatch or "") + portal_exit_patch;
         });
     msmtp = msmtp.override { withSystemd = false; };
     bluez = bluez.override { udev = eudev; };

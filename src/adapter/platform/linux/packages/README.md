@@ -42,6 +42,14 @@ its own sd-login, but `pam_limits` runs in its host, and in a host that links `l
 as `sddm-helper` or `hyprlock`, a limit `maxlogins` counts no session until the packages are
 built without systemd.
 
+`xdg-desktop-portal-hyprland` ends without destroying its manager a second time: once its loop
+ends, as when its session bus restarts, it releases its objects of Wayland and disconnects from the
+display itself, and upstream the destructor of its global manager then destroyed an output of
+Wayland on that closed display at the exit of the process, which ended it with a segmentation
+fault. The patch releases the manager after its loop, so the process ends with zero. Its end also
+starts a shell that kills the process after five seconds should it still run, and that shell
+reported a missing process after every regular end; it now kills only a process that still runs.
+
 The platform applies these packages as an overlay to the whole set of packages of nixpkgs, so
 every package that depends on one of them is built against it. In that overlay `systemd`,
 `systemdMinimal` and `systemdLibs` are `absent-service-manager`, a package available on no
