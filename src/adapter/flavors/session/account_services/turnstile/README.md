@@ -63,7 +63,11 @@ of its own over that directory. Since the desktop starts the program, that `runs
 session service belong to the session of the login, as elogind knows it, so a service such as the
 watcher of idleness finds its session and takes an inhibitor of the sleep. Once the socket of the
 display of the session is gone, the program sends that `runsvdir` its `HUP`, which ends every
-session service; a later session first ends a `runsvdir` of an earlier one that still runs, whose
+session service. While the display runs, the program checks every second whether the socket of the
+bus is a new one, as after a switch that restarts the service `session_bus`, and then runs the
+plan `bus-activation` again, so a bus that started anew knows the variables of the session, such as
+`WAYLAND_DISPLAY`, and every program it starts, such as the prompter of gcr behind
+`pinentry-gnome3`, finds the display; where that plan fails, it tries again a second later; a later session first ends a `runsvdir` of an earlier one that still runs, whose
 process it names in `$XDG_RUNTIME_DIR/session_supervisor`.
 
 The daemon opens the session of every account it serves through the service `turnstiled`, which

@@ -23,7 +23,6 @@ let
   inherit (lib)
     concatLines
     optional
-    optionals
     splitString
     unique
     ;
@@ -200,7 +199,12 @@ let
         coreutils
       ];
       text = concatLines (
-        activation_lines ++ [ (readFile ./graphical_session_services.sh) ]
+        [ "bus_activation() {" ]
+        ++ activation_lines
+        ++ [
+          "}"
+          (readFile ./graphical_session_services.sh)
+        ]
       );
     };
   directory_management_texts = {
@@ -289,10 +293,14 @@ adapter {
       bus_activation = plan_file.executable "bus-activation" {
         handoff = message_bus.activation;
       };
-      activation_lines = optionals (message_bus != null) [
-        bus_address_lines
-        "${bus_activation}"
-      ];
+      activation_lines =
+        if message_bus == null then
+          [ ":" ]
+        else
+          [
+            bus_address_lines
+            "${bus_activation}"
+          ];
       session_program = session_start activation_lines;
       runtime_directories =
         if login == null then "omission" else login.runtime_directories;

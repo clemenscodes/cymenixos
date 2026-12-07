@@ -1,3 +1,10 @@
+bus_identity() {
+  if [ -S "$XDG_RUNTIME_DIR/bus" ]; then
+    stat --format %i "$XDG_RUNTIME_DIR/bus"
+  fi
+}
+bus_activation
+bus_identity_text=$(bus_identity)
 services_directory="$XDG_RUNTIME_DIR/session_service"
 supervisor_file="$XDG_RUNTIME_DIR/session_supervisor"
 mkdir --parents "$services_directory"
@@ -34,6 +41,11 @@ fi
 if [ -n "$display_socket" ]; then
   while [ -S "$display_socket" ]; do
     sleep 1
+    current_bus_identity=$(bus_identity)
+    if [ -n "$current_bus_identity" ] && [ "$current_bus_identity" != "$bus_identity_text" ] &&
+      bus_activation; then
+      bus_identity_text="$current_bus_identity"
+    fi
   done
   kill -HUP "$supervisor"
 fi

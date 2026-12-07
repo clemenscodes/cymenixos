@@ -512,7 +512,8 @@ in
         bus_hierarchy = (elemAt bus_outcome.contributions 2).value;
         session_program = elemAt bus_hierarchy.programs 3;
         activation_pattern =
-          "bus_socket=\"[$]XDG_RUNTIME_DIR/bus\"\nuntil \\[ -S \"[$]bus_socket\" ];.*"
+          "bus_activation\\(\\) \\{\n"
+          + "bus_socket=\"[$]XDG_RUNTIME_DIR/bus\"\nuntil \\[ -S \"[$]bus_socket\" ];.*"
           + "export DBUS_SESSION_BUS_ADDRESS=\"unix:path=[$]bus_socket\"\n"
           + "/plan/bus-activation/[^\n]*--all[^\n]*/bus/bin/activation[^\n]*\n.*";
       in
@@ -525,7 +526,8 @@ in
       let
         session_program = elemAt (hierarchy [ ]).programs 3;
       in
-      match "services_directory=.*" session_program.text != null;
+      match "bus_activation\\(\\) \\{\n:\n}\n.*services_directory=.*" session_program.text
+      != null;
     expectation = true;
   }
   {
