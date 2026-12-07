@@ -356,7 +356,9 @@ let
       "absence_report"
     ])
     (successor_step "font_report" (report_text font_text) [ "font" ])
-    (successor_step "restart" (program_invocation restart_program) [ "font_report" ])
+    (successor_step "restart" (program_invocation restart_program) [
+      "font_report"
+    ])
     (retried_step "recovery" (program_invocation recovery_program) [ "restart" ])
     (successor_step "recovery_report" (report_text recovery_text) [ "recovery" ])
     (retried_step "remote_desktop" (program_invocation remote_desktop_program) [
