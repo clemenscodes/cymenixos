@@ -153,7 +153,6 @@ in
     expectation = [
       "rclone"
       "rclone-browser"
-      "fuse"
       "mount-gdrive"
       "unmount-gdrive"
       "sync-gdrive"

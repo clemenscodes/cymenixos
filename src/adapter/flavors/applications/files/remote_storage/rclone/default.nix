@@ -12,7 +12,6 @@ let
   inherit (builtins) readFile replaceStrings;
   inherit (packages)
     coreutils
-    fuse3
     lib
     psmisc
     rclone
@@ -197,7 +196,6 @@ adapter {
           programs = [
             rclone
             rclone-browser
-            fuse3
             mount_program
             unmount_program
             synchronization_program
