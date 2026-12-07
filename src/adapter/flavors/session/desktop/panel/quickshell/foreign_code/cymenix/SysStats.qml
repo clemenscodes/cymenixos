@@ -12,6 +12,7 @@ QtObject {
     property int memPercent: 0
     property string diskUsage: ""
     property int tempC: 0
+    property int psuWatts: 0
 
     // -------- detail for tooltips --------
 
@@ -36,6 +37,8 @@ QtObject {
 
     property var perCoreTempC: ({})
 
+    property var psuRails: ({})
+
     // -------- internal state --------
 
     property int _prevTotal: 0
@@ -43,6 +46,8 @@ QtObject {
     property string _mainTempPath: ""
     property var _coreTempPaths: []
     property var _coreTempLabels: ({})
+    property var _psuPaths: []
+    property var _psuLabels: ({})
 
     readonly property string cpuTooltip: {
         let s = stats.cpuModel || "CPU"
@@ -96,6 +101,18 @@ QtObject {
         return s
     }
 
+    readonly property string psuTooltip: {
+        let s = "PSU output  " + stats.psuWatts + " W"
+        const rails = Object.keys(stats.psuRails)
+        if (rails.length > 0) {
+            s += "\n"
+            for (let i = 0; i < rails.length; i++) {
+                s += "\n" + rails[i].padEnd(10) + " " + stats.psuRails[rails[i]] + " W"
+            }
+        }
+        return s
+    }
+
     // -------- pollers --------
     // Every value of the kernel is read in place through a FileView; only the disk usage and
     // the search for the sensors of the temperature, both every 30 seconds, start a process.
@@ -112,6 +129,8 @@ QtObject {
             if (stats._mainTempPath !== "") mainTempFile.reload()
             const views = coreTempViews.instances
             for (let i = 0; i < views.length; i++) views[i].reload()
+            const psuViews = psuPowerViews.instances
+            for (let i = 0; i < psuViews.length; i++) psuViews[i].reload()
         }
     }
 
@@ -235,6 +254,13 @@ QtObject {
             "done; " +
             "for f in /sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon*/temp[0-9]_label; do " +
             "  if [ -r \"$f\" ]; then echo \"core $(cat \"$f\")=${f%_label}_input\"; fi; " +
+            "done; " +
+            "for d in /sys/class/hwmon/hwmon*; do " +
+            "  [ \"$(cat \"$d/name\" 2>/dev/null)\" = corsairpsu ] || continue; " +
+            "  for f in \"$d\"/power*_label; do " +
+            "    if [ -r \"$f\" ]; then echo \"psu $(cat \"$f\")=${f%_label}_input\"; fi; " +
+            "  done; " +
+            "  break; " +
             "done"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -242,6 +268,8 @@ QtObject {
                 let main = ""
                 const paths = []
                 const labels = {}
+                const psuPaths = []
+                const psuLabels = {}
                 for (let i = 0; i < lines.length; i++) {
                     const line = lines[i].trim()
                     if (line.startsWith("main=")) {
@@ -252,11 +280,19 @@ QtObject {
                             labels[m[2]] = m[1]
                             paths.push(m[2])
                         }
+                    } else if (line.startsWith("psu ")) {
+                        const m = line.match(/^psu\s+(.+?)=(\S+)$/)
+                        if (m) {
+                            psuLabels[m[2]] = m[1]
+                            psuPaths.push(m[2])
+                        }
                     }
                 }
                 stats._coreTempLabels = labels
                 stats._coreTempPaths = paths
                 stats._mainTempPath = main
+                stats._psuLabels = psuLabels
+                stats._psuPaths = psuPaths
             }
         }
     }
@@ -299,6 +335,45 @@ QtObject {
             onLoadFailed: {
                 celsius = null
                 stats._collectCoreTemps()
+            }
+        }
+    }
+
+    // A Corsair PSU (HXi, RMi, AXi) reports its output power through the corsair-psu hwmon
+    // driver in microwatts. Without one the search finds no file and the pill stays hidden.
+    function _collectPsuPower() {
+        let total = 0
+        const rails = {}
+        const views = psuPowerViews.instances
+        for (let i = 0; i < views.length; i++) {
+            const view = views[i]
+            const label = stats._psuLabels[view.path]
+            if (label === undefined || view.watts === null) continue
+            if (label === "power total") total = view.watts
+            else rails[label.replace(/^power\s+/, "")] = view.watts
+        }
+        stats.psuWatts = total
+        stats.psuRails = rails
+    }
+
+    readonly property Variants _psuPowerViews: Variants {
+        id: psuPowerViews
+        model: stats._psuPaths
+        onInstancesChanged: stats._collectPsuPower()
+
+        FileView {
+            id: psuPowerFile
+            required property string modelData
+            property var watts: null
+            path: modelData
+            onLoaded: {
+                const v = parseInt(psuPowerFile.text().trim())
+                watts = isNaN(v) ? null : Math.round(v / 1000000)
+                stats._collectPsuPower()
+            }
+            onLoadFailed: {
+                watts = null
+                stats._collectPsuPower()
             }
         }
     }

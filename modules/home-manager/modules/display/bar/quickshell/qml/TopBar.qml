@@ -202,6 +202,21 @@ PanelWindow {
             }
         }
 
+        Pill {
+            Layout.alignment: Qt.AlignVCenter
+            visible: SysStats.psuWatts > 0
+            tooltipHost: barTooltip
+            tooltipHostWindow: bar
+            tooltipText: SysStats.psuTooltip
+            Text {
+                text: `${String(SysStats.psuWatts).padStart(4, " ")} W ⚡`
+                color: Theme.textColor
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize
+                font.bold: true
+            }
+        }
+
         JsonPill {
             Layout.alignment: Qt.AlignVCenter
             tooltipHost: barTooltip

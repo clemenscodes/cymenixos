@@ -11,6 +11,7 @@ QtObject {
     property int memPercent: 0
     property string diskUsage: ""
     property int tempC: 0
+    property int psuWatts: 0
 
     // -------- detail for tooltips --------
 
@@ -34,6 +35,8 @@ QtObject {
     property string diskMount: ""
 
     property var perCoreTempC: ({})
+
+    property var psuRails: ({})
 
     // -------- internal state --------
 
@@ -92,6 +95,18 @@ QtObject {
         return s
     }
 
+    readonly property string psuTooltip: {
+        let s = "PSU output  " + stats.psuWatts + " W"
+        const rails = Object.keys(stats.psuRails)
+        if (rails.length > 0) {
+            s += "\n"
+            for (let i = 0; i < rails.length; i++) {
+                s += "\n" + rails[i].padEnd(10) + " " + stats.psuRails[rails[i]] + " W"
+            }
+        }
+        return s
+    }
+
     // -------- pollers --------
 
     readonly property Timer _tick: Timer {
@@ -103,6 +118,7 @@ QtObject {
             cpuProc.running = true
             memProc.running = true
             tempProc.running = true
+            psuProc.running = true
         }
     }
 
@@ -252,6 +268,36 @@ QtObject {
                     }
                 }
                 stats.perCoreTempC = cores
+            }
+        }
+    }
+
+    // A Corsair PSU (HXi, RMi, AXi) reports its output power through the corsair-psu
+    // hwmon driver in microwatts. Without one the poll yields nothing and the pill stays hidden.
+    readonly property Process _psuProc: Process {
+        id: psuProc
+        command: ["sh", "-c",
+            "for d in /sys/class/hwmon/hwmon*; do " +
+            "  [ \"$(cat \"$d/name\" 2>/dev/null)\" = corsairpsu ] || continue; " +
+            "  for f in \"$d\"/power*_label; do " +
+            "    [ -r \"$f\" ] && echo \"$(cat \"$f\")=$(cat \"${f%_label}_input\" 2>/dev/null)\"; " +
+            "  done; " +
+            "  break; " +
+            "done"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let total = 0
+                const rails = {}
+                const lines = this.text.split("\n")
+                for (let i = 0; i < lines.length; i++) {
+                    const m = lines[i].trim().match(/^(.+?)=(\d+)$/)
+                    if (!m) continue
+                    const w = Math.round(parseInt(m[2]) / 1000000)
+                    if (m[1] === "power total") total = w
+                    else rails[m[1].replace(/^power\s+/, "")] = w
+                }
+                stats.psuWatts = total
+                stats.psuRails = rails
             }
         }
     }
