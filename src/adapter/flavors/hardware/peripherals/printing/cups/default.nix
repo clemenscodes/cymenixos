@@ -4,6 +4,7 @@ let
   inherit (cymenixos.packages)
     buildEnv
     callPackage
+    colord
     coreutils
     cups-browsed
     cups-filters
@@ -13,6 +14,7 @@ let
     libcupsfilters
     linkFarm
     samba
+    util-linux
     writeShellApplication
     writeText
     xdg-utils
@@ -59,18 +61,59 @@ let
       "${server_root_program}/bin/cups-server-root"
       [ ]
       [ "activation" ];
-  server_invocation = process.invocation "${cups}/sbin/cupsd" [
-    "-f"
-    "-c"
-    "/etc/cups/cupsd.conf"
-    "-s"
-    "/etc/cups/cups-files.conf"
+  color_account = "colord";
+  color_state = "/var/lib/colord";
+  color_state_step = process.step "color_state" (process.invocation
+    "${coreutils}/bin/install"
+    [
+      "--directory"
+      "--owner=${color_account}"
+      "--mode=0755"
+      color_state
+      "${color_state}/icc"
+    ]
+  ) { predecessors = [ "activation" ]; };
+  color_invocation = process.invocation "${util-linux}/bin/setpriv" [
+    "--reuid=${color_account}"
+    "--regid=${color_account}"
+    "--init-groups"
+    "--"
+    "${colord}/libexec/colord"
   ];
+  server_start = writeShellApplication {
+    name = "cups-start";
+    runtimeInputs = [
+      cymenixos.packages.dbus
+      coreutils
+    ];
+    text = ''
+      color_presence() {
+        owner_reply=$(dbus-send --system --print-reply --dest=org.freedesktop.DBus \
+          /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner \
+          string:org.freedesktop.ColorManager)
+        case "$owner_reply" in
+          *"boolean true"*) return 0 ;;
+        esac
+        return 1
+      }
+      until color_presence; do
+        sleep 0.1
+      done
+      exec ${cups}/sbin/cupsd -f -c /etc/cups/cupsd.conf -s /etc/cups/cups-files.conf
+    '';
+  };
   server_services = [
     {
       name = "cups";
       log.name = "cups";
-      invocation = server_invocation;
+      invocation = process.invocation "${server_start}/bin/cups-start" [ ];
+      dependencies = [ ports.flavors.services.message_bus ];
+    }
+    {
+      name = "colord";
+      log.name = "colord";
+      invocation = color_invocation;
+      dependencies = [ ports.flavors.services.message_bus ];
     }
     {
       name = "cups-pk-helper";
@@ -262,6 +305,7 @@ adapter {
           providers = [
             cups
             cups-pk-helper
+            colord
           ];
         })
         (contribution ports.flavors.hardware.devices {
@@ -278,6 +322,7 @@ adapter {
         (contribution ports.flavors.security.authorization {
           providers = [
             cups-pk-helper
+            colord
           ];
         })
         (contribution ports.flavors.startup.kernel {
@@ -296,6 +341,10 @@ adapter {
               name = "cups";
               groups = [ "lp" ];
             }
+            {
+              name = color_account;
+              home = color_state;
+            }
           ];
           session_variables = [
             {
@@ -310,7 +359,10 @@ adapter {
             }
           ];
           directories = state_directories;
-          steps.transition = [ server_root_step ];
+          steps.transition = [
+            server_root_step
+            color_state_step
+          ];
         })
       ];
     };

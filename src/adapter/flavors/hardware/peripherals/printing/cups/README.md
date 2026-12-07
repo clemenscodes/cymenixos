@@ -21,6 +21,14 @@ access, error and page logs to its standard error, which the log of its service 
 manager receives the rules of the drivers, and the kernel never loads `usblp` by itself, since the
 server reaches a printer on USB through libusb.
 
+The server registers every printer and its profiles of color with the color manager on the system
+bus, `org.freedesktop.ColorManager`, and the bus of CymenixOS starts no service on demand, so the
+adapter runs `colord` as a service of the init, as the service account `colord` through `setpriv`,
+with its state below `/var/lib/colord`, which a step of every activation creates for that account,
+and hands its policies to the bus and to the authorization. The server starts only once the
+system bus runs and the color manager owns its name there, so no printer is registered before the
+color manager responds.
+
 The state of the server, its printers and its certificates, lives below `/var/lib/cups`, which
 `cups-files.conf` names as its `ServerRoot`. At every activation, the program of `server_root.sh`
 replaces the links there by a link to every file of `/etc/cups`, beside the files the server writes,

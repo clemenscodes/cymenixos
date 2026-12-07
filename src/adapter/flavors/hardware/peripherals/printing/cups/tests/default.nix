@@ -77,7 +77,7 @@ let
   server = head (received_value { } "startup.init").services;
   discovering_services =
     (received_value { service_discovery = discovery; } "startup.init").services;
-  discovery_service = elemAt discovering_services 2;
+  discovery_service = elemAt discovering_services 3;
   firewall = arguments: received_value arguments "network.protection.firewall";
   openings = arguments: (firewall arguments).openings;
   hierarchy = arguments: received_value arguments "base.hierarchy";
@@ -128,29 +128,46 @@ in
     };
   }
   {
-    name = "the print server and its helper for the policies are two services";
+    name = "the print server, the color manager and the helper for the policies are three services";
     outcome = service_names { };
     expectation = [
       "cups"
+      "colord"
       "cups-pk-helper"
     ];
   }
   {
-    name = "the print server runs in the foreground with its two files";
+    name = "the print server waits for the bus and for the color manager on it";
     outcome = {
-      package = package_name server.invocation.program;
-      file = package_file server.invocation.program;
-      arguments = map argument_text server.invocation.arguments;
+      program = baseNameOf server.invocation.program;
+      dependencies = map (port: port.key) server.dependencies;
     };
     expectation = {
-      package = "cups";
-      file = "/sbin/cupsd";
+      program = "cups-start";
+      dependencies = [ "flavors.(flavor).services.message_bus" ];
+    };
+  }
+  {
+    name = "the color manager runs as its own account with its state";
+    outcome =
+      let
+        color = elemAt (received_value { } "startup.init").services 1;
+      in
+      {
+        arguments = map argument_text color.invocation.arguments;
+        state = map (step: step.name) (hierarchy { }).steps.transition;
+      };
+    expectation = {
       arguments = [
-        "-f"
-        "-c"
-        "/etc/cups/cupsd.conf"
-        "-s"
-        "/etc/cups/cups-files.conf"
+        "--reuid=colord"
+        "--regid=colord"
+        "--init-groups"
+        "--"
+        "${cymenixos.packages.colord}/libexec/colord"
+      ];
+      state = [
+        "cups_server_root"
+        "color_state"
       ];
     };
   }
@@ -159,6 +176,7 @@ in
     outcome = service_names { service_discovery = discovery; };
     expectation = [
       "cups"
+      "colord"
       "cups-pk-helper"
       "cups-browsed"
     ];
@@ -211,8 +229,12 @@ in
       message_bus = [
         "cups"
         "cups-pk-helper"
+        "colord"
       ];
-      authorization = [ "cups-pk-helper-0.2.6" ];
+      authorization = [
+        "cups-pk-helper-0.2.6"
+        "colord-1.4.8"
+      ];
     };
   }
   {
@@ -258,6 +280,10 @@ in
         {
           name = "cups";
           groups = [ "lp" ];
+        }
+        {
+          name = "colord";
+          home = "/var/lib/colord";
         }
       ];
     };
@@ -397,7 +423,7 @@ in
     name = "the helper of the policies waits for the bus and for the socket of the print server";
     outcome =
       let
-        helper = elemAt (received_value { } "startup.init").services 1;
+        helper = elemAt (received_value { } "startup.init").services 2;
       in
       {
         dependencies = map (port: port.key) helper.dependencies;
