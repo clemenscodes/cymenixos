@@ -38,7 +38,8 @@ itself, each from a package of its own: a factor of the kind `u2f` is `pam_u2f`,
 in the `mode` of its settings, `client` with the `identifiers` it names or `challenge-response`.
 A participant of the kind `keyring` is `pam_gnome_keyring`, which takes the password in the stage
 `auth`, the new password with `use_authtok` in the stage `password` and starts its daemon with
-`auto_start` in the stage `session`; one of the kind `account_services` is `pam_turnstile`; one of
+`auto_start` in the stage `session`; one of the kind `runtime_directory` is `pam_rundir`, which creates `/run/user/<uid>` at the first
+session of an account, names it in `XDG_RUNTIME_DIR` and removes it at its last; one of
 the kind `session_environment` is `pam_env` with the `file` of its settings as its `conffile` and
 no `/etc/environment`, after the registration with the login, so its values may name the variables
 the registration set, such as `XDG_RUNTIME_DIR`; and
@@ -60,10 +61,3 @@ No module of the stack reads a variable of a home: the variables of the sessions
 from the current generation of the home of the user, which the login shell of the user reads with
 its own rights. No option deprecated since Linux-PAM 1.5.0, such as `user_readenv` or
 `user_envfile`, is used.
-
-The service its settings name as the `daemon_service` of every participant of the kind
-`account_services` receives a stack of its own, the session the daemon of the account services
-opens for every account it serves: `pam_rootok`, so only the authority of the machine passes,
-then in the stage `session` the variables of `pam_env`, `pam_turnstile` with the argument
-`turnstiled`, the mark of the session of its daemon, and the limits of `pam_limits`. No other
-participant and no registration joins it, since it opens no login session.

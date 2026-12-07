@@ -13,14 +13,14 @@ states `RIPGREP_CONFIG_PATH`, and adds the agent of her keys gnupg, a service of
 `platform.account` builds the generation of her home from it against the roles of the machine; the
 program service of the gate is no role of the machine and changes no home. The gate registers that
 generation and its closure in the database of the store, as a substituter would provide it, and
-the program service then logs alice in with `runuser --login`, a login session that turnstile
-joins, since the flavor has no login that creates the runtime directories, without privilege, five
-times in a row: a session checks that her home is the home of the
+the program service then logs alice in with `runuser --login`, a login session whose runtime
+directory `pam_rundir` creates, since the flavor has no login that creates the runtime directories,
+without privilege, five times in a row: a session checks that her home is the home of the
 machine, with the socket of the machine, without `RIPGREP_CONFIG_PATH` and without the agent; she
 runs `cymenixos home switch` with that generation, which the daemon realises and roots in her
 state directory; a new session checks that kitty listens on her own socket, that the session names
 `RIPGREP_CONFIG_PATH`, that her ripgreprc is hers and that gpg-agent runs as her; she runs
-`cymenixos home roll-back`; once no process of alice runs any more, so turnstile has ended that
-session and builds the next one anew instead of letting the login join it, a new session checks that the home of the machine is back, the
+`cymenixos home roll-back`; once no process of alice runs any more, so `pam_rundir` has removed the
+runtime directory and the supervision of her services has ended them and builds the next one anew instead of letting the login join it, a new session checks that the home of the machine is back, the
 ripgreprc is gone and the agent neither is a service of her session nor runs. The gate fails
 unless the serial console states every report within 20 seconds from the start of QEMU.

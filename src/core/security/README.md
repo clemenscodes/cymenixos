@@ -32,9 +32,8 @@ receive.
   it names none. The kinds are `keyring`, the store of the credentials of an account, which
   states its phase, `authentication`, where it receives the password, `credential_change`, where
   it follows a change of the password, or `session`, where it joins every login session;
-  `account_services`, the service manager of every account, which joins every login session and
-  whose settings name the `daemon_service`, the service through which its daemon opens a session
-  for every account it serves; `session_environment`, variables that a login session receives
+  `runtime_directory`, the runtime directory of every account while it has a login session,
+  which joins every login session; `session_environment`, variables that a login session receives
   after its registration with the login, whose settings name the `file` that states them; and
   `session_registration`, the registration of every login session
   with the login of the machine, which every other participant of the session follows. A

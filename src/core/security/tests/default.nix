@@ -113,8 +113,8 @@ in
       + " and the environment of the session";
     outcome = attrNames authentication.kinds.participant;
     expectation = [
-      "account_services"
       "keyring"
+      "runtime_directory"
       "session_environment"
       "session_registration"
     ];
@@ -239,12 +239,12 @@ in
     expectation = [ [ "phase" ] ];
   }
   {
-    name = "a participant of the account services names the service of its daemon";
+    name = "a participant of the runtime directory states no settings";
     outcome = error_variants authentication.participant {
-      kind = "account_services";
-      kinds.account_services = { };
+      kind = "runtime_directory";
+      kinds.runtime_directory = { };
     };
-    expectation = [ "field_absence" ];
+    expectation = [ ];
   }
   {
     name = "a participant names no module of a stack";

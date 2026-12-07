@@ -15,7 +15,6 @@ let
     lib
     linkFarm
     runit
-    turnstile
     util-linux
     writeShellApplication
     writeText
@@ -23,7 +22,6 @@ let
   inherit (lib)
     concatLines
     optional
-    optionals
     splitString
     unique
     ;
@@ -158,21 +156,20 @@ let
       dependency_error = error.mismatch.type {
         path = service_path ++ [ "dependencies" ];
         expectation =
-          "a service of an account without dependencies, "
-          + "which turnstile cannot realize";
+          "a service of an account without dependencies, " + "which runit cannot realize";
         finding = "the dependencies ${concatStringsSep ", " dependency_keys}";
       };
       log_error = error.mismatch.type {
         path = service_path ++ [ "log" ];
         expectation =
-          "a service of an account without a log, " + "which turnstile cannot keep";
+          "a service of an account without a log, " + "which runit cannot keep";
         finding = "the log ${log.name}";
       };
       readiness_error = error.mismatch.type {
         path = service_path ++ [ "readiness" ];
         expectation =
           "a service of an account that is ready once it runs, "
-          + "the one readiness turnstile realizes";
+          + "the one readiness runit realizes";
         finding = readiness_variant;
       };
     in
@@ -208,18 +205,6 @@ let
         ]
       );
     };
-  daemon_configuration = writeText "turnstiled.conf" ''
-    backend = runit
-    manage_rundir = yes
-    rundir_path = ${cymenixos.linux.paths.runtime_directory}/%u
-    export_dbus_address = yes
-    linger = no
-  '';
-  pause = writeShellApplication {
-    name = "pause";
-    runtimeInputs = [ coreutils ];
-    text = "exec sleep infinity";
-  };
   account_services_program = writeShellApplication {
     name = "account-services";
     runtimeInputs = [
@@ -236,14 +221,6 @@ let
       (readFile ./account_services.sh)
     ];
   };
-  backend_configuration = writeText "runit.conf" ''
-    services_dir="$XDG_RUNTIME_DIR/service"
-    if [ -r "$HOME/.profile" ]; then
-      . "$HOME/.profile"
-    fi
-    ${coreutils}/bin/mkdir --parents "$services_dir"
-    XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" ${account_services_program}/bin/account-services
-  '';
   account_session_program = writeShellApplication {
     name = "account-session";
     runtimeInputs = [
@@ -291,14 +268,6 @@ let
         "${account_services_program}/bin/account-services"
       ]
       [ "home_${account_name}" ];
-  daemon_invocation = process.invocation "${turnstile}/bin/turnstiled" [ ];
-  daemon_service = {
-    name = "turnstiled";
-    log.name = "turnstiled";
-    invocation = daemon_invocation // {
-      environment.PATH = "${runit}/bin:${coreutils}/bin:${pause}/bin";
-    };
-  };
 in
 adapter {
   port = ports.flavors.session.account_services;
@@ -327,8 +296,8 @@ adapter {
             "${bus_activation}"
           ];
       session_program = session_start activation_lines;
-      runtime_directories =
-        if login == null then "omission" else login.runtime_directories;
+      runtime_directory_omission =
+        login == null || login.runtime_directories == "omission";
       machine_services = {
         login = values [ "services" "login" ] contributions;
         graphical_session = values [
@@ -354,73 +323,37 @@ adapter {
         "services"
       ]) (service_list machine_services);
       supervised_accounts = unique (map key_account account_names);
-      daemon_absence = runtime_directories == "creation";
-      daemon_contributions = [
-        (contribution ports.flavors.security.authentication.stack {
-          participants = [
-            {
-              kind = "account_services";
-              kinds.account_services.daemon_service = "turnstiled";
-            }
-          ];
-        })
-      ];
-      init_services =
-        if daemon_absence then
-          map supervision_service supervised_accounts
-        else
-          [ daemon_service ];
+      directory_participants = optional runtime_directory_omission {
+        kind = "runtime_directory";
+        kinds.runtime_directory = { };
+      };
       environment_participants = optional (message_bus != null) {
         kind = "session_environment";
         kinds.session_environment.file = "${bus_environment}";
       };
-      environment_contributions = [
-        (contribution ports.flavors.security.authentication.stack {
-          participants = environment_participants;
-        })
-      ];
-      daemon_programs = optionals (!daemon_absence) [
-        turnstile
-        pause
-      ];
-      daemon_files = optionals (!daemon_absence) [
-        {
-          path = "/etc/turnstile/turnstiled.conf";
-          source = "${daemon_configuration}";
-        }
-        {
-          path = "/etc/turnstile/backend/runit.conf";
-          source = "${backend_configuration}";
-        }
-      ];
-      daemon_directories = optional (!daemon_absence) { path = "/run/turnstiled"; };
     in
     {
       errors = machine_errors ++ concatMap account_errors account_names;
       interface = { inherit service_directories; };
       contributions = [
         (contribution ports.flavors.startup.init {
-          services = init_services;
+          services = map supervision_service supervised_accounts;
         })
-      ]
-      ++ (if daemon_absence then environment_contributions else daemon_contributions)
-      ++ [
+        (contribution ports.flavors.security.authentication.stack {
+          participants = directory_participants ++ environment_participants;
+        })
         (contribution ports.flavors.base.hierarchy {
           programs = [
             runit
             session_program
+          ];
+          configuration_files = [
+            {
+              path = definition_directories.machine;
+              source = "${definitions}";
+            }
           ]
-          ++ daemon_programs;
-          configuration_files =
-            daemon_files
-            ++ [
-              {
-                path = definition_directories.machine;
-                source = "${definitions}";
-              }
-            ]
-            ++ account_files;
-          directories = daemon_directories;
+          ++ account_files;
           steps.transition = map synchronization_step supervised_accounts;
           graphical_session_programs = [
             "${session_program}/bin/graphical-session-services"

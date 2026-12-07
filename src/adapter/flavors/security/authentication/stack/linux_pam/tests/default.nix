@@ -19,7 +19,7 @@ let
     gnome-keyring = "/gnome-keyring";
     linux-pam = "/linux-pam";
     pam_u2f = "/pam_u2f";
-    turnstile = "/turnstile";
+    pam_rundir = "/pam_rundir";
     util-linux.lastlog = "/lastlog";
     writeText = _: text: text;
     yubico-pam = "/yubico-pam";
@@ -113,15 +113,15 @@ let
     kind = "session_registration";
     kinds.session_registration = { };
   };
-  account_services = {
-    kind = "account_services";
-    kinds.account_services.daemon_service = "turnstiled";
+  runtime_directory = {
+    kind = "runtime_directory";
+    kinds.runtime_directory = { };
   };
   session_work = [
     {
       services = [ login_service ];
       participants = [
-        account_services
+        runtime_directory
         (keyring_participant "authentication")
         (keyring_participant "credential_change")
         (keyring_participant "session")
@@ -151,14 +151,13 @@ let
       }
     ] "/etc/pam.d/login";
   first_line = text: head (split "\n" text);
-  daemon_path_presence = path: path == "/etc/pam.d/turnstiled";
   lock_path_presence = path: path == "/etc/pam.d/hyprlock";
   pam_module = name: "/linux-pam/lib/security/${name}.so";
   unix_module = pam_module "pam_unix";
   limits_argument = "conf=/etc/security/limits.conf";
   limits_line = "session required ${pam_module "pam_limits"} ${limits_argument}";
   keyring_module = "/gnome-keyring/lib/security/pam_gnome_keyring.so";
-  turnstile_module = "/turnstile/lib/security/pam_turnstile.so";
+  rundir_module = "/pam_rundir/lib/security/pam_rundir.so";
   yubico_module = "/yubico-pam/lib/security/pam_yubico.so";
   u2f_module = "/pam_u2f/lib/security/pam_u2f.so";
   u2f_line = "auth sufficient ${u2f_module} authfile=/etc/u2f_keys cue";
@@ -384,7 +383,7 @@ in
       session required /lastlog/lib/security/pam_lastlog2.so silent
       ${limits_line}
       session optional /elogind/lib/security/pam_elogind.so
-      session optional ${turnstile_module}
+      session optional ${rundir_module}
       session optional ${keyring_module} auto_start
     '';
   }
@@ -420,35 +419,6 @@ in
       session required ${pam_module "pam_env"}
       ${limits_line}
     '';
-  }
-  {
-    name = "the account services give the service of their daemon a stack of its own";
-    outcome = file_text session_work "/etc/pam.d/turnstiled";
-    expectation = ''
-      auth sufficient ${pam_module "pam_rootok"}
-      session required ${pam_module "pam_env"}
-      session required ${turnstile_module} turnstiled
-      ${limits_line}
-    '';
-  }
-  {
-    name = "two participants of the account services with one daemon give it one file";
-    outcome = length (
-      filter daemon_path_presence (file_paths [
-        {
-          participants = [
-            account_services
-            account_services
-          ];
-        }
-      ])
-    );
-    expectation = 1;
-  }
-  {
-    name = "without the account services no service of a daemon gets a file";
-    outcome = file_paths [ ] == file_paths [ { participants = [ registration ]; } ];
-    expectation = true;
   }
   {
     name = "a service that several contributors state alike becomes one service";
@@ -507,14 +477,14 @@ in
     expectation = [ "factor_absence" ];
   }
   {
-    name = "runuser --login opens a login session, which the account services join";
+    name = "runuser --login opens a login session, which the runtime directory joins";
     outcome =
       let
         text = file_text [
-          { participants = [ account_services ]; }
+          { participants = [ runtime_directory ]; }
         ] "/etc/pam.d/runuser-l";
       in
-      length (split "pam_turnstile" text);
+      length (split "pam_rundir.so" text);
     expectation = 3;
   }
   {
@@ -522,10 +492,10 @@ in
     outcome =
       let
         text = file_text [
-          { participants = [ account_services ]; }
+          { participants = [ runtime_directory ]; }
         ] "/etc/pam.d/runuser";
       in
-      length (split "pam_turnstile" text);
+      length (split "pam_rundir.so" text);
     expectation = 1;
   }
 ]

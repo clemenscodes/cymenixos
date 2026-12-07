@@ -10,7 +10,7 @@ manifest of the flavor records the home of every user with every managed path it
 and no grant, since the flavor has no authorization.
 
 The cases of the services of the users assemble a machine with the persistence `bind_mount` and
-the flavors `desktop` and `gaming`, both with the account services `turnstile`, where the flavor
+the flavors `desktop` and `gaming`, both with the account services `runit`, where the flavor
 `gaming` states openssh as the remote shell of every user and alice alone prefers the agent of
 keys gnupg: the persistence keeps every path the roles of every user name in every flavor, every
 user owns its own paths and no path of another user, and the account services of a flavor define

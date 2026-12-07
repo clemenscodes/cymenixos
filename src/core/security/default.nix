@@ -54,9 +54,7 @@ let
     yubico_otp = yubico_otp_factor;
   };
   keyring_participant = structure "keyring participant" { };
-  account_services_participant = structure "account services participant" {
-    daemon_service = field type.text { };
-  };
+  runtime_directory_participant = structure "runtime directory participant" { };
   session_environment_participant = structure "session environment participant" {
     file = field type.text { };
   };
@@ -65,7 +63,7 @@ let
       { };
   participant_kinds = {
     keyring = keyring_participant;
-    account_services = account_services_participant;
+    runtime_directory = runtime_directory_participant;
     session_environment = session_environment_participant;
     session_registration = session_registration_participant;
   };

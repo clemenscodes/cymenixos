@@ -196,15 +196,15 @@ let
   account_definition_paths =
     flavor_name:
     let
-      turnstile_path = [
+      account_services_path = [
         "flavors"
         flavor_name
         "session"
         "account_services"
       ];
-      turnstile_record = service_record turnstile_path hierarchy_path;
+      account_services_record = service_record account_services_path hierarchy_path;
       file_path = file: file.path;
-      file_paths = map file_path turnstile_record.configuration_files;
+      file_paths = map file_path account_services_record.configuration_files;
       account_presence = path: match "/etc/account-services/account/.*" path != null;
     in
     filter account_presence file_paths;

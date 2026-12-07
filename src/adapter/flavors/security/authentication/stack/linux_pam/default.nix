@@ -17,7 +17,7 @@ let
     lib
     linux-pam
     pam_u2f
-    turnstile
+    pam_rundir
     util-linux
     writeText
     yubico-pam
@@ -39,7 +39,6 @@ let
     ;
   module_path = name: "${linux-pam}/lib/security/${name}.so";
   login_record_module = "${util-linux.lastlog}/lib/security/pam_lastlog2.so";
-  turnstile_module = "${turnstile}/lib/security/pam_turnstile.so";
   factor_modules = {
     u2f = "${pam_u2f}/lib/security/pam_u2f.so";
     yubico_otp = "${yubico-pam}/lib/security/pam_yubico.so";
@@ -66,7 +65,7 @@ let
   };
   participant_modules = {
     keyring = "${gnome-keyring}/lib/security/pam_gnome_keyring.so";
-    account_services = turnstile_module;
+    runtime_directory = "${pam_rundir}/lib/security/pam_rundir.so";
     session_environment = module_path "pam_env";
     session_registration = "${elogind}/lib/security/pam_elogind.so";
   };
@@ -76,7 +75,7 @@ let
       credential_change = _: [ "use_authtok" ];
       session = _: [ "auto_start" ];
     };
-    account_services.session = _: [ ];
+    runtime_directory.session = _: [ ];
     session_environment.session = settings: [
       "conffile=${settings.file}"
       "readenv=0"
@@ -198,8 +197,6 @@ let
     && service_applicability service participant;
   line_presence = line: line != "";
   registration_presence = participant: participant.kind == "session_registration";
-  daemon_presence = participant: participant.kind == "account_services";
-  daemon_name = participant: participant.kinds.account_services.daemon_service;
   admission_rule = service: (service.admission or { }).rule or "password";
   admitted_accounts = service: (service.admission or { }).accounts or null;
   refusal_lines = stage: [
@@ -249,17 +246,6 @@ let
   limits_module = module_path "pam_limits";
   limits_argument = "conf=/etc/security/limits.conf";
   limits_line = "session required ${limits_module} ${limits_argument}";
-  daemon_line = "session required ${turnstile_module} turnstiled";
-  daemon_stack = concatMapStrings text_line [
-    rootok_line
-    environment_line
-    daemon_line
-    limits_line
-  ];
-  daemon_entry = name: {
-    path = "/etc/pam.d/${name}";
-    source = "${writeText "pam-${name}" daemon_stack}";
-  };
   limit_line =
     login_limit:
     let
@@ -333,8 +319,6 @@ adapter {
       received_participants = values [ "participants" ] contributions;
       participant_parts = partition registration_presence received_participants;
       participants = participant_parts.right ++ participant_parts.wrong;
-      daemon_participants = filter daemon_presence participants;
-      daemon_names = unique (map daemon_name daemon_participants);
       applicable_factors = service: filter (service_applicability service) factors;
       factor_lines =
         service:
@@ -453,8 +437,7 @@ adapter {
               source = "${limit_file}";
             }
           ]
-          ++ map service_entry authentication_services
-          ++ map daemon_entry daemon_names;
+          ++ map service_entry authentication_services;
         })
       ];
     in

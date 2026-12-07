@@ -18,7 +18,6 @@ let
     coreutils = "/coreutils";
     linkFarm = name: entries: "farm:${name}:${toJSON entries}";
     runit = "/runit";
-    turnstile = "/turnstile";
     util-linux = "/util-linux";
     getent = "/getent";
     writeShellApplication = attributes: {
@@ -109,7 +108,6 @@ let
     stated_contributions:
     (implementation_outcome stated_contributions { }).contributions;
   receiver_key = contribution: contribution.receiver.key;
-  init = (elemAt (contributions [ ]) 0).value;
   stack = (elemAt (contributions [ ]) 1).value;
   hierarchy =
     stated_contributions: (elemAt (contributions stated_contributions) 2).value;
@@ -156,7 +154,7 @@ let
 in
 [
   {
-    name = "turnstile contributes to the init, the stack and the hierarchy";
+    name = "runit contributes to the init, the stack and the hierarchy";
     outcome = map receiver_key (contributions [ ]);
     expectation = [
       "flavors.(flavor).startup.init"
@@ -165,79 +163,34 @@ in
     ];
   }
   {
-    name = "turnstile runs its daemon as the service turnstiled";
-    outcome =
-      let
-        service = head init.services;
-      in
-      {
-        inherit (service) name;
-        inherit (service.invocation) program;
-        path = service.invocation.environment.PATH;
-      };
-    expectation = {
-      name = "turnstiled";
-      program = "/turnstile/bin/turnstiled";
-      path = "/runit/bin:/coreutils/bin:/pause/bin";
-    };
-  }
-  {
     name =
-      "turnstile joins every login session as the account services, whose"
-      + " daemon opens its sessions through the service turnstiled";
+      "without a login that creates the runtime directories, every login session"
+      + " receives its runtime directory from pam_rundir";
     outcome = stack.participants;
     expectation = [
       {
-        kind = "account_services";
-        kinds.account_services.daemon_service = "turnstiled";
+        kind = "runtime_directory";
+        kinds.runtime_directory = { };
       }
     ];
   }
   {
-    name =
-      "turnstile places its files and the directory of its definitions in"
-      + " the hierarchy";
+    name = "runit places the directory of the definitions of the machine in the hierarchy";
     outcome = map (file: file.path) (hierarchy [ ]).configuration_files;
-    expectation = [
-      "/etc/turnstile/turnstiled.conf"
-      "/etc/turnstile/backend/runit.conf"
-      "/etc/account-services/machine"
-    ];
+    expectation = [ "/etc/account-services/machine" ];
   }
   {
-    name = "turnstile creates the directory /run/turnstiled";
-    outcome = (hierarchy [ ]).directories;
-    expectation = [ { path = "/run/turnstiled"; } ];
-  }
-  {
-    name =
-      "turnstile installs itself, runit, its pause and the start of the"
-      + " graphical session";
+    name = "runit installs itself and the start of the graphical session";
     outcome = map (program: program.name or program) (hierarchy [ ]).programs;
     expectation = [
       "/runit"
       "graphical-session-services"
-      "/turnstile"
-      "pause"
     ];
   }
   {
     name =
-      "without a login, turnstile creates the runtime directories and exports"
-      + " the bus address";
-    outcome = configuration_file "/etc/turnstile/turnstiled.conf" [ ];
-    expectation = ''
-      backend = runit
-      manage_rundir = yes
-      rundir_path = /run/user/%u
-      export_dbus_address = yes
-      linger = no
-    '';
-  }
-  {
-    name =
-      "beside a login that creates the runtime directories, every account has a"
-      + " supervision of its services as a service of the init, and turnstile stays out";
+      "every account has a supervision of its services as a service of the init,"
+      + " and a login that creates the runtime directories needs no pam_rundir";
     outcome = {
       receivers = map receiver_key creating_contributions;
       services = map (service: {
@@ -247,7 +200,7 @@ in
       }) creating_init.services;
       programs = map (program: program.name or program) creating_hierarchy.programs;
       files = map (file: file.path) creating_hierarchy.configuration_files;
-      inherit (creating_hierarchy) directories;
+      inherit (creating_stack) participants;
     };
     expectation = {
       receivers = [
@@ -276,7 +229,7 @@ in
         "/etc/account-services/account/alice"
         "/etc/account-services/account/bob"
       ];
-      directories = [ ];
+      participants = [ ];
     };
   }
   {
@@ -299,14 +252,13 @@ in
       {
         inherit (participant) kind;
         file = participant.kinds.session_environment.file;
-        bus_absence = creating_stack.participants;
+
       };
     expectation = {
       kind = "session_environment";
       file = ''
         DBUS_SESSION_BUS_ADDRESS DEFAULT="unix:path=''${XDG_RUNTIME_DIR}/bus"
       '';
-      bus_absence = [ ];
     };
   }
   {
@@ -432,13 +384,11 @@ in
   }
   {
     name =
-      "turnstile places the definitions of every user whose roles name"
+      "runit places the definitions of every user whose roles name"
       + " services below /etc/account-services/account, and none of a user whose"
       + " roles name none";
     outcome = map (file: file.path) account_files;
     expectation = [
-      "/etc/turnstile/turnstiled.conf"
-      "/etc/turnstile/backend/runit.conf"
       "/etc/account-services/machine"
       "/etc/account-services/account/alice"
       "/etc/account-services/account/bob"
@@ -484,59 +434,7 @@ in
   {
     name = "a flavor whose users name no services defines none for them";
     outcome = map (file: file.path) (hierarchy [ ]).configuration_files;
-    expectation = [
-      "/etc/turnstile/turnstiled.conf"
-      "/etc/turnstile/backend/runit.conf"
-      "/etc/account-services/machine"
-    ];
-  }
-  {
-    name =
-      "the backend builds the services of the session of an account through"
-      + " account-services, after the profile of the account";
-    outcome = configuration_file "/etc/turnstile/backend/runit.conf" [ ];
-    expectation = ''
-      services_dir="$XDG_RUNTIME_DIR/service"
-      if [ -r "$HOME/.profile" ]; then
-        . "$HOME/.profile"
-      fi
-      /coreutils/bin/mkdir --parents "$services_dir"
-      XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" /account-services/bin/account-services
-    '';
-  }
-  {
-    name =
-      "after the home of every user, a transition brings the running services"
-      + " of its session to those of the new generation";
-    outcome =
-      let
-        step_summary = step: {
-          inherit (step) name predecessors;
-          arguments = map argument_text step.invocation.arguments;
-        };
-      in
-      map step_summary account_hierarchy.steps.transition;
-    expectation =
-      let
-        step_summary = account_name: {
-          name = "account_services_${account_name}";
-          predecessors = [ "home_${account_name}" ];
-          arguments = [
-            "--reuid"
-            account_name
-            "--regid"
-            account_name
-            "--init-groups"
-            "--reset-env"
-            "/account-services/bin/account-services"
-          ];
-        };
-      in
-      map step_summary [
-        "alice"
-        "bob"
-        "carol"
-      ];
+    expectation = [ "/etc/account-services/machine" ];
   }
   {
     name = "account-services adds, restarts and removes the services of a running session";
@@ -557,14 +455,14 @@ in
     ];
   }
   {
-    name = "turnstile starts no session bus of its own";
+    name = "runit starts no session bus of its own";
     outcome = map entry_name (
       farm_entries (configuration_file "/etc/account-services/machine" [ ])
     );
     expectation = [ ];
   }
   {
-    name = "turnstile hands the start of the session services to the hierarchy";
+    name = "runit hands the start of the session services to the hierarchy";
     outcome = (hierarchy [ ]).graphical_session_programs;
     expectation = [
       "/graphical-session-services/bin/graphical-session-services"
@@ -605,7 +503,7 @@ in
     expectation = true;
   }
   {
-    name = "turnstile refuses a service of an account that depends on a port";
+    name = "runit refuses a service of an account that depends on a port";
     outcome =
       map cymenixos.error.description
         (implementation_outcome [ ] {
@@ -625,13 +523,13 @@ in
     expectation = [
       (
         "preferences.alice.services.gpg_agent.dependencies: expected a service of an "
-        + "account without dependencies, which turnstile cannot realize, found the "
+        + "account without dependencies, which runit cannot realize, found the "
         + "dependencies flavors.(flavor).services.message_bus"
       )
     ];
   }
   {
-    name = "turnstile refuses a machine service of the accounts with a probe";
+    name = "runit refuses a machine service of the accounts with a probe";
     outcome =
       map cymenixos.error.description
         (implementation_outcome [
@@ -655,12 +553,12 @@ in
     expectation = [
       (
         "services.agent.readiness: expected a service of an account that is ready "
-        + "once it runs, the one readiness turnstile realizes, found probe"
+        + "once it runs, the one readiness runit realizes, found probe"
       )
     ];
   }
   {
-    name = "turnstile refuses a service of an account that states a log";
+    name = "runit refuses a service of an account that states a log";
     outcome =
       map cymenixos.error.description
         (implementation_outcome [
@@ -674,12 +572,12 @@ in
     expectation = [
       (
         "services.agent.log: expected a service of an account without a log, "
-        + "which turnstile cannot keep, found the log agent"
+        + "which runit cannot keep, found the log agent"
       )
     ];
   }
   {
-    name = "turnstile realizes a service of an account that is ready once it runs";
+    name = "runit realizes a service of an account that is ready once it runs";
     outcome = (implementation_outcome received preferences).errors;
     expectation = [ ];
   }

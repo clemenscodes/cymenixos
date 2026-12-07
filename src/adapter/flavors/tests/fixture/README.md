@@ -27,7 +27,7 @@ matches nothing.
 
 `desktop_flavor` takes the node of a desktop and yields the scopes of a flavor that serve every
 need of the desktop of `flavors.(flavor).session.desktop`: the login `elogind` with its actions,
-the services of the account through `turnstile`, the bus `dbus`, the sound `pipewire` of the
+the services of the account through `runit`, the bus `dbus`, the sound `pipewire` of the
 machine with the realtime priority of `rtkit` and the authorization of `polkit`, which gives alice
 and bob the role `desktop` with `graphics.use`, the sound role
 `pipewire` of a person, the stack `linux_pam` of the lock screen, the keyboard `xkb` with the
