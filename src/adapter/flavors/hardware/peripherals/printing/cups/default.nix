@@ -3,10 +3,10 @@ let
   inherit (builtins) readFile replaceStrings;
   inherit (cymenixos.packages)
     buildEnv
+    callPackage
     coreutils
     cups-browsed
     cups-filters
-    cups-pk-helper
     ghostscript
     hplip
     lib
@@ -28,6 +28,7 @@ let
     ;
   inherit (structure) field;
   cups = cymenixos.packages.cups.out;
+  cups-pk-helper = callPackage ./helper { };
   browsing_texts = {
     activity = "Yes";
     inactivity = "No";
