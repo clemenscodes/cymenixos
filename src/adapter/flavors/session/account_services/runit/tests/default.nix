@@ -1,13 +1,12 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    baseNameOf
     elemAt
     filter
     fromJSON
     head
-    isString
     match
-    split
     toJSON
     ;
   inherit (cymenixos)
@@ -29,7 +28,7 @@ let
     writeText = _: text: text;
   };
   plan_file.executable = name: plan: "/plan/${name}/${toJSON plan}";
-  turnstile = import ../. {
+  runit_adapter = import ../. {
     cymenixos = cymenixos // {
       inherit plan_file;
       packages = stub_packages;
@@ -89,7 +88,7 @@ let
   };
   login_outcome =
     login: stated_contributions: stated_preferences:
-    turnstile.implementation {
+    runit_adapter.implementation {
       node = { };
       contributions = stated_contributions;
       dependencies = {
@@ -99,17 +98,12 @@ let
       };
     };
   implementation_outcome = login_outcome null;
-  managed_configuration =
-    login:
-    let
-      files = (elemAt (login_outcome login [ ] { }).contributions 2).value;
-    in
-    stated_file "/etc/turnstile/turnstiled.conf" files.configuration_files;
-  management_presence =
-    line: isString line && match "manage_rundir = .*" line != null;
-  management_line =
-    login:
-    head (filter management_presence (split "\n" (managed_configuration login)));
+  creating_outcome = login_outcome {
+    runtime_directories = "creation";
+  } [ ] preferences;
+  creating_contributions = creating_outcome.contributions;
+  creating_init = (elemAt creating_contributions 0).value;
+  creating_hierarchy = (elemAt creating_contributions 1).value;
   contributions =
     stated_contributions:
     (implementation_outcome stated_contributions { }).contributions;
@@ -133,13 +127,13 @@ let
   account_definitions =
     account_name:
     farm_entries (
-      stated_file "/etc/turnstile/account/${account_name}" account_files
+      stated_file "/etc/account-services/account/${account_name}" account_files
     );
   account_entry = account_name: listed_entry (account_definitions account_name);
   farm_entries = farm: fromJSON (head (match "farm:[^:]*:(.*)" farm));
   entry_name = entry: entry.name;
   definitions = farm_entries (
-    configuration_file "/etc/turnstile/service" received
+    configuration_file "/etc/account-services/machine" received
   );
   listed_entry =
     entries: name:
@@ -206,7 +200,7 @@ in
     expectation = [
       "/etc/turnstile/turnstiled.conf"
       "/etc/turnstile/backend/runit.conf"
-      "/etc/turnstile/service"
+      "/etc/account-services/machine"
     ];
   }
   {
@@ -220,10 +214,10 @@ in
       + " graphical session";
     outcome = map (program: program.name or program) (hierarchy [ ]).programs;
     expectation = [
-      "/turnstile"
       "/runit"
-      "pause"
       "graphical-session-services"
+      "/turnstile"
+      "pause"
     ];
   }
   {
@@ -240,14 +234,72 @@ in
     '';
   }
   {
-    name = "a login that creates the runtime directories keeps them to itself";
-    outcome = map management_line [
-      { runtime_directories = "creation"; }
-      { runtime_directories = "omission"; }
-    ];
+    name =
+      "beside a login that creates the runtime directories, every account has a"
+      + " supervision of its services as a service of the init, and turnstile stays out";
+    outcome = {
+      receivers = map receiver_key creating_contributions;
+      services = map (service: {
+        inherit (service) name;
+        program = baseNameOf service.invocation.program;
+        arguments = map argument_text service.invocation.arguments;
+      }) creating_init.services;
+      programs = map (program: program.name or program) creating_hierarchy.programs;
+      files = map (file: file.path) creating_hierarchy.configuration_files;
+      inherit (creating_hierarchy) directories;
+    };
+    expectation = {
+      receivers = [
+        "flavors.(flavor).startup.init"
+        "flavors.(flavor).base.hierarchy"
+      ];
+      services =
+        map
+          (account_name: {
+            name = "account_services_${account_name}";
+            program = "account-supervision";
+            arguments = [ account_name ];
+          })
+          [
+            "alice"
+            "bob"
+            "carol"
+          ];
+      programs = [
+        "/runit"
+        "graphical-session-services"
+      ];
+      files = [
+        "/etc/account-services/machine"
+        "/etc/account-services/account/alice"
+        "/etc/account-services/account/bob"
+      ];
+      directories = [ ];
+    };
+  }
+  {
+    name =
+      "the supervision of an account waits for its runtime directory and ends its"
+      + " services once the directory is gone or another one";
+    outcome =
+      let
+        supervision = builtins.readFile ../account_supervision.sh;
+        session = builtins.readFile ../account_session.sh;
+        presence = script: text: packages.lib.hasInfix text script;
+      in
+      [
+        (presence supervision "until [ -d \"$runtime_directory\" ]; do")
+        (presence supervision "exec setpriv")
+        (presence session "runsvdir -P \"$services_directory\" &")
+        (presence session "trap end_services TERM INT")
+        (presence session "while runtime_presence; do")
+      ];
     expectation = [
-      "manage_rundir = no"
-      "manage_rundir = yes"
+      true
+      true
+      true
+      true
+      true
     ];
   }
   {
@@ -284,7 +336,7 @@ in
       + " ended it";
     outcome =
       let
-        script_turnstile = import ../. {
+        script_adapter = import ../. {
           cymenixos = cymenixos // {
             inherit plan_file;
             packages = stub_packages // {
@@ -295,7 +347,7 @@ in
             };
           };
         };
-        script_outcome = script_turnstile.implementation {
+        script_outcome = script_adapter.implementation {
           node = { };
           contributions = received;
           dependencies = {
@@ -306,7 +358,7 @@ in
         };
         script_hierarchy = (elemAt script_outcome.contributions 2).value;
         script_definitions = farm_entries (
-          stated_file "/etc/turnstile/service" script_hierarchy.configuration_files
+          stated_file "/etc/account-services/machine" script_hierarchy.configuration_files
         );
         script_service = listed_entry script_definitions "agent";
       in
@@ -349,15 +401,15 @@ in
   {
     name =
       "turnstile places the definitions of every user whose roles name"
-      + " services below /etc/turnstile/account, and none of a user whose"
+      + " services below /etc/account-services/account, and none of a user whose"
       + " roles name none";
     outcome = map (file: file.path) account_files;
     expectation = [
       "/etc/turnstile/turnstiled.conf"
       "/etc/turnstile/backend/runit.conf"
-      "/etc/turnstile/service"
-      "/etc/turnstile/account/alice"
-      "/etc/turnstile/account/bob"
+      "/etc/account-services/machine"
+      "/etc/account-services/account/alice"
+      "/etc/account-services/account/bob"
     ];
   }
   {
@@ -379,7 +431,7 @@ in
   {
     name = "the services of the roles of a user never reach the machine";
     outcome = map entry_name (
-      farm_entries (stated_file "/etc/turnstile/service" account_files)
+      farm_entries (stated_file "/etc/account-services/machine" account_files)
     );
     expectation = [ ];
   }
@@ -403,7 +455,7 @@ in
     expectation = [
       "/etc/turnstile/turnstiled.conf"
       "/etc/turnstile/backend/runit.conf"
-      "/etc/turnstile/service"
+      "/etc/account-services/machine"
     ];
   }
   {
@@ -475,7 +527,7 @@ in
   {
     name = "turnstile starts no session bus of its own";
     outcome = map entry_name (
-      farm_entries (configuration_file "/etc/turnstile/service" [ ])
+      farm_entries (configuration_file "/etc/account-services/machine" [ ])
     );
     expectation = [ ];
   }
@@ -490,7 +542,7 @@ in
     name = "the session services hand every variable to the bus first where the flavor has one";
     outcome =
       let
-        bus_outcome = turnstile.implementation {
+        bus_outcome = runit_adapter.implementation {
           node = { };
           contributions = [ ];
           dependencies = {
@@ -500,7 +552,7 @@ in
           };
         };
         bus_hierarchy = (elemAt bus_outcome.contributions 2).value;
-        session_program = elemAt bus_hierarchy.programs 3;
+        session_program = elemAt bus_hierarchy.programs 1;
         activation_pattern =
           "bus_activation\\(\\) \\{\n"
           + "bus_socket=\"[$]XDG_RUNTIME_DIR/bus\"\nuntil \\[ -S \"[$]bus_socket\" ];.*"
@@ -514,7 +566,7 @@ in
     name = "the session services hand nothing to a bus the flavor lacks";
     outcome =
       let
-        session_program = elemAt (hierarchy [ ]).programs 3;
+        session_program = elemAt (hierarchy [ ]).programs 1;
       in
       match "bus_activation\\(\\) \\{\n:\n}\n.*services_directory=.*" session_program.text
       != null;
@@ -606,8 +658,8 @@ in
     outcome =
       (implementation_outcome [ ] preferences).interface.service_directories;
     expectation = {
-      alice = stated_file "/etc/turnstile/account/alice" account_files;
-      bob = stated_file "/etc/turnstile/account/bob" account_files;
+      alice = stated_file "/etc/account-services/account/alice" account_files;
+      bob = stated_file "/etc/account-services/account/bob" account_files;
       carol = "farm:account-services-carol:[]";
     };
   }

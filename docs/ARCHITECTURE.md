@@ -450,7 +450,7 @@ flavors.(flavor)                     port    default_flavor in its collection, a
   session
     login                            Option  (agetty, elogind) with the actions of a session
     seat                             Option  (seatd)
-    account_services                 Option  (turnstile)
+    account_services                 Option  (runit)
   services
     programs.(program)               Option  (plan) a program of the machine that runs as a service
     message_bus                      Option  (dbus)
@@ -1190,11 +1190,11 @@ The state directory of the home, `.local/state/cymenixos`, keeps the profile of 
 account in `homes`, each generation of the account a link the package store roots, and the link
 `home` to the generation placed last. The variables of the sessions of an account come from that
 generation alone: `/etc/profile` reads its file `environment` with the rights of the account, for
-its login shells, greetd and turnstile, and only where the account owns its home, so no process of
+its login shells, greetd and the account services, and only where the account owns its home, so no process of
 root ever reads a file an account can change, and the stack of authentication reads no home.
 
 The services of the sessions of an account follow the same generation: the account services name
 the directory of the services of every user in their interface, every generation of a home links
-it as `services`, and turnstile, running as the account, starts the services of the generation
-the account runs now, and those of `/etc/turnstile/account/<user>` only while no generation of a
+it as `services`, and the account services, running as the account, start the services of the generation
+the account runs now, and those of `/etc/account-services/account/<user>` only while no generation of a
 home is placed for the account yet.

@@ -83,7 +83,7 @@ let
     applications.terminal.adapter = "kitty";
     session = {
       login.adapter = "elogind";
-      account_services.adapter = "turnstile";
+      account_services.adapter = "runit";
     };
     services = {
       message_bus.adapter = "dbus";

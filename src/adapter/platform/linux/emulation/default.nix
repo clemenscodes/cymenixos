@@ -189,10 +189,6 @@ let
     "--no-pager"
     "list-sessions"
   ];
-  account_services_probe = process.invocation "${coreutils}/bin/test" [
-    "-S"
-    "/run/turnstiled/control.sock"
-  ];
   automatic_login =
     account: terminal:
     process.invocation "${util-linux}/bin/agetty" [
@@ -209,7 +205,6 @@ let
     output = "console";
     steps = [
       (retried_step "login" login_probe [ ])
-      (retried_step "account_services" account_services_probe [ ])
     ];
     handoff = automatic_login account terminal;
     rescue = rest_invocation;

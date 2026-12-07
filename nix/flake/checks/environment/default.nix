@@ -51,7 +51,7 @@ let
       console = recursiveUpdate emulation.console_flavor {
         applications.terminal.adapter = "kitty";
         package_store.adapter = "nix";
-        session.account_services.adapter = "turnstile";
+        session.account_services.adapter = "runit";
         services.message_bus.adapter = "dbus";
         security = {
           authentication.stack.adapter = "linux_pam";

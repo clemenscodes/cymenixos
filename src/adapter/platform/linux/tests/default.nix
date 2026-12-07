@@ -123,7 +123,7 @@ let
     base_flavor
     // {
       session = base_flavor.session // {
-        account_services.adapter = "turnstile";
+        account_services.adapter = "runit";
       };
       security.authentication.stack.adapter = "linux_pam";
     };
@@ -205,7 +205,7 @@ let
       turnstile_record = service_record turnstile_path hierarchy_path;
       file_path = file: file.path;
       file_paths = map file_path turnstile_record.configuration_files;
-      account_presence = path: match "/etc/turnstile/account/.*" path != null;
+      account_presence = path: match "/etc/account-services/account/.*" path != null;
     in
     filter account_presence file_paths;
   entry_path = entry: entry.path;
@@ -513,10 +513,10 @@ in
       gaming = account_definition_paths "gaming";
     };
     expectation = {
-      desktop = [ "/etc/turnstile/account/alice" ];
+      desktop = [ "/etc/account-services/account/alice" ];
       gaming = [
-        "/etc/turnstile/account/alice"
-        "/etc/turnstile/account/bob"
+        "/etc/account-services/account/alice"
+        "/etc/account-services/account/bob"
       ];
     };
   }

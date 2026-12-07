@@ -105,7 +105,7 @@ cases in `tests` state both.
 `retried_step` yields a step that follows the steps it names and is retried every 250
 milliseconds for up to 15 seconds, `account_process_probe` the invocation that finds a program by
 its exact name among the processes of an account, and `login_program` a program service that
-waits until elogind lists its sessions and the socket of turnstile exists, and then logs an account
+waits until elogind lists its sessions, and then logs an account
 in on a terminal through agetty. `session_output_commands` yields the commands a gate runs on an
 error: they cut the root partition out of the image of the disk, check it, and show the end of the
 file of the session of alice on it. `machine_outcome` yields the outcome of the assembly of a

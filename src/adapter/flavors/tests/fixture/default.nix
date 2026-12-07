@@ -113,7 +113,7 @@ let
     applications.files.directories.adapter = "xdg_user_dirs";
     session = {
       login.adapter = "elogind";
-      account_services.adapter = "turnstile";
+      account_services.adapter = "runit";
       audio.adapter = "pipewire";
       inherit desktop;
     };

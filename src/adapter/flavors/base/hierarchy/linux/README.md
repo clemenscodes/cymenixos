@@ -40,7 +40,7 @@ The adapter adds `/etc/nsswitch.conf`, which names the files of the accounts, `/
 which names `/usr/lib` and `/usr/local/lib`, `/etc/profile`, which sets the `PATH` of every login
 shell to `/usr/local/bin` and `/usr/bin` and then, only where the account owns its home, reads
 the variables of the generation of the home it runs now at `paths.home_environment` of the
-platform, so a login shell, greetd and turnstile take them with the rights of the account and root
+platform, so a login shell, greetd and the account services take them with the rights of the account and root
 never reads a file an account can change, `/etc/shells`, which names the login shells of the
 userland and the shell of every account, and `/etc/environment` with every session variable
 it receives, one line for each name: where several contributions state the same name, such as

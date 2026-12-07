@@ -212,7 +212,7 @@ let
     audio.server.adapter = "pipewire";
     session = {
       login.adapter = "elogind";
-      account_services.adapter = "turnstile";
+      account_services.adapter = "runit";
     };
     network.remote.desktop.adapter = "sunshine";
     services = {

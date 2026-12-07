@@ -1,7 +1,7 @@
 # Remote stream
 
 Boots a machine of the platform Linux in QEMU whose flavor `desktop` is the base of a desktop, as
-in the gate `desktop`: elogind as its login, turnstile as its account services, dbus as its
+in the gate `desktop`: elogind as its login, runit as its account services, dbus as its
 message bus, linux_pam as its stack of authentication, polkit as its authorization, which grants
 alice `graphics.use` in an active local session and acknowledges the escalations of the service
 account `sunshine`, rtkit, pipewire as the sound server of the machine, mesa for its graphics,

@@ -1,7 +1,7 @@
 # Desktop
 
 Boots a machine of the platform Linux in QEMU whose flavor `desktop` is the base of a desktop:
-elogind as its login, turnstile as its account services, dbus as its message bus, linux_pam as
+elogind as its login, runit as its account services, dbus as its message bus, linux_pam as
 its stack of authentication, polkit as its authorization, which grants alice `graphics.use` in
 an active local session, and `realtime_scheduling.use` in any session, and acknowledges the escalations of the service
 account `sunshine`, rtkit, pipewire as the sound server of the machine, mesa for its
@@ -15,13 +15,13 @@ starship, neovim as her default editor, whose command her associations of xdg_mi
 the player mpv, the music server mpd, the agent of keys gnupg, the sound server of a person
 pipewire, and the desktop Hyprland with the panel quickshell, which serves her notifications itself, so she
 states no center of the notifications beside it.
-Bob is a user without preferences, whom a program service logs in on `tty3` once elogind and
-turnstile respond.
+Bob is a user without preferences, whom a program service logs in on `tty3` once elogind
+responds.
 
 A program service of the machine probes that Hyprland runs for alice and with it her panel, that
 her login shell is zsh, that her home contains the files of kitty, starship, neovim, yazi and mpv,
 each owned by her, that the environment of her session names `EDITOR`, that pipewire,
-wireplumber, mpd and gpg-agent run as her, that a thread of her pipewire, which turnstile starts,
+wireplumber, mpd and gpg-agent run as her, that a thread of her pipewire, which her account services start,
 runs with the realtime scheduling `SCHED_FIFO` or `SCHED_RR` through her grant, and that once the session bus of bob runs, his session
 has none of her services, none of those programs runs as him, and polkit refuses him the realtime
 scheduling of RealtimeKit, since he has no grant of it. Then it probes that `fc-list` of root lists

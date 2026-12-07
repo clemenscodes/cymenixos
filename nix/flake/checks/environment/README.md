@@ -1,7 +1,7 @@
 # Environment
 
 Boots a machine of the platform Linux in QEMU whose flavor `console` states kitty as the terminal
-of every user, the package store `nix`, dbus as its message bus, turnstile as its account
+of every user, the package store `nix`, dbus as its message bus, runit as its account
 services, linux_pam as its stack and polkit as its authorization, which grants alice
 `package_store.use`, with alice as its user, whose entry of preferences on the machine names the
 socket `unix:/tmp/alice-machine` for kitty. The share of the store takes its writes in memory, so
@@ -14,7 +14,8 @@ states `RIPGREP_CONFIG_PATH`, and adds the agent of her keys gnupg, a service of
 program service of the gate is no role of the machine and changes no home. The gate registers that
 generation and its closure in the database of the store, as a substituter would provide it, and
 the program service then logs alice in with `runuser --login`, a login session that turnstile
-joins, without privilege, five times in a row: a session checks that her home is the home of the
+joins, since the flavor has no login that creates the runtime directories, without privilege, five
+times in a row: a session checks that her home is the home of the
 machine, with the socket of the machine, without `RIPGREP_CONFIG_PATH` and without the agent; she
 runs `cymenixos home switch` with that generation, which the daemon realises and roots in her
 state directory; a new session checks that kitty listens on her own socket, that the session names

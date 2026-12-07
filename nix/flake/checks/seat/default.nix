@@ -81,7 +81,7 @@ let
     hardware.graphics.virtio.adapter = "mesa";
     session = {
       seat.adapter = "seatd";
-      account_services.adapter = "turnstile";
+      account_services.adapter = "runit";
     };
     services = {
       message_bus.adapter = "dbus";
