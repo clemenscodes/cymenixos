@@ -8,7 +8,7 @@ let
     match
     replaceStrings
     ;
-  inherit (packages.lib) concatMapStrings;
+  inherit (packages.lib) concatMapStrings makeOverridable;
   inherit (packages)
     accountsservice
     addDriverRunpath
@@ -75,6 +75,7 @@ let
     xdg-desktop-portal-hyprland
     xdg-desktop-portal-termfilechooser
     xkbcomp
+    xkeyboard_config
     libxkbcommon
     xwayland
     zfs
@@ -87,6 +88,11 @@ let
   keysym_compiler = xkbcomp.overrideAttrs (previous: {
     patches = (previous.patches or [ ]) ++ [ ./foreign_code/xkbcomp-keysyms.patch ];
     buildInputs = previous.buildInputs ++ [ keysym_library ];
+  });
+  keymap_data = xkeyboard_config.overrideAttrs (previous: {
+    patches = (previous.patches or [ ]) ++ [
+      ./foreign_code/xkeyboard-config-function-keys.patch
+    ];
   });
   loader_cache_patch_absence =
     patch: baseNameOf patch != "dont-use-system-ld-so-cache.patch";
@@ -154,6 +160,8 @@ let
     mesonFlags = map hierarchy_paths previous.mesonFlags;
     postPatch = previous.postPatch + state_directory_patch;
   });
+  compression_choice = _: login_manager;
+  container_login_library = makeOverridable compression_choice { };
   seat_directory_patch = file: ''
     substituteInPlace ${file} \
       --replace-fail /run/systemd/seats/ /run/elogind/seats/
@@ -396,6 +404,7 @@ let
       (xwayland.override {
         systemdLibs = eudev;
         xkbcomp = keysym_compiler;
+        xkeyboard_config = keymap_data;
       }).overrideAttrs
         (previous: {
           patches = (previous.patches or [ ]) ++ [ ./foreign_code/xwayland-keymap.patch ];
@@ -447,7 +456,7 @@ let
     lxc = lxc.override { systemd = eudev; };
     crun = crun.override { systemdMinimal = eudev; };
     drbd = drbd.override { systemd = eudev; };
-    podman = podman.override { systemdLibs = login_manager; };
+    podman = podman.override { systemdLibs = container_login_library; };
     libgudev = libgudev.overrideAttrs { doCheck = false; };
     gjs = gjs.overrideAttrs { doCheck = false; };
     libsecret = libsecret.overrideAttrs { doCheck = false; };

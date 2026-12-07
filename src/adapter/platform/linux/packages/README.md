@@ -28,7 +28,9 @@ it, whose paths are those of NixOS, and its wrapper names the drivers of Vulkan 
 `/usr/share/vulkan/icd.d`, where the graphics of the hierarchy places them, and leaves the
 libraries of the drivers to the `LD_LIBRARY_PATH` of the session, which names them in the store.
 `glibc_loader` is the glibc whose loader reads `/etc/ld.so.cache`, the loader of `/lib64` for every
-program built elsewhere. `device_mapper_rules` are the rules of eudev that `lvm2` ships for the
+program built elsewhere. `podman` links the `libelogind` of the platform where nixpkgs gives it `libsystemd`, through an
+overridable copy that takes the arguments podman passes to `libsystemd`, such as `withCompression`.
+`device_mapper_rules` are the rules of eudev that `lvm2` ships for the
 devices of the device mapper, `10-dm.rules`, `11-dm-lvm.rules`, `13-dm-disk.rules` and
 `95-dm-notify.rules`, without `69-dm-lvm.rules`, which activates a volume group through
 `systemd-run` at `/run/current-system`, since the adapter `lvm` activates its volume group in the
@@ -65,7 +67,11 @@ the real modifiers, which `xkbcomp` would clip and drop anyway. Its `xkbcomp`, b
 of `foreign_code/xkbcomp-keysyms.patch`, resolves a keysym that libX11 does not know yet, such as
 `XF86ElectronicPrivacyScreenOn` of xkeyboard-config, through libxkbcommon, which knows every keysym
 of the kernel; that libxkbcommon runs no tests, since its tests start an X server that would need
-this `xkbcomp`. Only Xwayland receives this `xkbcomp`, so no other package builds anew.
+this `xkbcomp`. Its xkeyboard-config is built with `foreign_code/xkeyboard-config-function-keys.patch`,
+the fix of xkeyboard-config 2.49: `symbols/inet` of 2.48 maps `<I201>` and `<I202>`, which the
+keycodes of evdev alias to `<FK23>` and `<FK24>`, a second time, to `F23` and `F24`, so `xkbcomp`
+warned that the two keys are defined twice. Only Xwayland receives this `xkbcomp` and this
+xkeyboard-config, so no other package builds anew.
 
 `xdg-desktop-portal-hyprland` ends without destroying its manager a second time: once its loop
 ends, as when its session bus restarts, it releases its objects of Wayland and disconnects from the

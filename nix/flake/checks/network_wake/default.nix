@@ -31,11 +31,12 @@ let
       inherit console;
     };
   };
+  rule_pattern = "(Set command: |run: ').*ethtool -s $interface_name wol g";
   wake_probe = lib.concatStringsSep " && " [
     "address_file=$(grep -l ${hardware_address} /sys/class/net/*/address)"
     "interface_name=$(basename $(dirname $address_file))"
     "rule_test=$(${eudev}/bin/udevadm test /sys/class/net/$interface_name 2>&1)"
-    "printf '%s' \"$rule_test\" | grep -q \"Set command: .*ethtool -s $interface_name wol g\""
+    "printf '%s' \"$rule_test\" | grep -qE \"${rule_pattern}\""
     "echo probe: wake rule applied > /dev/ttyS0"
   ];
   wake_command = ''

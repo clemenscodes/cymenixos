@@ -299,6 +299,14 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   names its system once and hands all three on, and the resolution calls every file of a
   configuration with them, so no file of a machine spells out its system, such as
   `cymenixos.lib.${system}.ports`.
+- (owner, 2026-12-07) The first key of a machine comes from the YubiKey: provisioning a machine
+  anew, such as nani, oro or amaru, needs only the YubiKey inserted, and no key is ever copied by
+  hand. An install never depends on state saved from `/persist` and restored: "wer von /persist
+  abhängt für nen install hat keinen install". Everything a machine needs comes from its
+  declaration.
+- (owner, 2026-12-07) The nixpkgs that the flake of CymenixOS locks is the revision the machines
+  lock and hand to it through `follows`, so the gates test the kernel and the packages the
+  machines run, Linux 6.18.58 as of this date.
 
 ## Open
 
