@@ -73,9 +73,20 @@ let
     xdg-desktop-portal
     xdg-desktop-portal-hyprland
     xdg-desktop-portal-termfilechooser
+    xkbcomp
+    libxkbcommon
     xwayland
     zfs
     ;
+  test_server_absence = input: (input.pname or "") != "xvfb";
+  keysym_library = libxkbcommon.overrideAttrs (previous: {
+    nativeBuildInputs = filter test_server_absence previous.nativeBuildInputs;
+    doCheck = false;
+  });
+  keysym_compiler = xkbcomp.overrideAttrs (previous: {
+    patches = (previous.patches or [ ]) ++ [ ./foreign_code/xkbcomp-keysyms.patch ];
+    buildInputs = previous.buildInputs ++ [ keysym_library ];
+  });
   loader_cache_patch_absence =
     patch: baseNameOf patch != "dont-use-system-ld-so-cache.patch";
   hierarchy_paths =
@@ -370,7 +381,14 @@ let
       );
     });
     speechd = speechd.override { withSystemd = false; };
-    xwayland = xwayland.override { systemdLibs = eudev; };
+    xwayland =
+      (xwayland.override {
+        systemdLibs = eudev;
+        xkbcomp = keysym_compiler;
+      }).overrideAttrs
+        (previous: {
+          patches = (previous.patches or [ ]) ++ [ ./foreign_code/xwayland-keymap.patch ];
+        });
     sdbus-cpp_2 = bus_library;
     hyprlock = hyprlock.override { systemdLibs = null; };
     hypridle = hypridle.override { systemdLibs = null; };

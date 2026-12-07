@@ -42,6 +42,17 @@ its own sd-login, but `pam_limits` runs in its host, and in a host that links `l
 as `sddm-helper` or `hyprlock`, a limit `maxlogins` counts no session until the packages are
 built without systemd.
 
+Xwayland compiles every keymap it receives without a warning of `xkbcomp`. Its patch of
+`foreign_code/xwayland-keymap.patch` cuts the keymap of the compositor down to what X11 represents
+before it compiles it, since a keymap of Wayland names keycodes up to 709 and maps virtual modifiers
+such as `Hyper` onto bits beyond the eight real modifiers, which X11 cannot represent: it drops every
+keycode above 255, sets the maximum to 255 and drops every mapping of a virtual modifier beyond
+the real modifiers, which `xkbcomp` would clip and drop anyway. Its `xkbcomp`, built with the patch
+of `foreign_code/xkbcomp-keysyms.patch`, resolves a keysym that libX11 does not know yet, such as
+`XF86ElectronicPrivacyScreenOn` of xkeyboard-config, through libxkbcommon, which knows every keysym
+of the kernel; that libxkbcommon runs no tests, since its tests start an X server that would need
+this `xkbcomp`. Only Xwayland receives this `xkbcomp`, so no other package builds anew.
+
 `xdg-desktop-portal-hyprland` ends without destroying its manager a second time: once its loop
 ends, as when its session bus restarts, it releases its objects of Wayland and disconnects from the
 display itself, and upstream the destructor of its global manager then destroyed an output of

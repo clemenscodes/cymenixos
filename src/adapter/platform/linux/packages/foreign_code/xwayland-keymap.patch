@@ -1,0 +1,180 @@
+--- a/hw/xwayland/xwayland-input.c
++++ b/hw/xwayland/xwayland-input.c
+@@ -27,7 +27,9 @@
+ #include <math.h>
+ #include <xwayland-config.h>
+ 
++#include <ctype.h>
+ #include <linux/input.h>
++#include <stdlib.h>
+ #include <sys/mman.h>
+ 
+ #include <inputstr.h>
+@@ -354,6 +356,134 @@
+ {
+ }
+ 
++static const char *
++xwl_keymap_skip_space(const char *cursor, const char *end)
++{
++    while (cursor < end && isspace((unsigned char) *cursor))
++        cursor++;
++    return cursor;
++}
++
++static int
++xwl_keymap_word(const char *cursor, const char *end, const char *word)
++{
++    size_t length = strlen(word);
++
++    return (size_t) (end - cursor) > length &&
++        strncmp(cursor, word, length) == 0 &&
++        !isalnum((unsigned char) cursor[length]) && cursor[length] != '_';
++}
++
++/* A keycode beyond 255 has no place in X11. */
++static int
++xwl_keymap_keycode_beyond_x11(const char *cursor, const char *end)
++{
++    char *number_end;
++    unsigned long keycode;
++
++    if (cursor == end || *cursor != '<')
++        return 0;
++    while (cursor < end && *cursor != '>')
++        cursor++;
++    if (cursor == end)
++        return 0;
++    cursor = xwl_keymap_skip_space(cursor + 1, end);
++    if (cursor == end || *cursor != '=')
++        return 0;
++    cursor++;
++    keycode = strtoul(cursor, &number_end, 10);
++    return number_end != cursor && keycode > 255;
++}
++
++/* Writes a declaration of virtual modifiers without the mappings that name
++ * no real modifier, which X11 cannot represent. */
++static char *
++xwl_keymap_write_virtual_modifiers(char *out, const char *cursor,
++                                   const char *end)
++{
++    const char *statement_end = memchr(cursor, ';', end - cursor);
++    const char *declaration_end = statement_end ? statement_end : end;
++    int first = 1;
++
++    memcpy(out, "virtual_modifiers ", 18);
++    out += 18;
++    cursor = xwl_keymap_skip_space(cursor + 17, declaration_end);
++    while (cursor < declaration_end) {
++        const char *token_end = memchr(cursor, ',', declaration_end - cursor);
++        const char *value;
++        size_t name_length;
++
++        if (!token_end)
++            token_end = declaration_end;
++        value = memchr(cursor, '=', token_end - cursor);
++        name_length = (value ? value : token_end) - cursor;
++        while (name_length > 0 &&
++               isspace((unsigned char) cursor[name_length - 1]))
++            name_length--;
++        if (!first)
++            *out++ = ',';
++        first = 0;
++        memcpy(out, cursor, name_length);
++        out += name_length;
++        if (value && (strtoul(value + 1, NULL, 0) & ~0xffUL) == 0) {
++            memcpy(out, value, token_end - value);
++            out += token_end - value;
++        }
++        if (token_end < declaration_end)
++            token_end++;
++        cursor = xwl_keymap_skip_space(token_end, declaration_end);
++    }
++    if (statement_end)
++        *out++ = ';';
++    return out;
++}
++
++/* Cuts a keymap of the compositor down to what X11 represents: keycodes up
++ * to 255 and virtual modifiers mapped onto the eight real modifiers. */
++static char *
++xwl_keymap_for_x11(const char *keymap, size_t length)
++{
++    const char *cursor = keymap;
++    const char *end = keymap + length;
++    char *result = malloc(length + 1);
++    char *out = result;
++
++    if (!result)
++        return NULL;
++    while (cursor < end) {
++        const char *line_end = memchr(cursor, '\n', end - cursor);
++        const char *content;
++        const char *rest;
++
++        line_end = line_end ? line_end + 1 : end;
++        content = xwl_keymap_skip_space(cursor, line_end);
++        if (xwl_keymap_keycode_beyond_x11(content, line_end)) {
++            cursor = line_end;
++            continue;
++        }
++        memcpy(out, cursor, content - cursor);
++        out += content - cursor;
++        rest = memchr(content, ';', line_end - content);
++        if (rest && xwl_keymap_word(content, line_end, "maximum") &&
++            strtoul(memchr(content, '=', rest - content) ?
++                    (const char *) memchr(content, '=', rest - content) + 1 :
++                    rest, NULL, 10) > 255) {
++            memcpy(out, "maximum = 255", 13);
++            out += 13;
++            content = rest;
++        }
++        else if (xwl_keymap_word(content, line_end, "virtual_modifiers")) {
++            out = xwl_keymap_write_virtual_modifiers(out, content, line_end);
++            content = rest ? rest + 1 : line_end;
++        }
++        memcpy(out, content, line_end - content);
++        out += line_end - content;
++        cursor = line_end;
++    }
++    *out = '\0';
++    return result;
++}
++
+ static int
+ xwl_keyboard_proc(DeviceIntPtr device, int what)
+ {
+@@ -1168,20 +1298,24 @@
+     DeviceIntPtr master;
+     XkbDescPtr xkb;
+     XkbChangesRec changes = { 0 };
++    char *mapped_keymap;
+ 
+     if (xwl_screen->nokeymap)
+         return;
+ 
+-    if (xwl_seat->keymap)
+-        munmap(xwl_seat->keymap, xwl_seat->keymap_size);
++    free(xwl_seat->keymap);
++    xwl_seat->keymap_size = 0;
++    xwl_seat->keymap = NULL;
+ 
+-    xwl_seat->keymap_size = size;
+-    xwl_seat->keymap = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+-    if (xwl_seat->keymap == MAP_FAILED) {
+-        xwl_seat->keymap_size = 0;
+-        xwl_seat->keymap = NULL;
++    mapped_keymap = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
++    if (mapped_keymap == MAP_FAILED)
+         goto out;
+-    }
++    xwl_seat->keymap = xwl_keymap_for_x11(mapped_keymap,
++                                          strnlen(mapped_keymap, size));
++    munmap(mapped_keymap, size);
++    if (!xwl_seat->keymap)
++        goto out;
++    xwl_seat->keymap_size = strlen(xwl_seat->keymap) + 1;
+ 
+     xkb = XkbCompileKeymapFromString(xwl_seat->keyboard, xwl_seat->keymap,
+                                      strnlen(xwl_seat->keymap,

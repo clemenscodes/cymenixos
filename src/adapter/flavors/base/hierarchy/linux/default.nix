@@ -221,6 +221,8 @@ adapter {
         ++ [
           (directory_entry "0700" "/root")
           (directory_entry "1777" "/var/tmp")
+          (directory_entry "1777" "/tmp/.X11-unix")
+          (directory_entry "1777" "/tmp/.ICE-unix")
           (directory_entry "0555" "/var/empty")
         ]
         ++ map contributed_directory (values [ "directories" ] contributions)

@@ -1,0 +1,35 @@
+--- a/parseutils.c
++++ b/parseutils.c
+@@ -29,6 +29,7 @@
+ #include "xkbpath.h"
+ #include <X11/keysym.h>
+ #include <X11/extensions/XKBgeom.h>
++#include <xkbcommon/xkbcommon.h>
+ #include <limits.h>
+ #include <stdlib.h>
+ 
+@@ -680,6 +681,13 @@
+     {
+         *sym_rtrn = sym;
+         return 1;
++    }
++    /* libxkbcommon knows the keysyms newer than those of libX11. */
++    sym = xkb_keysym_from_name(str, XKB_KEYSYM_NO_FLAGS);
++    if (sym != XKB_KEY_NoSymbol)
++    {
++        *sym_rtrn = sym;
++        return 1;
+     }
+     if (strlen(str) > 2 && str[0] == '0' && str[1] == 'x') {
+         char *tmp;
+--- a/configure.ac
++++ b/configure.ac
+@@ -55,7 +55,7 @@
+ # Checks for pkg-config packages
+ XKBCOMP_EXTRA_DEPS='x11 xkbfile'
+ AC_SUBST(XKBCOMP_EXTRA_DEPS)
+-PKG_CHECK_MODULES(XKBCOMP, [$XKBCOMP_EXTRA_DEPS xproto >= 7.0.17])
++PKG_CHECK_MODULES(XKBCOMP, [$XKBCOMP_EXTRA_DEPS xproto >= 7.0.17 xkbcommon])
+ 
+ # Checks for typedefs, structures, and compiler characteristics.
+ AC_SYS_LARGEFILE

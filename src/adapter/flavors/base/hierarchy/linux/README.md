@@ -3,7 +3,9 @@
 The adapter `linux` of the port `flavors.(flavor).base.hierarchy`. A generation is a directory with
 its plans and its records, and it states every managed path of the machine as an entry, as "The
 platform Linux" in `docs/ARCHITECTURE.md` describes them: the directories and links of the
-Filesystem Hierarchy Standard with `/usr` merged, the mirrors `/usr/bin`, `/usr/lib`,
+Filesystem Hierarchy Standard with `/usr` merged, `/tmp/.X11-unix` and `/tmp/.ICE-unix` of root with
+the mode `1777`, so the first X server of an account, such as Xwayland, finds the directory of the
+sockets of X11 owned by root instead of creating it as that account, the mirrors `/usr/bin`, `/usr/lib`,
 `/usr/libexec`, `/usr/share` and `/usr/include` of the programs of the generation, every
 configuration file as a real file with its mode, every contributed link, and every privileged
 program as a real file with its mode, by default `4755`, and with its capabilities where it names
