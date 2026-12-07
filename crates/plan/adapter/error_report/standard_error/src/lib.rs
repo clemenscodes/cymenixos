@@ -28,7 +28,8 @@ impl error_report::ErrorReport for ErrorReport {
         if kernel_log_presence()
             && let Ok(mut kernel_log) = OpenOptions::new().write(true).open(KERNEL_LOG_PATH)
         {
-            writeln!(kernel_log, "<3>{line}").ok();
+            let record = format!("<3>{line}\n");
+            kernel_log.write_all(record.as_bytes()).ok();
             return;
         }
         writeln!(std::io::stderr(), "{line}").ok();

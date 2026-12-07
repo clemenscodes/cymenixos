@@ -50,8 +50,17 @@ let
     + ''
       mkdir -p /etc/dropbear /dev/pts /root
       mount -t devpts devpts /dev/pts
-      ${dropbear}/bin/dropbear -R -s -j -k -E -p ${toString port}
+      if [ ! -e ${host_key_path} ]; then
+        ${dropbear}/bin/dropbearkey -t ed25519 -f ${host_key_path}
+      fi
+      tcpsvd -E 0 ${toString port} ${dropbear}/bin/dropbear -i -s -j -k -E &
     '';
+  session_end_text = ''
+    killall tcpsvd
+    if [ -n "$(pidof dropbear)" ]; then
+      killall dropbear
+    fi
+  '';
   passwd = writeText "passwd" ''
     root:x:0:0:root:/root:/bin/sh
   '';
@@ -128,7 +137,7 @@ adapter {
       end_step = process.step "endpoint end" (process.invocation shell [
         "sh"
         "-c"
-        (path_line + "killall dropbear\nexit 0\n")
+        (path_line + session_end_text)
       ]) { };
       host_key = host_key_program node.host_key_source;
       host_key_step =
@@ -149,7 +158,10 @@ adapter {
             ];
             completion = [ end_step ];
           };
-          contents = [ "${dropbear}/bin/dropbear" ];
+          contents = [
+            "${dropbear}/bin/dropbear"
+            "${dropbear}/bin/dropbearkey"
+          ];
           files = [
             {
               path = "/root/.ssh/authorized_keys";

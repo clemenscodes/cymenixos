@@ -5,23 +5,28 @@ dropbear in the initramfs of every flavor. Before the console marker of the init
 unlock waits for a key, its step `endpoint network` brings every wired interface up and asks for a
 lease with `udhcpc` of busybox, leaving out every wireless interface, since the key of a wireless
 network would be a secret in a plaintext `/boot`, and its step `endpoint session` mounts `/dev/pts`
-and starts dropbear on the `port` of its settings without passwords, without the forwarding of
-ports and agents, and with the `authorized_keys` of its settings for root, whose shell is busybox.
+and starts `tcpsvd` of busybox on the `port` of its settings, which starts dropbear in the mode of
+inetd for every connection, without passwords, without the forwarding of ports and agents, and
+with the `authorized_keys` of its settings for root, whose shell is busybox.
 The module `af_packet`, which `udhcpc` needs, loads at the start of the initramfs; the module of
 the network card comes from the adapter of the model of the machine.
 
 The host key is the file `host_key_source` of the machine, which the adapter contributes to the
 bootloader as the early file `/etc/dropbear/dropbear_ed25519_host_key`, so it never enters the
 store, and a step of the transition creates with `dropbearkey` where it is missing. Until the
-early archive contains it, dropbear creates a key of its own at every start.
+early archive contains it, the step `endpoint session` creates a key with `dropbearkey` at every
+start, before `tcpsvd` starts, so every connection of one start meets the same key.
 
 A session hands a typed key to the unlock with `/bin/unlock`, which reads one line, without its
 echo on a terminal, and writes it into the `pipe` of the unlocking, as the console does, so the
 unlock opens what the first key that arrives opens. Where a step of the initramfs fails, the
 session stays open and its shell is the shell of rescue beside the console.
 
-Its step `endpoint end` ends dropbear at the completion of the initramfs, right before the switch
-to the root, so no process of the initramfs keeps the port of SSH from the SSH server of the system.
+Its step `endpoint end` ends `tcpsvd` at the completion of the initramfs, right before the switch
+to the root, so no process of the initramfs keeps the port of SSH from the SSH server of the system,
+and ends a dropbear only where a session is still open. A dropbear that runs as a daemon writes
+`Early exit: Terminated by signal` to the log of the kernel at every such end, while `tcpsvd` ends
+without an error and every dropbear of a session ends with its session.
 
 Where the unlocking waits for a passphrase together with a card, `/bin/unlock` first prints every
 line of the challenge beside the pipe, `challenge: <relying party> <salt>`, so `cymenixos unlock`
