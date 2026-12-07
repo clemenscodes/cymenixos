@@ -14,5 +14,5 @@ emulation.gate {
   name = "consumer";
   inherit machine;
   report_tag = "consumer";
-  success_report = "consumer: banner in place";
+  success_report = "busybox: consumer: banner in place";
 }

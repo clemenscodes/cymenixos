@@ -41,6 +41,7 @@ let
     libnvme
     libsecret
     libvirt
+    linux
     lxc
     linux-pam
     lvm2
@@ -405,6 +406,9 @@ let
       cmakeFlags = previous.cmakeFlags ++ [ "-DWITH_LIBSYSTEMD=OFF" ];
     });
     libnvme = libnvme.override { systemd = null; };
+    linux = linux.override {
+      structuredExtraConfig.IMA_DISABLE_HTABLE = packages.lib.kernel.yes;
+    };
     rtkit =
       (rtkit.override { systemdLibs = login_manager; }).overrideAttrs
         (previous: {

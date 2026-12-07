@@ -670,6 +670,7 @@ in the layers that "The layers" states. There is no other command: every family 
 | Request | What it does |
 |---|---|
 | `cymenixos plan <file>` | the executor, which follows a plan of steps, in the initramfs and in the activation; every plan file names `cymenixos plan` as its interpreter |
+| `cymenixos kernel-log <program>` | the relay of the executor, which writes every line of the output of a program of a plan into the log of the kernel as one record at the level info |
 | `cymenixos activate`, `boot`, `switch`, `roll-back`, `place`, `home` and `rights` | compare the manifests, check the cost of every change and place the generations of a machine and of a home |
 | `cymenixos install`, `migrate` and `table` | install and migrate the storage |
 | `cymenixos lighting` | the client of the lighting |

@@ -9,7 +9,9 @@ platform runs no logind of systemd, and `elogind` calls `halt`, `poweroff` and `
 firmware below `/usr/lib/firmware` and calls the agent helper of polkit at `/usr/lib/polkit-1`, and `libvirt`
 calls `qemu-bridge-helper` at `/usr/libexec`, `qemu-pr-helper` at `/usr/bin` and `libvirt_lxc` at
 `/usr/libexec`, finds its emulators in `/usr/bin` and reads the modules of the kernel at
-`/usr/lib/modules`. `discord` runs without the environment of bubblewrap that nixpkgs wraps around
+`/usr/lib/modules`. `linux` is built with `CONFIG_IMA_DISABLE_HTABLE`: the kernel of nixpkgs has
+IMA without it, so the device mapper warns at its start that duplicate measurements of IMA go
+unrecorded, while the platform loads no policy of IMA and IMA measures nothing. `discord` runs without the environment of bubblewrap that nixpkgs wraps around
 it, whose paths are those of NixOS, and its wrapper names the drivers of Vulkan below
 `/usr/share/vulkan/icd.d`, where the graphics of the hierarchy places them, and leaves the
 libraries of the drivers to the `LD_LIBRARY_PATH` of the session, which names them in the store.

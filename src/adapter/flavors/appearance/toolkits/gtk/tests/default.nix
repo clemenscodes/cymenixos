@@ -126,8 +126,8 @@ let
       argument_text = position: (elemAt arguments position).text;
     in
     map argument_text [
-      4
       5
+      6
     ];
   icons.name = "Papirus-Dark";
   every_value = {
@@ -172,7 +172,7 @@ let
       stated_home = fixture.receiver_work "preferences.(user)" records;
       font_steps = filter font_step_presence stated_home.activation.steps;
     in
-    (elemAt (head font_steps).invocation.arguments 5).text;
+    (elemAt (head font_steps).invocation.arguments 6).text;
 in
 [
   {
@@ -271,8 +271,8 @@ in
         settings = file_source ".config/gtk-3.0/settings.ini" themed_home;
         second_version = file_source ".config/gtk-2.0/settings.ini" themed_home;
         interface = map argument_text [
-          4
           5
+          6
         ];
         package = builtins.elem widget_package themed_home.programs;
       };

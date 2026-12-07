@@ -33,8 +33,9 @@ would end with an error. Once the graphical session of the user runs, the servic
 then rests, so the supervisor does not start it again.
 
 For every trusted key of the node, the activation of the home imports the public key from its
-file, then gives every such key ultimate trust and checks the trust database, so a signature by
-that key never warns that the key is not certified. Every such step runs with `--no-autostart`, since a public key needs no
+file, then gives every such key ultimate trust and checks the trust database with `--yes`, so a
+signature by that key never warns that the key is not certified; `--yes` makes the check run every
+time, quietly, where in batch mode without it gpg reports that no check is needed. Every such step runs with `--no-autostart`, since a public key needs no
 agent: an agent the activation started would own the socket, and the agent of the session would
 end at once and be restarted again and again. Its interface offers `gpg2` of its package as
 the program that signs.

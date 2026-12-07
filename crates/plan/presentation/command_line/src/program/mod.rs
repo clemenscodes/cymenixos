@@ -1,12 +1,15 @@
 use std::io::Write as _;
 use std::process::ExitCode;
 
+use plan_adapter_program_runner_child_process::parts::ProgramRunnerParts;
 use plan_application::conclusion::Conclusion;
 use plan_application::conductor::Conductor;
 use plan_application::conductor::parts::ConductorParts;
 
 use crate::arguments::Arguments;
 use crate::composition::Composition;
+
+const KERNEL_LOG_REQUEST: &str = "kernel-log";
 
 pub struct Program {
     conductor: Conductor<Composition>,
@@ -15,8 +18,10 @@ pub struct Program {
 impl From<Arguments> for Program {
     fn from(arguments: Arguments) -> Self {
         let plan_path = arguments.plan_path().clone();
+        let relay_request = KERNEL_LOG_REQUEST.to_owned();
+        let program_runner = ProgramRunnerParts { relay_request }.into();
         let parts = ConductorParts {
-            program_runner: ().into(),
+            program_runner,
             process_replacement: ().into(),
             kernel_parameter_reader: ().into(),
             error_report: ().into(),

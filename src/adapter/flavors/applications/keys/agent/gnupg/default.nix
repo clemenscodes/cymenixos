@@ -109,7 +109,10 @@ adapter {
       ownertrust_step =
         process.step ownertrust_step_name ownertrust_invocation
           ownertrust_predecessors;
-      trust_database_invocation = invocation [ "--check-trustdb" ];
+      trust_database_invocation = invocation [
+        "--yes"
+        "--check-trustdb"
+      ];
       trust_database_step =
         process.step "gnupg_trust_database" trust_database_invocation
           {

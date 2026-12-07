@@ -33,6 +33,10 @@ fn main() -> ExitCode {
         Command::Plan(plan_arguments) => {
             plan_presentation_command_line::program::Program::from(plan_arguments).exit_code()
         }
+        Command::KernelLog(kernel_log_arguments) => {
+            plan_presentation_command_line::kernel_log::KernelLog::from(kernel_log_arguments)
+                .exit_code()
+        }
         Command::Lighting(lighting_arguments) => {
             lighting_presentation_command_line::program::Program::from(lighting_arguments)
                 .exit_code()

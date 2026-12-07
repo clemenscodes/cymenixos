@@ -24,4 +24,6 @@ mode of the theme, into the settings of the interface in dconf, which the portal
 through a bus of its own, configured by `foreign_code/activation_bus.conf` to listen below `/tmp`,
 since the runtime directory of the account does not exist yet while the machine starts, one value
 after the other through `dconf-interface-writer`, so the bus and the service of dconf start once.
+Its daemon starts through `activation-bus-daemon` with `--syslog-only`, so the start of the service
+of dconf reaches the system log alone and never the output of the activation.
 The user gains the icons of hicolor, dconf and an entry for zenity, the dialogs of GTK.

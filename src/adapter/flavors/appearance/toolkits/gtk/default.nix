@@ -67,6 +67,12 @@ let
       done
     '';
   };
+  activation_bus_daemon = writeShellApplication {
+    name = "activation-bus-daemon";
+    text = ''
+      exec ${dbus}/bin/dbus-daemon --syslog-only "$@"
+    '';
+  };
   text_arguments = entry: [
     entry.name
     "'${entry.value}'"
@@ -79,6 +85,7 @@ let
     value_arguments:
     let
       arguments = [
+        "--dbus-daemon=${activation_bus_daemon}/bin/activation-bus-daemon"
         "--config-file"
         "${activation_bus}"
         "--"
