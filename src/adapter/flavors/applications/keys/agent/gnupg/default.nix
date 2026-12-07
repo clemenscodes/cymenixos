@@ -119,6 +119,29 @@ adapter {
         ownertrust_step
         trust_database_step
       ];
+      agent_anchor = writeShellApplication {
+        name = "gpg-agent-anchor";
+        runtimeInputs = [
+          package
+          coreutils
+        ];
+        text = ''
+          rest_process=""
+          agent_end() {
+            gpgconf --kill gpg-agent
+            if [ -n "$rest_process" ]; then
+              kill "$rest_process"
+            fi
+            exit 0
+          }
+          trap agent_end TERM INT
+          while true; do
+            sleep infinity &
+            rest_process=$!
+            wait "$rest_process" || :
+          done
+        '';
+      };
       agent_start = writeShellApplication {
         name = "gpg-agent-start";
         runtimeInputs = [
@@ -137,7 +160,8 @@ adapter {
           while agent_presence; do
             sleep 0.1
           done
-          exec gpg-agent --daemon --no-detach --disable-check-own-socket -- sleep infinity
+          exec gpg-agent --daemon --no-detach --disable-check-own-socket -- \
+            ${agent_anchor}/bin/gpg-agent-anchor
         '';
       };
       agent_invocation = process.invocation "${agent_start}/bin/gpg-agent-start" [ ];

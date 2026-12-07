@@ -16,9 +16,11 @@ with `a gpg-agent is already running`. The service therefore first ends every ag
 with `gpgconf --kill gpg-agent` and waits until none responds, so the agent of the service is the
 only one. `gpg-agent --daemon` always forks, and its first process ends at once, so a supervisor would start
 it again and again while the agent of the first start keeps the socket. The service therefore runs
-`gpg-agent` with a program, `sleep infinity`: its first process becomes that program, which the
-supervisor keeps, and the agent runs as its child and ends within four seconds once the
-program ends, so exactly one agent runs, the one of the service. The agent ignores what happens to
+`gpg-agent` with a program, `gpg-agent-anchor`, which waits: its first process becomes that program,
+which the supervisor keeps, and the agent runs as its child, so exactly one agent runs, the one of
+the service. The agent would notice the end of that program only within four seconds, so the
+program ends the agent itself with `gpgconf --kill gpg-agent` and its own `sleep` once the
+supervisor stops it, so a session that ends leaves no process of the agent behind. The agent ignores what happens to
 its socket, so it keeps running where another program, such as the detector of the touch of a
 YubiKey, moves the socket aside and listens in its place.
 
