@@ -10,7 +10,11 @@ directory `.gnupg`, which the user alone reads and the machine keeps across star
 it with other programs. Every interactive zsh of the user runs `foreign_code/initialization.zsh`,
 which sets `GPG_TTY` to its terminal, where the prompt requests the passphrase.
 
-`gpg-agent --daemon` always forks, and its first process ends at once, so a supervisor would start
+A program of the user such as `gpg` starts an agent of its own where none responds, as while the
+service restarts, and that agent would keep the socket, so the service would end at every start
+with `a gpg-agent is already running`. The service therefore first ends every agent that responds
+with `gpgconf --kill gpg-agent` and waits until none responds, so the agent of the service is the
+only one. `gpg-agent --daemon` always forks, and its first process ends at once, so a supervisor would start
 it again and again while the agent of the first start keeps the socket. The service therefore runs
 `gpg-agent` with a program, `sleep infinity`: its first process becomes that program, which the
 supervisor keeps, and the agent runs as its child and ends within four seconds once the

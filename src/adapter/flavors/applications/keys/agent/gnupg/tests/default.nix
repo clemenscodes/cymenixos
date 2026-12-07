@@ -8,6 +8,7 @@ let
     ;
   inherit (builtins)
     attrNames
+    baseNameOf
     filter
     head
     match
@@ -137,22 +138,20 @@ in
   }
   {
     name =
-      "the agent of gnupg lives as long as the program its supervisor keeps,"
-      + " whoever moves its socket";
+      "the agent of gnupg ends an agent a program started on its own and lives as"
+      + " long as the program its supervisor keeps, whoever moves its socket";
     outcome =
       let
         service = head (home_values [ "session" "services" "login" ] default_instance);
-        argument_text = argument: argument.text;
       in
-      map argument_text service.invocation.arguments;
-    expectation = [
-      "--daemon"
-      "--no-detach"
-      "--disable-check-own-socket"
-      "--"
-      "${packages.coreutils}/bin/sleep"
-      "infinity"
-    ];
+      {
+        program = baseNameOf service.invocation.program;
+        inherit (service.invocation) arguments;
+      };
+    expectation = {
+      program = "gpg-agent-start";
+      arguments = [ ];
+    };
   }
   {
     name = "once the graphical session runs, gnupg hands its agent the display and bus of it";

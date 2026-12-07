@@ -119,14 +119,28 @@ adapter {
         ownertrust_step
         trust_database_step
       ];
-      agent_invocation = process.invocation "${package}/bin/gpg-agent" [
-        "--daemon"
-        "--no-detach"
-        "--disable-check-own-socket"
-        "--"
-        "${coreutils}/bin/sleep"
-        "infinity"
-      ];
+      agent_start = writeShellApplication {
+        name = "gpg-agent-start";
+        runtimeInputs = [
+          package
+          coreutils
+        ];
+        text = ''
+          agent_presence() {
+            agent_reply=$(gpg-connect-agent --no-autostart "GETINFO pid" /bye < /dev/null 2>&1)
+            case "$agent_reply" in
+              *"D "*) return 0 ;;
+            esac
+            return 1
+          }
+          gpgconf --kill gpg-agent
+          while agent_presence; do
+            sleep 0.1
+          done
+          exec gpg-agent --daemon --no-detach --disable-check-own-socket -- sleep infinity
+        '';
+      };
+      agent_invocation = process.invocation "${agent_start}/bin/gpg-agent-start" [ ];
       session_binding = writeShellApplication {
         name = "gpg-agent-session";
         runtimeInputs = [
