@@ -6,5 +6,7 @@ every port and adapter of CymenixOS, and its configuration in the files of `mach
 for every port, each file naming its constructor, the banner as
 `cymenixos.settings.flavors.banner` like every port of CymenixOS. `load` resolves the files and
 assembles the machine with the tree of `src` merged into the tree of CymenixOS through its
-`extensions`. The gate fails unless
-the console states the banner within 20 seconds from the start of QEMU.
+`extensions`. The step of the banner runs while the machine activates, as the first process, so its
+output reaches the log of the kernel, and the machine boots without `quiet`, so the console shows
+that log. The gate fails unless the console states the banner within 20 seconds from the start of
+QEMU.
