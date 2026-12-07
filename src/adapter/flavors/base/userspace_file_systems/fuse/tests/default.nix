@@ -19,11 +19,19 @@ let
 in
 [
   {
-    name = "fuse contributes to the hierarchy alone";
+    name = "fuse contributes to the hierarchy and loads its module at the start";
     outcome = map (
       contribution: concatStringsSep "." contribution.receiver.path
     ) (outcome "account").contributions;
-    expectation = [ "flavors.base.hierarchy" ];
+    expectation = [
+      "flavors.base.hierarchy"
+      "flavors.startup.initramfs"
+    ];
+  }
+  {
+    name = "fuse loads the module of the kernel fuse at the start, so /dev/fuse exists";
+    outcome = (elemAt (contributions "account") 1).value.modules.start;
+    expectation = [ "fuse" ];
   }
   {
     name = "fuse brings libfuse 3 as its program, since nixpkgs removed libfuse 2";

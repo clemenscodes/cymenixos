@@ -16,7 +16,10 @@ in
 adapter {
   port = ports.flavors.base.userspace_file_systems;
   name = "fuse";
-  receivers = [ ports.flavors.base.hierarchy ];
+  receivers = [
+    ports.flavors.base.hierarchy
+    ports.flavors.startup.initramfs
+  ];
   implementation =
     { node, ... }:
     let
@@ -37,6 +40,9 @@ adapter {
               source = "${configuration}";
             }
           ];
+        })
+        (contribution ports.flavors.startup.initramfs {
+          modules.start = [ "fuse" ];
         })
       ];
     };

@@ -6,4 +6,6 @@ version 3, through which an account mounts a file system in userspace without pr
 adapter offers version 3 alone. It offers the package as a program, places `fusermount3` as a
 privileged program at `/usr/bin`, where libfuse finds it through the `PATH`, and writes
 `/etc/fuse.conf`, which allows `user_allow_other` when the setting `mount_sharing` of the port is
-`machine`, and limits every account to 1000 mounts.
+`machine`, and limits every account to 1000 mounts. The initramfs loads the module of the kernel
+`fuse` at the start, so `/dev/fuse` exists before the first mount: no rule of the devices loads
+it on demand, and without it every mount of an account fails with `/dev/fuse not found`.
