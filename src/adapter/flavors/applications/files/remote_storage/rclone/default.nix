@@ -16,6 +16,7 @@ let
     psmisc
     rclone
     rclone-browser
+    util-linux
     writeShellApplication
     ;
   inherit (structure) field;
@@ -147,9 +148,14 @@ adapter {
           rclone
           coreutils
           configuration_program
+          util-linux
         ];
         text = ''
           storage="${storage_directory}"
+          if findmnt --mountpoint "$storage" > /dev/null && [ ! -d "$storage" ]; then
+            echo "mount-${name}: $storage is a mount without its process, unmounted"
+            fusermount3 -u -z "$storage"
+          fi
           mkdir --parents "$storage"
           configure-${name}
           until rclone --config "${configuration_file}" about ${name}:; do

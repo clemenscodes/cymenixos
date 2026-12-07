@@ -31,7 +31,8 @@ built with the generation and scans no font. It then restarts the service
 `account_services_alice` of the init while her session runs and probes that her session bus is
 still the same process, so the services of an account run on through a restart of their
 supervision, then restarts her session bus alone and probes that pipewire and gpg-agent run, that
-a new bus runs, and that the settings service of dconf, which that new bus starts for her, has
+a new bus runs, that her panel serves the notifications on that new bus, and that the settings
+service of dconf, which that new bus starts for her, has
 `WAYLAND_DISPLAY` among its variables, so the graphical session handed the new bus its variables;
 the hierarchy brings dconf for that probe. Last, it probes that the oldest process of
 the service account `sunshine` names the sound socket of alice, `/run/user/<uid>/pulse/native`, in

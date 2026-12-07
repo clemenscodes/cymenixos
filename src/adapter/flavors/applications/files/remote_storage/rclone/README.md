@@ -18,7 +18,8 @@ the person alone, so no secret reaches the store or the arguments of a process, 
 service waits for the other. `rclone_<name>` runs `mount-<name>`, which asks the storage for its size every
 30 seconds until it responds, so a start without the network waits for it instead of ending, and
 then mounts the decrypted storage at `.local/share/storage/<name>`; when the service manager stops it, rclone unmounts the
-storage. `rclone_<name>_synchronization` runs `sync-<name>`, which copies the decrypted storage to
+storage. A mount whose rclone ended without unmounting it, as when its process was killed, answers
+no request; `mount-<name>` unmounts such a mount lazily with `fusermount3` before it mounts again. `rclone_<name>_synchronization` runs `sync-<name>`, which copies the decrypted storage to
 `.local/share/sync/<name>` every ten minutes, and goes on after a copy fails. The program
 `unmount-<name>` ends every process that uses the mount and unmounts it with `fusermount3`.
 

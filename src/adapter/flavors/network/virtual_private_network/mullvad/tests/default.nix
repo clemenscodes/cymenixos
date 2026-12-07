@@ -84,6 +84,7 @@ let
         fi
         mullvad auto-connect set on
         mullvad lockdown-mode set off
+        mullvad tunnel set ipv6 on
         ${local_network_line}
         mullvad dns set default ${blocking_options}
         mullvad disconnect

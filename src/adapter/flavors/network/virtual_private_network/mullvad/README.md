@@ -4,7 +4,9 @@ The adapter `mullvad` of the port `flavors.(flavor).network.virtual_private_netw
 daemon of Mullvad as the service `mullvad_daemon`, and the service `mullvad_setup`, which waits
 for the daemon, logs in with the account in the file `account_file` names unless the daemon
 already knows that account, switches on auto-connect, switches lockdown mode on where its setting `lockdown` is true and
-off where it is false, the default, keeps the local network reachable where
+off where it is false, the default, sends IPv6 through the tunnel where its setting
+`tunnel_ipv6` is true, the default, since the firewall of Mullvad refuses every connection over
+IPv6 outside the tunnel, so a host that resolves to an address of IPv6 first stays reachable, keeps the local network reachable where
 the `local_network` of the port is `access` and blocks it where it is `isolation`, blocks the kinds
 of content that `blocked_content` names in the DNS of Mullvad, among `advertisements`,
 `trackers`, `malware`, `gambling`, `adult_content` and `social_media`, and reconnects once, as the daemon does

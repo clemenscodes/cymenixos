@@ -94,7 +94,9 @@ session service. While the display runs, the program checks every second whether
 bus is a new one, as after a switch that restarts the service `session_bus`, and then runs the
 plan `bus-activation` again, so a bus that started anew knows the variables of the session, such as
 `WAYLAND_DISPLAY`, and every program it starts, such as the prompter of gcr behind
-`pinentry-gnome3`, finds the display; where that plan fails, it tries again a second later; a later session first ends a `runsvdir` of an earlier one that still runs, whose
+`pinentry-gnome3`, finds the display, and then restarts every session service, since a service
+such as the panel quickshell, which serves the notifications on the bus, stays on the bus that
+ended and never registers its names on the new one; where that plan fails, it tries again a second later; a later session first ends a `runsvdir` of an earlier one that still runs, whose
 process it names in `$XDG_RUNTIME_DIR/session_supervisor`.
 
 The adapter starts every service of an account once it runs and orders none after another, so a

@@ -45,6 +45,15 @@ if [ -n "$display_socket" ]; then
     if [ -n "$current_bus_identity" ] && [ "$current_bus_identity" != "$bus_identity_text" ] &&
       bus_activation; then
       bus_identity_text="$current_bus_identity"
+      bus_clients=()
+      for service in "$services_directory"/*/; do
+        if [ -p "$service/supervise/ok" ]; then
+          bus_clients+=("${service%/}")
+        fi
+      done
+      if [ "${#bus_clients[@]}" -gt 0 ] && ! sv restart "${bus_clients[@]}"; then
+        echo "graphical-session-services: a session service did not restart" >&2
+      fi
     fi
   done
   kill -HUP "$supervisor"

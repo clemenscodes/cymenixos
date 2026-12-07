@@ -8,6 +8,7 @@ let
   inherit (builtins) concatStringsSep;
   inherit (packages)
     coreutils
+    dbus
     dconf
     dejavu_fonts
     fontconfig
@@ -265,6 +266,7 @@ let
     name = "account-services-recovery-probe";
     runtimeInputs = [
       coreutils
+      dbus
       dconf
       gnugrep
       procps
@@ -287,6 +289,14 @@ let
       setpriv --reuid=alice --regid=alice --init-groups \
         env DBUS_SESSION_BUS_ADDRESS="$bus_address" \
         dconf write /org/cymenixos/probe "'probe'"
+      notification_owner=$(setpriv --reuid=alice --regid=alice --init-groups \
+        env DBUS_SESSION_BUS_ADDRESS="$bus_address" \
+        dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+        org.freedesktop.DBus.NameHasOwner string:org.freedesktop.Notifications)
+      if ! grep --quiet "boolean true" <<< "$notification_owner"; then
+        echo "probe: no panel serves the notifications on the new session bus of alice"
+        exit 1
+      fi
       settings_process=$(pgrep --uid alice --exact --newest dconf-service)
       if ! tr '\0' '\n' < "/proc/$settings_process/environ" |
         grep --quiet "^WAYLAND_DISPLAY="; then

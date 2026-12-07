@@ -88,6 +88,7 @@ adapter {
   settings = structure "mullvad" {
     blocked_content = list_field content_kind;
     lockdown = field type.boolean { default = false; };
+    tunnel_ipv6 = field type.boolean { default = true; };
   };
   implementation =
     {
@@ -100,6 +101,7 @@ adapter {
       inherit (dependencies) name_resolution;
       local_network_line = local_network_lines.${node.local_network};
       lockdown_state = if settings.lockdown then "on" else "off";
+      tunnel_ipv6_state = if settings.tunnel_ipv6 then "on" else "off";
       early_firewall_step = program_step "mullvad_early_firewall" daemon_program [
         "--initialize-early-boot-firewall"
       ] activation_predecessors;
@@ -128,6 +130,7 @@ adapter {
           fi
           mullvad auto-connect set on
           mullvad lockdown-mode set ${lockdown_state}
+          mullvad tunnel set ipv6 ${tunnel_ipv6_state}
           ${local_network_line}
           mullvad dns set default ${blocking_options}
           mullvad disconnect
