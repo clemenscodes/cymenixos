@@ -220,14 +220,11 @@ let
       export_dbus_address = yes
       linger = no
     '';
-  pause = linkFarm "turnstile-pause" [
-    {
-      name = "bin/pause";
-      path = plan_file.executable "pause" {
-        handoff = process.invocation "${coreutils}/bin/sleep" [ "infinity" ];
-      };
-    }
-  ];
+  pause = writeShellApplication {
+    name = "pause";
+    runtimeInputs = [ coreutils ];
+    text = "exec sleep infinity";
+  };
   account_services_program = writeShellApplication {
     name = "account-services";
     runtimeInputs = [

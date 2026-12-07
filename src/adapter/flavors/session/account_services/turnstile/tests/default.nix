@@ -158,16 +158,6 @@ let
     fromJSON (head (match "/plan/run/(.*)" entry.path));
   run_plan = name: definition_plan (named_entry name);
   argument_text = argument: argument.text;
-  pause_plan = toJSON {
-    handoff = process.invocation "/coreutils/bin/sleep" [ "infinity" ];
-  };
-  pause_entries = toJSON [
-    {
-      name = "bin/pause";
-      path = "/plan/pause/${pause_plan}";
-    }
-  ];
-  pause_farm = "farm:turnstile-pause:${pause_entries}";
 in
 [
   {
@@ -193,7 +183,7 @@ in
     expectation = {
       name = "turnstiled";
       program = "/turnstile/bin/turnstiled";
-      path = "/runit/bin:/coreutils/bin:${pause_farm}/bin";
+      path = "/runit/bin:/coreutils/bin:/pause/bin";
     };
   }
   {
@@ -232,7 +222,7 @@ in
     expectation = [
       "/turnstile"
       "/runit"
-      pause_farm
+      "pause"
       "graphical-session-services"
     ];
   }

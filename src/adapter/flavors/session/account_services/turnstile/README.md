@@ -76,7 +76,9 @@ stack of its own. Every service of an account runs with the variables of its ses
 session of the daemon has the variables of the machine and its limits, which the stack gives it,
 and `runit.conf` reads `$HOME/.profile`, which states the variables the account sets for itself,
 such as directories in `PATH` and `XDG_DATA_DIRS`, before it starts the services. The backend of
-runit needs the program `pause`, a plan that hands off to `sleep infinity`, and the programs `sv`
+runit needs the program `pause`, a script that runs `sleep infinity` and no plan, so a new program
+`cymenixos` leaves the service `turnstiled` as it is, since its restart would end the services of
+every account that is logged in, and the programs `sv`
 and `runsvdir` of runit. Its actions `ready` and `stop` find them through the `PATH` of the
 daemon, and its action `run`, whose session starts from the `PATH` of `/etc/profile`, finds them
 in `/usr/bin`, since turnstile places runit and its pause among the programs of the hierarchy.
