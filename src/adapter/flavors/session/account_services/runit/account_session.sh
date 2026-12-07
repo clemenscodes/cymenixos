@@ -14,7 +14,6 @@ fi
 set -u
 export PATH="$PATH:$program_path"
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
-runtime_identity=$(stat --format %i "$XDG_RUNTIME_DIR")
 services_directory="$XDG_RUNTIME_DIR/service"
 mkdir --parents "$services_directory"
 account-services
@@ -51,8 +50,10 @@ end_services() {
   done
 }
 runtime_presence() {
-  [ -d "$XDG_RUNTIME_DIR" ] &&
-    [ "$(stat --format %i "$XDG_RUNTIME_DIR")" = "$runtime_identity" ]
+  local recorded_supervisor
+  [ -f "$supervisor_file" ] &&
+    read -r recorded_supervisor < "$supervisor_file" &&
+    [ "$recorded_supervisor" = "$supervisor" ]
 }
 while runtime_presence && [ -d "/proc/$supervisor" ]; do
   sleep 1 &

@@ -18,8 +18,9 @@ runs the program `account-session` as the account through `setpriv`, with its ru
 the variables of `/etc/environment`, of `/etc/profile` and of `$HOME/.profile`, the programs of its
 own behind the `PATH` they set, and the address of its bus in `DBUS_SESSION_BUS_ADDRESS`. That
 program builds the directory of the services, starts the `runsvdir` and checks every second that
-the runtime directory is still the same one; once the login removed it at the last logout of the
-account, or made a new one, it stops every service and waits up to ten seconds for each, killing
+the runtime directory still names that `runsvdir` in `account_supervisor`; once the login removed
+the directory at the last logout of the account, or made a new one, whose file system may give it
+the number of the old one, that file is gone, and the program stops every service and waits up to ten seconds for each, killing
 what still runs, so no process of an earlier service competes with the next one for its
 supervision or, as a session bus does at its end, removes the socket of its successor, then sends
 the `runsvdir` its `HUP` and ends, so runit starts the supervision again, which waits for the next
