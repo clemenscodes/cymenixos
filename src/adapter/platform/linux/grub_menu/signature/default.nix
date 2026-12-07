@@ -75,21 +75,25 @@ let
       local_pid=""
       remote_pid=""
       stop_worker() {
-        worker_pid="$1"
+        local worker_pid="$1"
+        local child_text=""
+        local child_pids=()
+        local child_pid
         if [ -z "$worker_pid" ] || [ ! -d "/proc/$worker_pid" ]; then
           return 0
         fi
-        child_text=""
+        kill -STOP "$worker_pid"
         if [ -r "/proc/$worker_pid/task/$worker_pid/children" ]; then
           child_text=$(cat "/proc/$worker_pid/task/$worker_pid/children")
         fi
         read -r -a child_pids <<< "$child_text"
-        kill "$worker_pid"
         for child_pid in "''${child_pids[@]}"; do
-          if [ -d "/proc/$child_pid" ]; then
-            kill "$child_pid"
-          fi
+          stop_worker "$child_pid"
         done
+        if [ -d "/proc/$worker_pid" ]; then
+          kill "$worker_pid"
+          kill -CONT "$worker_pid"
+        fi
       }
       release() {
         stop_worker "$local_pid"
