@@ -67,16 +67,21 @@ let
   participant_modules = {
     keyring = "${gnome-keyring}/lib/security/pam_gnome_keyring.so";
     account_services = turnstile_module;
+    session_environment = module_path "pam_env";
     session_registration = "${elogind}/lib/security/pam_elogind.so";
   };
   participant_arguments = {
     keyring = {
-      authentication = [ ];
-      credential_change = [ "use_authtok" ];
-      session = [ "auto_start" ];
+      authentication = _: [ ];
+      credential_change = _: [ "use_authtok" ];
+      session = _: [ "auto_start" ];
     };
-    account_services.session = [ ];
-    session_registration.session = [ ];
+    account_services.session = _: [ ];
+    session_environment.session = settings: [
+      "conffile=${settings.file}"
+      "readenv=0"
+    ];
+    session_registration.session = _: [ ];
   };
   limit_kinds = {
     soft_limit = "soft";
@@ -174,7 +179,9 @@ let
       stage = stages.${phase};
       module = participant_modules.${kind};
     in
-    module_line stage "optional" module participant_arguments.${kind}.${phase};
+    module_line stage "optional" module (
+      participant_arguments.${kind}.${phase} (participant.kinds.${kind} or { })
+    );
   factor_order =
     first_factor: second_factor:
     (first_factor.position or 0) < (second_factor.position or 0);

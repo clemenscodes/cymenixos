@@ -38,7 +38,10 @@ itself, each from a package of its own: a factor of the kind `u2f` is `pam_u2f`,
 in the `mode` of its settings, `client` with the `identifiers` it names or `challenge-response`.
 A participant of the kind `keyring` is `pam_gnome_keyring`, which takes the password in the stage
 `auth`, the new password with `use_authtok` in the stage `password` and starts its daemon with
-`auto_start` in the stage `session`; one of the kind `account_services` is `pam_turnstile`; and
+`auto_start` in the stage `session`; one of the kind `account_services` is `pam_turnstile`; one of
+the kind `session_environment` is `pam_env` with the `file` of its settings as its `conffile` and
+no `/etc/environment`, after the registration with the login, so its values may name the variables
+the registration set, such as `XDG_RUNTIME_DIR`; and
 one of the kind `session_registration` is `pam_elogind`.
 
 Every factor it receives is a module of the stage `auth` with the control `sufficient` in the

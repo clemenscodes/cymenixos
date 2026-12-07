@@ -22,6 +22,16 @@ cd "$HOME"
 runsvdir -P "$services_directory" &
 supervisor=$!
 end_services() {
+  running_services=()
+  for service in "$services_directory"/*/; do
+    if [ -p "$service/supervise/ok" ]; then
+      running_services+=("${service%/}")
+    fi
+  done
+  if [ "${#running_services[@]}" -gt 0 ] &&
+    ! sv -w 10 force-stop "${running_services[@]}"; then
+    echo "account-session: a service was killed after ten seconds" >&2
+  fi
   kill -HUP "$supervisor"
   wait "$supervisor" || :
   exit 0

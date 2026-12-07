@@ -57,12 +57,16 @@ let
   account_services_participant = structure "account services participant" {
     daemon_service = field type.text { };
   };
+  session_environment_participant = structure "session environment participant" {
+    file = field type.text { };
+  };
   session_registration_participant =
     structure "session registration participant"
       { };
   participant_kinds = {
     keyring = keyring_participant;
     account_services = account_services_participant;
+    session_environment = session_environment_participant;
     session_registration = session_registration_participant;
   };
   phase_kinds = [ "keyring" ];

@@ -108,11 +108,14 @@ in
     ];
   }
   {
-    name = "the kinds of a participant are the keyring, the services and the registration";
+    name =
+      "the kinds of a participant are the keyring, the services, the registration"
+      + " and the environment of the session";
     outcome = attrNames authentication.kinds.participant;
     expectation = [
       "account_services"
       "keyring"
+      "session_environment"
       "session_registration"
     ];
   }

@@ -103,7 +103,8 @@ let
   } [ ] preferences;
   creating_contributions = creating_outcome.contributions;
   creating_init = (elemAt creating_contributions 0).value;
-  creating_hierarchy = (elemAt creating_contributions 1).value;
+  creating_stack = (elemAt creating_contributions 1).value;
+  creating_hierarchy = (elemAt creating_contributions 2).value;
   contributions =
     stated_contributions:
     (implementation_outcome stated_contributions { }).contributions;
@@ -251,6 +252,7 @@ in
     expectation = {
       receivers = [
         "flavors.(flavor).startup.init"
+        "flavors.(flavor).security.authentication.stack"
         "flavors.(flavor).base.hierarchy"
       ];
       services =
@@ -279,6 +281,36 @@ in
   }
   {
     name =
+      "beside a login that creates the runtime directories, every login session names"
+      + " the session bus of its account once its runtime directory exists";
+    outcome =
+      let
+        bus_outcome = runit_adapter.implementation {
+          node = { };
+          contributions = [ ];
+          dependencies = {
+            preferences = { };
+            login.runtime_directories = "creation";
+            message_bus.activation = process.invocation "/bus/bin/activation" [ ];
+          };
+        };
+        participant = head (elemAt bus_outcome.contributions 1).value.participants;
+      in
+      {
+        inherit (participant) kind;
+        file = participant.kinds.session_environment.file;
+        bus_absence = creating_stack.participants;
+      };
+    expectation = {
+      kind = "session_environment";
+      file = ''
+        DBUS_SESSION_BUS_ADDRESS DEFAULT="unix:path=''${XDG_RUNTIME_DIR}/bus"
+      '';
+      bus_absence = [ ];
+    };
+  }
+  {
+    name =
       "the supervision of an account waits for its runtime directory and ends its"
       + " services once the directory is gone or another one";
     outcome =
@@ -288,7 +320,7 @@ in
         presence = script: text: packages.lib.hasInfix text script;
       in
       [
-        (presence supervision "until [ -d \"$runtime_directory\" ]; do")
+        (presence supervision "until runtime_ownership; do")
         (presence supervision "exec setpriv")
         (presence session "runsvdir -P \"$services_directory\" &")
         (presence session "trap end_services TERM INT")

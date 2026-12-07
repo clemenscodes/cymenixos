@@ -8,16 +8,26 @@ Where the interface of the login of the flavor states that the login creates the
 directories, as elogind does, every account of the preferences of the flavor has a service of the
 init, `account_services_<user>`, with a log of the same name, which runs the program
 `account-supervision`. It waits until the runtime directory of the account, `/run/user/<uid>`,
-exists, which the login creates at the first session of the account, and then runs the program
+exists and belongs to the account, which the login creates at the first session of the account:
+elogind first makes the directory as root and then mounts a file system of its own on it that
+belongs to the account, and a service started in between would run in the directory the mount
+then hides. It then runs the program
 `account-session` as the account through `setpriv`, with its runtime directory, the variables of
 `/etc/environment`, of `/etc/profile` and of `$HOME/.profile`, the programs of its own behind the `PATH` they set, and
 the address of its bus in `DBUS_SESSION_BUS_ADDRESS`. That program builds the directory of the services, starts the
 `runsvdir` and checks every second that the runtime directory is still the same one; once the
-login removed it at the last logout of the account, or made a new one, it sends the `runsvdir` its
-`HUP`, which ends every service of the account, and ends, so runit starts the supervision again,
+login removed it at the last logout of the account, or made a new one, it stops every service and
+waits up to ten seconds for each, killing what still runs, so no process of an earlier service
+competes with the next one for its supervision or, as a session bus does at its end, removes the
+socket of its successor, then sends the `runsvdir` its `HUP` and ends, so runit starts the supervision again,
 which waits for the next session. A restart of the supervision, as a switch that changes it does,
 ends the services of the account the same way and starts them at once again, since the runtime
-directory still exists, so no switch leaves an account that is logged in without its services. No
+directory still exists, so no switch leaves an account that is logged in without its services. Where the flavor has a bus, every login session names the session bus of its account, as
+turnstile named it: the stack of authentication receives a participant of the kind
+`session_environment`, whose file sets `DBUS_SESSION_BUS_ADDRESS` to `$XDG_RUNTIME_DIR/bus` after
+the registration with the login has set `XDG_RUNTIME_DIR`. A client of D-Bus that starts before
+the bus listens therefore fails to connect and tries again, instead of starting a bus of its own
+through `dbus-launch --autolaunch`, which would take the socket of the session bus. No
 daemon tracks the sessions, and no state of the sessions lives anywhere but in the runtime
 directories the login keeps.
 

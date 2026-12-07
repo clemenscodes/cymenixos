@@ -274,6 +274,9 @@ let
       process.invocation "${supervision_program}/bin/account-supervision"
         [ account_name ];
   };
+  bus_environment = writeText "account-services-environment.conf" ''
+    DBUS_SESSION_BUS_ADDRESS DEFAULT="unix:path=''${XDG_RUNTIME_DIR}/bus"
+  '';
   synchronization_step =
     account_name:
     process.program_step "account_services_${account_name}"
@@ -367,6 +370,15 @@ adapter {
           map supervision_service supervised_accounts
         else
           [ daemon_service ];
+      environment_participants = optional (message_bus != null) {
+        kind = "session_environment";
+        kinds.session_environment.file = "${bus_environment}";
+      };
+      environment_contributions = [
+        (contribution ports.flavors.security.authentication.stack {
+          participants = environment_participants;
+        })
+      ];
       daemon_programs = optionals (!daemon_absence) [
         turnstile
         pause
@@ -391,7 +403,7 @@ adapter {
           services = init_services;
         })
       ]
-      ++ optionals (!daemon_absence) daemon_contributions
+      ++ (if daemon_absence then environment_contributions else daemon_contributions)
       ++ [
         (contribution ports.flavors.base.hierarchy {
           programs = [
