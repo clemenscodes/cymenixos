@@ -84,7 +84,7 @@ let
       gaming = flavor "linux";
     };
   };
-  init_parameter = elemAt machine.flavors.console.parameters 1;
+  init_parameter = elemAt machine.flavors.console.parameters 2;
   role_configuration = {
     system = system // {
       users = {
@@ -250,6 +250,7 @@ in
       parameter: substring 0 5 parameter
     ) machine.flavors.console.parameters;
     expectation = [
+      "print"
       "conso"
       "init="
     ];

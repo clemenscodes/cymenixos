@@ -128,9 +128,10 @@ in
     expectation = [ "flavors.base.hierarchy" ];
   }
   {
-    name = "the parameters of the kernel follow its settings and contributions";
+    name = "the kernel keeps every line of a program, then follows its settings and contributions";
     outcome = outcome.interface.parameters;
     expectation = [
+      "printk.devkmsg=on"
       "quiet"
       "console=ttyS0"
     ];

@@ -100,7 +100,11 @@ adapter {
       interface = {
         image = "${signed_image}/${target}";
         inherit modules;
-        parameters = node.parameters ++ contributed_parameters;
+        parameters = [
+          "printk.devkmsg=on"
+        ]
+        ++ node.parameters
+        ++ contributed_parameters;
       };
       contributions = [
         (contribution ports.flavors.base.hierarchy {

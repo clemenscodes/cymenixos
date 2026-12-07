@@ -25,11 +25,12 @@ fn kernel_log_presence() -> bool {
 impl error_report::ErrorReport for ErrorReport {
     fn report_error(&self, step_name: &str, status_text: &str) {
         let line = format!("error: cymenixos plan: step {step_name} failed ({status_text})");
-        writeln!(std::io::stderr(), "{line}").ok();
         if kernel_log_presence()
             && let Ok(mut kernel_log) = OpenOptions::new().write(true).open(KERNEL_LOG_PATH)
         {
             writeln!(kernel_log, "<3>{line}").ok();
+            return;
         }
+        writeln!(std::io::stderr(), "{line}").ok();
     }
 }
