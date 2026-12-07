@@ -34,7 +34,10 @@ a link to the
 runtime directory, so the store stays read only. Every service of the machine and of the home has
 a `finish` that waits five seconds before runit restarts a service that exited with an error, so a
 service that cannot start, such as a mount without the network, never restarts every second; a
-service that a signal ended, such as one that `sv restart` stops, starts again at once. Every service starts in the home of its account, as the database of accounts names it, through
+service that a signal ended, such as one that `sv force-restart` stops, starts again at once; a
+switch restarts a changed service with `sv force-restart`, which kills a service that still runs
+after ten seconds. Every service starts in the home of its account, as the database of accounts
+names it, through
 `account-home-entry`, never in its
 directory below the runtime directory, which turnstile writes anew at every login: a program the
 service starts later, such as a terminal the panel opens, would else inherit a working directory

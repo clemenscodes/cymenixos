@@ -64,7 +64,7 @@ for definition in "$machine_root"/* "$account_directory"/* \
   elif [ -n "$previous_revision" ] && [ "$previous_revision" != "$revision" ] &&
     [ -p "$service/supervise/ok" ]; then
     case "$(sv status "$service")" in
-      run:*) sv restart "$service" ;;
+      run:*) sv -w 10 force-restart "$service" ;;
     esac
   fi
 done

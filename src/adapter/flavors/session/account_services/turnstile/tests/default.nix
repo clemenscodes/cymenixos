@@ -473,7 +473,7 @@ in
       in
       map presence [
         "mv \"$target\" \"$service\""
-        "run:*) sv restart \"$service\""
+        "run:*) sv -w 10 force-restart \"$service\""
         "rm --recursive --force \"$service\""
       ];
     expectation = [

@@ -217,22 +217,21 @@ let
         decode_pin "$pin_reply"
       }
       sign_here() {
-        card_pin=""
-        if [ -n "''${GPG_TTY-}" ]; then
+        session_pin
+        card_pin="$decoded_pin"
+        if [ -z "$card_pin" ] && [ -n "''${GPG_TTY-}" ]; then
           printf 'PIN of the card here for the boot files: ' > "$GPG_TTY"
           stty -echo < "$GPG_TTY"
           IFS= read -r card_pin < "$GPG_TTY"
           stty echo < "$GPG_TTY"
           printf '\n' > "$GPG_TTY"
-        else
-          session_pin
-          card_pin="$decoded_pin"
         fi
         sign_pending local "$local_home" "$card_pin"
       }
       sign_there() {
-        pin_reply=$(GNUPGHOME="$remote_home" gpg-connect-agent --no-autostart \
-          "GET_PASSPHRASE --data X X PIN Boot+files+of+the+other+machine" /bye)
+        pin_reply=$(env -u GPG_TTY -u DISPLAY -u WAYLAND_DISPLAY -u TERM \
+          GNUPGHOME="$remote_home" gpg-connect-agent --no-autostart \
+          "GET_PASSPHRASE --data X X PIN Boot+files+of+the+other+machine" /bye < /dev/null)
         decode_pin "$pin_reply"
         card_pin="$decoded_pin"
         if [ -z "$card_pin" ]; then

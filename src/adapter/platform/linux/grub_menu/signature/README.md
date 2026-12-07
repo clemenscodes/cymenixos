@@ -19,7 +19,8 @@ Its keyring reaches the card through `pcscd`, with `disable-ccid` and `pcsc-shar
 `scdaemon.conf`, since the daemon of the cards of the machine owns its reader and the session of
 the person may use the card at the same time.
 
-It asks for the PIN of the card once, on the terminal of `GPG_TTY` without its echo, and hands it to
+It asks for the PIN of the card once, in the graphical session of the person or else on the terminal
+of `GPG_TTY` without its echo, and hands it to
 every signature of the run through the loopback of the pinentry of gpg, so a run of many boot files
 needs one PIN and a touch for each signature; the PIN stays in the memory of the run alone.
 
@@ -28,13 +29,14 @@ without a prompt where there is none. It then signs with every card it reaches, 
 card plugged into the machine, which `gpg --card-status` finds through a keyring of its own, and the
 gpg-agent of another machine that the person who runs the step through `sudo` forwarded to
 `/run/user/<uid>/gnupg/S.gpg-agent.remote`, such as with `RemoteForward` of OpenSSH, where that
-agent responds. The card here asks for its PIN once on the terminal of the step, or, where the step has no
-terminal, as when the person starts it from another machine, in the graphical session of the person
-who runs it through `sudo`, with `pinentry-gnome3` as that person on the first Wayland display of their
-runtime directory and the bus of their session, whose prompter of gcr draws the window, and hands it to
-every signature through the loopback of the pinentry; the forwarded agent asks for it once with the
-pinentry of its own machine and hands it to every signature the same way, so the prompt appears once
-on both machines. Each signs into a directory of its own,
+agent responds. The card here asks for its PIN once in the graphical session of the person who runs
+the step through `sudo`, with `pinentry-gnome3` as that person on the first Wayland display of their
+runtime directory and the bus of their session, whose prompter of gcr draws the window, and only
+where that session gives no PIN, on the terminal of the step, and hands it to every signature
+through the loopback of the pinentry. The forwarded agent asks for it once with the pinentry of its
+own machine on its own screen, since the request names no terminal and no display of this machine,
+and hands it to every signature the same way, so the prompt appears once on both machines. Each
+signs into a directory of its own,
 the first that signs every file wins, only its signatures reach the boot files, and the step then
 ends the other, its `gpg` as well, so the pinentry of the other machine closes, gives the terminal
 its echo back and stops the agent of its own keyring, never the forwarded one. Where only one of
