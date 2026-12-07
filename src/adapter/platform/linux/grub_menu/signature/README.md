@@ -39,9 +39,10 @@ and hands it to every signature the same way, so the prompt appears once on both
 signs into a directory of its own,
 the first that signs every file wins, only its signatures reach the boot files, and the step then
 ends the other, its `gpg` as well, so the pinentry of the other machine closes: it stops every
-process of the other from the top and ends them from the bottom, so a pinentry ends before the
-program that reads its answer and never writes into a closed pipe, and no process takes another way,
-such as the prompt on the terminal, while the processes below it end, gives the terminal
+process of the other from the top and kills them from the bottom, so a pinentry ends before the
+program that reads its answer and never writes into a closed pipe, no process takes another way,
+such as the prompt on the terminal, while the processes below it end, and no program, such as
+`gpg-connect-agent`, reports a signal it caught, gives the terminal
 its echo back and stops the agent of its own keyring, never the forwarded one. Where only one of
 them is there, it signs alone, so the step never depends on another machine; without either, and
 where every card failed, it ends with an error.

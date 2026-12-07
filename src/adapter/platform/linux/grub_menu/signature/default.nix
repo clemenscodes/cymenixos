@@ -91,8 +91,7 @@ let
           stop_worker "$child_pid"
         done
         if [ -d "/proc/$worker_pid" ]; then
-          kill "$worker_pid"
-          kill -CONT "$worker_pid"
+          kill -KILL "$worker_pid"
         fi
       }
       release() {

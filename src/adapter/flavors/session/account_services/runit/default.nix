@@ -227,6 +227,7 @@ let
       account_services_program
       coreutils
       runit
+      util-linux
     ];
     excludeShellChecks = [ "SC1091" ];
     text = readFile ./account_session.sh;

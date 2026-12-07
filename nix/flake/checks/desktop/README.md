@@ -28,11 +28,12 @@ scheduling of RealtimeKit, since he has no grant of it. Then it probes that `fc-
 `/usr/share/fonts/truetype/DejaVuSans.ttf` and leaves no cache of fontconfig in
 `/var/cache/fontconfig`, so fontconfig reads `/usr/share/fonts` through the cache the hierarchy
 built with the generation and scans no font. It then restarts the service
-`account_services_alice` of the init while her session runs and probes that her session bus,
-pipewire and gpg-agent run again without a login, the bus as a new process, and that the
-settings service of dconf, which that new bus starts for her, has `WAYLAND_DISPLAY` among its
-variables, so the graphical session handed the new bus its variables; the hierarchy brings dconf
-for that probe. Last, it probes that the oldest process of
+`account_services_alice` of the init while her session runs and probes that her session bus is
+still the same process, so the services of an account run on through a restart of their
+supervision, then restarts her session bus alone and probes that pipewire and gpg-agent run, that
+a new bus runs, and that the settings service of dconf, which that new bus starts for her, has
+`WAYLAND_DISPLAY` among its variables, so the graphical session handed the new bus its variables;
+the hierarchy brings dconf for that probe. Last, it probes that the oldest process of
 the service account `sunshine` names the sound socket of alice, `/run/user/<uid>/pulse/native`, in
 `PULSE_SERVER` and every variable of `/etc/environment` in its environment, that Sunshine has found
 an encoder of H.264, which shows that it captures the display of QEMU through kernel mode setting,

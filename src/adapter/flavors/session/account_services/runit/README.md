@@ -23,9 +23,12 @@ account, or made a new one, it stops every service and waits up to ten seconds f
 what still runs, so no process of an earlier service competes with the next one for its
 supervision or, as a session bus does at its end, removes the socket of its successor, then sends
 the `runsvdir` its `HUP` and ends, so runit starts the supervision again, which waits for the next
-session. A restart of the supervision, as a switch that changes it does, ends the services of the
-account the same way and starts them at once again, since the runtime directory still exists, so
-no switch leaves an account that is logged in without its services. No daemon tracks the
+session. The `runsvdir` runs in a session of its own, and the supervision names its process in
+`$XDG_RUNTIME_DIR/account_supervisor`, so a restart of the supervision, as a switch that changes it
+does, ends the supervision alone: the next one finds that `runsvdir` still running and takes it
+over, so every service of the account runs on through the switch. That matters for the session
+bus above all, since every client of libdbus with the shared connection to it ends itself
+once the bus goes away, as a terminal such as kitty does. No daemon tracks the
 sessions, and no state of the sessions lives anywhere but in the runtime directories.
 
 Where the flavor has a bus, every login session names the session bus of its account: the stack of

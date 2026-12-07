@@ -247,10 +247,18 @@ let
       coreutils
       procps
       runit
+      util-linux
     ];
     text = ''
       pgrep --uid alice --exact dbus-daemon > ${restart_record}
       sv -w 15 restart /run/runit/service/account_services_alice
+      if [ "$(pgrep --uid alice --exact dbus-daemon)" != "$(cat ${restart_record})" ]; then
+        echo "probe: the restart of the supervision of alice restarted her session bus"
+        exit 1
+      fi
+      account_identifier=$(id --user alice)
+      setpriv --reuid=alice --regid=alice --init-groups \
+        sv -w 15 restart "/run/user/$account_identifier/service/session_bus"
     '';
   };
   recovery_program = writeShellApplication {
@@ -289,7 +297,9 @@ let
     '';
   };
   program_invocation = program: process.invocation (getExe program) [ ];
-  recovery_text = "services of alice back after a restart, with the display on their bus";
+  recovery_text =
+    "services of alice kept through a restart of their supervision,"
+    + " the display on a new session bus";
   service_text = program: "${program} running for alice";
   absence_text = "services of alice and realtime absent for bob";
   remote_desktop_text = "sunshine running, sound socket of alice open";

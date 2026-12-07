@@ -19,8 +19,21 @@ services_directory="$XDG_RUNTIME_DIR/service"
 mkdir --parents "$services_directory"
 account-services
 cd "$HOME"
-runsvdir -P "$services_directory" &
-supervisor=$!
+supervisor_file="$XDG_RUNTIME_DIR/account_supervisor"
+supervisor=""
+if [ -f "$supervisor_file" ]; then
+  previous_supervisor=$(cat "$supervisor_file")
+  if [ -d "/proc/$previous_supervisor" ] &&
+    [ "$(cat "/proc/$previous_supervisor/comm")" = runsvdir ]; then
+    supervisor="$previous_supervisor"
+  fi
+fi
+if [ -z "$supervisor" ]; then
+  setsid runsvdir -P "$services_directory" &
+  supervisor=$!
+  printf '%s\n' "$supervisor" > "$supervisor_file"
+fi
+trap 'exit 0' TERM INT
 end_services() {
   running_services=()
   for service in "$services_directory"/*/; do
@@ -33,15 +46,15 @@ end_services() {
     echo "account-session: a service was killed after ten seconds" >&2
   fi
   kill -HUP "$supervisor"
-  wait "$supervisor" || :
-  exit 0
+  while [ -d "/proc/$supervisor" ]; do
+    sleep 0.1
+  done
 }
-trap end_services TERM INT
 runtime_presence() {
   [ -d "$XDG_RUNTIME_DIR" ] &&
     [ "$(stat --format %i "$XDG_RUNTIME_DIR")" = "$runtime_identity" ]
 }
-while runtime_presence; do
+while runtime_presence && [ -d "/proc/$supervisor" ]; do
   sleep 1 &
   wait $! || :
 done

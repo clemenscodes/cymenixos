@@ -275,8 +275,8 @@ in
         (presence supervision "until runtime_ownership; do")
         (presence supervision "exec setpriv")
         (presence session "runsvdir -P \"$services_directory\" &")
-        (presence session "trap end_services TERM INT")
-        (presence session "while runtime_presence; do")
+        (presence session "trap 'exit 0' TERM INT")
+        (presence session "while runtime_presence &&")
       ];
     expectation = [
       true

@@ -37,7 +37,8 @@ in
     name = "the merged usr links bin, sbin, lib and lib64 into usr";
     outcome = map link_pair (
       filter (
-        link: link.target != "/run" && link.target != "/run/lock"
+        link:
+        link.target != "/run" && link.target != "/run/lock" && link.path != "/etc/mtab"
       ) standard.links
     );
     expectation = [
@@ -64,6 +65,18 @@ in
       [
         "/usr/lib64"
         "lib"
+      ]
+    ];
+  }
+  {
+    name = "the table of mounts is the one of the kernel";
+    outcome = map link_pair (
+      filter (link: link.path == "/etc/mtab") standard.links
+    );
+    expectation = [
+      [
+        "/etc/mtab"
+        "../proc/self/mounts"
       ]
     ];
   }

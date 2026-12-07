@@ -116,5 +116,9 @@ in
       path = "/var/lock";
       target = "/run/lock";
     }
+    {
+      path = "/etc/mtab";
+      target = "../proc/self/mounts";
+    }
   ];
 }
