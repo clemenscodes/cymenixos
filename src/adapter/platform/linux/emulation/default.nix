@@ -542,6 +542,8 @@ let
             [ "-serial file:serial.log" ];
         input_prompt = input: escapeShellArg input.prompt;
         input_text = input: escapeShellArg input.text;
+        concealment_presence = input: input.concealment or false;
+        concealed_inputs = boot: filter concealment_presence (boot_inputs boot);
         quoted_report = report: "'${report}'";
         boot_lists = ordinal: boot: ''
           prompts_${toString ordinal}=(${
@@ -549,6 +551,9 @@ let
           })
           texts_${toString ordinal}=(${
             concatMapStringsSep " " input_text (boot_inputs boot)
+          })
+          concealed_texts_${toString ordinal}=(${
+            concatMapStringsSep " " input_text (concealed_inputs boot)
           })
           host_prompts_${toString ordinal}=(${
             concatMapStringsSep " " input_prompt (boot_host_inputs boot)
@@ -702,6 +707,7 @@ let
               boot_ordinal="$1"
               local -n prompts="prompts_$boot_ordinal"
               local -n texts="texts_$boot_ordinal"
+              local -n concealed_texts="concealed_texts_$boot_ordinal"
               local -n host_prompts="host_prompts_$boot_ordinal"
               local -n host_commands="host_commands_$boot_ordinal"
               local -n reports="reports_$boot_ordinal"
@@ -795,6 +801,13 @@ let
                   "after $run_seconds ($limit_text)"
                 exit 1
               fi
+              for concealed_text in "''${concealed_texts[@]}"; do
+                if grep --quiet --text --fixed-strings "$concealed_text" serial.log; then
+                  echo "error: ${report_tag}: boot $boot_ordinal echoed a concealed input" \
+                    "on the console"
+                  exit 1
+                fi
+              done
               if [ -z "$boot_milliseconds" ]; then
                 echo "${report_tag}: boot $boot_ordinal ready after $run_seconds" \
                   "($limit_text)"

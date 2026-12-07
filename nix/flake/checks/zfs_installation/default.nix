@@ -232,6 +232,7 @@ let
       console_inputs = lib.optional encryption {
         prompt = "Enter passphrase for";
         text = passphrase;
+        concealment = true;
       };
     }
     // optionalAttrs encryption {

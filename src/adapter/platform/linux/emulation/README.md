@@ -66,7 +66,10 @@ itself. `console_inputs` lists inputs, each a
 `prompt` and a `text`: once the console states the prompt, the gate types the text and Enter
 on the serial console, a character every 20 milliseconds, as a person types a passphrase into
 GRUB or presses Enter in its menu, and reports when it typed it; the inputs follow one another in
-their order. `subsequent_boots` lists the boots that follow the first on the same disk, none by
+their order. An input with `concealment` set, such as a passphrase, must never appear on the
+console: a boot whose serial log contains its text fails, even where every report arrived, since a
+console that echoes it shows a prompt that turned the echo off or no prompt at all, as when the
+output of the start blocks the prompt of the unlock. `subsequent_boots` lists the boots that follow the first on the same disk, none by
 default, each with its own `console_inputs`, `prerequisite_reports`, `success_report`, `error_reports`, which add to the `error_reports` of the gate for that boot alone, and `error_exemptions`, the patterns of lines that match an error report and still fail nothing, each of which the gate that states it must explain, as a
 machine restarts after a step of its own; every boot starts QEMU anew, has its own bound of 20
 seconds from that start for its boot, which ends with its `boot_report` where it names one, such

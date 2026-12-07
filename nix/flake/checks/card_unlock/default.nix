@@ -192,6 +192,7 @@ let
       {
         prompt = "Enter passphrase for";
         text = passphrase;
+        concealment = true;
       }
     ];
     success_report = "cymenixos login:";

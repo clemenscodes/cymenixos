@@ -262,10 +262,12 @@ let
       {
         prompt = "Enter passphrase for spare-secrets";
         text = passphrase;
+        concealment = true;
       }
       {
         prompt = "Enter passphrase for system-data";
         text = passphrase;
+        concealment = true;
       }
     ];
     success_report = "cymenixos login:";
