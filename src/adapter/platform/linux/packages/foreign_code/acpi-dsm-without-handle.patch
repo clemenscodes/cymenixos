@@ -1,0 +1,12 @@
+--- a/drivers/acpi/utils.c
++++ b/drivers/acpi/utils.c
+@@ -779,6 +779,9 @@
+ 		.pointer = params,
+ 	};
+ 
++	if (!handle)
++		return NULL;
++
+ 	params[0].type = ACPI_TYPE_BUFFER;
+ 	params[0].buffer.length = 16;
+ 	params[0].buffer.pointer = (u8 *)guid;

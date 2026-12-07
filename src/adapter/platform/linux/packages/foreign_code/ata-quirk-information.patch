@@ -1,0 +1,20 @@
+--- a/drivers/ata/libata-core.c
++++ b/drivers/ata/libata-core.c
+@@ -2901,7 +2901,7 @@
+ 
+ 	if (dev->quirks & ATA_QUIRK_NOLPM &&
+ 	    ap->target_lpm_policy != ATA_LPM_MAX_POWER) {
+-		ata_dev_warn(dev, "LPM support broken, forcing max_power\n");
++		ata_dev_info(dev, "LPM support broken, forcing max_power\n");
+ 		ap->target_lpm_policy = ATA_LPM_MAX_POWER;
+ 	}
+ 
+@@ -4094,7 +4094,7 @@
+ 				      " %s", ata_quirk_names[i]);
+ 	}
+ 
+-	ata_dev_warn(dev, "%s\n", str);
++	ata_dev_info(dev, "%s\n", str);
+ 
+ 	kfree(str);
+ }

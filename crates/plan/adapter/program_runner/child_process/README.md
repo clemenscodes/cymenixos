@@ -8,7 +8,8 @@ first stage, and `/dev/kmsg` exists, every program writes its standard output an
 error into a pipe, and a relay reads it: the request `cymenixos kernel-log` with the name of the
 program, which the plan starts as a process of its own for every program. The relay writes every
 line as one record into the log of the kernel, at the level info and under the name of the program,
-unless the line begins with that name itself, so `dmesg` keeps what the start printed, a line never breaks into pieces, and a line that only
+unless the line begins with a name of its own and a colon, as `cymenixos:` behind `setpriv`
+does, so `dmesg` keeps what the start printed, a line never breaks into pieces, and a line that only
 informs never appears as a warning; it splits a line longer than one record of the kernel takes into
 several records. The plan waits for the relay at most 200 milliseconds after its program ends: a
 daemon that a program leaves behind keeps the pipe as long as it runs, its relay keeps reading, and

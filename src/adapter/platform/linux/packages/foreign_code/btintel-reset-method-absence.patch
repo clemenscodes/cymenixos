@@ -1,0 +1,11 @@
+--- a/drivers/bluetooth/btintel.c
++++ b/drivers/bluetooth/btintel.c
+@@ -2662,7 +2662,7 @@
+ 	}
+ 
+ 	if (!acpi_has_method(handle, "_PRR")) {
+-		bt_dev_err(hdev, "No support for _PRR ACPI method");
++		bt_dev_dbg(hdev, "No support for _PRR ACPI method");
+ 		return;
+ 	}
+ 

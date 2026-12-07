@@ -13,6 +13,8 @@ const KERNEL_LOG_PATH: &str = "/dev/kmsg";
 const RECORD_BOUND: usize = 1024;
 const INFORMATION_LEVEL: &str = "<6>";
 const LINE_END: u8 = b'\n';
+const NAME_END: &[u8] = b": ";
+const NAME_PUNCTUATION: &[u8] = b"_.-";
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct KernelLogRelay {
@@ -24,6 +26,12 @@ impl From<KernelLogRelayParts> for KernelLogRelay {
         let KernelLogRelayParts { program_name } = parts;
         Self { program_name }
     }
+}
+
+fn count_name_bytes(text: &[u8]) -> usize {
+    text.iter()
+        .take_while(|byte| byte.is_ascii_alphanumeric() || NAME_PUNCTUATION.contains(byte))
+        .count()
 }
 
 impl KernelLogRelay {
@@ -71,7 +79,9 @@ impl KernelLogRelay {
                 return Ok(());
             }
             let text = line.trim_ascii_end();
-            let prefix = if text.starts_with(&name_prefix) {
+            let name_size = count_name_bytes(text);
+            let name_rest = &text[name_size..];
+            let prefix = if name_size > 0 && name_rest.starts_with(NAME_END) {
                 level
             } else {
                 record_prefix.as_slice()
@@ -138,7 +148,7 @@ mod tests {
     }
 
     #[test]
-    fn a_line_that_names_its_program_keeps_one_name() {
+    fn a_line_that_names_its_program_keeps_that_name() {
         let relay = relay();
         let input = Cursor::new(b"gpg: checking the trustdb\n".to_vec());
         let mut writer = RecordWriter::default();
@@ -149,6 +159,24 @@ mod tests {
         assert_eq!(
             writer.records,
             vec![b"<6>gpg: checking the trustdb\n".to_vec()]
+        );
+    }
+
+    #[test]
+    fn a_line_that_names_a_program_behind_a_wrapper_keeps_that_name() {
+        let relay = relay();
+        let input = Cursor::new(b"cymenixos: home placed\nsigning the boot files\n".to_vec());
+        let mut writer = RecordWriter::default();
+
+        let outcome = relay.try_relay_lines(input, &mut writer);
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            writer.records,
+            vec![
+                b"<6>cymenixos: home placed\n".to_vec(),
+                b"<6>gpg: signing the boot files\n".to_vec()
+            ]
         );
     }
 

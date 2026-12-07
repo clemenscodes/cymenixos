@@ -346,6 +346,16 @@ let
     "zfs"
   ];
   unit_free_device_mapper = unit_absence lvm2;
+  kernel_patch_names = [
+    "acpi-dsm-without-handle"
+    "ata-quirk-information"
+    "btintel-reset-method-absence"
+    "smt-warning-with-smt-control"
+  ];
+  kernel_patch = name: {
+    inherit name;
+    patch = ./foreign_code + "/${name}.patch";
+  };
   command_line_fix = _: scope: {
     nix-cli = unit_absence scope.nix-cli;
   };
@@ -407,7 +417,11 @@ let
     });
     libnvme = libnvme.override { systemd = null; };
     linux = linux.override {
-      structuredExtraConfig.IMA_DISABLE_HTABLE = packages.lib.kernel.yes;
+      structuredExtraConfig = {
+        IMA_DISABLE_HTABLE = packages.lib.kernel.yes;
+        CFG80211_WEXT = packages.lib.mkForce packages.lib.kernel.no;
+      };
+      kernelPatches = linux.kernelPatches ++ map kernel_patch kernel_patch_names;
     };
     rtkit =
       (rtkit.override { systemdLibs = login_manager; }).overrideAttrs
