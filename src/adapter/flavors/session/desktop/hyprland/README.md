@@ -4,8 +4,10 @@ The adapter `hyprland` of the role `flavors.(flavor).session.desktop`: the confi
 the session of Hyprland of its user, `.config/hypr/hyprland.lua`, and the configuration of
 its language server, `.config/hypr/.luarc.json`, in the home of the user. The flavor provides
 Hyprland itself; its setting `package` names the package whose `hyprctl` the session calls. The
-programs of its user receive brightnessctl, hyprsunset, the night light of Hyprland, awww and
-wl-clipboard.
+programs of its user receive brightnessctl, hyprsunset, the night light of Hyprland, awww,
+wl-clipboard and at-spi2-core, whose service `org.a11y.Bus` the session bus of the user starts on
+demand from the programs of the user, so a program of GTK, such as the prompter of gcr, finds the
+bus of accessibility instead of warning that it is missing.
 
 The configuration states the input with the `layout`, the `variant` and the `options` of the
 keyboard of its user, the concern `flavors.(flavor).input.keyboard`, the gaps, borders, blur and

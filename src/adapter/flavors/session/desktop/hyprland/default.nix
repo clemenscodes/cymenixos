@@ -7,6 +7,7 @@ let
     toJSON
     ;
   inherit (packages)
+    at-spi2-core
     awww
     brightnessctl
     coreutils
@@ -338,6 +339,7 @@ adapter {
         hyprsunset
         awww
         wl-clipboard
+        at-spi2-core
         random_wallpaper
         wallpaper_rotation
       ]

@@ -326,6 +326,7 @@ in
       "hyprsunset"
       "awww"
       "wl-clipboard"
+      "at-spi2-core"
       "random-wallpaper"
       "wallpaper"
     ];
@@ -391,6 +392,7 @@ in
       "hyprsunset"
       "awww"
       "wl-clipboard"
+      "at-spi2-core"
       "random-wallpaper"
       "wallpaper"
       "lidhandle"
