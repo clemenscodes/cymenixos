@@ -5,7 +5,7 @@ follows every start step, stage 2 hands off to `runsvdir` over `/run/runit/servi
 the plan of its part `shutdown`, runs the shutdown steps of every contribution first, such as the
 wake of the network interfaces, then turns off the swap, unmounts the file systems or remounts them
 read only, remounts the root read only and syncs the disks. Every service is a directory whose `run` is a plan that hands off to the invocation of the
-service, and whose `supervise` is a link into `/run/runit`, so the store stays read only. Its
+service. Its
 programs `halt`, `poweroff` and `reboot` are plans that hand off to `runit-init` with `0` and `6`.
 Its `program`, the first process of the flavor, is `runit`.
 
@@ -18,21 +18,27 @@ A service that ends with zero restarts at once, and a service that a signal ende
 `sv restart` and a switch end it, stops or restarts without delay. Five seconds keep the restart
 of a service that failed early in the start, before a resource it needs was there, well within
 the bound of 20 seconds of the gates, and the services of the accounts restart with the same delay.
-The `finish` takes part in the digest of the supervision, as the plans do.
 
-The supervision of a service is named for the service and for the digest of its plans, such as
-`/run/runit/supervise.sshd.0c1f3a9e2b7d`, and a step of every activation creates its directory. A
-service whose plans stay the same between two generations keeps its supervision and runs on
-through a switch, and a service whose plans change gets a supervision of its own, so the `runsv`
-of the old generation and the `runsv` of the new one never compete for one lock.
+The supervision of a service is named for the service, such as `/run/runit/supervise.sshd`, and a
+step of every activation creates its directory.
 
-The services of a generation are one directory of the store with a link to every service, and
-two steps that complete every activation publish it: `service_successor` links it at
-`/run/runit/service.successor`, and `service_publication` renames that link over
-`/run/runit/service`, in one step that nothing sees half done. Since these steps follow every
-other step of the plan, the services of a new generation start only once its activation is done,
-as "Transitions" in `docs/ARCHITECTURE.md` demands it, and `runsvdir` starts the new services,
-stops those that are gone, and keeps those that stay.
+The services of a generation are one directory of the store with a directory for every service,
+and the step `service_publication`, which completes every activation, publishes them with the
+program `service-publication` below `/run/runit/service`, a directory of the runtime, never of the
+store: every service there is a directory of its own whose `run`, `finish`, `check` and `log/run`
+link into the store, whose `supervise` links to its supervision, and whose file `revision` keeps
+the digest of its plans without the line of their interpreter and of its `finish`. A new service
+is prepared in a hidden directory and renamed into place, so `runsvdir` starts it whole; a service
+the generation no longer names goes down and its directory goes, so `runsvdir` ends its `runsv`;
+a service whose `revision` changed restarts with `sv -w 10 force-restart`, which kills it where it
+still runs after ten seconds, its log as well. A service whose plans change only in their
+interpreter, as a new program `cymenixos` changes every plan, keeps its directory and runs on,
+since a plan hands off to the service and never runs beside it, so a switch restarts exactly the
+services it changes. Where `/run/runit/service` is still the link of an older generation into the
+store, the program prepares the whole directory at `/run/runit/service.successor` and exchanges
+the two in one rename. Since the step follows every other step of the plan, the services of a new
+generation start only once its activation is done, as "Transitions" in `docs/ARCHITECTURE.md`
+demands it.
 
 The init of runit depends on the logging of its flavor where the flavor has one. A service that
 states a log gets a directory `log` beside its `run`, as runit does it: its `run` hands off to the

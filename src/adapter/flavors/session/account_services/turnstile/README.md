@@ -89,9 +89,12 @@ during a start. A service the new generation adds is prepared in a hidden direct
 into place, so `runsvdir` starts it whole; a session service it adds receives the environment of
 the running graphical session from the `env` of another session service, so the `runsvdir` of the
 session starts it, and waits for the next graphical session where none runs; a service changes its
-directory where it changes between the login and the graphical session. Every service records the canonical path of its `run` in the file
-`revision`, and a running service whose `run` changed restarts with the new one where a supervision runs it; a service without a
-`revision` yet, as before the first such step, records it and runs on. A directory with a `revision` whose
+directory where it changes between the login and the graphical session. Every service records the
+digest of its `run` without the line of its interpreter and of its `finish` in the file
+`revision`, and a running service whose plan changed restarts with the new one where a supervision
+runs it, while a new program of the plans alone restarts none, since a plan hands off to the
+service and never runs beside it; a service without a `revision` yet, as before the first such
+step, records it and runs on. A directory with a `revision` whose
 service the generation no longer names is removed, so `runsvdir` stops its service, while a
 service of turnstile itself, such as `turnstile-ready`, which has none, stays. A switch
 therefore leaves every account with exactly the services of the new generation, without a login.

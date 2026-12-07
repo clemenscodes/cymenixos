@@ -10,6 +10,7 @@ let
     head
     map
     match
+    readFile
     split
     toJSON
     ;
@@ -111,9 +112,9 @@ let
     let
       text_outcome = adapter_outcome text_adapter [ bus_service ];
       bus_hierarchy = (elemAt text_outcome.contributions 0).value;
-      successor = elemAt bus_hierarchy.steps.completion 0;
+      publication = elemAt bus_hierarchy.steps.completion 0;
     in
-    (elemAt successor.invocation.arguments 3).text;
+    (elemAt publication.invocation.arguments 0).text;
   farm_entries = text: fromJSON (head (match "farm:(.*)" text));
   farm_path =
     text: name:
@@ -138,18 +139,9 @@ let
       inherit (outcome logging services) contributions;
     in
     (elemAt contributions 0).value;
-  identity_pattern = "(.*)\\.[0-9a-f]{12}(.*)";
-  identity_mark =
-    text:
-    let
-      parts = match identity_pattern text;
-      marked_text = "${elemAt parts 0}.identity${elemAt parts 1}";
-    in
-    if parts == null then text else marked_text;
-  argument_text = argument: identity_mark argument.text;
+  argument_text = argument: argument.text;
   describe_step = step: {
-    inherit (step) predecessors;
-    name = identity_mark step.name;
+    inherit (step) name predecessors;
     program = baseNameOf step.invocation.program;
     arguments = map argument_text step.invocation.arguments;
   };
@@ -170,12 +162,14 @@ let
       farm_match = match farm_pattern text;
     in
     if farm_match == null then text else elemAt farm_match 0;
-  successor_record =
+  publication_record =
     contributed:
     let
       record = describe_step (elemAt contributed.steps.completion 0);
     in
     record // { arguments = map farm_name record.arguments; };
+  publication_script = readFile ../services.sh;
+  script_presence = text: match ".*${text}.*" publication_script != null;
 in
 [
   {
@@ -213,65 +207,47 @@ in
     expectation = [ ];
   }
   {
-    name = "runit links the services of the generation once it is complete";
-    outcome = successor_record (hierarchy [ service ]);
+    name = "runit publishes the services of the generation once it is complete";
+    outcome = publication_record (hierarchy [ service ]);
     expectation = {
-      name = "service_successor";
-      program = "ln";
-      arguments = [
-        "--symbolic"
-        "--force"
-        "--no-target-directory"
-        "runit-services"
-        "/run/runit/service.successor"
-      ];
+      name = "service_publication";
+      program = "service-publication";
+      arguments = [ "runit-services" ];
       predecessors = [ "runtime" ];
     };
   }
   {
-    name = "runit publishes the services of the generation in one rename";
-    outcome = describe_step (elemAt (hierarchy [ ]).steps.completion 1);
-    expectation = {
-      name = "service_publication";
-      program = "mv";
-      arguments = [
-        "--force"
-        "--no-target-directory"
-        "/run/runit/service.successor"
-        "/run/runit/service"
-      ];
-      predecessors = [ "service_successor" ];
-    };
+    name = "the publication restarts a service only when its plans change beside their interpreter";
+    outcome = map script_presence [
+      "tail --lines \\+2"
+      "sv -w 10 force-restart"
+      "mv --exchange"
+    ];
+    expectation = [
+      true
+      true
+      true
+    ];
   }
   {
     name = "runit prepares the supervision of every service";
     outcome = map describe_step (hierarchy [ service ]).steps.transition;
     expectation = [
       {
-        name = "supervision nix_daemon.identity";
+        name = "supervision nix_daemon";
         program = "mkdir";
         arguments = [
           "--parents"
-          "/run/runit/supervise.nix_daemon.identity"
+          "/run/runit/supervise.nix_daemon"
         ];
         predecessors = [ "runtime" ];
       }
     ];
   }
   {
-    name = "a service keeps its supervision while its plans stay the same";
-    outcome = step_names [ service ] == step_names [ service ];
-    expectation = true;
-  }
-  {
-    name = "a service whose plan changes gets a supervision of its own";
+    name = "a service keeps its supervision when its plans change";
     outcome = step_names [ service ] == step_names [ second_service ];
-    expectation = false;
-  }
-  {
-    name = "a service whose log changes gets a supervision of its own";
-    outcome = step_names [ service ] == step_names [ logging_service ];
-    expectation = false;
+    expectation = true;
   }
   {
     name = "a service that states no log keeps no directory of a log";
@@ -292,20 +268,20 @@ in
       map describe_step steps.transition;
     expectation = [
       {
-        name = "supervision nix_daemon.identity";
+        name = "supervision nix_daemon";
         program = "mkdir";
         arguments = [
           "--parents"
-          "/run/runit/supervise.nix_daemon.identity"
+          "/run/runit/supervise.nix_daemon"
         ];
         predecessors = [ "runtime" ];
       }
       {
-        name = "supervision nix_daemon.identity.log";
+        name = "supervision nix_daemon.log";
         program = "mkdir";
         arguments = [
           "--parents"
-          "/run/runit/supervise.nix_daemon.identity.log"
+          "/run/runit/supervise.nix_daemon.log"
         ];
         predecessors = [ "runtime" ];
       }

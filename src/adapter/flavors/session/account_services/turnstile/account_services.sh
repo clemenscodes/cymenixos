@@ -37,7 +37,12 @@ for definition in "$machine_root"/* "$account_directory"/* \
     declared_login_names="$declared_login_names$name "
   fi
   service="$base_dir/$name"
-  revision=$(readlink --canonicalize "$definition/run")
+  revision=$({
+    tail --lines +2 "$definition/run"
+    if [ -e "$definition/finish" ]; then
+      readlink --canonicalize "$definition/finish"
+    fi
+  } | sha256sum | cut --delimiter " " --fields 1)
   previous_revision=""
   if [ -f "$service/revision" ]; then
     previous_revision=$(cat "$service/revision")

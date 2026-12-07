@@ -2,12 +2,10 @@
 let
   inherit (builtins)
     concatMap
-    concatStringsSep
     elem
     filter
     genericClosure
-    hashString
-    substring
+    readFile
     ;
   inherit (cymenixos)
     adapter
@@ -54,7 +52,6 @@ let
   directory_invocation =
     arguments: process.invocation "${coreutils}/bin/mkdir" arguments;
   service_path = "/run/runit/service";
-  successor_path = "${service_path}.successor";
   runtime_succession = {
     predecessors = [ "runtime" ];
   };
@@ -86,12 +83,6 @@ let
     // {
       arguments = recorder.arguments ++ [ directory_argument ];
     };
-  file_identity =
-    files:
-    let
-      file_paths = concatStringsSep " " (map toString files);
-    in
-    substring 0 12 (hashString "sha256" file_paths);
   restart_delay.seconds = 5;
   finish_program = writeShellApplication {
     name = "finish";
@@ -151,20 +142,13 @@ let
       log_plan = plan_file.executable "run" {
         handoff = recorder_invocation logging service;
       };
-      plans = [ service_plan ] ++ check_plans ++ optional log_connection log_plan;
-      supervision_name = "${service.name}.${
-        file_identity (plans ++ [ finish_file ])
-      }";
+      supervision_name = service.name;
       log_supervision_name = "${supervision_name}.log";
-      log_entries = [
-        (farm_entry "log/run" log_plan)
-        (farm_entry "log/supervise" (supervision_path log_supervision_name))
-      ];
+      log_entries = [ (farm_entry "log/run" log_plan) ];
       check_entries = map (farm_entry "check") check_plans;
       entries = [
         (farm_entry "run" service_plan)
         (farm_entry "finish" finish_file)
-        (farm_entry "supervise" (supervision_path supervision_name))
       ]
       ++ check_entries
       ++ optionals log_connection log_entries;
@@ -192,6 +176,14 @@ let
     (power_command "poweroff" "0")
     (power_command "reboot" "6")
   ];
+  publication_program = writeShellApplication {
+    name = "service-publication";
+    runtimeInputs = [
+      coreutils
+      runit
+    ];
+    text = readFile ./services.sh;
+  };
   service_supervision = process.invocation "${runit}/bin/runsvdir" [
     "-P"
     service_path
@@ -294,26 +286,12 @@ adapter {
       supervision_steps = map supervision_step supervision_names;
       service_entries = map (record: record.entry) supervisions;
       service_farm = linkFarm "runit-services" service_entries;
-      successor_invocation = process.invocation "${coreutils}/bin/ln" [
-        "--symbolic"
-        "--force"
-        "--no-target-directory"
-        "${service_farm}"
-        successor_path
-      ];
-      publication_invocation = process.invocation "${coreutils}/bin/mv" [
-        "--force"
-        "--no-target-directory"
-        successor_path
-        service_path
-      ];
-      successor_step =
-        process.step "service_successor" successor_invocation
-          runtime_succession;
-      successor_order.predecessors = [ "service_successor" ];
+      publication_invocation =
+        process.invocation "${publication_program}/bin/service-publication"
+          [ "${service_farm}" ];
       publication_step =
         process.step "service_publication" publication_invocation
-          successor_order;
+          runtime_succession;
       log_directory_entry = service: {
         path = log_directory logging service;
       };
@@ -333,10 +311,7 @@ adapter {
           directories = map log_directory_entry logged_services;
           steps = {
             transition = supervision_steps;
-            completion = [
-              successor_step
-              publication_step
-            ];
+            completion = [ publication_step ];
           };
         })
       ];
