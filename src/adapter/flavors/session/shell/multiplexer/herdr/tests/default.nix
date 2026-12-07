@@ -2,7 +2,6 @@
 let
   inherit (builtins)
     attrNames
-    baseNameOf
     match
     readFile
     replaceStrings
@@ -180,11 +179,6 @@ in
       ];
     };
     expectation = [ "herdr_machines" ];
-  }
-  {
-    name = "the package of herdr has the patch that attaches a tab";
-    outcome = map baseNameOf (filled_settings.package.patches or [ ]);
-    expectation = [ "attach_tab.patch" ];
   }
   {
     name = "a label another role contributes becomes a command of its name";

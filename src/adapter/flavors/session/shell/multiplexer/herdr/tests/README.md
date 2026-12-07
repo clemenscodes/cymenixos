@@ -6,7 +6,7 @@ machine assembles without errors, herdr and its list of sessions are the program
 to the home of alice with the file of its configuration, its two directories persist, it gives the
 shell the alias `tls` and the conclusion of the initialization of zsh, it registers no machine by
 default and refuses a machine that is no text, it runs the step that registers the machines only
-where some are stated, its package has the patch that attaches a tab, and a label another role
+where some are stated, and a label another role
 contributes becomes a command of the name of the label in the home.
 
 Without a theme of its user, the configuration is `foreign_code/config.toml` alone, which names no

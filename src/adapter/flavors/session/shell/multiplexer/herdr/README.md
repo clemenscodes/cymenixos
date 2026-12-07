@@ -1,14 +1,12 @@
 # Herdr
 
-The adapter `herdr` of the port `flavors.(flavor).session.shell.multiplexer`: herdr, built with the
-patch `foreign_code/attach_tab.patch`, so a client started with `HERDR_ATTACH_TAB` shows that tab
-while every other client keeps its own view, and the program `herdr-ls` of
-`foreign_code/session_list.sh`, which the alias `tls` runs and which lists every session with the
+The adapter `herdr` of the port `flavors.(flavor).session.shell.multiplexer`: herdr, and the program
+`herdr-ls` of `foreign_code/session_list.sh`, which the alias `tls` runs and which lists every session with the
 workspace, the agent and the directory of every pane. Every file below `foreign_code` is a text of
 the person, with its comments.
 
 Its file `.config/herdr/config.toml` is `foreign_code/config.toml`, which skips the onboarding,
-never checks for an update, hides the sidebar until `alt+b` shows it, puts the workspace before
+never checks for an update, hides the sidebar until `alt+b` shows it, closes a pane without asking, puts the workspace before
 the machine in every row of an agent, and binds most actions both to a key after the prefix and to
 a key with `alt`. Where its user has a theme, `flavors.(flavor).appearance.theme`, the adapter adds
 the section `theme`: the built in theme of herdr of the mode of that theme, `catppuccin` for dark
@@ -21,8 +19,8 @@ Every interactive zsh runs `foreign_code/closing_initialization.zsh` as the conc
 initialization, after every other part of its start. It defines `tma`, which attaches a session by
 its name or the default one. A shell inside a pane of herdr whose server has no display takes the
 display whose socket is there and forgets the variables of the ssh session the server came from.
-A shell outside herdr in a graphical session starts herdr in its place: where the server runs, the
-shell opens a workspace of its own in its directory, shown only in its window.
+A shell outside herdr in a graphical session starts herdr in its place, which attaches the running
+session as it is or starts the server.
 
 The directories `.config/herdr`, where herdr keeps the layout of its sessions, and
 `.local/state/herdr`, where it keeps its machines, persist across a boot. Its settings name the

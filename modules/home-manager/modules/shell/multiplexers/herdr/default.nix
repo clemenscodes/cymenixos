@@ -8,12 +8,7 @@
   ...
 }: let
   cfg = config.modules.shell.multiplexers;
-  # A client started with HERDR_ATTACH_TAB views that tab, while every other
-  # client keeps its own view. Upstream herdr can only focus a tab for all
-  # clients at once.
-  herdr = pkgs.herdr.overrideAttrs (old: {
-    patches = (old.patches or []) ++ [./attach-tab.patch];
-  });
+  inherit (pkgs) herdr;
   # Rich session list: per session, every pane with its workspace, detected
   # agent and directory (the herdr counterpart of the tmux `tls` alias)
   herdr-ls = pkgs.writeShellApplication {
@@ -110,15 +105,10 @@ in {
             done
           fi
 
-          # A new graphical terminal attaches the running session. When the
-          # session already runs, it gets a workspace of its own in the
-          # directory it opened in, like alt+enter, shown only in this window;
-          # the other windows keep what they show. Without a running server
-          # plain `herdr` starts one.
+          # A new graphical terminal attaches the running session as it is,
+          # without a workspace of its own. Without a running server `herdr`
+          # starts one.
           if [[ -z "$HERDR_PANE_ID" ]] && [[ -n "$DISPLAY" || -n "$WAYLAND_DISPLAY" ]]; then
-            if herdr status server 2>/dev/null | grep -q '^status: running$'; then
-              HERDR_ATTACH_TAB=$(herdr workspace create --cwd "$PWD" --no-focus | ${lib.getExe pkgs.jq} -r '.result.tab.tab_id') exec herdr
-            fi
             exec herdr
           fi
         '';
@@ -140,6 +130,8 @@ in {
             [ui]
             sidebar_start_collapsed = true
             sidebar_collapsed_mode = "hidden"
+            # alt+q closes a pane at once, even the last one of a workspace.
+            confirm_close = false
 
             # A client that sees several machines puts the machine in front of
             # every agent, and the narrow sidebar cuts the row right after it,

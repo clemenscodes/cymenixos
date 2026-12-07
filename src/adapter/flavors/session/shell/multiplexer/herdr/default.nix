@@ -12,7 +12,7 @@ let
     writeShellApplication
     writeText
     ;
-  inherit (lib) getExe optional;
+  inherit (lib) optional;
   inherit (cymenixos)
     adapter
     contribution
@@ -39,13 +39,7 @@ let
       palette_template = replaceStrings [ "@theme_name@" ] [ name ] theme_template;
     in
     cymenixos.appearance.palette_text stated_theme.palette palette_template;
-  herdr_package = packages.herdr.overrideAttrs (herdr_attributes: {
-    patches = (herdr_attributes.patches or [ ]) ++ [
-      ./foreign_code/attach_tab.patch
-    ];
-  });
-  conclusion_template = readFile ./foreign_code/closing_initialization.zsh;
-  conclusion = replaceStrings [ "@jq@" ] [ (getExe jq) ] conclusion_template;
+  conclusion = readFile ./foreign_code/closing_initialization.zsh;
   registration_template = readFile ./foreign_code/machine_registration.sh;
   registration_placeholders = [ "@machines@" ];
 in
@@ -58,7 +52,7 @@ adapter {
   ];
   dependencies.theme = type.option (type.adapter theme);
   settings = structure "herdr" {
-    package = field type.derivation { default = herdr_package; };
+    package = field type.derivation { default = packages.herdr; };
     machines = list_field type.text;
   };
   implementation =

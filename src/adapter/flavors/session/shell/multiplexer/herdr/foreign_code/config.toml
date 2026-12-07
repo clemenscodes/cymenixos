@@ -7,6 +7,8 @@ version_check = false
 [ui]
 sidebar_start_collapsed = true
 sidebar_collapsed_mode = "hidden"
+# alt+q closes a pane at once, even the last one of a workspace.
+confirm_close = false
 
 # A client that sees several machines puts the machine in front of
 # every agent, and the narrow sidebar cuts the row right after it,

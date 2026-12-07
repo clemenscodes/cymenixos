@@ -26,14 +26,9 @@ if [[ -n "$HERDR_PANE_ID" && -z "$WAYLAND_DISPLAY" ]]; then
   done
 fi
 
-# A new graphical terminal attaches the running session. When the
-# session already runs, it gets a workspace of its own in the
-# directory it opened in, like alt+enter, shown only in this window;
-# the other windows keep what they show. Without a running server
-# plain `herdr` starts one.
+# A new graphical terminal attaches the running session as it is,
+# without a workspace of its own. Without a running server `herdr`
+# starts one.
 if [[ -z "$HERDR_PANE_ID" ]] && [[ -n "$DISPLAY" || -n "$WAYLAND_DISPLAY" ]]; then
-  if herdr status server 2>/dev/null | grep -q '^status: running$'; then
-    HERDR_ATTACH_TAB=$(herdr workspace create --cwd "$PWD" --no-focus | @jq@ -r '.result.tab.tab_id') exec herdr
-  fi
   exec herdr
 fi
