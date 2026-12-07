@@ -8,12 +8,14 @@ let
   inherit (builtins) concatStringsSep;
   inherit (packages)
     coreutils
+    dconf
     dejavu_fonts
     fontconfig
     gnugrep
     lib
     polkit
     procps
+    runit
     socat
     util-linux
     writeShellApplication
@@ -238,7 +240,56 @@ let
       fi
     '';
   };
+  restart_record = "/run/account-services-restart";
+  restart_program = writeShellApplication {
+    name = "account-services-restart-probe";
+    runtimeInputs = [
+      coreutils
+      procps
+      runit
+    ];
+    text = ''
+      pgrep --uid alice --exact dbus-daemon > ${restart_record}
+      sv -w 15 restart /run/runit/service/account_services_alice
+    '';
+  };
+  recovery_program = writeShellApplication {
+    name = "account-services-recovery-probe";
+    runtimeInputs = [
+      coreutils
+      dconf
+      gnugrep
+      procps
+      util-linux
+    ];
+    text = ''
+      bus_process=$(pgrep --uid alice --exact dbus-daemon)
+      if [ "$bus_process" = "$(cat ${restart_record})" ]; then
+        echo "probe: session bus of alice not restarted yet"
+        exit 1
+      fi
+      for program in pipewire gpg-agent; do
+        if ! pgrep --quiet --uid alice --exact "$program"; then
+          echo "probe: $program of alice not back yet"
+          exit 1
+        fi
+      done
+      account_identifier=$(id --user alice)
+      bus_address="unix:path=/run/user/$account_identifier/bus"
+      setpriv --reuid=alice --regid=alice --init-groups \
+        env DBUS_SESSION_BUS_ADDRESS="$bus_address" \
+        dconf write /org/cymenixos/probe "'probe'"
+      settings_process=$(pgrep --uid alice --exact --newest dconf-service)
+      if ! tr '\0' '\n' < "/proc/$settings_process/environ" |
+        grep --quiet "^WAYLAND_DISPLAY="; then
+        echo "probe: the new session bus of alice lacks the display"
+        kill "$settings_process"
+        exit 1
+      fi
+    '';
+  };
   program_invocation = program: process.invocation (getExe program) [ ];
+  recovery_text = "services of alice back after a restart, with the display on their bus";
   service_text = program: "${program} running for alice";
   absence_text = "services of alice and realtime absent for bob";
   remote_desktop_text = "sunshine running, sound socket of alice open";
@@ -305,8 +356,11 @@ let
       "absence_report"
     ])
     (successor_step "font_report" (report_text font_text) [ "font" ])
+    (successor_step "restart" (program_invocation restart_program) [ "font_report" ])
+    (retried_step "recovery" (program_invocation recovery_program) [ "restart" ])
+    (successor_step "recovery_report" (report_text recovery_text) [ "recovery" ])
     (retried_step "remote_desktop" (program_invocation remote_desktop_program) [
-      "font_report"
+      "recovery_report"
     ])
     (successor_step "remote_desktop_report" (report_text remote_desktop_text) [
       "remote_desktop"
@@ -323,7 +377,10 @@ let
   };
   realtime_grant = permission.grant resources.realtime_scheduling [ "use" ] { };
   desktop_flavor = recursiveUpdate emulation.console_flavor {
-    base.hierarchy.programs = [ dejavu_fonts.minimal ];
+    base.hierarchy.programs = [
+      dejavu_fonts.minimal
+      dconf
+    ];
     hardware.graphics.virtio.adapter = "mesa";
     audio.server.adapter = "pipewire";
     appearance = {
