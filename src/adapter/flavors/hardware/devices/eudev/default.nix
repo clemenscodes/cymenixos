@@ -33,7 +33,6 @@ let
     "tty"
     "video"
   ];
-  groups = unique (rule_groups ++ access_table.groups);
   mechanism_error =
     kind_name:
     error.absence.mechanism {
@@ -139,7 +138,9 @@ adapter {
         ] contributions
       );
       accesses = contribution.values [ "access" ] contributions;
-      access_outcome = access_table.outcome accesses;
+      device_kinds = contribution.values [ "kinds" ] contributions;
+      access_outcome = access_table.outcome { inherit accesses device_kinds; };
+      groups = unique (rule_groups ++ access_outcome.groups);
       access_rules = writeTextDir access_path access_outcome.text;
       rules = callPackage ./rules {
         sources = {

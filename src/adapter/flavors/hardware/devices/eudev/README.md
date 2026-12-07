@@ -15,8 +15,10 @@ give a device: `audio`, `cdrom`, `clock`, `dialout`, `disk`, `input`, `kmem`, `k
 access the authorization contributes becomes the file `72-access.rules` of `access`, which gives the
 devices of every resource kind its group and the mode `0660`, so a device is reached only through
 a grant, and marks the devices of a kind that a grant binds to presence with the marker of the
-login. Every account of a static access becomes a member of the groups of its kind, and an access
-to a kind eudev knows no devices of is a mechanism absence.
+login. Every kind a peripheral contributes joins the kinds eudev knows, with every match of its
+devices and a group of its own name, which the machine has as well. Every account of a static
+access becomes a member of the groups of its kind, and an access to a kind eudev knows no devices
+of is a mechanism absence.
 
 It also hands the initramfs its early steps: in `steps.devices`, a link of `/etc/udev/rules.d` to
 the rules of its package, its daemon, the trigger of an event for every device and the wait until

@@ -9,9 +9,14 @@ let
       session_marker = field (type.option type.text) { default = null; };
     }
   );
+  device_kind = structure "device kind" {
+    name = field type.text { };
+    matches = list_field type.text;
+  };
   device_work = structure "device work" {
     rules = field concepts.device_rules { default = { }; };
     access = list_field device_access;
+    kinds = list_field device_kind;
   };
   message = structure "bus message" {
     destination = field type.text { };
@@ -30,6 +35,7 @@ in
 {
   inherit
     device_access
+    device_kind
     device_work
     message
     bus_access

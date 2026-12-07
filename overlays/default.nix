@@ -14,6 +14,22 @@
   (import ./vscode-powerpc-syntax.nix)
   (import ./xmrig.nix)
   inputs.lutris-overlay.overlays.lutris
+  (final: _: {
+    wootswitch = final.rustPlatform.buildRustPackage {
+      pname = "wootswitch";
+      version = "0.1.0";
+      src = inputs.wootswitch;
+      cargoLock.lockFile = "${inputs.wootswitch}/Cargo.lock";
+      nativeBuildInputs = [final.pkg-config final.installShellFiles];
+      buildInputs = [final.udev];
+      doCheck = false;
+      postInstall = ''
+        installShellCompletion --cmd wootswitch \
+          --bash <($out/bin/wootswitch completions bash) \
+          --zsh <($out/bin/wootswitch completions zsh)
+      '';
+    };
+  })
   # HDR screencopy: patched Hyprland (wlr-screencopy v4 color_info) and xdph
   # (reads color_info, forwards colorimetry to PipeWire).
   # PQ/HLG/P3 primaries are guarded by #ifdef in xdph; no pipewire patch needed

@@ -51,8 +51,93 @@ let
   preparation = head hierarchy.steps.preparation;
   transition = head hierarchy.steps.transition;
   program_name = program: (parseDrvName (store_name "${program}")).name;
+  provisioned_filled = filling {
+    type = sops.settings;
+    value = stated // {
+      provisions = [
+        {
+          name = "identities/age";
+          encrypted_file = "/etc/identities/age.age";
+          path = "/persist/age.txt";
+          owner = "alice";
+        }
+      ];
+    };
+  };
+  provisioned_hierarchy =
+    identity:
+    (head
+      (sops.implementation {
+        node.files = [ ];
+        settings = provisioned_filled // {
+          provisioning_identity = identity;
+        };
+        contributions = [ ];
+      }).contributions
+    ).value;
+  card_step = head (provisioned_hierarchy null).steps.boot;
+  ownership_step = head (provisioned_hierarchy null).steps.transition;
+  test_step = head (provisioned_hierarchy "/run/test_identity.txt").steps.boot;
 in
 [
+  {
+    name = "sops provisions nothing by default";
+    outcome = {
+      inherit (filled) provisions provisioning_identity;
+      boot = hierarchy.steps.boot;
+    };
+    expectation = {
+      provisions = [ ];
+      provisioning_identity = null;
+      boot = [ ];
+    };
+  }
+  {
+    name = "a provision of sops is a step of the plan boot after the activation";
+    outcome = {
+      name = step_name card_step;
+      predecessors = step_predecessors card_step;
+      arguments = step_arguments card_step;
+      program = program_name card_step.invocation.program;
+    };
+    expectation = {
+      name = "provision identities/age";
+      predecessors = [ "activation" ];
+      arguments = [
+        "/etc/identities/age.age"
+        "/persist/age.txt"
+        "0400"
+      ];
+      program = "provision_secret/bin/provision_secret";
+    };
+  }
+  {
+    name = "a provision of an account receives its owner at every activation";
+    outcome = {
+      name = step_name ownership_step;
+      arguments = step_arguments ownership_step;
+      predecessors = step_predecessors ownership_step;
+    };
+    expectation = {
+      name = "ownership identities/age";
+      arguments = [
+        "alice"
+        "/persist/age.txt"
+      ];
+      predecessors = [ "activation" ];
+    };
+  }
+  {
+    name = "a provision decrypts with the card unless a file of identities replaces it";
+    outcome = {
+      card = card_step.invocation.environment or { };
+      test = test_step.invocation.environment;
+    };
+    expectation = {
+      card = { };
+      test.PROVISIONING_IDENTITY_FILE = "/run/test_identity.txt";
+    };
+  }
   {
     name = "sops takes no identity of the remote shell by default";
     outcome = filled.identities.remote_shell;

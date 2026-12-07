@@ -38,6 +38,17 @@ command of the lock screen, or switches the display off where the user has no lo
 closing it beside further displays disables the display of the lid. Opening the lid brings that
 display back in its native mode.
 
+Every monitor of its `monitors` is a rule before the rule for every other output, which takes the
+mode `highrr`, places the output automatically and keeps its scale at 1: the `output`, a name such
+as `DP-1` or a description such as `desc:ASUSTek COMPUTER INC PG32UCDP`, its `mode`, by default
+`highrr`, its `position`, by default `auto`, its `scale`, by default 1, and its `high_range`, where
+the monitor shows HDR: its `bit_depth`, by default 10, the transfer of the content of standard range,
+`standard_transfer`, by default `gamma22`, its `standard_minimal_luminance` and
+`standard_maximal_luminance` in nits and its `standard_saturation`, by default 1.0. Where a
+monitor shows HDR, the rendering keeps an unmodified copy of every frame, scans no surface out
+directly, leaves the automatic HDR of a fullscreen window off and forces the transfer `gamma22` on
+content of standard range, so a window of standard range keeps its colours on that monitor.
+
 The files `.config/xdg-desktop-portal/hyprland-portals.conf` and `portals.conf` prefer the
 portal of Hyprland and then that of GTK in this session, and that of GTK for choosing files
 and opening addresses.

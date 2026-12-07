@@ -58,6 +58,7 @@ hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 
 -- Monitors (custom rules first, catch-all last: highrr, auto-position, 1x scale)
+@monitors@
 hl.monitor({ output = "", mode = "highrr", position = "auto", scale = 1 })
 
 -- Startup

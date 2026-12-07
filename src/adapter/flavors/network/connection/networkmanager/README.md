@@ -51,4 +51,6 @@ values, so that neither a network name nor a passphrase reaches the store. The a
 persistence, the state of NetworkManager survives every start.
 
 The method of the addressing of a network becomes the method of NetworkManager: `automatic` is
-`auto`, `link_local` is `link-local`, and `shared` and `disabled` keep their names.
+`auto`, `link_local` is `link-local`, and `shared` and `disabled` keep their names. A
+`fixed_address_version_4` becomes the method `manual` of version 4 with `address1`, the address and
+its gateway, and `dns`, its name servers.

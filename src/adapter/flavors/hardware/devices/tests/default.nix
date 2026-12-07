@@ -39,10 +39,11 @@ in
     expectation = null;
   }
   {
-    name = "the devices receive rules and the access the grants give";
+    name = "the devices receive rules, the access the grants give and the kinds of peripherals";
     outcome = attrNames devices.reception.structure.fields;
     expectation = [
       "access"
+      "kinds"
       "rules"
     ];
   }
@@ -59,6 +60,7 @@ in
     outcome = rules;
     expectation = {
       access = [ ];
+      kinds = [ ];
       rules = {
         derivations = [ ];
         files = [ ];

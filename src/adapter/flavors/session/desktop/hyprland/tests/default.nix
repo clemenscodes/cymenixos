@@ -273,6 +273,43 @@ let
     arrangement = "floating_window";
   };
   floating_rule_node = rule_node floating_rule;
+  monitor_node = desktop_node {
+    adapters.hyprland.monitors = [
+      {
+        output = "desc:ASUSTek COMPUTER INC PG32UCDP";
+        mode = "3840x2160@240";
+        position = "0x0";
+        high_range = {
+          standard_minimal_luminance = "0.005";
+          standard_maximal_luminance = 200;
+        };
+      }
+      {
+        output = "DP-1";
+        mode = "1920x1080@60";
+      }
+    ];
+  };
+  monitor_text = desktop_text monitor_node;
+  high_range_pattern = concatStringsSep ", " [
+    "hl.monitor[(][{] output = \"desc:ASUSTek COMPUTER INC PG32UCDP\""
+    "mode = \"3840x2160@240\""
+    "position = \"0x0\""
+    "scale = 1"
+    "cm = \"hdr\""
+    "bitdepth = 10"
+    "sdr_eotf = \"gamma22\""
+    "sdr_min_luminance = 0.005"
+    "sdr_max_luminance = 200"
+    "sdrsaturation = 1.0 [}][)]"
+  ];
+  plain_monitor_pattern = concatStringsSep ", " [
+    "hl.monitor[(][{] output = \"DP-1\""
+    "mode = \"1920x1080@60\""
+    "position = \"auto\""
+    "scale = 1 [}][)]"
+  ];
+  rendering_pattern = "hl.config[(][{] render = [{] direct_scanout = 0.*";
   floating_rule_pattern = concatStringsSep "" [
     "hl.window_rule[(][{] match = [{] class = \"kitty\" [}]"
     ", float = true [}][)]"
@@ -541,6 +578,21 @@ in
       desktop_text (rule_node window_rule)
     );
     expectation = true;
+  }
+  {
+    name = "a monitor of high range states its colors, and the rendering follows it";
+    outcome = {
+      high_range = line_presence high_range_pattern monitor_text;
+      plain = line_presence plain_monitor_pattern monitor_text;
+      rendering = line_presence rendering_pattern monitor_text;
+      default_rendering = line_presence rendering_pattern default_text;
+    };
+    expectation = {
+      high_range = true;
+      plain = true;
+      rendering = true;
+      default_rendering = false;
+    };
   }
   {
     name = "a floating window floats";

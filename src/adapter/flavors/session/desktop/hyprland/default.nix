@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    any
     concatStringsSep
     readFile
     replaceStrings
@@ -114,6 +115,56 @@ let
     repetition = "single_activation";
     validity = "lock_inclusion";
   };
+  high_range = structure "hyprland high range" {
+    bit_depth = field type.integer { default = 10; };
+    standard_transfer = field type.text { default = "gamma22"; };
+    standard_minimal_luminance = field type.text { };
+    standard_maximal_luminance = field type.integer { };
+    standard_saturation = field type.text { default = "1.0"; };
+  };
+  monitor = structure "hyprland monitor" {
+    output = field type.text { };
+    mode = field type.text { default = "highrr"; };
+    position = field type.text { default = "auto"; };
+    scale = field type.text { default = "1"; };
+    high_range = field (type.option high_range) { default = null; };
+  };
+  high_range_properties =
+    range:
+    optionals (range != null) [
+      "cm = \"hdr\""
+      "bitdepth = ${toString range.bit_depth}"
+      "sdr_eotf = ${lua_text range.standard_transfer}"
+      "sdr_min_luminance = ${range.standard_minimal_luminance}"
+      "sdr_max_luminance = ${toString range.standard_maximal_luminance}"
+      "sdrsaturation = ${range.standard_saturation}"
+    ];
+  monitor_line =
+    stated:
+    let
+      properties = [
+        "output = ${lua_text stated.output}"
+        "mode = ${lua_text stated.mode}"
+        "position = ${lua_text stated.position}"
+        "scale = ${stated.scale}"
+      ]
+      ++ high_range_properties stated.high_range;
+    in
+    "hl.monitor({ ${concatStringsSep ", " properties} })";
+  high_range_presence = stated: stated.high_range != null;
+  high_range_rendering = concatStringsSep ", " [
+    "direct_scanout = 0"
+    "cm_auto_hdr = 0"
+    "keep_unmodified_copy = 1"
+    "cm_sdr_eotf = \"gamma22force\""
+  ];
+  monitor_text =
+    monitors:
+    let
+      rendering_line = "hl.config({ render = { ${high_range_rendering} } })";
+      rendering_lines = optional (any high_range_presence monitors) rendering_line;
+    in
+    concatStringsSep "\n" (rendering_lines ++ map monitor_line monitors);
   rule_properties =
     rule:
     optional (rule.arrangement == "floating_window") ", float = true"
@@ -160,6 +211,7 @@ let
     "@colors@"
     "@start_commands@"
     "@window_rules@"
+    "@monitors@"
     "@random_wallpaper@"
     "@key_bindings@"
   ];
@@ -182,6 +234,7 @@ adapter {
   settings = structure "hyprland" {
     package = field type.derivation { default = packages.hyprland; };
     window_rules = list_field window_rule;
+    monitors = list_field monitor;
   };
   implementation =
     {
@@ -324,6 +377,7 @@ adapter {
         colors
         start_lines
         rule_lines
+        (monitor_text settings.monitors)
         "${random_wallpaper}/bin/random-wallpaper"
         binding_lines
       ];

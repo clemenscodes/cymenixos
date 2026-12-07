@@ -85,7 +85,9 @@ file `<role>.raw` of that size before the first boot and attaches it as a fixed 
 serial, as an installer finds a new disk of a real machine. A blank disk may name its
 `controller`, `nvme` for a controller of NVMe, `virtio` or `ahci` as `disk_bus` by default, which
 the gate adds where `disk_bus` names another, and its
-`sector_size`, 512 bytes by default and 4096 for a disk of native 4K sectors. The first boot takes the
+`sector_size`, 512 bytes by default and 4096 for a disk of native 4K sectors, and its `image`, a
+raw image the disk starts with in place of emptiness, such as a disk of data that an install must
+keep. The first boot takes the
 `probe_bound_seconds` of the gate. The gate reports the time of every boot, such as `nani: boot 2 ready after 9.4s (limit 20s),
 probes done after 16.7s`, and on an error its outcome, such as `error: boot: boot 1 timed out after
 20.0s (limit 20s)`. Every line of the gate starts with its `report_tag`, the name of the gate in

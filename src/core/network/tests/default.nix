@@ -79,6 +79,7 @@ in
     expectation = {
       internet_protocol_version_4 = "automatic";
       internet_protocol_version_6 = "automatic";
+      fixed_address_version_4 = null;
     };
   }
   {

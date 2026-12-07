@@ -48,6 +48,7 @@ in
         "bus_access"
         "bus_work"
         "device_access"
+        "device_kind"
         "device_work"
         "message"
       ];

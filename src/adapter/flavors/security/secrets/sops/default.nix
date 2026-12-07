@@ -8,13 +8,16 @@ let
     ;
   inherit (cymenixos.packages)
     age
+    age-plugin-yubikey
     coreutils
+    gnugrep
+    gnused
     lib
     sops
     ssh-to-age
     writeShellApplication
     ;
-  inherit (lib) concatMapStrings optional;
+  inherit (lib) concatMapStrings optional optionalAttrs;
   inherit (cymenixos)
     adapter
     contribution
@@ -33,6 +36,24 @@ let
       coreutils
     ];
     text = readFile ./decryption.sh;
+  };
+  provisioning_program = writeShellApplication {
+    name = "provision_secret";
+    runtimeInputs = [
+      age
+      age-plugin-yubikey
+      coreutils
+      gnugrep
+      gnused
+    ];
+    text = readFile ./provisioning.sh;
+  };
+  provision = structure "sops provision" {
+    name = structure.field type.text { };
+    encrypted_file = structure.field type.text { };
+    path = structure.field type.text { };
+    owner = structure.field type.text { default = "0:0"; };
+    mode = structure.field type.text { default = "0400"; };
   };
   key_setup_program = writeShellApplication {
     name = "sops-key-setup";
@@ -59,6 +80,10 @@ adapter {
     encrypted_file = structure.field type.text { };
     identities = structure.field identities { };
     prerequisites = structure.list_field type.text;
+    provisions = structure.list_field provision;
+    provisioning_identity = structure.field (type.option type.text) {
+      default = null;
+    };
   };
   implementation =
     {
@@ -67,7 +92,12 @@ adapter {
       ...
     }:
     let
-      inherit (settings) encrypted_file prerequisites;
+      inherit (settings)
+        encrypted_file
+        prerequisites
+        provisions
+        provisioning_identity
+        ;
       inherit (settings.identities) decryption remote_shell;
       key_arguments = optional (remote_shell != null) remote_shell;
       decryption_arguments =
@@ -97,6 +127,37 @@ adapter {
       runtime_decryption = decryption_step [ "runtime" ];
       activation_decryption = decryption_step [ "activation" ];
       account_secrets = filter account_ownership node.files;
+      provisioning_environment = optionalAttrs (provisioning_identity != null) {
+        PROVISIONING_IDENTITY_FILE = provisioning_identity;
+      };
+      provisioning_step =
+        stated:
+        let
+          stated_invocation =
+            process.invocation "${provisioning_program}/bin/provision_secret" [
+              stated.encrypted_file
+              stated.path
+              stated.mode
+            ]
+            // {
+              environment = provisioning_environment;
+            };
+        in
+        process.step "provision ${stated.name}" stated_invocation {
+          predecessors = [ "activation" ];
+        };
+      account_provision = stated: stated.owner != "0:0";
+      ownership_step =
+        stated:
+        process.step "ownership ${stated.name}"
+          (process.invocation "${coreutils}/bin/chown" [
+            stated.owner
+            stated.path
+          ])
+          {
+            predecessors = [ "activation" ];
+          };
+      ownership_steps = map ownership_step (filter account_provision provisions);
     in
     {
       contributions = [
@@ -109,7 +170,8 @@ adapter {
           ];
           steps = {
             preparation = map runtime_decryption root_secrets;
-            transition = map activation_decryption account_secrets;
+            transition = map activation_decryption account_secrets ++ ownership_steps;
+            boot = map provisioning_step provisions;
           };
         })
       ];

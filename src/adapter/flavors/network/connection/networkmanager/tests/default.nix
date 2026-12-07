@@ -25,6 +25,7 @@ let
     addressing = {
       internet_protocol_version_4 = "automatic";
       internet_protocol_version_6 = "automatic";
+      fixed_address_version_4 = null;
     };
   };
   implementation =
@@ -108,6 +109,19 @@ let
       packages = script_packages;
     };
   };
+  fixed_network = home_network // {
+    addressing = home_network.addressing // {
+      fixed_address_version_4 = {
+        address = "192.168.178.250/24";
+        gateway = "192.168.178.1";
+        name_servers = [
+          "192.168.178.1"
+          "9.9.9.9"
+        ];
+      };
+    };
+  };
+  address_pattern = ".*address1=192.168.178.250/24,192.168.178.1\n.*";
   variable_network = home_network // {
     passphrase = {
       file = null;
@@ -286,6 +300,21 @@ in
     expectation = {
       file = true;
       key = true;
+    };
+  }
+  {
+    name = "a profile with a fixed address of IPv4 names it, its gateway and its name servers";
+    outcome = {
+      method = profile_pattern fixed_network ".*method=manual\n.*";
+      address = profile_pattern fixed_network address_pattern;
+      servers = profile_pattern fixed_network ".*dns=192.168.178.1;9.9.9.9;\n.*";
+      automatic = profile_pattern home_network ".*[[]ipv4[]]\nmethod=auto\n.*";
+    };
+    expectation = {
+      method = true;
+      address = true;
+      servers = true;
+      automatic = true;
     };
   }
   {

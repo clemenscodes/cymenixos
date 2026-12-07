@@ -4,6 +4,7 @@ let
     attrNames
     concatMap
     filter
+    listToAttrs
     ;
   inherit (lib) concatMapStrings optional unique;
   device_rule = match: group: { inherit match group; };
@@ -25,49 +26,60 @@ let
     hardware_virtualization = [ (device_rule virtualization_match "kvm") ];
     trusted_platform_module = [ (device_rule resource_manager_match "tss") ];
   };
-  kind_names = attrNames kinds;
-  kind_rules = kind_name: kinds.${kind_name};
-  rules = concatMap kind_rules kind_names;
   rule_group = rule: rule.group;
+  contributed_kind =
+    device_kind:
+    let
+      kind_rule = match: device_rule match device_kind.name;
+    in
+    {
+      inherit (device_kind) name;
+      value = map kind_rule device_kind.matches;
+    };
+  kind_table =
+    device_kinds: kinds // listToAttrs (map contributed_kind device_kinds);
   mode_line = rule: ''${rule.match}, GROUP="${rule.group}", MODE="0660"'' + "\n";
   marker_line = marker: rule: ''${rule.match}, TAG+="${marker}"'' + "\n";
-  known_access = access: kinds ? ${access.kind_name};
-  unknown_access = access: !(known_access access);
   access_kind_name = access: access.kind_name;
   access_markers =
     access: optional (access.session_marker != null) access.session_marker;
-  access_lines =
-    access:
-    let
-      access_kind_rules = kind_rules access.kind_name;
-      marker_lines = marker: concatMapStrings (marker_line marker) access_kind_rules;
-    in
-    concatMapStrings marker_lines (access_markers access);
-  access_memberships =
-    access:
-    let
-      groups = unique (map rule_group (kind_rules access.kind_name));
-      account_memberships =
-        account:
-        let
-          membership = group: { inherit group account; };
-        in
-        map membership groups;
-    in
-    concatMap account_memberships access.accounts;
-  mode_text = concatMapStrings mode_line rules;
 in
 {
-  groups = unique (map rule_group rules);
   outcome =
-    accesses:
+    { accesses, device_kinds }:
     let
+      table = kind_table device_kinds;
+      kind_rules = kind_name: table.${kind_name};
+      rules = concatMap kind_rules (attrNames table);
+      known_access = access: table ? ${access.kind_name};
+      unknown_access = access: !(known_access access);
+      access_lines =
+        access:
+        let
+          access_kind_rules = kind_rules access.kind_name;
+          marker_lines = marker: concatMapStrings (marker_line marker) access_kind_rules;
+        in
+        concatMapStrings marker_lines (access_markers access);
+      access_memberships =
+        access:
+        let
+          access_groups = unique (map rule_group (kind_rules access.kind_name));
+          account_memberships =
+            account:
+            let
+              membership = group: { inherit group account; };
+            in
+            map membership access_groups;
+        in
+        concatMap account_memberships access.accounts;
       known_accesses = filter known_access accesses;
       unknown_accesses = filter unknown_access accesses;
+      mode_text = concatMapStrings mode_line rules;
       marker_text = concatMapStrings access_lines known_accesses;
       memberships = concatMap access_memberships known_accesses;
     in
     {
+      groups = unique (map rule_group rules);
       text = mode_text + marker_text;
       memberships = unique memberships;
       unknown_kind_names = unique (map access_kind_name unknown_accesses);

@@ -9,7 +9,8 @@ is the SSID it broadcasts, its `passphrase`, from exactly one source, the `file`
 the `variable` of `wifi.secret_file` that names it,
 its `priority` and the `addressing` of `internet_protocol_version_4` and
 `internet_protocol_version_6`, `automatic` for both unless it states `link_local`, `shared` or
-`disabled`.
+`disabled`, or a `fixed_address_version_4` with its `gateway` and its `name_servers`, such as the
+address a machine keeps at home so another machine reaches it by that address.
 The passphrase is read from its source at run time, so it never enters the store.
 `wifi.secret_file` names the file whose lines `name=value` give the variables that the name of a
 network may name as `$name`, so that no name reaches the store either. The state of the

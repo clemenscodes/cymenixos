@@ -583,6 +583,26 @@ in
     };
   }
   {
+    name = "the settings of keyboards and pointers and the bridges of buses are devices to use";
+    outcome = map (name: permission.resources.${name}.kind) [
+      "keyboard_configuration"
+      "pointer_configuration"
+      "bus_bridge"
+    ];
+    expectation =
+      map
+        (name: {
+          inherit name;
+          actions = [ "use" ];
+          escalations = [ ];
+        })
+        [
+          "keyboard_configuration"
+          "pointer_configuration"
+          "bus_bridge"
+        ];
+  }
+  {
     name = "every service endpoint of the machine is a resource";
     outcome = map (name: permission.resources.${name}.kind.name) [
       "hypervisor"

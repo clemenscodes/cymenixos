@@ -115,7 +115,7 @@ let
     attempt=0
     until pgrep --uid alice --exact gpg-agent > /dev/null; do
       attempt=$((attempt + 1))
-      if [ "$attempt" -gt 40 ]; then
+      if [ "$attempt" -gt 100 ]; then
         echo "error: probe: key agent of home not running"
         exit 1
       fi

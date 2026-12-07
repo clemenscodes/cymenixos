@@ -426,12 +426,15 @@ flavors.(flavor)                     port    default_flavor in its collection, a
       devices                        Option  (linux_firmware)
       updates                        Option  (fwupd)
     processor
-      frequency_scaling              Option  (auto_cpufreq)
+      frequency_scaling              Option  (auto_cpufreq, cpupower)
       thermal_management             Option  (thermald)
     graphics.(device)                Option  (mesa, nvidia)
     peripherals
       input
         remapping                    Option  (xremap)
+        keyboards                    Option  (wooting)
+        pointers                     Option  (openrazer)
+      bus_bridges                    Option  (ftdi)
       printing                       Option  (cups)
       scanning                       Option  (sane)
       audio_interfaces               Option  (scarlett2)
@@ -567,6 +570,7 @@ flavors.(flavor)
     monitoring
       resources                      Option  (btop)
     package_manager                  Option  (nix) the packages a person installs
+    dictation                        Option  (voxtype) the speech of a person turned into text
   session
     audio                            Option  (pipewire) the sound server of a person
     shell                            Option  (zsh) its login shell below /usr/bin is that of the person
@@ -1066,7 +1070,7 @@ the machine runs.
 
 | `ResourceKind` | Actions |
 |---|---|
-| `audio`, `camera`, `game_controller`, `smart_card`, `serial_port`, `hardware_virtualization`, `trusted_platform_module`, `lighting_controller` | `use` |
+| `audio`, `camera`, `game_controller`, `smart_card`, `serial_port`, `hardware_virtualization`, `trusted_platform_module`, `keyboard_configuration`, `pointer_configuration`, `bus_bridge`, `lighting_controller` | `use` |
 | `input_devices` | `read`, an escalation, since it reads every keystroke |
 | `graphics` | `use`, and `capture`, an escalation, since it reaches what every session of the machine shows |
 | `input_device_creation` | `create`, an escalation, since an input device acts in every session |

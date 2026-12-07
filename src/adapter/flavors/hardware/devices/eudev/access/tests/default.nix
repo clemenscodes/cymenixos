@@ -8,8 +8,29 @@ let
     accounts = [ "alice" ];
     session_marker = "uaccess";
   };
-  outcome = access_table.outcome [ audio_access ];
-  bare_outcome = access_table.outcome [ ];
+  access_outcome =
+    accesses:
+    access_table.outcome {
+      inherit accesses;
+      device_kinds = [ ];
+    };
+  outcome = access_outcome [ audio_access ];
+  bare_outcome = access_outcome [ ];
+  bridge_match = ''SUBSYSTEM=="usb", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6014"'';
+  bridge_access = {
+    kind_name = "bus_bridge";
+    accounts = [ "alice" ];
+    session_marker = "uaccess";
+  };
+  bridge_outcome = access_table.outcome {
+    accesses = [ bridge_access ];
+    device_kinds = [
+      {
+        name = "bus_bridge";
+        matches = [ bridge_match ];
+      }
+    ];
+  };
   kvm_line = ''KERNEL=="kvm|vhost-net|vhost-vsock", GROUP="kvm", MODE="0660"'';
   render_match = ''SUBSYSTEM=="drm", KERNEL=="card*|renderD*"'';
   render_line = ''${render_match}, GROUP="render", MODE="0660"'';
@@ -20,7 +41,7 @@ let
     accounts = [ "alice" ];
     session_marker = null;
   };
-  module_outcome = access_table.outcome [ module_access ];
+  module_outcome = access_outcome [ module_access ];
 in
 [
   {
@@ -81,7 +102,7 @@ in
   {
     name = "a kind eudev does not know is named";
     outcome =
-      (access_table.outcome [
+      (access_outcome [
         {
           kind_name = "printer";
           accounts = [ ];
@@ -92,7 +113,7 @@ in
   }
   {
     name = "the groups of the access name every group once";
-    outcome = access_table.groups;
+    outcome = bare_outcome.groups;
     expectation = [
       "audio"
       "video"
@@ -102,5 +123,24 @@ in
       "dialout"
       "tss"
     ];
+  }
+  {
+    name = "a kind of a peripheral gives its devices its group and marks them for presence";
+    outcome = {
+      mode = hasInfix ''${bridge_match}, GROUP="bus_bridge", MODE="0660"'' bridge_outcome.text;
+      marker = hasInfix ''${bridge_match}, TAG+="uaccess"'' bridge_outcome.text;
+      inherit (bridge_outcome) memberships unknown_kind_names;
+    };
+    expectation = {
+      mode = true;
+      marker = true;
+      memberships = [
+        {
+          group = "bus_bridge";
+          account = "alice";
+        }
+      ];
+      unknown_kind_names = [ ];
+    };
   }
 ]

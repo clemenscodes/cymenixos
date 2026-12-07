@@ -19,8 +19,10 @@ what works: `acpi-dsm-without-handle` lets `acpi_evaluate_dsm` answer nothing fo
 a node of ACPI, as iwlwifi asks under a firmware without one, where it warned that the evaluation
 failed; `btintel-reset-method-absence` reports a missing method `_PRR` of the Bluetooth of Intel at
 the level debug, as it reports a missing node; `smt-warning-with-smt-control` warns about
-simultaneous multithreading only when its control allows it, since x86 starts every sibling once
-even under `nosmt`, so the warnings of MDS and VMSCAPE appeared for a moment that never lasts; and
+simultaneous multithreading only when its control allows it and no rescan of the siblings runs,
+since under `nosmt` x86 starts every sibling once and later brings the disabled siblings online once
+more, with the control briefly on, so they settle in MWAIT, and the warnings of MDS and VMSCAPE
+appeared for those moments, which never last; and
 `ata-quirk-information` reports at the level info the quirks the kernel applies to a drive and the
 link power management it turns off for a drive whose support is broken, since the kernel handles
 both itself. `discord` runs without the environment of bubblewrap that nixpkgs wraps around

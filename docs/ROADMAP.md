@@ -303,10 +303,20 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   anew, such as nani, oro or amaru, needs only the YubiKey inserted, and no key is ever copied by
   hand. An install never depends on state saved from `/persist` and restored: "wer von /persist
   abhängt für nen install hat keinen install". Everything a machine needs comes from its
-  declaration.
+  declaration. The keys of a machine, the key of age that decrypts its secrets and its host keys,
+  are stored as files of age in its repository, encrypted for the keys of age in the slots of PIV
+  of the cards, so every card yields the same keys; the install decrypts them with the inserted
+  card, its PIN and a touch, and places them.
 - (owner, 2026-12-07) The nixpkgs that the flake of CymenixOS locks is the revision the machines
   lock and hand to it through `follows`, so the gates test the kernel and the packages the
   machines run, Linux 6.18.58 as of this date.
+- (owner, 2026-12-07) A keyboard with its own tools, such as Wooting with Wootility and
+  wootswitch, is an adapter of `flavors.(flavor).hardware.peripherals.input.keyboards`, and a
+  pointer with its own driver, such as Razer through openrazer, an adapter of
+  `flavors.(flavor).hardware.peripherals.input.pointers`. A bridge of the universal serial bus to
+  SPI, I2C and JTAG, such as FTDI, is an adapter of
+  `flavors.(flavor).hardware.peripherals.bus_bridges`. Dictation, such as voxtype, is an adapter of
+  `preferences.(user).applications.dictation`.
 
 ## Open
 

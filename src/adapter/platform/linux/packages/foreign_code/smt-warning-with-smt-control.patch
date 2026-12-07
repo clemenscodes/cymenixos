@@ -1,39 +1,79 @@
+--- a/arch/x86/include/asm/cpu.h
++++ b/arch/x86/include/asm/cpu.h
+@@ -19,6 +19,9 @@
+ #endif
+ 
+ extern void ap_init_aperfmperf(void);
++
++/* Set while disabled siblings come online once more to settle in MWAIT. */
++extern bool cpu_smt_sibling_rescan;
+ 
+ int mwait_usable(const struct cpuinfo_x86 *);
+ 
+--- a/arch/x86/kernel/smp.c
++++ b/arch/x86/kernel/smp.c
+@@ -314,11 +314,11 @@
+ 	if (old != CPU_SMT_DISABLED && old != CPU_SMT_FORCE_DISABLED)
+ 		return 0;
+ 
++	cpu_smt_sibling_rescan = true;
+ 	ret = cpuhp_smt_enable();
+-	if (ret)
+-		return ret;
+-
+-	ret = cpuhp_smt_disable(old);
++	if (!ret)
++		ret = cpuhp_smt_disable(old);
++	cpu_smt_sibling_rescan = false;
+ 
+ 	return ret;
+ }
 --- a/arch/x86/kernel/cpu/bugs.c
 +++ b/arch/x86/kernel/cpu/bugs.c
-@@ -3352,7 +3352,8 @@
+@@ -123,6 +123,8 @@
+ 
+ static DEFINE_MUTEX(spec_ctrl_mutex);
+ 
++bool cpu_smt_sibling_rescan;
++
+ void (*x86_return_thunk)(void) __ro_after_init = __x86_return_thunk;
+ 
+ static void __init set_return_thunk(void *thunk)
+@@ -3338,7 +3340,8 @@
  	case MDS_MITIGATION_FULL:
  	case MDS_MITIGATION_AUTO:
  	case MDS_MITIGATION_VMWERV:
 -		if (sched_smt_active() && !boot_cpu_has(X86_BUG_MSBDS_ONLY))
-+		if (sched_smt_active() && cpu_smt_control == CPU_SMT_ENABLED &&
++		if (sched_smt_active() && cpu_smt_control == CPU_SMT_ENABLED && !cpu_smt_sibling_rescan &&
 +		    !boot_cpu_has(X86_BUG_MSBDS_ONLY))
  			pr_warn_once(MDS_MSG_SMT);
  		update_mds_branch_idle();
  		break;
-@@ -3364,7 +3365,7 @@
+@@ -3350,7 +3353,7 @@
  	case TAA_MITIGATION_VERW:
  	case TAA_MITIGATION_AUTO:
  	case TAA_MITIGATION_UCODE_NEEDED:
 -		if (sched_smt_active())
-+		if (sched_smt_active() && cpu_smt_control == CPU_SMT_ENABLED)
++		if (sched_smt_active() && cpu_smt_control == CPU_SMT_ENABLED && !cpu_smt_sibling_rescan)
  			pr_warn_once(TAA_MSG_SMT);
  		break;
  	case TAA_MITIGATION_TSX_DISABLED:
-@@ -3376,7 +3377,7 @@
+@@ -3362,7 +3365,7 @@
  	case MMIO_MITIGATION_VERW:
  	case MMIO_MITIGATION_AUTO:
  	case MMIO_MITIGATION_UCODE_NEEDED:
 -		if (sched_smt_active())
-+		if (sched_smt_active() && cpu_smt_control == CPU_SMT_ENABLED)
++		if (sched_smt_active() && cpu_smt_control == CPU_SMT_ENABLED && !cpu_smt_sibling_rescan)
  			pr_warn_once(MMIO_MSG_SMT);
  		break;
  	case MMIO_MITIGATION_OFF:
-@@ -3414,7 +3415,7 @@
+@@ -3400,7 +3403,8 @@
  		 *
  		 * Intel eIBRS (!AUTOIBRS) implies STIBP on.
  		 */
 -		if (!sched_smt_active() ||
 +		if (!sched_smt_active() || cpu_smt_control != CPU_SMT_ENABLED ||
++		    cpu_smt_sibling_rescan ||
  		    spectre_v2_user_stibp == SPECTRE_V2_USER_STRICT ||
  		    spectre_v2_user_stibp == SPECTRE_V2_USER_STRICT_PREFERRED ||
  		    (spectre_v2_in_eibrs_mode(spectre_v2_enabled) &&

@@ -19,7 +19,8 @@ without privilege, five times in a row: a session checks that her home is the ho
 machine, with the socket of the machine, without `RIPGREP_CONFIG_PATH` and without the agent; she
 runs `cymenixos home switch` with that generation, which the daemon realises and roots in her
 state directory; a new session checks that kitty listens on her own socket, that the session names
-`RIPGREP_CONFIG_PATH`, that her ripgreprc is hers and that gpg-agent runs as her; she runs
+`RIPGREP_CONFIG_PATH`, that her ripgreprc is hers and that gpg-agent runs as her within 10 seconds, the time her
+supervision needs to start it on a host under the load of every gate; she runs
 `cymenixos home roll-back`; once no process of alice runs any more, so `pam_rundir` has removed the
 runtime directory and the supervision of her services has ended them and builds the next one anew instead of letting the login join it, a new session checks that the home of the machine is back, the
 ripgreprc is gone and the agent neither is a service of her session nor runs. The gate fails

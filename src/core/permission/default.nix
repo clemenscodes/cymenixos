@@ -267,6 +267,9 @@ let
     "serial_port"
     "hardware_virtualization"
     "trusted_platform_module"
+    "keyboard_configuration"
+    "pointer_configuration"
+    "bus_bridge"
   ];
   service_use_kind_names = [
     "lighting_controller"

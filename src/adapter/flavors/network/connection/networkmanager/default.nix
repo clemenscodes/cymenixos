@@ -169,6 +169,20 @@ let
         wifi_passphrase="$(cat "${passphrase.file}")"
         export wifi_passphrase
       '';
+  name_server_text = name_server: "${name_server};";
+  version_4_addressing =
+    addressing:
+    let
+      fixed = addressing.fixed_address_version_4;
+    in
+    if fixed == null then
+      { method = addressing_methods.${addressing.internet_protocol_version_4}; }
+    else
+      {
+        method = "manual";
+        address1 = "${fixed.address},${fixed.gateway}";
+        dns = concatStringsSep "" (map name_server_text fixed.name_servers);
+      };
   wifi_profile =
     profile_name: network:
     ini.generate "${profile_name}.nmconnection" {
@@ -186,8 +200,7 @@ let
         key-mgmt = "wpa-psk";
         psk = passphrase_text network.passphrase;
       };
-      ipv4.method =
-        addressing_methods.${network.addressing.internet_protocol_version_4};
+      ipv4 = version_4_addressing network.addressing;
       ipv6.method =
         addressing_methods.${network.addressing.internet_protocol_version_6};
     };

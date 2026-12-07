@@ -35,6 +35,7 @@ let
     filter
     genList
     hashString
+    head
     length
     toJSON
     ;
@@ -256,6 +257,11 @@ let
         fixed_disk = "format=raw";
         optical_disc = "format=raw,media=cdrom,readonly=on";
       };
+      controller_bus_names = {
+        pc = "ahci";
+        q35 = "ide";
+      };
+      controller_bus_name = controller_bus_names.${board};
       controller_buses = {
         pc = "ahci.0";
         q35 = "ide.0";
@@ -301,12 +307,32 @@ let
       blank_device_names = device_names // {
         nvme = "nvme";
       };
+      ahci_presence = blank_disk: blank_controller blank_disk == "ahci";
+      machine_ahci_count = if disk_bus == "ahci" then length disks.disks else 0;
+      ahci_roles = map (blank_disk: blank_disk.role) (
+        filter ahci_presence blank_disks
+      );
+      ahci_port =
+        role:
+        let
+          role_positions = imap0 (position: stated_role: {
+            inherit position;
+            role = stated_role;
+          }) ahci_roles;
+          matching = filter (stated: stated.role == role) role_positions;
+        in
+        machine_ahci_count + (head matching).position;
+      blank_device_name =
+        blank_disk:
+        if ahci_presence blank_disk then
+          "ide-hd,bus=${controller_bus_name}.${toString (ahci_port blank_disk.role)}"
+        else
+          blank_device_names.${blank_controller blank_disk};
       blank_drive_arguments =
         blank_disk:
         let
           inherit (blank_disk) role serial;
-          controller = blank_controller blank_disk;
-          device_name = blank_device_names.${controller};
+          device_name = blank_device_name blank_disk;
           sector_size = toString (blank_disk.sector_size or 512);
           file = blank_file blank_disk;
           drive = "file=${file},if=none,${drive_options.fixed_disk},id=${role}";
@@ -604,9 +630,19 @@ let
         argument_words =
           arguments:
           filter word_presence (splitString " " (concatStringsSep " " arguments));
-        blank_file_command = blank_disk: ''
-          truncate --size ${blank_disk.size} ${blank_file blank_disk}
-        '';
+        blank_image_command =
+          blank_disk:
+          optionalString ((blank_disk.image or null) != null) ''
+            install --mode 0644 ${blank_disk.image} ${blank_file blank_disk}
+          '';
+        blank_file_command =
+          blank_disk:
+          let
+            file = blank_file blank_disk;
+          in
+          ''
+            ${blank_image_command blank_disk}truncate --size ${blank_disk.size} ${file}
+          '';
         blank_file_commands = concatMapStrings blank_file_command blank_disks;
         attachment_words = {
           every_disk = argument_words (

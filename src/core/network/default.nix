@@ -40,12 +40,20 @@ let
     "shared"
     "disabled"
   ];
+  fixed_address = structure "fixed address" {
+    address = field type.text { };
+    gateway = field type.text { };
+    name_servers = list_field type.text;
+  };
   wifi_addressing = structure "wifi addressing" {
     internet_protocol_version_4 = field addressing_method {
       default = "automatic";
     };
     internet_protocol_version_6 = field addressing_method {
       default = "automatic";
+    };
+    fixed_address_version_4 = field (type.option fixed_address) {
+      default = null;
     };
   };
   passphrase_sources = [
