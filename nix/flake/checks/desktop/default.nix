@@ -11,6 +11,7 @@ let
     dbus
     dconf
     dejavu_fonts
+    findutils
     fontconfig
     gnugrep
     lib
@@ -19,6 +20,8 @@ let
     runit
     socat
     util-linux
+    xdpyinfo
+    xwayland
     writeShellApplication
     ;
   inherit (platform.packages) hyprland;
@@ -217,6 +220,36 @@ let
         socat -u OPEN:/dev/null "UNIX-CONNECT:$sound_socket"
     '';
   };
+  keymap_program = writeShellApplication {
+    name = "keymap-probe";
+    runtimeInputs = [
+      coreutils
+      findutils
+      gnugrep
+      procps
+      util-linux
+      xdpyinfo
+    ];
+    text = ''
+      if ! pgrep --quiet --uid alice --exact Xwayland; then
+        display_socket=$(find /tmp/.X11-unix -name "X*" -type s | head --lines 1)
+        if [ -z "$display_socket" ]; then
+          echo "probe: no display of X11 for alice yet"
+          exit 1
+        fi
+        account_identifier=$(id --user alice)
+        setpriv --reuid=alice --regid=alice --init-groups \
+          env DISPLAY=":''${display_socket##*/X}" XDG_RUNTIME_DIR="/run/user/$account_identifier" \
+          timeout 10 xdpyinfo > /dev/null
+        echo "probe: no Xwayland of alice yet"
+        exit 1
+      fi
+      if grep --quiet --fixed-strings "keymap compiler" ${session_log}; then
+        echo "probe: the keymap compiler of Xwayland reported a warning"
+        exit 1
+      fi
+    '';
+  };
   font_program = writeShellApplication {
     name = "font-probe";
     runtimeInputs = [
@@ -314,6 +347,7 @@ let
   absence_text = "services of alice and realtime absent for bob";
   remote_desktop_text = "sunshine running, sound socket of alice open";
   font_text = "fonts of /usr/share/fonts listed from generation cache";
+  keymap_text = "Xwayland of alice compiles her keymap without a warning";
   probe_steps = [
     (retried_step "session" session_probe [ ])
     (successor_step "session_report" (report_text "hyprland running for alice") [
@@ -381,8 +415,12 @@ let
     ])
     (retried_step "recovery" (program_invocation recovery_program) [ "restart" ])
     (successor_step "recovery_report" (report_text recovery_text) [ "recovery" ])
-    (retried_step "remote_desktop" (program_invocation remote_desktop_program) [
+    (retried_step "keymap" (program_invocation keymap_program) [
       "recovery_report"
+    ])
+    (successor_step "keymap_report" (report_text keymap_text) [ "keymap" ])
+    (retried_step "remote_desktop" (program_invocation remote_desktop_program) [
+      "keymap_report"
     ])
     (successor_step "remote_desktop_report" (report_text remote_desktop_text) [
       "remote_desktop"
@@ -402,6 +440,7 @@ let
     base.hierarchy.programs = [
       dejavu_fonts.minimal
       dconf
+      xwayland
     ];
     hardware.graphics.virtio.adapter = "mesa";
     audio.server.adapter = "pipewire";

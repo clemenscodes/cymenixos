@@ -34,7 +34,10 @@ supervision, then restarts her session bus alone and probes that pipewire and gp
 a new bus runs, that her panel serves the notifications on that new bus, and that the settings
 service of dconf, which that new bus starts for her, has
 `WAYLAND_DISPLAY` among its variables, so the graphical session handed the new bus its variables;
-the hierarchy brings dconf for that probe. Last, it probes that the oldest process of
+the hierarchy brings dconf for that probe. It then connects `xdpyinfo` as alice to the display of
+X11 of her session, which makes Hyprland start Xwayland, and probes that the log of her session
+contains no report of the keymap compiler of Xwayland; the hierarchy brings Xwayland for that
+probe, as the session of Hyprland of a flavor brings it. Last, it probes that the oldest process of
 the service account `sunshine` names the sound socket of alice, `/run/user/<uid>/pulse/native`, in
 `PULSE_SERVER` and every variable of `/etc/environment` in its environment, that Sunshine has found
 an encoder of H.264, which shows that it captures the display of QEMU through kernel mode setting,
