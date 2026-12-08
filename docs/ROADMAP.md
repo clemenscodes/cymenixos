@@ -317,6 +317,14 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   SPI, I2C and JTAG, such as FTDI, is an adapter of
   `flavors.(flavor).hardware.peripherals.bus_bridges`. Dictation, such as voxtype, is an adapter of
   `preferences.(user).applications.dictation`.
+- (owner, 2026-12-08) Easy Anti-Cheat Linux v2, which Epic describes in "Awesome Gaming on Linux
+  Without Cheating", comes to the machines that play protected games, such as oro, in a boot entry
+  of its own. Until a signing key of CymenixOS is on the list of well-known keys of Epic, that
+  entry boots the kernel `linux-cachyos-eac` of CachyOS, signed by the CachyOS EAC CA, and its
+  signed modules, fetched as fixed-output derivations, and shim, signed by the Microsoft UEFI CA,
+  starts a GRUB signed by a well-known key for it, never systemd-boot. systemd stays banned: the
+  anti-cheat service of Epic runs without systemd or not at all. oro is deployed first, and the
+  entry follows by a switch.
 
 ## Open
 
