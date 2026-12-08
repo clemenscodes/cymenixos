@@ -25,7 +25,13 @@ a password, and every session ends once nothing answers for half a minute.
   `/run/cymenixos/deployment` of the system in memory and runs `cymenixos install` there in a
   terminal of the session where `cymenixos deploy` runs in a terminal itself, which takes what the
   person types, such as the PIN of a card that signs the boot files, with the generation, the
-  closure and a consent `--overwrite` for every serial.
+  closure and a consent `--overwrite` for every serial. Where the socket of pcscd of the person
+  exists, `PCSCLITE_CSOCK_NAME` or else `/run/pcscd/pcscd.comm`, the session forwards it to
+  `/run/cymenixos/deployment/card.socket` of the system in memory and the installation names that
+  socket in `PCSCLITE_CSOCK_NAME`, so a provision of the machine decrypts its key with the card in
+  the hands of the person, as a signature of git on a machine afar uses the card of its client.
+  The card never leaves the person, the PIN arrives through the terminal of the session, and the
+  forwarding ends with the connection to the system in memory, which the restart ends.
 - The restart runs `reboot` a second later in the background, so the session returns first, its
   output on the console, since a file it kept open would keep the root of the system in memory busy
   while it stops.

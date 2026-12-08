@@ -27,6 +27,9 @@ const ATTEMPT_PAUSE: Duration = Duration::from_secs(2);
 const SCAN_ATTEMPTS: u32 = 3;
 const CHALLENGE_FILE: &str = "/run/cymenixos/unlocking.challenge";
 const UNLOCK_PROGRAM: &str = "/bin/unlock";
+const CARD_SOCKET_VARIABLE: &str = "PCSCLITE_CSOCK_NAME";
+const CARD_SOCKET_DEFAULT: &str = "/run/pcscd/pcscd.comm";
+const CARD_SOCKET: &str = "/run/cymenixos/deployment/card.socket";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum HostKind {
@@ -34,16 +37,26 @@ enum HostKind {
     Image,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+enum CardAccess {
+    Forwarded,
+    Absent,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RemoteHost {
     known_hosts_directory: PathBuf,
+    card_socket: PathBuf,
 }
 
 impl Default for RemoteHost {
     fn default() -> Self {
         let known_hosts_directory = env::temp_dir().join("cymenixos").join("deployment");
+        let card_socket = env::var_os(CARD_SOCKET_VARIABLE)
+            .map_or_else(|| PathBuf::from(CARD_SOCKET_DEFAULT), PathBuf::from);
         Self {
             known_hosts_directory,
+            card_socket,
         }
     }
 }
@@ -74,14 +87,18 @@ fn quoted_word(word: &str) -> String {
     format!("'{}'", word.replace('\'', "'\\''"))
 }
 
-fn installation_command(installation: &RemoteInstallation) -> String {
-    let mut words = vec![
+fn installation_command(installation: &RemoteInstallation, card_access: CardAccess) -> String {
+    let mut words = match card_access {
+        CardAccess::Forwarded => vec![format!("{CARD_SOCKET_VARIABLE}={CARD_SOCKET}")],
+        CardAccess::Absent => Vec::new(),
+    };
+    words.extend([
         "cymenixos".to_owned(),
         "install".to_owned(),
         quoted_word(&installation.generation),
         "--closure".to_owned(),
         quoted_word(&installation.closure),
-    ];
+    ]);
     for serial in &installation.overwrites {
         words.push("--overwrite".to_owned());
         words.push(quoted_word(serial));
@@ -404,9 +421,24 @@ impl remote_host::RemoteHost for RemoteHost {
             self.try_send_file(address, &secret.source, &secret_name(index))?;
         }
         let start = Instant::now();
-        let remote_command = installation_command(installation);
-        let status = self
-            .session(address, HostKind::Image)
+        let card_socket = &self.card_socket;
+        let card_access = if card_socket.exists() {
+            CardAccess::Forwarded
+        } else {
+            CardAccess::Absent
+        };
+        let remote_command = installation_command(installation, card_access);
+        let mut session = self.session(address, HostKind::Image);
+        match card_access {
+            CardAccess::Forwarded => {
+                let forwarding = format!("{CARD_SOCKET}:{}", card_socket.display());
+                session
+                    .args(["-o", "ExitOnForwardFailure=yes", "-R"])
+                    .arg(&forwarding);
+            }
+            CardAccess::Absent => {}
+        }
+        let status = session
             .arg("-t")
             .arg(&remote_command)
             .stdin(Stdio::inherit())
@@ -478,13 +510,32 @@ mod tests {
             }],
         };
 
-        let command = installation_command(&installation);
+        let command = installation_command(&installation, CardAccess::Absent);
 
         let expectation = "cymenixos install '/nix/store/a-generation' \
                            --closure '/nix/store/a-closure' \
                            --overwrite 'disk-a' --overwrite 'disk-b' \
                            --passphrase-file /run/cymenixos/deployment/passphrase \
                            --secret '/run/cymenixos/deployment/secret-0:/persist/age/keys.txt'";
+        assert_eq!(command, expectation);
+    }
+
+    #[test]
+    fn an_installation_with_a_card_of_the_client_finds_its_forwarded_socket() {
+        let installation = RemoteInstallation {
+            generation: "/nix/store/a-generation".to_owned(),
+            closure: "/nix/store/a-closure".to_owned(),
+            overwrites: Vec::new(),
+            key_file: None,
+            passphrase_file: None,
+            secrets: Vec::new(),
+        };
+
+        let command = installation_command(&installation, CardAccess::Forwarded);
+
+        let expectation = "PCSCLITE_CSOCK_NAME=/run/cymenixos/deployment/card.socket \
+                           cymenixos install '/nix/store/a-generation' \
+                           --closure '/nix/store/a-closure'";
         assert_eq!(command, expectation);
     }
 
@@ -497,6 +548,7 @@ mod tests {
     fn the_system_in_memory_has_a_file_of_known_hosts_of_its_own() {
         let remote_host = RemoteHost {
             known_hosts_directory: PathBuf::from("/tmp/deployment"),
+            card_socket: PathBuf::from("/run/pcscd/pcscd.comm"),
         };
         let address = RemoteAddress {
             host: "192.0.2.1".to_owned(),

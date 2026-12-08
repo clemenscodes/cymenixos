@@ -10,11 +10,12 @@ in
   {
     name =
       "the early work of an initramfs states its modules, its steps, "
-      + "its contents, its files and its prepended archives";
+      + "its contents, its files, its prepended archives and its firmware";
     outcome = attrNames early_fields;
     expectation = [
       "contents"
       "files"
+      "firmware"
       "modules"
       "prepended_archives"
       "steps"

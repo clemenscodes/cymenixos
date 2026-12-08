@@ -5,7 +5,10 @@ compressed with zstd, whose `/init` is a plan the executor follows, behind every
 a contributor names, which the image keeps uncompressed at its start, as the kernel expects for
 the update of the microcode. Its own steps create the mount points, mount `devtmpfs`, `proc` and
 `sysfs`, and load every module the settings or a contributor name in `modules.start`, once, from
-the closure of the modules of the kernel. It knows no device manager: the device manager of the
+the closure of the modules of the kernel. That closure contains, from the packages of `firmware` a
+contributor names, every file of firmware a module of the image names, which the image keeps at
+`/lib/firmware`, where the kernel looks for it, so a driver of the initramfs finds its firmware as
+the driver of the machine does, and nothing else of those packages enters the image. It knows no device manager: the device manager of the
 flavor contributes its steps to `steps.devices`, such as the daemon of eudev with its rules, the
 trigger of an event for every device and the wait until every event is settled, and its last step
 to `steps.completion`, such as the end of its daemon, so the device manager of the machine starts

@@ -25,6 +25,7 @@ let
     contents = list_field type.text;
     files = list_field early_file;
     prepended_archives = list_field type.text;
+    firmware = list_field type.text;
   };
   boot_work = structure "boot work" {
     early_files = list_field early_file;

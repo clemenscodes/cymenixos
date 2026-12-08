@@ -34,7 +34,10 @@ terminal and for a touch of the card, and places the file at its `path` with the
 `sops` passes no request of a plugin for a PIN on to the terminal. The install creates no account,
 so where a provision names another `owner`, a step of every activation, `ownership`, after the
 activation has realized the accounts, gives the file to that owner. So a machine is provisioned
-anew with a card inserted and no key copied by hand. `provisioning_identity` names a file of
+anew with a card inserted and no key copied by hand. The card may stay at the client of a
+deployment: `cymenixos deploy` forwards the socket of pcscd of the person to the system in memory
+and names it in `PCSCLITE_CSOCK_NAME`, which `age-plugin-yubikey` reads, so the person types the PIN
+and touches the card at the client. `provisioning_identity` names a file of
 identities of age that replaces the card, for a machine without one, such as a gate.
 
 `sops`, `age` and `ssh-to-age` are programs of the generation, for the administrator of the machine,

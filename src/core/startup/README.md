@@ -23,7 +23,10 @@ The early work of an initramfs is:
   every other step before the handoff, such as the stop of the device manager;
 - `contents`, the paths the image contains beside the program of every step;
 - `prepended_archives`, the paths of uncompressed archives of cpio that the image starts with,
-  ahead of its own, such as the update of the microcode of the processor.
+  ahead of its own, such as the update of the microcode of the processor;
+- `firmware`, the paths of packages of firmware with their files below `lib/firmware`, of which
+  the image contains what its modules name, such as the firmware of a network card that brings
+  an endpoint of the unlocking into the network.
 
 The work of a bootloader is its `early_files`, each an `early_file`, a `path` in the initramfs
 and a `source` on the machine, a file of the machine itself that the initramfs reads, such as a

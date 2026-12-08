@@ -1,6 +1,11 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) derivation head match;
+  inherit (builtins)
+    derivation
+    elemAt
+    head
+    match
+    ;
   inherit (cymenixos) filling type;
   node = cymenixos.tree.nodes."flavors/hardware/firmware/devices";
   inherit (node.adapters) linux_firmware;
@@ -25,6 +30,8 @@ let
       context = { };
     };
   programs = value: (head (outcome value).contributions).value.programs;
+  initramfs_firmware =
+    value: (elemAt (outcome value).contributions 1).value.firmware;
   package_name =
     path: head (match "/nix/store/[a-z0-9]+-(.*)-[0-9][^/-]*" "${path}");
   setting_variants =
@@ -38,11 +45,19 @@ let
 in
 [
   {
-    name = "linux_firmware contributes to the hierarchy alone";
+    name = "linux_firmware contributes to the hierarchy and to the initramfs";
     outcome =
       map (contribution: contribution.receiver.key)
         (outcome { }).contributions;
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
+    expectation = [
+      "flavors.(flavor).base.hierarchy"
+      "flavors.(flavor).startup.initramfs"
+    ];
+  }
+  {
+    name = "the initramfs receives the same packages of firmware as the hierarchy";
+    outcome = initramfs_firmware { packages = [ firmware ]; };
+    expectation = [ "${firmware}" ];
   }
   {
     name = "the firmware of the kernel is the default package of firmware";

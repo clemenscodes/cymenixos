@@ -16,6 +16,8 @@ let
     lib
     makeInitrdNG
     makeModulesClosure
+    runCommand
+    symlinkJoin
     util-linux
     ;
   inherit (lib) unique;
@@ -97,12 +99,27 @@ adapter {
         ++ block_device_steps
         ++ resumption_steps
         ++ root_steps;
+      firmware_packages = values [ "firmware" ] contributions;
+      firmware_source =
+        if firmware_packages == [ ] then
+          emptyDirectory
+        else
+          symlinkJoin {
+            name = "initramfs-firmware-source";
+            paths = firmware_packages;
+          };
       modules_closure = makeModulesClosure {
         kernel = dependencies.kernel.modules;
         rootModules = module_names ++ demand_module_names;
-        firmware = emptyDirectory;
+        firmware = firmware_source;
         allowMissing = false;
       };
+      firmware_directory = runCommand "initramfs-firmware" { } ''
+        mkdir "$out"
+        if [ -d ${modules_closure}/lib/firmware ]; then
+          cp --recursive ${modules_closure}/lib/firmware/. "$out/"
+        fi
+      '';
       module_step =
         module_name:
         let
@@ -167,6 +184,10 @@ adapter {
         {
           source = "${modules_closure}/lib/modules";
           target = "/lib/modules";
+        }
+        {
+          source = firmware_directory;
+          target = "/lib/firmware";
         }
         {
           source = module_program;

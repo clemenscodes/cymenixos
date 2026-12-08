@@ -67,7 +67,9 @@ the storage does not agree with the generation.
 system in memory to the running machine over SSH, kexecs into it, installs the generation onto the
 disks of `--overwrite`, and restarts the machine; `--secret <source>:<target>` places a file of
 the person below the root of the installation and `--image-secret <source>:<target>` below the
-root of the system in memory, such as its host key, and `install` takes `--secret` as well.
+root of the system in memory, such as its host key, and `install` takes `--secret` as well. The
+installation reaches the card of the person through the socket of pcscd it forwards, so a provision
+decrypts the keys of the machine with the card of the person who deploys.
 `cymenixos wake <hardware address>` sends the magic packet of that address to port 9 of the
 broadcast address `--broadcast`, `255.255.255.255` unless it names another, so a machine whose
 card has the wake `magic_packet` starts.
