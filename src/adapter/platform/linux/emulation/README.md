@@ -19,8 +19,11 @@ CD-ROM on the controller of IDE. It boots the machine through GRUB as the payloa
 with the modules `part_gpt`, `ext2` and `btrfs`, as its `boot_source` `payload` states by
 default, from the disk through the BIOS of QEMU with `disk`, from the optical disc through the
 BIOS of QEMU with `optical_disc`, from the disk through UEFI with OVMF with `uefi`, or directly
-with the kernel and the initramfs of its default flavor with `kernel`, and shares the store of the build with the machine over 9P, through the
-share `store_share`, which the initramfs mounts at `/nix/store`. No image of a disk ever reaches
+with the kernel and the initramfs of its default flavor with `kernel`, and attaches the closure
+of the generation to the machine as an image of EROFS on virtio with the label `store`, through
+the share `store_share`, which the initramfs mounts at `/nix/store`. The board has no drive of
+floppy disks, as no machine of CymenixOS has one, so the search for the label of the store never
+reads an empty drive. No image of a disk ever reaches
 the store, and a machine with errors, its disks among them, ends the evaluation with their
 descriptions. It reads the serial console twenty times a second and ends the machine at once, on
 the report of success once the console states every report of `prerequisite_reports` as well, on
@@ -51,7 +54,14 @@ image is 1 GiB, and with `store_placement` `closure` it is sized from the closur
 plus 8 GiB, so it has room for the store to spare and never more than it needs. The gate
 states the size before the writer starts, such as `boot: writing disk (1G)`, and the writer
 reports each of its phases, such as `disk-writer: partition encrypted (251s)`, so a long write is
-never silent. `store_placement` is `share` by default, the store of the build over 9P, or `closure`,
+never silent. `store_placement` is `image` by default, the closure of the generation and of
+`closure_roots` as that image, which the gate builds in a derivation of its own, `<name>-store`,
+compressed with lz4, so the machine reads its store from a block device of its own and from the
+cache of its kernel, as a machine reads its disk. `share` is the whole store of the build over
+9P, through `host_store_share`, for a gate whose machine builds with Nix and so needs paths beyond
+any closure, such as `environment`. Every request over 9P waits for the main thread of QEMU, and a
+start makes hundreds of thousands of them, so a host busy with other builds slows a start over 9P
+fourfold where it slows a start from the image by a fifth. `closure`,
 with which the writer places the whole closure of the generation into the store of the root, so
 the machine starts from its disk alone, and `closure_roots` names further paths of the store
 whose closure the store of the root contains beside the generation, none by default.

@@ -8,8 +8,10 @@ Nix. The
 initramfs mounts it below the root as a step of its completion, after every file system of the
 root, so no subvolume such as one at `/nix` hides it, and before it hands off, so a store the host
 shares serves the
-generation from its first step. A gate in QEMU boots this way with the store of its build, so no
-image ever contains a copy of the store.
+generation from its first step. A gate in QEMU whose machine builds with Nix boots this way with
+the whole store of its build. Every request waits for the main thread of QEMU, so a host busy with
+other builds slows such a start far more than a start from an image, as the adapter `erofs` mounts
+it.
 
 Its setting `writes` states what becomes of a write to the share: `refusal` by default, so the
 share stays read only, or `memory`, so the initramfs mounts the share at

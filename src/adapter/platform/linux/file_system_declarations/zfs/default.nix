@@ -1,5 +1,6 @@
 { cymenixos }:
 let
+  mount_ownership = import ../ownership { inherit cymenixos; };
   inherit (builtins) concatStringsSep;
   inherit (cymenixos.packages)
     coreutils
@@ -158,6 +159,7 @@ in
         (contribution cymenixos.ports.flavors.startup.initramfs {
           steps.root = root_steps;
         })
-      ];
+      ]
+      ++ mount_ownership node;
     };
 }

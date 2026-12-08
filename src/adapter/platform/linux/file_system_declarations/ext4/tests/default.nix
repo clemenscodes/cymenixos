@@ -1,6 +1,11 @@
 { cymenixos }:
 let
-  inherit (builtins) elemAt head match;
+  inherit (builtins)
+    concatMap
+    elemAt
+    head
+    match
+    ;
   ports.flavors = {
     startup.initramfs.key = "flavors.(flavor).startup.initramfs";
     base.hierarchy.key = "flavors.(flavor).base.hierarchy";
@@ -37,10 +42,11 @@ let
     {
       mount_point,
       options ? [ ],
+      owner ? null,
       device ? plain_device,
     }:
     declaration.implementation {
-      node = { inherit mount_point options; };
+      node = { inherit mount_point options owner; };
       inherit device;
       entries.partition = "data";
     };
@@ -53,8 +59,38 @@ let
   };
   root = outcome { mount_point = "/"; };
   data = outcome { mount_point = "/data"; };
+  owned_data = outcome {
+    mount_point = "/data";
+    owner = "alice";
+  };
+  transition_steps =
+    result:
+    concatMap (
+      contribution: contribution.value.steps.transition or [ ]
+    ) result.contributions;
 in
 [
+  {
+    name = "a file system with an owner gives its mount point to that owner at every activation";
+    outcome = {
+      owned = map step_record (transition_steps owned_data);
+      plain = transition_steps data;
+    };
+    expectation = {
+      owned = [
+        {
+          name = "ownership /data";
+          predecessors = [ "activation" ];
+          program = "/coreutils/bin/chown";
+          arguments = [
+            "alice"
+            "/data"
+          ];
+        }
+      ];
+      plain = [ ];
+    };
+  }
   {
     name = "the declaration of ext4 reaches the initramfs and the hierarchy";
     outcome = map (receiver: receiver.key) declaration.receivers;

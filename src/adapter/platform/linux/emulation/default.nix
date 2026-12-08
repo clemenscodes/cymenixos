@@ -7,6 +7,7 @@
   e2fsprogs,
   efibootmgr,
   elogind,
+  erofs-utils,
   gawk,
   gnugrep,
   grub2,
@@ -87,10 +88,14 @@ let
   boot_bound_seconds = toString (boot_bound_milliseconds / 1000);
   store_access = "security_model=none,readonly=on,mount_tag=store";
   serial_search = "grep --quiet --text --extended-regexp";
+  store_tag = "store";
   store_share = {
-    adapter = "nine_p";
+    adapter = "erofs";
     mount_point = "/nix/store";
-    tag = "store";
+    tag = store_tag;
+  };
+  host_store_share = store_share // {
+    adapter = "nine_p";
   };
   gate_closure_room = {
     copies = 2;
@@ -352,7 +357,31 @@ let
           report_tag
           ;
       };
+      store_image = stdenvNoCC.mkDerivation {
+        name = "${report_tag}-store";
+        dontUnpack = true;
+        nativeBuildInputs = [ erofs-utils ];
+        buildPhase = ''
+          sed 's|^/nix/store/||' ${writing.store_closure}/store-paths > store-names
+          tar --create --directory /nix/store --files-from store-names \
+            --owner 0 --group 0 --numeric-owner --sort name --mtime @0 |
+            mkfs.erofs --quiet -zlz4 -L ${store_tag} -T 0 \
+              -U 00000000-0000-0000-0000-000000000000 --tar=f store.erofs
+        '';
+        installPhase = ''
+          install -D --mode 0444 store.erofs "$out/store.erofs"
+        '';
+      };
+      store_drive = concatStringsSep "," [
+        "file=${store_image}/store.erofs"
+        "if=none"
+        "format=raw"
+        "readonly=on"
+        "id=${store_tag}"
+      ];
+      store_device = "virtio-blk-pci,drive=${store_tag},serial=${store_tag}";
       store_arguments = {
+        image = "-drive ${store_drive} -device ${store_device}";
         share = "-virtfs local,path=/nix/store,${store_access}";
         closure = "";
       };
@@ -374,6 +403,7 @@ let
   emulation = {
     inherit
       store_share
+      host_store_share
       report_script
       report_program
       report_invocation
@@ -455,7 +485,7 @@ let
         board ? "pc",
         disk_bus ? "virtio",
         disk_size ? null,
-        store_placement ? "share",
+        store_placement ? "image",
         disk_passphrase ? null,
         root_preparation ? null,
         disk_preparation ? null,
@@ -700,6 +730,7 @@ let
         qemu_arguments = concatStringsSep " " (
           [
             "-machine ${board},accel=kvm:tcg"
+            "-global isa-fdc.fdtypeA=none"
             "-cpu host"
             "-smp 4"
             "-m ${memory}"

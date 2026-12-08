@@ -73,6 +73,7 @@ let
   image_writer = import ./image_writer { inherit boot_menu; };
   pool_layout = import ./pool_layout;
   signature_probe = import ./signature_probe;
+  share_layers = import ./share_layers;
   creation_guard = import ./creation_guard;
   file_system_declarations = import ./file_system_declarations;
   terminal_login = import ./terminal_login;
@@ -122,6 +123,7 @@ let
       image_writer
       pool_layout
       signature_probe
+      share_layers
       creation_guard
       file_system_declarations
       terminal_login

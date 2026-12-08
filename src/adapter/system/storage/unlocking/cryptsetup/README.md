@@ -73,6 +73,13 @@ key asks again, and after three keys that open nothing the factor fails. The ste
 device of every copy and ends once every copy is open, so a subpool that spans the copies, such as
 a pool of ZFS, starts after all of them.
 
+A machine with several encrypted partitions, such as a pool of the system on one disk and a pool of
+data on another, asks once: the steps of the partitions follow one another, and the first key that
+opens a partition, the typed key or the key a conjunction with cards derives, is kept in
+`/run/cymenixos/unlocking.key`, readable by root alone, in the memory of the initramfs. Every later
+partition tries that key first and asks only where it opens nothing, and the step
+`unlocking key removal`, after every partition, removes the file before the initramfs hands over.
+
 A conjunction of a passphrase with cards is one attempt that asks for the passphrase as the
 console does, and writes the challenge, every card as its relying party and its salt, to
 `/run/cymenixos/unlocking.challenge` beside the pipe. A passphrase from the console or a session

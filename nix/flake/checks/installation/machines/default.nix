@@ -1,4 +1,5 @@
 {
+  callPackage,
   closureInfo,
   core,
   coreutils,
@@ -85,8 +86,26 @@ let
       disks.adapter = "device";
     };
   };
+  secrets = callPackage ./secrets { };
+  machine_key = "/var/lib/provisioning/age.txt";
   target_flavor = lib.recursiveUpdate emulation.console_flavor {
     base.userland.adapter = "busybox";
+    security.secrets = {
+      adapter = "sops";
+      files = [ { name = "probe"; } ];
+      adapters.sops = {
+        encrypted_file = "${secrets}/secrets.yaml";
+        identities.decryption = machine_key;
+        provisions = [
+          {
+            name = "identities/age";
+            encrypted_file = "${secrets}/machine_key.age";
+            path = machine_key;
+          }
+        ];
+        provisioning_identity = "${secrets}/card_key.txt";
+      };
+    };
   };
   target = platform.machine {
     system = target_system;
@@ -165,6 +184,7 @@ let
 in
 {
   inherit installer passphrase;
+  provisioning_report = "provision_secret: ${machine_key} placed";
   blank_disks = [
     {
       role = "target";

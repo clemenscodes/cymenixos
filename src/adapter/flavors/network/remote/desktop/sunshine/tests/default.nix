@@ -9,6 +9,7 @@ let
     match
     readFile
     split
+    tail
     ;
   inherit (cymenixos) permission;
   rule_lines = split "\n" (readFile ../foreign_code/sunshine.rules);
@@ -30,7 +31,7 @@ let
     login:
     sunshine.implementation {
       node = { };
-      settings = { };
+      settings.state = null;
       dependencies = { inherit login audio; };
       contributions = [ ];
       collection = { };
@@ -39,6 +40,34 @@ let
       context = { };
     };
   implementation = login_implementation session_login;
+  stated_implementation = sunshine.implementation {
+    node = { };
+    settings.state = {
+      state_file = "/run/secrets/sunshine/state";
+      certificate_file = "/run/secrets/sunshine/certificate";
+      key_file = "/run/secrets/sunshine/key";
+    };
+    dependencies = {
+      login = session_login;
+      inherit audio;
+    };
+    contributions = [ ];
+    collection = { };
+    entries = { };
+    manifest = { };
+    context = { };
+  };
+  placement_record = step: {
+    inherit (step) name predecessors;
+    arguments = map (argument: argument.text) step.invocation.arguments;
+  };
+  hierarchy_steps =
+    outcome:
+    (head (
+      filter (
+        c: concatStringsSep "." c.receiver.path == "flavors.base.hierarchy"
+      ) outcome.contributions
+    )).value.steps.transition;
   foreign_audio = audio // {
     bob.socket = {
       protocol = "jack";
@@ -47,7 +76,7 @@ let
   };
   foreign_implementation = sunshine.implementation {
     node = { };
-    settings = { };
+    settings.state = null;
     dependencies = {
       login = session_login;
       audio = foreign_audio;
@@ -62,6 +91,7 @@ let
     (head
       (head
         (text_sunshine.implementation {
+          settings.state = null;
           dependencies = {
             login = session_login;
             audio = foreign_audio;
@@ -85,6 +115,7 @@ let
     };
   };
   text_implementation = text_sunshine.implementation {
+    settings.state = null;
     dependencies = {
       login = session_login;
       inherit audio;
@@ -139,9 +170,51 @@ let
 in
 [
   {
-    name = "a sunshine declares no settings of its own";
-    outcome = sunshine.settings.fields;
-    expectation = { };
+    name = "a sunshine keeps no state of its own unless its settings name one";
+    outcome = map (step: step.name) (hierarchy_steps implementation);
+    expectation = [ "remote_desktop_state" ];
+  }
+  {
+    name = "a stated state of sunshine places its state, its certificate and its key for it";
+    outcome = map placement_record (tail (hierarchy_steps stated_implementation));
+    expectation = [
+      {
+        name = "remote_desktop_state_file";
+        predecessors = [ "remote_desktop_state" ];
+        arguments = [
+          "-D"
+          "--owner=sunshine"
+          "--group=sunshine"
+          "--mode=0600"
+          "/run/secrets/sunshine/state"
+          "/var/lib/sunshine/.config/sunshine/sunshine_state.json"
+        ];
+      }
+      {
+        name = "remote_desktop_certificate";
+        predecessors = [ "remote_desktop_state" ];
+        arguments = [
+          "-D"
+          "--owner=sunshine"
+          "--group=sunshine"
+          "--mode=0600"
+          "/run/secrets/sunshine/certificate"
+          "/var/lib/sunshine/.config/sunshine/credentials/cacert.pem"
+        ];
+      }
+      {
+        name = "remote_desktop_key";
+        predecessors = [ "remote_desktop_state" ];
+        arguments = [
+          "-D"
+          "--owner=sunshine"
+          "--group=sunshine"
+          "--mode=0600"
+          "/run/secrets/sunshine/key"
+          "/var/lib/sunshine/.config/sunshine/credentials/cakey.pem"
+        ];
+      }
+    ];
   }
   {
     name = "a sunshine yields no error of its own";
@@ -405,6 +478,11 @@ in
       ];
       environment.HOME = "/var/lib/sunshine";
     };
+  }
+  {
+    name = "a sunshine starts after the login of its flavor, which answers for the active account";
+    outcome = map (port: port.key) service.dependencies;
+    expectation = [ "flavors.(flavor).session.login" ];
   }
   {
     name = "a sunshine opens its ports of TCP and UDP in the firewall";

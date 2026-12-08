@@ -24,6 +24,38 @@ link_entry() {
     rm --force "$2"
   fi
 }
+supervisor_presence() {
+  local supervisor_status
+  if supervisor_status=$(sv status "$1" 2>&1); then
+    return 0
+  fi
+  if [[ "$supervisor_status" == *"runsv not running"* ]]; then
+    return 1
+  fi
+  echo "service-publication: $supervisor_status" >&2
+  exit 1
+}
+retire_service() {
+  retired="$(dirname "$1")/.$(basename "$1").retired"
+  rm --recursive --force "$retired"
+  mv --no-target-directory "$1" "$retired"
+  if [ -p "$retired/log/supervise/ok" ] && supervisor_presence "$retired/log"; then
+    sv exit "$retired/log" > /dev/null
+  fi
+  if [ -p "$retired/supervise/ok" ] && supervisor_presence "$retired"; then
+    sv exit "$retired" > /dev/null
+    attempt=0
+    while supervisor_presence "$retired"; do
+      attempt=$((attempt + 1))
+      if [ "$attempt" -gt 100 ]; then
+        echo "service-publication: the supervisor of $1 did not end" >&2
+        exit 1
+      fi
+      sleep 0.1
+    done
+  fi
+  rm --recursive --force "$retired"
+}
 restart_service() {
   case "$(sv status "$1")" in
     run:*) sv -w 10 force-restart "$1" ;;
@@ -43,13 +75,7 @@ for service in "$target_root"/*/; do
   service="${service%/}"
   name=$(basename "$service")
   if [ -f "$service/revision" ] && [[ "$declared_names" != *" $name "* ]]; then
-    if [ -p "$service/supervise/ok" ]; then
-      sv down "$service"
-    fi
-    if [ -p "$service/log/supervise/ok" ]; then
-      sv down "$service/log"
-    fi
-    rm --recursive --force "$service"
+    retire_service "$service"
   fi
 done
 for definition in "$generation_services"/*; do

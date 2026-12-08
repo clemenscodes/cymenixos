@@ -3,6 +3,7 @@ let
   inherit (builtins)
     all
     attrNames
+    concatLists
     concatMap
     concatStringsSep
     elemAt
@@ -96,6 +97,10 @@ let
   };
   retry = cymenixos.storage.device_retry;
   unlocking_pipe = "/run/cymenixos/unlocking";
+  unlocking_key = "/run/cymenixos/unlocking.key";
+  key_keeping = ''
+    (umask 0277; printf '%s' "$phrase" > ${unlocking_key})
+  '';
   unlocking_challenge = "/run/cymenixos/unlocking.challenge";
   client_data_hash = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
   card_modules = [
@@ -111,7 +116,6 @@ let
       "/run/cryptsetup"
     ]
   ) { };
-  unlocking_steps = unlocking: unlocking.steps;
   unlocking_devices = unlocking: unlocking.devices;
   partition_devices = {
     identifier = partition: "/dev/disk/by-partuuid/${partition.identifier}";
@@ -642,6 +646,7 @@ adapter {
                   for candidate in $candidates; do
                     phrase=$candidate
                     if open_copies; then
+                      ${key_keeping}
                       exec 3>&-
                       rm -f "$pipe" ${unlocking_challenge}
                       exit 0
@@ -680,6 +685,12 @@ adapter {
             + concatMapStrings piped_text copies
             + ''
               }
+              if [ -r ${unlocking_key} ]; then
+                phrase=$(cat ${unlocking_key})
+                if open_copies; then
+                  exit 0
+                fi
+              fi
               exec 3<> "$pipe"
               attempt=0
               while [ "$attempt" -lt 3 ]; do
@@ -703,6 +714,7 @@ adapter {
             + key_choice
             + ''
                 if open_copies; then
+                  ${key_keeping}
                   exec 3>&-
                   rm -f "$pipe"
                   exit 0
@@ -789,7 +801,38 @@ adapter {
           devices = map copy_device copies;
         };
       unlockings = map partition_unlocking partitions;
-      partition_steps = concatMap unlocking_steps unlockings;
+      unlock_step_of = unlocking: elemAt unlocking.steps (length unlocking.steps - 1);
+      unlock_step_name = unlocking: (unlock_step_of unlocking).name;
+      chained_steps =
+        index: unlocking:
+        let
+          unlock = unlock_step_of unlocking;
+          previous_names = optional (index > 0) (
+            unlock_step_name (elemAt unlockings (index - 1))
+          );
+          chained_unlock = unlock // {
+            predecessors = unlock.predecessors ++ previous_names;
+          };
+        in
+        genList (elemAt unlocking.steps) (length unlocking.steps - 1)
+        ++ [ chained_unlock ];
+      key_removal_step =
+        process.step "unlocking key removal"
+          (process.invocation "${busybox}/bin/busybox" [
+            "rm"
+            "-f"
+            unlocking_key
+          ])
+          {
+            predecessors = map unlock_step_name unlockings;
+          };
+      partition_steps =
+        concatLists (
+          genList (index: chained_steps index (elemAt unlockings index)) (
+            length unlockings
+          )
+        )
+        ++ optional (unlockings != [ ]) key_removal_step;
       firewire_modules = [
         "firewire_core"
         "firewire_ohci"

@@ -171,7 +171,7 @@ in
     };
   }
   {
-    name = "the unlocking waits for its device and for the directory of locks";
+    name = "the unlocking waits for its device and the directory of locks, then forgets its key";
     outcome = map step_order (early_steps key_policy null);
     expectation = [
       {
@@ -192,6 +192,10 @@ in
           "unlocking system-vault device"
           "unlocking locks"
         ];
+      }
+      {
+        name = "unlocking key removal";
+        predecessors = [ "unlocking system-vault" ];
       }
     ];
   }

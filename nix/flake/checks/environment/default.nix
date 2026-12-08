@@ -38,7 +38,7 @@ let
   package_store_grant = permission.grant permission.resources.package_store [
     "use"
   ] { };
-  store_share = recursiveUpdate emulation.store_share {
+  store_share = recursiveUpdate emulation.host_store_share {
     adapters.nine_p.writes = "memory";
   };
   role_configuration = {
@@ -256,6 +256,7 @@ else
   emulation.gate {
     name = "environment";
     inherit machine;
+    store_placement = "share";
     report_tag = "environment";
     success_report = "probe: ${success_text}";
     success_commands = ''

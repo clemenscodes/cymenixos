@@ -28,5 +28,6 @@ emulation.gate {
   report_tag = "installation";
   inherit (machines) blank_disks;
   inherit (installation_boot) boot_report success_report probe_bound_seconds;
+  prerequisite_reports = [ machines.provisioning_report ];
   subsequent_boots = [ target_boot ];
 }

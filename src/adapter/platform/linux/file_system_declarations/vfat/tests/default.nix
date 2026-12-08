@@ -35,6 +35,7 @@ let
       node = {
         inherit mount_point;
         options = [ "umask=0077" ];
+        owner = null;
       };
       inherit device;
       entries.partition = "efi_system";

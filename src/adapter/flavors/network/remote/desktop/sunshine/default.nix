@@ -8,6 +8,8 @@ let
     permission
     ports
     process
+    structure
+    type
     ;
   inherit (cymenixos.packages)
     acl
@@ -167,6 +169,36 @@ let
   state_step = process.step "remote_desktop_state" state_invocation {
     predecessors = [ "activation" ];
   };
+  configuration_directory = "${state_directory}/.config/sunshine";
+  state_files = structure "sunshine state" {
+    state_file = structure.field type.text { };
+    certificate_file = structure.field type.text { };
+    key_file = structure.field type.text { };
+  };
+  placement_step =
+    name: source: target:
+    process.step "remote_desktop_${name}"
+      (process.invocation install_program [
+        "-D"
+        "--owner=sunshine"
+        "--group=sunshine"
+        "--mode=0600"
+        source
+        "${configuration_directory}/${target}"
+      ])
+      {
+        predecessors = [ state_step.name ];
+      };
+  placement_steps =
+    stated:
+    if stated == null then
+      [ ]
+    else
+      [
+        (placement_step "state_file" stated.state_file "sunshine_state.json")
+        (placement_step "certificate" stated.certificate_file "credentials/cacert.pem")
+        (placement_step "key" stated.key_file "credentials/cakey.pem")
+      ];
   listening_ports = {
     transmission_control_protocol = [
       47984
@@ -203,8 +235,11 @@ adapter {
     ports.flavors.startup.initramfs
     ports.flavors.base.hierarchy
   ];
+  settings = structure "sunshine" {
+    state = structure.field (type.option state_files) { default = null; };
+  };
   implementation =
-    { dependencies, ... }:
+    { dependencies, settings, ... }:
     let
       inherit (dependencies) login audio;
       presence = if login == null then null else login.presence;
@@ -228,6 +263,7 @@ adapter {
               name = "sunshine";
               log.name = "sunshine";
               invocation = daemon_invocation sound;
+              dependencies = [ ports.flavors.session.login ];
             }
           ];
         })
@@ -258,7 +294,7 @@ adapter {
               ];
             }
           ];
-          steps.transition = [ state_step ];
+          steps.transition = [ state_step ] ++ placement_steps settings.state;
         })
       ];
     };

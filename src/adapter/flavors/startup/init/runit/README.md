@@ -29,7 +29,10 @@ store: every service there is a directory of its own whose `run`, `finish`, `che
 link into the store, whose `supervise` links to its supervision, and whose file `revision` keeps
 the digest of its plans without the line of their interpreter and of its `finish`. A new service
 is prepared in a hidden directory and renamed into place, so `runsvdir` starts it whole; a service
-the generation no longer names goes down and its directory goes, so `runsvdir` ends its `runsv`;
+the generation no longer names is renamed to a hidden directory, which `runsvdir` neither starts nor
+restarts, receives `sv exit` for its log and for itself, and goes only once its `runsv` has ended,
+within ten seconds, so a service that returns at once, as at a roll-back, never meets the `runsv`
+of its predecessor, which keeps the lock of their shared supervision;
 a service whose `revision` changed restarts with `sv -w 10 force-restart`, which kills it where it
 still runs after ten seconds, its log as well. A service whose plans change only in their
 interpreter, as a new program `cymenixos` changes every plan, keeps its directory and runs on,

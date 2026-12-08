@@ -24,7 +24,8 @@ The structures and the decisions that the ports of `system.storage` share.
   the volume where the root is the file system of a volume of the subpool of that partition.
 - `file_system.settings` and `file_system.interface` are the settings and the interface of the
   file system of a partition and of the file system of a volume: the mount point, none where only
-  parts of the file system are mounted, the options of every mount, the format, the device, and
+  parts of the file system are mounted, the options of every mount, the `owner` of the root of the
+  mounted file system, none by default, the format, the device, and
   the `subvolume_mount` of every subvolume by its name, and the `writer`, none where the format
   writes no image, the program that writes the file system with the tree of a directory, its first
   argument, into a file, its second, of the size that file has, or of its own size where the format

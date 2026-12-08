@@ -2,8 +2,10 @@
 
 The port `system.storage.pools.(pool).partitions.(partition).filesystem`: the file system of a
 partition with its mount point, none where only parts of it are mounted, such as the subvolumes of
-btrfs, and the options of every mount of it. Its structures are those of `src/core/storage`, which
-the file system of a volume shares.
+btrfs, the options of every mount of it, and its `owner`, the account the root of the mounted file
+system belongs to, such as the person who keeps data there, which a step of every activation
+gives it once the accounts exist, none by default. Its structures are those of `src/core/storage`,
+which the file system of a volume shares.
 
 It reads the block device of its partition: where the collection of the partitions of its pool
 states the partition as `ciphertext`, the device that `system.storage.unlocking` opens, else the

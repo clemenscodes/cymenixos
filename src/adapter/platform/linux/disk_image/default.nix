@@ -33,6 +33,7 @@ let
         rootPaths = [ machine.generation ] ++ closure_roots;
       };
       store_path_files = {
+        image = "''";
         share = "''";
         closure = "${store_closure}/store-paths";
       };

@@ -1,5 +1,6 @@
 { cymenixos }:
 let
+  mount_ownership = import ../ownership { inherit cymenixos; };
   inherit (builtins)
     attrNames
     catAttrs
@@ -483,6 +484,7 @@ in
           modules.start = checksum_modules ++ [ "btrfs" ];
           steps.root = steps;
         })
-      ];
+      ]
+      ++ mount_ownership node;
     };
 }

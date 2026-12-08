@@ -31,7 +31,7 @@ in
     ];
   }
   {
-    name = "the file system of a volume has no mount point unless it states one";
+    name = "the file system of a volume has no mount point and no owner unless it states them";
     outcome = filling {
       type = filesystem.settings;
       value = { };
@@ -39,6 +39,7 @@ in
     expectation = {
       mount_point = null;
       options = [ ];
+      owner = null;
     };
   }
   {

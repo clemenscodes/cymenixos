@@ -48,7 +48,10 @@ let
       subvolumes ? { },
     }:
     declaration.implementation {
-      node = { inherit mount_point options; };
+      node = {
+        inherit mount_point options;
+        owner = null;
+      };
       settings = filling {
         type = declaration.settings;
         value = { inherit subvolumes; };

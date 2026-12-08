@@ -175,6 +175,10 @@ let
       default = null;
       cost = cost.reboot;
     };
+    owner = field (type.option type.text) {
+      default = null;
+      cost = cost.activation;
+    };
     options = field (type.list type.text) {
       default = [ ];
       cost = cost.reboot;

@@ -5,7 +5,16 @@ of game streams that Moonlight reaches, as the service `sunshine` of the init of
 captures the display through kernel mode setting, below every session, encodes it on the
 graphics of the machine, and creates the input devices of the client, its keyboard, its mouse and
 its game controllers, through `uinput` and `uhid`. It streams the sound of the user in front of
-the machine, from the sound server of that user. It declares no settings of its own.
+the machine, from the sound server of that user.
+
+## Settings
+
+`state`, none by default, names three files the machine keeps as secrets: `state_file`, the state of
+Sunshine with its account of the web interface and the clients it has paired, `certificate_file`,
+its certificate, and `key_file`, the key of that certificate. Where it is stated, a step of every
+activation places them in the configuration of the service account, so a machine installed anew
+keeps its pairings and no client pairs again. Without it, Sunshine creates its own on the first
+start, and every client pairs anew.
 
 ## What its service needs
 
@@ -76,6 +85,9 @@ flavors.desktop = {
   of the account never leaves Sunshine running without it. A flavor whose login states no
   presence, such as `agetty`, or that states no login, leaves this need to no mechanism, and the
   adapter yields a mechanism absence at `login`.
+
+The service starts after the service of the login of its flavor, elogind, since the program of the
+active account asks that login, which answers only once it is on the bus of the system.
 
 ## Its environment
 

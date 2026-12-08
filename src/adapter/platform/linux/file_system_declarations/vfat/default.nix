@@ -1,5 +1,6 @@
 { cymenixos }:
 let
+  mount_ownership = import ../ownership { inherit cymenixos; };
   inherit (builtins) concatStringsSep substring;
   inherit (cymenixos.packages)
     coreutils
@@ -157,7 +158,8 @@ in
         };
         contributions =
           optional mount_presence module_contribution
-          ++ optional mount_presence mount_contribution;
+          ++ optional mount_presence mount_contribution
+          ++ mount_ownership node;
       };
     in
     if root_presence then
