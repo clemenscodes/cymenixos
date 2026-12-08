@@ -19,7 +19,9 @@ platform that extends the one of the core.
   a switch, such as the decryption of the secret that contains the hash of a password; `start`,
   which run once while the machine starts; `transition`, which run on every activation, the start
   and every switch; `completion`, which follow every other step of an activation, so the
-  services of a generation start only once its activation is done; and `boot`, which
+  services of a generation start only once its activation is done; `provisioning`, which the
+  plan `boot` follows before every step of `boot`, such as the decryption of a host key with the
+  card of the owner; and `boot`, which
   `cymenixos boot` follows once it has installed the boot files of a generation and before it
   writes the menu, so the first start of the generation finds what its menu loads, such as the
   archive of the early files, even where another system ran the boot.

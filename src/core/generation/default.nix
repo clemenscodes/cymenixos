@@ -42,6 +42,7 @@ let
     start = list_field step;
     transition = list_field step;
     completion = list_field step;
+    provisioning = list_field step;
     boot = list_field step;
     signature = list_field step;
   };

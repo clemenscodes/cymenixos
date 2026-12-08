@@ -75,25 +75,26 @@ let
         contributions = [ ];
       }).contributions
     ).value;
-  card_step = head (provisioned_hierarchy null).steps.boot;
+  card_step = head (provisioned_hierarchy null).steps.provisioning;
   ownership_step = head (provisioned_hierarchy null).steps.transition;
-  test_step = head (provisioned_hierarchy "/run/test_identity.txt").steps.boot;
+  test_step = head (provisioned_hierarchy "/run/test_identity.txt")
+    .steps.provisioning;
 in
 [
   {
     name = "sops provisions nothing by default";
     outcome = {
       inherit (filled) provisions provisioning_identity;
-      boot = hierarchy.steps.boot;
+      provisioning = hierarchy.steps.provisioning;
     };
     expectation = {
       provisions = [ ];
       provisioning_identity = null;
-      boot = [ ];
+      provisioning = [ ];
     };
   }
   {
-    name = "a provision of sops is a step of the plan boot after the activation";
+    name = "a provision of sops is a step of the plan boot before the activation";
     outcome = {
       name = step_name card_step;
       predecessors = step_predecessors card_step;
@@ -102,7 +103,7 @@ in
     };
     expectation = {
       name = "provision identities/age";
-      predecessors = [ "activation" ];
+      predecessors = [ "runtime" ];
       arguments = [
         "/etc/identities/age.age"
         "/persist/age.txt"

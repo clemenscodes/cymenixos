@@ -328,10 +328,15 @@ adapter {
         rescue = process.invocation cymenixos.linux.rescue_shell.program [ ];
       };
       boot_steps = values [ "steps" "boot" ] contributions;
+      provisioning_steps = values [ "steps" "provisioning" ] contributions;
+      provisioning_names = map (step: step.name) provisioning_steps;
       boot = plan_file.executable "boot" {
         steps = [
           (marker_step "runtime" [ ])
-          (marker_step "activation" [ "runtime" ])
+        ]
+        ++ provisioning_steps
+        ++ [
+          (marker_step "activation" ([ "runtime" ] ++ provisioning_names))
         ]
         ++ boot_steps;
       };

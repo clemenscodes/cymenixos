@@ -1,4 +1,5 @@
 {
+  callPackage,
   closureInfo,
   core,
   dropbear,
@@ -16,6 +17,8 @@ let
   passphrase = "test-passphrase";
   forwarded_port = "2222";
   access_key = builtins.readFile ./foreign_code/access_key.pub;
+  secrets = callPackage ./secrets { };
+  endpoint_key = "/var/lib/endpoint/dropbear_host_key";
   remote_flavor = lib.recursiveUpdate emulation.console_flavor {
     network = {
       connection.adapter = "udhcpc";
@@ -87,6 +90,7 @@ let
         endpoint = {
           adapter = "dropbear";
           authorized_keys = [ access_key ];
+          host_key_source = endpoint_key;
         };
       };
       disks.adapter = "device";
@@ -99,6 +103,21 @@ let
       console = lib.recursiveUpdate emulation.console_flavor {
         base.userland.adapter = "busybox";
         inherit (remote_flavor) network;
+        security.secrets = {
+          adapter = "sops";
+          adapters.sops = {
+            encrypted_file = "${secrets}/secrets.yaml";
+            identities.decryption = "${secrets}/card_key.txt";
+            provisions = [
+              {
+                name = "identities/endpoint";
+                encrypted_file = "${secrets}/endpoint_key.age";
+                path = endpoint_key;
+              }
+            ];
+            provisioning_identity = "${secrets}/card_key.txt";
+          };
+        };
       };
     };
   };
@@ -152,8 +171,10 @@ let
     fi
   '';
   unlock_command = ''
+    endpoint_host_key=$(cat ${secrets}/endpoint_key.pub)
+    printf '[127.0.0.1]:${forwarded_port} %s\n' "$endpoint_host_key" > endpoint_hosts
     printf '%s\n' ${lib.escapeShellArg passphrase} | ${openssh}/bin/ssh -i "$PWD/access_key" \
-      -p ${forwarded_port} -o StrictHostKeyChecking=no -o UserKnownHostsFile=target_hosts \
+      -p ${forwarded_port} -o StrictHostKeyChecking=yes -o UserKnownHostsFile=endpoint_hosts \
       -o ConnectTimeout=5 -o ConnectionAttempts=20 root@127.0.0.1 /bin/unlock
   '';
   secret_command = ''

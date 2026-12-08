@@ -23,7 +23,7 @@ Every entry of `provisions` is a key of the machine that the machine cannot decr
 it, such as the key of age of `identities.decryption` itself or a host key of SSH. Its
 `encrypted_file` is a file of age in the repository of the machine, encrypted for the keys of age in
 the slots of PIV of the cards of its owner, so every card yields the same key. Each is a step of the
-plan `boot`, `provision_secret`, the script `provisioning.sh`, which `cymenixos install` follows
+provisioning of the plan `boot`, before every other step of that plan, `provision_secret`, the script `provisioning.sh`, which `cymenixos install` follows
 inside the root it installs, in the terminal of the person who installs, and which every later boot
 and switch follows as well: where its `path` exists, it does nothing; otherwise it reads every slot
 of every inserted card with a key of age from `age-plugin-yubikey --list-all`, also one the plugin

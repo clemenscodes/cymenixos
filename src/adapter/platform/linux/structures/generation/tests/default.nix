@@ -56,6 +56,7 @@ in
       start = [ ];
       transition = [ ];
       completion = [ ];
+      provisioning = [ ];
       boot = [ ];
       signature = [ ];
     };

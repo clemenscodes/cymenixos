@@ -144,7 +144,7 @@ adapter {
             };
         in
         process.step "provision ${stated.name}" stated_invocation {
-          predecessors = [ "activation" ];
+          predecessors = [ "runtime" ];
         };
       account_provision = stated: stated.owner != "0:0";
       ownership_step =
@@ -171,7 +171,7 @@ adapter {
           steps = {
             preparation = map runtime_decryption root_secrets;
             transition = map activation_decryption account_secrets ++ ownership_steps;
-            boot = map provisioning_step provisions;
+            provisioning = map provisioning_step provisions;
           };
         })
       ];
