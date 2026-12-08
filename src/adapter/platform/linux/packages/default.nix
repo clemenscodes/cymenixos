@@ -356,7 +356,9 @@ let
   unit_free_device_mapper = unit_absence lvm2;
   kernel_patch_names = [
     "acpi-dsm-without-handle"
+    "aspm-disable-without-control"
     "ata-quirk-information"
+    "blacklist-duplicate-hash"
     "btintel-reset-method-absence"
     "smt-warning-with-smt-control"
   ];

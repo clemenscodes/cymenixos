@@ -57,11 +57,11 @@ reports each of its phases, such as `disk-writer: partition encrypted (251s)`, s
 never silent. `store_placement` is `image` by default, the closure of the generation and of
 `closure_roots` as that image, which the gate builds in a derivation of its own, `<name>-store`,
 compressed with lz4, so the machine reads its store from a block device of its own and from the
-cache of its kernel, as a machine reads its disk. `share` is the whole store of the build over
-9P, through `host_store_share`, for a gate whose machine builds with Nix and so needs paths beyond
-any closure, such as `environment`. Every request over 9P waits for the main thread of QEMU, and a
-start makes hundreds of thousands of them, so a host busy with other builds slows a start over 9P
-fourfold where it slows a start from the image by a fifth. `closure`,
+cache of its kernel, as a machine reads its disk; a gate whose machine writes to its store, such
+as `environment`, states the setting `writes` `memory` of its share. No gate shares the store of
+the build over 9P: every request over 9P waits for the main thread of QEMU, and a start makes
+hundreds of thousands of them, so a host busy with other builds slowed a start over 9P fourfold
+where it slows a start from the image by a fifth. `closure`,
 with which the writer places the whole closure of the generation into the store of the root, so
 the machine starts from its disk alone, and `closure_roots` names further paths of the store
 whose closure the store of the root contains beside the generation, none by default.

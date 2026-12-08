@@ -130,9 +130,9 @@ let
         if [ "$target_bytes" -gt "$limit_bytes" ]; then
           target_bytes="$limit_bytes"
         fi
-        lvm lvextend --quiet --config "$lvm_configuration" --size "''${target_bytes}b" \
+        lvm lvextend --quiet --quiet --config "$lvm_configuration" --size "''${target_bytes}b" \
           "$volume_device"
-        lvm vgmknodes --quiet --config "$lvm_configuration"
+        lvm vgmknodes --quiet --quiet --config "$lvm_configuration"
         format=$(findmnt --noheadings --output FSTYPE --target "$mount_point")
         case "$format" in
         ext2 | ext3 | ext4)
@@ -187,7 +187,7 @@ let
     ''
       if ! grep --quiet --line-regexp --fixed-strings ${escapeShellArg volume_name} \
         <<< "$volume_names"; then
-        lvm lvcreate --quiet --config "$lvm_configuration" --yes \
+        lvm lvcreate --quiet --quiet --config "$lvm_configuration" --yes \
           --name ${escapeShellArg volume_name} ${size_arguments} "$group_name"
       fi
     '';
@@ -269,7 +269,7 @@ let
               member_status=$?
             fi
             if [ "$member_status" -eq ${toString status.absence} ]; then
-              lvm pvcreate --quiet --config "$lvm_configuration" "$device"
+              lvm pvcreate --quiet --quiet --config "$lvm_configuration" "$device"
             elif [ "$member_status" -ne ${toString status.presence} ]; then
               echo "error: lvm-creation: $device is not empty, refused" >&2
               exit 1
@@ -278,7 +278,7 @@ let
           group_names=$(lvm_listing vgs vg_name)
           if ! grep --quiet --line-regexp --fixed-strings "$group_name" \
             <<< "$group_names"; then
-            lvm vgcreate --quiet --config "$lvm_configuration" "$group_name" "$@"
+            lvm vgcreate --quiet --quiet --config "$lvm_configuration" "$group_name" "$@"
           fi
           volume_names=$(lvm_listing lvs lv_name "$group_name")
           ${concatStrings (map volume_creation ordered_names)}'';
@@ -287,7 +287,7 @@ let
         name = "lvm-opening";
         runtimeInputs = runtime_inputs;
         text = ''
-          ${group_text}lvm vgchange --quiet --config "$lvm_configuration" --activate y \
+          ${group_text}lvm vgchange --quiet --quiet --config "$lvm_configuration" --activate y \
             "$group_name"
         '';
       };
@@ -298,7 +298,7 @@ let
           ${group_text}group_names=$(lvm_listing vgs vg_name)
           if grep --quiet --line-regexp --fixed-strings "$group_name" \
             <<< "$group_names"; then
-            lvm vgchange --quiet --config "$lvm_configuration" --activate n "$group_name"
+            lvm vgchange --quiet --quiet --config "$lvm_configuration" --activate n "$group_name"
           fi
         '';
       };
@@ -307,7 +307,7 @@ let
         runtimeInputs = runtime_inputs;
         text = ''
           ${lvm_text}for device in "$@"; do
-            lvm pvresize --quiet --config "$lvm_configuration" "$device"
+            lvm pvresize --quiet --quiet --config "$lvm_configuration" "$device"
           done
         '';
       };

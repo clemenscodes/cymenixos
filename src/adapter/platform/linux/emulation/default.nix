@@ -86,16 +86,12 @@ let
   boot_bound_nanoseconds = boot_bound_milliseconds * 1000000;
   default_probe_bound_seconds = 60;
   boot_bound_seconds = toString (boot_bound_milliseconds / 1000);
-  store_access = "security_model=none,readonly=on,mount_tag=store";
   serial_search = "grep --quiet --text --extended-regexp";
   store_tag = "store";
   store_share = {
     adapter = "erofs";
     mount_point = "/nix/store";
     tag = store_tag;
-  };
-  host_store_share = store_share // {
-    adapter = "nine_p";
   };
   gate_closure_room = {
     copies = 2;
@@ -382,7 +378,6 @@ let
       store_device = "virtio-blk-pci,drive=${store_tag},serial=${store_tag}";
       store_arguments = {
         image = "-drive ${store_drive} -device ${store_device}";
-        share = "-virtfs local,path=/nix/store,${store_access}";
         closure = "";
       };
     in
@@ -403,7 +398,6 @@ let
   emulation = {
     inherit
       store_share
-      host_store_share
       report_script
       report_program
       report_invocation

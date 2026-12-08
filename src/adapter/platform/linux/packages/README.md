@@ -28,10 +28,15 @@ the level debug, as it reports a missing node; `smt-warning-with-smt-control` wa
 simultaneous multithreading only when its control allows it and no rescan of the siblings runs,
 since under `nosmt` x86 starts every sibling once and later brings the disabled siblings online once
 more, with the control briefly on, so they settle in MWAIT, and the warnings of MDS and VMSCAPE
-appeared for those moments, which never last; and
+appeared for those moments, which never last;
 `ata-quirk-information` reports at the level info the quirks the kernel applies to a drive and the
 link power management it turns off for a drive whose support is broken, since the kernel handles
-both itself. `discord` runs without the environment of bubblewrap that nixpkgs wraps around
+both itself; `aspm-disable-without-control` warns that a driver cannot disable ASPM on a link the
+firmware keeps from the kernel only where the firmware left a requested state on, since r8169 asks
+for it on every board whose FADT denies the kernel ASPM, such as the MSI B460M of oro, whose
+firmware left ASPM off, and still receives `-EPERM`, so the driver never takes over ASPM it does not
+control; and `blacklist-duplicate-hash` reports at the level debug a hash the list of forbidden
+signatures of the firmware names twice, since the kernel forbids it once all the same. `discord` runs without the environment of bubblewrap that nixpkgs wraps around
 it, whose paths are those of NixOS, and its wrapper names the drivers of Vulkan below
 `/usr/share/vulkan/icd.d`, where the graphics of the hierarchy places them, and leaves the
 libraries of the drivers to the `LD_LIBRARY_PATH` of the session, which names them in the store.

@@ -8,7 +8,10 @@ follows the device manager.
 The device mapper creates the nodes of its volumes itself: the activation states
 `activation { udev_sync = 0 udev_rules = 0 }` to lvm, so it neither waits for the device manager
 nor leaves the nodes to its rules, and the interface states every volume as `/dev/mapper/<group>-<volume>`, every dash of
-both names doubled, as the device mapper names it.
+both names doubled, as the device mapper names it. Every command of lvm of an install runs with
+`--quiet` twice, since lvm still prints what it created or activated with one, so an install
+reports each layer once, in its own words, and a prompt of lvm, which none of them expects, ends the
+command instead of waiting.
 
 The running system receives the tools of lvm2, its configuration `/etc/lvm/lvm.conf`, which names
 the helper `lvresize_fs_helper`, and the rules of the device mapper for the device manager,

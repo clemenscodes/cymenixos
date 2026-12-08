@@ -14,6 +14,8 @@ let
     packages
     ports
     process
+    structure
+    type
     ;
   inherit (packages)
     coreutils
@@ -35,23 +37,33 @@ let
     protocol = "transmission_control_protocol";
     inherit port;
   };
-  daemon_invocation =
-    host_key_file: port:
-    process.invocation "${dropbear}/bin/dropbear" [
-      "-F"
-      "-E"
-      "-s"
+  forwarding_arguments = {
+    refusal = [
       "-j"
       "-k"
-      "-r"
-      host_key_file
-      "-p"
-      (toString port)
     ];
-  daemon_service = host_key_file: port: {
+    admission = [ "-j" ];
+  };
+  daemon_invocation =
+    remote_forwarding: host_key_file: port:
+    process.invocation "${dropbear}/bin/dropbear" (
+      [
+        "-F"
+        "-E"
+        "-s"
+      ]
+      ++ forwarding_arguments.${remote_forwarding}
+      ++ [
+        "-r"
+        host_key_file
+        "-p"
+        (toString port)
+      ]
+    );
+  daemon_service = remote_forwarding: host_key_file: port: {
     name = "dropbear-${toString port}";
     log.name = "dropbear-${toString port}";
-    invocation = daemon_invocation host_key_file port // {
+    invocation = daemon_invocation remote_forwarding host_key_file port // {
       environment.PATH = "/usr/local/bin:/usr/bin";
     };
   };
@@ -64,8 +76,14 @@ adapter {
     ports.flavors.network.protection.firewall
     ports.flavors.base.hierarchy
   ];
+  settings = structure "dropbear" {
+    remote_forwarding = structure.field (type.enumeration [
+      "refusal"
+      "admission"
+    ]) { default = "refusal"; };
+  };
   implementation =
-    { node, ... }:
+    { node, settings, ... }:
     let
       host_key_file = node.host_key.file;
       root_keys = node.authorized_keys.root or [ ];
@@ -101,7 +119,7 @@ adapter {
       errors = map account_error other_accounts;
       contributions = [
         (contribution ports.flavors.startup.init {
-          services = map (daemon_service host_key_file) node.ports;
+          services = map (daemon_service settings.remote_forwarding host_key_file) node.ports;
         })
         (contribution ports.flavors.network.protection.firewall {
           openings = map tcp_opening node.ports;

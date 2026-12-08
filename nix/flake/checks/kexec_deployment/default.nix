@@ -157,11 +157,20 @@ let
       fi
       sleep 2
     done
+    socat "UNIX-LISTEN:$PWD/card.socket,fork" SYSTEM:true &
+    card_relay=$!
+    export PCSCLITE_CSOCK_NAME="$PWD/card.socket"
+    deployment_status=0
     PATH="$PWD/programs:$PATH" ${cymenixos} deploy 127.0.0.1 ${target_generation} \
       --port ${forwarded_port} --image ${memory_image}/memory.tar --closure ${closure} \
       --overwrite ${target_serial} --passphrase-file ${passphrase_file} \
       --secret "$PWD/deployment_secret:${secret_target}" \
-      --image-secret "$PWD/image_host_key:/etc/ssh/ssh_host_ed25519_key"
+      --image-secret "$PWD/image_host_key:/etc/ssh/ssh_host_ed25519_key" ||
+      deployment_status=$?
+    kill "$card_relay"
+    if [ "$deployment_status" -ne 0 ]; then
+      exit "$deployment_status"
+    fi
     image_key=$(${dropbear}/bin/dropbearkey -y -f image_host_key | grep ^ssh-ed25519)
     image_key=$(printf '%s' "$image_key" | cut -d " " -f 2)
     image_hosts="''${TMPDIR:-/tmp}/cymenixos/deployment/127.0.0.1-${forwarded_port}"

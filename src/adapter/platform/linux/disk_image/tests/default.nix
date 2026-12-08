@@ -12,7 +12,7 @@ let
   stated_writing = disk_image.writing {
     inherit machine;
     disk_size = "2G";
-    store_placement = "share";
+    store_placement = "image";
     disk_passphrase = "test-passphrase";
     root_preparation = "/preparation";
     closure_roots = [ ];

@@ -34,7 +34,6 @@ let
       };
       store_path_files = {
         image = "''";
-        share = "''";
         closure = "${store_closure}/store-paths";
       };
       closure_copies = toString closure_room.copies;

@@ -48,11 +48,7 @@ in
     };
     expectation = {
       name = "processor_governor";
-      arguments = [
-        "frequency-set"
-        "--governor"
-        "performance"
-      ];
+      arguments = [ "performance" ];
       predecessors = [ "activation" ];
     };
   }

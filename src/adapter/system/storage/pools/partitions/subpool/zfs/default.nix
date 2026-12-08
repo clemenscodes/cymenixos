@@ -1,5 +1,6 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux) zfs_presence;
   inherit (builtins)
     attrNames
     listToAttrs
@@ -48,9 +49,7 @@ let
   '';
   pool_text = pool_name: ''
     pool_name=${escapeShellArg pool_name}
-    ${module_text}pool_presence() {
-      zpool list -H -o name "$pool_name" >&2
-    }
+    ${module_text}${zfs_presence.pool}
   '';
   layout_words = layout: optionalString (layout != null) "${layout} ";
   installation_programs =
@@ -86,7 +85,7 @@ let
             echo "zfs-probe: $absent_count of $# devices lack a member of $pool_name"
             exit ${toString status.contradiction}
           fi
-          if ! pool_presence && ! zpool import -N -f "$pool_name" >&2; then
+          if ! pool_presence "$pool_name" && ! zpool import -N -f "$pool_name" >&2; then
             echo "zfs-probe: the members on $* form no pool $pool_name"
             exit ${toString status.contradiction}
           fi
@@ -97,7 +96,7 @@ let
         name = "zfs-creation";
         runtimeInputs = runtime_inputs;
         text = ''
-          ${pool_text pool_name}if pool_presence; then
+          ${pool_text pool_name}if pool_presence "$pool_name"; then
             exit 0
           fi
           for device in "$@"; do
@@ -119,7 +118,7 @@ let
         name = "zfs-opening";
         runtimeInputs = runtime_inputs;
         text = ''
-          ${pool_text pool_name}if ! pool_presence; then
+          ${pool_text pool_name}if ! pool_presence "$pool_name"; then
             zpool import -N -f "$pool_name"
           fi
         '';
@@ -134,7 +133,7 @@ let
             exit 0
             ;;
           esac
-          if pool_presence; then
+          if pool_presence "$pool_name"; then
             zpool export "$pool_name"
           fi
         '';
@@ -144,7 +143,7 @@ let
         runtimeInputs = runtime_inputs;
         text = ''
           dataset="$1"
-          if zfs list -H -o name "$dataset" >&2; then
+          ${zfs_presence.dataset}if dataset_presence "$dataset"; then
             exit ${toString status.presence}
           fi
           exit ${toString status.absence}
@@ -155,7 +154,7 @@ let
         runtimeInputs = runtime_inputs;
         text = ''
           dataset="$1"
-          if ! zfs list -H -o name "$dataset" >&2; then
+          ${zfs_presence.dataset}if ! dataset_presence "$dataset"; then
             zfs create -o mountpoint=legacy "$dataset"
           fi
         '';

@@ -21,11 +21,14 @@ let
     ;
   inherit (lib)
     concatMapStrings
+    concatMapStringsSep
+    escapeShellArg
     getExe
+    optional
     optionals
     toLower
     ;
-  inherit (structure) field;
+  inherit (structure) field list_field;
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
   passphrase = structure "gnupg passphrase" {
@@ -59,6 +62,7 @@ adapter {
     package = field type.derivation { default = gnupg; };
     passphrase = field passphrase { default = { }; };
     smart_card = field smart_card { default = { }; };
+    forwarded_agents = list_field type.text;
   };
   implementation =
     {
@@ -185,9 +189,44 @@ adapter {
       session_binding_invocation =
         process.invocation "${session_binding}/bin/gpg-agent-session"
           [ ];
+      inherit (settings) forwarded_agents;
+      forwarding_presence = forwarded_agents != [ ];
+      shell_array =
+        name: words: "${name}=(${concatMapStringsSep " " escapeShellArg words})\n";
+      key_files = map (key: key.file) trusted_keys;
+      forwarded_signature = writeShellApplication {
+        name = "gpg-signature";
+        runtimeInputs = [
+          package
+          coreutils
+        ];
+        text =
+          shell_array "key_files" key_files
+          + shell_array "agent_names" forwarded_agents
+          + readFile ./forwarded_signature.sh;
+      };
+      forwarded_directories = writeShellApplication {
+        name = "gpg-forwarded-directories";
+        runtimeInputs = [
+          package
+          coreutils
+        ];
+        text = readFile ./forwarded_directories.sh;
+      };
+      directory_program = getExe forwarded_directories;
+      directory_invocation = process.invocation directory_program forwarded_agents;
+      directory_service = {
+        name = "gpg_forwarded_directories";
+        invocation = directory_invocation;
+      };
+      signing_program =
+        if forwarding_presence then
+          "${forwarded_signature}/bin/gpg-signature"
+        else
+          "${package}/bin/gpg2";
     in
     {
-      interface.signing_program = "${package}/bin/gpg2";
+      interface = { inherit signing_program; };
       contributions = [
         (contribution shell {
           initialization.body.zsh = shell_initialization;
@@ -210,7 +249,8 @@ adapter {
               name = "gpg_agent";
               invocation = agent_invocation;
             }
-          ];
+          ]
+          ++ optional forwarding_presence directory_service;
           session.services.graphical_session = [
             {
               name = "gpg_agent_session";

@@ -101,6 +101,22 @@ let
   prompt_instance = agent_instance {
     agent.adapters.gnupg.passphrase.prompt = packages.pinentry-tty;
   };
+  forwarded_instance = agent_instance {
+    agent.adapters.gnupg.forwarded_agents = [
+      "amaru"
+      "laptop"
+    ];
+  };
+  forwarded_signing_pattern = "/nix/store/[a-z0-9]{32}-gpg-signature/bin/gpg-signature";
+  directory_arguments =
+    let
+      services = home_values [ "session" "services" "login" ] forwarded_instance;
+      directory_service = head (
+        filter (service: service.name == "gpg_forwarded_directories") services
+      );
+      argument_text = argument: argument.text;
+    in
+    map argument_text directory_service.invocation.arguments;
 in
 [
   {
@@ -274,6 +290,28 @@ in
   {
     name = "the interface of gnupg names gpg2 as the program that signs";
     outcome = match signing_pattern default_instance.interface.signing_program;
+    expectation = [ ];
+  }
+  {
+    name = "gnupg with forwarded agents prepares the directory of every one at each login";
+    outcome = {
+      services = service_names forwarded_instance;
+      arguments = directory_arguments;
+    };
+    expectation = {
+      services = [
+        "gpg_agent"
+        "gpg_forwarded_directories"
+      ];
+      arguments = [
+        "amaru"
+        "laptop"
+      ];
+    };
+  }
+  {
+    name = "gnupg with forwarded agents signs through the agent whose card is touched first";
+    outcome = match forwarded_signing_pattern forwarded_instance.interface.signing_program;
     expectation = [ ];
   }
 ]

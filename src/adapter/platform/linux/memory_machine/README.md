@@ -6,7 +6,9 @@ the machine declares. It is the same for every machine: its root is squashfs in 
 the disk `memory`, written by the adapter `memory_image`, so the system lives in memory alone and
 touches no disk of the machine; its one flavor `console` runs runit, eudev, svlogd, the GNU
 userland, agetty on the `terminals` it receives, dbus, polkit and Nix, asks for a lease with
-udhcpc, and admits root through dropbear with the `authorized_keys` it receives alone. Its host name
+udhcpc, and admits root through dropbear with the `authorized_keys` it receives alone, with the
+`remote_forwarding` `admission`, so `cymenixos deploy` forwards the socket of pcscd of the person
+and the install decrypts the keys of the machine with the card of that person. Its host name
 is `cymenixos-memory`.
 
 A machine states its `processor`, the adapter of its microcode such as `intel`, the `terminals` of

@@ -1,6 +1,13 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) readFile;
   inherit (cymenixos.packages.linuxPackages) cpupower;
+  inherit (cymenixos.packages) lib writeShellApplication;
+  governor_program = writeShellApplication {
+    name = "processor-governor";
+    runtimeInputs = [ cpupower ];
+    text = readFile ./governor.sh;
+  };
   inherit (cymenixos)
     adapter
     contribution
@@ -27,9 +34,7 @@ adapter {
   implementation =
     { settings, ... }:
     let
-      governor_invocation = process.invocation "${cpupower}/bin/cpupower" [
-        "frequency-set"
-        "--governor"
+      governor_invocation = process.invocation (lib.getExe governor_program) [
         settings.governor
       ];
       governor_step = process.step "processor_governor" governor_invocation {

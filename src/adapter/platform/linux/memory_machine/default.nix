@@ -30,6 +30,7 @@ let
       remote.shell = {
         adapter = "dropbear";
         authorized_keys.root = authorized_keys;
+        adapters.dropbear.remote_forwarding = "admission";
       };
     };
     package_store.adapter = "nix";

@@ -1,0 +1,17 @@
+--- a/drivers/pci/pcie/aspm.c
++++ b/drivers/pci/pcie/aspm.c
+@@ -1420,10 +1420,12 @@
+ 	 * systems we have to observe the FADT ACPI_FADT_NO_ASPM bit and
+ 	 * the _OSC method), we can't honor that request.  Windows has
+ 	 * a similar mechanism using "PciASPMOptOut", which is also
+-	 * ignored in this situation.
++	 * ignored in this situation. Where the firmware left the requested
++	 * states off on the link, the request is met and nothing warns.
+ 	 */
+ 	if (aspm_disabled) {
+-		pci_warn(pdev, "can't disable ASPM; OS doesn't have ASPM control\n");
++		if (link->aspm_enabled & pci_calc_aspm_disable_mask(state))
++			pci_warn(pdev, "can't disable ASPM; OS doesn't have ASPM control\n");
+ 		return -EPERM;
+ 	}
+ 

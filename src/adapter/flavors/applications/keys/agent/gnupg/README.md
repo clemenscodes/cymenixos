@@ -39,3 +39,18 @@ time, quietly, where in batch mode without it gpg reports that no check is neede
 agent: an agent the activation started would own the socket, and the agent of the session would
 end at once and be restarted again and again. Its interface offers `gpg2` of its package as
 the program that signs.
+
+## Forwarded agents
+
+A machine without a card signs with the cards of the machines that reach it over SSH. Its setting
+`forwarded_agents` names those machines, none by default, such as `amaru` and `nani`. Each forwards
+the extra socket of its agent onto the socket of the home `~/.gnupg-remote-<name>` of this
+machine, whose directory below `/run/user/<id>/gnupg` gpg derives from that home, such as
+`d.dcawrbxhe78we73mg3936cs9` for `amaru`. The service `gpg_forwarded_directories` of every login,
+the program `forwarded_directories.sh`, creates each home and its directory of sockets, since sshd
+binds a forwarded socket only into a directory that exists. The program that signs is then
+`gpg-signature`, the script `forwarded_signature.sh`: every call of gpg but a signature goes to the
+gpg of the machine and its own keys; a signature asks every forwarded agent that answers at once,
+after it imported every trusted key into its home, and the card touched first signs, while the
+agent of every other machine closes its prompt as its client goes away. Without an answering
+agent, it reports that no card is reachable.

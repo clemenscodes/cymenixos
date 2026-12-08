@@ -1,5 +1,6 @@
 { cymenixos }:
 let
+  zfs_presence = import ../../zfs_presence { };
   mount_ownership = import ../ownership { inherit cymenixos; };
   inherit (builtins) concatStringsSep;
   inherit (cymenixos.packages)
@@ -29,14 +30,14 @@ let
       option_text = concatStringsSep "," ([ "defaults" ] ++ options);
       renewal_presence = lifetime == "start";
       snapshot_check = ''
-        if ! zfs list -H -t snapshot -o name "$dataset@${empty_snapshot}" >&2; then
+        if ! dataset_presence "$dataset@${empty_snapshot}"; then
       '';
       probe = writeShellApplication {
         name = "zfs-file-system-probe";
         runtimeInputs = [ zfs ];
         text = ''
-          dataset="$1"
-          if ! zfs list -H -o name "$dataset" >&2; then
+          ${zfs_presence.dataset}dataset="$1"
+          if ! dataset_presence "$dataset"; then
             exit ${toString status.absence}
           fi
           ${optionalString renewal_presence ''
@@ -50,8 +51,8 @@ let
         name = "zfs-file-system-creation";
         runtimeInputs = [ zfs ];
         text = ''
-          dataset="$1"
-          if ! zfs list -H -o name "$dataset" >&2; then
+          ${zfs_presence.dataset}dataset="$1"
+          if ! dataset_presence "$dataset"; then
             echo "error: zfs-file-system-creation: no dataset $dataset" >&2
             exit 1
           fi
