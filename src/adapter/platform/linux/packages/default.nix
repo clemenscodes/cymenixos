@@ -429,6 +429,7 @@ let
       structuredExtraConfig = {
         IMA_DISABLE_HTABLE = packages.lib.kernel.yes;
         CFG80211_WEXT = packages.lib.mkForce packages.lib.kernel.no;
+        MEM_ALLOC_PROFILING_ENABLED_BY_DEFAULT = packages.lib.mkForce packages.lib.kernel.no;
       };
       kernelPatches = linux.kernelPatches ++ map kernel_patch kernel_patch_names;
     };

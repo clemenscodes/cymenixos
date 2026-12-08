@@ -14,7 +14,13 @@ IMA without it, so the device mapper warns at its start that duplicate measureme
 unrecorded, while the platform loads no policy of IMA and IMA measures nothing. It is built without
 `CONFIG_CFG80211_WEXT`, the wireless extensions over cfg80211, which no program of the platform
 needs, since every one speaks nl80211, and whose use, such as by Chromium in Electron, warns that
-it stops working. Its patches in `foreign_code` keep the log of the kernel free of warnings about
+it stops working. Its profiling of allocations starts off, without
+`CONFIG_MEM_ALLOC_PROFILING_ENABLED_BY_DEFAULT`: the kernel of nixpkgs records the caller of every
+allocation from its start, a tool of debugging that costs memory and time at every allocation and
+warns that it failed to create the vector of a slab where an atomic allocation of its records
+fails under the pressure of the cache of pages, while nothing of the platform reads those records.
+`sysctl vm.mem_profiling=1` turns it on where a person debugs the memory of the kernel. Its
+patches in `foreign_code` keep the log of the kernel free of warnings about
 what works: `acpi-dsm-without-handle` lets `acpi_evaluate_dsm` answer nothing for a device without
 a node of ACPI, as iwlwifi asks under a firmware without one, where it warned that the evaluation
 failed; `btintel-reset-method-absence` reports a missing method `_PRR` of the Bluetooth of Intel at
