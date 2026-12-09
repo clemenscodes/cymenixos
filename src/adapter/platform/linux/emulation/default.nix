@@ -23,6 +23,7 @@
   shadow,
   socat,
   stdenvNoCC,
+  swtpm,
   util-linux,
   writeShellApplication,
   writeText,
@@ -496,8 +497,24 @@ let
         rescue_expectation ? false,
         emulator ? qemu_kvm,
         firmware_variables ? null,
+        trusted_platform_module ? false,
       }:
       let
+        measuring_firmware = OVMF.override { tpmSupport = true; };
+        uefi_firmware = if trusted_platform_module then measuring_firmware else OVMF;
+        module_arguments = optionalString trusted_platform_module (
+          "-chardev socket,id=module,path=module.socket "
+          + "-tpmdev emulator,id=module,chardev=module -device tpm-tis,tpmdev=module"
+        );
+        module_start = optionalString trusted_platform_module ''
+          mkdir --parents module_state
+          rm --force module.socket
+          swtpm socket --tpm2 --tpmstate dir=module_state \
+            --ctrl type=unixio,path=module.socket --flags startup-clear &
+          until [ -S module.socket ]; do
+            sleep 0.05
+          done
+        '';
         plan_error_reports = optional (!rescue_expectation) "error: cymenixos plan: ";
         machine_error_reports = plan_error_reports ++ [
           "Kernel panic"
@@ -521,7 +538,7 @@ let
           payload = "-cdrom ${boot_payload} -boot d";
           firmware = "-bios ${firmware_image}";
           disk = "-boot c";
-          uefi = "-bios ${OVMF.fd}/FV/OVMF.fd -boot c";
+          uefi = "-bios ${uefi_firmware.fd}/FV/OVMF.fd -boot c";
           optical_disc = "-boot d";
           kernel = "${kernel_arguments} -append '${kernel_command_line}'";
         };
@@ -729,6 +746,7 @@ let
             "-smp 4"
             "-m ${memory}"
             display_arguments
+            module_arguments
             "-display none"
             "-no-reboot"
           ]
@@ -745,7 +763,8 @@ let
             openssh
             emulator
             socat
-          ];
+          ]
+          ++ optional trusted_platform_module swtpm;
           requiredSystemFeatures = [ "kvm" ];
           buildPhase = ''
             format_seconds() {
@@ -785,7 +804,7 @@ let
               fi
               rm --force console.socket
               touch serial.log
-              boot_start=$(date +%s%N)
+              ${module_start}boot_start=$(date +%s%N)
               boot_deadline=$((boot_start + ${toString boot_bound_nanoseconds}))
               boot_milliseconds=""
               qemu-system-x86_64 ${qemu_arguments} "''${source_arguments[@]}" \

@@ -25,6 +25,10 @@ and its `writer`, the program that writes their archive below the directory it r
 writer of a disk places the archive the first start reads, as the transition writes it at every
 later start.
 
+It receives the `measured_programs` of other ports, which a bootloader that predicts the
+measurement of its starts runs once it has written its menu, with the program of that measurement
+as their argument, such as the program that seals the host key of an endpoint in the TPM.
+
 It receives the `growths` of other ports, the programs that grow the volume of the boot files, such
 as `lvm-volume-growth` of the subpool `lvm`, and states them with its `files`, so `boot.json`
 names them. Before a transition writes boot files, it computes the bytes the files it lacks need,

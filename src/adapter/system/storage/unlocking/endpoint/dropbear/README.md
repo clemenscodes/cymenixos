@@ -21,6 +21,24 @@ machine answers with one key before and after its unlock and a client knows it o
 a key with `dropbearkey` at every start until the early archive contains one, before `tcpsvd`
 starts, so every connection of one start meets the same key.
 
+With the `host_key_store` `trusted_platform_module`, no early file contains the key, and the private
+key is on no partition in plaintext. The adapter hands the bootloader its program
+`endpoint-sealing` as a measured program, which the bootloader runs with its measurement once it
+has written its menu, at every boot, switch and installation, after the provisioning placed the
+host key: it converts the key into the format of dropbear in a directory below `/run` it removes
+again, removes every index of NV from `sealing_index` to the eighth after it, and defines one index
+per entry of the menu, for the first eight entries, with the attributes `ownerwrite|policyread` and
+the policy of the PCRs 4 and 9 the measurement predicts for that entry, and writes the key there.
+No index admits a read through the hierarchy of the owner, so only a start that the firmware, GRUB,
+the kernel, its command line and its initramfs measured as predicted reads it. Where the host key
+is missing, the sealing fails, so an installation never ends with a machine that no endpoint
+reaches, and it never creates a key, so a provisioned key is never replaced; without a TPM it seals
+nothing. The step `endpoint session` reads every such index with a policy session of the PCRs 4 and
+9 through `tpm2` of tpm2-tools, which the initramfs contains as `/bin/tpm2` with the TCTI of
+tpm2-tss for `/dev/tpmrm0`, writes the key it reads as the host key of dropbear and starts
+`tcpsvd`; where the machine has no TPM or no index releases a key, it reports so on the console and starts no endpoint, and
+the unlock waits for the console.
+
 A session hands a typed key to the unlock with `/bin/unlock`, which reads one line, without its
 echo on a terminal, and writes it into the `pipe` of the unlocking, as the console does, so the
 unlock opens what the first key that arrives opens. Where a step of the initramfs fails, the

@@ -45,7 +45,10 @@ stick in the boot menu of a real BIOS, and a blank disk never comes before them.
 With the `boot_source` `secure_uefi`, QEMU starts OVMF built with Secure Boot, its code read only
 and the store of its variables from `firmware_variables`, of the gate or of a single boot, in a
 snapshot, so every boot starts from the same keys and a gate states the keys of Secure Boot as a
-file of variables.
+file of variables. With `trusted_platform_module`, every boot of the gate has a TPM 2.0 of
+`swtpm` behind `tpm-tis`, whose state lives in the build directory across all boots of the gate,
+and the `uefi` start is an OVMF built with its measurements, so a gate seals and unseals across
+starts.
 The gate writes its disks in a derivation of their own, `<name>-disk`, and places them at each start by
 a clone of that output, so a change of the probes, the inputs or the reports of a gate boots the
 same disks again without writing them, and only a change of the machine writes them anew.

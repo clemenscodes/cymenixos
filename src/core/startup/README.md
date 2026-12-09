@@ -32,4 +32,8 @@ The work of a bootloader is its `early_files`, each an `early_file`, a `path` in
 and a `source` on the machine, a file of the machine itself that the initramfs reads, such as a
 key file or the location of the swap to resume from. The bootloader hands them to the initramfs
 beside its image, readable with the authority of the machine alone, since an early file may be a
-secret, so that none enters the store.
+secret, so that none enters the store. Its `growths` are the programs that grow the volume of the
+boot files, and its `measured_programs` the programs that receive the measurement of the start, a
+program of the bootloader that prints the predicted PCRs of every entry of its menu, as their only
+argument, once the bootloader has written its menu, such as the program that seals the host key of
+an endpoint in the TPM.

@@ -30,6 +30,7 @@ let
   boot_work = structure "boot work" {
     early_files = list_field early_file;
     growths = list_field type.text;
+    measured_programs = list_field type.text;
   };
   kernel_work = structure "kernel work" {
     parameters = list_field type.text;

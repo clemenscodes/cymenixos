@@ -16,6 +16,7 @@ let
   archive = early_archive { inherit packages process storage; };
   appearance = import ./appearance { inherit packages process; };
   signature = import ./signature { inherit packages process; };
+  measurement = import ./measurement { inherit packages; };
   submenu = structure "submenu" {
     title = field type.text { };
     menu_path = field type.text { };
@@ -52,11 +53,24 @@ let
       settings,
       contributions,
       efi_signer ? null,
+      efi_loader ? null,
     }:
     let
       inherit (node) files menu;
       menu_location = boot_menu.location files.mount_point;
       early_files = contribution.values [ "early_files" ] contributions;
+      measured_programs = contribution.values [ "measured_programs" ] contributions;
+      measurement_program = measurement {
+        inherit (files) mount_point;
+        inherit menu_path efi_loader;
+      };
+      measurement_path = "${measurement_program}/bin/boot-measurement";
+      measured_step =
+        program:
+        process.step "measured ${baseNameOf program}" (process.invocation program [
+          measurement_path
+        ]) { };
+      measured_steps = map measured_step measured_programs;
       archive_part = archive {
         inherit early_files menu_location;
         boot_directory = files.directory;
@@ -114,12 +128,13 @@ let
       transition_steps =
         transition_look_steps ++ transition_archive_steps ++ link_steps;
       boot_steps = look.steps ++ archive_part.steps ++ link_steps;
-      transition_presence = boot_steps != [ ] || signature_part.steps != [ ];
+      signature_steps = signature_part.steps ++ measured_steps;
+      transition_presence = boot_steps != [ ] || signature_steps != [ ];
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         steps = {
           transition = transition_steps;
           boot = boot_steps;
-          signature = signature_part.steps;
+          signature = signature_steps;
         };
       };
     in

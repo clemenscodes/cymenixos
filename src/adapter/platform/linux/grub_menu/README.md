@@ -16,6 +16,16 @@ look of the menu before the first start of a generation, even where another syst
 point of the boot files is the `location` of `platform.boot_menu`, so the menu and the writers of
 the disks name every boot file the same way.
 
+It receives the `measured_programs` of other ports and runs each in the plan `signature` with the
+path of its measurement, `boot-measurement`, which prints for every entry of the menu the PCR 4
+and the PCR 9 of SHA-256 that its start measures, in hexadecimal, and the path of its kernel. PCR 4
+replays the events of the firmware before its first application from the event log of the
+current start, then extends the Authenticode hash of `EFI/BOOT/BOOTX64.EFI` of the installation of
+the bootloader and of the kernel, from `pesign`, and PCR 9 extends the SHA-256 of the command line
+`BOOT_IMAGE=<kernel> <parameters>` in UTF-16LE with its terminating zero and of the initramfs, as
+the stub of the kernel measures them. An entry that loads several initramfs files, and a GRUB that
+is no application of EFI, are errors, since their measurement is not predicted.
+
 Its setting `signature` names the `public_keys` of the cards and maybe the `signer`, so the part
 `signature` signs the menu and the boot files in the plan `signature` with the card plugged into
 the machine, for a GRUB in a flash that checks signatures.

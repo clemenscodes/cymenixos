@@ -72,11 +72,12 @@ in
     ];
   }
   {
-    name = "the work of a bootloader states the early files of the initramfs and its growths";
+    name = "the work of a bootloader states the early files, its growths and measured programs";
     outcome = attrNames work.boot.fields;
     expectation = [
       "early_files"
       "growths"
+      "measured_programs"
     ];
   }
   {
