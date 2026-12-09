@@ -34,18 +34,29 @@ let
       echo "endpoint: this machine has no TPM, so no endpoint starts"
       exit 0
     fi
-    handles=$(/bin/tpm2 getcap handles-nv-index | tr '[:upper:]' '[:lower:]')
+    /bin/tpm2 startauthsession -S /run/sealing.trial
+    /bin/tpm2 policypcr -S /run/sealing.trial -l sha256:4,9 -L /run/sealing.policy > /dev/null
+    /bin/tpm2 flushcontext /run/sealing.trial
+    rm -f /run/sealing.trial
+    policy=$(od -A n -v -t x1 /run/sealing.policy | tr -d ' \n')
+    rm -f /run/sealing.policy
+    releases=$(/bin/tpm2 nvreadpublic | awk -v policy="$policy" '
+      /^0x/ { handle = tolower(substr($1, 1, length($1) - 1)) }
+      $1 == "size:" { size = $2 }
+      $1 == "authorization" && tolower($3) == policy { print handle, size }
+    ')
     slot=0
     while [ ! -e ${host_key_path} ] && [ "$slot" -lt ${toString sealing_slots} ]; do
       index=$(( ${toString sealing_index} + slot ))
       slot=$(( slot + 1 ))
-      case "$handles" in
-      *"$(printf '0x%x' "$index")"*) ;;
-      *) continue ;;
-      esac
+      handle=$(printf '0x%x' "$index")
+      size=$(echo "$releases" | awk -v handle="$handle" '$1 == handle { print $2 }')
+      if [ -z "$size" ]; then
+        continue
+      fi
       /bin/tpm2 startauthsession --policy-session -S /run/sealing.session
       /bin/tpm2 policypcr -S /run/sealing.session -l sha256:4,9 > /dev/null
-      if /bin/tpm2 nvread "$index" -P session:/run/sealing.session \
+      if /bin/tpm2 nvread "$index" --size "$size" -P session:/run/sealing.session \
         -o ${host_key_path}; then
         echo "endpoint: the TPM released the host key of slot $slot"
       else

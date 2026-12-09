@@ -42,6 +42,7 @@ use transition_application::rights::parts::RightsParts;
 use transition_application::secret_sealing::SealingRequest;
 use transition_application::secret_sealing::SecretSealing;
 use transition_application::secret_sealing::parts::SecretSealingParts;
+use transition_application::storage::boot_code_request::BootCodeRequest;
 use transition_application::storage::confirmation::Confirmation;
 use transition_application::storage::deployment::Deployment;
 use transition_application::storage::deployment::parts::DeploymentParts;
@@ -477,11 +478,13 @@ impl Program {
             return self.update_exit_code(location, build_arguments, TransitionKind::Boot);
         };
         let outcome = try_resolve_store_path(generation_path).and_then(|store_generation| {
-            let boot = match root {
-                Some(_) => self.transition.try_boot(&store_generation),
-                None => self.deployment.try_boot(&store_generation),
-            };
-            boot.map(|()| vec![format!("next boot {store_generation}")])
+            if root.is_some() {
+                self.transition.try_boot(&store_generation)?;
+            } else {
+                self.deployment.try_boot(&store_generation)?;
+                self.try_renew_boot_code(&store_generation)?;
+            }
+            Ok(vec![format!("next boot {store_generation}")])
         });
         outcome_exit_code(outcome)
     }
@@ -497,11 +500,18 @@ impl Program {
             return self.update_exit_code(location, build_arguments, TransitionKind::Switch);
         };
         let outcome = try_resolve_store_path(generation_path).and_then(|store_generation| {
-            self.transition
-                .try_switch(&store_generation)
-                .map(|_cost| vec![format!("switched to {store_generation}")])
+            self.transition.try_switch(&store_generation)?;
+            self.try_renew_boot_code(&store_generation)?;
+            Ok(vec![format!("switched to {store_generation}")])
         });
         outcome_exit_code(outcome)
+    }
+
+    fn try_renew_boot_code(&self, store_generation: &str) -> Result<(), Error> {
+        let request = BootCodeRequest {
+            generation: store_generation.to_owned(),
+        };
+        self.storage.dispatch_command(request)
     }
 }
 

@@ -1124,7 +1124,31 @@ impl<C: StorageComposition> Walk<'_, C> {
         Ok(())
     }
 
-    pub(crate) fn try_install_boot_code(&self) -> Result<(), Error> {
+    pub(crate) fn try_find_root_disks(&mut self) -> Result<(), Error> {
+        let declaration = self.declaration;
+        let Some(root_pool) = declaration.maybe_root_pool() else {
+            return Ok(());
+        };
+        for role in root_pool.roles() {
+            let disk = declaration.maybe_disk(role).ok_or_else(|| {
+                let description = format!("no disk states the role {role}");
+                Error::StorageDeclaration { description }
+            })?;
+            let device = self
+                .service
+                .disk_finder()
+                .try_find_disk(disk)
+                .map_err(|error| storage_error("disk finder", &error))?;
+            let place = DiskPlace {
+                pool: root_pool.name().clone(),
+                role: role.clone(),
+            };
+            self.disks.insert(place, device);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn try_install_boot_code(&self, root: &str) -> Result<(), Error> {
         let declaration = self.declaration;
         let Some(root_pool) = declaration.maybe_root_pool() else {
             return Ok(());
@@ -1155,7 +1179,7 @@ impl<C: StorageComposition> Walk<'_, C> {
             }
         }
         if let Some(tree) = boot_code.maybe_boot_tree() {
-            let target = format!("{INSTALLATION_ROOT}{}", boot_code.boot_mount_point());
+            let target = format!("{root}{}", boot_code.boot_mount_point());
             self.service
                 .tree_placement()
                 .try_place_tree(tree.text(), &target)

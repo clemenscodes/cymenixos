@@ -33,8 +33,10 @@ No index admits a read through the hierarchy of the owner, so only a start that 
 the kernel, its command line and its initramfs measured as predicted reads it. Where the host key
 is missing, the sealing fails, so an installation never ends with a machine that no endpoint
 reaches, and it never creates a key, so a provisioned key is never replaced; without a TPM it seals
-nothing. The step `endpoint session` reads every such index with a policy session of the PCRs 4 and
-9 through `tpm2` of tpm2-tools, which the initramfs contains as `/bin/tpm2` with the TCTI of
+nothing. The step `endpoint session` computes the policy of the current PCRs 4 and 9 in a trial
+session, compares it with the authorization policy `tpm2 nvreadpublic` states for every index, and
+reads only an index whose policy matches, with its size and a policy session of the same PCRs, so
+no read fails and no error of the TPM reaches the console. It runs `tpm2` of tpm2-tools, which the initramfs contains as `/bin/tpm2` with the TCTI of
 tpm2-tss for `/dev/tpmrm0`, writes the key it reads as the host key of dropbear and starts
 `tcpsvd`; where the machine has no TPM or no index releases a key, it reports so on the console and starts no endpoint, and
 the unlock waits for the console.

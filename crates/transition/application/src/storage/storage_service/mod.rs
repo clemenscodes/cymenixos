@@ -27,6 +27,7 @@ use crate::port::storage::partition_table::PartitionTable;
 use crate::port::storage::report_sink::ReportSink;
 use crate::port::storage::tree_placement::CopyOwnership;
 use crate::port::storage::tree_placement::TreePlacement;
+use crate::storage::boot_code_request::BootCodeRequest;
 use crate::storage::composition::StorageComposition;
 use crate::storage::confirmation::Confirmation;
 use crate::storage::declaration_presence::DeclarationPresence;
@@ -51,6 +52,7 @@ use transition_core_storage_placement::layout::parts::LayoutParts;
 use transition_core_storage_placement::layout_factory::LayoutFactory;
 
 pub const INSTALLATION_ROOT: &str = "/mnt";
+const RUNNING_ROOT: &str = "";
 
 pub struct StorageService<C: StorageComposition> {
     declaration_source: C::DeclarationSource,
@@ -408,7 +410,7 @@ impl<C: StorageComposition> StorageService<C> {
             .try_bind_system_trees(INSTALLATION_ROOT)
             .map_err(|error| storage_error("mount table", &error))?;
         self.transition.try_boot(&request.generation)?;
-        walk.try_install_boot_code()?;
+        walk.try_install_boot_code(INSTALLATION_ROOT)?;
         self.mount_table
             .try_unmount_tree(INSTALLATION_ROOT)
             .map_err(|error| storage_error("mount table", &error))
@@ -459,6 +461,18 @@ impl<C: StorageComposition> SynchronousCommandHandler<InstallationRequest> for S
 
     fn dispatch_command(&self, request: InstallationRequest) -> Self::Outcome {
         self.try_install(&request)
+    }
+}
+
+impl<C: StorageComposition> SynchronousCommandHandler<BootCodeRequest> for StorageService<C> {
+    type Outcome = Result<(), Error>;
+
+    fn dispatch_command(&self, request: BootCodeRequest) -> Self::Outcome {
+        let declaration = self.try_read_declaration(&request.generation)?;
+        let key_choice = KeyChoice::default();
+        let mut walk = self.walk(&declaration, &key_choice, &[], Phase::Migration);
+        walk.try_find_root_disks()?;
+        walk.try_install_boot_code(RUNNING_ROOT)
     }
 }
 

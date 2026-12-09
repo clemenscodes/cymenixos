@@ -4,6 +4,7 @@
   core,
   coreutils,
   emulation,
+  gawk,
   gnused,
   lib,
   nix,
@@ -76,17 +77,39 @@ let
       disks.adapter = "device";
     };
   };
+  system_partition_type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
   alteration_probe = writeShellApplication {
     name = "initramfs-alteration";
     runtimeInputs = [
       coreutils
+      gawk
       gnused
+      util-linux
     ];
     text = ''
       marker=/var/lib/endpoint/altered
       if [ -e "$marker" ]; then
         exit 0
       fi
+      partition=$(lsblk --noheadings --raw --paths --output PATH,PARTTYPE |
+        awk '$2 == "${system_partition_type}" { print $1 }')
+      loader=/run/system_partition/EFI/BOOT/BOOTX64.EFI
+      mkdir --parents /run/system_partition
+      mount "$partition" /run/system_partition
+      truncate --size 0 "$loader"
+      umount /run/system_partition
+      generation=$(readlink /run/cymenixos/generation)
+      if ! ${cymenixos} boot "''${generation%%/flavors/*}"; then
+        ${report_program} "error: probe: boot status $?"
+        exit 1
+      fi
+      mount "$partition" /run/system_partition
+      if [ ! -s "$loader" ]; then
+        ${report_program} "error: probe: the boot left GRUB empty on $partition"
+        exit 1
+      fi
+      umount /run/system_partition
+      ${report_program} "probe: boot code renewed"
       sed --quiet "s/.*if ! initrd \\([^;]*\\);.*/\\1/p" /boot/grub/grub.cfg |
         while read -r image; do
           ${report_program} "probe: before $(sha256sum "/boot$image")"
