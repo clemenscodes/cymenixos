@@ -149,6 +149,10 @@ impl RemoteHost for RemoteHostFixture {
         Ok(self.challenge.borrow().clone())
     }
 
+    fn try_open_shell(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
+        self.try_record("shell", format!("shell {}", address_text(address)))
+    }
+
     fn try_send_unlock_line(&self, address: &RemoteAddress, line: &str) -> Result<(), Self::Error> {
         self.try_record("unlock", format!("unlock {}", address_text(address)))?;
         self.unlock_lines.borrow_mut().push(line.to_owned());

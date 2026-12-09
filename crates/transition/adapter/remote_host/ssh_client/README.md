@@ -43,6 +43,8 @@ and the endpoint of the unlocking admit root alone, and every session there is r
   global known hosts, where the address of the machine names the host key of its running system.
 - The closure is sent with a line of progress every ten seconds on standard error: the gigabytes
   sent of the `total-nar-size` of the closure, the rate and the minutes left.
+- After the unlock, the shell waits up to five minutes until the running system admits the
+  `source_account` with the known hosts of the person, then opens an interactive session there.
 - After the restart, the deployment waits for the endpoint of the unlocking up to fifteen
   minutes, reading its challenge every two seconds, and reports the error of the last attempt
   where none answers.

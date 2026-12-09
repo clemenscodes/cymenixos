@@ -30,6 +30,7 @@ const DEPLOYMENT_DIRECTORY: &str = "/run/cymenixos/deployment";
 const DEPARTURE_BOUND: Duration = Duration::from_secs(120);
 const ARRIVAL_BOUND: Duration = Duration::from_secs(600);
 const ENDPOINT_BOUND: Duration = Duration::from_mins(15);
+const SYSTEM_BOUND: Duration = Duration::from_mins(5);
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(10);
 const TENTH_GIGABYTE: u64 = 100_000_000;
 const MEGABYTE: u64 = 1_000_000;
@@ -825,6 +826,43 @@ impl remote_host::RemoteHost for RemoteHost {
             "ssh",
             &format!("no endpoint answered: {}", last_complaint.trim()),
         ))
+    }
+
+    fn try_open_shell(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
+        self.source_host.set(SourceHost::RunningSystem);
+        let start = Instant::now();
+        writeln!(
+            std::io::stderr(),
+            "cymenixos: deployment: waits for the system of {} to admit {}",
+            address.host,
+            self.source_account
+        )
+        .ok();
+        loop {
+            let output = self
+                .session(address, HostKind::Source)
+                .arg("true")
+                .stdin(Stdio::null())
+                .output()
+                .map_err(|error| command_error("ssh", &error))?;
+            if output.status.success() {
+                break;
+            }
+            if start.elapsed() >= SYSTEM_BOUND {
+                let last_complaint = String::from_utf8_lossy(&output.stderr);
+                return Err(command_error(
+                    "ssh",
+                    &format!("the system admits nobody: {}", last_complaint.trim()),
+                ));
+            }
+            thread::sleep(ATTEMPT_PAUSE);
+        }
+        report("system answers", start);
+        self.session(address, HostKind::Source)
+            .arg("-t")
+            .status()
+            .map_err(|error| command_error("ssh", &error))?;
+        Ok(())
     }
 
     fn try_send_unlock_line(&self, address: &RemoteAddress, line: &str) -> Result<(), Self::Error> {

@@ -343,7 +343,9 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             card_reader: &self.card_reader,
             passphrase_source: &self.passphrase_source,
         };
-        try_answer_challenge(&ports, address, &challenge_text)
+        try_answer_challenge(&ports, address, &challenge_text)?;
+        host.try_open_shell(address)
+            .map_err(|error| remote_error("shell", &error))
     }
 }
 
@@ -571,7 +573,7 @@ mod tests {
     }
 
     #[test]
-    fn a_deployment_of_a_machine_with_cards_unlocks_it_after_its_restart() {
+    fn a_deployment_of_a_machine_with_cards_unlocks_it_and_opens_a_shell_after_its_restart() {
         let deployment = deployment_factory(None, enrolled_declaration());
 
         let outcome = deployment.try_deploy(&realised_request());
@@ -581,7 +583,7 @@ mod tests {
         let tail: Vec<&str> = steps
             .iter()
             .rev()
-            .take(3)
+            .take(4)
             .rev()
             .map(String::as_str)
             .collect();
@@ -590,7 +592,8 @@ mod tests {
             vec![
                 "restart 192.0.2.1:22",
                 "endpoint 192.0.2.1:22",
-                "unlock 192.0.2.1:22"
+                "unlock 192.0.2.1:22",
+                "shell 192.0.2.1:22"
             ]
         );
     }

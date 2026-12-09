@@ -73,5 +73,7 @@ pub trait RemoteHost {
 
     fn try_await_endpoint(&self, address: &RemoteAddress) -> Result<String, Self::Error>;
 
+    fn try_open_shell(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
+
     fn try_send_unlock_line(&self, address: &RemoteAddress, line: &str) -> Result<(), Self::Error>;
 }
