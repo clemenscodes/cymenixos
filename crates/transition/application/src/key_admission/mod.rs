@@ -35,6 +35,14 @@ fn admission_error(description: &impl ToString) -> Error {
     }
 }
 
+const FLAVOR_SEPARATOR: &str = "/flavors/";
+
+fn machine_generation(current_generation: &str) -> &str {
+    current_generation
+        .split_once(FLAVOR_SEPARATOR)
+        .map_or(current_generation, |(machine, _)| machine)
+}
+
 impl<C: StorageComposition> KeyAdmission<C> {
     pub fn try_admit(&self) -> Result<(), Error> {
         let current_generation = self
@@ -46,7 +54,7 @@ impl<C: StorageComposition> KeyAdmission<C> {
         };
         let declaration = self
             .declaration_source
-            .try_read_declaration(&path)
+            .try_read_declaration(machine_generation(&path))
             .map_err(|error| admission_error(&error))?;
         let Some(enrollment) = declaration
             .maybe_unlocking()
@@ -88,7 +96,7 @@ mod tests {
         journal: &Rc<RefCell<StorageJournal>>,
     ) -> KeyAdmission<CompositionFixture> {
         let state_store = StateStoreFixture::default();
-        state_store.insert_current_generation("/nix/store/a-generation");
+        state_store.insert_current_generation("/nix/store/a-generation/flavors/console");
         let storage = || {
             StorageFake::from(StorageFakeParts {
                 declaration: declaration.clone(),
@@ -118,6 +126,18 @@ mod tests {
 
         assert_eq!(outcome, Ok(()));
         assert_eq!(journal.borrow().runs, vec![format!("{ADDITION} ")]);
+    }
+
+    #[test]
+    fn the_declaration_is_in_the_generation_of_the_running_flavor() {
+        assert_eq!(
+            machine_generation("/nix/store/a-generation/flavors/desktop"),
+            "/nix/store/a-generation"
+        );
+        assert_eq!(
+            machine_generation("/nix/store/a-generation"),
+            "/nix/store/a-generation"
+        );
     }
 
     #[test]
