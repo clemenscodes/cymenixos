@@ -5,7 +5,8 @@ kexec, as the owner decided on 2026-12-04, so `cymenixos install` brings its dis
 the machine declares. It is the same for every machine: its root is squashfs in a pool `memory` on
 the disk `memory`, written by the adapter `memory_image`, so the system lives in memory alone and
 touches no disk of the machine; its one flavor `console` runs runit, eudev, svlogd, the GNU
-userland, agetty on the `terminals` it receives, dbus, polkit and Nix, asks for a lease with
+userland, the service `status` of the part `status` on the `terminals` it receives, which offers no
+login there and shows the addresses and the host key, dbus, polkit and Nix, asks for a lease with
 udhcpc, and admits root through dropbear with the `authorized_keys` it receives alone, with the
 `remote_forwarding` `admission`, so `cymenixos deploy` forwards the socket of pcscd of the person
 and the install decrypts the keys of the machine with the card of that person. Its host name

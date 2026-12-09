@@ -4,23 +4,32 @@ let
     processor = "intel";
     authorized_keys = [ "ssh-ed25519 AAAA owner" ];
     terminals = [ "tty1" ];
+    status.invocation = host_key: terminals: {
+      program = "/nix/store/a-memory-status/bin/memory-status";
+      arguments = [ host_key ] ++ terminals;
+    };
     extension.virtualization.hardware.adapter = "qemu";
   };
   console = configuration.flavors.console;
 in
 [
   {
-    name = "the memory machine admits root with the stated keys alone and lives in memory";
+    name = "the memory machine admits root by its keys alone, shows its status, lives in memory";
     outcome = {
       keys = console.network.remote.shell.authorized_keys;
-      inherit (console.session.login) terminals;
+      status = console.services.programs.status.handoff.arguments;
+      login = console.session.login or null;
       processor = configuration.system.hardware.processor.adapter;
       disks = configuration.system.storage.disks.adapter;
       virtualization = console.virtualization.hardware.adapter;
     };
     expectation = {
       keys.root = [ "ssh-ed25519 AAAA owner" ];
-      terminals = [ "tty1" ];
+      status = [
+        "/etc/ssh/ssh_host_ed25519_key"
+        "tty1"
+      ];
+      login = null;
       processor = "intel";
       disks = "memory_image";
       virtualization = "qemu";

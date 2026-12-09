@@ -39,10 +39,10 @@ stdenvNoCC.mkDerivation {
       -device usb-storage,bus=stick_bus.0,drive=stick &
     qemu=$!
     deadline=$((SECONDS + 120))
-    until grep --quiet --text "cymenixos-memory login:" serial.log; do
+    until grep --quiet --text "It waits for cymenixos deploy over SSH as root" serial.log; do
       if [ "$SECONDS" -ge "$deadline" ] || ! kill -0 "$qemu"; then
         tail --lines 40 serial.log
-        echo "error: memory_stick: the stick reached no login prompt"
+        echo "error: memory_stick: the stick showed no status of the system in memory"
         exit 1
       fi
       sleep 1

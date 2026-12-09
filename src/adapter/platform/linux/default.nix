@@ -31,6 +31,10 @@ let
   crate_families = import ../../../../crates { inherit callPackage lib; };
   disk_image = callPackage ./disk_image { };
   memory_stick = callPackage ./memory_stick { };
+  memory_status = import ./memory_machine/status {
+    inherit packages;
+    inherit (core) process;
+  };
   emulation = callPackage ./emulation { inherit core disk_image; };
   package_fixes = _: previous: import ./packages { packages = previous; };
   command_wrapper = import ./command_wrapper {
@@ -380,7 +384,9 @@ let
         authorized_keys = endpoint.authorized_keys or [ ];
         terminals = [ "tty1" ];
       };
-      memory_machine = machine_value (import ./memory_machine memory_settings);
+      memory_machine = machine_value (
+        import ./memory_machine (memory_settings // { status = memory_status; })
+      );
       memory_image = disk_image.image memory_machine;
       generation = store_generation // {
         closure = closureInfo { rootPaths = [ store_generation ]; };
@@ -529,7 +535,11 @@ let
     inherit cymenixos configuration load;
     machine = machine_value;
     reference = machine_reference;
-    memory_machine = settings: machine_value (import ./memory_machine settings);
+    memory_machine =
+      settings:
+      machine_value (
+        import ./memory_machine (settings // { status = memory_status; })
+      );
     inherit emulation;
     disk_image = disk_image.image;
     inherit memory_stick;

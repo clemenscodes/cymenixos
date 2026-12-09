@@ -2,9 +2,12 @@
   processor,
   authorized_keys,
   terminals,
+  status,
   extension ? { },
 }:
 let
+  host_key = "/etc/ssh/ssh_host_ed25519_key";
+  status_invocation = status.invocation host_key terminals;
   memory_flavor = {
     startup = {
       kernel.adapter = "linux";
@@ -17,9 +20,12 @@ let
       logging.adapter = "svlogd";
     };
     hardware.devices.adapter = "eudev";
-    session.login = {
-      adapter = "agetty";
-      inherit terminals;
+    services.programs.status = {
+      adapter = "plan";
+      output = "console";
+      steps = [ ];
+      handoff = status_invocation;
+      rescue = status_invocation;
     };
     identity.host_name = {
       adapter = "linux";
@@ -30,6 +36,7 @@ let
       remote.shell = {
         adapter = "dropbear";
         authorized_keys.root = authorized_keys;
+        host_key.file = host_key;
         adapters.dropbear.remote_forwarding = "admission";
       };
     };
