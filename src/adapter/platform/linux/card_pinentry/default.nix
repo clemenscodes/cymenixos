@@ -28,11 +28,12 @@ writeShellApplication {
     }
     trap release EXIT
     description="PIN+of+the+card"
+    prompt="PIN"
     ask_agent() {
       agent_socket="$1"
       reply_file="$2"
       gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
-        "GET_PASSPHRASE --data X X PIN $description" /bye < /dev/null > "$reply_file"
+        "GET_PASSPHRASE --data X X $prompt $description" /bye < /dev/null > "$reply_file"
       grep --quiet '^D ' "$reply_file"
     }
     card_pin() {
@@ -86,6 +87,11 @@ writeShellApplication {
         SETDESC\ *)
           description="''${request_line#SETDESC }"
           description="''${description// /+}"
+          echo OK
+          ;;
+        SETPROMPT\ *)
+          prompt="''${request_line#SETPROMPT }"
+          prompt="''${prompt// /+}"
           echo OK
           ;;
         GETPIN)

@@ -39,6 +39,7 @@ members = [
   "crates/transition/adapter/secret_decryption/age",
   "crates/transition/adapter/secret_encryption/age",
   "crates/transition/adapter/card_reader/libfido2",
+  "crates/transition/adapter/passphrase_source/pinentry",
   "crates/transition/adapter/passphrase_source/terminal",
   "crates/transition/adapter/wake_sender/udp_socket",
   "crates/transition/adapter/broadcast_source/proc_route",
@@ -123,6 +124,7 @@ transition_adapter_secret_encryption_age = { path = "crates/transition/adapter/s
 transition_adapter_wake_sender_udp_socket = { path = "crates/transition/adapter/wake_sender/udp_socket" }
 transition_adapter_broadcast_source_proc_route = { path = "crates/transition/adapter/broadcast_source/proc_route" }
 transition_adapter_card_reader_libfido2 = { path = "crates/transition/adapter/card_reader/libfido2" }
+transition_adapter_passphrase_source_pinentry = { path = "crates/transition/adapter/passphrase_source/pinentry" }
 transition_adapter_passphrase_source_terminal = { path = "crates/transition/adapter/passphrase_source/terminal" }
 transition_adapter_profile_store_nix_profile = { path = "crates/transition/adapter/profile_store/nix_profile" }
 transition_adapter_record_reader_json_file = { path = "crates/transition/adapter/record_reader/json_file" }

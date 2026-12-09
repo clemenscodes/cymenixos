@@ -6,7 +6,7 @@ it asks all at once with `GET_PASSPHRASE`: the agent of the person on this machi
 forwarded below `/run/user/<id>/gnupg-remote/<machine>`, the person by `SUDO_UID` under sudo and by
 the account that runs the program otherwise. Each agent shows its own pinentry on the screen of its
 machine, so the request reaches the person at whatever machine the person works, and the requests
-that did not answer end. `SETDESC` becomes the description of every request, and every other
+that did not answer end. `SETDESC` becomes the description and `SETPROMPT` the prompt of every request, and every other
 command is accepted. A program that asks a pinentry for the PIN of a card, such as `rage` with the plugin of
 the YubiKey through `PINENTRY_PROGRAM`, or the signature of the boot, uses it, so no PIN of a card
 is ever read from a terminal.

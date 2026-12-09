@@ -1,0 +1,157 @@
+use core::fmt;
+use std::env;
+use std::io;
+use std::io::BufRead as _;
+use std::io::BufReader;
+use std::io::Write as _;
+use std::process::Command;
+use std::process::Stdio;
+
+use transition_application::port::passphrase_source;
+
+const PROGRAM_VARIABLE: &str = "PINENTRY_PROGRAM";
+
+#[derive(Debug)]
+pub enum Error {
+    ProgramAbsence,
+    Exchange { cause: io::Error },
+    Refusal { line: String },
+    Difference,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ProgramAbsence => write!(formatter, "pinentry: {PROGRAM_VARIABLE} names none"),
+            Self::Exchange { cause } => write!(formatter, "pinentry: {cause}"),
+            Self::Refusal { line } => write!(formatter, "pinentry: {line}"),
+            Self::Difference => write!(formatter, "pinentry: the passphrases differ"),
+        }
+    }
+}
+
+impl core::error::Error for Error {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub struct PassphraseSource;
+
+impl From<()> for PassphraseSource {
+    fn from((): ()) -> Self {
+        Self
+    }
+}
+
+fn escaped_text(text: &str) -> String {
+    text.replace('%', "%25")
+        .replace('\r', "%0D")
+        .replace('\n', "%0A")
+}
+
+fn decoded_text(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut position = 0;
+    while position < bytes.len() {
+        let escape = bytes.get(position + 1..position + 3).and_then(|digits| {
+            core::str::from_utf8(digits)
+                .ok()
+                .and_then(|hex| u8::from_str_radix(hex, 16).ok())
+        });
+        match (bytes[position], escape) {
+            (b'%', Some(byte)) => {
+                decoded.push(byte);
+                position += 3;
+            }
+            (byte, _) => {
+                decoded.push(byte);
+                position += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
+}
+
+fn passphrase_line(reply: &str) -> Result<String, Error> {
+    let mut passphrase = String::new();
+    for line in reply.lines() {
+        if let Some(data) = line.strip_prefix("D ") {
+            passphrase = decoded_text(data);
+        } else if line.starts_with("ERR") {
+            return Err(Error::Refusal {
+                line: line.to_owned(),
+            });
+        }
+    }
+    Ok(passphrase)
+}
+
+impl passphrase_source::PassphraseSource for PassphraseSource {
+    type Error = Error;
+
+    fn try_read_passphrase(&self, prompt: &str) -> Result<String, Self::Error> {
+        let program = env::var(PROGRAM_VARIABLE).map_err(|_| Error::ProgramAbsence)?;
+        let mut child = Command::new(&program)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .map_err(|cause| Error::Exchange { cause })?;
+        let requests = format!(
+            "SETDESC {}\nSETPROMPT Passphrase\nGETPIN\nBYE\n",
+            escaped_text(prompt.trim_end())
+        );
+        if let Some(mut input) = child.stdin.take() {
+            input
+                .write_all(requests.as_bytes())
+                .map_err(|cause| Error::Exchange { cause })?;
+        }
+        let mut reply = String::new();
+        if let Some(output) = child.stdout.take() {
+            for line in BufReader::new(output).lines() {
+                let line = line.map_err(|cause| Error::Exchange { cause })?;
+                reply.push_str(&line);
+                reply.push('\n');
+            }
+        }
+        child.wait().map_err(|cause| Error::Exchange { cause })?;
+        passphrase_line(&reply)
+    }
+
+    fn try_read_new_passphrase(&self, prompt: &str) -> Result<String, Self::Error> {
+        let passphrase = self.try_read_passphrase(prompt)?;
+        let repetition = self.try_read_passphrase("Passphrase again")?;
+        if passphrase != repetition {
+            return Err(Error::Difference);
+        }
+        Ok(passphrase)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reply_with_data_yields_its_decoded_passphrase() {
+        let reply = "OK ready\nOK\nD pass%25word%0A\nOK\n";
+
+        let passphrase = passphrase_line(reply);
+
+        assert_eq!(passphrase.ok(), Some("pass%word\n".to_owned()));
+    }
+
+    #[test]
+    fn a_reply_with_an_error_is_refused() {
+        let reply = "OK ready\nERR 83886179 no agent gave the PIN\n";
+
+        let outcome = passphrase_line(reply);
+
+        assert!(outcome.is_err());
+    }
+
+    #[test]
+    fn a_prompt_escapes_its_percent_and_its_line_ends() {
+        let text = escaped_text("50%\nmore");
+
+        assert_eq!(text, "50%25%0Amore");
+    }
+}
