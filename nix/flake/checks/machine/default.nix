@@ -558,21 +558,55 @@ let
       };
     };
   };
-  flavored_machine =
-    flavor:
-    platform.machine {
-      system = recursiveUpdate emulation.system {
-        users.accounts = {
-          alice = { };
-          bob = { };
-        };
+  environment_sockets = {
+    machine = "unix:/tmp/carol-machine";
+    account = "unix:/tmp/carol-account";
+  };
+  carol_terminal = socket: {
+    adapter = "kitty";
+    adapters.kitty.remote_control = { inherit socket; };
+  };
+  package_store_grant = permission.grant resources.package_store [ "use" ] { };
+  store_share = recursiveUpdate emulation.store_share {
+    adapters.erofs.writes = "memory";
+  };
+  machine_configuration = flavor: {
+    system = recursiveUpdate emulation.system {
+      users.accounts = {
+        alice = { };
+        bob = { };
+        carol = { };
       };
-      flavors = {
-        default_flavor = "desktop";
-        desktop = flavor;
-      };
-      preferences.alice = alice_preferences;
+      storage.shares.store = store_share;
     };
+    flavors = {
+      default_flavor = "desktop";
+      desktop = recursiveUpdate flavor {
+        package_store.adapter = "nix";
+        security.authorization.accounts.carol.grants = [ package_store_grant ];
+      };
+    };
+    preferences = {
+      alice = alice_preferences;
+      carol.applications.terminal = carol_terminal environment_sockets.machine;
+    };
+  };
+  flavored_machine = flavor: platform.machine (machine_configuration flavor);
+  carol_account = platform.account {
+    machine = machine_configuration desktop_flavor;
+    configuration = {
+      authority = core.authority.account "carol";
+      preferences.carol.applications = {
+        terminal = carol_terminal environment_sockets.account;
+        text.search.adapter = "ripgrep";
+        keys.agent.adapter = "gnupg";
+      };
+    };
+  };
+  environment = packages.callPackage ./probes/environment {
+    inherit core emulation platform;
+    account_home = carol_account.homes.desktop;
+  };
   login_machine = flavored_machine desktop_flavor;
   login_interface =
     (emulation.machine_outcome login_machine)
@@ -583,13 +617,17 @@ let
   };
   machine = flavored_machine (
     recursiveUpdate desktop_flavor {
-      services.programs.session_probe = session.program;
+      services.programs = {
+        session_probe = session.program;
+        environment_probe = environment.program;
+      };
     }
   );
 in
 emulation.gate {
   name = "machine";
-  prerequisite_reports = preferences.reports ++ session.reports;
+  prerequisite_reports =
+    preferences.reports ++ session.reports ++ environment.reports;
   inherit machine;
   boot_source = "kernel";
   report_tag = "machine";
