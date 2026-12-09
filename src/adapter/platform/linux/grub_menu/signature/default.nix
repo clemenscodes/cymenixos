@@ -15,7 +15,7 @@ let
   inherit (packages)
     coreutils
     findutils
-    card_pinentry
+    gnused
     gnugrep
     gnupg
     lib
@@ -47,96 +47,30 @@ let
   key_imports = concatMapStringsSep "\n" (
     key: "gpg --batch --quiet --import ${escapeShellArg key}"
   ) (if settings == null then [ ] else settings.public_keys);
-  card_directory = "${home}/card";
-  card_pin_file = "${card_directory}/pin";
-  provider_configuration =
-    module:
-    writeText "openssl-pkcs11.cnf" ''
-      openssl_conf = openssl_init
-      [openssl_init]
-      providers = provider_section
-      [provider_section]
-      default = default_section
-      pkcs11 = pkcs11_section
-      [default_section]
-      activate = 1
-      [pkcs11_section]
-      module = ${pkcs11-provider}/lib/ossl-modules/pkcs11.so
-      pkcs11-module-path = ${module}
-      pkcs11-module-token-pin = file:${card_pin_file}
-      pkcs11-module-cache-pins = cache
-      activate = 1
-    '';
+  provider_template = writeText "openssl-pkcs11.cnf" ''
+    openssl_conf = openssl_init
+    [openssl_init]
+    providers = provider_section
+    [provider_section]
+    default = default_section
+    pkcs11 = pkcs11_section
+    [default_section]
+    activate = 1
+    [pkcs11_section]
+    module = ${pkcs11-provider}/lib/ossl-modules/pkcs11.so
+    pkcs11-module-path = @module@
+    pkcs11-module-token-pin = file:@pin@
+    pkcs11-module-cache-pins = cache
+    activate = 1
+  '';
   local_module = "${yubico-piv-tool}/lib/libykcs11.so";
   remote_module = "${p11-kit}/lib/pkcs11/p11-kit-client.so";
   card_presence =
     module:
     "pkcs11-tool --module ${module} --list-token-slots | grep --quiet YubiKey";
-  card_selection_text =
-    optionalString (efi_signer != null && efi_signer.engine == "pkcs11")
-      ''
-        card_directory=${card_directory}
-        release_card() {
-          rm --recursive --force "$card_directory"
-        }
-        trap release_card EXIT
-        rm --recursive --force "$card_directory"
-        install --directory --mode 0700 "$card_directory"
-        card_pin() {
-          pin_reply=$(printf '%s\n' "SETDESC PIN of the card for the boot of $HOSTNAME" GETPIN BYE |
-            card-pinentry)
-          pin_line=$(grep --max-count 1 '^D ' <<< "$pin_reply") || {
-            echo "boot-signature: no agent gave the PIN of the card" >&2
-            return 1
-          }
-          encoded_pin="''${pin_line:2}"
-          printf -v pin_text '%b' "''${encoded_pin//%/\\x}"
-        }
-        use_card() {
-          module_configuration="$1"
-          card_pin
-          (umask 0077 && printf '%s\n' "$pin_text" > ${card_pin_file})
-          pin_text=""
-          export OPENSSL_CONF="$module_configuration"
-          card_selection=1
-        }
-        select_card() {
-          if [ "$card_selection" -eq 1 ]; then
-            return 0
-          fi
-          if ${card_presence local_module}; then
-            use_card ${provider_configuration local_module}
-            return 0
-          fi
-          for card_socket in /run/user/*/p11-kit-remote/*/pkcs11; do
-            if [ -S "$card_socket" ] &&
-              P11_KIT_SERVER_ADDRESS="unix:path=$card_socket" ${card_presence remote_module}; then
-              export P11_KIT_SERVER_ADDRESS="unix:path=$card_socket"
-              use_card ${provider_configuration remote_module}
-              return 0
-            fi
-          done
-          echo "boot-signature: no card is reachable through PKCS#11, plugged in or forwarded" >&2
-          return 1
-        }
-        card_selection=0
-      '';
   card_signer_presence = efi_signer != null && efi_signer.engine == "pkcs11";
   signer_key = escapeShellArg efi_signer.key;
   signer_certificate = escapeShellArg efi_signer.certificate;
-  signing_text =
-    if card_signer_presence then
-      ''
-        select_card
-        rm --force "$file.signed"
-        osslsigncode sign -key ${signer_key} -certs ${signer_certificate} \
-          -in "$file" -out "$file.signed"
-      ''
-    else
-      ''
-        sbsign ${engine_flag}--key ${signer_key} --cert ${signer_certificate} \
-          --output "$file.signed" "$file"
-      '';
   engine_flag = optionalString (
     efi_signer != null && efi_signer.engine != null
   ) "--engine ${escapeShellArg efi_signer.engine} ";
@@ -146,33 +80,158 @@ let
       printf '%s\0' "$loader"
     fi
   '';
-  efi_text =
-    optionalString (efi_signer != null) card_selection_text
-    + optionalString (efi_signer != null) ''
-      {
-        find "$root${boot_directory}" -type f ! -name '*.sig' -print0
-        ${loader_text}
-      } |
-        while IFS= read -r -d "" file; do
-          if [ "$(head --bytes 2 "$file")" != MZ ]; then
-            continue
+  pending_text = ''
+    efi_directory=${home}/efi
+    rm --recursive --force "$efi_directory"
+    install --directory --mode 0700 "$efi_directory"
+    efi_pending="$efi_directory/pending"
+    : > "$efi_pending"
+    {
+      find "$root${boot_directory}" -type f ! -name '*.sig' -print0
+      ${loader_text}
+    } |
+      while IFS= read -r -d "" file; do
+        if [ "$(head --bytes 2 "$file")" != MZ ]; then
+          continue
+        fi
+        verified=0
+        for certificate in ${
+          escapeShellArgs ([ efi_signer.certificate ] ++ efi_certificates)
+        }; do
+          if sbverify --cert "$certificate" "$file" > /dev/null; then
+            verified=1
           fi
-          verified=0
-          for certificate in ${
-            escapeShellArgs ([ efi_signer.certificate ] ++ efi_certificates)
-          }; do
-            if sbverify --cert "$certificate" "$file" > /dev/null; then
-              verified=1
-            fi
-          done
-          if [ "$verified" -eq 1 ]; then
-            continue
-          fi
-          ${signing_text}
-          chmod --reference="$file" "$file.signed"
-          mv "$file.signed" "$file"
         done
-    '';
+        if [ "$verified" -eq 0 ]; then
+          printf '%s\0' "$file" >> "$efi_pending"
+        fi
+      done
+  '';
+  card_race_text = ''
+    stop_tree() {
+      local tree_pid="$1"
+      local child_text=""
+      local child_pids=()
+      local child_pid
+      if [ ! -d "/proc/$tree_pid" ]; then
+        return 0
+      fi
+      kill -STOP "$tree_pid"
+      if [ -r "/proc/$tree_pid/task/$tree_pid/children" ]; then
+        child_text=$(cat "/proc/$tree_pid/task/$tree_pid/children")
+      fi
+      read -r -a child_pids <<< "$child_text"
+      for child_pid in "''${child_pids[@]}"; do
+        stop_tree "$child_pid"
+      done
+      if [ -d "/proc/$tree_pid" ]; then
+        kill -KILL "$tree_pid"
+      fi
+    }
+    card_worker() {
+      card_machine="$1"
+      card_module="$2"
+      agent_socket="$3"
+      if [ -n "$4" ]; then
+        export P11_KIT_SERVER_ADDRESS="$4"
+      fi
+      worker_directory="$efi_directory/card.$card_machine"
+      install --directory --mode 0700 "$worker_directory"
+      pin_reply=$(gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
+        "GET_PASSPHRASE --data X X PIN PIN+of+the+card+in+$card_machine+for+the+boot+of+$HOSTNAME" \
+        /bye < /dev/null)
+      pin_line=$(grep --max-count 1 '^D ' <<< "$pin_reply") || return 1
+      encoded_pin="''${pin_line:2}"
+      printf -v pin_text '%b' "''${encoded_pin//%/\\x}"
+      (umask 0077 && printf '%s\n' "$pin_text" > "$worker_directory/pin")
+      pin_text=""
+      sed --expression "s|@module@|$card_module|" \
+        --expression "s|@pin@|$worker_directory/pin|" ${provider_template} \
+        > "$worker_directory/openssl.cnf"
+      export OPENSSL_CONF="$worker_directory/openssl.cnf"
+      while IFS= read -r -d "" file; do
+        target="$worker_directory/signed$file"
+        mkdir --parents "$(dirname "$target")"
+        osslsigncode sign -key ${signer_key} -certs ${signer_certificate} \
+          -in "$file" -out "$target" > /dev/null
+      done < "$efi_pending"
+    }
+    if [ -s "$efi_pending" ]; then
+      runtime_directory="/run/user/''${SUDO_UID-0}"
+      worker_pids=()
+      worker_machines=()
+      if ${card_presence local_module}; then
+        card_worker "$HOSTNAME" ${local_module} "$runtime_directory/gnupg/S.gpg-agent" "" &
+        worker_pids+=("$!")
+        worker_machines+=("$HOSTNAME")
+      fi
+      for card_socket in "$runtime_directory"/p11-kit-remote/*/pkcs11; do
+        card_address="unix:path=$card_socket"
+        if [ ! -S "$card_socket" ] ||
+          ! P11_KIT_SERVER_ADDRESS="$card_address" ${card_presence remote_module}; then
+          continue
+        fi
+        machine_directory="''${card_socket%/pkcs11}"
+        card_machine="''${machine_directory##*/}"
+        agent_socket="$runtime_directory/gnupg-remote/$card_machine/S.gpg-agent"
+        card_worker "$card_machine" ${remote_module} "$agent_socket" "$card_address" &
+        worker_pids+=("$!")
+        worker_machines+=("$card_machine")
+      done
+      if [ "''${#worker_pids[@]}" -eq 0 ]; then
+        echo "boot-signature: no card is reachable through PKCS#11, plugged in or forwarded" >&2
+        exit 1
+      fi
+      echo "boot-signature: the cards in ''${worker_machines[*]} race to sign" >&2
+      card_winner=""
+      while [ -z "$card_winner" ]; do
+        if [ "''${#worker_pids[@]}" -eq 0 ]; then
+          echo "boot-signature: no card signed the programs of EFI" >&2
+          exit 1
+        fi
+        finished_pid=""
+        finished_status=0
+        wait -n -p finished_pid "''${worker_pids[@]}" || finished_status=$?
+        remaining_pids=()
+        remaining_machines=()
+        for position in "''${!worker_pids[@]}"; do
+          if [ "''${worker_pids[$position]}" = "$finished_pid" ]; then
+            if [ "$finished_status" -eq 0 ]; then
+              card_winner="''${worker_machines[$position]}"
+            fi
+          else
+            remaining_pids+=("''${worker_pids[$position]}")
+            remaining_machines+=("''${worker_machines[$position]}")
+          fi
+        done
+        worker_pids=("''${remaining_pids[@]}")
+        worker_machines=("''${remaining_machines[@]}")
+      done
+      for worker_pid in "''${worker_pids[@]}"; do
+        stop_tree "$worker_pid"
+      done
+      while IFS= read -r -d "" file; do
+        cp "$efi_directory/card.$card_winner/signed$file" "$file.signed"
+        chmod --reference="$file" "$file.signed"
+        mv "$file.signed" "$file"
+      done < "$efi_pending"
+      echo "boot-signature: the card in $card_winner signed the programs of EFI" >&2
+    fi
+    rm --recursive --force "$efi_directory"
+  '';
+  file_signing_text = ''
+    while IFS= read -r -d "" file; do
+      sbsign ${engine_flag}--key ${signer_key} --cert ${signer_certificate} \
+        --output "$file.signed" "$file"
+      chmod --reference="$file" "$file.signed"
+      mv "$file.signed" "$file"
+    done < "$efi_pending"
+    rm --recursive --force "$efi_directory"
+  '';
+  efi_text = optionalString (efi_signer != null) (
+    pending_text
+    + (if card_signer_presence then card_race_text else file_signing_text)
+  );
   menu_text = optionalString (settings != null) ''
     home=${home}
     local_home="$home/local"
@@ -398,7 +457,7 @@ let
     runtimeInputs = [
       coreutils
       findutils
-      card_pinentry
+      gnused
       gnugrep
       gnupg
       opensc

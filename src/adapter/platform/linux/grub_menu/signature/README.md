@@ -62,19 +62,18 @@ only by its signature, so the card signs GRUB again only once it changed.
 Where the engine of the signer is `pkcs11`, `osslsigncode` signs instead of `sbsign`, through the
 PKCS#11 provider of OpenSSL, `pkcs11-provider`, and a configuration of OpenSSL of its own, so the
 key of the signer is a URI of PKCS#11, such as `pkcs11:id=%02;type=private`, the slot 9c of a
-YubiKey. That slot demands the PIN again for every signature, a login of the kind
-`CKU_CONTEXT_SPECIFIC`, which the engine of libp11 asks for only on a terminal, while the provider
-logs in with the PIN of its configuration each time. Once a file needs a signature, the step chooses the card: one
-plugged into this machine through `libykcs11` of yubico-piv-tool first, otherwise the first card
-forwarded by the role `keys.card` below `/run/user/<id>/p11-kit-remote/<machine>/pkcs11` that
-answers, through `p11-kit-client.so`, so the card signs wherever the person who runs the step has
-it plugged in, and asks for its touch there.
-The PIN of that card never comes from a terminal: the step asks `card-pinentry` of the platform,
-which asks every agent of GnuPG it reaches at once, the agent of the person on this machine and
-every agent forwarded below `/run/user/<id>/gnupg-remote/<machine>`, so the pinentry appears on the
-screen of every machine the person works at and the first answer wins. The PIN goes into the file
-`/run/cymenixos/signature/card/pin`, of the mode 0600, which the configuration of the provider
-names and the step removes again.
+YubiKey, whose touch policy may demand a touch for every signature. Every reachable card races:
+the card plugged into this machine through `libykcs11` of yubico-piv-tool, and every card forwarded
+by the role `keys.card` below `/run/user/<id>/p11-kit-remote/<machine>/pkcs11` that answers,
+through `p11-kit-client.so`. Each card has a worker of its own that asks the agent of GnuPG of the
+machine of its card for the PIN with GET_PASSPHRASE, the agent of the person on this machine for
+the card plugged in here and the agent forwarded below `/run/user/<id>/gnupg-remote/<machine>`
+for the card of that machine, so the pinentry appears next to the card, writes the PIN into a file
+of the mode 0600 below `/run/cymenixos/signature/efi` that its own configuration of the provider
+names, and signs every pending program into a directory of its own. The first worker that signed
+every program wins: its programs take the place of the unsigned ones, the other workers stop, and
+the step removes every PIN and copy again. No PIN of a card ever comes from a terminal, and the
+card the person touches signs, wherever the person works.
 
 The step `boot_signature` follows every measured program of the bootloader, such as the sealing of
 the host key of the early remote shell, so a start the card could not sign, because no card was
