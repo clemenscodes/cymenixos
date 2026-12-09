@@ -6,7 +6,9 @@ It takes the mount point of the boot files, the path of the menu and the path of
 firmware starts, `EFI/BOOT/BOOTX64.EFI` of the installation of the bootloader, and prints one line
 per entry: PCR 4, PCR 9 and the path of the kernel. PCR 4 replays the events of the firmware before
 its first application from the event log of the current start, which it reads from securityfs,
-mounting it where it is absent, and extends the Authenticode hash of GRUB and of the kernel from
+mounting it where it is absent, or else from `/run/cymenixos/deployment/firmware_measurements`,
+the log a deployment read on the running machine before its kexec, since a start through kexec
+may lose the log of the firmware, and extends the Authenticode hash of GRUB and of the kernel from
 `pesign`. PCR 9 extends the SHA-256 of the command line `BOOT_IMAGE=<kernel> <parameters>` in
 UTF-16LE with its terminating zero, and the SHA-256 of the initramfs, as the stub of the kernel
 measures both. Without an event log, for a GRUB that is no application of EFI, and for an entry

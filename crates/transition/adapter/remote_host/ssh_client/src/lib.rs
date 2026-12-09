@@ -37,6 +37,7 @@ const CARD_SOCKET_DEFAULT: &str = "/run/pcscd/pcscd.comm";
 const CARD_SOCKET: &str = "/run/cymenixos/deployment/card.socket";
 const ROOT_ACCOUNT: &str = "root";
 const GENERATION_FILE: &str = "generation";
+const FIRMWARE_MEASUREMENTS: &str = "/sys/kernel/security/tpm0/binary_bios_measurements";
 const GENERATION_LINK: &str = "/run/cymenixos/generation";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -153,6 +154,10 @@ fn installation_command(installation: &RemoteInstallation, card_access: CardAcce
             secret.target
         );
         words.push(quoted_word(&placement));
+    }
+    for tree in &installation.trees {
+        words.push("--tree".to_owned());
+        words.push(quoted_word(&format!("{}:{}", tree.source, tree.target)));
     }
     words.join(" ")
 }
@@ -271,6 +276,33 @@ impl RemoteHost {
     fn probe_hosts_file(&self, address: &RemoteAddress) -> PathBuf {
         let name = format!("{}-{}-probe-hosts", address.host, address.port);
         self.known_hosts_directory.join(name)
+    }
+
+    fn measurements_file(&self, address: &RemoteAddress) -> PathBuf {
+        let name = format!("{}-{}-firmware-measurements", address.host, address.port);
+        self.known_hosts_directory.join(name)
+    }
+
+    fn try_keep_firmware_measurements(&self, address: &RemoteAddress) -> Result<(), Error> {
+        let measurements_file = self.measurements_file(address);
+        let reading = format!(
+            "if [ -e /sys/kernel/security/tpm0 ] || mount -t securityfs securityfs \
+             /sys/kernel/security; then cat {FIRMWARE_MEASUREMENTS}; fi"
+        );
+        let output = self
+            .session(address, HostKind::Source)
+            .arg(self.source_command(&reading))
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|error| command_error("ssh", &error))?;
+        if output.status.success() && !output.stdout.is_empty() {
+            fs::write(&measurements_file, &output.stdout)
+                .map_err(|error| command_error(&measurements_file.display().to_string(), &error))?;
+        } else if measurements_file.exists() {
+            fs::remove_file(&measurements_file)
+                .map_err(|error| command_error(&measurements_file.display().to_string(), &error))?;
+        }
+        Ok(())
     }
 
     fn source_keys_file(&self, address: &RemoteAddress) -> PathBuf {
@@ -482,6 +514,7 @@ impl remote_host::RemoteHost for RemoteHost {
         let source_keys_file = self.source_keys_file(address);
         fs::write(&source_keys_file, source_keys)
             .map_err(|error| command_error(&source_keys_file.display().to_string(), &error))?;
+        self.try_keep_firmware_measurements(address)?;
         let start_text = start_command();
         let elevated_command = self.source_command(&start_text);
         self.try_run(address, HostKind::Source, &elevated_command, Stdio::null())?;
@@ -568,6 +601,49 @@ impl remote_host::RemoteHost for RemoteHost {
         Ok(())
     }
 
+    fn try_send_tree(
+        &self,
+        address: &RemoteAddress,
+        directory: &str,
+    ) -> Result<String, Self::Error> {
+        let directory_path = Path::new(directory);
+        let (Some(parent), Some(name)) = (directory_path.parent(), directory_path.file_name())
+        else {
+            return Err(command_error(
+                "tar",
+                &format!("{directory} names no directory"),
+            ));
+        };
+        let tree_directory = format!("{DEPLOYMENT_DIRECTORY}/trees");
+        let remote_command =
+            format!("mkdir -p {tree_directory} && tar -x -C {tree_directory} --no-same-owner");
+        let mut archive = Command::new("tar")
+            .arg("-c")
+            .arg("-C")
+            .arg(parent)
+            .arg(name)
+            .stdout(Stdio::piped())
+            .spawn()
+            .map_err(|error| command_error("tar", &error))?;
+        let archive_output = archive
+            .stdout
+            .take()
+            .ok_or_else(|| command_error("tar", &"standard output absent"))?;
+        self.try_run(
+            address,
+            HostKind::Image,
+            &remote_command,
+            Stdio::from(archive_output),
+        )?;
+        let status = archive
+            .wait()
+            .map_err(|error| command_error("tar", &error))?;
+        if !status.success() {
+            return Err(command_error("tar", &status));
+        }
+        Ok(format!("{tree_directory}/{}", name.to_string_lossy()))
+    }
+
     fn try_install(
         &self,
         address: &RemoteAddress,
@@ -587,6 +663,11 @@ impl remote_host::RemoteHost for RemoteHost {
         }
         for (index, secret) in installation.secrets.iter().enumerate() {
             self.try_send_file(address, &secret.source, &secret_name(index))?;
+        }
+        let measurements_file = self.measurements_file(address);
+        if measurements_file.exists() {
+            let source = measurements_file.display().to_string();
+            self.try_send_file(address, &source, "firmware_measurements")?;
         }
         let start = Instant::now();
         let card_socket = &self.card_socket;
@@ -692,6 +773,7 @@ mod tests {
             passphrase: Some(InstallationPassphrase::File {
                 path: "/home/owner/passphrase".to_owned(),
             }),
+            trees: Vec::new(),
             secrets: vec![SecretPlacement {
                 source: "/home/owner/keys.txt".to_owned(),
                 target: "/persist/age/keys.txt".to_owned(),
@@ -717,6 +799,7 @@ mod tests {
             key_file: None,
             passphrase: None,
             secrets: Vec::new(),
+            trees: Vec::new(),
         };
 
         let command = installation_command(&installation, CardAccess::Forwarded);

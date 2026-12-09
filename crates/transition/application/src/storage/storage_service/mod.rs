@@ -49,6 +49,7 @@ use transition_core_storage_inventory::inventory::Inventory;
 use transition_core_storage_placement::layout::parts::LayoutParts;
 use transition_core_storage_placement::layout_factory::LayoutFactory;
 
+const TREE_DIRECTORY: &str = "/var/lib/cymenixos/trees";
 pub const INSTALLATION_ROOT: &str = "/mnt";
 
 pub struct StorageService<C: StorageComposition> {
@@ -341,28 +342,31 @@ impl<C: StorageComposition> StorageService<C> {
         Ok(())
     }
 
-    fn try_install(&self, request: InstallationRequest) -> Result<StoragePlan, Error> {
-        let InstallationRequest {
-            generation,
-            key_choice,
-            closure_directory,
-            consents: requested_consents,
-            secrets,
-        } = request;
-        let declaration = self.try_read_declaration(&generation)?;
-        let mut consents = requested_consents;
+    fn try_place_trees(&self, trees: &[SecretPlacement]) -> Result<(), Error> {
+        for tree in trees {
+            let target = format!("{INSTALLATION_ROOT}{TREE_DIRECTORY}{}", tree.target);
+            self.tree_placement
+                .try_place_tree(&tree.source, &target)
+                .map_err(|error| storage_error("tree placement", &error))?;
+            let line = format!("tree placed for {}", tree.target);
+            self.report_sink.record_line(&line);
+        }
+        Ok(())
+    }
+
+    fn try_install(&self, request: &InstallationRequest) -> Result<StoragePlan, Error> {
+        let declaration = self.try_read_declaration(&request.generation)?;
+        let mut consents = request.consents.clone();
         let encryption_creation =
-            self.try_confirm_plan(&declaration, &key_choice, &mut consents)?;
-        Self::try_confirm_key_persistence(&declaration, &key_choice, encryption_creation)?;
-        let mut walk = self.walk(&declaration, &key_choice, &consents, Phase::Creation);
-        let installation_result = self.try_install_steps(
-            &mut walk,
+            self.try_confirm_plan(&declaration, &request.key_choice, &mut consents)?;
+        Self::try_confirm_key_persistence(&declaration, &request.key_choice, encryption_creation)?;
+        let mut walk = self.walk(
             &declaration,
-            &key_choice,
-            &generation,
-            closure_directory.as_deref(),
-            &secrets,
+            &request.key_choice,
+            &consents,
+            Phase::Creation,
         );
+        let installation_result = self.try_install_steps(&mut walk, &declaration, request);
         walk.try_finish(installation_result)?;
         Ok(walk.plan())
     }
@@ -371,26 +375,28 @@ impl<C: StorageComposition> StorageService<C> {
         &self,
         walk: &mut Walk<'_, C>,
         declaration: &Declaration,
-        key_choice: &KeyChoice,
-        generation: &str,
-        closure_directory: Option<&str>,
-        secrets: &[SecretPlacement],
+        request: &InstallationRequest,
     ) -> Result<(), Error> {
         walk.try_walk_layers()?;
         walk.try_mount_file_systems()?;
         walk.try_settle_root_layers()?;
         let copy_count = self
             .closure_store
-            .try_copy_closure(generation, closure_directory, INSTALLATION_ROOT)
+            .try_copy_closure(
+                &request.generation,
+                request.closure_directory.as_deref(),
+                INSTALLATION_ROOT,
+            )
             .map_err(|error| storage_error("closure store", &error))?;
         let copy_line = format!("copied {copy_count} paths");
         self.report_sink.record_line(&copy_line);
-        self.try_place_key(declaration, key_choice)?;
-        self.try_place_secrets(secrets)?;
+        self.try_place_key(declaration, &request.key_choice)?;
+        self.try_place_secrets(&request.secrets)?;
+        self.try_place_trees(&request.trees)?;
         self.mount_table
             .try_bind_system_trees(INSTALLATION_ROOT)
             .map_err(|error| storage_error("mount table", &error))?;
-        self.transition.try_boot(generation)?;
+        self.transition.try_boot(&request.generation)?;
         walk.try_install_boot_code()?;
         self.mount_table
             .try_unmount_tree(INSTALLATION_ROOT)
@@ -441,7 +447,7 @@ impl<C: StorageComposition> SynchronousCommandHandler<InstallationRequest> for S
     type Outcome = Result<StoragePlan, Error>;
 
     fn dispatch_command(&self, request: InstallationRequest) -> Self::Outcome {
-        self.try_install(request)
+        self.try_install(&request)
     }
 }
 
@@ -555,6 +561,7 @@ mod tests {
             closure_directory: None,
             consents: Vec::new(),
             secrets: Vec::new(),
+            trees: Vec::new(),
         }
     }
 

@@ -44,9 +44,10 @@ the program that signs.
 
 A machine without a card signs with the cards of the machines that reach it over SSH. Its setting
 `forwarded_agents` names those machines, none by default, such as `amaru` and `nani`. Each forwards
-the extra socket of its agent onto the socket of the home `~/.gnupg-remote-<name>` of this
-machine, whose directory below `/run/user/<id>/gnupg` gpg derives from that home, such as
-`d.dcawrbxhe78we73mg3936cs9` for `amaru`. The service `gpg_forwarded_directories` of every login,
+the extra socket of its agent onto the socket of the home `/run/user/<id>/gnupg-remote/<name>` of
+this machine, in the memory of the session and never in the home of the person, whose directory
+below `/run/user/<id>/gnupg` gpg derives from that home, such as `d.dcyad1wyet3j44c7fqf4hh8e` for
+`amaru` and `d.sai3hood9xh4bgdjqeokde4s` for `nani` of the person with the id 1000. The service `gpg_forwarded_directories` of every login,
 the program `forwarded_directories.sh`, creates each home and its directory of sockets, since sshd
 binds a forwarded socket only into a directory that exists. The program that signs is then
 `gpg-signature`, the script `forwarded_signature.sh`: every call of gpg but a signature goes to the

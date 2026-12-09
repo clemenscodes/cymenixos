@@ -17,6 +17,13 @@ and the endpoint of the unlocking admit root alone, and every session there is r
   system is root with those known hosts, so the new image starts from it. Where root does not
   answer, as on a machine whose SSH admits no root, the image is absent and the deployment starts
   from the running system as its account.
+- A tree, such as the work tree of a flake with its `.git`, arrives as an archive of `tar` of its
+  directory, unpacked below `/run/cymenixos/deployment/trees` of the system in memory, and the
+  installation receives it with `--tree <that directory>:<its path on the client>`.
+- Before the kexec, the deployment reads the event log of the firmware of the running system from
+  securityfs, where it has a TPM, and the installation sends it to
+  `/run/cymenixos/deployment/firmware_measurements`, so the measurement of the bootloader predicts
+  the start of the machine even where the kexec lost that log.
 - The image arrives as the archive `memory.tar`, unpacked below `/run/cymenixos/deployment` on the
   running system, whose host key the known hosts of the person verify.
 - The start loads the kernel, the initrd and the parameters of the image with its `kexec`, linked

@@ -16,7 +16,7 @@ rm --recursive --force "$work_directory"' EXIT
 cat > "$work_directory/payload"
 declare -A agent_of_process
 for agent_name in "${agent_names[@]}"; do
-  agent_home="$HOME/.gnupg-remote-$agent_name"
+  agent_home="/run/user/$(id -u)/gnupg-remote/$agent_name"
   agent_socket=$(GNUPGHOME="$agent_home" gpgconf --list-dirs agent-socket)
   if [ ! -S "$agent_socket" ]; then
     continue

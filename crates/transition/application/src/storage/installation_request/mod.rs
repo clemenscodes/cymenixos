@@ -12,6 +12,7 @@ pub struct InstallationRequest {
     pub closure_directory: Option<String>,
     pub consents: Vec<Serial>,
     pub secrets: Vec<SecretPlacement>,
+    pub trees: Vec<SecretPlacement>,
 }
 
 impl Layer for InstallationRequest {

@@ -40,6 +40,7 @@ pub struct DeploymentRequest {
     pub key_file: Option<String>,
     pub passphrase_file: Option<String>,
     pub secrets: Vec<SecretPlacement>,
+    pub trees: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -297,6 +298,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             key_file: request.key_file.clone(),
             passphrase,
             secrets: request.secrets.clone(),
+            trees: Vec::new(),
         };
         let address = &request.address;
         let host = &self.remote_host;
@@ -313,6 +315,16 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             .map_err(|error| remote_error("image session", &error))?;
         host.try_send_closure(address, &installation.closure)
             .map_err(|error| remote_error("closure transfer", &error))?;
+        let mut installation = installation;
+        for directory in &request.trees {
+            let source = host
+                .try_send_tree(address, directory)
+                .map_err(|error| remote_error("tree transfer", &error))?;
+            installation.trees.push(SecretPlacement {
+                source,
+                target: directory.clone(),
+            });
+        }
         host.try_install(address, &installation)
             .map_err(|error| remote_error("installation", &error))?;
         host.try_restart(address)
@@ -361,6 +373,7 @@ mod tests {
             key_file: None,
             passphrase_file: None,
             secrets: Vec::new(),
+            trees: Vec::new(),
         }
     }
 
@@ -594,6 +607,24 @@ mod tests {
         assert_eq!(
             deployment.remote_host.steps().first().map(String::as_str),
             Some("image /nix/store/a-image/memory.tar to 192.0.2.1:22")
+        );
+    }
+
+    #[test]
+    fn a_tree_of_the_person_reaches_the_installation_after_the_closure() {
+        let deployment = deployment_factory(None, declaration_factory());
+        let request = DeploymentRequest {
+            trees: vec!["/home/owner/oro".to_owned()],
+            ..realised_request()
+        };
+
+        let outcome = deployment.try_deploy(&request);
+
+        assert_eq!(outcome, Ok(()));
+        let steps = deployment.remote_host.steps();
+        assert_eq!(
+            steps.get(4).map(String::as_str),
+            Some("tree /home/owner/oro to 192.0.2.1:22")
         );
     }
 

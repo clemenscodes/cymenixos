@@ -206,6 +206,17 @@ fn running_transition() -> Transition<Composition> {
     Transition::from(parts)
 }
 
+fn flake_work_trees(location: &str) -> Vec<String> {
+    let directory = location.split_once('#').map_or(location, |(path, _)| path);
+    let Ok(work_tree) = fs::canonicalize(directory) else {
+        return Vec::new();
+    };
+    if !work_tree.join(".git").exists() {
+        return Vec::new();
+    }
+    vec![work_tree.display().to_string()]
+}
+
 fn key_admission() -> KeyAdmission<Composition> {
     KeyAdmission::from(KeyAdmissionParts {
         state_store: ().into(),
@@ -552,6 +563,7 @@ impl Program {
             passphrase_file,
             closure,
             secrets,
+            trees,
         } = arguments;
         let key_choice = KeyChoice {
             key_file: key_file.clone(),
@@ -582,6 +594,7 @@ impl Program {
             closure_directory: closure.clone(),
             consents,
             secrets: secrets.clone(),
+            trees: trees.clone(),
         };
         match self.storage.dispatch_command(request) {
             Ok(_) => {
@@ -787,6 +800,7 @@ impl Program {
             key_file: key_file.clone(),
             passphrase_file: passphrase_file.clone(),
             secrets: secrets.clone(),
+            trees: flake.as_deref().map(flake_work_trees).unwrap_or_default(),
         };
         self.remote_deployment
             .try_deploy(&request)

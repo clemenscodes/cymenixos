@@ -36,7 +36,10 @@ writeShellApplication {
       mount -t securityfs securityfs /sys/kernel/security
     fi
     if [ ! -r "$log" ]; then
-      echo "boot-measurement: no event log of the firmware at $log" >&2
+      log=/run/cymenixos/deployment/firmware_measurements
+    fi
+    if [ ! -r "$log" ]; then
+      echo "boot-measurement: no event log of the firmware in securityfs or of a deployment" >&2
       exit 1
     fi
     extend() {
