@@ -223,6 +223,7 @@ let
         worker_machines=("''${remaining_machines[@]}")
       done
       for worker_pid in "''${worker_pids[@]}"; do
+        disown "$worker_pid"
         stop_tree "$worker_pid"
       done
       while IFS= read -r -d "" file; do
@@ -250,14 +251,14 @@ let
   menu_text = optionalString (settings != null) ''
     home=${home}
     local_home="$home/local"
-    remote_home="$home/remote"
     staging="$home/staging"
     pending="$home/pending"
-    forwarded_socket=""
-    remote_agent_socket=""
     local_presence=""
     local_pid=""
-    remote_pid=""
+    remote_names=()
+    remote_links=()
+    worker_pids=()
+    worker_names=()
     stop_worker() {
       local worker_pid="$1"
       local child_text=""
@@ -280,22 +281,24 @@ let
     }
     release() {
       stop_worker "$local_pid"
-      stop_worker "$remote_pid"
+      for worker_pid in "''${worker_pids[@]}"; do
+        stop_worker "$worker_pid"
+      done
       if [ -n "''${GPG_TTY-}" ]; then
         stty echo < "$GPG_TTY"
       fi
       if [ -d "$local_home" ]; then
         GNUPGHOME="$local_home" gpgconf --kill all
       fi
-      if [ -n "$remote_agent_socket" ]; then
-        rm --force "$remote_agent_socket"
-      fi
+      for remote_link in "''${remote_links[@]}"; do
+        rm --force "$remote_link"
+      done
       rm --recursive --force "$home"
     }
     trap release EXIT
     rm --recursive --force "$home"
-    mkdir --parents "$local_home" "$remote_home" "$staging/local" "$staging/remote"
-    chmod 0700 "$home" "$local_home" "$remote_home"
+    mkdir --parents "$local_home" "$staging/local"
+    chmod 0700 "$home" "$local_home"
     if tty_path=$(tty); then
       export GPG_TTY="$tty_path"
     fi
@@ -333,18 +336,31 @@ let
     else
       GNUPGHOME="$local_home" gpgconf --kill all
     fi
-    socket_candidate="/run/user/''${SUDO_UID-0}/gnupg/${forwarded_socket_name}"
-    if [ -S "$socket_candidate" ]; then
-      if gpg-connect-agent --no-autostart --raw-socket "$socket_candidate" \
-        /bye > /dev/null; then
-        forwarded_socket="$socket_candidate"
-        remote_agent_socket=$(GNUPGHOME="$remote_home" gpgconf --list-dirs agent-socket)
-        mkdir --parents "$(dirname "$remote_agent_socket")"
-        ln --symbolic --force "$forwarded_socket" "$remote_agent_socket"
-        GNUPGHOME="$remote_home" import_keys
+    runtime_directory="/run/user/''${SUDO_UID-0}"
+    for socket_candidate in "$runtime_directory/gnupg/${forwarded_socket_name}" \
+      "$runtime_directory"/gnupg-remote/*/S.gpg-agent; do
+      if [ ! -S "$socket_candidate" ] ||
+        ! gpg-connect-agent --no-autostart --raw-socket "$socket_candidate" \
+          /bye > /dev/null; then
+        continue
       fi
-    fi
-    if [ -z "$local_presence" ] && [ -z "$forwarded_socket" ]; then
+      if [ "$socket_candidate" = "$runtime_directory/gnupg/${forwarded_socket_name}" ]; then
+        remote_name=forwarded
+      else
+        machine_directory="''${socket_candidate%/S.gpg-agent}"
+        remote_name="''${machine_directory##*/}"
+      fi
+      remote_home="$home/remote.$remote_name"
+      mkdir --parents "$remote_home" "$staging/$remote_name"
+      chmod 0700 "$remote_home"
+      remote_link=$(GNUPGHOME="$remote_home" gpgconf --list-dirs agent-socket)
+      mkdir --parents "$(dirname "$remote_link")"
+      ln --symbolic --force "$socket_candidate" "$remote_link"
+      remote_links+=("$remote_link")
+      GNUPGHOME="$remote_home" import_keys
+      remote_names+=("$remote_name")
+    done
+    if [ -z "$local_presence" ] && [ "''${#remote_names[@]}" -eq 0 ]; then
       echo "error: boot-signature: no card here and no forwarded agent" >&2
       exit 1
     fi
@@ -353,7 +369,7 @@ let
       worker_home="$2"
       card_pin="$3"
       autostart_flags=()
-      if [ "$worker_name" = remote ]; then
+      if [ "$worker_name" != local ]; then
         autostart_flags=(--no-autostart)
       fi
       while IFS= read -r -d "" file; do
@@ -416,52 +432,50 @@ let
       sign_pending local "$local_home" "$card_pin"
     }
     sign_there() {
-      pin_reply=$(env -u GPG_TTY -u DISPLAY -u WAYLAND_DISPLAY -u TERM \
-        GNUPGHOME="$remote_home" gpg-connect-agent --no-autostart \
-        "GET_PASSPHRASE --data X X PIN Boot+files+of+the+other+machine" /bye < /dev/null)
-      decode_pin "$pin_reply"
-      card_pin="$decoded_pin"
-      if [ -z "$card_pin" ]; then
-        echo "error: boot-signature: the forwarded agent gave no PIN" >&2
-        return 1
-      fi
-      sign_pending remote "$remote_home" "$card_pin"
+      remote_name="$1"
+      sign_pending "$remote_name" "$home/remote.$remote_name" ""
     }
     if [ -n "$local_presence" ]; then
       sign_here &
       local_pid=$!
+      worker_pids+=("$local_pid")
+      worker_names+=(local)
     fi
-    if [ -n "$forwarded_socket" ]; then
-      echo "boot-signature: signing through $forwarded_socket" >&2
-      sign_there &
-      remote_pid=$!
-    fi
+    for remote_name in "''${remote_names[@]}"; do
+      sign_there "$remote_name" &
+      worker_pids+=("$!")
+      worker_names+=("$remote_name")
+    done
+    echo "boot-signature: the agents of ''${worker_names[*]} race to sign" >&2
     winner=""
     while [ -z "$winner" ]; do
-      workers=()
-      if [ -n "$local_pid" ]; then
-        workers+=("$local_pid")
-      fi
-      if [ -n "$remote_pid" ]; then
-        workers+=("$remote_pid")
-      fi
-      if [ "''${#workers[@]}" -eq 0 ]; then
+      if [ "''${#worker_pids[@]}" -eq 0 ]; then
         echo "error: boot-signature: no card signed" >&2
         exit 1
       fi
       finished=""
-      if wait -n -p finished "''${workers[@]}"; then
-        if [ "$finished" = "$local_pid" ]; then
-          winner=local
+      finished_status=0
+      wait -n -p finished "''${worker_pids[@]}" || finished_status=$?
+      remaining_pids=()
+      remaining_names=()
+      for position in "''${!worker_pids[@]}"; do
+        if [ "''${worker_pids[$position]}" = "$finished" ]; then
+          if [ "$finished_status" -eq 0 ]; then
+            winner="''${worker_names[$position]}"
+          fi
         else
-          winner=remote
+          remaining_pids+=("''${worker_pids[$position]}")
+          remaining_names+=("''${worker_names[$position]}")
         fi
-      elif [ "$finished" = "$local_pid" ]; then
-        local_pid=""
-      else
-        remote_pid=""
-      fi
+      done
+      worker_pids=("''${remaining_pids[@]}")
+      worker_names=("''${remaining_names[@]}")
     done
+    for worker_pid in "''${worker_pids[@]}"; do
+      disown "$worker_pid"
+      stop_worker "$worker_pid"
+    done
+    worker_pids=()
     while IFS= read -r -d "" file; do
       cp "$staging/$winner$file.sig" "$file.sig"
     done < "$pending"

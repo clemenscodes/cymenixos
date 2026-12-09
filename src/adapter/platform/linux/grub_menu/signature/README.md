@@ -26,26 +26,26 @@ needs one PIN and a touch for each signature; the PIN stays in the memory of the
 
 The step first gathers every file whose signature is missing or older than the file, and ends
 without a prompt where there is none. It then signs with every card it reaches, side by side: the
-card plugged into the machine, which `gpg --card-status` finds through a keyring of its own, and the
-gpg-agent of another machine that the person who runs the step through `sudo` forwarded to
-`/run/user/<uid>/gnupg/S.gpg-agent.remote`, such as with `RemoteForward` of OpenSSH, where that
-agent responds. The card here asks for its PIN once in the graphical session of the person who runs
-the step through `sudo`, with `pinentry-gnome3` as that person on the first Wayland display of their
-runtime directory and the bus of their session, whose prompter of gcr draws the window, and only
-where that session gives no PIN, on the terminal of the step, and hands it to every signature
-through the loopback of the pinentry. The forwarded agent asks for it once with the pinentry of its
-own machine on its own screen, since the request names no terminal and no display of this machine,
-and hands it to every signature the same way, so the prompt appears once on both machines. Each
-signs into a directory of its own,
-the first that signs every file wins, only its signatures reach the boot files, and the step then
-ends the other, its `gpg` as well, so the pinentry of the other machine closes: it stops every
-process of the other from the top and kills them from the bottom, so a pinentry ends before the
-program that reads its answer and never writes into a closed pipe, no process takes another way,
-such as the prompt on the terminal, while the processes below it end, and no program, such as
-`gpg-connect-agent`, reports a signal it caught, gives the terminal
-its echo back and stops the agent of its own keyring, never the forwarded one. Where only one of
-them is there, it signs alone, so the step never depends on another machine; without either, and
-where every card failed, it ends with an error.
+card plugged into the machine, which `gpg --card-status` finds through a keyring of its own, and
+every gpg-agent of another machine that answers, the one the person who runs the step through
+`sudo` forwarded to `/run/user/<uid>/gnupg/S.gpg-agent.remote` and every one forwarded below
+`/run/user/<uid>/gnupg-remote/<machine>/S.gpg-agent`, each through a keyring of its own whose
+socket leads to that agent. The card here asks for its PIN once in the graphical session of the
+person who runs the step through `sudo`, with `pinentry-gnome3` as that person on the first Wayland
+display of their runtime directory and the bus of their session, whose prompter of gcr draws the
+window, and only where that session gives no PIN, on the terminal of the step, and hands it to every
+signature through the loopback of the pinentry. A forwarded agent asks for the PIN itself with the
+pinentry of its own machine on its own screen, since the request names no terminal and no display
+of this machine, so the prompt appears on every machine at once. Each signs into a directory of its
+own, the first that signs every file wins, only its signatures reach the boot files, and the step
+then ends the others, their `gpg` as well, so the pinentries of the other machines close: it stops
+every process of the others from the top and kills them from the bottom, so a pinentry ends before
+the program that reads its answer and never writes into a closed pipe, no process takes another
+way, such as the prompt on the terminal, while the processes below it end, and no program, such as
+`gpg-connect-agent`, reports a signal it caught, gives the terminal its echo back and stops the
+agent of its own keyring, never a forwarded one. Where only one of them is there, it signs alone,
+so the step never depends on another machine; without any, and where every card failed, it ends
+with an error.
 
 Where the bootloader states an `efi_signer`, as `grub_efi` does from the `signer` of the port
 `system.startup.signature`, the step also signs every program of EFI among the boot files, such as

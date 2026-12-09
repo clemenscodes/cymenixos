@@ -2,7 +2,8 @@
 let
   inherit (builtins) head length match;
   inherit (cymenixos.packages.lib) hasInfix;
-  forwarded_socket = "/run/user/\${SUDO_UID-0}/gnupg/S.gpg-agent.remote";
+  forwarded_socket = "$runtime_directory/gnupg/S.gpg-agent.remote";
+  machine_sockets = "\"$runtime_directory\"/gnupg-remote/*/S.gpg-agent";
   signature = import ../. {
     inherit (cymenixos) packages process;
   };
@@ -18,6 +19,8 @@ let
     signer = "0123ABCD";
   };
   step = head signed.steps;
+  remote_signing = "sign_pending \"$remote_name\" \"$home/remote.$remote_name\" \"\"";
+  race_pattern = ".*sign_here &.*sign_there \"[$]remote_name\" &.*wait -n -p finished.*";
 in
 [
   {
@@ -36,13 +39,15 @@ in
     };
   }
   {
-    name = "a signature signs through the agent the person who runs it forwarded";
+    name = "a signature signs through every agent the person forwarded";
     outcome = {
       socket = hasInfix forwarded_socket signed.program.text;
+      machines = hasInfix machine_sockets signed.program.text;
       autostart = hasInfix "--no-autostart" signed.program.text;
     };
     expectation = {
       socket = true;
+      machines = true;
       autostart = true;
     };
   }
@@ -60,15 +65,13 @@ in
     };
   }
   {
-    name = "a forwarded agent asks for the PIN once for every boot file";
-    outcome = hasInfix "GET_PASSPHRASE --data X X PIN" signed.program.text;
+    name = "a forwarded agent asks for the PIN with the pinentry of its own machine";
+    outcome = hasInfix remote_signing signed.program.text;
     expectation = true;
   }
   {
-    name = "the card here and a forwarded agent sign side by side, the first that signs wins";
-    outcome =
-      match ".*sign_here &.*sign_there &.*wait -n -p finished.*" signed.program.text
-      != null;
+    name = "the card here and every forwarded agent sign side by side, the first wins";
+    outcome = match race_pattern signed.program.text != null;
     expectation = true;
   }
 ]
