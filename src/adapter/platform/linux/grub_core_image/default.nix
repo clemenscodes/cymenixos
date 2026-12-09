@@ -6,6 +6,7 @@
   format,
   platform_modules,
   public_keys ? [ ],
+  firmware_verification ? false,
 }:
 let
   inherit (builtins) concatStringsSep;
@@ -35,7 +36,9 @@ let
       [ ];
   key_options = map (key: "--pubkey=${key}") public_keys;
   shim_options =
-    if verification_presence && format == "x86_64-efi" then
+    if
+      (verification_presence || firmware_verification) && format == "x86_64-efi"
+    then
       [ "--disable-shim-lock" ]
     else
       [ ];

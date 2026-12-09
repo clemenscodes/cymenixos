@@ -9,3 +9,10 @@ as `biosdisk` for the BIOS, to the modules every menu of the bootloader needs: t
 MBR, the volumes of LVM, such as a `/boot` that grows, ext4, btrfs, FAT, squashfs and ISO 9660, the search, the menu, the start of Linux and the
 graphics of an appearance. Its embedded configuration searches every disk for the menu at
 `menu_search_path` and reads it, so the image needs no module and no file of its own on the disk.
+
+Under Secure Boot, GRUB hands every kernel to the verifier `shim_lock`, which asks shim and refuses
+the kernel with `shim protocols not found` where no shim started GRUB. Where its caller states
+`firmware_verification`, as `grub_installation` does for a declared signature of the start, the
+image of `x86_64-efi` is built with `--disable-shim-lock`, so GRUB starts every kernel through
+`LoadImage` of the firmware, which checks its signature against `db`, as it does for an image
+whose menu GRUB checks with `public_keys`.
