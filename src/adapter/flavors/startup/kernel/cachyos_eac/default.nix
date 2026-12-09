@@ -30,6 +30,7 @@ adapter {
         inherit modules;
         parameters = [
           "printk.devkmsg=on"
+          "loglevel=7"
           "lockdown=integrity"
           "iommu.passthrough=0"
         ]
