@@ -14,5 +14,7 @@ with one owner, and `efi-updatevar` writes each list as a whole. A firmware
 such as the AMI of MSI refuses a list without the header `EFI_VARIABLE_AUTHENTICATION_2` even in
 Setup Mode, while it checks no signature of `db` and `KEK` there, so the step wraps every list with
 `sign-efi-sig-list` in that header, with the current time and the signature of a key it creates in
-`/run` for this run alone and shreds right after. Without a `platform_key` the part
+`/run` for this run alone and shreds right after. A variable whose data is the declared list stays, and
+before it replaces any other existing one, the step lifts the immutable flag of efivarfs from its
+file with `chattr -i`. Without a `platform_key` the part
 has no step.

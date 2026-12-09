@@ -8,6 +8,7 @@
 let
   inherit (packages)
     coreutils
+    e2fsprogs
     efitools
     lib
     openssl
@@ -50,10 +51,12 @@ let
   platform = certificate_lists "platform-key" [ platform_key ];
   variable_directory = "/sys/firmware/efi/efivars";
   global_guid = "8be4df61-93ca-11d2-aa0d-00e098032b8c";
+  database_guid = "d719b2cb-3d3a-4596-a3bc-dad00e67656f";
   enrollment_program = writeShellApplication {
     name = "key-enrollment";
     runtimeInputs = [
       coreutils
+      e2fsprogs
       efitools
       openssl
     ];
@@ -81,15 +84,24 @@ let
       write_variable() {
         variable_name="$1"
         signature_list="$2"
+        variable_guid="$3"
+        variable_file=${variable_directory}/$variable_name-$variable_guid
+        if [ -f "$variable_file" ]; then
+          if tail --bytes +5 "$variable_file" | cmp --silent - "$signature_list"; then
+            echo "key-enrollment: $variable_name already has the declared keys" >&2
+            return 0
+          fi
+          chattr -i "$variable_file"
+        fi
         timestamp=$(date --utc '+%Y-%m-%d %H:%M:%S')
         sign-efi-sig-list -t "$timestamp" -k "$work_directory/setup.key" \
           -c "$work_directory/setup.pem" "$variable_name" "$signature_list" \
           "$work_directory/$variable_name.auth" > /dev/null
         efi-updatevar -f "$work_directory/$variable_name.auth" "$variable_name"
       }
-      write_variable db ${database}
-      write_variable KEK ${exchange}
-      write_variable PK ${platform}
+      write_variable db ${database} ${database_guid}
+      write_variable KEK ${exchange} ${global_guid}
+      write_variable PK ${platform} ${global_guid}
       echo "key-enrollment: db, KEK and PK are written, the firmware left Setup Mode" >&2
     '';
   };
