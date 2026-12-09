@@ -945,11 +945,48 @@ activation and again before the machine powers off, since some cards reset it.
 `system.storage.unlocking.endpoint`, an `Option`, brings the early network, through `dhcp` or a
 static address, an early remote shell, through the adapters `dropbear` or `tinyssh`, and the keys
 of every account
-that has the grant `machine_authority.act` with `origin.network`. For a factor with a token, the initramfs sends its challenge over the session,
-and `cymenixos unlock <machine>` on the client responds to it with the token of its person and sends
-the response with the passphrase. No token has to be at the machine, and no key is stored there.
-`cymenixos wake` and `cymenixos unlock` name each machine by its host, its hardware address and
-its endpoint.
+that has the grant `machine_authority.act` with `origin.network`. For a factor with a token, the
+initramfs sends its challenge over the session, the relying party and the salt of every card, and
+`cymenixos unlock <machine>` on the client asks its person for the passphrase, asks every plugged
+card for its hmac-secret, and sends only the keys it derives, the SHA-256 of the passphrase, a
+newline and the hmac-secret, so the passphrase never leaves the client, no token has to be at the
+machine, and no key is stored there. `cymenixos wake` and `cymenixos unlock` name each machine by
+its host, its hardware address and its endpoint.
+
+The endpoint answers with the host key of the machine, the same key its SSH server uses, so a client
+knows a machine once and checks it strictly before it sends a key. With the store
+`trusted_platform_module`, no file of the initramfs and no partition in plaintext contains that
+private key: every boot, switch and installation seals it in an index of NV of the TPM of the
+machine for each entry of the menu, readable only by a policy of the PCRs 4 and 9 that the
+bootloader predicts from its boot files and the event log of the firmware, never by the PCRs of
+the running start. The initramfs reads it with a policy session; a start whose firmware, loader,
+kernel, command line or initramfs differs from the prediction gets no key and starts no endpoint,
+and no request accepts an unknown host key instead.
+
+### Deploy from afar
+
+`cymenixos deploy <host> --flake <flake>#<machine>` installs a machine over SSH from a client in
+one request, as the owner decided on 2026-12-04. It builds the generation, its closure and its
+system in memory, starts that system through kexec from the running machine, or continues in it
+where a stick of `memory_stick` or an earlier deployment started it, sends the closure, installs,
+and restarts. Where the unlocking of the generation enrolls cards, it decrypts the passphrase from
+the file of age the factor of the passphrase names with the PIV of a card of the person, which
+`cymenixos seal` wrote once for the recipients of the cards, enrolls the relying party of the
+machine on every plugged card, installs with the key of each card as a slot of its own, waits for
+the endpoint after the restart, unlocks the machine and opens a shell there. The person types the
+passphrase only at that unlock; every other step asks the card for its PIN and a touch, and every
+request names whether the PIV or the FIDO2 of the card asks.
+
+The installation consents to overwrite every disk the declaration names; a layer that agrees with
+the declaration stays, and an encryption no key of the installation opens is a contradiction it
+encrypts anew. The provisioning decrypts the keys of the machine through the socket of pcscd of the
+person, which the deployment forwards. The derived keys live in the memory of the client and of the
+system in memory alone. The work tree of the flake on the client, with its `.git`, is copied to its
+path on the machine through the persistence, and belongs to the account whose home contains it.
+`cymenixos admit <host> --flake <flake>#<machine>` adds a card to an installed machine: it makes
+the credential on every plugged card that keeps none, and `cymenixos accept` on the machine gives
+every open volume a slot for each key that does not open it yet, once a key of an enrolled card
+opens it.
 
 ### Install and migrate
 
