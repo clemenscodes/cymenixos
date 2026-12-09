@@ -70,7 +70,8 @@ machine of its card for the PIN with GET_PASSPHRASE, the agent of the person on 
 the card plugged in here and the agent forwarded below `/run/user/<id>/gnupg-remote/<machine>`
 for the card of that machine, so the pinentry appears next to the card, writes the PIN into a file
 of the mode 0600 below `/run/cymenixos/signature/efi` that its own configuration of the provider
-names, and signs every pending program into a directory of its own. The first worker that signed
+names, reads the certificate of its key from its card, and signs every pending program with it into
+a directory of its own, so each card signs with its own key `db`. The first worker that signed
 every program wins: its programs take the place of the unsigned ones, the other workers stop, and
 the step removes every PIN and copy again. No PIN of a card ever comes from a terminal, and the
 card the person touches signs, wherever the person works.

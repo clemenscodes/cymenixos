@@ -20,6 +20,7 @@ let
     gnupg
     lib
     opensc
+    openssl
     osslsigncode
     p11-kit
     pkcs11-provider
@@ -31,12 +32,16 @@ let
     writeShellApplication
     yubico-piv-tool
     ;
+  inherit (builtins) filter head;
   inherit (lib)
     concatMapStringsSep
     escapeShellArg
     escapeShellArgs
+    hasPrefix
     optionals
     optionalString
+    removePrefix
+    splitString
     ;
   inherit (process) program_step;
   home = "/run/cymenixos/signature";
@@ -71,6 +76,11 @@ let
   card_signer_presence = efi_signer != null && efi_signer.engine == "pkcs11";
   signer_key = escapeShellArg efi_signer.key;
   signer_certificate = escapeShellArg efi_signer.certificate;
+  key_attributes = splitString ";" (removePrefix "pkcs11:" efi_signer.key);
+  identifier_attributes = filter (hasPrefix "id=") key_attributes;
+  card_key_identifier = removePrefix "%" (
+    removePrefix "id=" (head identifier_attributes)
+  );
   engine_flag = optionalString (
     efi_signer != null && efi_signer.engine != null
   ) "--engine ${escapeShellArg efi_signer.engine} ";
@@ -137,7 +147,8 @@ let
       fi
       worker_directory="$efi_directory/card.$card_machine"
       install --directory --mode 0700 "$worker_directory"
-      pin_reply=$(gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
+      pin_reply=$(setpriv --reuid="''${SUDO_UID-0}" --regid="''${SUDO_GID-0}" --clear-groups \
+        gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
         "GET_PASSPHRASE --data X X PIN PIN+of+the+card+in+$card_machine+for+the+boot+of+$HOSTNAME" \
         /bye < /dev/null)
       pin_line=$(grep --max-count 1 '^D ' <<< "$pin_reply") || return 1
@@ -148,11 +159,15 @@ let
       sed --expression "s|@module@|$card_module|" \
         --expression "s|@pin@|$worker_directory/pin|" ${provider_template} \
         > "$worker_directory/openssl.cnf"
+      pkcs11-tool --module "$card_module" --read-object --type cert \
+        --id ${card_key_identifier} --output-file "$worker_directory/certificate.der"
+      openssl x509 -inform DER -in "$worker_directory/certificate.der" \
+        -out "$worker_directory/certificate.pem"
       export OPENSSL_CONF="$worker_directory/openssl.cnf"
       while IFS= read -r -d "" file; do
         target="$worker_directory/signed$file"
         mkdir --parents "$(dirname "$target")"
-        osslsigncode sign -key ${signer_key} -certs ${signer_certificate} \
+        osslsigncode sign -key ${signer_key} -certs "$worker_directory/certificate.pem" \
           -in "$file" -out "$target" > /dev/null
       done < "$efi_pending"
     }
@@ -461,6 +476,7 @@ let
       gnugrep
       gnupg
       opensc
+      openssl
       osslsigncode
       sbsigntool
       util-linux
