@@ -17,9 +17,10 @@ and the endpoint of the unlocking admit root alone, and every session there is r
   system is root with those known hosts, so the new image starts from it. Where root does not
   answer, as on a machine whose SSH admits no root, the image is absent and the deployment starts
   from the running system as its account.
-- A tree, such as the work tree of a flake with its `.git`, arrives as an archive of `tar` of its
-  directory, unpacked below `/run/cymenixos/deployment/trees` of the system in memory, and the
-  installation receives it with `--tree <that directory>:<its path on the client>`.
+- A copy, such as the work tree of a flake with its `.git`, arrives as an archive of `tar` of its
+  directory with its numeric owners, unpacked below `/run/cymenixos/deployment/copies` of the system
+  in memory, and the installation receives it with `--copy <that directory>:<its path on the
+  client>`.
 - Before the kexec, the deployment reads the event log of the firmware of the running system from
   securityfs, where it has a TPM, and the installation sends it to
   `/run/cymenixos/deployment/firmware_measurements`, so the measurement of the bootloader predicts

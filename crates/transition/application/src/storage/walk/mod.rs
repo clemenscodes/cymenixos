@@ -1117,6 +1117,9 @@ impl<C: StorageComposition> Walk<'_, C> {
                 kind: LayerKind::Plain,
             };
             self.try_settle_layer(&settling)?;
+            if let Some(mount) = root_layer.tools().maybe_mount() {
+                self.try_run(mount, &[INSTALLATION_ROOT.to_owned()])?;
+            }
         }
         Ok(())
     }

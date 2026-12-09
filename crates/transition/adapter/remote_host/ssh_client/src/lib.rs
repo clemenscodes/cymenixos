@@ -155,9 +155,9 @@ fn installation_command(installation: &RemoteInstallation, card_access: CardAcce
         );
         words.push(quoted_word(&placement));
     }
-    for tree in &installation.trees {
-        words.push("--tree".to_owned());
-        words.push(quoted_word(&format!("{}:{}", tree.source, tree.target)));
+    for copy in &installation.copies {
+        words.push("--copy".to_owned());
+        words.push(quoted_word(&format!("{}:{}", copy.source, copy.target)));
     }
     words.join(" ")
 }
@@ -601,7 +601,7 @@ impl remote_host::RemoteHost for RemoteHost {
         Ok(())
     }
 
-    fn try_send_tree(
+    fn try_send_copy(
         &self,
         address: &RemoteAddress,
         directory: &str,
@@ -614,11 +614,11 @@ impl remote_host::RemoteHost for RemoteHost {
                 &format!("{directory} names no directory"),
             ));
         };
-        let tree_directory = format!("{DEPLOYMENT_DIRECTORY}/trees");
+        let copy_directory = format!("{DEPLOYMENT_DIRECTORY}/copies");
         let remote_command =
-            format!("mkdir -p {tree_directory} && tar -x -C {tree_directory} --no-same-owner");
+            format!("mkdir -p {copy_directory} && tar -x -C {copy_directory} --numeric-owner");
         let mut archive = Command::new("tar")
-            .arg("-c")
+            .args(["-c", "--numeric-owner"])
             .arg("-C")
             .arg(parent)
             .arg(name)
@@ -641,7 +641,7 @@ impl remote_host::RemoteHost for RemoteHost {
         if !status.success() {
             return Err(command_error("tar", &status));
         }
-        Ok(format!("{tree_directory}/{}", name.to_string_lossy()))
+        Ok(format!("{copy_directory}/{}", name.to_string_lossy()))
     }
 
     fn try_install(
@@ -773,7 +773,7 @@ mod tests {
             passphrase: Some(InstallationPassphrase::File {
                 path: "/home/owner/passphrase".to_owned(),
             }),
-            trees: Vec::new(),
+            copies: Vec::new(),
             secrets: vec![SecretPlacement {
                 source: "/home/owner/keys.txt".to_owned(),
                 target: "/persist/age/keys.txt".to_owned(),
@@ -799,7 +799,7 @@ mod tests {
             key_file: None,
             passphrase: None,
             secrets: Vec::new(),
-            trees: Vec::new(),
+            copies: Vec::new(),
         };
 
         let command = installation_command(&installation, CardAccess::Forwarded);

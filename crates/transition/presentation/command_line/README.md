@@ -68,11 +68,9 @@ system in memory to the running machine over SSH, kexecs into it, installs the g
 restarts the machine. Where the system in memory of the same image already runs there, such as
 after an install that broke off or from the stick `.#<machine>.memory_stick`, the deployment
 continues in it without a new image, and where an older one runs, the new image starts from it.
-Where the directory of `--flake` is a work tree of Git, the deployment sends it with its `.git`
-into the installation, which keeps it below `/var/lib/cymenixos/trees` at the same path, and the
-first activation of the home that declares that path as the flake of its machine copies it from
-there, so the machine has the repository with its history, not a copy of the store. `install`
-takes such a tree with `--tree <source>:<target>`. The installation consents to overwrite every disk the declaration of the
+Where the directory of `--flake` is a work tree of Git, the deployment copies it with its `.git`,
+its owners and its modes to the same path of the installation, so the machine has the repository
+with its history; `install` takes such a copy with `--copy <source>:<target>`. The installation consents to overwrite every disk the declaration of the
 generation names by its serial, since a deployment states the whole machine: a layer that agrees
 with the declaration stays as it is, and a layer the declaration preserves as well, while every
 other layer of those disks is written anew without a question. `cymenixos deploy <host> --flake <flake>#<machine>`

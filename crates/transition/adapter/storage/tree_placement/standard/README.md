@@ -7,4 +7,6 @@ anew with the mode 0644, or 0755 where its source is executable by its owner, so
 modes of the store never reach the target and a file that already exists is replaced. The modes
 are set when a file is created and never changed afterwards, since a file system such as vfat
 refuses such a change. A secret, such as a key file, is copied with the mode 0400 below parent
-directories the adapter creates with the mode 0700.
+directories the adapter creates with the mode 0700. A copy, such as the repository of a flake,
+keeps everything of its source: every directory, file and link with its owner, its group and its
+mode, and a link stays a link.

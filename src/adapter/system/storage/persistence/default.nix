@@ -23,6 +23,7 @@ let
   installation = structure "persistence installation" {
     probe = structure.field type.text { };
     creation = structure.field type.text { };
+    mount = structure.field (type.option type.text) { default = null; };
   };
   persisted_file = structure "persisted file" {
     path = structure.field type.text { };

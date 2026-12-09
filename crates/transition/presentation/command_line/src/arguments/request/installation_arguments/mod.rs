@@ -16,6 +16,6 @@ pub struct InstallationArguments {
     pub closure: Option<String>,
     #[arg(long = "secret", value_name = "SOURCE:TARGET")]
     pub secrets: Vec<SecretPlacement>,
-    #[arg(long = "tree", value_name = "SOURCE:TARGET")]
-    pub trees: Vec<SecretPlacement>,
+    #[arg(long = "copy", value_name = "SOURCE:TARGET")]
+    pub copies: Vec<SecretPlacement>,
 }

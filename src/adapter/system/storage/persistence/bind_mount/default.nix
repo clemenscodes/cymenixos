@@ -8,6 +8,8 @@ let
     elemAt
     filter
     isString
+    length
+    sort
     split
     ;
   inherit (cymenixos)
@@ -133,8 +135,13 @@ let
   directory_creation_text = directory: ''
     install --directory --mode=${directory.mode} "$root"${escapeShellArg directory.path}
   '';
+  binding_text = binding: ''
+    install --directory --mode=${binding.mode} "$root"${escapeShellArg binding.location}
+    mount --bind --mkdir "$root"${escapeShellArg binding.location} \
+      "$root"${escapeShellArg binding.path}
+  '';
   installation_programs =
-    directories:
+    directories: bindings:
     let
       probe = writeShellApplication {
         name = "persistence-probe";
@@ -152,10 +159,21 @@ let
           root="$1"
           ${concatMapStrings directory_creation_text directories}'';
       };
+      binding = writeShellApplication {
+        name = "persistence-mount";
+        runtimeInputs = [
+          coreutils
+          util-linux
+        ];
+        text = ''
+          root="$1"
+          ${concatMapStrings binding_text bindings}'';
+      };
     in
     {
       probe = "${probe}/bin/persistence-probe";
       creation = "${creation}/bin/persistence-creation";
+      mount = "${binding}/bin/persistence-mount";
     };
   account_errors = account: account.errors;
   account_directories = account: account.directories;
@@ -377,8 +395,17 @@ adapter {
       installed_directories =
         map installed_directory (node.directories ++ received_directories)
         ++ map installed_file_directory (node.files ++ received_files);
+      installed_binding = directory: {
+        inherit (directory) mode;
+        path = persisted_path directory;
+        location = running_location_path (persisted_path directory);
+      };
+      binding_depth = binding: length (splitString "/" binding.path);
+      installed_bindings = sort (
+        first: second: binding_depth first < binding_depth second
+      ) (map installed_binding directories);
       outcome = {
-        interface.installation = installation_programs installed_directories;
+        interface.installation = installation_programs installed_directories installed_bindings;
         contributions = persistence_contributions;
       };
     in

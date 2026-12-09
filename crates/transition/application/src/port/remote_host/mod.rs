@@ -27,7 +27,7 @@ pub struct RemoteInstallation {
     pub key_file: Option<String>,
     pub passphrase: Option<InstallationPassphrase>,
     pub secrets: Vec<SecretPlacement>,
-    pub trees: Vec<SecretPlacement>,
+    pub copies: Vec<SecretPlacement>,
 }
 
 pub trait RemoteHost {
@@ -53,7 +53,7 @@ pub trait RemoteHost {
 
     fn try_send_closure(&self, address: &RemoteAddress, closure: &str) -> Result<(), Self::Error>;
 
-    fn try_send_tree(
+    fn try_send_copy(
         &self,
         address: &RemoteAddress,
         directory: &str,

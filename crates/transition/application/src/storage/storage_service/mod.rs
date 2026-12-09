@@ -49,7 +49,6 @@ use transition_core_storage_inventory::inventory::Inventory;
 use transition_core_storage_placement::layout::parts::LayoutParts;
 use transition_core_storage_placement::layout_factory::LayoutFactory;
 
-const TREE_DIRECTORY: &str = "/var/lib/cymenixos/trees";
 pub const INSTALLATION_ROOT: &str = "/mnt";
 
 pub struct StorageService<C: StorageComposition> {
@@ -342,13 +341,13 @@ impl<C: StorageComposition> StorageService<C> {
         Ok(())
     }
 
-    fn try_place_trees(&self, trees: &[SecretPlacement]) -> Result<(), Error> {
-        for tree in trees {
-            let target = format!("{INSTALLATION_ROOT}{TREE_DIRECTORY}{}", tree.target);
+    fn try_place_copies(&self, copies: &[SecretPlacement]) -> Result<(), Error> {
+        for copy in copies {
+            let target = format!("{INSTALLATION_ROOT}{}", copy.target);
             self.tree_placement
-                .try_place_tree(&tree.source, &target)
+                .try_copy_tree(&copy.source, &target)
                 .map_err(|error| storage_error("tree placement", &error))?;
-            let line = format!("tree placed for {}", tree.target);
+            let line = format!("copy placed at {}", copy.target);
             self.report_sink.record_line(&line);
         }
         Ok(())
@@ -392,7 +391,7 @@ impl<C: StorageComposition> StorageService<C> {
         self.report_sink.record_line(&copy_line);
         self.try_place_key(declaration, &request.key_choice)?;
         self.try_place_secrets(&request.secrets)?;
-        self.try_place_trees(&request.trees)?;
+        self.try_place_copies(&request.copies)?;
         self.mount_table
             .try_bind_system_trees(INSTALLATION_ROOT)
             .map_err(|error| storage_error("mount table", &error))?;
@@ -561,7 +560,7 @@ mod tests {
             closure_directory: None,
             consents: Vec::new(),
             secrets: Vec::new(),
-            trees: Vec::new(),
+            copies: Vec::new(),
         }
     }
 

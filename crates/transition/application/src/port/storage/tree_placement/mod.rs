@@ -6,4 +6,6 @@ pub trait TreePlacement: DrivenPort {
     fn try_place_tree(&self, source: &str, target: &str) -> Result<(), Self::Error>;
 
     fn try_place_secret(&self, source: &str, target: &str) -> Result<(), Self::Error>;
+
+    fn try_copy_tree(&self, source: &str, target: &str) -> Result<(), Self::Error>;
 }

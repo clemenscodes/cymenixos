@@ -6,7 +6,9 @@ use std::fs::File;
 use std::fs::OpenOptions;
 use std::io;
 use std::io::ErrorKind;
+use std::os::unix::fs as unix_fs;
 use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -86,6 +88,34 @@ fn try_copy_file(source_path: &Path, target_path: &Path, mode: u32) -> Result<()
     Ok(())
 }
 
+fn try_copy_entry(source_path: &Path, target_path: &Path) -> Result<(), Error> {
+    let metadata =
+        fs::symlink_metadata(source_path).map_err(|cause| path_error(source_path, &cause))?;
+    let file_type = metadata.file_type();
+    if file_type.is_symlink() {
+        let link = fs::read_link(source_path).map_err(|cause| path_error(source_path, &cause))?;
+        try_remove_file(target_path)?;
+        unix_fs::symlink(&link, target_path).map_err(|cause| path_error(target_path, &cause))?;
+    } else if file_type.is_dir() {
+        try_create_directory(target_path, SECRET_DIRECTORY_MODE)?;
+        let entries = fs::read_dir(source_path).map_err(|cause| path_error(source_path, &cause))?;
+        for maybe_entry in entries {
+            let entry = maybe_entry.map_err(|cause| path_error(source_path, &cause))?;
+            try_copy_entry(&entry.path(), &target_path.join(entry.file_name()))?;
+        }
+    } else {
+        try_copy_file(source_path, target_path, SECRET_DIRECTORY_MODE)?;
+    }
+    unix_fs::lchown(target_path, Some(metadata.uid()), Some(metadata.gid()))
+        .map_err(|cause| path_error(target_path, &cause))?;
+    if !file_type.is_symlink() {
+        let permissions = fs::Permissions::from_mode(metadata.mode() & 0o7777);
+        fs::set_permissions(target_path, permissions)
+            .map_err(|cause| path_error(target_path, &cause))?;
+    }
+    Ok(())
+}
+
 impl tree_placement::TreePlacement for TreePlacement {
     type Error = Error;
 
@@ -120,6 +150,14 @@ impl tree_placement::TreePlacement for TreePlacement {
             }
         }
         Ok(())
+    }
+
+    fn try_copy_tree(&self, source: &str, target: &str) -> Result<(), Self::Error> {
+        let target_path = Path::new(target);
+        if let Some(parent) = target_path.parent() {
+            try_create_directory(parent, DIRECTORY_MODE)?;
+        }
+        try_copy_entry(Path::new(source), target_path)
     }
 
     fn try_place_secret(&self, source: &str, target: &str) -> Result<(), Self::Error> {

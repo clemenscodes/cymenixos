@@ -40,7 +40,7 @@ pub struct DeploymentRequest {
     pub key_file: Option<String>,
     pub passphrase_file: Option<String>,
     pub secrets: Vec<SecretPlacement>,
-    pub trees: Vec<String>,
+    pub copies: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -298,7 +298,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             key_file: request.key_file.clone(),
             passphrase,
             secrets: request.secrets.clone(),
-            trees: Vec::new(),
+            copies: Vec::new(),
         };
         let address = &request.address;
         let host = &self.remote_host;
@@ -316,11 +316,11 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         host.try_send_closure(address, &installation.closure)
             .map_err(|error| remote_error("closure transfer", &error))?;
         let mut installation = installation;
-        for directory in &request.trees {
+        for directory in &request.copies {
             let source = host
-                .try_send_tree(address, directory)
-                .map_err(|error| remote_error("tree transfer", &error))?;
-            installation.trees.push(SecretPlacement {
+                .try_send_copy(address, directory)
+                .map_err(|error| remote_error("copy transfer", &error))?;
+            installation.copies.push(SecretPlacement {
                 source,
                 target: directory.clone(),
             });
@@ -373,7 +373,7 @@ mod tests {
             key_file: None,
             passphrase_file: None,
             secrets: Vec::new(),
-            trees: Vec::new(),
+            copies: Vec::new(),
         }
     }
 
@@ -611,10 +611,10 @@ mod tests {
     }
 
     #[test]
-    fn a_tree_of_the_person_reaches_the_installation_after_the_closure() {
+    fn a_copy_of_a_directory_of_the_person_reaches_the_installation_after_the_closure() {
         let deployment = deployment_factory(None, declaration_factory());
         let request = DeploymentRequest {
-            trees: vec!["/home/owner/oro".to_owned()],
+            copies: vec!["/home/owner/oro".to_owned()],
             ..realised_request()
         };
 
@@ -624,7 +624,7 @@ mod tests {
         let steps = deployment.remote_host.steps();
         assert_eq!(
             steps.get(4).map(String::as_str),
-            Some("tree /home/owner/oro to 192.0.2.1:22")
+            Some("copy /home/owner/oro to 192.0.2.1:22")
         );
     }
 

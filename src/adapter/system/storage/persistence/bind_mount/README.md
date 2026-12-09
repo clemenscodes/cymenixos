@@ -34,5 +34,9 @@ directories in the root take that owner from the mount point.
 
 Its `installation` states `persistence-probe` and `persistence-creation`, which find and create,
 below the root they receive, every directory of its settings and of the contributions it receives
-on the mount point of its location with its mode, and the directory of every file with its mode.
+on the mount point of its location with its mode, and the directory of every file with its mode,
+and `persistence-mount`, which binds every persisted directory of the settings, the contributions
+and the homes from its location below the root onto its path below the root, the outer before the
+inner, as the initramfs does at every start, so whatever an installation writes there, such as the
+copy of a repository, lands in the location and outlasts a root that resets.
 The paths of a home follow at the first start, once the activation knows their owners.

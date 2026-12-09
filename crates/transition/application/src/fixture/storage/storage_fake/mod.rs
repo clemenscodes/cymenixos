@@ -298,6 +298,10 @@ impl TreePlacement for StorageFake {
     fn try_place_secret(&self, _: &str, _: &str) -> Result<(), Self::Error> {
         Ok(())
     }
+
+    fn try_copy_tree(&self, _: &str, _: &str) -> Result<(), Self::Error> {
+        Ok(())
+    }
 }
 
 impl ReportSink for StorageFake {

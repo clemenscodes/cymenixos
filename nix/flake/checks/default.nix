@@ -99,6 +99,9 @@ in
   card_unlock = callPackage ./card_unlock { inherit core emulation platform; };
   tpm_sealing = callPackage ./tpm_sealing { inherit core emulation platform; };
   memory_stick = callPackage ./memory_stick { inherit emulation platform; };
+  copy_installation = callPackage ./copy_installation {
+    inherit core emulation platform;
+  };
   mbr_boot = callPackage ./mbr_boot {
     inherit emulation packages platform;
   };

@@ -100,15 +100,15 @@ impl RemoteHost for RemoteHostFixture {
         self.try_record("closure", description)
     }
 
-    fn try_send_tree(
+    fn try_send_copy(
         &self,
         address: &RemoteAddress,
         directory: &str,
     ) -> Result<String, Self::Error> {
-        let description = format!("tree {directory} to {}", address_text(address));
-        self.try_record("tree", description)?;
+        let description = format!("copy {directory} to {}", address_text(address));
+        self.try_record("copy", description)?;
         let name = directory.rsplit('/').next().unwrap_or(directory);
-        Ok(format!("/run/cymenixos/deployment/trees/{name}"))
+        Ok(format!("/run/cymenixos/deployment/copies/{name}"))
     }
 
     fn try_install(
