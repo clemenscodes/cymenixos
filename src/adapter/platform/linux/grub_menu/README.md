@@ -16,6 +16,12 @@ look of the menu before the first start of a generation, even where another syst
 point of the boot files is the `location` of `platform.boot_menu`, so the menu and the writers of
 the disks name every boot file the same way.
 
+Where its caller asks for the `firmware_setup`, as `grub_efi` does, the header states the entry
+`Firmware setup` after the submenus, which opens the setup of a firmware of UEFI through `fwsetup`
+and otherwise says that the firmware offers none and returns to the menu. Every index of `default`
+and `fallback` counts the submenus and that entry, so the first entry of a generation stays the
+default, and the setup is reachable on every machine whose firmware takes no key during its start.
+
 It receives the `measured_programs` of other ports and runs each in the plan `signature` with the
 path of its measurement, `boot-measurement`, which prints for every entry of the menu the PCR 4
 and the PCR 9 of SHA-256 that its start measures, in hexadecimal, and the path of its kernel. PCR 4

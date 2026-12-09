@@ -4,7 +4,8 @@ The adapter `grub_efi` of the port `system.startup.bootloader`: GRUB for a firmw
 program from the EFI system partition, as UEFI does. It depends on the platform of the firmware and
 refuses a firmware that starts anything else. Its menu, its settings and its steps are those of the
 menu of GRUB of the platform, `platform.grub_menu`, which every GRUB shares, so it reads the boot
-files of ext4, btrfs, vfat and squashfs below `/boot`, never from the EFI system partition.
+files of ext4, btrfs, vfat and squashfs below `/boot`, never from the EFI system partition. It asks
+the menu for the entry `Firmware setup`, which opens the setup of the firmware.
 
 Its interface states the `installation` of `platform.grub_installation`, which `grub_bios` shares:
 the tree of the EFI system partition with GRUB at `EFI/BOOT/BOOTX64.EFI`, which the writer of an

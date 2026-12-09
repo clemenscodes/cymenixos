@@ -43,6 +43,7 @@ adapter {
       menu_outcome = menu.outcome {
         inherit node settings contributions;
         efi_loader = "${installation.efi_system}/EFI/BOOT/BOOTX64.EFI";
+        firmware_setup = true;
         efi_signer =
           if startup_signature == null then null else startup_signature.signer;
       };

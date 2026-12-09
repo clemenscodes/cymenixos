@@ -45,6 +45,15 @@ let
       configfile ${entry.menu_path}
     }
   '';
+  firmware_setup_text = ''
+    menuentry "Firmware setup" {
+      if [ "$grub_platform" = "efi" ]; then
+        fwsetup
+      fi
+      echo "The firmware offers no setup that GRUB can open."
+      sleep 5
+    }
+  '';
   indented_line = line: "  ${line}\n";
   menu_path = "/boot/grub/grub.cfg";
   outcome =
@@ -54,6 +63,7 @@ let
       contributions,
       efi_signer ? null,
       efi_loader ? null,
+      firmware_setup ? false,
     }:
     let
       inherit (node) files menu;
@@ -80,11 +90,12 @@ let
         settings = settings.appearance;
         boot_directory = files.directory;
       };
-      submenu_count = length settings.submenus;
-      fallback_indices = genList (index: toString (submenu_count + index + 1)) 9;
+      firmware_setup_count = if firmware_setup then 1 else 0;
+      leading_count = length settings.submenus + firmware_setup_count;
+      fallback_indices = genList (index: toString (leading_count + index + 1)) 9;
       fallback_line = "set fallback=\"${concatStringsSep " " fallback_indices}\"\n";
-      default_line = optionalString (settings.submenus != [ ]) ''
-        set default=${toString (length settings.submenus)}
+      default_line = optionalString (leading_count != 0) ''
+        set default=${toString leading_count}
       '';
       entry_commands = concatMapStrings indented_line settings.entry_commands;
       inherit (archive_part) menu_archive;
@@ -148,7 +159,8 @@ let
             + fallback_line
             + default_line
             + look.text
-            + concatMapStrings submenu_text settings.submenus;
+            + concatMapStrings submenu_text settings.submenus
+            + optionalString firmware_setup firmware_setup_text;
           entry_template = ''
             menuentry "@title@" {
               set gfxpayload=keep

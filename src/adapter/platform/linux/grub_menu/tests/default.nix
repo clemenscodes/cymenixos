@@ -33,6 +33,12 @@ let
       }
     ];
   } [ ];
+  firmware_setup_outcome = grub_menu.outcome {
+    inherit node;
+    contributions = [ ];
+    settings = fill { };
+    firmware_setup = true;
+  };
   early_file = {
     path = "/etc/secret.key";
     source = "/secret.key";
@@ -98,6 +104,22 @@ in
     name = "a menu without submenus states its timeout and no default";
     outcome = menu.header;
     expectation = "set timeout=3\nset fallback=\"1 2 3 4 5 6 7 8 9\"\n";
+  }
+  {
+    name = "a menu of UEFI opens the firmware setup and the first entry after it is the default";
+    outcome = firmware_setup_outcome.interface.menu.header;
+    expectation = ''
+      set timeout=3
+      set fallback="2 3 4 5 6 7 8 9 10"
+      set default=1
+      menuentry "Firmware setup" {
+        if [ "$grub_platform" = "efi" ]; then
+          fwsetup
+        fi
+        echo "The firmware offers no setup that GRUB can open."
+        sleep 5
+      }
+    '';
   }
   {
     name = "a submenu loads its menu and the first entry after the submenus is the default";
