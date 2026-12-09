@@ -59,45 +59,64 @@ fn challenges(text: &str) -> Vec<CardChallenge> {
         .collect()
 }
 
-impl<C: Composition> RemoteUnlock<C> {
-    fn try_derive_keys(
-        &self,
-        passphrase: &str,
-        challenges: &[CardChallenge],
-    ) -> Result<Vec<String>, Error> {
-        let mut keys = Vec::new();
-        for challenge in challenges {
-            let secrets = self
-                .card_reader
-                .try_read_secrets(challenge, CredentialAbsence::Omission)
-                .map_err(|error| unlock_error(&error))?;
-            keys.extend(secrets.iter().map(|secret| derived_key(passphrase, secret)));
-        }
-        if keys.is_empty() {
-            return Err(unlock_error(&"no card answers the challenge"));
-        }
-        Ok(keys)
+fn try_derive_keys<K: CardReader>(
+    card_reader: &K,
+    passphrase: &str,
+    challenges: &[CardChallenge],
+) -> Result<Vec<String>, Error> {
+    let mut keys = Vec::new();
+    for challenge in challenges {
+        let secrets = card_reader
+            .try_read_secrets(challenge, CredentialAbsence::Omission)
+            .map_err(|error| unlock_error(&error))?;
+        keys.extend(secrets.iter().map(|secret| derived_key(passphrase, secret)));
     }
+    if keys.is_empty() {
+        return Err(unlock_error(&"no card answers the challenge"));
+    }
+    Ok(keys)
+}
 
+pub struct UnlockPorts<'ports, R, K, P> {
+    pub remote_host: &'ports R,
+    pub card_reader: &'ports K,
+    pub passphrase_source: &'ports P,
+}
+
+pub fn try_answer_challenge<R: RemoteHost, K: CardReader, P: PassphraseSource>(
+    ports: &UnlockPorts<'_, R, K, P>,
+    address: &RemoteAddress,
+    challenge_text: &str,
+) -> Result<(), Error> {
+    let stated_challenges = challenges(challenge_text);
+    if stated_challenges.is_empty() {
+        return Err(unlock_error(&format!("{} waits for no card", address.host)));
+    }
+    let prompt = format!("Passphrase for {}: ", address.host);
+    let passphrase = ports
+        .passphrase_source
+        .try_read_passphrase(&prompt)
+        .map_err(|error| unlock_error(&error))?;
+    let keys = try_derive_keys(ports.card_reader, &passphrase, &stated_challenges)?;
+    let line = format!("{KEY_PREFIX}{}", keys.join(" "));
+    ports
+        .remote_host
+        .try_send_unlock_line(address, &line)
+        .map_err(|error| unlock_error(&error))
+}
+
+impl<C: Composition> RemoteUnlock<C> {
     pub fn try_unlock(&self, address: &RemoteAddress) -> Result<(), Error> {
         let challenge_text = self
             .remote_host
             .try_read_challenge(address)
             .map_err(|error| unlock_error(&error))?;
-        let stated_challenges = challenges(&challenge_text);
-        if stated_challenges.is_empty() {
-            return Err(unlock_error(&format!("{} waits for no card", address.host)));
-        }
-        let prompt = format!("Passphrase for {}: ", address.host);
-        let passphrase = self
-            .passphrase_source
-            .try_read_passphrase(&prompt)
-            .map_err(|error| unlock_error(&error))?;
-        let keys = self.try_derive_keys(&passphrase, &stated_challenges)?;
-        let line = format!("{KEY_PREFIX}{}", keys.join(" "));
-        self.remote_host
-            .try_send_unlock_line(address, &line)
-            .map_err(|error| unlock_error(&error))
+        let ports = UnlockPorts {
+            remote_host: &self.remote_host,
+            card_reader: &self.card_reader,
+            passphrase_source: &self.passphrase_source,
+        };
+        try_answer_challenge(&ports, address, &challenge_text)
     }
 
     pub fn try_enroll(
@@ -118,7 +137,11 @@ impl<C: Composition> RemoteUnlock<C> {
                 .try_read_new_passphrase("Passphrase: ")
                 .map_err(|error| unlock_error(&error))?,
         };
-        self.try_derive_keys(&passphrase, core::slice::from_ref(challenge))
+        try_derive_keys(
+            &self.card_reader,
+            &passphrase,
+            core::slice::from_ref(challenge),
+        )
     }
 }
 

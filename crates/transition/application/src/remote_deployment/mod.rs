@@ -19,7 +19,9 @@ use crate::port::remote_host::RemoteHost;
 use crate::port::remote_host::RemoteInstallation;
 use crate::port::secret_decryption::SecretDecryption;
 use crate::port::storage::declaration_source::DeclarationSource;
+use crate::remote_unlock::UnlockPorts;
 use crate::remote_unlock::derived_key;
+use crate::remote_unlock::try_answer_challenge;
 use crate::storage::composition::StorageComposition;
 use crate::storage::declaration_presence::DeclarationPresence;
 use crate::storage::secret_placement::SecretPlacement;
@@ -287,6 +289,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         let artifacts = self.try_realise_machine(&request.machine)?;
         let maybe_declaration = self.try_read_declaration(&artifacts.generation)?;
         let passphrase = self.try_choose_passphrase(request, maybe_declaration.as_ref())?;
+        let card_unlock = matches!(passphrase, Some(InstallationPassphrase::Keys { .. }));
         let overwrites = maybe_declaration
             .as_ref()
             .map(declared_serials)
@@ -328,7 +331,19 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         host.try_install(address, &installation)
             .map_err(|error| remote_error("installation", &error))?;
         host.try_restart(address)
-            .map_err(|error| remote_error("restart", &error))
+            .map_err(|error| remote_error("restart", &error))?;
+        if !card_unlock {
+            return Ok(());
+        }
+        let challenge_text = host
+            .try_await_endpoint(address)
+            .map_err(|error| remote_error("endpoint", &error))?;
+        let ports = UnlockPorts {
+            remote_host: &self.remote_host,
+            card_reader: &self.card_reader,
+            passphrase_source: &self.passphrase_source,
+        };
+        try_answer_challenge(&ports, address, &challenge_text)
     }
 }
 
@@ -405,6 +420,7 @@ mod tests {
         declaration: Declaration,
     ) -> RemoteDeployment<CompositionFixture> {
         let remote_host = RemoteHostFixture::default();
+        remote_host.set_challenge(&format!("oro {SALT}"));
         if let Some(step) = failing_step {
             remote_host.fail_at(step);
         }
@@ -552,6 +568,31 @@ mod tests {
 
         assert!(outcome.is_err());
         assert_eq!(deployment.remote_host.steps(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_deployment_of_a_machine_with_cards_unlocks_it_after_its_restart() {
+        let deployment = deployment_factory(None, enrolled_declaration());
+
+        let outcome = deployment.try_deploy(&realised_request());
+
+        assert_eq!(outcome, Ok(()));
+        let steps = deployment.remote_host.steps();
+        let tail: Vec<&str> = steps
+            .iter()
+            .rev()
+            .take(3)
+            .rev()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(
+            tail,
+            vec![
+                "restart 192.0.2.1:22",
+                "endpoint 192.0.2.1:22",
+                "unlock 192.0.2.1:22"
+            ]
+        );
     }
 
     #[test]

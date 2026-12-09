@@ -41,6 +41,11 @@ and the endpoint of the unlocking admit root alone, and every session there is r
   `cymenixos/deployment` in the temporary directory of the person, named by the host and the port,
   and every later session of the deployment verifies it against that file alone, never against the
   global known hosts, where the address of the machine names the host key of its running system.
+- The closure is sent with a line of progress every ten seconds on standard error: the gigabytes
+  sent of the `total-nar-size` of the closure, the rate and the minutes left.
+- After the restart, the deployment waits for the endpoint of the unlocking up to fifteen
+  minutes, reading its challenge every two seconds, and reports the error of the last attempt
+  where none answers.
 - The closure is every path of `store-paths` of the closure and the closure itself, sent as one
   archive of `tar` to `/` of the system in memory, whose store then loads its `registration`.
 - The installation sends the file of a key and the file of a passphrase with the mode 0600 below

@@ -804,7 +804,7 @@ impl Program {
         };
         self.remote_deployment
             .try_deploy(&request)
-            .map(|()| vec![format!("deployed {machine_text} onto {host}, restarting")])
+            .map(|()| vec![format!("deployed {machine_text} onto {host}")])
     }
 
     fn try_list_rights(

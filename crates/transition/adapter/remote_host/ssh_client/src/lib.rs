@@ -5,7 +5,8 @@ use core::cell::Cell;
 use std::env;
 use std::fs;
 use std::fs::File;
-use std::io::Write as _;
+use std::io;
+use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -28,6 +29,10 @@ const ADMISSION_COMMAND: &str = "cymenixos accept";
 const DEPLOYMENT_DIRECTORY: &str = "/run/cymenixos/deployment";
 const DEPARTURE_BOUND: Duration = Duration::from_secs(120);
 const ARRIVAL_BOUND: Duration = Duration::from_secs(600);
+const ENDPOINT_BOUND: Duration = Duration::from_mins(15);
+const PROGRESS_INTERVAL: Duration = Duration::from_secs(10);
+const TENTH_GIGABYTE: u64 = 100_000_000;
+const MEGABYTE: u64 = 1_000_000;
 const ATTEMPT_PAUSE: Duration = Duration::from_secs(2);
 const SCAN_ATTEMPTS: u32 = 3;
 const CHALLENGE_FILE: &str = "/run/cymenixos/unlocking.challenge";
@@ -107,6 +112,58 @@ fn command_error(program: &str, description: &impl ToString) -> Error {
         path: program.to_owned(),
         description: description.to_string(),
     })
+}
+
+fn tenths_text(tenths: u64) -> String {
+    format!("{}.{}", tenths / 10, tenths % 10)
+}
+
+fn progress_line(sent_bytes: u64, total_bytes: Option<u64>, start: Instant) -> String {
+    let seconds = start.elapsed().as_secs().max(1);
+    let rate = sent_bytes / seconds;
+    let sent_text = tenths_text(sent_bytes / TENTH_GIGABYTE);
+    let rate_text = rate / MEGABYTE;
+    let Some(total_bytes) = total_bytes else {
+        return format!("cymenixos: deployment: closure {sent_text} GB sent, {rate_text} MB/s");
+    };
+    let total_text = tenths_text(total_bytes / TENTH_GIGABYTE);
+    let remaining_minutes = total_bytes.saturating_sub(sent_bytes) / rate.max(1) / 60 + 1;
+    format!(
+        "cymenixos: deployment: closure {sent_text} of {total_text} GB, {rate_text} MB/s, \
+         about {remaining_minutes} minutes left"
+    )
+}
+
+fn try_copy_with_progress(
+    source: &mut impl io::Read,
+    target: &mut impl Write,
+    total_bytes: Option<u64>,
+    start: Instant,
+) -> Result<(), Error> {
+    let mut buffer = vec![0_u8; 1 << 20];
+    let mut sent_bytes: u64 = 0;
+    let mut last_report = Instant::now();
+    loop {
+        let count = source
+            .read(&mut buffer)
+            .map_err(|error| command_error("tar", &error))?;
+        if count == 0 {
+            return Ok(());
+        }
+        target
+            .write_all(buffer.get(..count).unwrap_or_default())
+            .map_err(|error| command_error("ssh", &error))?;
+        sent_bytes += count as u64;
+        if last_report.elapsed() >= PROGRESS_INTERVAL {
+            writeln!(
+                std::io::stderr(),
+                "{}",
+                progress_line(sent_bytes, total_bytes, start)
+            )
+            .ok();
+            last_report = Instant::now();
+        }
+    }
 }
 
 fn report(event: &str, start: Instant) {
@@ -570,20 +627,42 @@ impl remote_host::RemoteHost for RemoteHost {
             .stdout(Stdio::piped())
             .spawn()
             .map_err(|error| command_error("tar", &error))?;
-        let archive_output = archive
+        let mut archive_output = archive
             .stdout
             .take()
             .ok_or_else(|| command_error("tar", &"no output"))?;
-        let transfer = self.try_run(
-            address,
-            HostKind::Image,
-            "tar -x -C /",
-            Stdio::from(archive_output),
-        );
+        let total_bytes = fs::read_to_string(format!("{closure}/total-nar-size"))
+            .ok()
+            .and_then(|text| text.trim().parse::<u64>().ok());
+        let mut extraction = self
+            .session(address, HostKind::Image)
+            .arg("tar -x -C /")
+            .stdin(Stdio::piped())
+            .spawn()
+            .map_err(|error| command_error("ssh", &error))?;
+        let mut extraction_input = extraction
+            .stdin
+            .take()
+            .ok_or_else(|| command_error("ssh", &"no input"))?;
+        try_copy_with_progress(
+            &mut archive_output,
+            &mut extraction_input,
+            total_bytes,
+            start,
+        )?;
+        drop(extraction_input);
+        let extraction_status = extraction
+            .wait()
+            .map_err(|error| command_error("ssh", &error))?;
         let archive_status = archive
             .wait()
             .map_err(|error| command_error("tar", &error))?;
-        transfer?;
+        if !extraction_status.success() {
+            return Err(command_error(
+                "ssh",
+                &format!("tar -x -C /: {extraction_status}"),
+            ));
+        }
         if !archive_status.success() {
             return Err(command_error("tar", &archive_status));
         }
@@ -716,6 +795,36 @@ impl remote_host::RemoteHost for RemoteHost {
             ));
         }
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    }
+
+    fn try_await_endpoint(&self, address: &RemoteAddress) -> Result<String, Self::Error> {
+        let start = Instant::now();
+        writeln!(
+            std::io::stderr(),
+            "cymenixos: deployment: waits for the endpoint of the unlocking after the restart"
+        )
+        .ok();
+        let remote_command = format!("cat {CHALLENGE_FILE}");
+        let mut last_complaint = String::new();
+        while start.elapsed() < ENDPOINT_BOUND {
+            let output = self
+                .session(address, HostKind::Endpoint)
+                .arg(&remote_command)
+                .stdin(Stdio::null())
+                .output()
+                .map_err(|error| command_error("ssh", &error))?;
+            let challenge = String::from_utf8_lossy(&output.stdout).into_owned();
+            if output.status.success() && !challenge.trim().is_empty() {
+                report("endpoint answers", start);
+                return Ok(challenge);
+            }
+            last_complaint = String::from_utf8_lossy(&output.stderr).into_owned();
+            thread::sleep(ATTEMPT_PAUSE);
+        }
+        Err(command_error(
+            "ssh",
+            &format!("no endpoint answered: {}", last_complaint.trim()),
+        ))
     }
 
     fn try_send_unlock_line(&self, address: &RemoteAddress, line: &str) -> Result<(), Self::Error> {
