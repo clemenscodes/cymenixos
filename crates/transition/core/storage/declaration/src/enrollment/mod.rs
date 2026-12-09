@@ -1,0 +1,86 @@
+pub mod card;
+pub mod parts;
+
+use domain_driven_design_core::layer::DomainLayer;
+use domain_driven_design_core::layer::Layer;
+use domain_driven_design_core::value_object::ValueObject;
+
+use crate::tool::Tool;
+use card::Card;
+use parts::EnrollmentParts;
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Enrollment {
+    cards: Vec<Card>,
+    passphrase_source: Option<String>,
+    addition: Tool,
+}
+
+impl Layer for Enrollment {
+    type Layer = DomainLayer;
+}
+
+impl ValueObject for Enrollment {}
+
+impl From<EnrollmentParts> for Enrollment {
+    fn from(parts: EnrollmentParts) -> Self {
+        let EnrollmentParts {
+            cards,
+            passphrase_source,
+            addition,
+        } = parts;
+        Self {
+            cards,
+            passphrase_source,
+            addition,
+        }
+    }
+}
+
+impl Enrollment {
+    #[must_use]
+    pub fn cards(&self) -> &[Card] {
+        &self.cards
+    }
+
+    #[must_use]
+    pub fn maybe_passphrase_source(&self) -> Option<&str> {
+        self.passphrase_source.as_deref()
+    }
+
+    #[must_use]
+    pub fn addition(&self) -> &Tool {
+        &self.addition
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use card::parts::CardParts;
+
+    #[test]
+    fn an_enrollment_names_its_cards_and_the_encrypted_copy_of_its_passphrase() {
+        let card = Card::from(CardParts {
+            relying_party: "oro".to_owned(),
+            salt: "c2FsdA==".to_owned(),
+        });
+        let parts = EnrollmentParts {
+            cards: vec![card.clone()],
+            passphrase_source: Some("/nix/store/a-passphrase.age".to_owned()),
+            addition: Tool::from("/nix/store/a-luks-addition/bin/luks-addition"),
+        };
+
+        let enrollment = Enrollment::from(parts);
+
+        assert_eq!(enrollment.cards(), &[card]);
+        assert_eq!(
+            enrollment.maybe_passphrase_source(),
+            Some("/nix/store/a-passphrase.age")
+        );
+        assert_eq!(
+            enrollment.addition().text(),
+            "/nix/store/a-luks-addition/bin/luks-addition"
+        );
+    }
+}

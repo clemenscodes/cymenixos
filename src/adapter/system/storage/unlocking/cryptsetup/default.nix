@@ -175,6 +175,78 @@ let
   status = cymenixos.storage.installation_status;
   signature_probe = cymenixos.linux.signature_probe { inherit cymenixos; };
   creation_guard = cymenixos.linux.creation_guard { inherit cymenixos; };
+  passphrase_slots = slot_arguments: ''
+    while IFS= read -r passphrase || [ -n "$passphrase" ]; do
+      cryptsetup luksAddKey ${slot_arguments} --key-file "$key_file" \
+        "$device" <(printf '%s' "$passphrase")
+    done < "$passphrase_file"'';
+  addition_program =
+    stated_format:
+    let
+      slot_text = concatStringsSep " " (
+        [ "--batch-mode" ] ++ derivation_slot_arguments stated_format
+      );
+      addition = writeShellApplication {
+        name = "luks-addition";
+        runtimeInputs = [
+          coreutils
+          cryptsetup
+        ];
+        text = ''
+          keys=()
+          while IFS= read -r key || [ -n "$key" ]; do
+            if [ -n "$key" ]; then
+              keys+=("$key")
+            fi
+          done
+          if [ "''${#keys[@]}" -eq 0 ]; then
+            echo "luks-addition: no key arrived"
+            exit 1
+          fi
+          volume_count=0
+          for mapping in /sys/block/dm-*; do
+            if [ ! -e "$mapping/dm/uuid" ]; then
+              continue
+            fi
+            identifier=$(cat "$mapping/dm/uuid")
+            case "$identifier" in
+            CRYPT-LUKS*) ;;
+            *) continue ;;
+            esac
+            for slave in "$mapping"/slaves/*; do
+              device="/dev/$(basename "$slave")"
+              volume_count=$((volume_count + 1))
+              opening_key=""
+              for key in "''${keys[@]}"; do
+                if cryptsetup open --test-passphrase --key-file <(printf "%s" "$key") \
+                  "$device"; then
+                  opening_key="$key"
+                  break
+                fi
+              done
+              if [ -z "$opening_key" ]; then
+                echo "luks-addition: no key that arrived opens $device"
+                exit 1
+              fi
+              for key in "''${keys[@]}"; do
+                if ! cryptsetup open --test-passphrase --key-file <(printf "%s" "$key") \
+                  "$device"; then
+                  cryptsetup luksAddKey ${slot_text} \
+                    --key-file <(printf "%s" "$opening_key") \
+                    "$device" <(printf "%s" "$key")
+                  echo "luks-addition: $device admits one more card"
+                fi
+              done
+            done
+          done
+          if [ "$volume_count" -eq 0 ]; then
+            echo "luks-addition: no volume of LUKS is open"
+            exit 1
+          fi
+        '';
+      };
+    in
+    "${addition}/bin/luks-addition";
   installation_programs =
     {
       stated_format,
@@ -182,6 +254,9 @@ let
       key_source,
     }:
     let
+      derivation_slot_text = concatStringsSep " " (
+        [ "--batch-mode" ] ++ derivation_slot_arguments stated_format
+      );
       identifier_check = optionalString (stated_format.identifier != null) ''
         identifier=$(cryptsetup luksUUID "$device")
         if [ "$identifier" != "${stated_format.identifier}" ]; then
@@ -215,7 +290,13 @@ let
           if [ "$probe_status" -ne ${toString status.presence} ]; then
             exit "$probe_status"
           fi
-          ${identifier_check}'';
+          ${identifier_check}key_file="''${2-}"
+          if [ -n "$key_file" ] &&
+            ! cryptsetup open --test-passphrase --key-file "$key_file" "$device"; then
+            echo "luks-probe: no key of the installation opens $device"
+            exit ${toString status.contradiction}
+          fi
+        '';
       };
       creation = writeShellApplication {
         name = "luks-creation";
@@ -236,9 +317,7 @@ let
             ${concatStringsSep " " (format_arguments stated_format)} \
             --key-file "$key_file" "$device"
           if [ -n "$passphrase_file" ]; then
-            cryptsetup luksAddKey --batch-mode \
-              ${concatStringsSep " " (derivation_slot_arguments stated_format)} \
-              --key-file "$key_file" "$device" "$passphrase_file"
+            ${passphrase_slots derivation_slot_text}
           fi
         '';
       };
@@ -302,9 +381,7 @@ let
             --reduce-device-size ${toString overhead_mebibytes}M \
             --key-file "$key_file" "$device"
           if [ -n "$passphrase_file" ]; then
-            cryptsetup luksAddKey --batch-mode \
-              ${concatStringsSep " " (derivation_slot_arguments stated_format)} \
-              --key-file "$key_file" "$device" "$passphrase_file"
+            ${passphrase_slots derivation_slot_text}
           fi
         '';
       };
@@ -322,6 +399,13 @@ let
     stated_format:
     let
       slot_arguments = minimal_slot_arguments stated_format;
+      writer_slot_text = concatStringsSep " " (
+        [
+          "--batch-mode"
+          "--disable-locks"
+        ]
+        ++ slot_arguments
+      );
     in
     writeShellApplication {
       name = "luks-writer";
@@ -334,10 +418,9 @@ let
           --reduce-device-size ${toString overhead_mebibytes}M \
           ${concatStringsSep " " (format_arguments stated_format)} \
           --key-file "$key_file" "$partition_file"
+        device="$partition_file"
         if [ -n "$passphrase_file" ]; then
-          cryptsetup luksAddKey --batch-mode --disable-locks \
-            ${concatStringsSep " " slot_arguments} \
-            --key-file "$key_file" "$partition_file" "$passphrase_file"
+          ${passphrase_slots writer_slot_text}
         fi
       '';
     };
@@ -444,6 +527,7 @@ adapter {
               origin = "card_phrase";
               path = null;
               cards = map stated_key names;
+              passphrase_source = (stated_key (head phrase_members).factor).source or null;
             };
           }
         else
@@ -493,6 +577,19 @@ adapter {
             }
           );
       errors = factor_errors ++ realization_errors ++ identifier_errors;
+      enrollment_card = card: { inherit (card) relying_party salt; };
+      enrollment =
+        if conjunction_records == [ ] then
+          null
+        else
+          let
+            conjunction_key = (head conjunction_records).key;
+          in
+          {
+            cards = map enrollment_card conjunction_key.cards;
+            inherit (conjunction_key) passphrase_source;
+            addition = addition_program settings.format;
+          };
       alternatives = concatMap policy_alternatives policies;
       file_factor =
         factor_name:
@@ -843,11 +940,15 @@ adapter {
           devices = listToAttrs (concatMap unlocking_devices unlockings);
           pipe = unlocking_pipe;
           inherit writer;
-          installation = installation_programs {
-            stated_format = settings.format;
-            inherit discard_arguments;
-            inherit (writer) key_source;
-          };
+          installation =
+            installation_programs {
+              stated_format = settings.format;
+              inherit discard_arguments;
+              inherit (writer) key_source;
+            }
+            // {
+              inherit enrollment;
+            };
         };
         contributions = [
           (contribution ports.flavors.startup.kernel {

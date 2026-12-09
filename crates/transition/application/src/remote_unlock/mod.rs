@@ -5,9 +5,11 @@ use crate::Error;
 use crate::composition::Composition;
 use crate::port::card_reader::CardChallenge;
 use crate::port::card_reader::CardReader;
+use crate::port::card_reader::CredentialAbsence;
 use crate::port::passphrase_source::PassphraseSource;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
+use crate::port::secret_decryption::SecretDecryption;
 use parts::RemoteUnlockParts;
 
 const KEY_PREFIX: &str = "key:";
@@ -16,6 +18,7 @@ pub struct RemoteUnlock<C: Composition> {
     remote_host: C::RemoteHost,
     card_reader: C::CardReader,
     passphrase_source: C::PassphraseSource,
+    secret_decryption: C::SecretDecryption,
 }
 
 impl<C: Composition> From<RemoteUnlockParts<C>> for RemoteUnlock<C> {
@@ -24,11 +27,13 @@ impl<C: Composition> From<RemoteUnlockParts<C>> for RemoteUnlock<C> {
             remote_host,
             card_reader,
             passphrase_source,
+            secret_decryption,
         } = parts;
         Self {
             remote_host,
             card_reader,
             passphrase_source,
+            secret_decryption,
         }
     }
 }
@@ -64,7 +69,7 @@ impl<C: Composition> RemoteUnlock<C> {
         for challenge in challenges {
             let secrets = self
                 .card_reader
-                .try_read_secrets(challenge)
+                .try_read_secrets(challenge, CredentialAbsence::Omission)
                 .map_err(|error| unlock_error(&error))?;
             keys.extend(secrets.iter().map(|secret| derived_key(passphrase, secret)));
         }
@@ -95,25 +100,25 @@ impl<C: Composition> RemoteUnlock<C> {
             .map_err(|error| unlock_error(&error))
     }
 
-    pub fn try_enroll(&self, challenge: &CardChallenge) -> Result<String, Error> {
+    pub fn try_enroll(
+        &self,
+        challenge: &CardChallenge,
+        encrypted_passphrase: Option<&str>,
+    ) -> Result<Vec<String>, Error> {
         self.card_reader
             .try_make_credential(&challenge.relying_party)
             .map_err(|error| unlock_error(&error))?;
-        let passphrase = self
-            .passphrase_source
-            .try_read_passphrase("Passphrase: ")
-            .map_err(|error| unlock_error(&error))?;
-        let repetition = self
-            .passphrase_source
-            .try_read_passphrase("Passphrase again: ")
-            .map_err(|error| unlock_error(&error))?;
-        if passphrase != repetition {
-            return Err(unlock_error(&"the passphrases differ"));
-        }
-        let keys = self.try_derive_keys(&passphrase, core::slice::from_ref(challenge))?;
-        keys.into_iter()
-            .next()
-            .ok_or_else(|| unlock_error(&"no card answers the challenge"))
+        let passphrase = match encrypted_passphrase {
+            Some(encrypted_file) => self
+                .secret_decryption
+                .try_decrypt_secret(encrypted_file)
+                .map_err(|error| unlock_error(&error))?,
+            None => self
+                .passphrase_source
+                .try_read_new_passphrase("Passphrase: ")
+                .map_err(|error| unlock_error(&error))?,
+        };
+        self.try_derive_keys(&passphrase, core::slice::from_ref(challenge))
     }
 }
 
@@ -124,6 +129,7 @@ mod tests {
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::passphrase_source::PassphraseSourceFixture;
     use crate::fixture::remote_host::RemoteHostFixture;
+    use crate::fixture::secret_decryption::SecretDecryptionFixture;
 
     const SALT: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
@@ -136,6 +142,7 @@ mod tests {
             passphrase_source: PassphraseSourceFixture {
                 passphrase: "test-passphrase".to_owned(),
             },
+            secret_decryption: SecretDecryptionFixture::with_secret("sealed-passphrase"),
         })
     }
 
@@ -183,6 +190,27 @@ mod tests {
     }
 
     #[test]
+    fn an_enrollment_with_an_encrypted_passphrase_derives_from_what_the_card_decrypts() {
+        let unlock = unlock_factory("", &["first", "second"]);
+        let challenge = CardChallenge {
+            relying_party: "oro".to_owned(),
+            salt: SALT.to_owned(),
+        };
+
+        let outcome = unlock.try_enroll(&challenge, Some("/nix/store/a-passphrase.age"));
+
+        let expectation = vec![
+            derived_key("sealed-passphrase", "first"),
+            derived_key("sealed-passphrase", "second"),
+        ];
+        assert_eq!(outcome, Ok(expectation));
+        assert_eq!(
+            unlock.secret_decryption.files(),
+            vec!["/nix/store/a-passphrase.age".to_owned()]
+        );
+    }
+
+    #[test]
     fn an_enrollment_makes_a_credential_and_yields_the_derived_key() {
         let unlock = unlock_factory("", &["first"]);
         let challenge = CardChallenge {
@@ -190,9 +218,9 @@ mod tests {
             salt: SALT.to_owned(),
         };
 
-        let outcome = unlock.try_enroll(&challenge);
+        let outcome = unlock.try_enroll(&challenge, None);
 
-        assert_eq!(outcome, Ok(derived_key("test-passphrase", "first")));
+        assert_eq!(outcome, Ok(vec![derived_key("test-passphrase", "first")]));
         assert_eq!(
             unlock.card_reader.credentials(),
             vec!["cymenixos".to_owned()]

@@ -1,6 +1,7 @@
 use core::cell::RefCell;
 
 use crate::fixture::error::FixtureError;
+use crate::port::remote_host::InstallationPassphrase;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
 use crate::port::remote_host::RemoteInstallation;
@@ -87,13 +88,23 @@ impl RemoteHost for RemoteHostFixture {
         address: &RemoteAddress,
         installation: &RemoteInstallation,
     ) -> Result<(), Self::Error> {
+        let passphrase_text = match &installation.passphrase {
+            Some(InstallationPassphrase::File { path }) => format!(" with {path}"),
+            Some(InstallationPassphrase::Keys { text }) => format!(" with keys {text}"),
+            None => String::new(),
+        };
         let description = format!(
-            "installation {} over {} on {}",
+            "installation {} over {} on {}{passphrase_text}",
             installation.generation,
             installation.overwrites.join(" "),
             address_text(address)
         );
         self.try_record("installation", description)
+    }
+
+    fn try_admit_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error> {
+        let description = format!("admission {keys} on {}", address_text(address));
+        self.try_record("admission", description)
     }
 
     fn try_restart(&self, address: &RemoteAddress) -> Result<(), Self::Error> {

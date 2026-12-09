@@ -138,7 +138,7 @@ in
     ];
   }
   {
-    name = "the writer encrypts in place with the key file and adds a passphrase it receives";
+    name = "the writer encrypts in place with its key file and adds a slot for every key";
     outcome = {
       inherit (key_writer) overhead key_source;
       phrase_source = phrase_writer.key_source;
@@ -151,7 +151,8 @@ in
         ".*passphrase_file=\"[$][{]3-[}]\".*"
         + "cryptsetup luksAddKey --batch-mode --disable-locks.*"
         + "--pbkdf argon2id --pbkdf-memory 32.*"
-        + "--key-file \"[$]key_file\" \"[$]partition_file\" \"[$]passphrase_file\".*"
+        + "--key-file \"[$]key_file\" .*\"[$]device\" <[(]printf .*"
+        + "done < \"[$]passphrase_file\".*"
       );
     };
     expectation = {

@@ -22,11 +22,14 @@ and the endpoint of the unlocking admit root alone, and every session there is r
   again, at most ten minutes. One session
   then logs into the system in memory, whose host key lands in a file of its own below
   `cymenixos/deployment` in the temporary directory of the person, named by the host and the port,
-  and every later session of the deployment verifies it.
+  and every later session of the deployment verifies it against that file alone, never against the
+  global known hosts, where the address of the machine names the host key of its running system.
 - The closure is every path of `store-paths` of the closure and the closure itself, sent as one
   archive of `tar` to `/` of the system in memory, whose store then loads its `registration`.
 - The installation sends the file of a key and the file of a passphrase with the mode 0600 below
-  `/run/cymenixos/deployment` of the system in memory and runs `cymenixos install` there in a
+  `/run/cymenixos/deployment` of the system in memory, or the keys `deploy` derived with the cards
+  of the person, written through the standard input of the session into the same file without a
+  file on the client, and runs `cymenixos install` there in a
   terminal of the session where `cymenixos deploy` runs in a terminal itself, which takes what the
   person types, such as the PIN of a card that signs the boot files, with the generation, the
   closure and a consent `--overwrite` for every serial. Where the socket of pcscd of the person
@@ -50,4 +53,6 @@ of the person asks for one touch for each system instead of one for every sessio
 For an unlock from afar, it reads the challenge of the initramfs of the machine with `cat
 /run/cymenixos/unlocking.challenge` in one session, and sends the line of the derived keys to
 `/bin/unlock` of the endpoint in another, both as the sessions of the running system, whose
-known hosts are those of the person.
+known hosts are those of the person. An admission of keys runs `cymenixos accept` on the running
+system as its account, through `sudo -n` for an account beside root, and writes the keys to its
+standard input, so no key lands in a file.

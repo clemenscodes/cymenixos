@@ -21,7 +21,11 @@ size of a sector, then a line for every slot in the order of the layout with its
 `size` and its `type`. A table that stores identities adds the `uuid` and the `name` of every
 partition, in quotes where the name contains anything but letters, digits, `_`, `-` and `.`. An
 extension is a line with its type alone, and the logical partitions follow it. The program never
-erases a signature, since erasing is the job of the port `signature_eraser`.
+erases a signature, since erasing is the job of the port `signature_eraser`. On a block device the
+write ends with `blockdev --rereadpt`, repeated every 100 milliseconds for up to five seconds while
+the device is busy, since `sfdisk` ends with 0 even where the kernel keeps the old table, such as
+while the device manager still probes the disk after an earlier step, and a step after it would
+find no device of the new partitions.
 
 Every program that ends with an error yields an error with its invocation, its status and its
 standard error.

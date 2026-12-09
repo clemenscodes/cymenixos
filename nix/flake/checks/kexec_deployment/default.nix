@@ -163,7 +163,7 @@ let
     deployment_status=0
     PATH="$PWD/programs:$PATH" ${cymenixos} deploy 127.0.0.1 ${target_generation} \
       --port ${forwarded_port} --image ${memory_image}/memory.tar --closure ${closure} \
-      --overwrite ${target_serial} --passphrase-file ${passphrase_file} \
+      --passphrase-file ${passphrase_file} \
       --secret "$PWD/deployment_secret:${secret_target}" \
       --image-secret "$PWD/image_host_key:/etc/ssh/ssh_host_ed25519_key" ||
       deployment_status=$?

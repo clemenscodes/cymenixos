@@ -922,7 +922,12 @@ impl<C: StorageComposition> Walk<'_, C> {
             .tools
             .maybe_probe()
             .ok_or_else(|| missing_tool(&settling.subject, "probe"))?;
-        let arguments = device_arguments(&settling.devices);
+        let mut arguments = device_arguments(&settling.devices);
+        if let LayerKind::Encryption { .. } = settling.kind
+            && let Some(key_path) = self.try_select_key()?
+        {
+            arguments.push(key_path);
+        }
         self.service
             .layer_tool()
             .try_probe_layer(probe, &arguments)

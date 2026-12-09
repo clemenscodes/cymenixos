@@ -15,6 +15,8 @@ use transition_application::home_placement::HomePlacement;
 use transition_application::home_placement::parts::HomePlacementParts;
 use transition_application::home_transition::HomeTransition;
 use transition_application::home_transition::parts::HomeTransitionParts;
+use transition_application::key_admission::KeyAdmission;
+use transition_application::key_admission::parts::KeyAdmissionParts;
 use transition_application::machine_root::MachineRoot;
 use transition_application::machine_update::MachineUpdate;
 use transition_application::machine_update::UpdateRequest;
@@ -23,18 +25,23 @@ use transition_application::network_wake::NetworkWake;
 use transition_application::network_wake::WakeRequest;
 use transition_application::network_wake::parts::NetworkWakeParts;
 use transition_application::port::card_reader::CardChallenge;
+use transition_application::port::package_store::ConfigurationOutput;
 use transition_application::port::package_store::ConfigurationRequest;
 use transition_application::port::privilege_elevation::TransitionKind;
 use transition_application::port::privilege_elevation::TransitionStatus;
 use transition_application::port::remote_host::RemoteAddress;
-use transition_application::port::remote_host::RemoteInstallation;
+use transition_application::remote_deployment::AdmissionRequest;
 use transition_application::remote_deployment::DeploymentRequest;
 use transition_application::remote_deployment::RemoteDeployment;
+use transition_application::remote_deployment::deployment_machine::DeploymentMachine;
 use transition_application::remote_deployment::parts::RemoteDeploymentParts;
 use transition_application::remote_unlock::RemoteUnlock;
 use transition_application::remote_unlock::parts::RemoteUnlockParts;
 use transition_application::rights::Rights;
 use transition_application::rights::parts::RightsParts;
+use transition_application::secret_sealing::SealingRequest;
+use transition_application::secret_sealing::SecretSealing;
+use transition_application::secret_sealing::parts::SecretSealingParts;
 use transition_application::storage::confirmation::Confirmation;
 use transition_application::storage::deployment::Deployment;
 use transition_application::storage::deployment::parts::DeploymentParts;
@@ -74,6 +81,8 @@ pub struct Program {
     remote_deployment: RemoteDeployment<Composition>,
     network_wake: NetworkWake<Composition>,
     remote_unlock: RemoteUnlock<Composition>,
+    secret_sealing: SecretSealing<Composition>,
+    key_admission: KeyAdmission<Composition>,
     machine_update: MachineUpdate<Composition>,
     explanation: Explanation<Composition>,
 }
@@ -94,6 +103,9 @@ impl From<Request> for Program {
             | Request::Wake { .. }
             | Request::Unlock { .. }
             | Request::Enroll { .. }
+            | Request::Admit { .. }
+            | Request::Accept
+            | Request::Seal { .. }
             | Request::Table { .. }
             | Request::Migrate { .. } => None,
         };
@@ -133,11 +145,7 @@ impl From<Request> for Program {
             storage: storage_service(),
         };
         let deployment = Deployment::from(deployment_parts);
-        let source_account = deployment_account(&request);
-        let remote_host_parts = RemoteHostParts { source_account };
-        let remote_deployment = RemoteDeployment::from(RemoteDeploymentParts {
-            remote_host: remote_host_parts.into(),
-        });
+        let remote_deployment = remote_deployment(&request);
         let network_wake = NetworkWake::from(NetworkWakeParts {
             wake_sender: ().into(),
         });
@@ -145,7 +153,13 @@ impl From<Request> for Program {
             remote_host: ().into(),
             card_reader: ().into(),
             passphrase_source: ().into(),
+            secret_decryption: ().into(),
         });
+        let secret_sealing = SecretSealing::from(SecretSealingParts {
+            passphrase_source: ().into(),
+            secret_encryption: ().into(),
+        });
+        let key_admission = key_admission();
         let machine_update = MachineUpdate::from(MachineUpdateParts {
             package_store: ().into(),
             state_store: ().into(),
@@ -167,6 +181,8 @@ impl From<Request> for Program {
             remote_deployment,
             network_wake,
             remote_unlock,
+            secret_sealing,
+            key_admission,
             machine_update,
             explanation,
         }
@@ -188,6 +204,27 @@ fn running_transition() -> Transition<Composition> {
         root,
     };
     Transition::from(parts)
+}
+
+fn key_admission() -> KeyAdmission<Composition> {
+    KeyAdmission::from(KeyAdmissionParts {
+        state_store: ().into(),
+        declaration_source: ().into(),
+        layer_tool: ().into(),
+    })
+}
+
+fn remote_deployment(request: &Request) -> RemoteDeployment<Composition> {
+    let source_account = deployment_account(request);
+    let remote_host_parts = RemoteHostParts { source_account };
+    RemoteDeployment::from(RemoteDeploymentParts {
+        remote_host: remote_host_parts.into(),
+        package_store: ().into(),
+        declaration_source: ().into(),
+        card_reader: ().into(),
+        passphrase_source: ().into(),
+        secret_decryption: ().into(),
+    })
 }
 
 fn storage_service() -> StorageService<Composition> {
@@ -276,6 +313,7 @@ fn failure_code(error: &Error) -> ExitCode {
 fn deployment_account(request: &Request) -> String {
     match request {
         Request::Deploy(arguments) => arguments.account.clone(),
+        Request::Admit { account, .. } => account.clone(),
         Request::Activate { .. }
         | Request::Boot { .. }
         | Request::Switch { .. }
@@ -288,6 +326,8 @@ fn deployment_account(request: &Request) -> String {
         | Request::Wake { .. }
         | Request::Unlock { .. }
         | Request::Enroll { .. }
+        | Request::Accept
+        | Request::Seal { .. }
         | Request::Table { .. }
         | Request::Migrate { .. } => "root".to_owned(),
     }
@@ -359,12 +399,24 @@ impl Program {
             Request::Install(arguments) => return self.installation_exit_code(arguments),
             Request::Deploy(arguments) => self.try_deploy(arguments),
             Request::Explain(arguments) => self.try_explain(arguments),
-            Request::Unlock { host, port } => self.try_unlock(host, *port),
+            Request::Unlock { host, port, .. } => self.try_unlock(host, *port),
             Request::Enroll {
                 salt,
                 relying_party,
                 output,
-            } => self.try_enroll(salt, relying_party, output),
+                encrypted_passphrase,
+            } => self.try_enroll(salt, relying_party, output, encrypted_passphrase.as_deref()),
+            Request::Admit {
+                host, flake, port, ..
+            } => self.try_admit(host, flake, *port),
+            Request::Accept => self
+                .key_admission
+                .try_admit()
+                .map(|()| vec!["every key that arrived opens the disks".to_owned()]),
+            Request::Seal {
+                encrypted_file,
+                recipients,
+            } => self.try_seal(encrypted_file, recipients),
             Request::Wake {
                 hardware_address,
                 broadcast,
@@ -480,6 +532,7 @@ impl Program {
             configuration: ConfigurationRequest {
                 location: location.map(str::to_owned),
                 build_arguments: build_arguments.to_vec(),
+                output: ConfigurationOutput::Generation,
             },
             transition_kind,
         };
@@ -602,6 +655,30 @@ impl Program {
         }
     }
 
+    fn try_admit(&self, host: &str, flake: &str, port: u16) -> Result<Vec<String>, Error> {
+        let request = AdmissionRequest {
+            address: RemoteAddress {
+                host: host.to_owned(),
+                port,
+            },
+            location: flake.to_owned(),
+            build_arguments: Vec::new(),
+        };
+        self.remote_deployment
+            .try_admit(&request)
+            .map(|()| vec![format!("every plugged card opens the disks of {host}")])
+    }
+
+    fn try_seal(&self, encrypted_file: &str, recipients: &[String]) -> Result<Vec<String>, Error> {
+        let request = SealingRequest {
+            encrypted_file: encrypted_file.to_owned(),
+            recipients: recipients.to_vec(),
+        };
+        self.secret_sealing
+            .try_seal(&request)
+            .map(|()| vec![format!("passphrase sealed into {encrypted_file}")])
+    }
+
     fn try_unlock(&self, host: &str, port: u16) -> Result<Vec<String>, Error> {
         let address = RemoteAddress {
             host: host.to_owned(),
@@ -617,12 +694,17 @@ impl Program {
         salt: &str,
         relying_party: &str,
         output: &str,
+        encrypted_passphrase: Option<&str>,
     ) -> Result<Vec<String>, Error> {
         let challenge = CardChallenge {
             relying_party: relying_party.to_owned(),
             salt: salt.to_owned(),
         };
-        let key = self.remote_unlock.try_enroll(&challenge)?;
+        let keys = self
+            .remote_unlock
+            .try_enroll(&challenge, encrypted_passphrase)?;
+        let key_count = keys.len();
+        let key_text = keys.join("\n");
         let mut file = fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -631,11 +713,13 @@ impl Program {
             .map_err(|error| Error::Unlock {
                 description: format!("{output}: {error}"),
             })?;
-        file.write_all(key.as_bytes())
+        file.write_all(key_text.as_bytes())
             .map_err(|error| Error::Unlock {
                 description: format!("{output}: {error}"),
             })?;
-        Ok(vec![format!("key of the card written to {output}")])
+        Ok(vec![format!(
+            "keys of {key_count} cards written to {output}, one per line"
+        )])
     }
 
     fn try_explain(&self, arguments: &ExplanationArguments) -> Result<Vec<String>, Error> {
@@ -657,35 +741,56 @@ impl Program {
         let DeploymentArguments {
             host,
             generation,
+            flake,
             image,
             image_secrets,
             closure,
             port,
-            overwrites,
             key_file,
             passphrase_file,
             secrets,
             ..
         } = arguments;
+        let machine = if let Some(location) = flake {
+            DeploymentMachine::Configuration {
+                location: location.clone(),
+                build_arguments: Vec::new(),
+            }
+        } else if let Some(generation) = generation
+            && let Some(image) = image
+            && let Some(closure) = closure
+        {
+            DeploymentMachine::Realisation {
+                generation: generation.clone(),
+                image: image.clone(),
+                closure: closure.clone(),
+            }
+        } else {
+            return Err(Error::RemoteHost {
+                step: "arguments".to_owned(),
+                description: "a deployment names a generation with --image and --closure, \\
+                              or a machine with --flake"
+                    .to_owned(),
+            });
+        };
+        let machine_text = match &machine {
+            DeploymentMachine::Realisation { generation, .. } => generation.clone(),
+            DeploymentMachine::Configuration { location, .. } => location.clone(),
+        };
         let request = DeploymentRequest {
             address: RemoteAddress {
                 host: host.clone(),
                 port: *port,
             },
-            image: image.clone(),
+            machine,
             image_secrets: image_secrets.clone(),
-            installation: RemoteInstallation {
-                generation: generation.clone(),
-                closure: closure.clone(),
-                overwrites: overwrites.clone(),
-                key_file: key_file.clone(),
-                passphrase_file: passphrase_file.clone(),
-                secrets: secrets.clone(),
-            },
+            key_file: key_file.clone(),
+            passphrase_file: passphrase_file.clone(),
+            secrets: secrets.clone(),
         };
         self.remote_deployment
             .try_deploy(&request)
-            .map(|()| vec![format!("deployed {generation} onto {host}, restarting")])
+            .map(|()| vec![format!("deployed {machine_text} onto {host}, restarting")])
     }
 
     fn try_list_rights(

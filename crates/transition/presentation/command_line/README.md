@@ -64,8 +64,18 @@ generation whose change costs a migration or an installation on a running machin
 the storage does not agree with the generation.
 
 `cymenixos deploy <host> <generation> --image <image> --closure <closure>` sends the image of a
-system in memory to the running machine over SSH, kexecs into it, installs the generation onto the
-disks of `--overwrite`, and restarts the machine; `--secret <source>:<target>` places a file of
+system in memory to the running machine over SSH, kexecs into it, installs the generation, and
+restarts the machine. The installation consents to overwrite every disk the declaration of the
+generation names by its serial, since a deployment states the whole machine: a layer that agrees
+with the declaration stays as it is, and a layer the declaration preserves as well, while every
+other layer of those disks is written anew without a question. `cymenixos deploy <host> --flake <flake>#<machine>`
+builds the generation, its closure and its image in memory from the machine of that flake first, as
+the person who deploys. Where neither `--key-file` nor `--passphrase-file` is named and the
+unlocking of the generation enrolls cards, `deploy` enrolls them itself: it decrypts the passphrase
+from the file of age the factor of the passphrase names with any card of the person, PIN and touch,
+or else asks for it twice at the terminal, makes the credential of the relying party of each card of
+the declaration on every plugged card, and sends the key each card derives with its salt, one line
+each, as the passphrase of the installation, so every plugged card opens the disks. `--secret <source>:<target>` places a file of
 the person below the root of the installation and `--image-secret <source>:<target>` below the
 root of the system in memory, such as its host key, and `install` takes `--secret` as well. The
 installation reaches the card of the person through the socket of pcscd it forwards, so a provision
@@ -78,13 +88,32 @@ broadcast address `--broadcast`, `255.255.255.255` unless it names another, so a
 card has the wake `magic_packet` starts.
 
 `cymenixos enroll --salt <salt> --output <file>` makes a resident credential of the relying party
-`--relying-party`, `cymenixos` unless it names another, on the card of FIDO2 plugged into the
-client, which replaces a credential of the same relying party the card already keeps, so every
-machine names a relying party of its own, asks for the passphrase twice and writes the key derived
-from it and the hmac-secret of the
-card for the salt to a new file of mode `0600`, which `install` and `deploy` take with
-`--passphrase-file`. `cymenixos unlock <host>` reads the challenge of the initramfs of the machine
-over SSH at `--port`, 22 unless it names another, asks for the passphrase, asks every card of the
-client for the hmac-secret of every card of the challenge and sends the derived keys to
-`/bin/unlock` of the endpoint, so the machine opens its volumes with nobody at its console and no
-key stored on it.
+`--relying-party`, `cymenixos` unless it names another, on every card of FIDO2 plugged into the
+client, a touch for each, which replaces a credential of the same relying party a card already
+keeps, so every machine names a relying party of its own. It reads the passphrase from the file of
+age of `--encrypted-passphrase`, which the cards of the person decrypt with their PIN and a touch,
+or else asks for it twice at the terminal, and writes the key derived from the passphrase and the
+hmac-secret of each card for the salt, one line for each card, to a new file of mode `0600`, which
+`install` and `deploy` take with `--passphrase-file`, where every line gains a key slot of its own,
+so every card opens the disks. `cymenixos unlock <host>` reads the challenge of the initramfs of the
+machine over SSH at `--port`, 22 unless it names another, asks the person for the passphrase at the
+terminal, asks every card of the client for the hmac-secret of every card of the challenge and
+sends the derived keys to `/bin/unlock` of the endpoint, so the machine opens its volumes with
+nobody at its console and no key stored on it, from the passphrase the person knows and a touch of
+the card.
+
+`cymenixos admit <host> --flake <flake>#<machine>` adds the plugged cards to the disks of a
+machine that is installed and running, reached as `--account` at `--port` as `deploy` reaches it.
+It builds the generation of the machine, reads the cards of its enrollment, decrypts the passphrase
+as `deploy` does, and asks every plugged card for its hmac-secret, making the credential of the
+relying party first on a card that keeps none, so a card already enrolled keeps its credential.
+At least one plugged card must already open the disks, since only a key that opens a volume adds a
+slot to it. It sends the key of every card to `cymenixos accept` on the machine, which reads them
+from its standard input and runs the `addition` of the enrollment of its current generation, so
+every volume gains a slot for each key that does not open it yet.
+
+`cymenixos seal <file> --recipient <recipient>` asks the person twice for a passphrase at the
+terminal and encrypts it with age for every `--recipient`, such as the key of age in a slot of PIV
+of each card of the person, `age1yubikey1...`, into that file, which the factor of the passphrase
+of a machine then names as its `encrypted_file`, so `deploy` and `enroll` decrypt the passphrase
+the person types only at `unlock`.

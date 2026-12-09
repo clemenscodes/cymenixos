@@ -43,7 +43,7 @@ pub enum Request {
         resource: Option<String>,
     },
     Install(InstallationArguments),
-    Deploy(DeploymentArguments),
+    Deploy(Box<DeploymentArguments>),
     Explain(ExplanationArguments),
     Unlock {
         host: String,
@@ -57,6 +57,23 @@ pub enum Request {
         relying_party: String,
         #[arg(long)]
         output: String,
+        #[arg(long)]
+        encrypted_passphrase: Option<String>,
+    },
+    Admit {
+        host: String,
+        #[arg(long)]
+        flake: String,
+        #[arg(long, default_value_t = 22)]
+        port: u16,
+        #[arg(long, default_value = "root")]
+        account: String,
+    },
+    Accept,
+    Seal {
+        encrypted_file: String,
+        #[arg(long = "recipient", required = true)]
+        recipients: Vec<String>,
     },
     Wake {
         hardware_address: String,

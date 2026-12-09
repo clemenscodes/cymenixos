@@ -2,6 +2,7 @@
   closureInfo,
   core,
   coreutils,
+  cryptsetup,
   lib,
   libfido2,
   emulation,
@@ -16,6 +17,7 @@ let
   inherit (emulation) report_program rest_invocation;
   target_serial = "cymenixos-target";
   passphrase = "test-passphrase";
+  second_key = "second-card-key";
   salt = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
   forwarded_port = "2222";
   access_key = builtins.readFile ./foreign_code/access_key.pub;
@@ -94,6 +96,7 @@ let
     name = "enrollment-probe";
     runtimeInputs = [
       coreutils
+      cryptsetup
       libfido2
       nix
       util-linux
@@ -119,12 +122,19 @@ let
         | ${cymenixos} enroll --salt ${salt} --output /run/derived \
         || error_report "enroll status $?"
       report "derived $(cat /run/derived)"
-      if ${cymenixos} install ${target.generation} --closure ${closure} \
-        --passphrase-file /run/derived; then
-        report "installed"
-      else
-        error_report "install status $?"
-      fi
+      ${cymenixos} install ${target.generation} --closure ${closure} \
+        --passphrase-file /run/derived || error_report "install status $?"
+      vault=$(blkid --list-one --output device --match-token PARTLABEL=vault)
+      derived=$(cat /run/derived)
+      DM_DISABLE_UDEV=1 cryptsetup open --key-file <(printf '%s' "$derived") \
+        "$vault" admission-vault || error_report "vault opening status $?"
+      ln -sfn ${target.generation} /run/cymenixos/generation
+      printf '%s\n%s\n' "$derived" ${second_key} | ${cymenixos} accept \
+        || error_report "accept status $?"
+      cryptsetup open --test-passphrase --key-file <(printf '%s' ${second_key}) "$vault" \
+        || error_report "the key of the second card opens nothing"
+      DM_DISABLE_UDEV=1 cryptsetup close admission-vault
+      report "installed"
     '';
   };
   enrollment_invocation =

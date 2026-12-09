@@ -172,7 +172,7 @@ adapter {
         standard_hierarchy.programs
         ++ userland.packages
         ++ node.programs
-        ++ [ cymenixos.packages.cymenixos ];
+        ++ [ cymenixos.packages.cymenixos_command ];
       programs = system_programs {
         paths = stated_programs ++ values [ "programs" ] contributions;
         outputs = unique (values [ "package_outputs" ] contributions);

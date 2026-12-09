@@ -496,6 +496,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition_adapter_secret_decryption_age"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
+name = "transition_adapter_secret_encryption_age"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
 name = "transition_adapter_state_store_file_system"
 version = "0.1.0"
 dependencies = [
@@ -804,6 +818,8 @@ dependencies = [
  "transition_adapter_record_reader_json_file",
  "transition_adapter_reference_source_json_file",
  "transition_adapter_remote_host_ssh_client",
+ "transition_adapter_secret_decryption_age",
+ "transition_adapter_secret_encryption_age",
  "transition_adapter_state_store_file_system",
  "transition_adapter_storage_closure_store_nix_store",
  "transition_adapter_storage_consent_source_terminal",

@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 
 use crate::fixture::error::FixtureError;
 use crate::fixture::error::absence_error;
+use crate::port::package_store::ConfigurationOutput;
 use crate::port::package_store::ConfigurationRequest;
 use crate::port::package_store::PackageStore;
 
@@ -57,9 +58,15 @@ impl PackageStore for PackageStoreFixture {
     ) -> Result<String, Self::Error> {
         self.configurations.borrow_mut().push(configuration.clone());
         let location = configuration.location.clone().unwrap_or_default();
-        self.configuration_generations
+        let generation = self
+            .configuration_generations
             .get(&location)
             .cloned()
-            .ok_or_else(|| absence_error(&location))
+            .ok_or_else(|| absence_error(&location))?;
+        Ok(match configuration.output {
+            ConfigurationOutput::Generation => generation,
+            ConfigurationOutput::Closure => format!("{generation}-closure"),
+            ConfigurationOutput::MemoryImage => format!("{generation}-memory"),
+        })
     }
 }

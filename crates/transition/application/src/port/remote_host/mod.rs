@@ -7,12 +7,18 @@ pub struct RemoteAddress {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum InstallationPassphrase {
+    File { path: String },
+    Keys { text: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RemoteInstallation {
     pub generation: String,
     pub closure: String,
     pub overwrites: Vec<String>,
     pub key_file: Option<String>,
-    pub passphrase_file: Option<String>,
+    pub passphrase: Option<InstallationPassphrase>,
     pub secrets: Vec<SecretPlacement>,
 }
 
@@ -40,6 +46,8 @@ pub trait RemoteHost {
     ) -> Result<(), Self::Error>;
 
     fn try_restart(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
+
+    fn try_admit_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error>;
 
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error>;
 

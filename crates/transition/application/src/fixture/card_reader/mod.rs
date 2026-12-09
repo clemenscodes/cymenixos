@@ -3,6 +3,7 @@ use core::cell::RefCell;
 use crate::fixture::error::FixtureError;
 use crate::port::card_reader::CardChallenge;
 use crate::port::card_reader::CardReader;
+use crate::port::card_reader::CredentialAbsence;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct CardReaderFixture {
@@ -36,8 +37,19 @@ impl CardReader for CardReaderFixture {
         Ok(())
     }
 
-    fn try_read_secrets(&self, challenge: &CardChallenge) -> Result<Vec<String>, Self::Error> {
+    fn try_read_secrets(
+        &self,
+        challenge: &CardChallenge,
+        absence: CredentialAbsence,
+    ) -> Result<Vec<String>, Self::Error> {
         self.challenges.borrow_mut().push(challenge.clone());
+        match absence {
+            CredentialAbsence::Omission => {}
+            CredentialAbsence::Creation => {
+                let record = format!("{} where absent", challenge.relying_party);
+                self.credentials.borrow_mut().push(record);
+            }
+        }
         Ok(self.secrets.clone())
     }
 }

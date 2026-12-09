@@ -7,7 +7,11 @@ encrypts its partition `vault` with the conjunction of the factor `passphrase` a
 credential for the relying party `cymenixos` on the card through `libfido2` and derives the key of
 the slot from the passphrase and the hmac-secret of the card, the SHA-256 of the passphrase, a
 newline and the hmac-secret in base64, and installs the target with that key as its passphrase, so
-the initramfs of the target must derive the same key as the client.
+the initramfs of the target must derive the same key as the client. The installer then opens the
+vault with that key, points `/run/cymenixos/generation` at the target, as a running target would,
+and sends the key and the key of a second card through `cymenixos accept`, which runs the
+`addition` of the enrollment of the target, and the gate fails unless the key of the second card
+opens the vault afterwards, as `cymenixos admit` adds a card to a machine that is installed.
 
 The gate then boots the target alone with the same card, types the passphrase alone once the
 target asks for it, and fails unless the initramfs asks the card for the hmac-secret, derives the

@@ -1,0 +1,133 @@
+pub mod parts;
+
+use crate::Error;
+use crate::current_generation::CurrentGeneration;
+use crate::port::state_store::StateStore;
+use crate::port::storage::declaration_source::DeclarationSource;
+use crate::port::storage::layer_tool::LayerTool;
+use crate::storage::composition::StorageComposition;
+use parts::KeyAdmissionParts;
+
+pub struct KeyAdmission<C: StorageComposition> {
+    state_store: C::StateStore,
+    declaration_source: C::DeclarationSource,
+    layer_tool: C::LayerTool,
+}
+
+impl<C: StorageComposition> From<KeyAdmissionParts<C>> for KeyAdmission<C> {
+    fn from(parts: KeyAdmissionParts<C>) -> Self {
+        let KeyAdmissionParts {
+            state_store,
+            declaration_source,
+            layer_tool,
+        } = parts;
+        Self {
+            state_store,
+            declaration_source,
+            layer_tool,
+        }
+    }
+}
+
+fn admission_error(description: &impl ToString) -> Error {
+    Error::Unlock {
+        description: description.to_string(),
+    }
+}
+
+impl<C: StorageComposition> KeyAdmission<C> {
+    pub fn try_admit(&self) -> Result<(), Error> {
+        let current_generation = self
+            .state_store
+            .try_read_current_generation()
+            .map_err(|error| admission_error(&error))?;
+        let CurrentGeneration::Presence { path } = current_generation else {
+            return Err(admission_error(&"the machine has no current generation"));
+        };
+        let declaration = self
+            .declaration_source
+            .try_read_declaration(&path)
+            .map_err(|error| admission_error(&error))?;
+        let Some(enrollment) = declaration
+            .maybe_unlocking()
+            .and_then(|unlocking| unlocking.maybe_enrollment())
+        else {
+            return Err(admission_error(
+                &"the unlocking of the machine enrolls no card",
+            ));
+        };
+        self.layer_tool
+            .try_run_tool(enrollment.addition(), &[])
+            .map_err(|error| admission_error(&error))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use core::cell::RefCell;
+    use std::rc::Rc;
+
+    use super::*;
+    use crate::fixture::composition::CompositionFixture;
+    use crate::fixture::state_store::StateStoreFixture;
+    use crate::fixture::storage::declaration_factory::declaration_factory;
+    use crate::fixture::storage::declaration_factory::enrolled_declaration_factory;
+    use crate::fixture::storage::journal::StorageJournal;
+    use crate::fixture::storage::storage_fake::StorageFake;
+    use crate::fixture::storage::storage_fake::StorageFakeParts;
+    use crate::fixture::storage::world::StorageWorld;
+    use transition_core_storage_declaration::declaration::Declaration;
+    use transition_core_storage_declaration::enrollment::Enrollment;
+    use transition_core_storage_declaration::enrollment::parts::EnrollmentParts;
+    use transition_core_storage_declaration::tool::Tool;
+
+    const ADDITION: &str = "/nix/store/a-luks-addition/bin/luks-addition";
+
+    fn admission_factory(
+        declaration: &Declaration,
+        journal: &Rc<RefCell<StorageJournal>>,
+    ) -> KeyAdmission<CompositionFixture> {
+        let state_store = StateStoreFixture::default();
+        state_store.insert_current_generation("/nix/store/a-generation");
+        let storage = || {
+            StorageFake::from(StorageFakeParts {
+                declaration: declaration.clone(),
+                table: None,
+                world: Rc::new(StorageWorld::default()),
+                journal: Rc::clone(journal),
+            })
+        };
+        KeyAdmission::from(KeyAdmissionParts {
+            state_store,
+            declaration_source: storage(),
+            layer_tool: storage(),
+        })
+    }
+
+    #[test]
+    fn an_admission_runs_the_addition_of_the_current_generation() {
+        let enrollment = Enrollment::from(EnrollmentParts {
+            cards: Vec::new(),
+            passphrase_source: None,
+            addition: Tool::from(ADDITION),
+        });
+        let journal = Rc::new(RefCell::new(StorageJournal::default()));
+        let admission = admission_factory(&enrolled_declaration_factory(enrollment), &journal);
+
+        let outcome = admission.try_admit();
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(journal.borrow().runs, vec![format!("{ADDITION} ")]);
+    }
+
+    #[test]
+    fn a_machine_that_enrolls_no_card_runs_nothing() {
+        let journal = Rc::new(RefCell::new(StorageJournal::default()));
+        let admission = admission_factory(&declaration_factory(), &journal);
+
+        let outcome = admission.try_admit();
+
+        assert!(outcome.is_err());
+        assert_eq!(journal.borrow().runs, Vec::<String>::new());
+    }
+}

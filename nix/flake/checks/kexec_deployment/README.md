@@ -6,7 +6,8 @@ port of the gate to its port 22. Once its login prompt appears and its SSH answe
 on its own side with that key and a socket in place of the socket of pcscd of a person, which
 the installation must receive through a forwarding into the system in memory: it sends the image of a system in memory, the `memory_machine` of
 the platform with that key, the serial console and the guest drivers of QEMU, kexecs into it, sends the closure of the target and
-installs the target onto the blank disk with the consent to overwrite it, a passphrase and a
+installs the target onto the blank disk with the consent to overwrite it, which the deployment
+gives for the serial its declaration names, without a flag, a passphrase and a
 secret of the gate at `/var/lib/deployment/secret`, and restarts. The deployment gives the system
 in memory a host key of dropbear the gate creates, and fails unless that system shows this key. The target starts from that disk through BIOS, its root a volume of LUKS with the
 endpoint `dropbear` and the adapter `wired_board` of `system.hardware.model`; once it asks for the

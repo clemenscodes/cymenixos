@@ -176,7 +176,7 @@ let
         if unlocking_presence && unlocking.installation != null then
           {
             tools = tools unlocking.installation;
-            inherit (unlocking.installation) key_source;
+            inherit (unlocking.installation) key_source enrollment;
             overhead = if unlocking.writer == null then 0 else unlocking.writer.overhead;
           }
         else

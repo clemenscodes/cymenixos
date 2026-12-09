@@ -13,6 +13,7 @@ use std::time::Duration;
 use std::time::Instant;
 
 use transition_application::port::remote_host;
+use transition_application::port::remote_host::InstallationPassphrase;
 use transition_application::port::remote_host::RemoteAddress;
 use transition_application::port::remote_host::RemoteInstallation;
 use transition_application::storage::secret_placement::SecretPlacement;
@@ -20,6 +21,7 @@ use transition_application::storage::secret_placement::SecretPlacement;
 pub use error::Error;
 use error::parts::ErrorParts;
 
+const ADMISSION_COMMAND: &str = "cymenixos accept";
 const DEPLOYMENT_DIRECTORY: &str = "/run/cymenixos/deployment";
 const DEPARTURE_BOUND: Duration = Duration::from_secs(120);
 const ARRIVAL_BOUND: Duration = Duration::from_secs(600);
@@ -126,7 +128,7 @@ fn installation_command(installation: &RemoteInstallation, card_access: CardAcce
         words.push("--key-file".to_owned());
         words.push(format!("{DEPLOYMENT_DIRECTORY}/key"));
     }
-    if installation.passphrase_file.is_some() {
+    if installation.passphrase.is_some() {
         words.push("--passphrase-file".to_owned());
         words.push(format!("{DEPLOYMENT_DIRECTORY}/passphrase"));
     }
@@ -190,6 +192,7 @@ impl RemoteHost {
             command
                 .arg("-o")
                 .arg(format!("UserKnownHostsFile={}", known_hosts.display()))
+                .args(["-o", "GlobalKnownHostsFile=none"])
                 .args(["-o", "StrictHostKeyChecking=accept-new"]);
         }
         let account = match kind {
@@ -273,6 +276,34 @@ impl RemoteHost {
              cat > {DEPLOYMENT_DIRECTORY}/{target_name}"
         );
         self.try_run(address, HostKind::Image, &remote_command, Stdio::from(file))
+    }
+
+    fn try_send_text(
+        &self,
+        address: &RemoteAddress,
+        text: &str,
+        target_name: &str,
+    ) -> Result<(), Error> {
+        let remote_command = format!(
+            "umask 077 && mkdir -p {DEPLOYMENT_DIRECTORY} && \
+             cat > {DEPLOYMENT_DIRECTORY}/{target_name}"
+        );
+        let mut child = self
+            .session(address, HostKind::Image)
+            .arg(&remote_command)
+            .stdin(Stdio::piped())
+            .spawn()
+            .map_err(|error| command_error("ssh", &error))?;
+        if let Some(mut input) = child.stdin.take() {
+            input
+                .write_all(text.as_bytes())
+                .map_err(|error| command_error("ssh", &error))?;
+        }
+        let status = child.wait().map_err(|error| command_error("ssh", &error))?;
+        if !status.success() {
+            return Err(command_error("ssh", &format!("{remote_command}: {status}")));
+        }
+        Ok(())
     }
 }
 
@@ -453,8 +484,14 @@ impl remote_host::RemoteHost for RemoteHost {
         if let Some(key_file) = &installation.key_file {
             self.try_send_file(address, key_file, "key")?;
         }
-        if let Some(passphrase_file) = &installation.passphrase_file {
-            self.try_send_file(address, passphrase_file, "passphrase")?;
+        match &installation.passphrase {
+            Some(InstallationPassphrase::File { path }) => {
+                self.try_send_file(address, path, "passphrase")?;
+            }
+            Some(InstallationPassphrase::Keys { text }) => {
+                self.try_send_text(address, text, "passphrase")?;
+            }
+            None => {}
         }
         for (index, secret) in installation.secrets.iter().enumerate() {
             self.try_send_file(address, &secret.source, &secret_name(index))?;
@@ -525,6 +562,24 @@ impl remote_host::RemoteHost for RemoteHost {
         Ok(())
     }
 
+    fn try_admit_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error> {
+        let remote_command = self.source_command(ADMISSION_COMMAND);
+        let mut child = self
+            .session(address, HostKind::Source)
+            .arg(&remote_command)
+            .stdin(Stdio::piped())
+            .spawn()
+            .map_err(|error| command_error("ssh", &error))?;
+        if let Some(mut input) = child.stdin.take() {
+            writeln!(input, "{keys}").map_err(|error| command_error("ssh", &error))?;
+        }
+        let status = child.wait().map_err(|error| command_error("ssh", &error))?;
+        if !status.success() {
+            return Err(command_error("ssh", &format!("{remote_command}: {status}")));
+        }
+        Ok(())
+    }
+
     fn try_restart(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
         let remote_command = "nohup sh -c 'sleep 1; reboot' < /dev/null > /dev/console 2>&1 &";
         self.try_run(address, HostKind::Image, remote_command, Stdio::null())
@@ -542,7 +597,9 @@ mod tests {
             closure: "/nix/store/a-closure".to_owned(),
             overwrites: vec!["disk-a".to_owned(), "disk-b".to_owned()],
             key_file: None,
-            passphrase_file: Some("/home/owner/passphrase".to_owned()),
+            passphrase: Some(InstallationPassphrase::File {
+                path: "/home/owner/passphrase".to_owned(),
+            }),
             secrets: vec![SecretPlacement {
                 source: "/home/owner/keys.txt".to_owned(),
                 target: "/persist/age/keys.txt".to_owned(),
@@ -566,7 +623,7 @@ mod tests {
             closure: "/nix/store/a-closure".to_owned(),
             overwrites: Vec::new(),
             key_file: None,
-            passphrase_file: None,
+            passphrase: None,
             secrets: Vec::new(),
         };
 

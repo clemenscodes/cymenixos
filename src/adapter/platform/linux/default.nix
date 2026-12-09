@@ -32,6 +32,9 @@ let
   disk_image = callPackage ./disk_image { };
   emulation = callPackage ./emulation { inherit core disk_image; };
   package_fixes = _: previous: import ./packages { packages = previous; };
+  command_wrapper = import ./command_wrapper {
+    packages = systemd_free_packages;
+  };
   systemd_free_packages = nixpkgs.appendOverlays [ package_fixes ];
   editor_build =
     editor:
@@ -51,6 +54,7 @@ let
     // {
       linux-pam = systemd_free_packages.login_pam;
       cymenixos = crate_families.transition;
+      cymenixos_command = command_wrapper crate_families.transition;
     }
     // editor_packages;
   plan_file = import ./plan_file { inherit packages; };

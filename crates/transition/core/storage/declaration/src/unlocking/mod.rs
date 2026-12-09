@@ -4,6 +4,7 @@ use domain_driven_design_core::layer::DomainLayer;
 use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::value_object::ValueObject;
 
+use crate::enrollment::Enrollment;
 use crate::key_source::KeySource;
 use crate::overhead::Overhead;
 use crate::tools::Tools;
@@ -14,6 +15,7 @@ pub struct Unlocking {
     tools: Tools,
     key_source: Option<KeySource>,
     overhead: Overhead,
+    enrollment: Option<Enrollment>,
 }
 
 impl Layer for Unlocking {
@@ -28,11 +30,13 @@ impl From<UnlockingParts> for Unlocking {
             tools,
             key_source,
             overhead,
+            enrollment,
         } = parts;
         Self {
             tools,
             key_source,
             overhead,
+            enrollment,
         }
     }
 }
@@ -51,6 +55,11 @@ impl Unlocking {
     #[must_use]
     pub fn overhead(&self) -> Overhead {
         self.overhead
+    }
+
+    #[must_use]
+    pub fn maybe_enrollment(&self) -> Option<&Enrollment> {
+        self.enrollment.as_ref()
     }
 }
 
@@ -74,6 +83,7 @@ mod tests {
             tools: Tools::from(tools_parts),
             key_source: Some(KeySource::from("/var/lib/unlocking/key")),
             overhead: Overhead::from(33_554_432),
+            enrollment: None,
         };
 
         let unlocking = Unlocking::from(parts);

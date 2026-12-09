@@ -5,10 +5,12 @@ use transition_core_storage_declaration::declaration::parts::DeclarationParts;
 use transition_core_storage_declaration::device_path::DevicePath;
 use transition_core_storage_declaration::disk_declaration::DiskDeclaration;
 use transition_core_storage_declaration::disk_declaration::parts::DiskDeclarationParts;
+use transition_core_storage_declaration::enrollment::Enrollment;
 use transition_core_storage_declaration::file_system::FileSystem;
 use transition_core_storage_declaration::file_system::parts::FileSystemParts;
 use transition_core_storage_declaration::layer_name::LayerName;
 use transition_core_storage_declaration::mount_point::MountPoint;
+use transition_core_storage_declaration::overhead::Overhead;
 use transition_core_storage_declaration::partition_layer::PartitionLayer;
 use transition_core_storage_declaration::partition_layer::parts::PartitionLayerParts;
 use transition_core_storage_declaration::partition_number::PartitionNumber;
@@ -25,6 +27,8 @@ use transition_core_storage_declaration::subpool::parts::SubpoolParts;
 use transition_core_storage_declaration::tool::Tool;
 use transition_core_storage_declaration::tools::Tools;
 use transition_core_storage_declaration::tools::parts::ToolsParts;
+use transition_core_storage_declaration::unlocking::Unlocking;
+use transition_core_storage_declaration::unlocking::parts::UnlockingParts;
 use transition_core_storage_declaration::volume::Volume;
 use transition_core_storage_declaration::volume::parts::VolumeParts;
 use transition_core_storage_partition::identifier::Identifier;
@@ -133,10 +137,14 @@ pub fn dataset_declaration_factory() -> Declaration {
         file_system: None,
         shrinkage: None,
     };
-    partition_declaration_factory(PartitionLayer::from(partition_parts))
+    partition_declaration_factory(PartitionLayer::from(partition_parts), None)
 }
 
 pub fn declaration_factory() -> Declaration {
+    partition_declaration_factory(root_partition_layer(), None)
+}
+
+fn root_partition_layer() -> PartitionLayer {
     let tools_parts = ToolsParts {
         probe: Some(tool("ext4-probe")),
         creation: Some(tool("ext4-creation")),
@@ -160,10 +168,34 @@ pub fn declaration_factory() -> Declaration {
         file_system: Some(FileSystem::from(file_system_parts)),
         shrinkage: None,
     };
-    partition_declaration_factory(PartitionLayer::from(partition_parts))
+    PartitionLayer::from(partition_parts)
 }
 
-fn partition_declaration_factory(partition: PartitionLayer) -> Declaration {
+pub fn enrolled_declaration_factory(enrollment: Enrollment) -> Declaration {
+    let tools_parts = ToolsParts {
+        probe: None,
+        creation: None,
+        growth: None,
+        migration: None,
+        shrinkage: None,
+        mount: None,
+        opening: None,
+        closing: None,
+    };
+    let unlocking_parts = UnlockingParts {
+        tools: Tools::from(tools_parts),
+        key_source: None,
+        overhead: Overhead::from(0),
+        enrollment: Some(enrollment),
+    };
+    let unlocking = Unlocking::from(unlocking_parts);
+    partition_declaration_factory(root_partition_layer(), Some(unlocking))
+}
+
+fn partition_declaration_factory(
+    partition: PartitionLayer,
+    unlocking: Option<Unlocking>,
+) -> Declaration {
     let role_table_parts = RoleTableParts {
         role: Role::from("target"),
         table: table_factory(),
@@ -188,7 +220,7 @@ fn partition_declaration_factory(partition: PartitionLayer) -> Declaration {
     let parts = DeclarationParts {
         disks: vec![DiskDeclaration::from(disk_parts)],
         pools: vec![Pool::from(pool_parts)],
-        unlocking: None,
+        unlocking,
         root_layers: Vec::new(),
         boot_code: BootCode::from(boot_code_parts),
         root_pool: PoolName::from("system"),

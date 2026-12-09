@@ -35,7 +35,7 @@ Its interface states its `writer`, the program `luks-writer`, which encrypts the
 in place as a volume of LUKS in its `format`, with the key in the file it receives, through the
 reencryption of `cryptsetup` that runs without the device mapper and without the journal of its
 resilience, which a file in a build that is written anew on any failure does not need, and where it receives a third
-file, adds the passphrase in that file as a slot of its own, such as the passphrase a person types
+file, adds every line of that file as a slot of its own, such as the passphrase a person types
 into a bootloader that opens the volume, so a writer of a disk encrypts
 an image in the sandbox of a build. The volume keeps its `overhead`, the last 32 MiB of the file,
 for the header and the shift of the data, so the content fills the file apart from them. Its
@@ -48,12 +48,19 @@ which `dm_crypt` needs, requests the cipher `cbc(aes)` while it loads, and the k
 through `modprobe` of the image.
 
 Its `installation` states `luks-probe`, which finds a header of LUKS through `signature-probe` and,
-where the format states an identifier, compares it, `luks-creation`, which formats the device in
+where the format states an identifier, compares it, and where the install names a key, a contradiction
+in every header that key does not open, so an install with consent encrypts anew a volume another
+key locks, such as one an earlier install encrypted with another passphrase, `luks-creation`, which formats the device in
 the `format` of the volume with the key file it receives at the least cost of derivation the format
-admits, since that key is random, and adds the passphrase of the file it receives as a slot of its
-own at the full cost of its derivation, `luks-opening`, which opens the device as
+admits, since that key is random, and adds every line of the file it receives as a slot of its
+own at the full cost of its derivation, such as the key of each card `cymenixos enroll` wrote, `luks-opening`, which opens the device as
 `/dev/mapper/<name>` with the key file it receives or the passphrase cryptsetup requests, and
-`luks-closing`, `luks-growth`, which grows an opened volume to its partition with
+`luks-closing`, `luks-addition`, the `addition` of its `enrollment`, which reads keys from its
+standard input, one per line, and for every open volume of LUKS, which `/sys/block/dm-*/dm/uuid`
+names with `CRYPT-LUKS`, on every device below it, finds a key that opens the device with
+`cryptsetup open --test-passphrase` and adds a slot at the full cost of its derivation for every
+other key that opens nothing yet, so it is idempotent, and fails where no key opens a device or no
+volume of LUKS is open, `luks-growth`, which grows an opened volume to its partition with
 `cryptsetup resize`, and `luks-encryption`, its `migration`: where `luks-probe` finds a plaintext
 ext4 or btrfs instead of a header, it ends with the status `migration`, and `luks-encryption`
 encrypts the partition in place with `cryptsetup reencrypt --encrypt` in the `format` of the

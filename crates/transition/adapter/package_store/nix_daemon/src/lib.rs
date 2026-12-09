@@ -7,6 +7,7 @@ use std::process::Output;
 use std::process::Stdio;
 
 use transition_application::port::package_store;
+use transition_application::port::package_store::ConfigurationOutput;
 use transition_application::port::package_store::ConfigurationRequest;
 
 pub use error::Error;
@@ -87,14 +88,23 @@ fn try_read_host_name() -> Result<String, Error> {
     Ok(host_name)
 }
 
+fn output_suffix(output: ConfigurationOutput) -> &'static str {
+    match output {
+        ConfigurationOutput::Generation => "",
+        ConfigurationOutput::Closure => ".closure",
+        ConfigurationOutput::MemoryImage => ".memory_image",
+    }
+}
+
 fn try_read_reference(configuration: &ConfigurationRequest) -> Result<String, Error> {
     let location = try_read_location(configuration)?;
+    let suffix = output_suffix(configuration.output);
     if location.contains(ATTRIBUTE_SEPARATOR) {
-        return Ok(location);
+        return Ok(format!("{location}{suffix}"));
     }
     let host_name = try_read_host_name()?;
     let reference = compose_reference(&location, &host_name);
-    Ok(reference)
+    Ok(format!("{reference}{suffix}"))
 }
 
 fn try_read_link_target(link: &str) -> Result<String, Error> {

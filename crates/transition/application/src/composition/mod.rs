@@ -10,6 +10,8 @@ use crate::port::profile_store::ProfileStore;
 use crate::port::record_reader::RecordReader;
 use crate::port::reference_source::ReferenceSource;
 use crate::port::remote_host::RemoteHost;
+use crate::port::secret_decryption::SecretDecryption;
+use crate::port::secret_encryption::SecretEncryption;
 use crate::port::state_store::StateStore;
 use crate::port::volume_growth::VolumeGrowth;
 use crate::port::wake_sender::WakeSender;
@@ -27,6 +29,8 @@ pub trait Composition {
     type WakeSender: WakeSender;
     type CardReader: CardReader;
     type PassphraseSource: PassphraseSource;
+    type SecretDecryption: SecretDecryption;
+    type SecretEncryption: SecretEncryption;
     type GenerationComparison: GenerationComparison;
     type PrivilegeElevation: PrivilegeElevation;
     type ReferenceSource: ReferenceSource;

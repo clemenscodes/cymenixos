@@ -36,6 +36,8 @@ members = [
   "crates/transition/adapter/plan_runner/child_process",
   "crates/transition/adapter/volume_growth/child_process",
   "crates/transition/adapter/remote_host/ssh_client",
+  "crates/transition/adapter/secret_decryption/age",
+  "crates/transition/adapter/secret_encryption/age",
   "crates/transition/adapter/card_reader/libfido2",
   "crates/transition/adapter/passphrase_source/terminal",
   "crates/transition/adapter/wake_sender/udp_socket",
@@ -115,6 +117,8 @@ transition_adapter_privilege_elevation_sudo = { path = "crates/transition/adapte
 transition_adapter_plan_runner_child_process = { path = "crates/transition/adapter/plan_runner/child_process" }
 transition_adapter_volume_growth_child_process = { path = "crates/transition/adapter/volume_growth/child_process" }
 transition_adapter_remote_host_ssh_client = { path = "crates/transition/adapter/remote_host/ssh_client" }
+transition_adapter_secret_decryption_age = { path = "crates/transition/adapter/secret_decryption/age" }
+transition_adapter_secret_encryption_age = { path = "crates/transition/adapter/secret_encryption/age" }
 transition_adapter_wake_sender_udp_socket = { path = "crates/transition/adapter/wake_sender/udp_socket" }
 transition_adapter_card_reader_libfido2 = { path = "crates/transition/adapter/card_reader/libfido2" }
 transition_adapter_passphrase_source_terminal = { path = "crates/transition/adapter/passphrase_source/terminal" }

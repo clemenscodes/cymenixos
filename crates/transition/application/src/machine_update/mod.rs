@@ -113,6 +113,7 @@ mod tests {
     use crate::fixture::package_store::PackageStoreFixture;
     use crate::fixture::privilege_elevation::PrivilegeElevationFixture;
     use crate::fixture::state_store::StateStoreFixture;
+    use crate::port::package_store::ConfigurationOutput;
 
     const NEXT_GENERATION: &str = "/nix/store/b-generation";
 
@@ -139,6 +140,7 @@ mod tests {
             configuration: ConfigurationRequest {
                 location: Some("/home/alice/machine".to_owned()),
                 build_arguments: vec!["--show-trace".to_owned()],
+                output: ConfigurationOutput::Generation,
             },
             transition_kind,
         }

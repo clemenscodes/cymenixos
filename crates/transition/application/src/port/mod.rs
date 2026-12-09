@@ -10,6 +10,8 @@ pub mod profile_store;
 pub mod record_reader;
 pub mod reference_source;
 pub mod remote_host;
+pub mod secret_decryption;
+pub mod secret_encryption;
 pub mod state_store;
 pub mod storage;
 pub mod volume_growth;

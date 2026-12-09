@@ -14,6 +14,15 @@ let
     overhead = structure.field type.integer { };
     key_source = structure.field (type.option type.text) { default = null; };
   };
+  enrollment_card = structure "unlocking enrollment card" {
+    relying_party = structure.field type.text { };
+    salt = structure.field type.text { };
+  };
+  enrollment = structure "unlocking enrollment" {
+    cards = structure.field (type.list enrollment_card) { };
+    passphrase_source = structure.field (type.option type.text) { default = null; };
+    addition = structure.field type.text { };
+  };
   installation = structure "unlocking installation" {
     probe = structure.field type.text { };
     creation = structure.field type.text { };
@@ -22,6 +31,7 @@ let
     growth = structure.field (type.option type.text) { default = null; };
     migration = structure.field (type.option type.text) { default = null; };
     key_source = structure.field (type.option type.text) { default = null; };
+    enrollment = structure.field (type.option enrollment) { default = null; };
   };
 in
 port {

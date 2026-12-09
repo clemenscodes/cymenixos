@@ -9,7 +9,10 @@ let
       inherit ports;
     };
   };
-  outcome = passphrase.implementation { };
+  outcome = passphrase.implementation { settings.encrypted_file = null; };
+  encrypted_outcome = passphrase.implementation {
+    settings.encrypted_file = "/nix/store/a-passphrase.age";
+  };
 in
 [
   {
@@ -25,9 +28,9 @@ in
     };
   }
   {
-    name = "a passphrase has no settings";
-    outcome = passphrase.settings.fields;
-    expectation = { };
+    name = "a passphrase states the encrypted copy of itself alone";
+    outcome = builtins.attrNames passphrase.settings.fields;
+    expectation = [ "encrypted_file" ];
   }
   {
     name = "the key of a passphrase comes from the console and has no path";
@@ -35,7 +38,13 @@ in
     expectation.key = {
       origin = "console";
       path = null;
+      source = null;
     };
+  }
+  {
+    name = "an encrypted copy of a passphrase is the source of its key";
+    outcome = encrypted_outcome.interface.key.source;
+    expectation = "/nix/store/a-passphrase.age";
   }
   {
     name = "a passphrase contributes nothing";

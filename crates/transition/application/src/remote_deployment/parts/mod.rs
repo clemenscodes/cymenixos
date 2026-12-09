@@ -1,5 +1,10 @@
-use crate::composition::Composition;
+use crate::storage::composition::StorageComposition;
 
-pub struct RemoteDeploymentParts<C: Composition> {
+pub struct RemoteDeploymentParts<C: StorageComposition> {
     pub remote_host: C::RemoteHost,
+    pub package_store: C::PackageStore,
+    pub declaration_source: C::DeclarationSource,
+    pub card_reader: C::CardReader,
+    pub passphrase_source: C::PassphraseSource,
+    pub secret_decryption: C::SecretDecryption,
 }

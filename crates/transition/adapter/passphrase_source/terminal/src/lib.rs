@@ -8,13 +8,17 @@ use std::process::Stdio;
 use transition_application::port::passphrase_source;
 
 #[derive(Debug)]
-pub struct Error {
-    cause: io::Error,
+pub enum Error {
+    Input { cause: io::Error },
+    Difference,
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "terminal: {}", self.cause)
+        match self {
+            Self::Input { cause } => write!(formatter, "terminal: {cause}"),
+            Self::Difference => write!(formatter, "terminal: the passphrases differ"),
+        }
     }
 }
 
@@ -47,7 +51,16 @@ impl passphrase_source::PassphraseSource for PassphraseSource {
         let outcome = io::stdin().lock().read_line(&mut line);
         echo_setting("echo");
         writeln!(io::stderr()).ok();
-        outcome.map_err(|cause| Error { cause })?;
+        outcome.map_err(|cause| Error::Input { cause })?;
         Ok(line.trim_end_matches(['\r', '\n']).to_owned())
+    }
+
+    fn try_read_new_passphrase(&self, prompt: &str) -> Result<String, Self::Error> {
+        let passphrase = self.try_read_passphrase(prompt)?;
+        let repetition = self.try_read_passphrase("Passphrase again: ")?;
+        if passphrase != repetition {
+            return Err(Error::Difference);
+        }
+        Ok(passphrase)
     }
 }

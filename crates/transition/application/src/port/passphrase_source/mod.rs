@@ -2,4 +2,6 @@ pub trait PassphraseSource {
     type Error: core::error::Error;
 
     fn try_read_passphrase(&self, prompt: &str) -> Result<String, Self::Error>;
+
+    fn try_read_new_passphrase(&self, prompt: &str) -> Result<String, Self::Error>;
 }

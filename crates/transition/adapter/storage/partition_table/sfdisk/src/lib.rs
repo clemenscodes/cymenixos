@@ -8,6 +8,8 @@ use std::os::unix::fs::FileTypeExt;
 use std::process::Command;
 use std::process::Output;
 use std::process::Stdio;
+use std::thread;
+use std::time::Duration;
 
 use domain_driven_design_core::adapter::Adapter;
 use domain_driven_design_core::layer::InfrastructureLayer;
@@ -38,6 +40,9 @@ const SECTOR_SIZE_OPTION: &str = "--getss";
 const WRITE_OPTIONS: [&str; 5] = ["--quiet", "--wipe", "never", "--wipe-partitions", "never"];
 const TABLE_ABSENCE_MESSAGE: &str = "does not contain a recognized partition table";
 const FILE_SECTOR_BYTE_COUNT: u64 = 512;
+const REREAD_OPTION: &str = "--rereadpt";
+const REREAD_ATTEMPTS: u32 = 50;
+const REREAD_PAUSE: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub struct PartitionTable;
@@ -146,6 +151,30 @@ fn try_compose_disk(
     Ok(Disk::from(parts))
 }
 
+fn try_reread_table(disk: &DevicePath) -> Result<(), Error> {
+    let metadata = fs::metadata(disk.text()).map_err(|source| Error::Metadata {
+        path: disk.to_string(),
+        description: source.to_string(),
+    })?;
+    if !metadata.file_type().is_block_device() {
+        return Ok(());
+    }
+    let arguments = [REREAD_OPTION, disk.text()];
+    let mut output = try_start_program(BLOCKDEV_PROGRAM, &arguments, &[])?;
+    let mut attempt = 1;
+    while !output.status.success() && attempt < REREAD_ATTEMPTS {
+        thread::sleep(REREAD_PAUSE);
+        output = try_start_program(BLOCKDEV_PROGRAM, &arguments, &[])?;
+        attempt += 1;
+    }
+    if output.status.success() {
+        Ok(())
+    } else {
+        let invocation = invocation_text(BLOCKDEV_PROGRAM, &arguments);
+        Err(status_error(invocation, &output))
+    }
+}
+
 fn position_agreement(entry: &Entry, number: PartitionNumber) -> bool {
     let position = entry.position();
     u64::try_from(position).is_ok_and(|entry_position| entry_position == number.position())
@@ -203,12 +232,11 @@ impl partition_table::PartitionTable for PartitionTable {
         let mut arguments = WRITE_OPTIONS.to_vec();
         arguments.push(disk.text());
         let output = try_start_program(SFDISK_PROGRAM, &arguments, script_text.as_bytes())?;
-        if output.status.success() {
-            Ok(())
-        } else {
+        if !output.status.success() {
             let invocation = invocation_text(SFDISK_PROGRAM, &arguments);
-            Err(status_error(invocation, &output))
+            return Err(status_error(invocation, &output));
         }
+        try_reread_table(disk)
     }
 
     fn try_read_extent(

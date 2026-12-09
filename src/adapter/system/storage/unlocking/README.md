@@ -23,7 +23,12 @@ of the writer, which an installation fills with the key it formatted the partiti
 `growth`, which grows the opened volume under its name to its partition once the partition grew,
 with a key file where it receives one, or none where the format cannot grow, and the `migration`,
 which encrypts a device that contains a plaintext file system in place, once that file system gave
-up the `overhead` of the writer at its end.
+up the `overhead` of the writer at its end, and its `enrollment`, none unless a policy joins a
+passphrase with cards: the `cards`, each its `relying_party` and its `salt`, the
+`passphrase_source`, the file of age the factor of the passphrase names, and the `addition`, a
+program that reads keys from its standard input, one per line, and gives every open volume a slot
+for each key that does not open it yet, once one of the keys opens it, so `cymenixos deploy`
+enrolls the cards and `cymenixos admit` adds a card to a machine that is installed.
 
 Its interface states its `pipe`, the named pipe in the initramfs through which a typed key reaches
 the unlock from the console or from a session of its `endpoint`, the early remote shell of the port

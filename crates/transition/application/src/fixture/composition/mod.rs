@@ -11,6 +11,8 @@ use crate::fixture::profile_store::ProfileStoreFixture;
 use crate::fixture::record_reader::RecordReaderFixture;
 use crate::fixture::reference_source::ReferenceSourceFixture;
 use crate::fixture::remote_host::RemoteHostFixture;
+use crate::fixture::secret_decryption::SecretDecryptionFixture;
+use crate::fixture::secret_encryption::SecretEncryptionFixture;
 use crate::fixture::state_store::StateStoreFixture;
 use crate::fixture::volume_growth::VolumeGrowthFixture;
 use crate::fixture::wake_sender::WakeSenderFixture;
@@ -31,6 +33,8 @@ impl Composition for CompositionFixture {
     type WakeSender = WakeSenderFixture;
     type CardReader = CardReaderFixture;
     type PassphraseSource = PassphraseSourceFixture;
+    type SecretDecryption = SecretDecryptionFixture;
+    type SecretEncryption = SecretEncryptionFixture;
     type GenerationComparison = GenerationComparisonFixture;
     type PrivilegeElevation = PrivilegeElevationFixture;
     type ReferenceSource = ReferenceSourceFixture;

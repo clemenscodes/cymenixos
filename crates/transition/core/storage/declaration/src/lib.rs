@@ -2,6 +2,7 @@ pub mod boot_code;
 pub mod declaration;
 pub mod device_path;
 pub mod disk_declaration;
+pub mod enrollment;
 pub mod file_system;
 pub mod key_source;
 pub mod layer_name;

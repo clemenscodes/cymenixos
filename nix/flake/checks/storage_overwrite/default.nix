@@ -11,7 +11,9 @@
   writeShellApplication,
 }:
 let
-  inherit (core) process;
+  inherit (core) authentication process;
+  first_passphrase = "first-passphrase";
+  second_passphrase = "second-passphrase";
   inherit (emulation) report_program rest_invocation;
   target_serial = "cymenixos-target";
   target_disk = "/dev/disk/by-id/virtio-${target_serial}";
@@ -37,10 +39,26 @@ let
         adapter = "gpt";
         disks = [ "target" ];
         firmware.adapter = "uefi";
-        partitions.root = {
-          position = 1;
-          filesystem.adapter = "ext4";
+        partitions = {
+          root = {
+            position = 1;
+            size = "2G";
+            filesystem.adapter = "ext4";
+          };
+          vault = {
+            position = 2;
+            encryption = "ciphertext";
+            filesystem = {
+              adapter = "ext4";
+              mount_point = "/vault";
+            };
+          };
         };
+      };
+      unlocking = {
+        adapter = "cryptsetup";
+        factors.phrase.adapter = "passphrase";
+        policy = authentication.factor "phrase";
       };
       disks.adapter = "device";
     };
@@ -108,7 +126,10 @@ let
       echo "foreign" > /run/foreign/marker
       mke2fs -q -t ext4 -d /run/foreign ${target_disk}-part1
       report "foreign disk written"
-      installation=(install ${target.generation} --closure ${closure})
+      printf '%s' ${lib.escapeShellArg first_passphrase} > /run/first-passphrase
+      printf '%s' ${lib.escapeShellArg second_passphrase} > /run/second-passphrase
+      installation=(install ${target.generation} --closure ${closure}
+        --passphrase-file /run/first-passphrase)
       expect_status 5 "plan" ${cymenixos} install --plan ${target.generation}
       expect_status 5 "install without consent" refusal "''${installation[@]}"
       marker_check "an install without consent"
@@ -118,8 +139,17 @@ let
       report "foreign disk kept without consent"
       expect_status 0 "install with consent" ${cymenixos} "''${installation[@]}" \
         --overwrite ${target_serial}
-      expect_status 0 "plan after the overwrite" ${cymenixos} install --plan ${target.generation}
+      expect_status 0 "plan after the overwrite" ${cymenixos} install --plan ${target.generation} \
+        --passphrase-file /run/first-passphrase
       report "disk overwritten with consent"
+      rekeying=(install ${target.generation} --closure ${closure}
+        --passphrase-file /run/second-passphrase)
+      expect_status 5 "install with another key without consent" refusal "''${rekeying[@]}"
+      expect_status 0 "install with another key and consent" ${cymenixos} "''${rekeying[@]}" \
+        --overwrite ${target_serial}
+      expect_status 0 "plan with the other key" ${cymenixos} install --plan ${target.generation} \
+        --passphrase-file /run/second-passphrase
+      report "encryption of another key overwritten with consent"
     '';
   };
   overwrite_invocation =
@@ -145,6 +175,13 @@ let
   target_boot = {
     attachment = "blank_disks";
     boot_source = "uefi";
+    console_inputs = [
+      {
+        prompt = "Enter passphrase for";
+        text = second_passphrase;
+        concealment = true;
+      }
+    ];
     success_report = "cymenixos login:";
   };
 in
@@ -160,7 +197,7 @@ emulation.gate {
     }
   ];
   boot_report = "probe: installer ready";
-  success_report = "probe: disk overwritten with consent";
+  success_report = "probe: encryption of another key overwritten with consent";
   probe_bound_seconds = 300;
   subsequent_boots = [ target_boot ];
 }
