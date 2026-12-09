@@ -62,6 +62,8 @@ let
       settings,
       contributions,
       efi_signer ? null,
+      efi_certificates ? [ ],
+      efi_system_directory ? null,
       efi_loader ? null,
       firmware_setup ? false,
     }:
@@ -119,7 +121,7 @@ let
         settings = settings.signature or null;
         boot_directory = files.directory;
         menu_directory = dirOf menu_path;
-        inherit efi_signer;
+        inherit efi_signer efi_certificates efi_system_directory;
       };
       link_steps = optional (files.mount_point != "/") (
         process.program_step "boot_link" "${packages.coreutils}/bin/ln"

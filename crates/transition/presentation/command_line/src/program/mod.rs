@@ -485,8 +485,8 @@ impl Program {
             if root.is_some() {
                 self.transition.try_boot(&store_generation)?;
             } else {
-                self.deployment.try_boot(&store_generation)?;
                 self.try_renew_boot_code(&store_generation)?;
+                self.deployment.try_boot(&store_generation)?;
             }
             Ok(vec![format!("next boot {store_generation}")])
         });
@@ -504,8 +504,8 @@ impl Program {
             return self.update_exit_code(location, build_arguments, TransitionKind::Switch);
         };
         let outcome = try_resolve_store_path(generation_path).and_then(|store_generation| {
-            self.transition.try_switch(&store_generation)?;
             self.try_renew_boot_code(&store_generation)?;
+            self.transition.try_switch(&store_generation)?;
             Ok(vec![format!("switched to {store_generation}")])
         });
         outcome_exit_code(outcome)

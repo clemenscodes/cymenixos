@@ -46,6 +46,10 @@ adapter {
         firmware_setup = true;
         efi_signer =
           if startup_signature == null then null else startup_signature.signer;
+        efi_certificates =
+          if startup_signature == null then [ ] else startup_signature.certificates;
+        efi_system_directory =
+          cymenixos.storage.firmware_partitions.efi_system.file_system.mount_point;
       };
       menu_signature = settings.signature or null;
       installation = grub_installation {

@@ -89,6 +89,82 @@ fn try_copy_file(source_path: &Path, target_path: &Path, mode: u32) -> Result<()
     Ok(())
 }
 
+const DOS_SIGNATURE: &[u8] = b"MZ";
+const PE_OFFSET_POSITION: usize = 0x3c;
+const PE_SIGNATURE: &[u8] = b"PE\0\0";
+const OPTIONAL_HEADER_DISTANCE: usize = 24;
+const CHECKSUM_DISTANCE: usize = 64;
+const PE32_MAGIC: u16 = 0x10b;
+const PE32_PLUS_MAGIC: u16 = 0x20b;
+const PE32_DIRECTORY_DISTANCE: usize = 96;
+const PE32_PLUS_DIRECTORY_DISTANCE: usize = 112;
+const CERTIFICATE_DIRECTORY_INDEX: usize = 4;
+const DIRECTORY_ENTRY_SIZE: usize = 8;
+
+fn read_u16(bytes: &[u8], position: usize) -> Option<u16> {
+    let field = bytes.get(position..position + 2)?;
+    Some(u16::from_le_bytes([field[0], field[1]]))
+}
+
+fn read_u32(bytes: &[u8], position: usize) -> Option<usize> {
+    let field = bytes.get(position..position + 4)?;
+    let value = u32::from_le_bytes([field[0], field[1], field[2], field[3]]);
+    usize::try_from(value).ok()
+}
+
+fn unsigned_content(bytes: &[u8]) -> Option<Vec<u8>> {
+    if !bytes.starts_with(DOS_SIGNATURE) {
+        return None;
+    }
+    let pe_offset = read_u32(bytes, PE_OFFSET_POSITION)?;
+    if bytes.get(pe_offset..pe_offset + PE_SIGNATURE.len())? != PE_SIGNATURE {
+        return None;
+    }
+    let optional_header = pe_offset + OPTIONAL_HEADER_DISTANCE;
+    let directory_distance = match read_u16(bytes, optional_header)? {
+        PE32_MAGIC => PE32_DIRECTORY_DISTANCE,
+        PE32_PLUS_MAGIC => PE32_PLUS_DIRECTORY_DISTANCE,
+        _ => return None,
+    };
+    let certificate_entry =
+        optional_header + directory_distance + CERTIFICATE_DIRECTORY_INDEX * DIRECTORY_ENTRY_SIZE;
+    let certificate_offset = read_u32(bytes, certificate_entry)?;
+    let content_end = if certificate_offset == 0 {
+        bytes.len()
+    } else {
+        certificate_offset.min(bytes.len())
+    };
+    let mut content = bytes.get(..content_end)?.to_vec();
+    let checksum = optional_header + CHECKSUM_DISTANCE;
+    content.get_mut(checksum..checksum + 4)?.fill(0);
+    content
+        .get_mut(certificate_entry..certificate_entry + DIRECTORY_ENTRY_SIZE)?
+        .fill(0);
+    Some(content)
+}
+
+fn signature_difference_only(source: &[u8], target: &[u8]) -> bool {
+    let (Some(source_content), Some(target_content)) =
+        (unsigned_content(source), unsigned_content(target))
+    else {
+        return false;
+    };
+    target_content.len() >= source_content.len()
+        && target_content.starts_with(&source_content)
+        && target_content[source_content.len()..]
+            .iter()
+            .all(|byte| *byte == 0)
+}
+
+fn try_signed_copy_presence(source_path: &Path, target_path: &Path) -> Result<bool, Error> {
+    if !target_path.exists() {
+        return Ok(false);
+    }
+    let source = fs::read(source_path).map_err(|cause| path_error(source_path, &cause))?;
+    let target = fs::read(target_path).map_err(|cause| path_error(target_path, &cause))?;
+    Ok(source != target && signature_difference_only(&source, &target))
+}
+
 fn try_copy_entry(
     source_path: &Path,
     target_path: &Path,
@@ -155,10 +231,13 @@ impl tree_placement::TreePlacement for TreePlacement {
                 if metadata.is_dir() {
                     try_create_directory(&target_path, DIRECTORY_MODE)?;
                     pending.push(source_path);
-                } else if metadata.permissions().mode() & OWNER_EXECUTION_BIT == 0 {
-                    try_copy_file(&source_path, &target_path, FILE_MODE)?;
-                } else {
-                    try_copy_file(&source_path, &target_path, EXECUTABLE_MODE)?;
+                } else if !try_signed_copy_presence(&source_path, &target_path)? {
+                    let mode = if metadata.permissions().mode() & OWNER_EXECUTION_BIT == 0 {
+                        FILE_MODE
+                    } else {
+                        EXECUTABLE_MODE
+                    };
+                    try_copy_file(&source_path, &target_path, mode)?;
                 }
             }
         }
@@ -195,6 +274,55 @@ mod tests {
     use tree_placement::TreePlacement as _;
 
     type Outcome = Result<(), Box<dyn core::error::Error>>;
+
+    fn image_factory(marker: u8) -> Vec<u8> {
+        let mut image = vec![0; 0x1fd];
+        image[..2].copy_from_slice(DOS_SIGNATURE);
+        image[PE_OFFSET_POSITION] = 0x40;
+        image[0x40..0x44].copy_from_slice(PE_SIGNATURE);
+        image[0x58..0x5a].copy_from_slice(&PE32_PLUS_MAGIC.to_le_bytes());
+        image[0x100] = marker;
+        image
+    }
+
+    fn signed_image_factory(image: &[u8]) -> Vec<u8> {
+        let mut signed = image.to_vec();
+        signed.resize(0x200, 0);
+        let certificate_entry = 0x58
+            + PE32_PLUS_DIRECTORY_DISTANCE
+            + CERTIFICATE_DIRECTORY_INDEX * DIRECTORY_ENTRY_SIZE;
+        signed[certificate_entry..certificate_entry + 4].copy_from_slice(&0x200_u32.to_le_bytes());
+        signed[certificate_entry + 4..certificate_entry + 8].copy_from_slice(&16_u32.to_le_bytes());
+        signed[0x58 + CHECKSUM_DISTANCE] = 0x7f;
+        signed.extend_from_slice(&[0xab; 16]);
+        signed
+    }
+
+    #[test]
+    fn an_image_and_its_signed_copy_differ_by_the_signature_alone() {
+        let image = image_factory(1);
+
+        let signed = signed_image_factory(&image);
+
+        assert!(signature_difference_only(&image, &signed));
+    }
+
+    #[test]
+    fn a_signed_copy_of_another_image_differs_by_more_than_the_signature() {
+        let image = image_factory(1);
+        let other = signed_image_factory(&image_factory(2));
+
+        let outcome = signature_difference_only(&image, &other);
+
+        assert!(!outcome);
+    }
+
+    #[test]
+    fn a_file_that_is_no_program_of_efi_never_counts_as_a_signed_copy() {
+        let outcome = signature_difference_only(b"text", b"text and more");
+
+        assert!(!outcome);
+    }
 
     fn directory_factory(purpose: &str) -> PathBuf {
         let process_identifier = std::process::id();

@@ -46,3 +46,21 @@ such as the prompt on the terminal, while the processes below it end, and no pro
 its echo back and stops the agent of its own keyring, never the forwarded one. Where only one of
 them is there, it signs alone, so the step never depends on another machine; without either, and
 where every card failed, it ends with an error.
+
+Where the bootloader states an `efi_signer`, as `grub_efi` does from the `signer` of the port
+`system.startup.signature`, the step also signs every program of EFI among the boot files, such as
+a kernel, with `sbsign` and the key and certificate of that signer, so the firmware starts it under
+Secure Boot. It passes over every program that the certificate of the signer or one of the
+`efi_certificates`, the certificates of the database of the port, already verifies, so a kernel
+another authority signed, such as the kernel of CachyOS for EAC that the CachyOS EAC CA signed,
+keeps that signature alone and is never signed again.
+It signs GRUB on the EFI system partition the same way, `EFI/BOOT/BOOTX64.EFI` below the
+`efi_system_directory` the bootloader names, `/efi` for `grub_efi`, so the card signs GRUB and every
+kernel in one run and no image is signed by hand. `cymenixos switch` and `cymenixos boot` renew GRUB
+on the partition before the plan runs, and keep a GRUB that differs from the one of the generation
+only by its signature, so the card signs GRUB again only once it changed.
+Where the engine of the signer is `pkcs11`, `sbsign` reaches the key on the card through the
+engine of libp11 and the module `libykcs11` of yubico-piv-tool, which a configuration of OpenSSL of
+its own names, so the key of the signer is a URI of PKCS#11, such as
+`pkcs11:id=%02;type=private`, the slot 9c of a YubiKey, and the card
+asks for its PIN on the terminal of the step.

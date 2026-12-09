@@ -7,6 +7,8 @@
   boot_directory,
   menu_directory,
   efi_signer ? null,
+  efi_certificates ? [ ],
+  efi_system_directory ? null,
 }:
 let
   inherit (packages)
@@ -14,15 +16,19 @@ let
     findutils
     gnupg
     lib
+    libp11
     pinentry-curses
     pinentry-gnome3
     sbsigntool
     util-linux
+    writeText
     writeShellApplication
+    yubico-piv-tool
     ;
   inherit (lib)
     concatMapStringsSep
     escapeShellArg
+    escapeShellArgs
     optionals
     optionalString
     ;
@@ -35,19 +41,51 @@ let
   key_imports = concatMapStringsSep "\n" (
     key: "gpg --batch --quiet --import ${escapeShellArg key}"
   ) (if settings == null then [ ] else settings.public_keys);
+  card_engine_configuration = writeText "openssl-pkcs11.cnf" ''
+    openssl_conf = openssl_init
+    [openssl_init]
+    engines = engine_section
+    [engine_section]
+    pkcs11 = pkcs11_section
+    [pkcs11_section]
+    engine_id = pkcs11
+    dynamic_path = ${libp11}/lib/engines/pkcs11.so
+    MODULE_PATH = ${yubico-piv-tool}/lib/libykcs11.so
+    init = 0
+  '';
+  engine_environment = optionalString (
+    efi_signer != null && efi_signer.engine == "pkcs11"
+  ) "OPENSSL_CONF=${card_engine_configuration} ";
   engine_flag = optionalString (
     efi_signer != null && efi_signer.engine != null
   ) "--engine ${escapeShellArg efi_signer.engine} ";
+  loader_text = optionalString (efi_system_directory != null) ''
+    loader="$root${efi_system_directory}/EFI/BOOT/BOOTX64.EFI"
+    if [ -f "$loader" ]; then
+      printf '%s\0' "$loader"
+    fi
+  '';
   efi_text = optionalString (efi_signer != null) ''
-    find "$root${boot_directory}" -type f ! -name '*.sig' -print0 |
+    {
+      find "$root${boot_directory}" -type f ! -name '*.sig' -print0
+      ${loader_text}
+    } |
       while IFS= read -r -d "" file; do
         if [ "$(head --bytes 2 "$file")" != MZ ]; then
           continue
         fi
-        if sbverify --cert ${escapeShellArg efi_signer.certificate} "$file" > /dev/null; then
+        verified=0
+        for certificate in ${
+          escapeShellArgs ([ efi_signer.certificate ] ++ efi_certificates)
+        }; do
+          if sbverify --cert "$certificate" "$file" > /dev/null; then
+            verified=1
+          fi
+        done
+        if [ "$verified" -eq 1 ]; then
           continue
         fi
-        sbsign ${engine_flag}--key ${escapeShellArg efi_signer.key} \
+        ${engine_environment}sbsign ${engine_flag}--key ${escapeShellArg efi_signer.key} \
           --cert ${escapeShellArg efi_signer.certificate} --output "$file.signed" "$file"
         chmod --reference="$file" "$file.signed"
         mv "$file.signed" "$file"
