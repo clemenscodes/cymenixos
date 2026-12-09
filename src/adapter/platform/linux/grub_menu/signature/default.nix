@@ -19,9 +19,10 @@ let
     gnugrep
     gnupg
     lib
-    libp11
     opensc
+    osslsigncode
     p11-kit
+    pkcs11-provider
     pinentry-curses
     pinentry-gnome3
     sbsigntool
@@ -46,19 +47,25 @@ let
   key_imports = concatMapStringsSep "\n" (
     key: "gpg --batch --quiet --import ${escapeShellArg key}"
   ) (if settings == null then [ ] else settings.public_keys);
-  engine_configuration =
+  card_directory = "${home}/card";
+  card_pin_file = "${card_directory}/pin";
+  provider_configuration =
     module:
     writeText "openssl-pkcs11.cnf" ''
       openssl_conf = openssl_init
       [openssl_init]
-      engines = engine_section
-      [engine_section]
+      providers = provider_section
+      [provider_section]
+      default = default_section
       pkcs11 = pkcs11_section
+      [default_section]
+      activate = 1
       [pkcs11_section]
-      engine_id = pkcs11
-      dynamic_path = ${libp11}/lib/engines/pkcs11.so
-      MODULE_PATH = ${module}
-      init = 0
+      module = ${pkcs11-provider}/lib/ossl-modules/pkcs11.so
+      pkcs11-module-path = ${module}
+      pkcs11-module-token-pin = file:${card_pin_file}
+      pkcs11-module-cache-pins = cache
+      activate = 1
     '';
   local_module = "${yubico-piv-tool}/lib/libykcs11.so";
   remote_module = "${p11-kit}/lib/pkcs11/p11-kit-client.so";
@@ -68,7 +75,7 @@ let
   card_selection_text =
     optionalString (efi_signer != null && efi_signer.engine == "pkcs11")
       ''
-        card_directory=/run/cymenixos/signature/card
+        card_directory=${card_directory}
         release_card() {
           rm --recursive --force "$card_directory"
         }
@@ -88,10 +95,9 @@ let
         use_card() {
           module_configuration="$1"
           card_pin
-          { cat "$module_configuration"; printf 'PIN = %s\n' "$pin_text"; } \
-            > "$card_directory/openssl.cnf"
+          (umask 0077 && printf '%s\n' "$pin_text" > ${card_pin_file})
           pin_text=""
-          export OPENSSL_CONF="$card_directory/openssl.cnf"
+          export OPENSSL_CONF="$module_configuration"
           card_selection=1
         }
         select_card() {
@@ -99,14 +105,14 @@ let
             return 0
           fi
           if ${card_presence local_module}; then
-            use_card ${engine_configuration local_module}
+            use_card ${provider_configuration local_module}
             return 0
           fi
           for card_socket in /run/user/*/p11-kit-remote/*/pkcs11; do
             if [ -S "$card_socket" ] &&
               P11_KIT_SERVER_ADDRESS="unix:path=$card_socket" ${card_presence remote_module}; then
               export P11_KIT_SERVER_ADDRESS="unix:path=$card_socket"
-              use_card ${engine_configuration remote_module}
+              use_card ${provider_configuration remote_module}
               return 0
             fi
           done
@@ -115,9 +121,22 @@ let
         }
         card_selection=0
       '';
-  card_call = optionalString (
-    efi_signer != null && efi_signer.engine == "pkcs11"
-  ) "select_card\n        ";
+  card_signer_presence = efi_signer != null && efi_signer.engine == "pkcs11";
+  signer_key = escapeShellArg efi_signer.key;
+  signer_certificate = escapeShellArg efi_signer.certificate;
+  signing_text =
+    if card_signer_presence then
+      ''
+        select_card
+        rm --force "$file.signed"
+        osslsigncode sign -key ${signer_key} -certs ${signer_certificate} \
+          -in "$file" -out "$file.signed"
+      ''
+    else
+      ''
+        sbsign ${engine_flag}--key ${signer_key} --cert ${signer_certificate} \
+          --output "$file.signed" "$file"
+      '';
   engine_flag = optionalString (
     efi_signer != null && efi_signer.engine != null
   ) "--engine ${escapeShellArg efi_signer.engine} ";
@@ -149,8 +168,7 @@ let
           if [ "$verified" -eq 1 ]; then
             continue
           fi
-          ${card_call}sbsign ${engine_flag}--key ${escapeShellArg efi_signer.key} \
-            --cert ${escapeShellArg efi_signer.certificate} --output "$file.signed" "$file"
+          ${signing_text}
           chmod --reference="$file" "$file.signed"
           mv "$file.signed" "$file"
         done
@@ -384,6 +402,7 @@ let
       gnugrep
       gnupg
       opensc
+      osslsigncode
       sbsigntool
       util-linux
     ];

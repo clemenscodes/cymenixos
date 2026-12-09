@@ -59,10 +59,12 @@ It signs GRUB on the EFI system partition the same way, `EFI/BOOT/BOOTX64.EFI` b
 kernel in one run and no image is signed by hand. `cymenixos switch` and `cymenixos boot` renew GRUB
 on the partition before the plan runs, and keep a GRUB that differs from the one of the generation
 only by its signature, so the card signs GRUB again only once it changed.
-Where the engine of the signer is `pkcs11`, `sbsign` reaches the key on the card through the
-engine of libp11 and a configuration of OpenSSL of its own, so the key of the signer is a URI of
-PKCS#11, such as `pkcs11:id=%02;type=private`, the slot 9c of a YubiKey, and the card asks for its
-PIN on the terminal of the step. Once a file needs a signature, the step chooses the card: one
+Where the engine of the signer is `pkcs11`, `osslsigncode` signs instead of `sbsign`, through the
+PKCS#11 provider of OpenSSL, `pkcs11-provider`, and a configuration of OpenSSL of its own, so the
+key of the signer is a URI of PKCS#11, such as `pkcs11:id=%02;type=private`, the slot 9c of a
+YubiKey. That slot demands the PIN again for every signature, a login of the kind
+`CKU_CONTEXT_SPECIFIC`, which the engine of libp11 asks for only on a terminal, while the provider
+logs in with the PIN of its configuration each time. Once a file needs a signature, the step chooses the card: one
 plugged into this machine through `libykcs11` of yubico-piv-tool first, otherwise the first card
 forwarded by the role `keys.card` below `/run/user/<id>/p11-kit-remote/<machine>/pkcs11` that
 answers, through `p11-kit-client.so`, so the card signs wherever the person who runs the step has
@@ -70,9 +72,9 @@ it plugged in, and asks for its touch there.
 The PIN of that card never comes from a terminal: the step asks `card-pinentry` of the platform,
 which asks every agent of GnuPG it reaches at once, the agent of the person on this machine and
 every agent forwarded below `/run/user/<id>/gnupg-remote/<machine>`, so the pinentry appears on the
-screen of every machine the person works at and the first answer wins. The PIN goes into a
-configuration of OpenSSL below `/run/cymenixos/signature`, which the engine of libp11 reads and the
-step removes again.
+screen of every machine the person works at and the first answer wins. The PIN goes into the file
+`/run/cymenixos/signature/card/pin`, of the mode 0600, which the configuration of the provider
+names and the step removes again.
 
 The step `boot_signature` follows every measured program of the bootloader, such as the sealing of
 the host key of the early remote shell, so a start the card could not sign, because no card was
