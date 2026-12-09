@@ -11,6 +11,7 @@ let
     ;
   inherit (cymenixos.packages)
     coreutils
+    gnugrep
     gnused
     iproute2
     kmod
@@ -59,22 +60,41 @@ let
     module_step
   ];
   daemon_program = "${mullvad}/bin/mullvad-daemon";
-  daemon_start = writeShellApplication {
-    name = "mullvad-daemon-start";
-    runtimeInputs = [
-      iproute2
-      coreutils
-    ];
-    text = ''
-      until [ -n "$(ip route show default)" ] || [ -n "$(ip -6 route show default)" ]; do
-        sleep 0.5
-      done
-      exec ${daemon_program} -v --disable-stdout-timestamps
-    '';
-  };
+  device_marker = "/run/mullvad-vpn-device-placed";
+  device_placement_text =
+    device_file:
+    if device_file == null then
+      ""
+    else
+      ''
+        if [ -r "${device_file}" ] && ! grep -qs logged_in ${device_directory}/device.json; then
+          install -D --mode 0600 "${device_file}" ${device_directory}/device.json
+          touch ${device_marker}
+          echo "mullvad: the declared device was placed"
+        fi
+      '';
+  daemon_start =
+    device_file:
+    writeShellApplication {
+      name = "mullvad-daemon-start";
+      runtimeInputs = [
+        iproute2
+        coreutils
+        gnugrep
+      ];
+      text = ''
+        until [ -n "$(ip route show default)" ] || [ -n "$(ip -6 route show default)" ]; do
+          sleep 0.5
+        done
+      ''
+      + device_placement_text device_file
+      + ''
+        exec ${daemon_program} -v --disable-stdout-timestamps
+      '';
+    };
   daemon_invocation =
-    process.invocation "${daemon_start}/bin/mullvad-daemon-start"
-      [ ];
+    device_file:
+    process.invocation "${daemon_start device_file}/bin/mullvad-daemon-start" [ ];
   configuration_retry.seconds = 5;
 in
 adapter {
@@ -89,6 +109,7 @@ adapter {
     blocked_content = list_field content_kind;
     lockdown = field type.boolean { default = false; };
     tunnel_ipv6 = field type.boolean { default = true; };
+    device_file = field (type.option type.text) { default = null; };
   };
   implementation =
     {
@@ -128,6 +149,10 @@ adapter {
           if [ "$current_account" != "$account" ]; then
             mullvad account login "$account"
           fi
+          if [ -e ${device_marker} ]; then
+            mullvad tunnel set rotate-key
+            rm ${device_marker}
+          fi
           mullvad auto-connect set on
           mullvad lockdown-mode set ${lockdown_state}
           mullvad tunnel set ipv6 ${tunnel_ipv6_state}
@@ -164,7 +189,7 @@ adapter {
             {
               name = "mullvad_daemon";
               log.name = "mullvad_daemon";
-              invocation = daemon_invocation // {
+              invocation = daemon_invocation settings.device_file // {
                 environment.PATH = daemon_path;
               };
             }

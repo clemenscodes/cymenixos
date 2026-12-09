@@ -11,7 +11,9 @@ let
   inherit (cymenixos) filling packages type;
   inherit (packages)
     coreutils
+    gnugrep
     gnused
+    iproute2
     writeShellApplication
     ;
   mullvad_package = packages.mullvad;
@@ -59,6 +61,38 @@ let
     context = { };
   };
   isolated = implementation null;
+  device_file = "/run/secrets/device";
+  declared_device = mullvad.implementation {
+    inherit node;
+    settings = filled_settings // {
+      inherit device_file;
+    };
+    dependencies.name_resolution = null;
+    contributions = [ ];
+    collection = { };
+    entries = { };
+    manifest = { };
+    context = { };
+  };
+  device_start = writeShellApplication {
+    name = "mullvad-daemon-start";
+    runtimeInputs = [
+      iproute2
+      coreutils
+      gnugrep
+    ];
+    text = ''
+      until [ -n "$(ip route show default)" ] || [ -n "$(ip -6 route show default)" ]; do
+        sleep 0.5
+      done
+      if [ -r "/run/secrets/device" ] && ! grep -qs logged_in /etc/mullvad-vpn/device.json; then
+        install -D --mode 0600 "/run/secrets/device" /etc/mullvad-vpn/device.json
+        touch /run/mullvad-vpn-device-placed
+        echo "mullvad: the declared device was placed"
+      fi
+      exec ${mullvad_package}/bin/mullvad-daemon -v --disable-stdout-timestamps
+    '';
+  };
   setup_program =
     local_network:
     let
@@ -81,6 +115,10 @@ let
         current_account="$(mullvad account get | ${account_filter})"
         if [ "$current_account" != "$account" ]; then
           mullvad account login "$account"
+        fi
+        if [ -e /run/mullvad-vpn-device-placed ]; then
+          mullvad tunnel set rotate-key
+          rm /run/mullvad-vpn-device-placed
         fi
         mullvad auto-connect set on
         mullvad lockdown-mode set off
@@ -274,5 +312,10 @@ in
     name = "a mullvad offers the program that excludes a command";
     outcome = map program_path (hierarchy isolated).privileged_programs;
     expectation = [ "/usr/bin/mullvad-exclude" ];
+  }
+  {
+    name = "a mullvad places its declared device before its daemon starts";
+    outcome = (daemon declared_device).invocation.program;
+    expectation = "${device_start}/bin/mullvad-daemon-start";
   }
 ]

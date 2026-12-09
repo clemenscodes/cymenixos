@@ -22,7 +22,15 @@ Where the machine has a name resolution, its program `resolvconf` is on the path
 and the daemon hands it the nameserver of the tunnel as the record
 `wg0-mullvad.mullvad`. The directory `/etc/mullvad-vpn`, with the device the login registered and
 the settings of the daemon, persists, so a machine whose root is renewed at every boot keeps its
-device and never registers a further one. The activation creates the directories of the daemon,
+device and never registers a further one.
+
+A new installation renews `/persist` as well, so it would register a further device, and an account
+of Mullvad registers five devices at most. Where the setting `device_file` names a file, a secret with
+the content of `/etc/mullvad-vpn/device.json` of a logged in machine, `mullvad-daemon-start` places
+it before the daemon starts, unless the daemon is already logged in, so the machine remains the same
+device across every installation. The key of WireGuard in the file is older than the one Mullvad
+knows once the daemon has rotated it, so the setup replaces the key once after such a placement,
+with `mullvad tunnel set rotate-key`, before it connects. The activation creates the directories of the daemon,
 among them its cache of relays, loads the module `tun`, and installs `mullvad-exclude` as a privileged program. The graphical
 program of Mullvad belongs to a person: the role
 `flavors.(flavor).applications.network.virtual_private_network` starts it in the session of its

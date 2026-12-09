@@ -104,7 +104,8 @@ let
     ''
     + key_text
     + ''
-      tcpsvd -E 0 ${toString port} ${dropbear}/bin/dropbear -i -s -j -k -E &
+      tcpsvd -E 0 ${toString port} ${dropbear}/bin/dropbear -i -s -j -k -E \
+        -r ${host_key_path} &
     '';
   session_end_text = ''
     killall tcpsvd

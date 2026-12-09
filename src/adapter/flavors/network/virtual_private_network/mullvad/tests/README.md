@@ -7,4 +7,6 @@ steps and the programs of its contributions with their expectation. No case read
 the program of the setup is compared by its path with a script the case states, which waits for
 the daemon, retries the configuration every minute and then rests, and whose configuration is the
 script that logs in the account, connects automatically, keeps the local network reachable or
-blocks it, and sets the default resolution.
+blocks it, sets the default resolution and replaces the key once after the placement of a declared
+device. A further case compares the start of the daemon with a declared device with a script it
+states, which places the device before the daemon starts.
