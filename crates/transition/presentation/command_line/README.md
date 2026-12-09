@@ -71,9 +71,12 @@ for a touch of the card, and unlocks it as `cymenixos unlock` does, so one reque
 opens the machine. Where the system in memory of the same image already runs there, such as
 after an install that broke off or from the stick `.#<machine>.memory_stick`, the deployment
 continues in it without a new image, and where an older one runs, the new image starts from it.
-Where the directory of `--flake` is a work tree of Git, the deployment copies it with its `.git`,
-its owners and its modes to the same path of the installation, so the machine has the repository
-with its history; `install` takes such a copy with `--copy <source>:<target>`. The installation consents to overwrite every disk the declaration of the
+Where the directory of `--flake` is a work tree of Git, the deployment copies it with its `.git`
+and its modes to the same path of the installation, so the machine has the repository with its
+history. The copy belongs to the account of the machine whose home contains its path, with that
+account as owner and its own group as group, with the identifier the first start of the machine
+allocates to it, whatever identifiers the client gave the files; a copy outside every home keeps
+the owners of the client; `install` takes such a copy with `--copy <source>:<target>`. The installation consents to overwrite every disk the declaration of the
 generation names by its serial, since a deployment states the whole machine: a layer that agrees
 with the declaration stays as it is, and a layer the declaration preserves as well, while every
 other layer of those disks is written anew without a question. `cymenixos deploy <host> --flake <flake>#<machine>`

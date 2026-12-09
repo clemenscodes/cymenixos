@@ -8,5 +8,6 @@ modes of the store never reach the target and a file that already exists is repl
 are set when a file is created and never changed afterwards, since a file system such as vfat
 refuses such a change. A secret, such as a key file, is copied with the mode 0400 below parent
 directories the adapter creates with the mode 0700. A copy, such as the repository of a flake,
-keeps everything of its source: every directory, file and link with its owner, its group and its
-mode, and a link stays a link.
+keeps every directory, file and link of its source with its mode, and a link stays a link; its
+ownership is either the owner and the group of the source, or the identifier of an account as
+owner and as group, which every entry of the copy receives.

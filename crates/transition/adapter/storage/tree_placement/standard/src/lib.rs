@@ -20,6 +20,7 @@ use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::port::DrivenPort;
 use domain_driven_design_core::port::Port;
 use transition_application::port::storage::tree_placement;
+use transition_application::port::storage::tree_placement::CopyOwnership;
 
 pub use error::Error;
 use error::parts::ErrorParts;
@@ -88,7 +89,11 @@ fn try_copy_file(source_path: &Path, target_path: &Path, mode: u32) -> Result<()
     Ok(())
 }
 
-fn try_copy_entry(source_path: &Path, target_path: &Path) -> Result<(), Error> {
+fn try_copy_entry(
+    source_path: &Path,
+    target_path: &Path,
+    ownership: CopyOwnership,
+) -> Result<(), Error> {
     let metadata =
         fs::symlink_metadata(source_path).map_err(|cause| path_error(source_path, &cause))?;
     let file_type = metadata.file_type();
@@ -101,12 +106,20 @@ fn try_copy_entry(source_path: &Path, target_path: &Path) -> Result<(), Error> {
         let entries = fs::read_dir(source_path).map_err(|cause| path_error(source_path, &cause))?;
         for maybe_entry in entries {
             let entry = maybe_entry.map_err(|cause| path_error(source_path, &cause))?;
-            try_copy_entry(&entry.path(), &target_path.join(entry.file_name()))?;
+            try_copy_entry(
+                &entry.path(),
+                &target_path.join(entry.file_name()),
+                ownership,
+            )?;
         }
     } else {
         try_copy_file(source_path, target_path, SECRET_DIRECTORY_MODE)?;
     }
-    unix_fs::lchown(target_path, Some(metadata.uid()), Some(metadata.gid()))
+    let (user, group) = match ownership {
+        CopyOwnership::Source => (metadata.uid(), metadata.gid()),
+        CopyOwnership::Account { identifier } => (identifier, identifier),
+    };
+    unix_fs::lchown(target_path, Some(user), Some(group))
         .map_err(|cause| path_error(target_path, &cause))?;
     if !file_type.is_symlink() {
         let permissions = fs::Permissions::from_mode(metadata.mode() & 0o7777);
@@ -152,12 +165,17 @@ impl tree_placement::TreePlacement for TreePlacement {
         Ok(())
     }
 
-    fn try_copy_tree(&self, source: &str, target: &str) -> Result<(), Self::Error> {
+    fn try_copy_tree(
+        &self,
+        source: &str,
+        target: &str,
+        ownership: CopyOwnership,
+    ) -> Result<(), Self::Error> {
         let target_path = Path::new(target);
         if let Some(parent) = target_path.parent() {
             try_create_directory(parent, DIRECTORY_MODE)?;
         }
-        try_copy_entry(Path::new(source), target_path)
+        try_copy_entry(Path::new(source), target_path, ownership)
     }
 
     fn try_place_secret(&self, source: &str, target: &str) -> Result<(), Self::Error> {

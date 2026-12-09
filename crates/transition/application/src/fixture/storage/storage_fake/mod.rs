@@ -43,6 +43,7 @@ use crate::port::storage::mount_table::MountTable;
 use crate::port::storage::partition_table::PartitionTable;
 use crate::port::storage::report_sink::ReportSink;
 use crate::port::storage::signature_eraser::SignatureEraser;
+use crate::port::storage::tree_placement::CopyOwnership;
 use crate::port::storage::tree_placement::TreePlacement;
 use crate::storage::declaration_presence::DeclarationPresence;
 use crate::storage::device_presence::DevicePresence;
@@ -299,7 +300,7 @@ impl TreePlacement for StorageFake {
         Ok(())
     }
 
-    fn try_copy_tree(&self, _: &str, _: &str) -> Result<(), Self::Error> {
+    fn try_copy_tree(&self, _: &str, _: &str, _: CopyOwnership) -> Result<(), Self::Error> {
         Ok(())
     }
 }

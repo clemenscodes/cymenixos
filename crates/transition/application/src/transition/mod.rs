@@ -36,6 +36,7 @@ use crate::error::state_error;
 use crate::flavor_generation::FlavorGeneration;
 use crate::flavor_generation::parts::FlavorGenerationParts;
 use crate::flavor_record::FlavorRecord;
+use crate::home_owner::HomeOwner;
 use crate::machine_root::MachineRoot;
 use crate::port::account_database::AccountDatabase;
 use crate::port::file_system::FileSystem;
@@ -602,16 +603,16 @@ impl<C: Composition> Transition<C> {
         Ok(BootEntry::from(parts))
     }
 
-    fn try_realize_accounts(&self, generation: &str) -> Result<(), Error> {
+    fn try_allocate(
+        &self,
+        generation: &str,
+        previous_allocation: Allocation,
+    ) -> Result<(Vec<Account>, BTreeSet<String>, Allocation), Error> {
         let path = record_path(generation, "accounts.json");
         let accounts = self
             .record_reader
             .try_read_accounts(&path)
             .map_err(|error| record_error(&path, &error))?;
-        let previous_allocation = self
-            .state_store
-            .try_read_allocation()
-            .map_err(|error| state_error(&error))?;
         let mut account_names = Vec::new();
         let mut service_account_names = Vec::new();
         let mut fixed_identifiers = BTreeMap::new();
@@ -646,6 +647,42 @@ impl<C: Composition> Transition<C> {
             fixed_identifiers,
         };
         let allocation = Allocation::from(allocation_parts);
+        Ok((accounts, group_names, allocation))
+    }
+
+    pub fn try_read_home_owners(&self, machine_generation: &str) -> Result<Vec<HomeOwner>, Error> {
+        let flavor_record = self.try_read_flavor_record(machine_generation)?;
+        let flavor_generation = FlavorGeneration::from(FlavorGenerationParts {
+            machine_generation: machine_generation.to_owned(),
+            flavor: flavor_record.default_flavor().to_owned(),
+        })
+        .to_string();
+        let (accounts, _, allocation) =
+            self.try_allocate(&flavor_generation, Allocation::default())?;
+        let mut owners = Vec::new();
+        for account in &accounts {
+            let name = account.name();
+            let identifier =
+                allocation
+                    .maybe_identifier(name)
+                    .ok_or_else(|| Error::IdentifierAbsence {
+                        account_name: name.to_owned(),
+                    })?;
+            owners.push(HomeOwner {
+                home: account.home().to_owned(),
+                identifier,
+            });
+        }
+        Ok(owners)
+    }
+
+    fn try_realize_accounts(&self, generation: &str) -> Result<(), Error> {
+        let previous_allocation = self
+            .state_store
+            .try_read_allocation()
+            .map_err(|error| state_error(&error))?;
+        let (accounts, group_names, allocation) =
+            self.try_allocate(generation, previous_allocation)?;
         let mut database_accounts = Vec::new();
         for account in &accounts {
             let database_account = self.try_realize_account(account, &allocation)?;

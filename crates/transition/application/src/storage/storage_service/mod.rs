@@ -25,6 +25,7 @@ use crate::port::storage::key_store::KeyStore;
 use crate::port::storage::mount_table::MountTable;
 use crate::port::storage::partition_table::PartitionTable;
 use crate::port::storage::report_sink::ReportSink;
+use crate::port::storage::tree_placement::CopyOwnership;
 use crate::port::storage::tree_placement::TreePlacement;
 use crate::storage::composition::StorageComposition;
 use crate::storage::confirmation::Confirmation;
@@ -341,11 +342,22 @@ impl<C: StorageComposition> StorageService<C> {
         Ok(())
     }
 
-    fn try_place_copies(&self, copies: &[SecretPlacement]) -> Result<(), Error> {
+    fn try_place_copies(&self, generation: &str, copies: &[SecretPlacement]) -> Result<(), Error> {
+        if copies.is_empty() {
+            return Ok(());
+        }
+        let owners = self.transition.try_read_home_owners(generation)?;
         for copy in copies {
             let target = format!("{INSTALLATION_ROOT}{}", copy.target);
+            let ownership = owners
+                .iter()
+                .filter(|owner| copy.target.starts_with(&format!("{}/", owner.home)))
+                .max_by_key(|owner| owner.home.len())
+                .map_or(CopyOwnership::Source, |owner| CopyOwnership::Account {
+                    identifier: owner.identifier,
+                });
             self.tree_placement
-                .try_copy_tree(&copy.source, &target)
+                .try_copy_tree(&copy.source, &target, ownership)
                 .map_err(|error| storage_error("tree placement", &error))?;
             let line = format!("copy placed at {}", copy.target);
             self.report_sink.record_line(&line);
@@ -391,7 +403,7 @@ impl<C: StorageComposition> StorageService<C> {
         self.report_sink.record_line(&copy_line);
         self.try_place_key(declaration, &request.key_choice)?;
         self.try_place_secrets(&request.secrets)?;
-        self.try_place_copies(&request.copies)?;
+        self.try_place_copies(&request.generation, &request.copies)?;
         self.mount_table
             .try_bind_system_trees(INSTALLATION_ROOT)
             .map_err(|error| storage_error("mount table", &error))?;

@@ -9,6 +9,7 @@ pub mod database_group;
 pub mod explanation;
 pub mod flavor_generation;
 pub mod flavor_record;
+pub mod home_owner;
 pub mod home_placement;
 pub mod home_transition;
 pub mod key_admission;

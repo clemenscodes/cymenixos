@@ -13,9 +13,12 @@ let
   inherit (core) process;
   inherit (emulation) report_program rest_invocation;
   target_serial = "cymenixos-target";
-  kept_path = "/var/lib/kept/repository";
+  kept_path = "/home/owner/kept/repository";
   target_system = {
-    users.adapter = "account_database";
+    users = {
+      adapter = "account_database";
+      accounts.owner = { };
+    };
     hardware = {
       disks.target.serial = target_serial;
       firmware.platform.adapter = "uefi";
@@ -64,8 +67,9 @@ let
         adapter = "bind_mount";
         directories = [
           {
-            path = "/var/lib/kept";
-            mode = "0755";
+            path = "/home/owner/kept";
+            mode = "0700";
+            owner = "owner";
           }
         ];
         location = {
@@ -90,8 +94,8 @@ let
         ${report_program} "error: probe: ${kept_path} shows no copy"
         exit 1
       fi
-      owner=$(stat --format %u:%g ${kept_path}/.git/HEAD)
-      if [ "$owner" != 1000:100 ]; then
+      owner=$(stat --format %U:%G ${kept_path}/.git/HEAD)
+      if [ "$owner" != owner:owner ]; then
         ${report_program} "error: probe: the copy belongs to $owner"
         exit 1
       fi
