@@ -72,9 +72,6 @@ let
   source_files = listFilesRecursive (repository_path "src");
   case_files = filter case_file source_files;
   case_directories = map case_directory case_files;
-  zfs_installation = callPackage ./zfs_installation {
-    inherit core emulation platform;
-  };
   usb_installation_set = callPackage ./usb_installation {
     inherit emulation platform;
   };
@@ -89,118 +86,16 @@ in
   comment = callPackage ./comment { inherit source; };
   core = callPackage ./core { inherit source; };
   deadnix = callPackage ./deadnix { inherit source; };
-  bios_boot = callPackage ./bios_boot {
-    inherit emulation packages platform;
-  };
-  software = callPackage ./software {
-    inherit
-      core
-      emulation
-      flake
-      packages
-      platform
-      ;
-  };
-  rescue_shell = callPackage ./rescue_shell { inherit emulation platform; };
-  secure_boot = callPackage ./secure_boot { inherit emulation platform; };
-  card_unlock = callPackage ./card_unlock { inherit core emulation platform; };
-  tpm_sealing = callPackage ./tpm_sealing { inherit core emulation platform; };
-  memory_stick = callPackage ./memory_stick { inherit emulation platform; };
-  copy_installation = callPackage ./copy_installation {
-    inherit core emulation platform;
-  };
-  mbr_boot = callPackage ./mbr_boot {
-    inherit emulation packages platform;
-  };
-  grub_hybrid_boot = callPackage ./grub_hybrid_boot {
-    inherit emulation packages platform;
-  };
-  hybrid_boot = callPackage ./hybrid_boot {
-    inherit emulation packages platform;
-  };
-  uefi_boot = callPackage ./uefi_boot {
-    inherit emulation packages platform;
-  };
-  btrfs_root = callPackage ./btrfs_root {
-    inherit
-      core
-      emulation
-      packages
-      platform
-      ;
-  };
   clippy = callPackage ./clippy { inherit cymenixos; };
   evaluation = callPackage ./evaluation {
     cases = concatMap directory_cases case_directories;
   };
-  boot_growth = callPackage ./boot_growth {
-    inherit core emulation platform;
-  };
-  flash_signed_boot = callPackage ./flash_signed_boot {
-    inherit emulation platform;
-  };
   flash_protection = callPackage ./flash_protection {
     inherit emulation platform;
   };
-  flash_rescue = callPackage ./flash_rescue {
-    inherit emulation platform;
-  };
-  kexec_deployment = callPackage ./kexec_deployment {
-    inherit core emulation platform;
-  };
-  remote_unlock = callPackage ./remote_unlock {
-    inherit core emulation platform;
-  };
-  installation = callPackage ./installation {
-    inherit core emulation platform;
-  };
-  storage_migration = callPackage ./storage_migration {
-    inherit core emulation platform;
-  };
-  storage_preservation = callPackage ./storage_preservation {
-    inherit core emulation platform;
-  };
-  storage_overwrite = callPackage ./storage_overwrite {
-    inherit core emulation platform;
-  };
-  nvme_installation = callPackage ./nvme_installation {
-    inherit core emulation platform;
-  };
-  usb_installation = usb_installation_set.rehearsal;
   usb_installation_image = usb_installation_set.image;
-  zfs_installation_1 = zfs_installation {
-    disk_count = 1;
-    layout = null;
-  };
-  zfs_installation_3 = zfs_installation {
-    disk_count = 3;
-    layout = "raidz1";
-  };
-  zfs_installation_1_encrypted = zfs_installation {
-    disk_count = 1;
-    layout = null;
-    encryption = true;
-  };
-  zfs_installation_3_encrypted = zfs_installation {
-    disk_count = 3;
-    layout = "raidz1";
-    encryption = true;
-  };
-  bios_installation = bios_installation_set.rehearsal;
   bios_installation_image = bios_installation_set.image;
-  libreboot_installation = libreboot_installation_set.rehearsal;
   libreboot_installation_image = libreboot_installation_set.image;
-  storage_plan = callPackage ./storage_plan {
-    inherit core emulation platform;
-  };
-  optical_boot = callPackage ./optical_boot {
-    inherit
-      core
-      emulation
-      packages
-      platform
-      ;
-  };
   rust = cymenixos;
   rustfmt = callPackage ./rustfmt { inherit source; };
   format = callPackage ./format {

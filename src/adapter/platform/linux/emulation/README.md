@@ -1,9 +1,7 @@
 # Emulation
 
-The part `emulation` of the platform Linux: the start of a machine of the platform in QEMU that
-the gates `bios_boot`, `boot`, `btrfs_root`, `consumer`, `desktop`, `environment`,
-`installation`, `optical_boot`, `preferences`, `remote_stream`, `storage_plan`, `seat`,
-`session` and `transition` share, and which the flake offers as
+The part `emulation` of the platform Linux: the start of a machine of the platform in QEMU,
+which the flake offers as
 `lib.x86_64-linux.emulation`, so the flake of a machine boots its own configuration in a check of
 its own, with what it must change for QEMU stated in that check. It is built from the packages of
 nixpkgs as the flake receives them, not from those the platform fixes, since QEMU and its tools
@@ -194,16 +192,3 @@ A boot may state `host_inputs`, each with a `prompt` and a `command`: once the c
 prompt, the gate runs the command with bash on its own side, in the background, in the order of
 the list, such as `ssh` through a port QEMU forwards into the machine, so a gate unlocks a machine
 from afar as its owner does. `openssh` is among the programs of every gate. A command that fails fails the gate at once.
-
-`walk` runs several generations in one virtual machine, one after the other, on the same disk: it
-takes the `steps`, each a function of a flavor to a machine with its `name`, `success_report` and
-maybe `prerequisite_reports`, `host_inputs`, `console_inputs`, `error_reports` and
-`probe_bound_seconds`, the `transition_program`, `cymenixos` of the platform, and every argument
-of `gate`. The disk starts with the first generation, and every generation but the last receives the
-service `walk`, the program `walk-handoff`, which loads `virtio_console`, finds the serial port
-`cymenixos.walk` of virtio by its name below `/sys/class/virtio-ports` and waits on it. The gate
-connects to that port at every start and writes a line into it once every report of the step is on
-the console, so the handoff runs `cymenixos boot` with the next generation, reports
-`probe: walk <name> done` and the gate restarts the machine, which GRUB then starts with that
-generation. The next generation is part of the closure of the handoff, so the store image contains
-every generation of the walk.

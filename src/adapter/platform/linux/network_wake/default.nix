@@ -35,7 +35,10 @@ let
         found=0
         for interface_path in /sys/class/net/*; do
           if [ "$(cat "$interface_path/address")" = "$wanted_address" ]; then
-            ethtool -s "$(basename "$interface_path")" wol "$letters"
+            interface_name=$(basename "$interface_path")
+            if ! ethtool -s "$interface_name" wol "$letters"; then
+              echo "network-wake: $interface_name refuses the wake $letters" >&2
+            fi
             found=1
           fi
         done

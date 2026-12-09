@@ -2,7 +2,7 @@
 
 The machine every case of an adapter of a role of a flavor assembles through the platform Linux,
 and what the cases read of it. `machine` has the users alice and bob, the start and the storage of
-the gate `boot`, and the flavor `console` with the userland, the logging, the login on the serial
+`emulation.system`, and the flavor `console` with the userland, the logging, the login on the serial
 console, the `applications` a case states and the scopes of its `flavor`, each laid over the scope
 of the same name, so `flavor.session.shell` keeps the login. A case may state the entry of alice
 below `preferences`, so it compares what alice chose with what bob receives from the flavor.

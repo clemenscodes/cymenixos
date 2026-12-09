@@ -65,7 +65,8 @@ creates `/dev/pts` and mounts the pseudo terminals of `devpts` there, with the m
 every terminal and `0666` for `/dev/ptmx`, so a terminal, `ssh` and every program that opens a
 pseudo terminal works,
 mounts the control groups of the second version at `/sys/fs/cgroup`, which the registry of
-sessions and every engine of containers read, lets `cymenixos activate` place every entry, realize the accounts and mark the generation as the
+sessions and every engine of containers read, mounts `pstore` at `/sys/fs/pstore`, so the last
+lines of the kernel before a crash, which the firmware keeps, are readable after the next start, lets `cymenixos activate` place every entry, realize the accounts and mark the generation as the
 current one, creates `/run/lock` with the command `directory_creation`, writes the cache of the
 loader with `ldconfig`, follows every step of `steps.start` and every step of `steps.transition`,
 then every step of `steps.completion`, which follows every other step of the plan, and hands off

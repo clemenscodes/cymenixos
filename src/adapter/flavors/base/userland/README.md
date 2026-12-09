@@ -20,9 +20,9 @@ states four things.
   with its parents, and `marker` does nothing and succeeds, so it marks a point of a plan.
 
 Two adapters fill the port, and a flavor selects one. `busybox` is one BusyBox, the userland of a
-small machine, and the gate `boot` starts it. `gnu` is the userland of a distribution of the FHS,
+small machine. `gnu` is the userland of a distribution of the FHS,
 bash with coreutils, util-linux and the tools beside them, and every flavor that runs a script of
-`#!/bin/bash` selects it, as the gate `transition` does. One adapter could not serve both: BusyBox
+`#!/bin/bash` selects it. One adapter could not serve both: BusyBox
 brings no bash, and its applets refuse the long options of GNU, such as `grep --quiet`, so a
 userland of BusyBox breaks the decision of the owner that a script that starts with `#!/bin/bash`
 runs as on Debian; and an adapter named `busybox` that brought coreutils and bash would be named

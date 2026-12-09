@@ -15,9 +15,9 @@ let
     hardware.firmware.flash = {
       adapter = "coreboot";
       rescue.authorized_keys = [
-        (builtins.readFile ../flash_rescue/foreign_code/owner_key.pub)
+        (builtins.readFile ./foreign_code/owner_key.pub)
       ];
-      signature.public_keys = [ "${../flash_rescue/foreign_code/card_public.gpg}" ];
+      signature.public_keys = [ "${./foreign_code/card_public.gpg}" ];
       menu.password_hash = "grub.pbkdf2.sha512.10000.AA.BB";
       protection.configuration = "${configuration}";
     };
@@ -71,7 +71,7 @@ stdenvNoCC.mkDerivation {
     fi
     export GNUPGHOME="$PWD/gnupg"
     mkdir --mode 0700 "$GNUPGHOME"
-    gpg --batch --import ${../flash_rescue/foreign_code/card_secret.asc}
+    gpg --batch --import ${./foreign_code/card_secret.asc}
     dropbearkey -t ed25519 -f host_key
     cp ${board} saved.rom
     chmod u+w saved.rom

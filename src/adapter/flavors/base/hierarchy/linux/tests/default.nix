@@ -207,6 +207,19 @@ in
     ];
   }
   {
+    name = "the hierarchy mounts the crash records of the firmware after the runtime";
+    outcome = map mount_summary (
+      filter (step: step.name == "crash_records") activation_steps
+    );
+    expectation = [
+      {
+        name = "crash_records";
+        target = "/sys/fs/pstore";
+        predecessors = [ "runtime" ];
+      }
+    ];
+  }
+  {
     name = "the hierarchy adapter receives no contribution";
     outcome = adapter.receivers;
     expectation = [ ];

@@ -41,6 +41,15 @@ let
   control_group_step = process.step "control_groups" control_group_invocation {
     predecessors = [ "runtime" ];
   };
+  crash_record_invocation = process.invocation "${util-linux}/bin/mount" [
+    "--types"
+    "pstore"
+    "pstore"
+    "/sys/fs/pstore"
+  ];
+  crash_record_step = process.step "crash_records" crash_record_invocation {
+    predecessors = [ "runtime" ];
+  };
   terminal_mount_invocation = process.invocation "${util-linux}/bin/mount" [
     "--types"
     "devpts"
@@ -318,6 +327,7 @@ adapter {
             terminal_directory_step
             terminal_mount_step
             control_group_step
+            crash_record_step
             activation_step
           ]
           ++ preparation_steps
