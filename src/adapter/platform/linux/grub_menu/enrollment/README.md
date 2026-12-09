@@ -10,5 +10,9 @@ driver of the option ROM of a graphics card that the firmware measures into PCR 
 Setup Mode the step writes nothing, so it never replaces keys the owner did not release. Every list
 is an EFI signature list built from the declaration: `cert-to-efi-sig-list` of efitools turns each
 certificate into one, and each digest becomes one entry of the type `EFI_CERT_SHA256_GUID`, all
-with one owner, and `efi-updatevar` writes each list as a whole. Without a `platform_key` the part
+with one owner, and `efi-updatevar` writes each list as a whole. A firmware
+such as the AMI of MSI refuses a list without the header `EFI_VARIABLE_AUTHENTICATION_2` even in
+Setup Mode, while it checks no signature of `db` and `KEK` there, so the step wraps every list with
+`sign-efi-sig-list` in that header, with the current time and the signature of a key it creates in
+`/run` for this run alone and shreds right after. Without a `platform_key` the part
 has no step.

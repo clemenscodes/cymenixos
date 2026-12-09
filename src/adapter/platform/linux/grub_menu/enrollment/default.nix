@@ -10,6 +10,7 @@ let
     coreutils
     efitools
     lib
+    openssl
     runCommand
     writeShellApplication
     ;
@@ -54,6 +55,7 @@ let
     runtimeInputs = [
       coreutils
       efitools
+      openssl
     ];
     text = ''
       setup_variable=${variable_directory}/SetupMode-${global_guid}
@@ -66,9 +68,28 @@ let
         exit 0
       fi
       echo "key-enrollment: the firmware is in Setup Mode, so db, KEK and PK are written" >&2
-      efi-updatevar -f ${database} db
-      efi-updatevar -f ${exchange} KEK
-      efi-updatevar -f ${platform} PK
+      work_directory=$(mktemp --directory /run/key-enrollment.XXXXXX)
+      release() {
+        if [ -f "$work_directory/setup.key" ]; then
+          shred --remove "$work_directory/setup.key"
+        fi
+        rm --recursive --force "$work_directory"
+      }
+      trap release EXIT
+      openssl req -new -x509 -newkey rsa:2048 -nodes -subj /CN=setup -days 1 \
+        -keyout "$work_directory/setup.key" -out "$work_directory/setup.pem"
+      write_variable() {
+        variable_name="$1"
+        signature_list="$2"
+        timestamp=$(date --utc '+%Y-%m-%d %H:%M:%S')
+        sign-efi-sig-list -t "$timestamp" -k "$work_directory/setup.key" \
+          -c "$work_directory/setup.pem" "$variable_name" "$signature_list" \
+          "$work_directory/$variable_name.auth" > /dev/null
+        efi-updatevar -f "$work_directory/$variable_name.auth" "$variable_name"
+      }
+      write_variable db ${database}
+      write_variable KEK ${exchange}
+      write_variable PK ${platform}
       echo "key-enrollment: db, KEK and PK are written, the firmware left Setup Mode" >&2
     '';
   };
