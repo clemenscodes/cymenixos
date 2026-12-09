@@ -77,8 +77,8 @@ pub enum Request {
     },
     Wake {
         hardware_address: String,
-        #[arg(long, default_value = "255.255.255.255")]
-        broadcast: String,
+        #[arg(long)]
+        broadcast: Option<String>,
     },
     Table {
         description: String,

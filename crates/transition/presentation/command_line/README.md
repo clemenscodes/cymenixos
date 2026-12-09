@@ -96,8 +96,10 @@ account through which `deploy` reaches the running machine, `root` unless it nam
 a person of a machine of CymenixOS, whose SSH admits no root, who places the image and starts it
 through `sudo -n`.
 `cymenixos wake <hardware address>` sends the magic packet of that address to port 9 of the
-broadcast address `--broadcast`, `255.255.255.255` unless it names another, so a machine whose
-card has the wake `magic_packet` starts.
+broadcast address `--broadcast`, or without it to the broadcast address of every network attached
+to an interface that is up and broadcasts, as the adapter `proc_route` of the port
+`BroadcastSource` reads them, and names them. A machine whose card has the wake `magic_packet`
+starts, even where a tunnel takes the default route, through which `255.255.255.255` would leave.
 
 `cymenixos enroll --salt <salt> --output <file>` makes a resident credential of the relying party
 `--relying-party`, `cymenixos` unless it names another, on every card of FIDO2 plugged into the

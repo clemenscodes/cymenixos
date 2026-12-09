@@ -1,4 +1,5 @@
 pub mod account_database;
+pub mod broadcast_source;
 pub mod card_reader;
 pub mod composition;
 pub mod error;

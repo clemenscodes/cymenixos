@@ -1,4 +1,5 @@
 use crate::port::account_database::AccountDatabase;
+use crate::port::broadcast_source::BroadcastSource;
 use crate::port::card_reader::CardReader;
 use crate::port::file_system::FileSystem;
 use crate::port::generation_comparison::GenerationComparison;
@@ -27,6 +28,7 @@ pub trait Composition {
     type VolumeGrowth: VolumeGrowth;
     type RemoteHost: RemoteHost;
     type WakeSender: WakeSender;
+    type BroadcastSource: BroadcastSource;
     type CardReader: CardReader;
     type PassphraseSource: PassphraseSource;
     type SecretDecryption: SecretDecryption;

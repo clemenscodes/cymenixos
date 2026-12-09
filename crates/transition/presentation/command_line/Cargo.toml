@@ -24,6 +24,7 @@ transition_adapter_remote_host_ssh_client.workspace = true
 transition_adapter_secret_decryption_age.workspace = true
 transition_adapter_secret_encryption_age.workspace = true
 transition_adapter_wake_sender_udp_socket.workspace = true
+transition_adapter_broadcast_source_proc_route.workspace = true
 transition_adapter_card_reader_libfido2.workspace = true
 transition_adapter_passphrase_source_terminal.workspace = true
 transition_adapter_profile_store_nix_profile.workspace = true

@@ -2,6 +2,7 @@ pub mod parts;
 
 use crate::Error;
 use crate::composition::Composition;
+use crate::port::broadcast_source::BroadcastSource;
 use crate::port::wake_sender::WakeSender;
 use parts::NetworkWakeParts;
 
@@ -12,17 +13,24 @@ const ADDRESS_REPETITIONS: usize = 16;
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct WakeRequest {
     pub hardware_address: String,
-    pub broadcast: String,
+    pub broadcast: Option<String>,
 }
 
 pub struct NetworkWake<C: Composition> {
     wake_sender: C::WakeSender,
+    broadcast_source: C::BroadcastSource,
 }
 
 impl<C: Composition> From<NetworkWakeParts<C>> for NetworkWake<C> {
     fn from(parts: NetworkWakeParts<C>) -> Self {
-        let NetworkWakeParts { wake_sender } = parts;
-        Self { wake_sender }
+        let NetworkWakeParts {
+            wake_sender,
+            broadcast_source,
+        } = parts;
+        Self {
+            wake_sender,
+            broadcast_source,
+        }
     }
 }
 
@@ -60,33 +68,91 @@ fn magic_packet(address: &[u8]) -> Vec<u8> {
 }
 
 impl<C: Composition> NetworkWake<C> {
-    pub fn try_wake(&self, request: &WakeRequest) -> Result<(), Error> {
-        let address = try_parse_address(&request.hardware_address)?;
+    pub fn try_wake(&self, request: &WakeRequest) -> Result<Vec<String>, Error> {
+        let hardware_address = &request.hardware_address;
+        let address = try_parse_address(hardware_address)?;
         let packet = magic_packet(&address);
-        let target = format!("{}:{WAKE_PORT}", request.broadcast);
-        self.wake_sender
-            .try_send_packet(&packet, &target)
-            .map_err(|error| wake_error(&request.hardware_address, &error))
+        let broadcasts = match &request.broadcast {
+            Some(broadcast) => vec![broadcast.clone()],
+            None => self
+                .broadcast_source
+                .try_read_broadcasts()
+                .map_err(|error| wake_error(hardware_address, &error))?,
+        };
+        if broadcasts.is_empty() {
+            return Err(wake_error(
+                hardware_address,
+                &"no network with a broadcast address is attached",
+            ));
+        }
+        for broadcast in &broadcasts {
+            let target = format!("{broadcast}:{WAKE_PORT}");
+            self.wake_sender
+                .try_send_packet(&packet, &target)
+                .map_err(|error| wake_error(hardware_address, &error))?;
+        }
+        Ok(broadcasts)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixture::broadcast_source::BroadcastSourceFixture;
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::wake_sender::WakeSenderFixture;
+
+    const ATTACHED_BROADCASTS: [&str; 2] = ["192.0.2.255", "198.51.100.255"];
 
     fn wake_factory() -> NetworkWake<CompositionFixture> {
         NetworkWake::from(NetworkWakeParts {
             wake_sender: WakeSenderFixture::default(),
+            broadcast_source: BroadcastSourceFixture::from(&ATTACHED_BROADCASTS[..]),
         })
     }
 
     fn request_factory(hardware_address: &str) -> WakeRequest {
         WakeRequest {
             hardware_address: hardware_address.to_owned(),
-            broadcast: "192.0.2.255".to_owned(),
+            broadcast: Some("192.0.2.255".to_owned()),
         }
+    }
+
+    #[test]
+    fn a_wake_without_a_broadcast_reaches_every_attached_network() {
+        let wake = wake_factory();
+        let request = WakeRequest {
+            broadcast: None,
+            ..request_factory("52:54:00:12:34:ab")
+        };
+
+        let outcome = wake.try_wake(&request);
+
+        assert_eq!(outcome, Ok(ATTACHED_BROADCASTS.map(str::to_owned).to_vec()));
+        let targets: Vec<String> = wake
+            .wake_sender
+            .packets()
+            .into_iter()
+            .map(|(_, target)| target)
+            .collect();
+        assert_eq!(targets, ["192.0.2.255:9", "198.51.100.255:9"]);
+    }
+
+    #[test]
+    fn a_wake_without_an_attached_network_sends_nothing() {
+        let wake = NetworkWake::<CompositionFixture>::from(NetworkWakeParts {
+            wake_sender: WakeSenderFixture::default(),
+            broadcast_source: BroadcastSourceFixture::default(),
+        });
+        let request = WakeRequest {
+            broadcast: None,
+            ..request_factory("52:54:00:12:34:ab")
+        };
+
+        let outcome = wake.try_wake(&request);
+
+        assert!(outcome.is_err());
+        assert_eq!(wake.wake_sender.packets(), Vec::new());
     }
 
     #[test]
@@ -95,7 +161,7 @@ mod tests {
 
         let outcome = wake.try_wake(&request_factory("52:54:00:12:34:AB"));
 
-        assert_eq!(outcome, Ok(()));
+        assert_eq!(outcome, Ok(vec!["192.0.2.255".to_owned()]));
         let packets = wake.wake_sender.packets();
         assert_eq!(packets.len(), 1);
         let (packet, target) = &packets[0];

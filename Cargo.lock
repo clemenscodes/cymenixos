@@ -408,6 +408,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "transition_adapter_broadcast_source_proc_route"
+version = "0.1.0"
+dependencies = [
+ "transition_application",
+]
+
+[[package]]
 name = "transition_adapter_card_reader_libfido2"
 version = "0.1.0"
 dependencies = [
@@ -807,6 +814,7 @@ dependencies = [
  "lighting_presentation_command_line",
  "plan_presentation_command_line",
  "transition_adapter_account_database_etc_files",
+ "transition_adapter_broadcast_source_proc_route",
  "transition_adapter_card_reader_libfido2",
  "transition_adapter_file_system_standard",
  "transition_adapter_generation_comparison_nvd",

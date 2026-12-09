@@ -149,6 +149,7 @@ impl From<Request> for Program {
         let remote_deployment = remote_deployment(&request);
         let network_wake = NetworkWake::from(NetworkWakeParts {
             wake_sender: ().into(),
+            broadcast_source: ().into(),
         });
         let remote_unlock = RemoteUnlock::from(RemoteUnlockParts {
             remote_host: ().into(),
@@ -437,9 +438,12 @@ impl Program {
                     hardware_address: hardware_address.clone(),
                     broadcast: broadcast.clone(),
                 };
-                self.network_wake
-                    .try_wake(&request)
-                    .map(|()| vec![format!("wake sent to {hardware_address}")])
+                self.network_wake.try_wake(&request).map(|broadcasts| {
+                    let networks = broadcasts.join(", ");
+                    vec![format!(
+                        "wake sent to {hardware_address} through {networks}"
+                    )]
+                })
             }
             Request::Table { description, disk } => {
                 let request = TableRequest {
