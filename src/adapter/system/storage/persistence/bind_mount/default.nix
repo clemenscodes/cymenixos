@@ -59,6 +59,21 @@ let
     expectation = "a mounted file system or a mounted subvolume of it";
     finding = "a location that reaches none";
   };
+  conflict_error =
+    path:
+    error.mismatch.type {
+      path = [ "directories" ];
+      expectation = "one declaration per persisted path";
+      finding = "declarations of ${path} that differ";
+    };
+  entry_paths = entries: unique (catAttrs "path" entries);
+  conflict_paths =
+    entries:
+    let
+      conflict_presence =
+        path: length (filter (entry: entry.path == path) entries) > 1;
+    in
+    filter conflict_presence (entry_paths entries);
   account_name = key: elemAt (splitString "." key) 1;
   path_component = component: isString component && component != "";
   path_components = path: filter path_component (split "/" path);
@@ -206,11 +221,15 @@ adapter {
       account_records = stated_accounts preferences node.directories;
       accounts = filter persistence_presence account_records;
       home_errors = concatMap account_errors account_records;
-      directories =
+      directories = unique (
         node.directories
         ++ received_directories
-        ++ concatMap account_directories accounts;
-      files = node.files ++ received_files ++ concatMap account_files accounts;
+        ++ concatMap account_directories accounts
+      );
+      files = unique (
+        node.files ++ received_files ++ concatMap account_files accounts
+      );
+      conflict_errors = map conflict_error (conflict_paths (directories ++ files));
       partition_name = "${location.pool}.${location.partition}";
       volume_name = "${partition_name}.${location.volume}";
       file_system =
@@ -226,7 +245,8 @@ adapter {
           file_system.mount_point
         else
           subvolume_mount.mount_point;
-      errors = optional (mount_point == null) location_error ++ home_errors;
+      errors =
+        optional (mount_point == null) location_error ++ home_errors ++ conflict_errors;
       storage_step_name = storage.mount_step_name mount_point;
       location_prefix = if mount_point == "/" then "" else mount_point;
       running_location_path = path: "${location_prefix}${path}";
@@ -393,8 +413,8 @@ adapter {
         mode = file.directory_mode;
       };
       installed_directories =
-        map installed_directory (node.directories ++ received_directories)
-        ++ map installed_file_directory (node.files ++ received_files);
+        map installed_directory (unique (node.directories ++ received_directories))
+        ++ map installed_file_directory (unique (node.files ++ received_files));
       installed_binding = directory: {
         inherit (directory) mode;
         path = persisted_path directory;

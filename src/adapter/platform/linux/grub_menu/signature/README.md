@@ -67,3 +67,9 @@ plugged into this machine through `libykcs11` of yubico-piv-tool first, otherwis
 forwarded by the role `keys.card` below `/run/user/<id>/p11-kit-remote/<machine>/pkcs11` that
 answers, through `p11-kit-client.so`, so the card signs wherever the person who runs the step has
 it plugged in, and asks for its touch there.
+
+The step `boot_signature` follows every measured program of the bootloader, such as the sealing of
+the host key of the early remote shell, so a start the card could not sign, because no card was
+reachable, still has every key the TPM releases to it and stays reachable for its unlock. A
+signature never changes what the firmware measures, since the Authenticode digest leaves the table
+of certificates out.

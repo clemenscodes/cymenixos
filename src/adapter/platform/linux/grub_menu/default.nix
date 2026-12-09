@@ -83,6 +83,7 @@ let
           measurement_path
         ]) { };
       measured_steps = map measured_step measured_programs;
+      measured_names = map (step: step.name) measured_steps;
       archive_part = archive {
         inherit early_files menu_location;
         boot_directory = files.directory;
@@ -122,6 +123,7 @@ let
         boot_directory = files.directory;
         menu_directory = dirOf menu_path;
         inherit efi_signer efi_certificates efi_system_directory;
+        predecessors = [ "activation" ] ++ measured_names;
       };
       link_steps = optional (files.mount_point != "/") (
         process.program_step "boot_link" "${packages.coreutils}/bin/ln"
@@ -141,7 +143,7 @@ let
       transition_steps =
         transition_look_steps ++ transition_archive_steps ++ link_steps;
       boot_steps = look.steps ++ archive_part.steps ++ link_steps;
-      signature_steps = signature_part.steps ++ measured_steps;
+      signature_steps = measured_steps ++ signature_part.steps;
       transition_presence = boot_steps != [ ] || signature_steps != [ ];
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         steps = {

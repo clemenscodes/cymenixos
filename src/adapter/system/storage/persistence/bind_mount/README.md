@@ -40,3 +40,10 @@ and the homes from its location below the root onto its path below the root, the
 inner, as the initramfs does at every start, so whatever an installation writes there, such as the
 copy of a repository, lands in the location and outlasts a root that resets.
 The paths of a home follow at the first start, once the activation knows their owners.
+
+Several flavors of one machine, or several roles of one flavor, may contribute the same persisted
+directory or file, such as `/var/lib/NetworkManager` of the network of every flavor, while the
+initramfs of the machine binds each path once. The adapter therefore keeps one of several equal
+declarations, and refuses declarations of one path that differ, such as in their mode, with an error
+when the machine is evaluated, so no plan of an initramfs ever names one step twice and stops the
+start.

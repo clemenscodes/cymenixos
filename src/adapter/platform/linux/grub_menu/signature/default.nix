@@ -9,6 +9,7 @@
   efi_signer ? null,
   efi_certificates ? [ ],
   efi_system_directory ? null,
+  predecessors ? [ "activation" ],
 }:
 let
   inherit (packages)
@@ -368,11 +369,8 @@ in
 {
   program = signature_program;
   steps = optionals (settings != null || efi_signer != null) [
-    (program_step "boot_signature" "${signature_program}/bin/boot-signature"
-      [ "" ]
-      [
-        "activation"
-      ]
-    )
+    (program_step "boot_signature" "${signature_program}/bin/boot-signature" [
+      ""
+    ] predecessors)
   ];
 }
