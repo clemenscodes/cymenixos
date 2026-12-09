@@ -148,9 +148,12 @@ in
     expectation = [ ".gnupg" ];
   }
   {
-    name = "gnupg starts its agent with the first login of its user";
+    name = "gnupg starts its agent and the learning of its cards with the first login of its user";
     outcome = service_names default_instance;
-    expectation = [ "gpg_agent" ];
+    expectation = [
+      "gpg_agent"
+      "gpg_card_learning"
+    ];
   }
   {
     name =
@@ -301,6 +304,7 @@ in
     expectation = {
       services = [
         "gpg_agent"
+        "gpg_card_learning"
         "gpg_forwarded_directories"
       ];
       arguments = [

@@ -189,6 +189,18 @@ adapter {
       session_binding_invocation =
         process.invocation "${session_binding}/bin/gpg-agent-session"
           [ ];
+      card_learning = writeShellApplication {
+        name = "gpg-card-learning";
+        runtimeInputs = [
+          package
+          coreutils
+        ];
+        text = readFile ./card_learning.sh;
+      };
+      card_learning_service = {
+        name = "gpg_card_learning";
+        invocation = process.invocation (getExe card_learning) [ ];
+      };
       inherit (settings) forwarded_agents;
       forwarding_presence = forwarded_agents != [ ];
       shell_array =
@@ -249,6 +261,7 @@ adapter {
               name = "gpg_agent";
               invocation = agent_invocation;
             }
+            card_learning_service
           ]
           ++ optional forwarding_presence directory_service;
           session.services.graphical_session = [

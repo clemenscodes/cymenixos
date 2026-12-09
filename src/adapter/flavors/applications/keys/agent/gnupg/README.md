@@ -32,6 +32,15 @@ would end with an error. Once the graphical session of the user runs, the servic
 `updatestartuptty`, without a terminal, so the prompt of such a request appears in the session. It
 then rests, so the supervisor does not start it again.
 
+The agent signs with a key of a card only once it knows the stub of that key in
+`.gnupg/private-keys-v1.d`, which `gpg --card-status` writes, so on a new home a signature, also
+one that another machine requests through the forwarded agent, would end with `No secret key`. The
+service `gpg_card_learning` of every login, the program `card_learning.sh`, therefore reads every
+two seconds the interfaces of USB of the class of smart cards, `0b`, from `/sys/bus/usb/devices`,
+and runs `gpg --card-status` once whenever that set changes and is not empty, until it succeeds, so
+every card plugged in teaches the agent its keys, and the card is never addressed while nothing
+changes.
+
 For every trusted key of the node, the activation of the home imports the public key from its
 file, then gives every such key ultimate trust and checks the trust database with `--yes`, so a
 signature by that key never warns that the key is not certified; `--yes` makes the check run every
