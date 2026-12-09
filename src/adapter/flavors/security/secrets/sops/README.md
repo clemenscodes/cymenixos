@@ -28,12 +28,14 @@ inside the root it installs, in the terminal of the person who installs, and whi
 and switch follows as well: where its `path` exists, it does nothing; otherwise it reads every slot
 of every inserted card with a key of age from `age-plugin-yubikey --list-all`, also one the plugin
 did not generate itself, asks `age-plugin-yubikey --identity` with the serial and the slot of each
-for its identity, lets `age` decrypt the file with those identities, which asks for the PIV PIN at
-the terminal and for a touch of the card, and before that it names on standard error that the PIV
+for its identity, lets `rage` decrypt the file with those identities, which asks for the PIV PIN
+through `card-pinentry` of the platform in `PINENTRY_PROGRAM`, so the pinentry of every agent of
+GnuPG the person reaches asks for it on the screen of its machine, and for a touch of the card, and
+before that it names on standard error that the PIV
 of a card is asked, not its FIDO2, and every serial and slot it offers with the name and the policies
 of PIN and touch the plugin lists, and places the file at its `path` with the owner `0:0` and its
-`mode`, by default `0400`, the same way a secret is placed. `age` decrypts and not `sops`, since
-`sops` passes no request of a plugin for a PIN on to the terminal. The install creates no account,
+`mode`, by default `0400`, the same way a secret is placed. `rage` decrypts and not `sops`, since
+`sops` passes no request of a plugin for a PIN on to a pinentry. The install creates no account,
 so where a provision names another `owner`, a step of every activation, `ownership`, after the
 activation has realized the accounts, gives the file to that owner. So a machine is provisioned
 anew with a card inserted and no key copied by hand. The card may stay at the client of a

@@ -7,7 +7,7 @@ use std::process::Stdio;
 use transition_application::port::secret_decryption;
 
 const PLUGIN_PROGRAM: &str = "age-plugin-yubikey";
-const DECRYPTION_PROGRAM: &str = "age";
+const DECRYPTION_PROGRAM: &str = "rage";
 const IDENTITY_PREFIX: &str = "AGE-PLUGIN-YUBIKEY-";
 
 #[derive(Debug)]

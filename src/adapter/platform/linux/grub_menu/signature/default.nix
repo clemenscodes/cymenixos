@@ -15,6 +15,7 @@ let
   inherit (packages)
     coreutils
     findutils
+    card_pinentry
     gnugrep
     gnupg
     lib
@@ -67,21 +68,45 @@ let
   card_selection_text =
     optionalString (efi_signer != null && efi_signer.engine == "pkcs11")
       ''
+        card_directory=/run/cymenixos/signature/card
+        release_card() {
+          rm --recursive --force "$card_directory"
+        }
+        trap release_card EXIT
+        rm --recursive --force "$card_directory"
+        install --directory --mode 0700 "$card_directory"
+        card_pin() {
+          pin_reply=$(printf '%s\n' "SETDESC PIN of the card for the boot of $HOSTNAME" GETPIN BYE |
+            card-pinentry)
+          pin_line=$(grep --max-count 1 '^D ' <<< "$pin_reply") || {
+            echo "boot-signature: no agent gave the PIN of the card" >&2
+            return 1
+          }
+          encoded_pin="''${pin_line:2}"
+          printf -v pin_text '%b' "''${encoded_pin//%/\\x}"
+        }
+        use_card() {
+          module_configuration="$1"
+          card_pin
+          { cat "$module_configuration"; printf 'PIN = %s\n' "$pin_text"; } \
+            > "$card_directory/openssl.cnf"
+          pin_text=""
+          export OPENSSL_CONF="$card_directory/openssl.cnf"
+          card_selection=1
+        }
         select_card() {
           if [ "$card_selection" -eq 1 ]; then
             return 0
           fi
           if ${card_presence local_module}; then
-            export OPENSSL_CONF=${engine_configuration local_module}
-            card_selection=1
+            use_card ${engine_configuration local_module}
             return 0
           fi
           for card_socket in /run/user/*/p11-kit-remote/*/pkcs11; do
             if [ -S "$card_socket" ] &&
               P11_KIT_SERVER_ADDRESS="unix:path=$card_socket" ${card_presence remote_module}; then
               export P11_KIT_SERVER_ADDRESS="unix:path=$card_socket"
-              export OPENSSL_CONF=${engine_configuration remote_module}
-              card_selection=1
+              use_card ${engine_configuration remote_module}
               return 0
             fi
           done
@@ -355,6 +380,7 @@ let
     runtimeInputs = [
       coreutils
       findutils
+      card_pinentry
       gnugrep
       gnupg
       opensc

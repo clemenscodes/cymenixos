@@ -67,6 +67,12 @@ plugged into this machine through `libykcs11` of yubico-piv-tool first, otherwis
 forwarded by the role `keys.card` below `/run/user/<id>/p11-kit-remote/<machine>/pkcs11` that
 answers, through `p11-kit-client.so`, so the card signs wherever the person who runs the step has
 it plugged in, and asks for its touch there.
+The PIN of that card never comes from a terminal: the step asks `card-pinentry` of the platform,
+which asks every agent of GnuPG it reaches at once, the agent of the person on this machine and
+every agent forwarded below `/run/user/<id>/gnupg-remote/<machine>`, so the pinentry appears on the
+screen of every machine the person works at and the first answer wins. The PIN goes into a
+configuration of OpenSSL below `/run/cymenixos/signature`, which the engine of libp11 reads and the
+step removes again.
 
 The step `boot_signature` follows every measured program of the bootloader, such as the sealing of
 the host key of the early remote shell, so a start the card could not sign, because no card was

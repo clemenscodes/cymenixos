@@ -1,4 +1,4 @@
-{ packages }:
+{ packages, card_pinentry }:
 let
   inherit (packages)
     age
@@ -8,6 +8,7 @@ let
     libfido2
     makeBinaryWrapper
     openssh
+    rage
     runCommand
     ;
   inherit (lib) makeBinPath;
@@ -17,6 +18,7 @@ let
     gnutar
     libfido2
     openssh
+    rage
   ];
 in
 program:
@@ -27,5 +29,6 @@ runCommand "cymenixos"
   }
   ''
     makeBinaryWrapper ${program}/bin/cymenixos "$out/bin/cymenixos" \
-      --suffix PATH : ${client_programs}
+      --suffix PATH : ${client_programs} \
+      --set PINENTRY_PROGRAM ${card_pinentry}/bin/card-pinentry
   ''

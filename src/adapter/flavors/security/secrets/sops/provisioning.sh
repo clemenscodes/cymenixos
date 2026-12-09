@@ -33,7 +33,7 @@ temporary_destination="$destination.provisioning"
 mkdir --parents "$(dirname "$destination")"
 rm --force "$temporary_destination"
 umask 0277
-age --decrypt --identity "$identity_file" --output "$temporary_destination" "$encrypted_file"
+rage --decrypt --identity "$identity_file" --output "$temporary_destination" "$encrypted_file"
 chown 0:0 "$temporary_destination"
 chmod "$mode" "$temporary_destination"
 mv --force "$temporary_destination" "$destination"
