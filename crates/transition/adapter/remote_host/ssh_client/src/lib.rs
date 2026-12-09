@@ -161,6 +161,16 @@ fn secret_name(index: usize) -> String {
     format!("secret-{index}")
 }
 
+fn image_presence(running_generation: &str, expected_generation: &str) -> ImagePresence {
+    let running = running_generation.trim();
+    let expected = expected_generation.trim();
+    let flavor_prefix = format!("{expected}/flavors/");
+    if running == expected || running.starts_with(&flavor_prefix) {
+        return ImagePresence::Presence;
+    }
+    ImagePresence::Staleness
+}
+
 fn start_command() -> String {
     let directory = DEPLOYMENT_DIRECTORY;
     format!(
@@ -381,7 +391,8 @@ impl remote_host::RemoteHost for RemoteHost {
             return Ok(ImagePresence::Absence);
         }
         let running_generation = String::from_utf8_lossy(&output.stdout);
-        if running_generation.trim() == expected_generation.trim() {
+        let presence = image_presence(&running_generation, &expected_generation);
+        if presence == ImagePresence::Presence {
             let known_hosts = self.known_hosts_file(address);
             fs::rename(&probe_hosts, &known_hosts)
                 .map_err(|error| command_error(&known_hosts.display().to_string(), &error))?;
@@ -739,6 +750,26 @@ mod tests {
     #[test]
     fn a_word_with_a_quote_stays_one_word() {
         assert_eq!(quoted_word("it's"), "'it'\\''s'");
+    }
+
+    #[test]
+    fn a_flavor_of_the_generation_of_the_image_is_that_image() {
+        let presence = image_presence(
+            "/nix/store/a-generation/flavors/console\n",
+            "/nix/store/a-generation\n",
+        );
+
+        assert_eq!(presence, ImagePresence::Presence);
+    }
+
+    #[test]
+    fn another_generation_is_an_older_image() {
+        let presence = image_presence(
+            "/nix/store/b-generation/flavors/console",
+            "/nix/store/a-generation",
+        );
+
+        assert_eq!(presence, ImagePresence::Staleness);
     }
 
     #[test]
