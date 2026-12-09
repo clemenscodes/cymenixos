@@ -2,7 +2,6 @@
   core,
   coreutils,
   gnugrep,
-  lib,
   emulation,
   util-linux,
   writeShellApplication,

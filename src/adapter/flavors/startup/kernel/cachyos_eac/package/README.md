@@ -1,0 +1,6 @@
+# Package
+
+The kernel of CachyOS for EAC and its signed modules: the packages `linux-cachyos-eac` and, for
+every set of modules a contributor names, the package of CachyOS signed for it, each fetched from
+the mirror of CachyOS at its version and hash. It unpacks them, keeps `vmlinuz` as `bzImage`, the
+modules below `lib/modules/<release>` and indexes them with `depmod`.

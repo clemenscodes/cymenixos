@@ -92,6 +92,10 @@ let
     inherit packages;
     inherit (core) process;
   };
+  kernel_configuration = import ./kernel_configuration {
+    inherit packages;
+    inherit (core) process;
+  };
   font_configuration = import ./font_configuration;
   applications = import ./applications;
   checkout = import ./checkout { inherit core; };
@@ -140,6 +144,7 @@ let
       terminal_login
       rescue_shell
       network_wake
+      kernel_configuration
       font_configuration
       applications
       bus_name_readiness
