@@ -354,41 +354,51 @@ let
           report_tag
           ;
       };
+      store_image_commands = ''
+        sed 's|^/nix/store/||' ${writing.store_closure}/store-paths > store-names
+        tar --create --directory /nix/store --files-from store-names \
+          --owner 0 --group 0 --numeric-owner --sort name --mtime @0 |
+          mkfs.erofs --quiet -zlz4 -L ${store_tag} -T 0 \
+            -U 00000000-0000-0000-0000-000000000000 --tar=f store.erofs
+      '';
       store_image = stdenvNoCC.mkDerivation {
         name = "${report_tag}-store";
         dontUnpack = true;
         nativeBuildInputs = [ erofs-utils ];
-        buildPhase = ''
-          sed 's|^/nix/store/||' ${writing.store_closure}/store-paths > store-names
-          tar --create --directory /nix/store --files-from store-names \
-            --owner 0 --group 0 --numeric-owner --sort name --mtime @0 |
-            mkfs.erofs --quiet -zlz4 -L ${store_tag} -T 0 \
-              -U 00000000-0000-0000-0000-000000000000 --tar=f store.erofs
-        '';
+        buildPhase = store_image_commands;
         installPhase = ''
           install -D --mode 0444 store.erofs "$out/store.erofs"
         '';
       };
-      store_drive = concatStringsSep "," [
-        "file=${store_image}/store.erofs"
-        "if=none"
-        "format=raw"
-        "readonly=on"
-        "id=${store_tag}"
-      ];
+      store_drive =
+        file:
+        concatStringsSep "," [
+          "file=${file}"
+          "if=none"
+          "format=raw"
+          "readonly=on"
+          "id=${store_tag}"
+        ];
       store_device = "virtio-blk-pci,drive=${store_tag},serial=${store_tag}";
-      store_arguments = {
-        image = "-drive ${store_drive} -device ${store_device}";
+      store_arguments = file: {
+        image = "-drive ${store_drive file} -device ${store_device}";
         closure = "";
       };
+      machine_device_arguments =
+        store_file:
+        [
+          controller_arguments.${disk_bus}
+        ]
+        ++ imap0 ordered_drive_arguments disks.disks
+        ++ [ (store_arguments store_file).${store_placement} ];
     in
     {
       inherit (writing) store_closure write_commands;
-      device_arguments = [
-        controller_arguments.${disk_bus}
-      ]
-      ++ imap0 ordered_drive_arguments disks.disks
-      ++ [ store_arguments.${store_placement} ];
+      store_commands = optionalString (
+        store_placement == "image"
+      ) store_image_commands;
+      device_arguments = machine_device_arguments "${store_image}/store.erofs";
+      gate_device_arguments = machine_device_arguments "store.erofs";
       inherit blank_drive_arguments blank_controller_arguments;
       blank_device_arguments = [
         controller_arguments.${disk_bus}
@@ -563,25 +573,9 @@ let
         disk_preparation_commands = optionalString (disk_preparation != null) ''
           ${disk_preparation} ${disk_files}
         '';
-        written_files =
-          map disk_file disks.disks ++ optional early_archive_presence early_archive;
-        written_disk = stdenvNoCC.mkDerivation {
-          name = "${name}-disk";
-          dontUnpack = true;
-          requiredSystemFeatures = optional (disk_preparation != null) "kvm";
-          buildPhase = ''
-            ${setup.write_commands}${disk_preparation_commands}
-          '';
-          installPhase = ''
-            mkdir "$out"
-            mv ${concatStringsSep " " written_files} "$out/"
-          '';
-        };
-        placed_file = file: ''
-          cp --reflink=auto ${written_disk}/${file} ${file}
-          chmod u+w ${file}
+        disk_placement_commands = ''
+          ${setup.write_commands}${disk_preparation_commands}${setup.store_commands}
         '';
-        disk_placement_commands = concatMapStrings placed_file written_files;
         first_boot = {
           inherit
             console_inputs
@@ -687,7 +681,7 @@ let
         blank_file_commands = concatMapStrings blank_file_command blank_disks;
         attachment_words = {
           every_disk = argument_words (
-            setup.device_arguments
+            setup.gate_device_arguments
             ++ setup.blank_controller_arguments
             ++ map setup.blank_drive_arguments blank_disks
           );
@@ -763,6 +757,7 @@ let
             openssh
             emulator
             socat
+            erofs-utils
           ]
           ++ optional trusted_platform_module swtpm;
           requiredSystemFeatures = [ "kvm" ];

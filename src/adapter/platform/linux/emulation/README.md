@@ -49,17 +49,16 @@ file of variables. With `trusted_platform_module`, every boot of the gate has a 
 `swtpm` behind `tpm-tis`, whose state lives in the build directory across all boots of the gate,
 and the `uefi` start is an OVMF built with its measurements, so a gate seals and unseals across
 starts.
-The gate writes its disks in a derivation of their own, `<name>-disk`, and places them at each start by
-a clone of that output, so a change of the probes, the inputs or the reports of a gate boots the
-same disks again without writing them, and only a change of the machine writes them anew.
+The gate writes its disks and its store image in its own build directory, never in a derivation of
+their own, so nothing of a run remains in the store but the output of the gate, and a run of the
+gates never fills the disk of the host with images that no later run reads.
 `disk_size` is the size of the image. Without it, the
 image is 1 GiB, and with `store_placement` `closure` it is sized from the closure, twice as large
 plus 8 GiB, so it has room for the store to spare and never more than it needs. The gate
 states the size before the writer starts, such as `boot: writing disk (1G)`, and the writer
 reports each of its phases, such as `disk-writer: partition encrypted (251s)`, so a long write is
 never silent. `store_placement` is `image` by default, the closure of the generation and of
-`closure_roots` as that image, which the gate builds in a derivation of its own, `<name>-store`,
-compressed with lz4, so the machine reads its store from a block device of its own and from the
+`closure_roots` as that image, `store.erofs` in the build directory of the gate, compressed with lz4, so the machine reads its store from a block device of its own and from the
 cache of its kernel, as a machine reads its disk; a gate whose machine writes to its store, such
 as `environment`, states the setting `writes` `memory` of its share. No gate shares the store of
 the build over 9P: every request over 9P waits for the main thread of QEMU, and a start makes
