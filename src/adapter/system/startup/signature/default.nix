@@ -20,6 +20,9 @@ port {
   interface = structure "signature interface" {
     image = structure.field (type.option type.text) { default = null; };
     certificates = structure.list_field type.text;
+    digests = structure.list_field type.text;
+    exchange_keys = structure.list_field type.text;
+    platform_key = structure.field (type.option type.text) { default = null; };
     signer = structure.field (type.option signer) { default = null; };
   };
 }

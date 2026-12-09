@@ -16,6 +16,7 @@ let
   archive = early_archive { inherit packages process storage; };
   appearance = import ./appearance { inherit packages process; };
   signature = import ./signature { inherit packages process; };
+  enrollment = import ./enrollment { inherit packages process; };
   measurement = import ./measurement { inherit packages; };
   submenu = structure "submenu" {
     title = field type.text { };
@@ -64,6 +65,7 @@ let
       efi_signer ? null,
       efi_certificates ? [ ],
       efi_system_directory ? null,
+      efi_enrollment ? null,
       efi_loader ? null,
       firmware_setup ? false,
     }:
@@ -143,7 +145,19 @@ let
       transition_steps =
         transition_look_steps ++ transition_archive_steps ++ link_steps;
       boot_steps = look.steps ++ archive_part.steps ++ link_steps;
-      signature_steps = measured_steps ++ signature_part.steps;
+      enrollment_steps =
+        if efi_enrollment == null then
+          [ ]
+        else
+          (enrollment {
+            inherit (efi_enrollment)
+              certificates
+              digests
+              exchange_keys
+              platform_key
+              ;
+          }).steps;
+      signature_steps = measured_steps ++ enrollment_steps ++ signature_part.steps;
       transition_presence = boot_steps != [ ] || signature_steps != [ ];
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         steps = {

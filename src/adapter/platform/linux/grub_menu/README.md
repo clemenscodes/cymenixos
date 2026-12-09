@@ -36,6 +36,10 @@ Its setting `signature` names the `public_keys` of the cards and maybe the `sign
 `signature` signs the menu and the boot files in the plan `signature` with the card plugged into
 the machine, for a GRUB in a flash that checks signatures.
 
+Where a bootloader for UEFI hands it the keys of Secure Boot of the signature of the start, its part
+`enrollment` writes `db`, `KEK` and `PK` into the firmware in the plan `signature` while the
+firmware is in Setup Mode.
+
 Where the boot files live on a file system of their own, a step of the transition and of the boot
 links `boot` in that file system to `.`, so a GRUB that looks for `/boot/grub/grub.cfg` on every
 disk, such as the GRUB of a flash, finds the menu there as well.

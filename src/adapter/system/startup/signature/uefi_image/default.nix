@@ -22,11 +22,21 @@ adapter {
       cost = cost.installation;
     };
     certificates = structure.list_field type.text;
+    digests = structure.list_field type.text;
+    exchange_keys = structure.list_field type.text;
+    platform_key = structure.field (type.option type.text) { default = null; };
     signer = structure.field (type.option signer) { default = null; };
   };
   implementation = { settings, ... }: {
     interface = {
-      inherit (settings) image certificates signer;
+      inherit (settings)
+        image
+        certificates
+        digests
+        exchange_keys
+        platform_key
+        signer
+        ;
     };
   };
 }
