@@ -60,7 +60,10 @@ kernel in one run and no image is signed by hand. `cymenixos switch` and `cymeni
 on the partition before the plan runs, and keep a GRUB that differs from the one of the generation
 only by its signature, so the card signs GRUB again only once it changed.
 Where the engine of the signer is `pkcs11`, `sbsign` reaches the key on the card through the
-engine of libp11 and the module `libykcs11` of yubico-piv-tool, which a configuration of OpenSSL of
-its own names, so the key of the signer is a URI of PKCS#11, such as
-`pkcs11:id=%02;type=private`, the slot 9c of a YubiKey, and the card
-asks for its PIN on the terminal of the step.
+engine of libp11 and a configuration of OpenSSL of its own, so the key of the signer is a URI of
+PKCS#11, such as `pkcs11:id=%02;type=private`, the slot 9c of a YubiKey, and the card asks for its
+PIN on the terminal of the step. Once a file needs a signature, the step chooses the card: one
+plugged into this machine through `libykcs11` of yubico-piv-tool first, otherwise the first card
+forwarded by the role `keys.card` below `/run/user/<id>/p11-kit-remote/<machine>/pkcs11` that
+answers, through `p11-kit-client.so`, so the card signs wherever the person who runs the step has
+it plugged in, and asks for its touch there.
