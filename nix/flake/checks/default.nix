@@ -92,9 +92,16 @@ in
   bios_boot = callPackage ./bios_boot {
     inherit emulation packages platform;
   };
-  boot = callPackage ./boot { inherit emulation platform; };
+  software = callPackage ./software {
+    inherit
+      core
+      emulation
+      flake
+      packages
+      platform
+      ;
+  };
   rescue_shell = callPackage ./rescue_shell { inherit emulation platform; };
-  network_wake = callPackage ./network_wake { inherit emulation platform; };
   secure_boot = callPackage ./secure_boot { inherit emulation platform; };
   card_unlock = callPackage ./card_unlock { inherit core emulation platform; };
   tpm_sealing = callPackage ./tpm_sealing { inherit core emulation platform; };
@@ -122,24 +129,7 @@ in
       platform
       ;
   };
-  consumer = callPackage ./consumer { inherit emulation platform flake; };
-  desktop = callPackage ./desktop {
-    inherit
-      core
-      emulation
-      packages
-      platform
-      ;
-  };
   clippy = callPackage ./clippy { inherit cymenixos; };
-  environment = callPackage ./environment {
-    inherit
-      core
-      emulation
-      packages
-      platform
-      ;
-  };
   evaluation = callPackage ./evaluation {
     cases = concatMap directory_cases case_directories;
   };
@@ -213,45 +203,6 @@ in
   };
   rust = cymenixos;
   rustfmt = callPackage ./rustfmt { inherit source; };
-  preferences = callPackage ./preferences {
-    inherit
-      core
-      emulation
-      platform
-      ;
-  };
-  remote_stream = callPackage ./remote_stream {
-    inherit
-      core
-      emulation
-      packages
-      platform
-      ;
-  };
-  seat = callPackage ./seat {
-    inherit
-      core
-      emulation
-      packages
-      platform
-      ;
-  };
-  session = callPackage ./session {
-    inherit
-      core
-      emulation
-      packages
-      platform
-      ;
-  };
-  transition = callPackage ./transition {
-    inherit
-      core
-      emulation
-      packages
-      platform
-      ;
-  };
   format = callPackage ./format {
     inherit source;
     formatter = callPackage ../formatter { };

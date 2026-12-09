@@ -15,6 +15,10 @@ trap 'if [ "${#signer_processes[@]}" -gt 0 ]; then kill "${signer_processes[@]}"
 rm --recursive --force "$work_directory"' EXIT
 cat > "$work_directory/payload"
 declare -A agent_of_process
+gpg "${gpg_arguments[@]}" < "$work_directory/payload" > "$work_directory/local.out" \
+  2> "$work_directory/local.err" &
+signer_processes+=("$!")
+agent_of_process[$!]=local
 for agent_name in "${agent_names[@]}"; do
   agent_home="/run/user/$(id -u)/gnupg-remote/$agent_name"
   agent_socket=$(GNUPGHOME="$agent_home" gpgconf --list-dirs agent-socket)
@@ -36,10 +40,6 @@ for agent_name in "${agent_names[@]}"; do
   signer_processes+=("$!")
   agent_of_process[$!]=$agent_name
 done
-if [ "${#signer_processes[@]}" -eq 0 ]; then
-  echo "gpg-signature: no card reachable, connect over SSH from a machine with a card first" >&2
-  exit 2
-fi
 signer_status=1
 while [ "${#signer_processes[@]}" -gt 0 ]; do
   finished_process=""

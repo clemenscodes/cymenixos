@@ -49,6 +49,8 @@ let
     imap0
     imap1
     optional
+    optionalAttrs
+    optionals
     optionalString
     splitString
     take
@@ -86,6 +88,12 @@ let
   boot_bound_milliseconds = 20000;
   boot_bound_nanoseconds = boot_bound_milliseconds * 1000000;
   default_probe_bound_seconds = 60;
+  walk_port_name = "cymenixos.walk";
+  walk_arguments = [
+    "-device virtio-serial-pci"
+    "-chardev socket,id=walk,path=walk.socket,server=on,wait=off"
+    "-device virtserialport,chardev=walk,name=${walk_port_name}"
+  ];
   boot_bound_seconds = toString (boot_bound_milliseconds / 1000);
   serial_search = "grep --quiet --text --extended-regexp";
   store_tag = "store";
@@ -508,6 +516,8 @@ let
         emulator ? qemu_kvm,
         firmware_variables ? null,
         trusted_platform_module ? false,
+        walk_presence ? false,
+        signal_reports ? [ ],
       }:
       let
         measuring_firmware = OVMF.override { tpmSupport = true; };
@@ -581,6 +591,7 @@ let
             console_inputs
             host_inputs
             prerequisite_reports
+            signal_reports
             success_report
             boot_report
             probe_bound_seconds
@@ -621,6 +632,9 @@ let
           })
           host_commands_${toString ordinal}=(${
             concatMapStringsSep " " host_command (boot_host_inputs boot)
+          })
+          signals_${toString ordinal}=(${
+            concatMapStringsSep " " quoted_report (boot.signal_reports or [ ])
           })
           reports_${toString ordinal}=(${
             concatMapStringsSep " " quoted_report (
@@ -744,6 +758,7 @@ let
             "-display none"
             "-no-reboot"
           ]
+          ++ optionals walk_presence walk_arguments
           ++ console_arguments
         );
       in
@@ -791,13 +806,15 @@ let
               local -n boot_mark="marks_$boot_ordinal"
               local -n attachment_arguments="attachments_$boot_ordinal"
               local -n probe_bound="probe_bounds_$boot_ordinal"
+              local -n signals="signals_$boot_ordinal"
+              signal_sent=""
               local -n source_arguments="sources_$boot_ordinal"
               input_index=0
               host_index=0
               if [ -e serial.log ]; then
                 mv serial.log "serial-$((boot_ordinal - 1)).log"
               fi
-              rm --force console.socket
+              rm --force console.socket walk.socket
               touch serial.log
               ${module_start}boot_start=$(date +%s%N)
               boot_deadline=$((boot_start + ${toString boot_bound_nanoseconds}))
@@ -805,6 +822,12 @@ let
               qemu-system-x86_64 ${qemu_arguments} "''${source_arguments[@]}" \
                 "''${attachment_arguments[@]}" &
               qemu=$!
+              if [ "''${#signals[@]}" -gt 0 ]; then
+                until [ -S walk.socket ]; do
+                  sleep 0.05
+                done
+                coproc walk_link { socat -u - UNIX-CONNECT:walk.socket; }
+              fi
               tail --pid="$qemu" --follow=name --lines=+1 serial.log |
                 sed --unbuffered 's/[\r\x00]//g; s/\x1b\[[0-9;?]*[A-Za-z]//g' |
                 sed --unbuffered "s/^/${report_tag}: console: /" &
@@ -815,6 +838,12 @@ let
                   ${serial_search} "$boot_mark" serial.log; then
                   boot_milliseconds=$((($(date +%s%N) - boot_start) / 1000000))
                   boot_deadline=$(($(date +%s%N) + probe_bound))
+                fi
+                if [ -z "$signal_sent" ] && [ "''${#signals[@]}" -gt 0 ] &&
+                  find_reports "''${signals[@]}"; then
+                  echo walk >&"''${walk_link[1]}"
+                  signal_sent=yes
+                  echo "${report_tag}: walk signalled (boot $boot_ordinal)"
                 fi
                 if find_reports "''${reports[@]}"; then
                   outcome=success
@@ -1231,6 +1260,121 @@ let
             wait "$qemu"
           '';
         };
+    walk =
+      {
+        transition_program,
+        steps,
+        boot_source ? "payload",
+        ...
+      }@arguments:
+      let
+        gate_arguments = removeAttrs arguments [
+          "transition_program"
+          "steps"
+        ];
+        walk_report = step: "probe: walk ${step.name} done";
+        handoff_program =
+          step: next_generation:
+          writeShellApplication {
+            name = "walk-handoff";
+            runtimeInputs = [
+              coreutils
+              kmod
+            ];
+            text = ''
+              modprobe virtio_console
+              port=""
+              until [ -n "$port" ] && [ -e "$port" ]; do
+                sleep 0.1
+                for name_file in /sys/class/virtio-ports/*/name; do
+                  if [ "$(cat "$name_file")" = ${walk_port_name} ]; then
+                    port_directory=''${name_file%/name}
+                    port=/dev/''${port_directory##*/}
+                  fi
+                done
+              done
+              until read -r _ < "$port"; do
+                sleep 0.2
+              done
+              ${report_program} ${escapeShellArg "probe: walk ${step.name} signalled"}
+              if ! ${transition_program} boot ${next_generation}; then
+                ${report_program} "error: probe: walk ${step.name} boot status $?"
+                exit 1
+              fi
+              sync
+              ${report_program} ${escapeShellArg (walk_report step)}
+            '';
+          };
+        walk_flavor =
+          step: next_generation:
+          optionalAttrs (next_generation != null) {
+            services.programs.walk = {
+              adapter = "plan";
+              output = "console";
+              steps = [
+                (process.step "handoff" (process.invocation (getExe (
+                  handoff_program step next_generation
+                )) [ ]) { })
+              ];
+              handoff = rest_invocation;
+              rescue = rest_invocation;
+            };
+          };
+        walked_step =
+          step: later:
+          let
+            next = if later == [ ] then null else head later;
+            next_generation = if next == null then null else next.machine.generation;
+            machine = step.machine (walk_flavor step next_generation);
+            walk_reports = optional (next != null) (walk_report step);
+          in
+          [
+            (step // { inherit machine walk_reports; })
+          ]
+          ++ later;
+        walked_steps = lib.foldr walked_step [ ] steps;
+        step_reports =
+          step: (step.prerequisite_reports or [ ]) ++ [ step.success_report ];
+        walk_boot = step: {
+          inherit boot_source;
+          boot_report = step.success_report;
+          prerequisite_reports = step_reports step;
+          signal_reports = optionals (step.walk_reports != [ ]) (step_reports step);
+          success_report =
+            if step.walk_reports == [ ] then
+              step.success_report
+            else
+              head step.walk_reports;
+          error_reports = step.error_reports or [ ];
+          console_inputs = step.console_inputs or [ ];
+          host_inputs = step.host_inputs or [ ];
+          probe_bound_seconds = step.probe_bound_seconds or default_probe_bound_seconds;
+        };
+        first_step = head walked_steps;
+        first_boot = walk_boot first_step;
+      in
+      emulation.gate (
+        gate_arguments
+        // {
+          inherit (first_step) machine;
+          inherit boot_source;
+          inherit (first_boot)
+            boot_report
+            success_report
+            prerequisite_reports
+            signal_reports
+            console_inputs
+            host_inputs
+            probe_bound_seconds
+            ;
+          walk_presence = true;
+          error_commands =
+            (arguments.error_commands or "")
+            + concatMapStrings (step: step.error_commands or "") steps;
+          error_reports = (arguments.error_reports or [ ]) ++ first_boot.error_reports;
+          subsequent_boots = map walk_boot (lib.drop 1 walked_steps);
+        }
+      );
   };
   installation = import ./installation {
     inherit

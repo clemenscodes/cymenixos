@@ -325,6 +325,9 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   starts a GRUB signed by a well-known key for it, never systemd-boot. systemd stays banned: the
   anti-cheat service of Epic runs without systemd or not at all. oro is deployed first, and the
   entry follows by a switch.
+- (owner, 2026-12-09) The gates start one virtual machine per firmware and one per disk:
+  "eine vm pro firmware", "und eine vm pro disk. alles andere was software ist läuft in einem
+  einzigen großen check."
 
 ## Open
 

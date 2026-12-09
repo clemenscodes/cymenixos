@@ -468,6 +468,10 @@ impl<C: StorageComposition> SynchronousCommandHandler<BootCodeRequest> for Stora
     type Outcome = Result<(), Error>;
 
     fn dispatch_command(&self, request: BootCodeRequest) -> Self::Outcome {
+        let presence = self.try_read_declaration_presence(&request.generation)?;
+        if presence == DeclarationPresence::Absence {
+            return Ok(());
+        }
         let declaration = self.try_read_declaration(&request.generation)?;
         let key_choice = KeyChoice::default();
         let mut walk = self.walk(&declaration, &key_choice, &[], Phase::Migration);
