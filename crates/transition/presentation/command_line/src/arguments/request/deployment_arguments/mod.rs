@@ -13,6 +13,8 @@ pub struct DeploymentArguments {
     pub closure: String,
     #[arg(long, default_value_t = 22)]
     pub port: u16,
+    #[arg(long, default_value = "root")]
+    pub account: String,
     #[arg(long = "overwrite", value_name = "SERIAL")]
     pub overwrites: Vec<String>,
     #[arg(long)]

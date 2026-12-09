@@ -1,8 +1,12 @@
 # SSH client
 
 The adapter `ssh_client` of the port `RemoteHost` of `transition_application`: the deployment over
-SSH through the programs `ssh` and `tar` of the person who deploys, as root of the machine, without
-a password, and every session ends once nothing answers for half a minute.
+SSH through the programs `ssh` and `tar` of the person who deploys, without a password, and every
+session ends once nothing answers for half a minute. It reaches the running system as its
+`source_account`, `root` by default, and as any other account it runs every command that needs root
+there, the unpacking of the image, the seed and the kexec, through `sudo -n`, so a machine whose
+SSH admits no root, such as one of CymenixOS, is deployed through its person. The system in memory
+and the endpoint of the unlocking admit root alone, and every session there is root.
 
 - The image arrives as the archive `memory.tar`, unpacked below `/run/cymenixos/deployment` on the
   running system, whose host key the known hosts of the person verify.

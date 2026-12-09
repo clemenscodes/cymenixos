@@ -30,11 +30,13 @@ const UNLOCK_PROGRAM: &str = "/bin/unlock";
 const CARD_SOCKET_VARIABLE: &str = "PCSCLITE_CSOCK_NAME";
 const CARD_SOCKET_DEFAULT: &str = "/run/pcscd/pcscd.comm";
 const CARD_SOCKET: &str = "/run/cymenixos/deployment/card.socket";
+const ROOT_ACCOUNT: &str = "root";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum HostKind {
     Source,
     Image,
+    Endpoint,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -47,6 +49,12 @@ enum CardAccess {
 pub struct RemoteHost {
     known_hosts_directory: PathBuf,
     card_socket: PathBuf,
+    source_account: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct RemoteHostParts {
+    pub source_account: String,
 }
 
 impl Default for RemoteHost {
@@ -57,6 +65,17 @@ impl Default for RemoteHost {
         Self {
             known_hosts_directory,
             card_socket,
+            source_account: ROOT_ACCOUNT.to_owned(),
+        }
+    }
+}
+
+impl From<RemoteHostParts> for RemoteHost {
+    fn from(parts: RemoteHostParts) -> Self {
+        let RemoteHostParts { source_account } = parts;
+        Self {
+            source_account,
+            ..Self::default()
         }
     }
 }
@@ -159,6 +178,7 @@ impl RemoteHost {
         let control_name = match kind {
             HostKind::Source => "source-%C",
             HostKind::Image => "image-%C",
+            HostKind::Endpoint => "endpoint-%C",
         };
         let control_path = self.known_hosts_directory.join(control_name);
         command
@@ -172,8 +192,20 @@ impl RemoteHost {
                 .arg(format!("UserKnownHostsFile={}", known_hosts.display()))
                 .args(["-o", "StrictHostKeyChecking=accept-new"]);
         }
-        command.arg(format!("root@{}", address.host));
+        let account = match kind {
+            HostKind::Source => self.source_account.as_str(),
+            HostKind::Image | HostKind::Endpoint => ROOT_ACCOUNT,
+        };
+        command.arg(format!("{account}@{}", address.host));
         command
+    }
+
+    fn source_command(&self, remote_command: &str) -> String {
+        if self.source_account == ROOT_ACCOUNT {
+            return remote_command.to_owned();
+        }
+        let quoted_command = quoted_word(remote_command);
+        format!("sudo -n sh -c {quoted_command}")
     }
 
     fn try_run(
@@ -258,10 +290,11 @@ impl remote_host::RemoteHost for RemoteHost {
              rm -f {DEPLOYMENT_DIRECTORY}/seed {DEPLOYMENT_DIRECTORY}/initrd-seeded && \
              tar -x -C {DEPLOYMENT_DIRECTORY}"
         );
+        let elevated_command = self.source_command(&remote_command);
         self.try_run(
             address,
             HostKind::Source,
-            &remote_command,
+            &elevated_command,
             Stdio::from(file),
         )?;
         report("image sent", start);
@@ -283,9 +316,10 @@ impl remote_host::RemoteHost for RemoteHost {
         let remote_command = format!(
             "umask 077 && mkdir -p {DEPLOYMENT_DIRECTORY} && cat > {DEPLOYMENT_DIRECTORY}/seed"
         );
+        let elevated_command = self.source_command(&remote_command);
         let mut child = self
             .session(address, HostKind::Source)
-            .arg(&remote_command)
+            .arg(&elevated_command)
             .stdin(Stdio::piped())
             .spawn()
             .map_err(|error| command_error("ssh", &error))?;
@@ -296,7 +330,10 @@ impl remote_host::RemoteHost for RemoteHost {
         }
         let status = child.wait().map_err(|error| command_error("ssh", &error))?;
         if !status.success() {
-            return Err(command_error("ssh", &format!("{remote_command}: {status}")));
+            return Err(command_error(
+                "ssh",
+                &format!("{elevated_command}: {status}"),
+            ));
         }
         Ok(())
     }
@@ -322,7 +359,9 @@ impl remote_host::RemoteHost for RemoteHost {
         let source_keys_file = self.source_keys_file(address);
         fs::write(&source_keys_file, source_keys)
             .map_err(|error| command_error(&source_keys_file.display().to_string(), &error))?;
-        self.try_run(address, HostKind::Source, &start_command(), Stdio::null())?;
+        let start_text = start_command();
+        let elevated_command = self.source_command(&start_text);
+        self.try_run(address, HostKind::Source, &elevated_command, Stdio::null())?;
         writeln!(
             std::io::stderr(),
             "cymenixos: deployment: image loaded, kexec follows"
@@ -454,7 +493,7 @@ impl remote_host::RemoteHost for RemoteHost {
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error> {
         let remote_command = format!("cat {CHALLENGE_FILE}");
         let output = self
-            .session(address, HostKind::Source)
+            .session(address, HostKind::Endpoint)
             .arg(&remote_command)
             .stdin(Stdio::null())
             .stderr(Stdio::inherit())
@@ -471,7 +510,7 @@ impl remote_host::RemoteHost for RemoteHost {
 
     fn try_send_unlock_line(&self, address: &RemoteAddress, line: &str) -> Result<(), Self::Error> {
         let mut child = self
-            .session(address, HostKind::Source)
+            .session(address, HostKind::Endpoint)
             .arg(UNLOCK_PROGRAM)
             .stdin(Stdio::piped())
             .spawn()
@@ -540,6 +579,26 @@ mod tests {
     }
 
     #[test]
+    fn a_person_beside_root_reaches_the_running_system_through_sudo() {
+        let remote_host = RemoteHost::from(RemoteHostParts {
+            source_account: "clemens".to_owned(),
+        });
+
+        let command = remote_host.source_command("tar -x -C '/run'");
+
+        assert_eq!(command, "sudo -n sh -c 'tar -x -C '\\''/run'\\'''");
+    }
+
+    #[test]
+    fn root_reaches_the_running_system_directly() {
+        let remote_host = RemoteHost::default();
+
+        let command = remote_host.source_command("tar -x -C /run");
+
+        assert_eq!(command, "tar -x -C /run");
+    }
+
+    #[test]
     fn a_word_with_a_quote_stays_one_word() {
         assert_eq!(quoted_word("it's"), "'it'\\''s'");
     }
@@ -549,6 +608,7 @@ mod tests {
         let remote_host = RemoteHost {
             known_hosts_directory: PathBuf::from("/tmp/deployment"),
             card_socket: PathBuf::from("/run/pcscd/pcscd.comm"),
+            source_account: ROOT_ACCOUNT.to_owned(),
         };
         let address = RemoteAddress {
             host: "192.0.2.1".to_owned(),

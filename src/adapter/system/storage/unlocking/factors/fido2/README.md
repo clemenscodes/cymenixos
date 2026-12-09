@@ -7,3 +7,9 @@ keep secret. Its interface states the key `card` with both. The card alone yield
 unlocking `cryptsetup` realizes it in a conjunction with a passphrase, whose key is the SHA-256 of
 the passphrase, a newline and the hmac-secret in base64, in hexadecimal. A salt that is no 32
 bytes in base64 is an error at its field.
+
+Every machine states a `relying_party` of its own, such as `oro`: `cymenixos enroll` makes the
+resident credential of a relying party with one and the same user, so a second enrollment of the
+same relying party on a card replaces the credential of the first, and the machine that enrolled
+first loses the hmac-secret its key derives from. Only the first machine of a card may keep the
+default `cymenixos`.

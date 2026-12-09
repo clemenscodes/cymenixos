@@ -127,12 +127,16 @@ let
         name = "zfs-closing";
         runtimeInputs = runtime_inputs ++ [ util-linux ];
         text = ''
-          ${pool_text pool_name}root_source=$(findmnt --noheadings --output SOURCE /)
-          case "$root_source" in
-          "$pool_name" | "$pool_name"/*)
-            exit 0
-            ;;
-          esac
+          ${pool_text pool_name}mounted_sources=$(
+            findmnt --noheadings --list --output SOURCE --types zfs
+          ) || mounted_sources=""
+          while IFS= read -r mounted_source; do
+            case "$mounted_source" in
+            "$pool_name" | "$pool_name"/*)
+              exit 0
+              ;;
+            esac
+          done <<< "$mounted_sources"
           if pool_presence "$pool_name"; then
             zpool export "$pool_name"
           fi

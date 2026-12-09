@@ -69,14 +69,19 @@ disks of `--overwrite`, and restarts the machine; `--secret <source>:<target>` p
 the person below the root of the installation and `--image-secret <source>:<target>` below the
 root of the system in memory, such as its host key, and `install` takes `--secret` as well. The
 installation reaches the card of the person through the socket of pcscd it forwards, so a provision
-decrypts the keys of the machine with the card of the person who deploys.
+decrypts the keys of the machine with the card of the person who deploys. `--account` names the
+account through which `deploy` reaches the running machine, `root` unless it names another, such as
+a person of a machine of CymenixOS, whose SSH admits no root, who places the image and starts it
+through `sudo -n`.
 `cymenixos wake <hardware address>` sends the magic packet of that address to port 9 of the
 broadcast address `--broadcast`, `255.255.255.255` unless it names another, so a machine whose
 card has the wake `magic_packet` starts.
 
 `cymenixos enroll --salt <salt> --output <file>` makes a resident credential of the relying party
 `--relying-party`, `cymenixos` unless it names another, on the card of FIDO2 plugged into the
-client, asks for the passphrase twice and writes the key derived from it and the hmac-secret of the
+client, which replaces a credential of the same relying party the card already keeps, so every
+machine names a relying party of its own, asks for the passphrase twice and writes the key derived
+from it and the hmac-secret of the
 card for the salt to a new file of mode `0600`, which `install` and `deploy` take with
 `--passphrase-file`. `cymenixos unlock <host>` reads the challenge of the initramfs of the machine
 over SSH at `--port`, 22 unless it names another, asks for the passphrase, asks every card of the

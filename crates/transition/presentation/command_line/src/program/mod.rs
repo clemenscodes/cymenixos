@@ -61,6 +61,7 @@ use crate::arguments::request::home_request::HomeRequest;
 use crate::arguments::request::installation_arguments::InstallationArguments;
 use crate::composition::Composition;
 use crate::explanation_lines;
+use transition_adapter_remote_host_ssh_client::RemoteHostParts;
 
 pub struct Program {
     request: Request,
@@ -132,8 +133,10 @@ impl From<Request> for Program {
             storage: storage_service(),
         };
         let deployment = Deployment::from(deployment_parts);
+        let source_account = deployment_account(&request);
+        let remote_host_parts = RemoteHostParts { source_account };
         let remote_deployment = RemoteDeployment::from(RemoteDeploymentParts {
-            remote_host: ().into(),
+            remote_host: remote_host_parts.into(),
         });
         let network_wake = NetworkWake::from(NetworkWakeParts {
             wake_sender: ().into(),
@@ -267,6 +270,26 @@ fn failure_code(error: &Error) -> ExitCode {
         | Error::Unlock { .. }
         | Error::MachineUpdate { .. }
         | Error::Explanation { .. } => ExitCode::FAILURE,
+    }
+}
+
+fn deployment_account(request: &Request) -> String {
+    match request {
+        Request::Deploy(arguments) => arguments.account.clone(),
+        Request::Activate { .. }
+        | Request::Boot { .. }
+        | Request::Switch { .. }
+        | Request::RollBack
+        | Request::Place { .. }
+        | Request::Home { .. }
+        | Request::Rights { .. }
+        | Request::Install { .. }
+        | Request::Explain(_)
+        | Request::Wake { .. }
+        | Request::Unlock { .. }
+        | Request::Enroll { .. }
+        | Request::Table { .. }
+        | Request::Migrate { .. } => "root".to_owned(),
     }
 }
 
@@ -642,6 +665,7 @@ impl Program {
             key_file,
             passphrase_file,
             secrets,
+            ..
         } = arguments;
         let request = DeploymentRequest {
             address: RemoteAddress {

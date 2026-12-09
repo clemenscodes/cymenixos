@@ -7,13 +7,11 @@ the store of packages of nix, and reads the instance of a user: its interface na
 `nix`, its home receives `.config/nix/nix.conf` and `.config/nixpkgs`, a step removes the profile
 of the old ways after the placement, and `.cache/nix` survives a boot.
 
-Without the flake of the machine, a person has no programs of the machine and no variable. The
-flake of alice gives her `sw`, `sw-user` and `sw-boot` and the variable `FLAKE`, and bob none of
-them. The cases read the text of those programs: the flake, the host name from `/etc/hostname` or
-the name of the settings in its place, the attribute of the machine generation, the build with
-`nom` into a temporary directory that the program removes, the comparison through `nvd`, the
-request `switch` or `boot` of `cymenixos`, and the hint to `sw-boot` where a switch needs a
-reboot.
+The settings name no file to include, no flake of the machine and no name of the machine, since
+`cymenixos switch` takes the host name. Every person of nix has `nom` and `nvd`, with which
+`cymenixos switch` and `cymenixos boot` build and compare the generation of the machine. Without
+the flake of the machine, a person has no variable; the flake of alice gives her the variable
+`FLAKE`, and bob none.
 
 The configuration of nix is a store path that nothing builds, so the configuration of alice is the
 path of a file whose text includes her file, while bob keeps the path of the empty configuration of
