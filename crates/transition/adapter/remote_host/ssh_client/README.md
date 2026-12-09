@@ -8,6 +8,10 @@ there, the unpacking of the image, the seed and the kexec, through `sudo -n`, so
 SSH admits no root, such as one of CymenixOS, is deployed through its person. The system in memory
 and the endpoint of the unlocking admit root alone, and every session there is root.
 
+- The presence of an image asks the host once as root with the known hosts the earlier deployment
+  of that address and port kept, and strictly, so only the system in memory an earlier deployment
+  started answers, and a deployment that broke off continues there without a new image. Where no
+  deployment kept known hosts, or another key answers, the image is absent.
 - The image arrives as the archive `memory.tar`, unpacked below `/run/cymenixos/deployment` on the
   running system, whose host key the known hosts of the person verify.
 - The start loads the kernel, the initrd and the parameters of the image with its `kexec`, linked

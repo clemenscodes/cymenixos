@@ -6,6 +6,12 @@ pub struct RemoteAddress {
     pub port: u16,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ImagePresence {
+    Presence,
+    Absence,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum InstallationPassphrase {
     File { path: String },
@@ -24,6 +30,11 @@ pub struct RemoteInstallation {
 
 pub trait RemoteHost {
     type Error: core::error::Error;
+
+    fn try_read_image_presence(
+        &self,
+        address: &RemoteAddress,
+    ) -> Result<ImagePresence, Self::Error>;
 
     fn try_send_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error>;
 

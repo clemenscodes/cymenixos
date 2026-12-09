@@ -12,6 +12,7 @@ use crate::port::package_store::ConfigurationOutput;
 use crate::port::package_store::ConfigurationRequest;
 use crate::port::package_store::PackageStore;
 use crate::port::passphrase_source::PassphraseSource;
+use crate::port::remote_host::ImagePresence;
 use crate::port::remote_host::InstallationPassphrase;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
@@ -251,6 +252,19 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         Ok(Some(InstallationPassphrase::Keys { text }))
     }
 
+    fn try_start_image(&self, request: &DeploymentRequest, image: &str) -> Result<(), Error> {
+        let address = &request.address;
+        let host = &self.remote_host;
+        host.try_send_image(address, image)
+            .map_err(|error| remote_error("image transfer", &error))?;
+        if !request.image_secrets.is_empty() {
+            host.try_send_image_secrets(address, &request.image_secrets)
+                .map_err(|error| remote_error("image secrets", &error))?;
+        }
+        host.try_start_image(address)
+            .map_err(|error| remote_error("image start", &error))
+    }
+
     pub fn try_admit(&self, request: &AdmissionRequest) -> Result<(), Error> {
         try_check_location(&request.location)?;
         let generation = self.try_realise_output(
@@ -287,14 +301,13 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         };
         let address = &request.address;
         let host = &self.remote_host;
-        host.try_send_image(address, &artifacts.image)
-            .map_err(|error| remote_error("image transfer", &error))?;
-        if !request.image_secrets.is_empty() {
-            host.try_send_image_secrets(address, &request.image_secrets)
-                .map_err(|error| remote_error("image secrets", &error))?;
+        let image_presence = host
+            .try_read_image_presence(address)
+            .map_err(|error| remote_error("image presence", &error))?;
+        match image_presence {
+            ImagePresence::Presence => {}
+            ImagePresence::Absence => self.try_start_image(request, &artifacts.image)?,
         }
-        host.try_start_image(address)
-            .map_err(|error| remote_error("image start", &error))?;
         host.try_await_image(address)
             .map_err(|error| remote_error("image session", &error))?;
         host.try_send_closure(address, &installation.closure)
@@ -546,6 +559,23 @@ mod tests {
                  with /home/owner/passphrase"
             )
         );
+    }
+
+    #[test]
+    fn a_running_image_of_an_earlier_deployment_receives_the_installation_at_once() {
+        let deployment = deployment_factory(None, declaration_factory());
+        deployment.remote_host.mark_image_presence();
+
+        let outcome = deployment.try_deploy(&realised_request());
+
+        assert_eq!(outcome, Ok(()));
+        let expectation = vec![
+            "session 192.0.2.1:22",
+            "closure /nix/store/a-closure to 192.0.2.1:22",
+            "installation /nix/store/a-generation over S6B0NL0W000001 on 192.0.2.1:22",
+            "restart 192.0.2.1:22",
+        ];
+        assert_eq!(deployment.remote_host.steps(), expectation);
     }
 
     #[test]

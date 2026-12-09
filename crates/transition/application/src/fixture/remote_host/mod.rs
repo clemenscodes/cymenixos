@@ -1,6 +1,7 @@
 use core::cell::RefCell;
 
 use crate::fixture::error::FixtureError;
+use crate::port::remote_host::ImagePresence;
 use crate::port::remote_host::InstallationPassphrase;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
@@ -13,11 +14,16 @@ pub struct RemoteHostFixture {
     steps: RefCell<Vec<String>>,
     challenge: RefCell<String>,
     unlock_lines: RefCell<Vec<String>>,
+    image_presence: RefCell<Option<ImagePresence>>,
 }
 
 impl RemoteHostFixture {
     pub fn fail_at(&self, step: &str) {
         *self.failing_step.borrow_mut() = Some(step.to_owned());
+    }
+
+    pub fn mark_image_presence(&self) {
+        *self.image_presence.borrow_mut() = Some(ImagePresence::Presence);
     }
 
     pub fn steps(&self) -> Vec<String> {
@@ -47,6 +53,13 @@ fn address_text(address: &RemoteAddress) -> String {
 
 impl RemoteHost for RemoteHostFixture {
     type Error = FixtureError;
+
+    fn try_read_image_presence(&self, _: &RemoteAddress) -> Result<ImagePresence, Self::Error> {
+        Ok(self
+            .image_presence
+            .borrow()
+            .unwrap_or(ImagePresence::Absence))
+    }
 
     fn try_send_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error> {
         let description = format!("image {image} to {}", address_text(address));

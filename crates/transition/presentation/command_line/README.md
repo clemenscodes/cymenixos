@@ -65,7 +65,8 @@ the storage does not agree with the generation.
 
 `cymenixos deploy <host> <generation> --image <image> --closure <closure>` sends the image of a
 system in memory to the running machine over SSH, kexecs into it, installs the generation, and
-restarts the machine. The installation consents to overwrite every disk the declaration of the
+restarts the machine. Where the system in memory of an earlier deployment still runs there, such as
+after an install that broke off, the deployment continues in it without a new image. The installation consents to overwrite every disk the declaration of the
 generation names by its serial, since a deployment states the whole machine: a layer that agrees
 with the declaration stays as it is, and a layer the declaration preserves as well, while every
 other layer of those disks is written anew without a question. `cymenixos deploy <host> --flake <flake>#<machine>`

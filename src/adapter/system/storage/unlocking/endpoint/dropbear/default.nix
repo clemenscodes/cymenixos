@@ -12,12 +12,14 @@ let
     busybox
     coreutils
     dropbear
+    openssh
     writeScript
     writeShellApplication
     writeText
     ;
   shell = "${busybox}/bin/busybox";
   host_key_path = "/etc/dropbear/dropbear_ed25519_host_key";
+  machine_key_path = "/etc/dropbear/machine_host_key";
   script_header = "#!/bin/sh\n";
   lease_script = writeScript "udhcpc.script" (
     script_header
@@ -50,8 +52,12 @@ let
     + ''
       mkdir -p /etc/dropbear /dev/pts /root
       mount -t devpts devpts /dev/pts
-      if [ ! -e ${host_key_path} ]; then
+      if [ ! -e ${machine_key_path} ]; then
         ${dropbear}/bin/dropbearkey -t ed25519 -f ${host_key_path}
+      elif grep -q 'BEGIN OPENSSH PRIVATE KEY' ${machine_key_path}; then
+        ${dropbear}/bin/dropbearconvert openssh dropbear ${machine_key_path} ${host_key_path}
+      else
+        cp ${machine_key_path} ${host_key_path}
       fi
       tcpsvd -E 0 ${toString port} ${dropbear}/bin/dropbear -i -s -j -k -E &
     '';
@@ -97,13 +103,13 @@ let
       name = "dropbear-host-key";
       runtimeInputs = [
         coreutils
-        dropbear
+        openssh
       ];
       text = ''
         source=${source}
         if [ ! -e "$source" ]; then
           mkdir --parents "$(dirname "$source")"
-          dropbearkey -t ed25519 -f "$source"
+          ssh-keygen -q -t ed25519 -N "" -f "$source"
           chmod 0400 "$source"
         fi
       '';
@@ -160,6 +166,7 @@ adapter {
           };
           contents = [
             "${dropbear}/bin/dropbear"
+            "${dropbear}/bin/dropbearconvert"
             "${dropbear}/bin/dropbearkey"
           ];
           files = [
@@ -188,7 +195,7 @@ adapter {
         (contribution ports.system.startup.bootloader {
           early_files = [
             {
-              path = host_key_path;
+              path = machine_key_path;
               source = node.host_key_source;
             }
           ];

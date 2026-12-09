@@ -12,10 +12,14 @@ The module `af_packet`, which `udhcpc` needs, loads at the start of the initramf
 the network card comes from the adapter of the model of the machine.
 
 The host key is the file `host_key_source` of the machine, which the adapter contributes to the
-bootloader as the early file `/etc/dropbear/dropbear_ed25519_host_key`, so it never enters the
-store, and a step of the transition creates with `dropbearkey` where it is missing. Until the
-early archive contains it, the step `endpoint session` creates a key with `dropbearkey` at every
-start, before `tcpsvd` starts, so every connection of one start meets the same key.
+bootloader as the early file `/etc/dropbear/machine_host_key`, so it never enters the store, and a
+step of the transition creates with `ssh-keygen` where it is missing. It may be the host key of the
+SSH server of the machine in the format of OpenSSH, such as `/etc/ssh/ssh_host_ed25519_key`, so the
+machine answers with one key before and after its unlock and a client knows it once: the step
+`endpoint session` converts such a key with `dropbearconvert` into
+`/etc/dropbear/dropbear_ed25519_host_key`, copies a key in the format of dropbear there, and creates
+a key with `dropbearkey` at every start until the early archive contains one, before `tcpsvd`
+starts, so every connection of one start meets the same key.
 
 A session hands a typed key to the unlock with `/bin/unlock`, which reads one line, without its
 echo on a terminal, and writes it into the `pipe` of the unlocking, as the console does, so the

@@ -13,6 +13,7 @@ use std::time::Duration;
 use std::time::Instant;
 
 use transition_application::port::remote_host;
+use transition_application::port::remote_host::ImagePresence;
 use transition_application::port::remote_host::InstallationPassphrase;
 use transition_application::port::remote_host::RemoteAddress;
 use transition_application::port::remote_host::RemoteInstallation;
@@ -309,6 +310,33 @@ impl RemoteHost {
 
 impl remote_host::RemoteHost for RemoteHost {
     type Error = Error;
+
+    fn try_read_image_presence(
+        &self,
+        address: &RemoteAddress,
+    ) -> Result<ImagePresence, Self::Error> {
+        let known_hosts = self.known_hosts_file(address);
+        if !known_hosts.exists() {
+            return Ok(ImagePresence::Absence);
+        }
+        let output = Command::new("ssh")
+            .arg("-p")
+            .arg(address.port.to_string())
+            .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=5"])
+            .arg("-o")
+            .arg(format!("UserKnownHostsFile={}", known_hosts.display()))
+            .args(["-o", "GlobalKnownHostsFile=none"])
+            .args(["-o", "StrictHostKeyChecking=yes"])
+            .arg(format!("{ROOT_ACCOUNT}@{}", address.host))
+            .arg("true")
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|error| command_error("ssh", &error))?;
+        if output.status.success() {
+            return Ok(ImagePresence::Presence);
+        }
+        Ok(ImagePresence::Absence)
+    }
 
     fn try_send_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error> {
         let start = Instant::now();
