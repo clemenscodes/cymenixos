@@ -90,6 +90,14 @@ in
   evaluation = callPackage ./evaluation {
     cases = concatMap directory_cases case_directories;
   };
+  machine = callPackage ./machine {
+    inherit
+      core
+      emulation
+      packages
+      platform
+      ;
+  };
   flash_protection = callPackage ./flash_protection {
     inherit emulation platform;
   };
