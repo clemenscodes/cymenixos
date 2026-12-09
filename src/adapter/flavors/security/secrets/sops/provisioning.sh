@@ -10,9 +10,16 @@ identity_file="$identity_directory/identities.txt"
 if [ -n "${PROVISIONING_IDENTITY_FILE:-}" ]; then
   identity_file="$PROVISIONING_IDENTITY_FILE"
 else
-  echo "provision_secret: $destination needs a card, insert it and enter its PIN" >&2
+  echo "provision_secret: $destination needs a card: the PIV of the card whose recipient" \
+    "$encrypted_file names asks for its PIV PIN, not the FIDO2 PIN, and for a touch where" \
+    "its touch policy demands one" >&2
+  listing="$(age-plugin-yubikey --list-all)"
+  detail_pattern='s/^#[[:space:]]*\(Serial:.*\|Name:.*\|PIN policy:.*\|Touch policy:.*\)$/\1/p'
+  sed --quiet "$detail_pattern" <<< "$listing" | while IFS= read -r detail; do
+    echo "provision_secret: offered to age: $detail" >&2
+  done
   slot_pattern='s/^#[[:space:]]*Serial: \([0-9]*\), Slot: \([0-9]*\)$/\1 \2/p'
-  slots="$(age-plugin-yubikey --list-all | sed --quiet "$slot_pattern")"
+  slots="$(sed --quiet "$slot_pattern" <<< "$listing")"
   if [ -z "$slots" ]; then
     echo "provision_secret: no card with a key of age is inserted" >&2
     exit 1

@@ -1,10 +1,12 @@
 mod error;
 mod seed_archive;
 
+use core::cell::Cell;
 use std::env;
 use std::fs;
 use std::fs::File;
 use std::io::Write as _;
+use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
 use std::process::Stdio;
@@ -34,6 +36,8 @@ const CARD_SOCKET_VARIABLE: &str = "PCSCLITE_CSOCK_NAME";
 const CARD_SOCKET_DEFAULT: &str = "/run/pcscd/pcscd.comm";
 const CARD_SOCKET: &str = "/run/cymenixos/deployment/card.socket";
 const ROOT_ACCOUNT: &str = "root";
+const GENERATION_FILE: &str = "generation";
+const GENERATION_LINK: &str = "/run/cymenixos/generation";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum HostKind {
@@ -48,11 +52,18 @@ enum CardAccess {
     Absent,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+enum SourceHost {
+    RunningSystem,
+    OlderImage,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RemoteHost {
     known_hosts_directory: PathBuf,
     card_socket: PathBuf,
     source_account: String,
+    source_host: Cell<SourceHost>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -69,6 +80,7 @@ impl Default for RemoteHost {
             known_hosts_directory,
             card_socket,
             source_account: ROOT_ACCOUNT.to_owned(),
+            source_host: Cell::new(SourceHost::RunningSystem),
         }
     }
 }
@@ -188,6 +200,14 @@ impl RemoteHost {
             .args(["-o", "ControlMaster=auto", "-o", "ControlPersist=300"])
             .arg("-o")
             .arg(format!("ControlPath={}", control_path.display()));
+        if kind == HostKind::Source && self.source_host.get() == SourceHost::OlderImage {
+            let probe_hosts = self.probe_hosts_file(address);
+            command
+                .arg("-o")
+                .arg(format!("UserKnownHostsFile={}", probe_hosts.display()))
+                .args(["-o", "GlobalKnownHostsFile=none"])
+                .args(["-o", "StrictHostKeyChecking=yes"]);
+        }
         if kind == HostKind::Image {
             let known_hosts = self.known_hosts_file(address);
             command
@@ -197,15 +217,22 @@ impl RemoteHost {
                 .args(["-o", "StrictHostKeyChecking=accept-new"]);
         }
         let account = match kind {
-            HostKind::Source => self.source_account.as_str(),
+            HostKind::Source => self.source_session_account(),
             HostKind::Image | HostKind::Endpoint => ROOT_ACCOUNT,
         };
         command.arg(format!("{account}@{}", address.host));
         command
     }
 
+    fn source_session_account(&self) -> &str {
+        match self.source_host.get() {
+            SourceHost::RunningSystem => self.source_account.as_str(),
+            SourceHost::OlderImage => ROOT_ACCOUNT,
+        }
+    }
+
     fn source_command(&self, remote_command: &str) -> String {
-        if self.source_account == ROOT_ACCOUNT {
+        if self.source_session_account() == ROOT_ACCOUNT {
             return remote_command.to_owned();
         }
         let quoted_command = quoted_word(remote_command);
@@ -229,6 +256,11 @@ impl RemoteHost {
             return Ok(());
         }
         Err(command_error("ssh", &format!("{remote_command}: {status}")))
+    }
+
+    fn probe_hosts_file(&self, address: &RemoteAddress) -> PathBuf {
+        let name = format!("{}-{}-probe-hosts", address.host, address.port);
+        self.known_hosts_directory.join(name)
     }
 
     fn source_keys_file(&self, address: &RemoteAddress) -> PathBuf {
@@ -314,28 +346,49 @@ impl remote_host::RemoteHost for RemoteHost {
     fn try_read_image_presence(
         &self,
         address: &RemoteAddress,
+        image: &str,
     ) -> Result<ImagePresence, Self::Error> {
-        let known_hosts = self.known_hosts_file(address);
-        if !known_hosts.exists() {
+        let generation_file = Path::new(image).with_file_name(GENERATION_FILE);
+        let Ok(expected_generation) = fs::read_to_string(&generation_file) else {
             return Ok(ImagePresence::Absence);
+        };
+        fs::create_dir_all(&self.known_hosts_directory).map_err(|error| {
+            command_error(&self.known_hosts_directory.display().to_string(), &error)
+        })?;
+        let probe_hosts = self.probe_hosts_file(address);
+        if probe_hosts.exists() {
+            fs::remove_file(&probe_hosts)
+                .map_err(|error| command_error(&probe_hosts.display().to_string(), &error))?;
         }
         let output = Command::new("ssh")
             .arg("-p")
             .arg(address.port.to_string())
             .args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=5"])
             .arg("-o")
-            .arg(format!("UserKnownHostsFile={}", known_hosts.display()))
+            .arg(format!("UserKnownHostsFile={}", probe_hosts.display()))
             .args(["-o", "GlobalKnownHostsFile=none"])
-            .args(["-o", "StrictHostKeyChecking=yes"])
+            .args(["-o", "StrictHostKeyChecking=accept-new"])
             .arg(format!("{ROOT_ACCOUNT}@{}", address.host))
-            .arg("true")
+            .arg(format!("readlink {GENERATION_LINK}"))
             .stdin(Stdio::null())
             .output()
             .map_err(|error| command_error("ssh", &error))?;
-        if output.status.success() {
+        if !output.status.success() {
+            if probe_hosts.exists() {
+                fs::remove_file(&probe_hosts)
+                    .map_err(|error| command_error(&probe_hosts.display().to_string(), &error))?;
+            }
+            return Ok(ImagePresence::Absence);
+        }
+        let running_generation = String::from_utf8_lossy(&output.stdout);
+        if running_generation.trim() == expected_generation.trim() {
+            let known_hosts = self.known_hosts_file(address);
+            fs::rename(&probe_hosts, &known_hosts)
+                .map_err(|error| command_error(&known_hosts.display().to_string(), &error))?;
             return Ok(ImagePresence::Presence);
         }
-        Ok(ImagePresence::Absence)
+        self.source_host.set(SourceHost::OlderImage);
+        Ok(ImagePresence::Staleness)
     }
 
     fn try_send_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error> {
@@ -694,6 +747,7 @@ mod tests {
             known_hosts_directory: PathBuf::from("/tmp/deployment"),
             card_socket: PathBuf::from("/run/pcscd/pcscd.comm"),
             source_account: ROOT_ACCOUNT.to_owned(),
+            source_host: Cell::new(SourceHost::RunningSystem),
         };
         let address = RemoteAddress {
             host: "192.0.2.1".to_owned(),

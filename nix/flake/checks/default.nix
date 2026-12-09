@@ -97,6 +97,7 @@ in
   network_wake = callPackage ./network_wake { inherit emulation platform; };
   secure_boot = callPackage ./secure_boot { inherit emulation platform; };
   card_unlock = callPackage ./card_unlock { inherit core emulation platform; };
+  memory_stick = callPackage ./memory_stick { inherit emulation platform; };
   mbr_boot = callPackage ./mbr_boot {
     inherit emulation packages platform;
   };

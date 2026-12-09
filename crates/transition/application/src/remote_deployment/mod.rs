@@ -197,9 +197,9 @@ impl<C: StorageComposition> RemoteDeployment<C> {
     fn try_derive_card_keys(
         &self,
         enrollment: &Enrollment,
+        passphrase: &str,
         absence: CredentialAbsence,
     ) -> Result<String, Error> {
-        let passphrase = self.try_read_enrollment_passphrase(enrollment)?;
         let mut keys = Vec::new();
         for card in enrollment.cards() {
             let challenge = CardChallenge {
@@ -210,11 +210,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
                 .card_reader
                 .try_read_secrets(&challenge, absence)
                 .map_err(|error| remote_error("enrollment", &error))?;
-            keys.extend(
-                secrets
-                    .iter()
-                    .map(|secret| derived_key(&passphrase, secret)),
-            );
+            keys.extend(secrets.iter().map(|secret| derived_key(passphrase, secret)));
         }
         if keys.is_empty() {
             return Err(remote_error(
@@ -226,12 +222,13 @@ impl<C: StorageComposition> RemoteDeployment<C> {
     }
 
     fn try_enroll_cards(&self, enrollment: &Enrollment) -> Result<String, Error> {
+        let passphrase = self.try_read_enrollment_passphrase(enrollment)?;
         for card in enrollment.cards() {
             self.card_reader
                 .try_make_credential(card.relying_party())
                 .map_err(|error| remote_error("enrollment", &error))?;
         }
-        self.try_derive_card_keys(enrollment, CredentialAbsence::Omission)
+        self.try_derive_card_keys(enrollment, &passphrase, CredentialAbsence::Omission)
     }
 
     fn try_choose_passphrase(
@@ -277,7 +274,9 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             let description = format!("the unlocking of {} enrolls no card", request.location);
             return Err(remote_error("admission", &description));
         };
-        let keys = self.try_derive_card_keys(enrollment, CredentialAbsence::Creation)?;
+        let passphrase = self.try_read_enrollment_passphrase(enrollment)?;
+        let keys =
+            self.try_derive_card_keys(enrollment, &passphrase, CredentialAbsence::Creation)?;
         self.remote_host
             .try_admit_keys(&request.address, &keys)
             .map_err(|error| remote_error("admission", &error))
@@ -302,11 +301,13 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         let address = &request.address;
         let host = &self.remote_host;
         let image_presence = host
-            .try_read_image_presence(address)
+            .try_read_image_presence(address, &artifacts.image)
             .map_err(|error| remote_error("image presence", &error))?;
         match image_presence {
             ImagePresence::Presence => {}
-            ImagePresence::Absence => self.try_start_image(request, &artifacts.image)?,
+            ImagePresence::Staleness | ImagePresence::Absence => {
+                self.try_start_image(request, &artifacts.image)?;
+            }
         }
         host.try_await_image(address)
             .map_err(|error| remote_error("image session", &error))?;
@@ -564,7 +565,9 @@ mod tests {
     #[test]
     fn a_running_image_of_an_earlier_deployment_receives_the_installation_at_once() {
         let deployment = deployment_factory(None, declaration_factory());
-        deployment.remote_host.mark_image_presence();
+        deployment
+            .remote_host
+            .mark_image_presence(ImagePresence::Presence);
 
         let outcome = deployment.try_deploy(&realised_request());
 
@@ -576,6 +579,22 @@ mod tests {
             "restart 192.0.2.1:22",
         ];
         assert_eq!(deployment.remote_host.steps(), expectation);
+    }
+
+    #[test]
+    fn an_older_running_image_starts_the_new_image_first() {
+        let deployment = deployment_factory(None, declaration_factory());
+        deployment
+            .remote_host
+            .mark_image_presence(ImagePresence::Staleness);
+
+        let outcome = deployment.try_deploy(&realised_request());
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            deployment.remote_host.steps().first().map(String::as_str),
+            Some("image /nix/store/a-image/memory.tar to 192.0.2.1:22")
+        );
     }
 
     #[test]

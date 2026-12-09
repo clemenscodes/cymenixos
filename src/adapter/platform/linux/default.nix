@@ -30,6 +30,7 @@ let
   node_absence = core.module_system.error.absence.node;
   crate_families = import ../../../../crates { inherit callPackage lib; };
   disk_image = callPackage ./disk_image { };
+  memory_stick = callPackage ./memory_stick { };
   emulation = callPackage ./emulation { inherit core disk_image; };
   package_fixes = _: previous: import ./packages { packages = previous; };
   command_wrapper = import ./command_wrapper {
@@ -380,9 +381,11 @@ let
         terminals = [ "tty1" ];
       };
       memory_machine = machine_value (import ./memory_machine memory_settings);
+      memory_image = disk_image.image memory_machine;
       generation = store_generation // {
         closure = closureInfo { rootPaths = [ store_generation ]; };
-        memory_image = disk_image.image memory_machine;
+        inherit memory_image;
+        memory_stick = memory_stick memory_image;
       };
       boot_entry = flavor: {
         generation = flavor_generation flavor;
@@ -529,6 +532,7 @@ let
     memory_machine = settings: machine_value (import ./memory_machine settings);
     inherit emulation;
     disk_image = disk_image.image;
+    inherit memory_stick;
     account = account_value;
     inherit packages;
     extension = platform_extension;

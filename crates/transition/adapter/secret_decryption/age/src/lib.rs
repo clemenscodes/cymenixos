@@ -40,22 +40,62 @@ impl From<()> for SecretDecryption {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+const DETAIL_PREFIXES: [&str; 3] = ["Name:", "PIN policy:", "Touch policy:"];
+const RECIPIENT_PREFIX: &str = "age1yubikey1";
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 struct CardSlot {
     serial: String,
     slot: String,
+    details: Vec<String>,
+    recipient: String,
+}
+
+impl fmt::Display for CardSlot {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "PIV of the card with serial {}, slot {} of age-plugin-yubikey",
+            self.serial, self.slot
+        )?;
+        if !self.details.is_empty() {
+            write!(formatter, " ({})", self.details.join(", "))?;
+        }
+        if !self.recipient.is_empty() {
+            write!(formatter, ", recipient {}", self.recipient)?;
+        }
+        Ok(())
+    }
 }
 
 fn card_slots(listing: &str) -> Vec<CardSlot> {
-    listing
-        .lines()
-        .filter_map(|line| line.trim_start_matches('#').trim().strip_prefix("Serial: "))
-        .filter_map(|rest| rest.split_once(", Slot: "))
-        .map(|(serial, slot)| CardSlot {
-            serial: serial.trim().to_owned(),
-            slot: slot.trim().to_owned(),
-        })
-        .collect()
+    let mut slots: Vec<CardSlot> = Vec::new();
+    for line in listing.lines() {
+        let text = line.trim_start_matches('#').trim();
+        if let Some((serial, slot)) = text
+            .strip_prefix("Serial: ")
+            .and_then(|rest| rest.split_once(", Slot: "))
+        {
+            slots.push(CardSlot {
+                serial: serial.trim().to_owned(),
+                slot: slot.trim().to_owned(),
+                ..CardSlot::default()
+            });
+            continue;
+        }
+        let Some(card_slot) = slots.last_mut() else {
+            continue;
+        };
+        if text.starts_with(RECIPIENT_PREFIX) {
+            text.clone_into(&mut card_slot.recipient);
+        } else if DETAIL_PREFIXES
+            .iter()
+            .any(|prefix| text.starts_with(prefix))
+        {
+            card_slot.details.push(text.to_owned());
+        }
+    }
+    slots
 }
 
 fn identity_lines(text: &str) -> Vec<String> {
@@ -82,6 +122,7 @@ fn try_read_identities(encrypted_file: &str) -> Result<Vec<String>, Error> {
     let listing = try_run(PLUGIN_PROGRAM, &["--list-all"])?;
     let mut identities = Vec::new();
     for card_slot in card_slots(&listing) {
+        writeln!(io::stderr(), "Offered to age: the {card_slot}.").ok();
         let arguments = [
             "--identity",
             "--serial",
@@ -105,8 +146,14 @@ impl secret_decryption::SecretDecryption for SecretDecryption {
     type Error = Error;
 
     fn try_decrypt_secret(&self, encrypted_file: &str) -> Result<String, Self::Error> {
-        writeln!(io::stderr(), "The card decrypts {encrypted_file}.").ok();
         let identities = try_read_identities(encrypted_file)?;
+        writeln!(
+            io::stderr(),
+            "age decrypts {encrypted_file}: the PIV of the card whose recipient the file names \
+             asks for its PIV PIN, not the FIDO2 PIN, and for a touch where its touch policy \
+             demands one."
+        )
+        .ok();
         let identity_text = identities.join("\n") + "\n";
         let mut decryption = Command::new(DECRYPTION_PROGRAM)
             .args(["--decrypt", "--identity", "-", encrypted_file])
@@ -150,13 +197,39 @@ mod tests {
             CardSlot {
                 serial: "31861924".to_owned(),
                 slot: "1".to_owned(),
+                details: vec!["Name: matcha".to_owned()],
+                recipient:
+                    "age1yubikey1qfu5sktv22ysjtktcmuva3vly8q05jrfwaeqx90allej36ae9a5avrknrqd"
+                        .to_owned(),
             },
             CardSlot {
                 serial: "27450112".to_owned(),
                 slot: "2".to_owned(),
+                ..CardSlot::default()
             },
         ];
         assert_eq!(slots, expectation);
+    }
+
+    #[test]
+    fn a_slot_names_its_card_its_policies_and_its_recipient() {
+        let listing = "#       Serial: 31861924, Slot: 1\n\
+                       #         Name: matcha\n\
+                       #      Created: Sun, 01 Jan 2026 00:00:00 +0000\n\
+                       #   PIN policy: Once   (A PIN is required once per session, if set)\n\
+                       # Touch policy: Always (A physical touch is required for every decryption)\n\
+                       age1yubikey1q\n";
+
+        let slots = card_slots(listing);
+
+        let expectation = "PIV of the card with serial 31861924, slot 1 of age-plugin-yubikey \
+                           (Name: matcha, PIN policy: Once   (A PIN is required once per session, \
+                           if set), Touch policy: Always (A physical touch is required for every \
+                           decryption)), recipient age1yubikey1q";
+        assert_eq!(
+            slots.first().map(ToString::to_string).as_deref(),
+            Some(expectation)
+        );
     }
 
     #[test]

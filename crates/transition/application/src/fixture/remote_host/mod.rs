@@ -22,8 +22,8 @@ impl RemoteHostFixture {
         *self.failing_step.borrow_mut() = Some(step.to_owned());
     }
 
-    pub fn mark_image_presence(&self) {
-        *self.image_presence.borrow_mut() = Some(ImagePresence::Presence);
+    pub fn mark_image_presence(&self, presence: ImagePresence) {
+        *self.image_presence.borrow_mut() = Some(presence);
     }
 
     pub fn steps(&self) -> Vec<String> {
@@ -54,7 +54,11 @@ fn address_text(address: &RemoteAddress) -> String {
 impl RemoteHost for RemoteHostFixture {
     type Error = FixtureError;
 
-    fn try_read_image_presence(&self, _: &RemoteAddress) -> Result<ImagePresence, Self::Error> {
+    fn try_read_image_presence(
+        &self,
+        _: &RemoteAddress,
+        _: &str,
+    ) -> Result<ImagePresence, Self::Error> {
         Ok(self
             .image_presence
             .borrow()

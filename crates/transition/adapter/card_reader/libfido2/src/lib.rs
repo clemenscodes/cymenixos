@@ -71,9 +71,9 @@ fn try_run(program: &str, arguments: &[&str], input: &str) -> Result<String, Err
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn try_assert(device: &str, input: &str) -> Result<AssertionOutcome, Error> {
+fn try_assert(device: &CardDevice, input: &str) -> Result<AssertionOutcome, Error> {
     let output = Command::new("fido2-assert")
-        .args(["-G", "-r", "-h", device])
+        .args(["-G", "-r", "-h", &device.path])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -97,20 +97,49 @@ fn try_assert(device: &str, input: &str) -> Result<AssertionOutcome, Error> {
     Ok(AssertionOutcome::Refusal)
 }
 
-fn try_make_device_credential(device: &str, relying_party: &str) -> Result<(), Error> {
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+struct CardDevice {
+    path: String,
+    description: String,
+}
+
+impl fmt::Display for CardDevice {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "FIDO2 of {} at {}", self.description, self.path)
+    }
+}
+
+fn card_devices(listing: &str) -> Vec<CardDevice> {
+    listing
+        .lines()
+        .filter_map(|line| line.split_once(": "))
+        .map(|(path, rest)| CardDevice {
+            path: path.to_owned(),
+            description: rest
+                .rsplit_once('(')
+                .map_or(rest, |(_, name)| name.trim_end_matches(')'))
+                .to_owned(),
+        })
+        .collect()
+}
+
+fn note(text: &str) {
+    writeln!(std::io::stderr(), "{text}").ok();
+}
+
+fn try_make_device_credential(device: &CardDevice, relying_party: &str) -> Result<(), Error> {
     let input = format!("{CLIENT_DATA_HASH}\n{relying_party}\n{USER_NAME}\n{USER_IDENTIFIER}\n");
-    touch_request();
-    try_run("fido2-cred", &["-M", "-r", "-h", device], &input)?;
+    note(&format!(
+        "{device}: makes the resident credential of the relying party {relying_party}. It asks \
+         for the FIDO2 PIN of the card, not its PIV PIN, and for a touch."
+    ));
+    try_run("fido2-cred", &["-M", "-r", "-h", &device.path], &input)?;
     Ok(())
 }
 
-fn try_list_devices() -> Result<Vec<String>, Error> {
+fn try_list_devices() -> Result<Vec<CardDevice>, Error> {
     let listing = try_run("fido2-token", &["-L"], "")?;
-    let devices: Vec<String> = listing
-        .lines()
-        .filter_map(|line| line.split_once(": "))
-        .map(|(device, _)| device.to_owned())
-        .collect();
+    let devices = card_devices(&listing);
     if devices.is_empty() {
         return Err(program_error("fido2-token", &"no card is plugged in"));
     }
@@ -124,10 +153,6 @@ pub fn secrets(answer: &str) -> Vec<String> {
         .step_by(ASSERTION_LINES)
         .map(str::to_owned)
         .collect()
-}
-
-fn touch_request() {
-    writeln!(std::io::stderr(), "Touch the card.").ok();
 }
 
 impl card_reader::CardReader for CardReader {
@@ -150,12 +175,20 @@ impl card_reader::CardReader for CardReader {
             challenge.relying_party, challenge.salt
         );
         let mut found_secrets = Vec::new();
+        let relying_party = &challenge.relying_party;
         for device in try_list_devices()? {
-            touch_request();
+            let request = format!(
+                "{device}: reads the hmac-secret of the relying party {relying_party}. No PIN, \
+                 touch the card."
+            );
+            note(&request);
             let outcome = match try_assert(&device, &input)? {
                 AssertionOutcome::CredentialAbsence if absence == CredentialAbsence::Creation => {
-                    try_make_device_credential(&device, &challenge.relying_party)?;
-                    touch_request();
+                    note(&format!(
+                        "{device}: keeps no credential of the relying party {relying_party}."
+                    ));
+                    try_make_device_credential(&device, relying_party)?;
+                    note(&request);
                     try_assert(&device, &input)?
                 }
                 outcome => outcome,
@@ -171,6 +204,20 @@ impl card_reader::CardReader for CardReader {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_device_of_the_listing_names_its_product() {
+        let listing =
+            "/dev/hidraw5: vendor=0x1050, product=0x0407 (Yubico YubiKey OTP+FIDO+CCID)\n";
+
+        let devices = card_devices(listing);
+
+        let texts: Vec<String> = devices.iter().map(ToString::to_string).collect();
+        assert_eq!(
+            texts,
+            vec!["FIDO2 of Yubico YubiKey OTP+FIDO+CCID at /dev/hidraw5".to_owned()]
+        );
+    }
 
     #[test]
     fn the_secret_of_every_assertion_is_its_sixth_line() {

@@ -9,6 +9,7 @@ pub struct RemoteAddress {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ImagePresence {
     Presence,
+    Staleness,
     Absence,
 }
 
@@ -34,6 +35,7 @@ pub trait RemoteHost {
     fn try_read_image_presence(
         &self,
         address: &RemoteAddress,
+        image: &str,
     ) -> Result<ImagePresence, Self::Error>;
 
     fn try_send_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error>;

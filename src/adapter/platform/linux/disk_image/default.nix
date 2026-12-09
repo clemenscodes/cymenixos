@@ -95,6 +95,7 @@ let
       installPhase = ''
         mkdir "$out"
         mv ${disk_names} "$out/"
+        printf '%s\n' ${machine.generation} > "$out/generation"
       '';
     };
 in
