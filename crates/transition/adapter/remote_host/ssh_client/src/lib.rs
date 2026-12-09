@@ -251,6 +251,12 @@ fn start_command() -> String {
 }
 
 impl RemoteHost {
+    fn try_create_control_directory(&self) -> Result<(), Error> {
+        fs::create_dir_all(&self.known_hosts_directory).map_err(|error| {
+            command_error(&self.known_hosts_directory.display().to_string(), &error)
+        })
+    }
+
     fn known_hosts_file(&self, address: &RemoteAddress) -> PathBuf {
         let name = format!("{}-{}", address.host, address.port);
         self.known_hosts_directory.join(name)
@@ -319,6 +325,7 @@ impl RemoteHost {
         remote_command: &str,
         input: Stdio,
     ) -> Result<(), Error> {
+        self.try_create_control_directory()?;
         let status = self
             .session(address, kind)
             .arg(remote_command)
@@ -342,6 +349,7 @@ impl RemoteHost {
     }
 
     fn try_keep_firmware_measurements(&self, address: &RemoteAddress) -> Result<(), Error> {
+        self.try_create_control_directory()?;
         let measurements_file = self.measurements_file(address);
         let reading = format!(
             "if [ -e /sys/kernel/security/tpm0 ] || mount -t securityfs securityfs \
@@ -417,6 +425,7 @@ impl RemoteHost {
         text: &str,
         target_name: &str,
     ) -> Result<(), Error> {
+        self.try_create_control_directory()?;
         let remote_command = format!(
             "umask 077 && mkdir -p {DEPLOYMENT_DIRECTORY} && \
              cat > {DEPLOYMENT_DIRECTORY}/{target_name}"
@@ -452,9 +461,7 @@ impl remote_host::RemoteHost for RemoteHost {
         let Ok(expected_generation) = fs::read_to_string(&generation_file) else {
             return Ok(ImagePresence::Absence);
         };
-        fs::create_dir_all(&self.known_hosts_directory).map_err(|error| {
-            command_error(&self.known_hosts_directory.display().to_string(), &error)
-        })?;
+        self.try_create_control_directory()?;
         let probe_hosts = self.probe_hosts_file(address);
         if probe_hosts.exists() {
             fs::remove_file(&probe_hosts)
@@ -494,9 +501,7 @@ impl remote_host::RemoteHost for RemoteHost {
 
     fn try_send_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error> {
         let start = Instant::now();
-        fs::create_dir_all(&self.known_hosts_directory).map_err(|error| {
-            command_error(&self.known_hosts_directory.display().to_string(), &error)
-        })?;
+        self.try_create_control_directory()?;
         let file = File::open(image).map_err(|error| command_error(image, &error))?;
         let remote_command = format!(
             "mkdir -p {DEPLOYMENT_DIRECTORY} && \
@@ -519,6 +524,7 @@ impl remote_host::RemoteHost for RemoteHost {
         address: &RemoteAddress,
         secrets: &[SecretPlacement],
     ) -> Result<(), Self::Error> {
+        self.try_create_control_directory()?;
         let mut contents = Vec::new();
         for secret in secrets {
             let bytes =
@@ -553,9 +559,7 @@ impl remote_host::RemoteHost for RemoteHost {
 
     fn try_start_image(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
         let known_hosts = self.known_hosts_file(address);
-        fs::create_dir_all(&self.known_hosts_directory).map_err(|error| {
-            command_error(&self.known_hosts_directory.display().to_string(), &error)
-        })?;
+        self.try_create_control_directory()?;
         if known_hosts.exists() {
             fs::remove_file(&known_hosts)
                 .map_err(|error| command_error(&known_hosts.display().to_string(), &error))?;
@@ -612,6 +616,7 @@ impl remote_host::RemoteHost for RemoteHost {
     }
 
     fn try_send_closure(&self, address: &RemoteAddress, closure: &str) -> Result<(), Self::Error> {
+        self.try_create_control_directory()?;
         let start = Instant::now();
         let store_paths_file = format!("{closure}/store-paths");
         let store_paths_text = fs::read_to_string(&store_paths_file)
@@ -729,6 +734,7 @@ impl remote_host::RemoteHost for RemoteHost {
         address: &RemoteAddress,
         installation: &RemoteInstallation,
     ) -> Result<(), Self::Error> {
+        self.try_create_control_directory()?;
         if let Some(key_file) = &installation.key_file {
             self.try_send_file(address, key_file, "key")?;
         }
@@ -781,6 +787,7 @@ impl remote_host::RemoteHost for RemoteHost {
     }
 
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error> {
+        self.try_create_control_directory()?;
         let remote_command = format!("cat {CHALLENGE_FILE}");
         let output = self
             .session(address, HostKind::Endpoint)
@@ -799,6 +806,7 @@ impl remote_host::RemoteHost for RemoteHost {
     }
 
     fn try_await_endpoint(&self, address: &RemoteAddress) -> Result<String, Self::Error> {
+        self.try_create_control_directory()?;
         let start = Instant::now();
         writeln!(
             std::io::stderr(),
@@ -829,6 +837,7 @@ impl remote_host::RemoteHost for RemoteHost {
     }
 
     fn try_open_shell(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
+        self.try_create_control_directory()?;
         self.source_host.set(SourceHost::RunningSystem);
         let start = Instant::now();
         writeln!(
@@ -866,6 +875,7 @@ impl remote_host::RemoteHost for RemoteHost {
     }
 
     fn try_send_unlock_line(&self, address: &RemoteAddress, line: &str) -> Result<(), Self::Error> {
+        self.try_create_control_directory()?;
         let mut child = self
             .session(address, HostKind::Endpoint)
             .arg(UNLOCK_PROGRAM)
@@ -883,6 +893,7 @@ impl remote_host::RemoteHost for RemoteHost {
     }
 
     fn try_admit_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error> {
+        self.try_create_control_directory()?;
         let remote_command = self.source_command(ADMISSION_COMMAND);
         let mut child = self
             .session(address, HostKind::Source)
