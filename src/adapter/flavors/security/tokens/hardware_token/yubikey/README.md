@@ -15,4 +15,8 @@ machine.
 
 The touch detector is a service of the graphical session of every account. It notices when a key
 waits for a touch to sign, to decrypt or to authenticate, shows a notification through libnotify,
-and offers the same event on its socket below the runtime directory of the account.
+and offers the same event on its socket below the runtime directory of the account. It never
+watches SSH: its watcher would move the socket `SSH_AUTH_SOCK` of the agent aside and put a proxy in
+its place, and once that agent restarts, as at a switch, the proxy reaches no agent, accepts no
+connection any more and leaves every client of SSH waiting, `git` among them. The platform patches
+the detector with the switch `YUBIKEY_TOUCH_DETECTOR_NOSSH`, which the service sets.

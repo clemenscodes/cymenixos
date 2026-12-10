@@ -1,0 +1,14 @@
+--- a/detector/ssh.go	2026-12-10 17:16:36.841211969 +0100
++++ b/detector/ssh.go	2026-12-10 17:16:36.885256415 +0100
+@@ -13,6 +13,11 @@
+ 
+ // WatchSSH watches for hints that YubiKey is maybe waiting for a touch on a SSH auth request
+ func WatchSSH(requestGPGCheck chan bool, exits *sync.Map) {
++	if os.Getenv("YUBIKEY_TOUCH_DETECTOR_NOSSH") != "" {
++		log.Debug("SSH watcher is disabled by YUBIKEY_TOUCH_DETECTOR_NOSSH")
++		return
++	}
++
+ 	socketFile := os.Getenv("SSH_AUTH_SOCK")
+ 
+ 	if socketFile == "" {

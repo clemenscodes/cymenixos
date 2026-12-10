@@ -57,6 +57,13 @@ in
     expectation = "1";
   }
   {
+    name =
+      "the touch detector never takes the socket of the agent of SSH, since a restart of that"
+      + " agent would leave its proxy accepting no connection";
+    outcome = detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_NOSSH;
+    expectation = "1";
+  }
+  {
     name = "a yubikey hands the hierarchy the tools of the keys";
     outcome = map package_name hierarchy.programs;
     expectation = [

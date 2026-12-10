@@ -33,6 +33,7 @@ let
     environment = {
       YUBIKEY_TOUCH_DETECTOR_LIBNOTIFY = "1";
       YUBIKEY_TOUCH_DETECTOR_NOSOCKET = "";
+      YUBIKEY_TOUCH_DETECTOR_NOSSH = "1";
       YUBIKEY_TOUCH_DETECTOR_VERBOSE = "";
     };
   };

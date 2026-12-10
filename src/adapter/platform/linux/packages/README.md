@@ -67,7 +67,10 @@ in `/usr/lib/lv2`, each through the `driverLink` of `/usr` or the replaced path,
 `ffmpeg-headless` name no `/run/opengl-driver/lib` in their runtime path, and `openssh` calls
 `passwd` at `/usr/bin/passwd`, its own path outside NixOS. glibc, dbus, kmod, linux-pam, util-linux
 and at-spi2-core keep the paths of NixOS nixpkgs compiles into them, which reach nothing on a
-machine of CymenixOS, since building them anew builds the whole system anew. `podman` links the
+machine of CymenixOS, since building them anew builds the whole system anew.
+`yubikey-touch-detector` gains the switch `YUBIKEY_TOUCH_DETECTOR_NOSSH` of
+`foreign_code/touch-detector-ssh-watcher.patch`, which keeps it from moving the socket of the agent
+of SSH aside for a proxy that fails once that agent restarts. `podman` links the
 `libelogind` of the platform where nixpkgs gives it `libsystemd`, through an overridable copy that
 takes the arguments podman passes to `libsystemd`, such as `withCompression`. `device_mapper_rules`
 are the rules of eudev that `lvm2` ships for the devices of the device mapper, `10-dm.rules`,

@@ -94,6 +94,7 @@ let
     xdg-desktop-portal-termfilechooser
     xkbcomp
     xkeyboard_config
+    yubikey-touch-detector
     xwayland
     zfs
     zsh
@@ -572,6 +573,11 @@ let
           previous.postFixup;
     });
     openssh = openssh.override { isNixos = false; };
+    yubikey-touch-detector = yubikey-touch-detector.overrideAttrs (previous: {
+      patches = (previous.patches or [ ]) ++ [
+        ./foreign_code/touch-detector-ssh-watcher.patch
+      ];
+    });
     dri-pkgconfig-stub = dri-pkgconfig-stub.override { mesa = hierarchy_drivers; };
     libva = libva.override { mesa = hierarchy_drivers; };
     libva-minimal = libva-minimal.override { mesa = hierarchy_drivers; };
