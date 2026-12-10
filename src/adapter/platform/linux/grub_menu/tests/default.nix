@@ -447,6 +447,24 @@ in
     };
   }
   {
+    name =
+      "the start empties the environment block through boot-environment, which writes it only "
+      + "where the menu exists, so a system without boot files, as the one in memory, starts";
+    outcome =
+      let
+        start_steps = (builtins.head plain_outcome.contributions).value.steps.start;
+        environment_step = named_step start_steps "boot_environment";
+      in
+      {
+        program = baseNameOf environment_step.invocation.program;
+        inherit (environment_step) predecessors;
+      };
+    expectation = {
+      program = "boot-environment";
+      predecessors = [ "mount /boot/" ];
+    };
+  }
+  {
     name = "a GRUB without an EFI system partition, as grub_bios, loads no driver of the firmware";
     outcome = step_names bios_driver_steps;
     expectation = [ "boot_signature" ];

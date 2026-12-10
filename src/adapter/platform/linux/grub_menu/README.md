@@ -32,8 +32,11 @@ signatures, so an unsigned block lets choose only among the signed entries. Wher
 names an entry, such as `flavors>eac>eac-16`, which `cymenixos next eac 16` writes, GRUB starts
 that entry once, empties `next_entry` and writes the block back with `save_env`, where its disk
 admits the write of GRUB, so the start after it is the default again. GRUB writes onto no volume of
-LVM, so the step `boot_environment` of the start of the machine writes the empty block over the
-file as well, which makes the entry of `cymenixos next` last for one start everywhere. It follows
+LVM, so the step `boot_environment` of the start of the machine, the program `boot-environment`,
+writes the empty block over the file as well, which makes the entry of `cymenixos next` last for
+one start everywhere. It writes only where the directory of the menu exists, so a machine without
+boot files, such as the system in memory of a deployment, whose writer removes them, starts all the
+same instead of ending its start in the rescue at that step. It follows
 the mount of the boot files in the start, or the activation alone where the `mount_plan` of the
 file system of the boot files is `initramfs`, as for a dataset of ZFS. The core
 image of GRUB contains `loadenv` for both commands. The boot writes the block of 1024 bytes empty, and the signature

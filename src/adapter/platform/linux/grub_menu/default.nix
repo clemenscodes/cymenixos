@@ -358,12 +358,19 @@ let
           [ "activation" ]
         else
           [ (storage.mount_step_name files.mount_point) ];
+      environment_program = packages.writeShellApplication {
+        name = "boot-environment";
+        runtimeInputs = [ packages.coreutils ];
+        text = ''
+          if [ -d "${dirOf environment_path}" ]; then
+            cp ${empty_environment} "${environment_path}"
+          fi
+        '';
+      };
       environment_step =
-        process.program_step "boot_environment" "${packages.coreutils}/bin/cp"
-          [
-            "${empty_environment}"
-            environment_path
-          ]
+        process.program_step "boot_environment"
+          "${environment_program}/bin/boot-environment"
+          [ ]
           environment_predecessors;
     in
     {
