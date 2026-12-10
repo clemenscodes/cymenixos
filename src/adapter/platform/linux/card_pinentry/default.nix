@@ -16,28 +16,45 @@ writeShellApplication {
   ];
   text = ''
     person_identifier="''${SUDO_UID:-$(id -u)}"
+    caller_pid="$PPID"
     reply_directory=$(mktemp --directory)
     agent_pids=()
+    watcher_pid=""
+    stop_process() {
+      stopped_pid="$1"
+      if [ -d "/proc/$stopped_pid" ]; then
+        if ! kill "$stopped_pid"; then
+          echo "card-pinentry: process $stopped_pid ended before its stop" >&2
+        fi
+      fi
+    }
     release() {
       for agent_pid in "''${agent_pids[@]}"; do
-        if [ -d "/proc/$agent_pid" ]; then
-          kill "$agent_pid"
-        fi
+        stop_process "$agent_pid"
       done
+      agent_pids=()
+      if [ -n "$watcher_pid" ]; then
+        stop_process "$watcher_pid"
+      fi
+      watcher_pid=""
+    }
+    leave() {
+      release
       rm --recursive --force "$reply_directory"
     }
-    trap release EXIT
+    trap leave EXIT
+    trap 'exit 1' TERM INT HUP
+    watch_caller() {
+      while [ -d "/proc/$caller_pid" ]; do
+        sleep 1
+      done
+      kill -TERM "$$"
+    }
     description="PIN+of+the+card"
     prompt="PIN"
-    ask_agent() {
-      agent_socket="$1"
-      reply_file="$2"
-      gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
-        "GET_PASSPHRASE --data X X $prompt $description" /bye < /dev/null > "$reply_file"
-      grep --quiet '^D ' "$reply_file"
-    }
     card_pin() {
-      agent_pids=()
+      release
+      declare -A reply_files=()
       reply_number=0
       agent_sockets=("/run/user/$person_identifier/gnupg/S.gpg-agent"
         "/run/user/$person_identifier"/gnupg-remote/*/S.gpg-agent)
@@ -47,15 +64,25 @@ writeShellApplication {
       for agent_socket in "''${agent_sockets[@]}"; do
         if [ -S "$agent_socket" ]; then
           reply_number=$((reply_number + 1))
-          ask_agent "$agent_socket" "$reply_directory/reply.$reply_number" &
+          reply_file="$reply_directory/reply.$reply_number"
+          gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
+            "GET_PASSPHRASE --data X X $prompt $description" /bye \
+            < /dev/null > "$reply_file" &
           agent_pids+=("$!")
+          reply_files[$!]="$reply_file"
         fi
       done
-      answer_presence=0
-      while [ "''${#agent_pids[@]}" -gt 0 ] && [ "$answer_presence" -eq 0 ]; do
+      watch_caller &
+      watcher_pid="$!"
+      pin_line=""
+      while [ "''${#agent_pids[@]}" -gt 0 ] && [ -z "$pin_line" ]; do
         finished_pid=""
-        if wait -n -p finished_pid "''${agent_pids[@]}"; then
-          answer_presence=1
+        agent_status=0
+        if ! wait -n -p finished_pid "''${agent_pids[@]}"; then
+          agent_status=1
+        fi
+        if [ -z "$finished_pid" ]; then
+          break
         fi
         remaining_pids=()
         for agent_pid in "''${agent_pids[@]}"; do
@@ -64,19 +91,14 @@ writeShellApplication {
           fi
         done
         agent_pids=("''${remaining_pids[@]}")
-      done
-      for agent_pid in "''${agent_pids[@]}"; do
-        if [ -d "/proc/$agent_pid" ]; then
-          kill "$agent_pid"
+        reply_file="''${reply_files[$finished_pid]}"
+        if [ "$agent_status" -eq 0 ]; then
+          if ! pin_line=$(grep --max-count 1 '^D ' "$reply_file"); then
+            pin_line=""
+          fi
         fi
       done
-      agent_pids=()
-      pin_line=""
-      for reply_file in "$reply_directory"/reply.*; do
-        if [ -f "$reply_file" ] && pin_line=$(grep --max-count 1 '^D ' "$reply_file"); then
-          break
-        fi
-      done
+      release
       rm --force "$reply_directory"/reply.*
       if [ -z "$pin_line" ]; then
         echo "ERR 83886179 no agent gave the PIN of the card"

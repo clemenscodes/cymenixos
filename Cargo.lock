@@ -1757,6 +1757,7 @@ dependencies = [
 name = "transition_adapter_passphrase_source_pinentry"
 version = "0.1.0"
 dependencies = [
+ "rustix",
  "transition_application",
 ]
 

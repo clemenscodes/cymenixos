@@ -16,4 +16,6 @@ impl PassphraseSource for PassphraseSourceFixture {
     fn try_read_new_passphrase(&self, _: &str) -> Result<String, Self::Error> {
         Ok(self.passphrase.clone())
     }
+
+    fn stop_requests(&self) {}
 }

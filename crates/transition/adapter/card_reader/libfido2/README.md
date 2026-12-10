@@ -48,7 +48,8 @@ line `cymenixos: secret <secret>`.
 The cards here answer in a thread of the request itself, so `fido2-cred` keeps the terminal of the
 person. The first place whose cards answer wins: for a secret, the first place that yields at least
 one, and for a credential, the first place that makes it. The adapter then stops the others: it
-sends `SIGTERM` to every program of libfido2 it runs here, and it closes the standard input of every
+sends `SIGTERM` to every program of libfido2 it runs here and stops every request of the port
+`PassphraseSource` that still waits for a PIN here, and it closes the standard input of every
 session of SSH that has not ended, which ends the request on that machine. Where only the cards here
 are reachable, nothing races, and the requests behave as before. Where no place answers, the error
 names every place.

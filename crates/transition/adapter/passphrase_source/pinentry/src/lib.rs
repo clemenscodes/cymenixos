@@ -4,9 +4,16 @@ use std::io;
 use std::io::BufRead as _;
 use std::io::BufReader;
 use std::io::Write as _;
+use std::process::Child;
 use std::process::Command;
 use std::process::Stdio;
+use std::sync::Mutex;
+use std::sync::MutexGuard;
 
+use rustix::io::Errno;
+use rustix::process::Pid;
+use rustix::process::Signal;
+use rustix::process::kill_process;
 use transition_application::port::passphrase_source;
 
 const PROGRAM_VARIABLE: &str = "PINENTRY_PROGRAM";
@@ -32,12 +39,23 @@ impl fmt::Display for Error {
 
 impl core::error::Error for Error {}
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
-pub struct PassphraseSource;
+#[derive(Debug, Default)]
+pub struct PassphraseSource {
+    requests: Mutex<Vec<Pid>>,
+}
 
 impl From<()> for PassphraseSource {
     fn from((): ()) -> Self {
-        Self
+        Self::default()
+    }
+}
+
+impl PassphraseSource {
+    fn requests(&self) -> MutexGuard<'_, Vec<Pid>> {
+        match self.requests.lock() {
+            Ok(requests) => requests,
+            Err(poisoned) => poisoned.into_inner(),
+        }
     }
 }
 
@@ -95,24 +113,13 @@ impl passphrase_source::PassphraseSource for PassphraseSource {
             .stdout(Stdio::piped())
             .spawn()
             .map_err(|cause| Error::Exchange { cause })?;
-        let requests = format!(
-            "SETDESC {}\nSETPROMPT Passphrase\nGETPIN\nBYE\n",
-            escaped_text(prompt.trim_end())
-        );
-        if let Some(mut input) = child.stdin.take() {
-            input
-                .write_all(requests.as_bytes())
-                .map_err(|cause| Error::Exchange { cause })?;
-        }
-        let mut reply = String::new();
-        if let Some(output) = child.stdout.take() {
-            for line in BufReader::new(output).lines() {
-                let line = line.map_err(|cause| Error::Exchange { cause })?;
-                reply.push_str(&line);
-                reply.push('\n');
-            }
-        }
-        child.wait().map_err(|cause| Error::Exchange { cause })?;
+        let request = Pid::from_child(&child);
+        self.requests().push(request);
+        let reply = try_exchange(&mut child, prompt);
+        let ending = child.wait();
+        self.requests().retain(|running| *running != request);
+        let reply = reply?;
+        ending.map_err(|cause| Error::Exchange { cause })?;
         passphrase_line(&reply)
     }
 
@@ -124,6 +131,38 @@ impl passphrase_source::PassphraseSource for PassphraseSource {
         }
         Ok(passphrase)
     }
+
+    fn stop_requests(&self) {
+        let requests = self.requests().clone();
+        for request in requests {
+            match kill_process(request, Signal::TERM) {
+                Ok(()) => {}
+                Err(error) if error == Errno::SRCH => {}
+                Err(error) => eprintln!("cymenixos: pinentry {request:?} not stopped: {error}"),
+            }
+        }
+    }
+}
+
+fn try_exchange(child: &mut Child, prompt: &str) -> Result<String, Error> {
+    let requests = format!(
+        "SETDESC {}\nSETPROMPT Passphrase\nGETPIN\nBYE\n",
+        escaped_text(prompt.trim_end())
+    );
+    if let Some(mut input) = child.stdin.take() {
+        input
+            .write_all(requests.as_bytes())
+            .map_err(|cause| Error::Exchange { cause })?;
+    }
+    let mut reply = String::new();
+    if let Some(output) = child.stdout.take() {
+        for line in BufReader::new(output).lines() {
+            let line = line.map_err(|cause| Error::Exchange { cause })?;
+            reply.push_str(&line);
+            reply.push('\n');
+        }
+    }
+    Ok(reply)
 }
 
 #[cfg(test)]
@@ -146,6 +185,15 @@ mod tests {
         let outcome = passphrase_line(reply);
 
         assert!(outcome.is_err());
+    }
+
+    #[test]
+    fn a_source_starts_without_a_running_request() {
+        let source = PassphraseSource::from(());
+
+        let requests = source.requests().clone();
+
+        assert_eq!(requests, Vec::new());
     }
 
     #[test]

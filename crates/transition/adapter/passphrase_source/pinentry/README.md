@@ -7,3 +7,8 @@ program that `PINENTRY_PROGRAM` names, such as `card-pinentry` of the platform, 
 passphrase, such as the one `cymenixos unlock` sends to another machine, comes from the pinentry of
 the machine the person works at and never from a terminal. A new passphrase is asked twice and
 refused where the answers differ.
+
+It keeps the identifier of every pinentry it runs while that runs, and `stop_requests` sends each
+`SIGTERM`, so a request that lost a race, such as the reading of the FIDO2 PIN of a card here while
+the card of another machine answered, ends its pinentry, which `card-pinentry` turns into the end of
+the prompt on every machine it asked.

@@ -14,3 +14,14 @@ is ever read from a terminal.
 Where `CARD_AGENT_SOCKET` names a socket, it asks that agent alone, so a request for the PIN of the
 card of one machine, such as a worker of the decryption of `cymenixos` for a card forwarded from
 that machine, appears only on the screen next to that card.
+
+A request that did not answer ends by the end of its own `gpg-connect-agent`, never of a shell
+around it: the agent of GnuPG watches the connection of its client while its pinentry waits for
+`GETPIN`, and sends the pinentry `SIGINT` once that connection reaches its end, as
+`agent/call-pinentry.c` of GnuPG 2.4.9 does in `watch_sock`, also through a socket that SSH
+forwards, whose end SSH passes on to the agent of the other machine. `pinentry-gnome3` ends on
+`SIGINT`, and the prompter of gcr closes its window once its caller vanishes from the bus. So every
+request runs `gpg-connect-agent` itself in the background and is stopped by its own identifier.
+The program stops every request it started once one answers, once it receives `SIGTERM`, `SIGINT`
+or `SIGHUP`, and once its caller ends, which it checks every second, so a race whose client lost or
+gave up closes the pinentry of every machine.

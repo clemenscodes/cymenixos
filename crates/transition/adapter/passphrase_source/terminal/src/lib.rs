@@ -63,4 +63,6 @@ impl passphrase_source::PassphraseSource for PassphraseSource {
         }
         Ok(passphrase)
     }
+
+    fn stop_requests(&self) {}
 }

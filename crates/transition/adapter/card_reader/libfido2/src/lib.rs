@@ -610,6 +610,7 @@ impl<P: PassphraseSource + Sync> CardReader<P> {
                     let finished: Vec<usize> = outcomes.iter().map(|done| done.position).collect();
                     if !finished.contains(&0) {
                         self.children.stop_children();
+                        self.passphrase_source.stop_requests();
                     }
                     for (position, input) in inputs.iter_mut().enumerate() {
                         if !finished.contains(&position) {
