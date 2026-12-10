@@ -39,12 +39,13 @@ in
     expectation = null;
   }
   {
-    name = "the places name the eight directories of a desktop by default";
+    name = "the places name the nine directories of a desktop by default";
     outcome = attrNames settings.places;
     expectation = [
       "desktop"
       "documents"
       "downloads"
+      "games"
       "music"
       "pictures"
       "projects"

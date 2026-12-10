@@ -14,6 +14,7 @@ let
     desktop = "Desktop";
     documents = "Documents";
     downloads = "Downloads";
+    games = "Games";
     music = "Music";
     pictures = "Pictures";
     projects = "Projects";
