@@ -26,32 +26,38 @@ let
 in
 [
   {
-    name = "the multiplexer of the shell belongs to a user";
+    name = "a multiplexer of the shell belongs to a user";
     outcome = port.markers;
     expectation = [ cymenixos.authority.account_marker ];
   }
   {
-    name = "replacing the multiplexer of the shell costs an activation";
+    name = "replacing a multiplexer of the shell costs an activation";
     outcome = port.adapter_cost;
     expectation = cost.activation;
   }
   {
-    name = "a flavor may leave the multiplexer of the shell out";
+    name = "a flavor may leave the multiplexers of the shell out";
     outcome = port.presence;
     expectation = presence.option;
   }
   {
-    name = "the multiplexer of the shell has no entries";
-    outcome = port.entry;
-    expectation = null;
+    name = "a flavor selects its multiplexers side by side as a list of adapters";
+    outcome = {
+      cardinality = port.adapters.name;
+      inherit (port) entry;
+    };
+    expectation = {
+      cardinality = "list";
+      entry = null;
+    };
   }
   {
-    name = "the multiplexer of the shell has no settings of its own";
+    name = "a multiplexer of the shell has no settings of its own";
     outcome = setting_errors { package = "starship"; };
     expectation = [ "field_excess" ];
   }
   {
-    name = "the multiplexer receives no label by default";
+    name = "a multiplexer receives no label by default";
     outcome = filling {
       type = port.reception.structure;
       value = { };
@@ -81,7 +87,7 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the multiplexer offers nothing";
+    name = "a multiplexer offers nothing";
     outcome = port.interface.fields;
     expectation = { };
   }

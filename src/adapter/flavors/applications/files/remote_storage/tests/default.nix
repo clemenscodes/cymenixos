@@ -29,9 +29,9 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "the remote storage has no entry";
-    outcome = remote_storage.entry;
-    expectation = null;
+    name = "every client of the remote storage is one of a list of adapters";
+    outcome = remote_storage.adapters.name;
+    expectation = "list";
   }
   {
     name = "a remote storage states its name and its service";

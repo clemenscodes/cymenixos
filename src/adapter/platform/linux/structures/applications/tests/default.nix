@@ -1,12 +1,20 @@
 { core, platform }:
 let
-  inherit (platform.structures.applications) application;
+  inherit (platform.structures.applications) application tool_interface;
   inherit (core.module_system) filling type;
   application_errors =
     value:
     map (stated_error: stated_error.variant) (
       type.errors {
         type = application;
+        inherit value;
+      }
+    );
+  tool_errors =
+    value:
+    map (stated_error: stated_error.variant) (
+      type.errors {
+        type = tool_interface;
         inherit value;
       }
     );
@@ -33,5 +41,22 @@ in
       desktop_entry = null;
       media_types = [ ];
     };
+  }
+  {
+    name = "a tool states whether it is the default one";
+    outcome = tool_errors {
+      application.command = "kitty";
+      default = true;
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a tool is not the default one unless it states it";
+    outcome =
+      (filling {
+        type = tool_interface;
+        value.application.command = "kitty";
+      }).default;
+    expectation = false;
   }
 ]

@@ -58,6 +58,15 @@ let
   };
   efi_entry_steps = (builtins.head efi_entry_outcome.contributions).value.steps;
   bare_entry_outcome = outcome { } entry_contributions;
+  entryless_outcome = grub_menu.outcome {
+    inherit node;
+    contributions = [ ];
+    settings = fill { };
+    efi_system_directory = "/efi";
+  };
+  entryless_steps = (builtins.head entryless_outcome.contributions).value.steps;
+  selection_directory = "/nix/store/[^/]*-firmware-selection-eac/bin";
+  selection_pattern = "${selection_directory}/firmware-selection-eac";
   presence = pattern: text: match pattern text != null;
 in
 [
@@ -189,19 +198,29 @@ in
     };
   }
   {
-    name = "a GRUB of UEFI places the firmware entry of a flavor once it wrote its menu";
+    name = "a GRUB of UEFI places the entry of a flavor in the firmware and offers its selection";
     outcome = {
       signature = step_names efi_entry_steps.signature;
       inherit (efi_entry_outcome) errors;
+      selection = presence selection_pattern efi_entry_outcome.interface.firmware_selections.eac;
     };
     expectation = {
-      signature = [ "firmware entry eac" ];
+      signature = [
+        "firmware entry eac"
+        "firmware entry removal"
+      ];
       errors = [ ];
+      selection = true;
     };
   }
   {
     name = "a GRUB without an EFI system partition refuses a firmware entry";
     outcome = map (stated_error: stated_error.variant) bare_entry_outcome.errors;
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a GRUB of UEFI without a firmware entry removes every entry a flavor no longer states";
+    outcome = step_names entryless_steps.signature;
+    expectation = [ "firmware entry removal" ];
   }
 ]

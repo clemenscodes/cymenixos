@@ -11,9 +11,9 @@ let
 in
 [
   {
-    name = "every client of mail is an entry";
-    outcome = clients.entry;
-    expectation = "client";
+    name = "every client of mail is one of a list of adapters";
+    outcome = clients.adapters.name;
+    expectation = "list";
   }
   {
     name = "a client of mail is a role of a user";

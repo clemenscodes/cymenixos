@@ -17,4 +17,7 @@ port {
   settings = structure "users" {
     accounts = field (type.map linux.structures.login.login) { default = { }; };
   };
+  interface = structure "users interface" {
+    accounts = field (type.list type.text) { default = [ ]; };
+  };
 }

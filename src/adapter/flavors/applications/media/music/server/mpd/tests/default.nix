@@ -8,7 +8,7 @@ let
   inherit (fixture) instance program_names entry_paths;
   mpd =
     cymenixos.tree.nodes."flavors/applications/media/music/server".adapters.mpd;
-  key = "media.music.server";
+  key = "media.music.server.adapters.mpd";
   script_text = arguments: arguments.text;
   text_packages = cymenixos.packages // {
     writeShellApplication = script_text;
@@ -26,7 +26,9 @@ let
   text_services =
     let
       outcome = text_mpd.implementation {
+        node.default_server = null;
         settings = text_settings;
+        entries.adapter = "mpd";
         dependencies.directories.paths.music = "Music";
       };
     in
@@ -38,13 +40,17 @@ let
   configuration_pattern = ".*[|]g\" [\\]\n *\"(.*)\" > \"[$]runtime_directory/mpd[.]conf\"\n.*";
   flavor_server = applications: instance { inherit applications key; };
   directories.adapter = "xdg_user_dirs";
+  music.server = {
+    default_server = "mpd";
+    adapter = [ "mpd" ];
+  };
   server = flavor_server {
-    media.music.server.adapter = "mpd";
+    media = { inherit music; };
     files = { inherit directories; };
   };
   inherit (server) contributions interface;
   tunes_server = flavor_server {
-    media.music.server.adapter = "mpd";
+    media = { inherit music; };
     files.directories = directories // {
       places.music = "Tunes";
     };
@@ -52,7 +58,7 @@ let
   chosen_server = instance {
     applications = { };
     alice.applications = {
-      media.music.server.adapter = "mpd";
+      media = { inherit music; };
       files = { inherit directories; };
     };
     inherit key;
@@ -63,11 +69,11 @@ let
       service = head text_services;
     in
     head (match configuration_pattern service.invocation.program);
-  directory_absence = flavor_server { media.music.server.adapter = "mpd"; };
+  directory_absence = flavor_server { media = { inherit music; }; };
   directory_absence_error =
     user:
     let
-      place = "preferences.${user}.flavors.console.applications.media.music.server";
+      place = "preferences.${user}.flavors.console.applications.media.music.server.adapters.mpd";
       port = "flavors.(flavor).applications.files.directories";
     in
     "${place}: dependency directories needs a node of port ${port} with an adapter";
@@ -134,6 +140,7 @@ in
     name = "mpd plays the place music of the default directories of the person";
     outcome = interface;
     expectation = {
+      default = true;
       library.directory = "Music";
       socket = "\${XDG_RUNTIME_DIR}/mpd/socket";
       visualizer.pipe = "$HOME/.config/mpd/fifo";

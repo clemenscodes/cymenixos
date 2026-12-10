@@ -8,11 +8,11 @@ let
   };
   desktop = {
     adapter = "hyprland";
-    capture.colors.adapter = "hyprpicker";
+    capture.colors.adapter = [ "hyprpicker" ];
   };
   colors = fixture.instance {
     scope = "session";
-    key = "desktop.capture.colors";
+    key = "desktop.capture.colors.adapters.hyprpicker";
     flavor = fixture.desktop_flavor desktop;
   };
   values = path: contribution.values path colors.contributions;

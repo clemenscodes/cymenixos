@@ -326,7 +326,7 @@ adapter {
           ];
         })
         (contribution ports.flavors.startup.kernel {
-          blacklisted_modules = [ "usblp" ];
+          modules.refusals = [ "usblp" ];
         })
         (contribution ports.flavors.base.hierarchy {
           programs = [

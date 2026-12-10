@@ -1,18 +1,18 @@
 # VS Code
 
-The adapter `vscode` of the port `flavors.(flavor).applications.text.editors.(editor)`: Visual
-Studio Code, from the package of its settings, `vscode` of nixpkgs by default, a program of the
-person, started as `code` from `code.desktop`. It depends on the keyring of its flavor,
+The adapter `vscode` of the port `flavors.(flavor).applications.text.editors`: Visual Studio Code,
+from the package of its settings, `vscode` of nixpkgs by default, a program of the person, started
+as `code` from `code.desktop`. It depends on the keyring of its flavor,
 `flavors.(flavor).security.keyring`: where the flavor has one, VS Code starts with
 `--password-store=gnome-libsecret` and keeps its secrets there, since it recognizes no keyring of
 its own under Hyprland. It starts with the `chromium_arguments` of `platform.applications` and the
 hint `--ozone-platform-hint=auto`, so it chooses Wayland itself in a session of Wayland and never
 runs through XWayland there, and X11 in a session of X11. It depends on no desktop, since the
 desktop receives the key bindings of the mail clients, which read the viewer of documents, which
-reads the editors, so a dependency of an editor on the desktop is a cycle. As the default editor of the
-collection, it states its command `code` in `EDITOR` in every session of its user. The alias `vsc`
-of the shell of the person runs `code .`. `.vscode` and `.config/Code` persist on a machine whose
-home is erased at every start.
+reads the editors, so a dependency of an editor on the desktop is a cycle. As the default editor of
+its node, it states its command `code` in `EDITOR` in every session of its user. The alias `vsc` of
+the shell of the person runs `code .`. `.vscode` and `.config/Code` persist on a machine whose home
+is erased at every start.
 
 Its setting `extensions` names the packages of its extensions in two lists and the settings of two
 of them:
@@ -37,13 +37,13 @@ build it again from the directory, with every extension the person installed by 
 runs the command line of the package itself, without the arguments of Chromium for the window,
 which the command line does not know.
 
-`.config/Code/User/settings.json` is `foreign_code/settings.json`, which turns off every update,
-the chat and its agents, telemetry and the italics of every theme, formats on save and keeps long
-histories in the terminal. The adapter adds the extensions the
-server over SSH installs, the server of rust-analyzer of nixpkgs, the program of `neovim.program`
-and the bindings of `which_key.bindings`, where they are stated. Where the person has a terminal,
-`flavors.(flavor).applications.terminal`, its command is the external terminal of VS Code;
-without one the line is left out.
+`.config/Code/User/settings.json` is `foreign_code/settings.json`, which turns off every update, the
+chat and its agents, telemetry and the italics of every theme, formats on save and keeps long
+histories in the terminal. The adapter adds the extensions the server over SSH installs, the server
+of rust-analyzer of nixpkgs, the program of `neovim.program` and the bindings of
+`which_key.bindings`, where they are stated. Where the person has a default terminal,
+`flavors.(flavor).applications.terminal`, its command is the external terminal of VS
+Code; without one the line is left out.
 
 The fonts follow the monospace font of `flavors.(flavor).appearance.fonts.monospace`, bound with
 the exception the node of the editor states in `appearance.fonts.monospace`: where the person has

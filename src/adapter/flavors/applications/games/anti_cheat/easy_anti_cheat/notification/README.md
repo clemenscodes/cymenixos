@@ -14,3 +14,9 @@ loads it.
   abstract name that starts with `@`, and returns zero where no such socket is named.
 - `sd_is_socket_unix` reports whether a descriptor is a socket of the family `AF_UNIX`, of the
   type, the state of listening and the path or the abstract name it is asked about.
+
+Its build checks the library with `check.c`, linked against it: no descriptor without `LISTEN_PID`
+or for another process, one for the calling process, the environment removed only on request, the
+listener recognized by its type and its abstract name and refused for another, a closed descriptor
+as an error, and no notification without `NOTIFY_SOCKET`. A library that fails any case is never
+built.

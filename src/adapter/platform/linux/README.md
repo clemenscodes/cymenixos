@@ -45,17 +45,21 @@ command line `cymenixos` writes. The eighth, `signature_probe`, is a function of
 the core and the packages of the adapter that calls it: the program that finds what a device
 contains, which the installation of every layer of the storage shares. `applications` is what several adapters of the
 applications of a person share, each a function of the packages of the adapter that calls it:
-`default_variables`, the variable that names the default entry of a role, such as `EDITOR`, by the
+`default_variables`, the variable that names the default adapter of a role, such as `EDITOR`, by the
 name its caller passes; `chromium_arguments`, the command line of a program built on Chromium for
-the display protocol of the desktop of its user; and `argument_package`, a package whose program
-starts with the arguments it receives. `bus_name_readiness` makes a service of
+the display protocol of the desktop of its user; `chromium_family`, a function of `cymenixos`
+instead, what every browser of the family of Chromium shares, by the name of its adapter and its
+distribution; and `argument_package`, a package whose program starts with the arguments it
+receives. `bus_name_readiness` makes a service of
 the init ready once its daemon owns a name on the bus of the system, for every adapter whose
 daemon others reach through the bus. `checkout` is the step of the activation of a home that copies
 a tree of the store to a path of the home as a writable tree of the account, only while nothing
 exists at that path, for every role whose configuration a person keeps as a checkout of its own,
-such as the flake of the machine and the configuration of an editor. The platform yields
+such as the flake of the machine and the configuration of an editor. `i686_layout` lays out drivers
+of 32 bits as one package of the hierarchy, their libraries below `/usr/lib32` and their vendor
+files below `/usr/share` under names of their own, for every adapter of graphics. The platform yields
 `structures`, `session_environment`, these
-eight parts, `applications` and `bus_name_readiness` as well, and `packages`, the packages it hands
+eight parts, `applications`, `bus_name_readiness` and `i686_layout` as well, and `packages`, the packages it hands
 every declaration, so that a gate runs a program of the machine, such as Hyprland, from the same
 package the machine runs.
 

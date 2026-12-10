@@ -1,4 +1,4 @@
 # Images
 
-The roles of the images of a person: the `viewer`, which shows them, and the `editor`, which
-edits them.
+The roles of the images of a person: the `viewers`, which show them, and the `editors`, which
+edit them.

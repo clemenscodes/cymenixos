@@ -34,7 +34,7 @@ let
       packages = input_packages;
     };
   };
-  key = "files.remote_storage";
+  key = "files.remote_storage.adapters.rclone";
   secret_files = {
     client = {
       identifier = "/run/secrets/rclone/identifier";
@@ -47,7 +47,7 @@ let
     };
   };
   remote_storage = token_file: {
-    adapter = "rclone";
+    adapter = [ "rclone" ];
     name = "gdrive";
     service = "google_drive";
     adapters.rclone.secret_files = secret_files // {
@@ -99,7 +99,7 @@ let
         settings = input_settings token_file;
         dependencies = {
           file_systems = { };
-          manager = null;
+          managers = { };
         };
         entries.user = "alice";
       }

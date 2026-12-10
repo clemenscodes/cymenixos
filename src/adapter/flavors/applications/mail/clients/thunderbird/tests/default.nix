@@ -50,14 +50,14 @@ let
     instance {
       applications.mail = {
         inherit accounts;
-        clients.daily_client = {
-          adapter = "thunderbird";
+        clients = {
+          adapter = [ "thunderbird" ];
           adapters.thunderbird = { inherit profile_name; };
           appearance = exception;
         };
       };
       inherit flavor;
-      key = "mail.clients.daily_client";
+      key = "mail.clients.adapters.thunderbird";
     };
   default_client = client { };
   work_client = client { profile_name = "work"; };

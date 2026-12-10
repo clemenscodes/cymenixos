@@ -1,6 +1,6 @@
 # Teams for Linux
 
-The adapter `teams_for_linux` of the port `flavors.(flavor).applications.chat.clients.(client)`:
+The adapter `teams_for_linux` of the port `flavors.(flavor).applications.chat.clients`:
 Teams for Linux, the client of Microsoft Teams, in the home of its user. Its package takes no
 arguments of its own, so the `argument_package` of `platform.applications` starts it with the
 `chromium_arguments` for the display protocol of the desktop of its user,

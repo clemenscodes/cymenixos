@@ -66,8 +66,8 @@ in
         variant = "option";
         key = "flavors.(flavor).appearance.fonts.text";
       };
-      panel = {
-        variant = "option";
+      panels = {
+        variant = "map";
         key = "flavors.(flavor).session.desktop.panel";
       };
     };

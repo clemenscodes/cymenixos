@@ -11,7 +11,7 @@ let
   inherit (ports.flavors) appearance;
 in
 port {
-  adapters = cardinality.optional;
+  adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {
@@ -19,7 +19,7 @@ port {
     icons = type.option (type.adapter appearance.icons);
     fonts.monospace = type.option (type.adapter appearance.fonts.monospace);
     login = type.option (type.adapter ports.flavors.session.login);
-    mail_synchronization = type.option (
+    mail.synchronizers = type.map (
       type.adapter ports.flavors.applications.mail.synchronization
     );
   };

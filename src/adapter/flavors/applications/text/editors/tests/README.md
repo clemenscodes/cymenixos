@@ -1,8 +1,8 @@
 # The cases of the editors of text
 
-Every case reads the port of the editors of text: its marker, its cost, its presence, its entry,
-the default editor of its collection, which names an entry or none, the exception of the
-appearance at its node, and its interface: the application of every role, a comparison without a
-difference and a merge by default, a difference and a merge with their invocations and the order
-of their files, the files a merge admits, the surface that is a terminal or a window, and the
-fields an editor must state.
+Every case reads the port of the editors of text: its marker, its cost, its presence, its
+cardinality, a list of adapters, its setting of the default editor, which names a selected adapter
+or none, the exception of the appearance at its node, and its interface: the application of every
+role, a comparison without a difference and a merge by default, a difference and a merge with their
+invocations and the order of their files, the files a merge admits, the surface that is a terminal
+or a window, and the fields an editor must state.

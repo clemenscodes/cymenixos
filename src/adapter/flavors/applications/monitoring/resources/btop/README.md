@@ -1,7 +1,7 @@
 # Btop
 
-The adapter `btop` of the port `flavors.(flavor).applications.monitoring.resources`: btop of its
-`package` among the programs of the person. Its file `.config/btop/btop.conf`, filled from
+The adapter `btop` of the port `flavors.(flavor).applications.monitoring.resources`: btop
+of its `package` among the programs of the person. Its file `.config/btop/btop.conf`, filled from
 `foreign_code/btop.conf`, moves through btop with the keys of vi.
 
 Where the flavor has a theme, `foreign_code/palette.theme`, filled with its palette, is

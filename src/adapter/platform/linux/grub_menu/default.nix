@@ -2,10 +2,13 @@
 { cymenixos }:
 let
   inherit (builtins)
+    attrValues
     concatStringsSep
     dirOf
     genList
     length
+    listToAttrs
+    mapAttrs
     stringLength
     ;
   inherit (cymenixos.packages) lib;
@@ -19,7 +22,7 @@ let
   signature = import ./signature { inherit packages process; };
   enrollment = import ./enrollment { inherit packages process; };
   measurement = import ./measurement { inherit packages; };
-  firmware_entry = import ./firmware_entry { inherit packages; };
+  firmware_entry = import ./firmware_entry { inherit packages process; };
   firmware_entry_error =
     flavor:
     cymenixos.error.mismatch.type {
@@ -89,6 +92,7 @@ let
       measurement_program = measurement {
         inherit (files) mount_point;
         inherit menu_path efi_loader;
+        firmware_locations = mapAttrs (_: firmware_initramfs) firmware_entry_parts;
       };
       measurement_path = "${measurement_program}/bin/boot-measurement";
       measured_step =
@@ -99,24 +103,29 @@ let
       measured_steps = map measured_step measured_programs;
       measured_names = map (step: step.name) measured_steps;
       firmware_entries = contribution.values [ "firmware_entries" ] contributions;
-      firmware_entry_program = firmware_entry {
+      firmware_entry_location = {
         inherit (files) mount_point;
         inherit menu_path efi_system_directory;
       };
-      firmware_entry_path = "${firmware_entry_program}/bin/firmware-entry";
-      firmware_entry_step =
-        flavor:
-        process.step "firmware entry ${flavor}" (process.invocation firmware_entry_path
-          [
-            flavor
-          ]
-        ) { };
+      firmware_entry_part = flavor: {
+        name = flavor;
+        value = firmware_entry.entry firmware_entry_location flavor;
+      };
       firmware_entry_presence = efi_system_directory != null;
-      firmware_entry_steps =
+      firmware_entry_parts =
         if firmware_entry_presence then
-          map firmware_entry_step firmware_entries
+          listToAttrs (map firmware_entry_part firmware_entries)
         else
-          [ ];
+          { };
+      firmware_entry_step = part: part.step;
+      firmware_entry_selection = part: part.selection;
+      firmware_initramfs = part: part.initramfs_location;
+      firmware_entry_removal_steps = optional firmware_entry_presence (
+        firmware_entry.removal efi_system_directory firmware_entries
+      );
+      firmware_entry_steps =
+        map firmware_entry_step (attrValues firmware_entry_parts)
+        ++ firmware_entry_removal_steps;
       firmware_entry_errors =
         if firmware_entry_presence then
           [ ]
@@ -269,6 +278,9 @@ let
         files = files // {
           growths = contribution.values [ "growths" ] contributions;
         };
+        firmware_selections = mapAttrs (
+          _: firmware_entry_selection
+        ) firmware_entry_parts;
         formats = [
           "ext4"
           "btrfs"

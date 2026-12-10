@@ -23,42 +23,48 @@ let
 in
 [
   {
-    name = "the panel of a flavor is an option";
+    name = "a flavor may leave out the panels";
     outcome = panel.presence.name;
     expectation = "option";
   }
   {
-    name = "a change of the adapter of the panel needs an activation";
+    name = "a change of the adapter of a panel needs an activation";
     outcome = panel.adapter_cost.name;
     expectation = "activation";
   }
   {
-    name = "the panel is a role of an account";
+    name = "a panel is a role of an account";
     outcome = map marker_name panel.markers;
     expectation = [ "authority.account" ];
   }
   {
-    name = "the panel has no entries";
-    outcome = panel.entry;
-    expectation = null;
+    name = "a flavor selects its panels side by side as a list of adapters";
+    outcome = {
+      cardinality = panel.adapters.name;
+      inherit (panel) entry;
+    };
+    expectation = {
+      cardinality = "list";
+      entry = null;
+    };
   }
   {
-    name = "the panel needs no setting of the port";
+    name = "a panel needs no setting of the port";
     outcome = errors { };
     expectation = [ ];
   }
   {
-    name = "a setting of the port of the panel is unknown";
+    name = "a setting of the port of a panel is unknown";
     outcome = errors { extra = 1; };
     expectation = [ "field_excess" ];
   }
   {
-    name = "the panel takes an exception of the appearance";
+    name = "a panel takes an exception of the appearance";
     outcome = errors { appearance.fonts.monospace.size = 14; };
     expectation = [ ];
   }
   {
-    name = "the panel reads its appearance, the login and the mail where the flavor has them";
+    name = "every panel reads its appearance, the login and the mail where the flavor has them";
     outcome = table place_name option_key (dependency.places panel.dependencies);
     expectation = {
       theme = {
@@ -77,8 +83,8 @@ in
         variant = "option";
         key = "flavors.(flavor).session.login";
       };
-      mail_synchronization = {
-        variant = "option";
+      "mail.synchronizers" = {
+        variant = "map";
         key = "flavors.(flavor).applications.mail.synchronization";
       };
     };

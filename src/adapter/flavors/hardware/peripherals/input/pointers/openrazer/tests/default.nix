@@ -14,7 +14,10 @@ let
     contributions = [ ];
     dependencies = { };
     collection = { };
-    entries = { };
+    entries = {
+      flavor = "desktop";
+      adapter = "openrazer";
+    };
     manifest = { };
     context = { };
   };
@@ -53,8 +56,8 @@ in
   }
   {
     name = "openrazer builds its drivers for the kernel of the flavor";
-    outcome = (received_value "startup.kernel").module_sets;
-    expectation = [ "openrazer" ];
+    outcome = (received_value "startup.kernel").modules.sets;
+    expectation = [ { path = [ "openrazer" ]; } ];
   }
   {
     name = "the rules of openrazer give the group of the resource kind in place of plugdev";

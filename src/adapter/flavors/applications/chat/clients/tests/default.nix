@@ -4,9 +4,9 @@ let
 in
 [
   {
-    name = "every client of chat is an entry";
-    outcome = clients.entry;
-    expectation = "client";
+    name = "every client of chat is one of a list of adapters";
+    outcome = clients.adapters.name;
+    expectation = "list";
   }
   {
     name = "a client of chat is a role of a user";

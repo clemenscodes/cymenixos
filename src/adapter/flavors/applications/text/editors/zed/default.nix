@@ -33,7 +33,7 @@ let
     optionalAttrs
     recursiveUpdate
     ;
-  inherit (cymenixos.collection) default_interface;
+  inherit (cymenixos.selection) default_interface;
   inherit (structure) field;
   inherit (cymenixos.process) invocation;
   inherit (ports) preferences;
@@ -102,9 +102,8 @@ let
     env = assistant.agent_server.environment;
   };
   agent_servers =
-    assistant_collection:
+    interfaces:
     let
-      interfaces = assistant_collection.interfaces or { };
       server_interfaces = filterAttrs server_presence interfaces;
     in
     mapAttrs server_settings server_interfaces;
@@ -133,8 +132,8 @@ adapter {
   name = "zed";
   receivers = [ preferences ];
   dependencies = {
-    clients = type.option (type.collection clients);
-    assistants = type.option (type.collection assistants);
+    clients = type.map (type.adapter clients);
+    assistants = type.map (type.adapter assistants);
   };
   settings = structure "zed" {
     package = field type.derivation { default = packages.zed-editor; };
@@ -151,7 +150,6 @@ adapter {
     {
       node,
       settings,
-      collection,
       entries,
       dependencies,
       ...
@@ -207,7 +205,7 @@ adapter {
       adapter_settings =
         font_settings // extension_settings // theme_settings // server_part;
       user_settings = recursiveUpdate foreign_settings adapter_settings;
-      client = default_interface dependencies.clients "default_client";
+      client = default_interface dependencies.clients;
       client_command = client.application.command or "";
       tasks = fromJSON task_template ++ client_tasks client;
       placeholders = [
@@ -223,16 +221,18 @@ adapter {
       task_text = replaceStrings placeholders replacements (toJSON tasks);
       settings_file = writeText "settings.json" (toJSON user_settings);
       tasks_file = writeText "tasks.json" task_text;
+      default_presence = node.default_editor == entries.adapter;
       variables = default_variables {
-        placeholder = "editor";
         variable_name = "EDITOR";
-        inherit collection entries command;
+        default = default_presence;
+        inherit command;
       };
     in
     {
       errors =
         bound_theme_concern.errors ++ monospace_concern.errors ++ text_concern.errors;
       interface = {
+        default = default_presence;
         application = {
           inherit command;
           desktop_entry = "dev.zed.Zed.desktop";

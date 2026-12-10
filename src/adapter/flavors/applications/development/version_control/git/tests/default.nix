@@ -152,8 +152,8 @@ let
   };
   editor_source = editors: applications_source (editor_applications editors);
   default_editors = editor_adapter: {
-    default_editor = "daily_editor";
-    daily_editor.adapter = editor_adapter;
+    adapter = [ editor_adapter ];
+    default_editor = editor_adapter;
   };
   default_editor_source =
     editor_adapter: editor_source (default_editors editor_adapter);
@@ -162,7 +162,7 @@ let
     let
       editor_instance = instance {
         applications = editor_applications (default_editors editor_adapter);
-        key = "text.editors.daily_editor";
+        key = "text.editors.adapters.${editor_adapter}";
       };
     in
     editor_instance.interface.comparison;
@@ -198,7 +198,10 @@ let
         default_account = "work";
         work = mail_account;
       };
-      synchronization.adapter = "isync";
+      synchronization = {
+        default_synchronizer = "isync";
+        adapter = [ "isync" ];
+      };
     };
   };
   alice_preference.applications.development.version_control = {
@@ -274,7 +277,7 @@ in
   }
   {
     name = "a forge adds its credentials to the configuration of git";
-    outcome = stated_source { forges.github.adapter = "gh"; };
+    outcome = stated_source { forges.adapter = [ "gh" ]; };
     expectation = sections_source [ forge_sections ];
   }
   {
@@ -303,7 +306,12 @@ in
   }
   {
     name = "editors without a default editor add no tool of comparison to git";
-    outcome = editor_source { daily_editor.adapter = "neovim"; };
+    outcome = editor_source {
+      adapter = [
+        "neovim"
+        "vscode"
+      ];
+    };
     expectation = sections_source [ ];
   }
   {

@@ -2,8 +2,11 @@
 let
   inherit (builtins)
     attrNames
+    attrValues
     elemAt
     filter
+    head
+    mapAttrs
     ;
   inherit (module_system)
     adapter
@@ -608,8 +611,143 @@ let
     ];
   };
   bound_manifest_presence = entry: entry.adapter_name == "kitty";
+  browser_tree =
+    let
+      inherit (browser_scope) ports;
+      browsers_port = port {
+        adapters = cardinality.list;
+        adapter_cost = cost.activation;
+        settings = structure "browsers" {
+          default_browser = structure.field (type.option type.selection) {
+            default = null;
+          };
+        };
+        interface = structure "browser interface" {
+          command = structure.field type.text { };
+          default = structure.field type.boolean { };
+        };
+      };
+      launcher_port = port {
+        adapters = cardinality.optional;
+        adapter_cost = cost.activation;
+        dependencies.browsers = type.map (type.adapter ports.browsers);
+        interface = structure "launcher interface" {
+          commands = structure.field (type.map type.text) { };
+          default_command = structure.field (type.option type.text) { };
+        };
+      };
+      page = structure "page" {
+        address = structure.field type.text { };
+      };
+      history_port = port {
+        adapters = cardinality.optional;
+        adapter_cost = cost.activation;
+        reception.structure = page;
+        interface = structure "history interface" {
+          pages = structure.field (type.map (type.list page)) { };
+        };
+      };
+      browser =
+        name:
+        adapter {
+          port = ports.browsers;
+          inherit name;
+          receivers = [ ports.history ];
+          implementation =
+            { node, ... }:
+            {
+              interface = {
+                command = name;
+                default = node.default_browser == name;
+              };
+              contributions = [ (contribution ports.history { address = name; }) ];
+            };
+        };
+      command = browser_interface: browser_interface.command;
+      default_presence = browser_interface: browser_interface.default;
+      browser_scope = module_system.tree (scope {
+        browsers = directory browsers_port {
+          brave = directory (browser "brave") { };
+          firefox = directory (browser "firefox") { };
+        };
+        history = directory history_port {
+          journal = directory (adapter {
+            port = ports.history;
+            name = "journal";
+            dependencies.pages = type.reception ports.history;
+            implementation =
+              { dependencies, ... }:
+              {
+                interface.pages = dependencies.pages;
+              };
+          }) { };
+        };
+        launcher = directory launcher_port {
+          menu = directory (adapter {
+            port = ports.launcher;
+            name = "menu";
+            implementation =
+              { dependencies, ... }:
+              let
+                interfaces = attrValues dependencies.browsers;
+                defaults = filter default_presence interfaces;
+              in
+              {
+                interface = {
+                  commands = mapAttrs (_: command) dependencies.browsers;
+                  default_command = if defaults == [ ] then null else command (head defaults);
+                };
+              };
+          }) { };
+        };
+      });
+    in
+    browser_scope;
+  browser_assembly = assembly {
+    tree = browser_tree;
+    configuration = {
+      browsers = {
+        adapter = [
+          "brave"
+          "firefox"
+        ];
+        default_browser = "brave";
+      };
+      launcher.adapter = "menu";
+      history.adapter = "journal";
+    };
+  };
 in
 [
+  {
+    name =
+      "a dependent reads a port of a list of adapters as a map by the names of the"
+      + " adapters, and every adapter reads the settings of its port";
+    outcome = {
+      inherit (browser_assembly) errors;
+      launcher = browser_assembly.interfaces.launcher;
+    };
+    expectation = {
+      errors = [ ];
+      launcher = {
+        commands = {
+          brave = "brave";
+          firefox = "firefox";
+        };
+        default_command = "brave";
+      };
+    };
+  }
+  {
+    name =
+      "the contributions of the adapters of a port of a list reach a reception under the"
+      + " entries of their places, never under the names of the adapters";
+    outcome = browser_assembly.interfaces.history.pages;
+    expectation."" = [
+      { address = "brave"; }
+      { address = "firefox"; }
+    ];
+  }
   {
     name = "the configuration of the fixture assembles without errors";
     outcome = machine.errors ++ editor_machine.errors;

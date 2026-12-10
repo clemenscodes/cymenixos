@@ -7,8 +7,9 @@ let
     procps
     writeText
     ;
-  inherit (lib) concatMapStrings optional;
+  inherit (lib) concatMapStrings optional unique;
   blacklist_line = module_name: "blacklist ${module_name}\n";
+  configuration_line = line: "${line}\n";
   activation_succession = {
     predecessors = [ "activation" ];
   };
@@ -28,16 +29,21 @@ let
     catAttrs "tunables" contributions
   );
   blacklist_text = concatMapStrings blacklist_line (
-    node.modules.refusals ++ values [ "blacklisted_modules" ] contributions
+    node.modules.refusals ++ values [ "modules" "refusals" ] contributions
+  );
+  contributed_configuration = concatMapStrings configuration_line (
+    values [ "modules" "configuration" ] contributions
   );
   module_file = writeText "modprobe.conf" (
-    node.modules.configuration + blacklist_text
+    node.modules.configuration + contributed_configuration + blacklist_text
   );
   tunable_line = name: "${name} = ${tunables.${name}}\n";
   tunable_file = writeText "sysctl.conf" (
     concatMapStrings tunable_line (attrNames tunables)
   );
-  start_modules = node.modules.start;
+  start_modules = unique (
+    node.modules.start ++ values [ "modules" "start" ] contributions
+  );
   module_invocation = process.invocation "${kmod}/bin/modprobe" (
     [ "--all" ] ++ start_modules
   );

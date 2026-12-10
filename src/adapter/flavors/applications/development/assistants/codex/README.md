@@ -1,6 +1,6 @@
 # Codex
 
-The adapter `codex` of the port `flavors.(flavor).applications.development.assistants.(assistant)`:
+The adapter `codex` of the port `flavors.(flavor).applications.development.assistants`:
 Codex of its `package` among the programs of the person, run by `foreign_code/codex.sh` with bash as
 `SHELL` on its directory `.config/codex`, which `CODEX_HOME` names in every session and which
 persists across a boot of an ephemeral root. Its `config.toml`, `foreign_code/config.toml`, selects

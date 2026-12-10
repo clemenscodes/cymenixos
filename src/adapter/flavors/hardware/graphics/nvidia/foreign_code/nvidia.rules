@@ -1,0 +1,4 @@
+ACTION=="add", SUBSYSTEM=="module", KERNEL=="nvidia|nvidia_modeset|nvidia_uvm", RUN+="@mkdir@ --mode=0755 --parents /dev/char"
+ACTION=="add", SUBSYSTEM=="module", KERNEL=="nvidia", RUN+="@devices@"
+ACTION=="add", SUBSYSTEM=="module", KERNEL=="nvidia_modeset", RUN+="@modprobe@ -m"
+ACTION=="add", SUBSYSTEM=="module", KERNEL=="nvidia_uvm", RUN+="@modprobe@ -u -c 0"

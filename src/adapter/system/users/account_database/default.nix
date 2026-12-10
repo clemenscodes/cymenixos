@@ -106,6 +106,7 @@ adapter {
         };
     in
     {
+      interface.accounts = attrNames node.accounts;
       contributions = map flavor_contribution flavor_names;
     };
 }

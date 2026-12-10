@@ -10,9 +10,15 @@ in
     expectation = "option";
   }
   {
-    name = "a hardware token has no entry";
-    outcome = token.entry;
-    expectation = null;
+    name = "a flavor selects its hardware tokens side by side as a list of adapters";
+    outcome = {
+      cardinality = token.adapters.name;
+      inherit (token) entry;
+    };
+    expectation = {
+      cardinality = "list";
+      entry = null;
+    };
   }
   {
     name = "a hardware token costs an activation";

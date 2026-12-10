@@ -129,7 +129,7 @@ adapter {
     {
       contributions = [
         (contribution ports.flavors.startup.kernel {
-          blacklisted_modules = [ "ip_tables" ];
+          modules.refusals = [ "ip_tables" ];
           tunables."net.netfilter.nf_conntrack_tcp_be_liberal" = tracking_value;
         })
         (contribution ports.flavors.base.hierarchy {

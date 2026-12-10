@@ -19,12 +19,12 @@ let
   inherit (lib) recursiveUpdate take;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   kitty = cymenixos.tree.nodes."flavors/applications/terminal".adapters.kitty;
-  terminal_path = "preferences.alice.flavors.console.applications.terminal";
+  terminal_path = "preferences.alice.flavors.console.applications.terminal.adapters.kitty";
   appearance_machine =
     appearance: socket: preferences:
     fixture.machine {
       applications.terminal = {
-        adapter = "kitty";
+        adapter = [ "kitty" ];
         adapters.kitty.remote_control.socket = socket;
       };
       flavor = { inherit appearance; };
@@ -210,6 +210,7 @@ in
   {
     name = "kitty is the terminal of alice in her flavor";
     outcome = flavor_machine.outcome.interfaces.${terminal_path};
+    expectation.default = false;
     expectation.application = {
       command = "kitty";
       desktop_entry = "kitty.desktop";

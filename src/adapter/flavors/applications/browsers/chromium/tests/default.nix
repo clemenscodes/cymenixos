@@ -39,32 +39,30 @@ let
     settings:
     instance {
       applications.browsers = {
-        default_browser = "daily_browser";
-        daily_browser = {
-          adapter = "chromium";
-          adapters.chromium = settings;
-        };
+        default_browser = "chromium";
+        adapter = [ "chromium" ];
+        adapters.chromium = settings;
       };
-      key = "browsers.daily_browser";
+      key = "browsers.adapters.chromium";
     };
   themed_browser =
     exception:
     instance {
-      applications.browsers.daily_browser = {
-        adapter = "chromium";
+      applications.browsers = {
+        adapter = [ "chromium" ];
         adapters.chromium = no_extensions;
         appearance = exception;
       };
       flavor.appearance.theme.adapter = "catppuccin";
-      key = "browsers.daily_browser";
+      key = "browsers.adapters.chromium";
     };
   regional_browser = instance {
-    applications.browsers.daily_browser.adapter = "chromium";
+    applications.browsers.adapter = [ "chromium" ];
     flavor.region = {
       adapter = "glibc";
       language = "de_DE.UTF-8";
     };
-    key = "browsers.daily_browser";
+    key = "browsers.adapters.chromium";
   };
   dictionary_directory = ".config/chromium/Dictionaries";
   extension_directory = ".config/chromium/External Extensions";
@@ -111,8 +109,7 @@ let
           type = adapter.settings;
           value = no_extensions // settings;
         };
-        collection.default_browser = null;
-        entries.browser = "daily_browser";
+        entries.adapter = "chromium";
         dependencies = {
           theme = null;
           region = null;
@@ -135,11 +132,6 @@ let
   no_extensions = {
     extensions = [ ];
   };
-  brave = {
-    distribution = "brave";
-    extensions = [ "extension" ];
-    dictionaries = [ ];
-  };
   arguments_path = user: [
     "preferences"
     user
@@ -147,7 +139,6 @@ let
     "console"
     "applications"
     "browsers"
-    "daily_browser"
     "adapters"
     "chromium"
     "command_line"
@@ -162,11 +153,6 @@ in
     name = "a machine whose flavor names chromium assembles without errors";
     outcome = map cymenixos.error.description (browser { }).errors;
     expectation = [ ];
-  }
-  {
-    name = "chromium takes the distribution chromium by default";
-    outcome = default_settings.distribution;
-    expectation = "chromium";
   }
   {
     name = "chromium states no package of its own by default";
@@ -239,25 +225,9 @@ in
     ];
   }
   {
-    name = "the default browser brave states brave in BROWSER";
-    outcome = session_variables (browser brave).contributions;
-    expectation = [
-      {
-        name = "BROWSER";
-        value = "brave";
-        separator = null;
-      }
-    ];
-  }
-  {
-    name = "a browser the collection does not name default states no BROWSER";
+    name = "a browser the node does not name default states no BROWSER";
     outcome = session_variables (themed_browser { }).contributions;
     expectation = [ ];
-  }
-  {
-    name = "a distribution other than chromium and brave is no setting";
-    outcome = settings_errors { distribution = "vivaldi"; };
-    expectation = [ "type_mismatch" ];
   }
   {
     name = "a package of chromium is a derivation, never a text";
@@ -291,6 +261,7 @@ in
   {
     name = "chromium names its command, its desktop entry and its media types";
     outcome = (browser { }).interface;
+    expectation.default = true;
     expectation.application = {
       command = "chromium";
       desktop_entry = "chromium-browser.desktop";
@@ -325,16 +296,6 @@ in
     expectation = "--disable-features=Translate";
   }
   {
-    name = "brave joins its own features to those of its settings";
-    outcome = command_line { distribution = "brave"; } wayland_desktop;
-    expectation =
-      wayland_arguments
-      + " --enable-features=AcceleratedVideoDecodeLinuxGL"
-      + ",AcceleratedVideoEncoder,WaylandWindowDecorations"
-      + " --disable-features=OutdatedBuildDetector"
-      + ",UseChromeOSDirectVideoDecoder";
-  }
-  {
     name = "an argument with features is an error of every user at its path";
     outcome = map error_path (argument_errors "--enable-features=Translate");
     expectation = [
@@ -359,30 +320,5 @@ in
     name = "the wrapper of chromium looks for no sandbox in a path of NixOS";
     outcome = match ".*/run/wrappers.*" (program { }).buildCommand;
     expectation = null;
-  }
-  {
-    name = "brave keeps its files below the directory of Brave";
-    outcome = home_paths brave "files";
-    expectation = [
-      ".config/BraveSoftware/Brave-Browser/External Extensions/extension.json"
-    ];
-  }
-  {
-    name = "brave keeps its configuration and its cache";
-    outcome = persistent_paths brave;
-    expectation = [
-      ".cache/BraveSoftware"
-      ".config/BraveSoftware"
-    ];
-  }
-  {
-    name = "brave names its command and its desktop entry";
-    outcome = {
-      inherit ((browser brave).interface.application) command desktop_entry;
-    };
-    expectation = {
-      command = "brave";
-      desktop_entry = "brave-browser.desktop";
-    };
   }
 ]

@@ -40,8 +40,14 @@ adapter {
     package = field type.derivation { default = packages.swayimg; };
   };
   implementation =
-    { settings, ... }:
     {
+      settings,
+      node,
+      entries,
+      ...
+    }:
+    {
+      interface.default = node.default_viewer == entries.adapter;
       interface.application = {
         command = "swayimg";
         desktop_entry = "swayimg.desktop";

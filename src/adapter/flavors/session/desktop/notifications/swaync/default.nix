@@ -1,6 +1,12 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) readFile replaceStrings toString;
+  inherit (builtins)
+    any
+    attrValues
+    readFile
+    replaceStrings
+    toString
+    ;
   inherit (packages) lib swaynotificationcenter writeText;
   inherit (cymenixos)
     adapter
@@ -33,9 +39,8 @@ adapter {
   implementation =
     { node, dependencies, ... }:
     let
-      inherit (dependencies) panel;
-      panel_service_presence =
-        panel != null && panel.notification_service == "presence";
+      service_presence = panel: panel.notification_service == "presence";
+      panel_service_presence = any service_presence (attrValues dependencies.panels);
       service_errors = lib.optional panel_service_presence (
         error.collision.notification_service {
           path = [ "adapter" ];

@@ -209,7 +209,7 @@ let
   };
   multiplexer_flavor.session.shell = {
     adapter = "zsh";
-    multiplexer.adapter = "herdr";
+    multiplexer.adapter = [ "herdr" ];
   };
   theme_flavor = zsh_flavor // {
     appearance.theme.adapter = "catppuccin";

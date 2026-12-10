@@ -21,7 +21,10 @@ let
       contributions = [ ];
       dependencies = { };
       collection = { };
-      entries = { };
+      entries = {
+        flavor = "desktop";
+        adapter = "scarlett2";
+      };
       manifest = { };
       context = { };
     };

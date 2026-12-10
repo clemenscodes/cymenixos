@@ -21,6 +21,12 @@ pub struct ElevatedTransition {
     pub generation: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ElevatedSelection {
+    pub flavor: String,
+    pub ordinal: Option<usize>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
 pub enum TransitionStatus {
     Success,
@@ -39,6 +45,11 @@ pub trait PrivilegeElevation {
     fn try_elevate_transition(
         &self,
         transition: &ElevatedTransition,
+    ) -> Result<TransitionStatus, Self::Error>;
+
+    fn try_elevate_selection(
+        &self,
+        selection: &ElevatedSelection,
     ) -> Result<TransitionStatus, Self::Error>;
 
     fn try_read_privilege(&self) -> Result<Privilege, Self::Error>;

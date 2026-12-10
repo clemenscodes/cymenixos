@@ -5,18 +5,29 @@ let
 in
 [
   {
-    name = "the capture of colors of a flavor is an option";
+    name = "a flavor may leave out the pickers of colors";
     outcome = colors.presence.name;
     expectation = "option";
   }
   {
-    name = "a change of the adapter of the colors needs an activation";
+    name = "a change of the adapter of a picker of colors needs an activation";
     outcome = colors.adapter_cost.name;
     expectation = "activation";
   }
   {
-    name = "the colors are a role of an account";
+    name = "a picker of colors is a role of an account";
     outcome = map marker_name colors.markers;
     expectation = [ "authority.account" ];
+  }
+  {
+    name = "a flavor selects its pickers of colors side by side as a list of adapters";
+    outcome = {
+      cardinality = colors.adapters.name;
+      inherit (colors) entry;
+    };
+    expectation = {
+      cardinality = "list";
+      entry = null;
+    };
   }
 ]

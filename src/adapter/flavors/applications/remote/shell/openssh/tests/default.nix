@@ -19,10 +19,10 @@ let
     }:
     fixture.instance {
       applications.remote.shell = {
-        adapter = "openssh";
+        adapter = [ "openssh" ];
       }
       // shell;
-      key = "remote.shell";
+      key = "remote.shell.adapters.openssh";
       inherit alice user;
     };
   default_instance = shell_instance { };

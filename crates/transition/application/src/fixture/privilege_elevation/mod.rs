@@ -1,6 +1,7 @@
 use core::cell::RefCell;
 
 use crate::fixture::error::FixtureError;
+use crate::port::privilege_elevation::ElevatedSelection;
 use crate::port::privilege_elevation::ElevatedTransition;
 use crate::port::privilege_elevation::Privilege;
 use crate::port::privilege_elevation::PrivilegeElevation;
@@ -11,6 +12,7 @@ pub struct PrivilegeElevationFixture {
     status: TransitionStatus,
     privilege: Privilege,
     transitions: RefCell<Vec<ElevatedTransition>>,
+    selections: RefCell<Vec<ElevatedSelection>>,
 }
 
 impl From<TransitionStatus> for PrivilegeElevationFixture {
@@ -19,6 +21,7 @@ impl From<TransitionStatus> for PrivilegeElevationFixture {
             status,
             privilege: Privilege::Person,
             transitions: RefCell::default(),
+            selections: RefCell::default(),
         }
     }
 }
@@ -34,6 +37,10 @@ impl PrivilegeElevationFixture {
         self.transitions.borrow().clone()
     }
 
+    pub fn selections(&self) -> Vec<ElevatedSelection> {
+        self.selections.borrow().clone()
+    }
+
     pub fn insert_privilege(&mut self, privilege: Privilege) {
         self.privilege = privilege;
     }
@@ -47,6 +54,14 @@ impl PrivilegeElevation for PrivilegeElevationFixture {
         transition: &ElevatedTransition,
     ) -> Result<TransitionStatus, Self::Error> {
         self.transitions.borrow_mut().push(transition.clone());
+        Ok(self.status)
+    }
+
+    fn try_elevate_selection(
+        &self,
+        selection: &ElevatedSelection,
+    ) -> Result<TransitionStatus, Self::Error> {
+        self.selections.borrow_mut().push(selection.clone());
         Ok(self.status)
     }
 

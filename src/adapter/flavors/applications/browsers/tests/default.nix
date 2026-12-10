@@ -5,7 +5,7 @@ let
   inherit (appearance) theme;
   inherit (cymenixos.tree.ports.flavors.applications) browsers;
   filled_collection = filling {
-    type = browsers.collection;
+    type = browsers.settings;
     value = { };
   };
   filled_settings = filling {
@@ -15,9 +15,9 @@ let
 in
 [
   {
-    name = "every browser is an entry";
-    outcome = browsers.entry;
-    expectation = "browser";
+    name = "every browser is one of a list of adapters";
+    outcome = browsers.adapters.name;
+    expectation = "list";
   }
   {
     name = "a browser is a role of a user";
@@ -42,7 +42,7 @@ in
   {
     name = "a browser offers the interface of an application";
     outcome =
-      browsers.interface == cymenixos.linux.structures.applications.interface;
+      browsers.interface == cymenixos.linux.structures.applications.tool_interface;
     expectation = true;
   }
   {

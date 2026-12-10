@@ -11,7 +11,7 @@ let
   adapter =
     cymenixos.tree.nodes."flavors/applications/package_manager".adapters.nix;
   configuration_path = ".config/nix/nix.conf";
-  manager_applications.package_manager.adapter = "nix";
+  manager_applications.package_manager.adapter = [ "nix" ];
   store_flavor = {
     package_store.adapter = "nix";
     services.message_bus.adapter = "dbus";
@@ -21,7 +21,7 @@ let
     arguments:
     fixture.instance (
       {
-        key = "package_manager";
+        key = "package_manager.adapters.nix";
         applications = manager_applications;
         flavor = store_flavor;
       }
@@ -78,14 +78,14 @@ let
     manager: contribution.values [ "collections" ] manager.contributions;
   files_applications = manager_applications // {
     files = {
-      manager.adapter = "yazi";
+      manager.adapter = [ "yazi" ];
       directories.adapter = "xdg_user_dirs";
     };
   };
   files_manager =
     alice:
     fixture.instance {
-      key = "files.manager";
+      key = "files.manager.adapters.yazi";
       applications = files_applications;
       flavor = store_flavor;
       inherit alice;
@@ -94,7 +94,7 @@ let
   plain_files_manager = files_manager { };
   shortcut_aliases = manager: (fixture.shell_work manager.contributions).aliases;
   bare_manager = fixture.instance {
-    key = "package_manager";
+    key = "package_manager.adapters.nix";
     applications = manager_applications;
   };
   configuration_source =
@@ -140,6 +140,8 @@ let
     "console"
     "applications"
     "package_manager"
+    "adapters"
+    "nix"
   ];
 in
 [
@@ -229,6 +231,7 @@ in
   {
     name = "nix is the package manager of alice, started as nix";
     outcome = default_manager.interface;
+    expectation.default = false;
     expectation.application = {
       command = "nix";
       desktop_entry = null;

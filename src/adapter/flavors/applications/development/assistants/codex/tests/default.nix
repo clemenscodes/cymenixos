@@ -16,7 +16,7 @@ let
   inherit (packages.lib) getExe;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
-  key = "development.assistants.daily_assistant";
+  key = "development.assistants.adapters.codex";
   port_node = cymenixos.tree.nodes."flavors/applications/development/assistants";
   adapter = port_node.adapters.codex;
   stub_package =
@@ -34,8 +34,8 @@ let
   role_instance =
     node:
     instance {
-      applications.development.assistants.daily_assistant = {
-        adapter = "codex";
+      applications.development.assistants = {
+        adapter = [ "codex" ];
       }
       // node;
       inherit key;

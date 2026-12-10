@@ -71,9 +71,15 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "a flavor has one hypervisor and no entries of it";
-    outcome = hypervisor.entry;
-    expectation = null;
+    name = "a flavor selects its hypervisor side by side as a list of adapters";
+    outcome = {
+      cardinality = hypervisor.adapters.name;
+      inherit (hypervisor) entry;
+    };
+    expectation = {
+      cardinality = "list";
+      entry = null;
+    };
   }
   {
     name = "the guests run with the authority of the account by default";

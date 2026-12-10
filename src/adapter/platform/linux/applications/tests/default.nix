@@ -6,11 +6,12 @@ let
 in
 [
   {
-    name = "the applications share three parts, each a function of the packages";
+    name = "the applications share four parts, each a function";
     outcome = mapAttrs part_type applications;
     expectation = {
       argument_package = "lambda";
       chromium_arguments = "lambda";
+      chromium_family = "lambda";
       default_variables = "lambda";
     };
   }

@@ -13,7 +13,7 @@ let
   inherit (ports.flavors.applications.mail) accounts;
 in
 port {
-  adapters = cardinality.multiple "client";
+  adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {

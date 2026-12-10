@@ -6,7 +6,7 @@ platform Linux" in `docs/ARCHITECTURE.md` describes them: the directories and li
 Filesystem Hierarchy Standard with `/usr` merged, `/tmp/.X11-unix` and `/tmp/.ICE-unix` of root with
 the mode `1777`, so the first X server of an account, such as Xwayland, finds the directory of the
 sockets of X11 owned by root instead of creating it as that account, the mirrors `/usr/bin`, `/usr/lib`,
-`/usr/libexec`, `/usr/share` and `/usr/include` of the programs of the generation, every
+`/usr/lib32`, `/usr/libexec`, `/usr/share` and `/usr/include` of the programs of the generation, every
 configuration file as a real file with its mode, every contributed link, and every privileged
 program as a real file with its mode, by default `4755`, and with its capabilities where it names
 them. The programs of the generation are one environment of the loader of the platform, of the

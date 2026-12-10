@@ -33,10 +33,19 @@ let
     measured_programs = list_field type.text;
     firmware_entries = list_field type.text;
   };
+  module_set = structure "module set" {
+    path = list_field type.text;
+    patches = list_field type.derivation;
+  };
+  module_work = structure "kernel module work" {
+    sets = list_field module_set;
+    start = list_field type.text;
+    refusals = list_field type.text;
+    configuration = list_field type.text;
+  };
   kernel_work = structure "kernel work" {
     parameters = list_field type.text;
-    module_sets = list_field type.text;
-    blacklisted_modules = list_field type.text;
+    modules = field module_work { default = { }; };
     tunables = field (type.map type.text) { default = { }; };
   };
 in

@@ -17,7 +17,7 @@ when a program sends a notification and no other center responds, through the fi
 services of the bus, which it places below `.local/share/dbus-1/services`, where the session bus of
 its user looks for them, since the programs of a user are in no directory of the bus.
 
-Where the panel of the desktop of its user states the `presence` of its `notification_service`,
+Where a panel of the desktop of its user states the `presence` of its `notification_service`,
 swaync is the error `notification_service_collision`, since the panel already owns
 `org.freedesktop.Notifications` and the session bus would otherwise start swaync for whichever
 notification arrives before the panel takes the name.

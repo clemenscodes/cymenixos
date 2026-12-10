@@ -20,15 +20,11 @@ let
     media
     text
     ;
-  role = role_port: type.option (type.adapter role_port);
-  entry_role = role_port: {
-    collection = type.option (type.collection role_port);
-    entries = type.map (type.adapter role_port);
-  };
+  role = role_port: type.map (type.adapter role_port);
   dependencies = {
-    browsers = entry_role browsers;
-    chat.clients = entry_role chat.clients;
-    development.version_control.clients = entry_role development.version_control.clients;
+    browsers = role browsers;
+    chat.clients = role chat.clients;
+    development.version_control.clients = role development.version_control.clients;
     documents = {
       office = role documents.office;
       viewer = role documents.viewer;
@@ -42,7 +38,7 @@ let
     package_manager = role applications.package_manager;
     terminal = role applications.terminal;
     text = {
-      editors = entry_role text.editors;
+      editors = role text.editors;
       viewer = role text.viewer;
     };
   };

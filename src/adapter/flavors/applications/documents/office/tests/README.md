@@ -1,4 +1,5 @@
-# The cases of the office of documents
+# The cases of the office suites
 
-Every case reads the port of the office of documents: its marker, its cost, its presence, that it has no
-entry and no setting, and the defaults and the rules of its interface.
+Every case reads the port of the office suites: its marker, its cost, its presence, that its
+cardinality, a list of adapters, and its setting, the default office suite, which is none by
+default, and the defaults and the rules of its interface.

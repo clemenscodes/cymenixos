@@ -5,17 +5,19 @@ let
 in
 [
   {
-    name = "the bridges of buses cost an activation, may be left out and belong to the machine";
+    name = "the bridges are a list of adapters of the machine, optional, at an activation";
     outcome = {
       cost = bus_bridges.adapter_cost.name;
       presence = bus_bridges.presence.name;
       markers = marker_names;
+      cardinality = bus_bridges.adapters.name;
       inherit (bus_bridges) entry;
     };
     expectation = {
       cost = "activation";
       presence = "option";
       markers = [ "authority.machine" ];
+      cardinality = "list";
       entry = null;
     };
   }

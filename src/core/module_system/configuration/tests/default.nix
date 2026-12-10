@@ -83,6 +83,48 @@ let
       tree = log_tree;
       inherit value;
     }).errors;
+  browser_port = port {
+    adapters = cardinality.list;
+    adapter_cost = cost.activation;
+    settings = structure "browsers" {
+      default_browser = structure.field (type.option type.selection) {
+        default = null;
+      };
+    };
+  };
+  browser_adapter =
+    name:
+    adapter {
+      port = browser_tree.ports.browsers;
+      inherit name;
+      settings = structure name {
+        profile = structure.field type.text { default = "default"; };
+      };
+      implementation = _: { };
+    };
+  browser_tree = module_system.tree (scope {
+    browsers = directory browser_port {
+      brave = directory (browser_adapter "brave") { };
+      firefox = directory (browser_adapter "firefox") { };
+    };
+  });
+  browser_check =
+    browsers:
+    module_system.configuration {
+      tree = browser_tree;
+      value = { inherit browsers; };
+    };
+  browser_view = instance: {
+    inherit (instance)
+      text
+      path
+      entry_names
+      settings
+      ;
+    adapter = instance.adapter.name;
+  };
+  browser_views = browsers: map browser_view (browser_check browsers).instances;
+  browser_errors = browsers: (browser_check browsers).errors;
   binding_fixture = import ./fixture { inherit module_system; };
   binding_machine = binding_fixture.machine;
   binding_check =
@@ -366,6 +408,101 @@ in
           "default_flavor"
         ];
         structure_name = "flavors";
+      }
+    ];
+  }
+  {
+    name =
+      "a port of a list of adapters makes an instance of every adapter it selects,"
+      + " at the settings of that adapter";
+    outcome = browser_views {
+      adapter = [
+        "brave"
+        "firefox"
+      ];
+      adapters.firefox.profile = "work";
+    };
+    expectation = [
+      {
+        text = "browsers.adapters.brave";
+        path = [
+          "browsers"
+          "adapters"
+          "brave"
+        ];
+        entry_names.adapter = "brave";
+        settings.profile = "default";
+        adapter = "brave";
+      }
+      {
+        text = "browsers.adapters.firefox";
+        path = [
+          "browsers"
+          "adapters"
+          "firefox"
+        ];
+        entry_names.adapter = "firefox";
+        settings.profile = "work";
+        adapter = "firefox";
+      }
+    ];
+  }
+  {
+    name = "a port of a list of adapters that selects none makes no instance";
+    outcome = browser_views { };
+    expectation = [ ];
+  }
+  {
+    name = "a port of a list of adapters takes a list of names, never one name alone";
+    outcome = map (found_error: found_error.variant) (browser_errors {
+      adapter = "brave";
+    });
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a port of a list of adapters refuses a name it has no adapter of, at its index";
+    outcome = browser_errors {
+      adapter = [
+        "brave"
+        "chromium"
+      ];
+    };
+    expectation = [
+      {
+        variant = "adapter_absence";
+        path = [
+          "browsers"
+          "adapter"
+          1
+        ];
+        key = "browsers";
+        adapter_name = "chromium";
+      }
+    ];
+  }
+  {
+    name = "a selection names one of the adapters its port selects";
+    outcome = browser_errors {
+      adapter = [ "brave" ];
+      default_browser = "brave";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a selection of an adapter its port does not select is refused";
+    outcome = browser_errors {
+      adapter = [ "brave" ];
+      default_browser = "firefox";
+    };
+    expectation = [
+      {
+        variant = "selection_absence";
+        path = [
+          "browsers"
+          "default_browser"
+        ];
+        key = "browsers";
+        adapter_name = "firefox";
       }
     ];
   }

@@ -7,8 +7,8 @@ let
   bitwarden =
     cymenixos.tree.nodes."flavors/applications/passwords".adapters.bitwarden;
   console = instance {
-    applications.passwords.adapter = "bitwarden";
-    key = "passwords";
+    applications.passwords.adapter = [ "bitwarden" ];
+    key = "passwords.adapters.bitwarden";
   };
   desktop_outcome =
     display_protocol:

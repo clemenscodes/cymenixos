@@ -1,8 +1,8 @@
 # Zathura
 
-The adapter `zathura` of the port `flavors.(flavor).applications.documents.viewer`: zathura with
-its plugins, from the package of its settings, `zathura` of nixpkgs by default, a program of the
-person. It is started as `zathura`, and its interface names the desktop entry
+The adapter `zathura` of the port `flavors.(flavor).applications.documents.viewer`:
+zathura with its plugins, from the package of its settings, `zathura` of nixpkgs by default, a
+program of the person. It is started as `zathura`, and its interface names the desktop entry
 `org.pwmt.zathura-pdf-mupdf.desktop`, which the package ships for PDF, and the media type of PDF.
 
 Its file `.config/zathura/zathurarc` in the home starts with the colors of the palette of the theme

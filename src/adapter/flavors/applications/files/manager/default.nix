@@ -24,7 +24,7 @@ let
   };
 in
 port {
-  adapters = cardinality.optional;
+  adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {
@@ -32,10 +32,13 @@ port {
     directories = type.option (type.adapter directories);
   };
   settings = structure "manager" {
+    default_manager = structure.field (type.option type.selection) {
+      default = null;
+    };
     appearance = structure.field exception { default = { }; };
     shortcuts = structure.field (type.map type.text) {
       default = default_shortcuts;
     };
   };
-  inherit (cymenixos.linux.structures.applications) interface;
+  interface = cymenixos.linux.structures.applications.tool_interface;
 }

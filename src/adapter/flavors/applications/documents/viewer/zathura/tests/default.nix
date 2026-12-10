@@ -13,8 +13,8 @@ let
     ;
   inherit (cymenixos.tree) nodes;
   adapter = nodes."flavors/applications/documents/viewer".adapters.zathura;
-  applications.documents.viewer.adapter = "zathura";
-  key = "documents.viewer";
+  applications.documents.viewer.adapter = [ "zathura" ];
+  key = "documents.viewer.adapters.zathura";
   default_viewer = instance { inherit applications key; };
   inherit (default_viewer) contributions interface;
   configuration_path = ".config/zathura/zathurarc";
@@ -24,8 +24,8 @@ let
   synctex_text = replaceStrings [ "@editor@" ] [ "nvim" ] synctex_template;
   editor_applications = applications // {
     text.editors = {
-      default_editor = "daily_editor";
-      daily_editor.adapter = "neovim";
+      adapter = [ "neovim" ];
+      default_editor = "neovim";
     };
   };
   editor_contributions =
@@ -44,6 +44,7 @@ let
   theme_outcome = adapter.implementation {
     node = filled_node;
     settings = filled_settings;
+    entries.adapter = "zathura";
     dependencies = {
       theme.palette = {
         background = "#000000";
@@ -60,7 +61,7 @@ let
           warning = "#ffff00";
         };
       };
-      editors = null;
+      editors = { };
     };
   };
   theme_values = implementation_values theme_outcome;
@@ -114,6 +115,7 @@ in
   {
     name = "zathura opens PDF from the desktop entry its package ships for it";
     outcome = interface;
+    expectation.default = false;
     expectation.application = {
       command = "zathura";
       desktop_entry = "org.pwmt.zathura-pdf-mupdf.desktop";

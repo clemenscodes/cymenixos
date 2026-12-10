@@ -1,7 +1,8 @@
 { cymenixos }:
 let
+  inherit (cymenixos) filling;
   package_manager = import ../. { inherit cymenixos; };
-  inherit (cymenixos.linux.structures.applications) interface;
+  interface = cymenixos.linux.structures.applications.tool_interface;
   marker_name = marker: marker.name;
 in
 [
@@ -21,8 +22,17 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "a person has one package manager and no entries";
-    outcome = package_manager.entry;
+    name = "every package manager of a person is one of a list of adapters";
+    outcome = package_manager.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the package managers name no default package manager by default";
+    outcome =
+      (filling {
+        type = package_manager.settings;
+        value = { };
+      }).default_package_manager;
     expectation = null;
   }
   {

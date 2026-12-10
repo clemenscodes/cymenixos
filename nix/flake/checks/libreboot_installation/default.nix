@@ -32,7 +32,7 @@ let
       disks.target.serial = "cymenixos-target";
       firmware.platform.adapter = "libreboot";
       processor.adapter = "intel";
-      model.adapter = "libreboot_board";
+      model.adapter = [ "libreboot_board" ];
     };
     startup.bootloader = {
       adapter = "grub_libreboot";

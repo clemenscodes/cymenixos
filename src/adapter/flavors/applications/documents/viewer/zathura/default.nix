@@ -11,7 +11,7 @@ let
   inherit (builtins) readFile replaceStrings;
   inherit (packages) lib writeText;
   inherit (lib) optionalString;
-  inherit (cymenixos.collection) default_interface;
+  inherit (cymenixos.selection) default_interface;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.text) editors;
   foreign_configuration = readFile ./foreign_code/zathurarc;
@@ -28,7 +28,7 @@ adapter {
   port = ports.flavors.applications.documents.viewer;
   name = "zathura";
   receivers = [ preferences ];
-  dependencies.editors = type.option (type.collection editors);
+  dependencies.editors = type.map (type.adapter editors);
   settings = structure "zathura" {
     package = structure.field type.derivation { default = packages.zathura; };
   };
@@ -37,6 +37,7 @@ adapter {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
@@ -53,7 +54,7 @@ adapter {
       theme_text = optionalString (bound_theme != null) (
         cymenixos.appearance.palette_text bound_theme.palette colors_template
       );
-      editor = default_interface dependencies.editors "default_editor";
+      editor = default_interface dependencies.editors;
       editor_presence = editor != null;
       editor_text = optionalString editor_presence (synctex_line editor);
       configuration_text = theme_text + foreign_configuration + editor_text;
@@ -61,6 +62,7 @@ adapter {
     in
     {
       inherit (bound_theme_concern) errors;
+      interface.default = node.default_viewer == entries.adapter;
       interface.application = {
         command = "zathura";
         desktop_entry = "org.pwmt.zathura-pdf-mupdf.desktop";

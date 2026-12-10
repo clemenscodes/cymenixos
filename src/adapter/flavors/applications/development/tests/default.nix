@@ -5,7 +5,7 @@ let
   inherit (development) assistants version_control;
   inherit (version_control) clients forges;
   presence_name = port: port.presence.name;
-  entry_name = port: port.entry;
+  cardinality_name = port: port.adapters.name;
   dependency_names = port: attrNames port.dependencies;
 in
 [
@@ -25,16 +25,16 @@ in
     ];
   }
   {
-    name = "a person names every client, forge and assistant as an entry";
-    outcome = map entry_name [
+    name = "a person selects the clients, the forges and the assistants as lists";
+    outcome = map cardinality_name [
       clients
       forges
       assistants
     ];
     expectation = [
-      "client"
-      "forge"
-      "assistant"
+      "list"
+      "list"
+      "list"
     ];
   }
   {

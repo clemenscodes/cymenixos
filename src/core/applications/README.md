@@ -7,6 +7,5 @@ names the application is a structure of that platform that extends this one.
 
 `roles` takes the dependencies of a port that reads the roles of a person, nested by the key of
 every role below `applications`, and yields every role with its `name`, the key joined by dots,
-its `path` and its `placeholder`. A role whose programs are entries side by side, such as the
-browsers, is a level with its `collection` and its `entries`, and its placeholder is the entry of
-its port, such as `browser`; every other role is a single place, and its placeholder is `null`.
+and its `path`. Every role is a port of a list of adapters, such as the browsers, and the port that
+reads it receives a map from the name of every selected adapter to its interface.

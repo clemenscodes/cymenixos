@@ -13,22 +13,22 @@ let
     ;
   mpv = cymenixos.tree.nodes."flavors/applications/media/player".adapters.mpv;
   player = instance {
-    applications.media.player.adapter = "mpv";
-    key = "media.player";
+    applications.media.player.adapter = [ "mpv" ];
+    key = "media.player.adapters.mpv";
   };
   inherit (player) contributions;
   inherit (player.interface) application;
-  key = "media.player";
+  key = "media.player.adapters.mpv";
   theme_flavor.appearance.theme.adapter = "catppuccin";
   themed_player = instance {
-    applications.media.player.adapter = "mpv";
+    applications.media.player.adapter = [ "mpv" ];
     flavor = theme_flavor;
     inherit key;
   };
   exception.theme.palette.background = "#102030";
   excepted_player = instance {
     applications.media.player = {
-      adapter = "mpv";
+      adapter = [ "mpv" ];
       appearance = exception;
     };
     flavor = theme_flavor;
@@ -36,13 +36,13 @@ let
   };
   themeless_player = instance {
     applications.media.player = {
-      adapter = "mpv";
+      adapter = [ "mpv" ];
       appearance = exception;
     };
     inherit key;
   };
   preferred_player = instance {
-    applications.media.player.adapter = "mpv";
+    applications.media.player.adapter = [ "mpv" ];
     flavor = theme_flavor;
     alice.applications.media.player.appearance = exception;
     inherit key;

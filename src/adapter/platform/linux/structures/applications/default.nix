@@ -11,7 +11,13 @@ let
   interface = structure "application interface" {
     application = field application { };
   };
+  tool_interface = structure "tool interface" (
+    interface.fields
+    // {
+      default = field type.boolean { default = false; };
+    }
+  );
 in
 {
-  inherit application interface;
+  inherit application interface tool_interface;
 }

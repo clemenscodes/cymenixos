@@ -33,9 +33,9 @@ in
     expectation = presence.option;
   }
   {
-    name = "the remote shell has no entry";
-    outcome = shell.entry;
-    expectation = null;
+    name = "every remote shell is one of a list of adapters";
+    outcome = shell.adapters.name;
+    expectation = "list";
   }
   {
     name = "the remote shell knows no host by default";

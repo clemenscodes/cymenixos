@@ -1,12 +1,16 @@
 # Manager
 
-The port `flavors.(flavor).applications.files.manager`, an `Option`: the program a person browses
-and opens files with. Its interface is the application of the manager: the `command` that starts
-it, its `desktop_entry`, if it has one, and the `media_types` it opens, which another role reads
-to open a directory in the manager of the person. It reads the theme of the appearance of its user,
-`flavors.(flavor).appearance.theme`, where the flavor has one. Its setting `appearance` is the exception of the
-appearance, `core.appearance.structures.exception`, where the manager differs from every other
-program of the person, such as a theme of its own.
+The port `flavors.(flavor).applications.files.manager`, an `Option`: the programs a person browses
+and opens files with, a list of adapters side by side: its node selects them by their names in
+`adapter`, such as `adapter = [ "yazi" ];`, and keeps the settings of each under `adapters.<name>`.
+Its setting `default_manager` names one of the adapters it selects, or none: the manager that
+another role opens a directory in, such as the remote storage; where the node selects one adapter
+alone, that one is the default. The interface of every manager is a tool: the `command` that starts
+it, its `desktop_entry`, if it has one, the `media_types` it opens and whether it is the default. It
+reads the theme of the appearance of its user, `flavors.(flavor).appearance.theme`, where the flavor
+has one. Its setting `appearance` is the exception of the appearance,
+`core.appearance.structures.exception`, where the managers differ from every other program of the
+person, such as a theme of their own.
 
 It reads the directories of its user, `flavors.(flavor).applications.files.directories`, where the
 flavor has them. Its setting `shortcuts` names, for every short command of the shell, the

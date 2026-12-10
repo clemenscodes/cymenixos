@@ -22,10 +22,13 @@ let
     ;
   player_node = cymenixos.tree.nodes."flavors/applications/media/music/player";
   inherit (player_node.adapters) ncmpcpp;
-  key = "media.music.player";
+  key = "media.music.player.adapters.ncmpcpp";
   music = {
-    server.adapter = "mpd";
-    player.adapter = "ncmpcpp";
+    server = {
+      default_server = "mpd";
+      adapter = [ "mpd" ];
+    };
+    player.adapter = [ "ncmpcpp" ];
   };
   directories.adapter = "xdg_user_dirs";
   flavor_player =
@@ -39,7 +42,9 @@ let
     };
   player = flavor_player { media.music = music; };
   inherit (player) contributions;
-  lonely_player = flavor_player { media.music.player.adapter = "ncmpcpp"; };
+  lonely_player = flavor_player {
+    media.music.player.adapter = [ "ncmpcpp" ];
+  };
   library_player =
     directory:
     flavor_player {
@@ -106,16 +111,17 @@ let
   };
   undecided_text = configuration_text { };
   terminal_editors = {
-    default_editor = "daily_editor";
-    daily_editor.adapter = "neovim";
+    adapter = [ "neovim" ];
+    default_editor = "neovim";
   };
   window_editors = {
-    default_editor = "daily_editor";
-    daily_editor.adapter = "vscode";
+    adapter = [ "vscode" ];
+    default_editor = "vscode";
   };
-  undecided_editors = {
-    daily_editor.adapter = "neovim";
-  };
+  undecided_editors.adapter = [
+    "neovim"
+    "vscode"
+  ];
   receiver_path = record: record.receiver_path;
   error_variant = stated_error: stated_error.variant;
   dependency_error = stated_error: {
@@ -130,6 +136,9 @@ let
     "media"
     "music"
     "player"
+    "adapters"
+    "ncmpcpp"
+    "servers"
   ];
   settings_errors =
     value:
@@ -172,11 +181,11 @@ in
     outcome = map dependency_error lonely_player.errors;
     expectation = [
       {
-        variant = "dependency_absence";
+        variant = "type_mismatch";
         path = player_path "alice";
       }
       {
-        variant = "dependency_absence";
+        variant = "type_mismatch";
         path = player_path "bob";
       }
     ];

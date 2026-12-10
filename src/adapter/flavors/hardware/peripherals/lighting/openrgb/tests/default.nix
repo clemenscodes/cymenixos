@@ -27,7 +27,10 @@ let
       contributions = [ ];
       dependencies = { };
       collection = { };
-      entries = { };
+      entries = {
+        flavor = "desktop";
+        adapter = "openrgb";
+      };
       manifest = { };
       context = { };
     };

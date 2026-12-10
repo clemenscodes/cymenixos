@@ -25,7 +25,10 @@ let
       dependencies = { };
       contributions = [ ];
       collection = { };
-      entries.flavor = "desktop";
+      entries = {
+        flavor = "desktop";
+        adapter = "waydroid";
+      };
       manifest = { };
       context = { };
     };

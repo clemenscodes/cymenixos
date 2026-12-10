@@ -3,6 +3,7 @@ let
   inherit (cymenixos)
     adapter
     contribution
+    error
     packages
     ports
     structure
@@ -35,14 +36,23 @@ let
     hasInfix
     optional
     optionalString
+    optionals
     removeSuffix
     splitString
     ;
   inherit (structure) field;
   inherit (ports) preferences;
+  inherit (cymenixos.selection) default_interface;
   inherit (ports.flavors.applications) documents media terminal;
   inherit (ports.flavors.applications.mail) clients synchronization;
   inherit (ports.flavors.session) desktop;
+  default_command =
+    interfaces: (default_interface interfaces).application.command or null;
+  synchronizer_absence = error.mismatch.type {
+    path = [ "synchronizers" ];
+    expectation = "one synchronizer of mail or a default synchronizer";
+    finding = "none";
+  };
   tool_placeholders = [
     "@lynx@"
     "@setsid@"
@@ -118,10 +128,10 @@ adapter {
     preferences
   ];
   dependencies = {
-    synchronization = type.adapter synchronization;
-    terminal = type.option (type.adapter terminal);
-    document_viewer = type.option (type.adapter documents.viewer);
-    media_player = type.option (type.adapter media.player);
+    synchronizers = type.map (type.adapter synchronization);
+    terminals = type.map (type.adapter terminal);
+    documents.viewers = type.map (type.adapter documents.viewer);
+    media.players = type.map (type.adapter media.player);
   };
   settings = structure "neomutt" {
     package = field type.derivation { default = neomutt; };
@@ -135,19 +145,20 @@ adapter {
       ...
     }:
     let
-      inherit (dependencies.synchronization)
-        mailbox_directory
-        submission_program
-        ;
+      synchronizer = default_interface dependencies.synchronizers;
+      synchronizer_presence = synchronizer != null;
+      inherit (synchronizer) mailbox_directory submission_program;
       inherit (dependencies.accounts) entries;
       inherit (dependencies.accounts.settings) default_account;
       accounts = attrValues entries;
       account_count = length accounts;
       primary_account = entries.${default_account};
-      terminal_program = dependencies.terminal.application.command or null;
+      terminal_program = default_command dependencies.terminals;
+      document_viewers = dependencies.documents.viewers;
+      media_players = dependencies.media.players;
       role_commands = {
-        "@document_viewer@" = dependencies.document_viewer.application.command or null;
-        "@media_player@" = dependencies.media_player.application.command or null;
+        "@document_viewer@" = default_command document_viewers;
+        "@media_player@" = default_command media_players;
       };
       terminal_command = defaultTo terminal_program settings.terminal_command;
       mail_bindings = optional (terminal_command != null) (
@@ -223,8 +234,9 @@ adapter {
       };
     in
     {
-      inherit (theme_concern) errors;
-      contributions = [
+      errors =
+        theme_concern.errors ++ optional (!synchronizer_presence) synchronizer_absence;
+      contributions = optionals synchronizer_presence [
         (contribution desktop { key_bindings = mail_bindings; })
         (contribution preferences home)
       ];

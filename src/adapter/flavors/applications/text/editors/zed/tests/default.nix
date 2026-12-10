@@ -28,10 +28,10 @@ let
     ;
   adapter = cymenixos.tree.nodes."flavors/applications/text/editors".adapters.zed;
   applications.text.editors = {
-    default_editor = "code_editor";
-    code_editor.adapter = "zed";
+    adapter = [ "zed" ];
+    default_editor = "zed";
   };
-  key = "text.editors.code_editor";
+  key = "text.editors.adapters.zed";
   default_editor = instance { inherit applications key; };
   inherit (default_editor) contributions interface;
   persistence = contribution.values [
@@ -61,16 +61,15 @@ let
     adapter.implementation {
       inherit node;
       settings = filled_settings;
-      collection.default_editor = null;
-      entries.editor = "code_editor";
+      entries.adapter = "zed";
       dependencies = {
         fonts = {
           monospace = null;
           text = null;
         };
         theme = null;
-        clients = null;
-        assistants = null;
+        clients = { };
+        assistants = { };
       }
       // dependencies;
     };
@@ -110,9 +109,9 @@ let
     };
   };
   client_outcome = direct_outcome {
-    clients = {
-      settings.default_client = "daily_client";
-      interfaces.daily_client.application.command = "lazygit";
+    clients.lazygit = {
+      application.command = "lazygit";
+      default = true;
     };
   };
   foreign_settings = fromJSON (readFile ../foreign_code/settings.json);
@@ -192,23 +191,18 @@ let
     environment.AGENT_HOME = "/home/alice/.agent";
   };
   serverless_assistant.agent_server = null;
-  assistant_collection = interfaces: {
-    settings = { };
-    entries = { };
-    inherit interfaces;
-  };
   server_outcome = direct_outcome {
-    assistants = assistant_collection {
+    assistants = {
       coding_assistant = { inherit agent_server; };
       inherit serverless_assistant;
     };
   };
   serverless_outcome = direct_outcome {
-    assistants = assistant_collection { inherit serverless_assistant; };
+    assistants = { inherit serverless_assistant; };
   };
   applications_instance = instance {
     applications = applications // {
-      development.assistants.daily_assistant.adapter = "claude_code";
+      development.assistants.adapter = [ "claude_code" ];
     };
     flavor.appearance.theme.adapter = "catppuccin";
     inherit key;

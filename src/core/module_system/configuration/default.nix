@@ -18,6 +18,7 @@
 }:
 let
   inherit (builtins)
+    all
     any
     attrNames
     attrValues
@@ -31,6 +32,7 @@ let
     hasAttr
     head
     intersectAttrs
+    isList
     isString
     length
     toJSON
@@ -372,6 +374,86 @@ let
       specification_errors
     else
       type_errors;
+  list_port_presence = tree_node: tree_node.port.adapters.name == "list";
+  name_list_presence = value: isList value && all isString value;
+  stated_selection_names =
+    walk_item:
+    let
+      selection = walk_item.value.adapter or null;
+    in
+    if isString selection then
+      [ selection ]
+    else if name_list_presence selection then
+      selection
+    else
+      [ ];
+  selection_names =
+    walk_item:
+    let
+      known_presence = name: hasAttr name walk_item.tree_node.adapters;
+    in
+    filter known_presence (stated_selection_names walk_item);
+  list_selection_errors =
+    walk_item:
+    let
+      inherit (walk_item.tree_node) adapters key;
+      selection = walk_item.value.adapter or null;
+      path = walk_item.path ++ [ "adapter" ];
+      indices = genList table.identity (length selection);
+      name_errors =
+        index:
+        let
+          adapter_name = elemAt selection index;
+        in
+        if hasAttr adapter_name adapters then
+          [ ]
+        else
+          [
+            (error.absence.adapter {
+              path = path ++ [ index ];
+              inherit key adapter_name;
+            })
+          ];
+    in
+    if selection == null then
+      [ ]
+    else if !(name_list_presence selection) then
+      [
+        (error.mismatch.type {
+          inherit path;
+          expectation = "a list of names of adapters";
+          finding = type.finding selection;
+        })
+      ]
+    else
+      concatMap name_errors indices;
+  selection_field_presence =
+    field:
+    let
+      option_selection_presence =
+        field.type.variant == "option" && field.type.element.variant == "selection";
+    in
+    field.type.variant == "selection" || option_selection_presence;
+  selection_field_errors =
+    walk_item:
+    let
+      inherit (walk_item.tree_node) port key;
+      inherit (port.settings) fields;
+      names = selection_names walk_item;
+      stated_text = name: isString (walk_item.value.${name} or null);
+      stated_selection_field =
+        name: selection_field_presence fields.${name} && stated_text name;
+      unselected_presence = name: !(elem walk_item.value.${name} names);
+      selection_fields = filter stated_selection_field (attrNames fields);
+      absence_error =
+        field_name:
+        error.absence.selection {
+          path = walk_item.path ++ [ field_name ];
+          inherit key;
+          adapter_name = walk_item.value.${field_name};
+        };
+    in
+    map absence_error (filter unselected_presence selection_fields);
   selection_errors =
     walk_item:
     let
@@ -379,7 +461,9 @@ let
       selection = walk_item.value.adapter or null;
       path = walk_item.path ++ [ "adapter" ];
     in
-    if selection == null then
+    if list_port_presence walk_item.tree_node then
+      list_selection_errors walk_item
+    else if selection == null then
       [ ]
     else if !(isString selection) then
       [
@@ -417,15 +501,10 @@ let
   checked_adapter_names =
     walk_item:
     let
-      selection = walk_item.value.adapter or null;
       stated_names = attrNames (walk_item.value.adapters or { });
-      known_selection_presence =
-        isString selection && hasAttr selection walk_item.tree_node.adapters;
-      unstated_selection_presence =
-        known_selection_presence && !(elem selection stated_names);
-      selection_names = if unstated_selection_presence then [ selection ] else [ ];
+      unstated_presence = name: !(elem name stated_names);
     in
-    stated_names ++ selection_names;
+    stated_names ++ filter unstated_presence (selection_names walk_item);
   adapters_errors =
     walk_item:
     let
@@ -450,6 +529,7 @@ let
     in
     structure_errors walk_item.extent port.settings node_value walk_item.path
     ++ selection_errors walk_item
+    ++ selection_field_errors walk_item
     ++ adapters_errors walk_item;
   entry_field_presence =
     field:
@@ -567,26 +647,55 @@ let
   entry_placeholder = entry: entry.entry;
   entry_name = entry: entry.name;
   entry_name_record = table entry_placeholder entry_name;
-  instance =
-    walk_item:
+  instance_value =
+    walk_item: adapter: path: entries:
     let
-      inherit (walk_item.tree_node) port adapters;
-      selection = walk_item.value.adapter or null;
-      adapter = if selection == null then null else adapters.${selection};
+      inherit (walk_item.tree_node) port;
       stated_adapters = walk_item.value.adapters or { };
       adapter_value = stated_adapters.${adapter.name} or { };
       adapter_settings = filled_settings adapter.settings adapter_value;
     in
     {
-      inherit (walk_item) path entries;
-      text = key_text walk_item.path;
+      inherit path entries;
+      text = key_text path;
       directory = identifier walk_item.tree_node.path;
       inherit port adapter;
       node = filled_settings port.settings walk_item.value;
       settings = if adapter == null then { } else adapter_settings;
       collection = filled_settings port.collection walk_item.collection_value;
-      entry_names = entry_name_record walk_item.entries;
+      entry_names = entry_name_record entries;
     };
+  selection_record = walk_item: adapter_name: {
+    identifier = identifier walk_item.tree_node.path;
+    entry = "adapter";
+    name = adapter_name;
+  };
+  selected_instance =
+    walk_item: adapter_name:
+    let
+      path = walk_item.path ++ [
+        "adapters"
+        adapter_name
+      ];
+      entries = walk_item.entries ++ [ (selection_record walk_item adapter_name) ];
+      adapter = walk_item.tree_node.adapters.${adapter_name};
+    in
+    instance_value walk_item adapter path entries;
+  instances_value =
+    walk_item:
+    let
+      inherit (walk_item.tree_node) adapters;
+      selection = walk_item.value.adapter or null;
+      known_selection_presence = isString selection && hasAttr selection adapters;
+      adapter = if known_selection_presence then adapters.${selection} else null;
+      single_instance =
+        instance_value walk_item adapter walk_item.path
+          walk_item.entries;
+    in
+    if list_port_presence walk_item.tree_node then
+      map (selected_instance walk_item) (selection_names walk_item)
+    else
+      [ single_instance ];
   collection =
     walk_item:
     let
@@ -629,7 +738,7 @@ in
       configuration_presence = configuration_errors != [ ];
     in
     if configuration_presence then configuration_errors else binding_errors;
-  instances = map instance (filter instance_presence realized_items);
+  instances = concatMap instances_value (filter instance_presence realized_items);
   collections = map collection (filter collection_presence realized_items);
   bindings = map binding_record binding_start_items;
 }

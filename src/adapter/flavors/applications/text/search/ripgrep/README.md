@@ -1,9 +1,9 @@
 # Ripgrep
 
-The adapter `ripgrep` of the port `flavors.(flavor).applications.text.search`: ripgrep, from the
-package of its settings, `ripgrep` of nixpkgs by default, a program of the person. It writes the
-settings of its node into `.config/ripgrep/ripgreprc` of the home, one argument on every line,
-which `RIPGREP_CONFIG_PATH` names in every session of the person.
+The adapter `ripgrep` of the port `flavors.(flavor).applications.text.search`: ripgrep, from
+the package of its settings, `ripgrep` of nixpkgs by default, a program of the person. It writes the
+settings of its node into `.config/ripgrep/ripgreprc` of the home, one argument on every line, which
+`RIPGREP_CONFIG_PATH` names in every session of the person.
 
 | Setting of the node | Argument of ripgrep |
 |---|---|

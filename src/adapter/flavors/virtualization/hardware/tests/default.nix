@@ -19,12 +19,14 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "the virtual hardware has no entry and no setting";
+    name = "the virtual hardware is a list of adapters without a setting";
     outcome = {
+      cardinality = hardware.adapters.name;
       inherit (hardware) entry;
       settings = hardware.settings.fields;
     };
     expectation = {
+      cardinality = "list";
       entry = null;
       settings = { };
     };

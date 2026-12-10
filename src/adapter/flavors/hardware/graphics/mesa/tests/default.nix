@@ -44,9 +44,7 @@ let
   mesa_library = library_pattern "mesa-[^/]+";
   driver_library = library_pattern "driver-[^/]+";
   libraries_pattern = "${mesa_library}:${driver_library}";
-  target_pattern = "/nix/store/[a-z0-9]+-graphics-drivers-i686/lib";
   i686_libraries = variable_value i686_value "LD_LIBRARY_PATH";
-  targets_environment = link: match target_pattern link.target != null;
   i686_value = {
     i686.drivers = [ driver ];
   };
@@ -89,34 +87,33 @@ in
     expectation = true;
   }
   {
-    name = "a machine without drivers of 32 bits states no link and no file";
+    name = "a machine without drivers of 32 bits states no layout of 32 bits";
     outcome = {
-      inherit (hierarchy { }) links configuration_files;
+      programs = map package_name (hierarchy { }).programs;
       backends = variable_value { } "GBM_BACKENDS_PATH";
     };
     expectation = {
-      links = [ ];
-      configuration_files = [ ];
+      programs = [ "mesa" ];
       backends = "/usr/lib/gbm";
     };
   }
   {
-    name = "drivers of 32 bits link /usr/lib32 to their libraries";
-    outcome = map (link: link.path) (hierarchy i686_value).links;
-    expectation = [ "/usr/lib32" ];
-  }
-  {
-    name = "the link of 32 bits targets the libraries of an environment";
-    outcome = map targets_environment (hierarchy i686_value).links;
-    expectation = [ true ];
-  }
-  {
-    name = "drivers of 32 bits state the vendors of EGL and icons of Vulkan";
-    outcome = map (file: file.path) (hierarchy i686_value).configuration_files;
-    expectation = [
-      "/etc/glvnd/egl_vendor.d"
-      "/etc/xdg/vulkan/icd.d"
-    ];
+    name =
+      "drivers of 32 bits are one layout of the hierarchy at /usr/lib32 and"
+      + " /usr/share, never a link and never a file below /etc";
+    outcome = {
+      programs = map (program: program.name) (hierarchy i686_value).programs;
+      links = (hierarchy i686_value).links or [ ];
+      configuration_files = (hierarchy i686_value).configuration_files or [ ];
+    };
+    expectation = {
+      programs = [
+        (head (hierarchy { }).programs).name
+        "i686-drivers"
+      ];
+      links = [ ];
+      configuration_files = [ ];
+    };
   }
   {
     name = "drivers of 32 bits add their backends and libraries to the paths";

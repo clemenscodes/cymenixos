@@ -10,7 +10,7 @@ let
   inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
-  key = "development.assistants.daily_assistant";
+  key = "development.assistants.adapters.claude_code";
   port_node = cymenixos.tree.nodes."flavors/applications/development/assistants";
   adapter = port_node.adapters.claude_code;
   stub_package =
@@ -26,8 +26,8 @@ let
   role_instance =
     node:
     instance {
-      applications.development.assistants.daily_assistant = {
-        adapter = "claude_code";
+      applications.development.assistants = {
+        adapter = [ "claude_code" ];
       }
       // node;
       inherit key;
@@ -38,18 +38,18 @@ let
   plain_instance = assistant_instance { };
   multiplexer_shell = {
     adapter = "zsh";
-    multiplexer.adapter = "herdr";
+    multiplexer.adapter = [ "herdr" ];
   };
   labelled_instance = instance {
-    applications.development.assistants.daily_assistant.adapter = "claude_code";
+    applications.development.assistants.adapter = [ "claude_code" ];
     flavor.session.shell = multiplexer_shell;
     inherit key;
   };
   multiplexer_instance = instance {
-    applications.development.assistants.daily_assistant.adapter = "claude_code";
+    applications.development.assistants.adapter = [ "claude_code" ];
     flavor.session.shell = multiplexer_shell;
     scope = "session";
-    key = "shell.multiplexer";
+    key = "shell.multiplexer.adapters.herdr";
   };
   multiplexer_key = "flavors.(flavor).session.shell.multiplexer";
   label_work = fixture.receiver_work multiplexer_key labelled_instance.records;

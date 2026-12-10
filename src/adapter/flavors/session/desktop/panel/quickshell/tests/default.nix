@@ -23,7 +23,7 @@ let
   panel = adapter_settings: {
     adapter = "hyprland";
     panel = {
-      adapter = "quickshell";
+      adapter = [ "quickshell" ];
       adapters.quickshell = adapter_settings;
     };
   };
@@ -31,7 +31,7 @@ let
     adapter_settings: extension:
     fixture.instance {
       scope = "session";
-      key = "desktop.panel";
+      key = "desktop.panel.adapters.quickshell";
       flavor = fixture.desktop_flavor (panel adapter_settings) // extension;
     };
   values =

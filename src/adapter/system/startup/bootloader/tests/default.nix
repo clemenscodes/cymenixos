@@ -113,6 +113,7 @@ in
       };
       formats = [ ];
       early_archive = null;
+      firmware_selections = { };
     };
   }
   {

@@ -8,4 +8,5 @@ pub struct BootRecordParts {
     pub parameters: Vec<String>,
     pub menu: Menu,
     pub files: Files,
+    pub firmware_selection: Option<String>,
 }

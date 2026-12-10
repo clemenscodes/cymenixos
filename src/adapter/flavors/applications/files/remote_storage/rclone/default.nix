@@ -25,6 +25,7 @@ let
   inherit (ports.flavors.session) shell;
   inherit (ports.flavors.base) userspace_file_systems;
   inherit (ports.flavors.applications.files) manager;
+  inherit (cymenixos.selection) default_interface;
   client_files = structure "rclone client" {
     identifier = field type.text { };
     secret = field type.text { };
@@ -51,7 +52,7 @@ adapter {
   ];
   dependencies = {
     file_systems = type.adapter userspace_file_systems;
-    manager = type.option (type.adapter manager);
+    managers = type.map (type.adapter manager);
   };
   settings = structure "rclone" {
     secret_files = field secret_files { };
@@ -93,7 +94,8 @@ adapter {
             "$encryption_salt"
           ]
           (service_types.${node.service} + readFile ./foreign_code/crypt.conf);
-      manager_application = dependencies.manager.application or null;
+      manager = default_interface dependencies.managers;
+      manager_application = manager.application or null;
       manager_presence = manager_application != null;
       aliases = {
         "${name}s" = "${manager_application.command} \$${variable_prefix}_STORAGE";

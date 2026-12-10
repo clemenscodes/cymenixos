@@ -18,21 +18,25 @@ let
   adapter =
     cymenixos.tree.nodes."flavors/applications/text/editors".adapters.neovim;
   editors = {
-    default_editor = "daily_editor";
-    daily_editor.adapter = "neovim";
+    adapter = [ "neovim" ];
+    default_editor = "neovim";
   };
   applications.text = { inherit editors; };
-  key = "text.editors.daily_editor";
+  key = "text.editors.adapters.neovim";
   default_assembly = instance { inherit applications key; };
   inherit (default_assembly) contributions interface;
   inherit (interface.comparison) difference merge;
-  second_editors = editors // {
-    work_editor.adapter = "neovim";
+  second_editors = {
+    adapter = [
+      "neovim"
+      "zed"
+    ];
+    default_editor = "zed";
   };
   work_contributions =
     (instance {
       applications.text.editors = second_editors;
-      key = "text.editors.work_editor";
+      inherit key;
     }).contributions;
   persistence = contribution.values [
     "persistence"
@@ -46,7 +50,7 @@ let
     type = adapter.settings;
     value = { };
   };
-  configuration_preference.applications.text.editors.daily_editor = {
+  configuration_preference.applications.text.editors = {
     adapters.neovim.configuration_directory = "/home/alice/nvim";
   };
   user_links =
@@ -57,13 +61,13 @@ let
         alice = configuration_preference;
       }).contributions;
   source_path = "/nix/store/0000000000000000000000000000000-source";
-  source_preference.applications.text.editors.daily_editor = {
+  source_preference.applications.text.editors = {
     adapters.neovim = {
       configuration_directory = "/home/alice/nvim";
       configuration_source = source_path;
     };
   };
-  bare_source_preference.applications.text.editors.daily_editor = {
+  bare_source_preference.applications.text.editors = {
     adapters.neovim.configuration_source = source_path;
   };
   step_summary = step: {
@@ -119,7 +123,7 @@ in
     ];
   }
   {
-    name = "an editor the collection does not name default states no EDITOR";
+    name = "an editor the node does not name default states no EDITOR";
     outcome = session_variables work_contributions;
     expectation = [ ];
   }
@@ -255,7 +259,7 @@ in
     expectation = {
       alice = [
         {
-          name = "daily_editor_configuration_checkout";
+          name = "neovim_configuration_checkout";
           predecessors = [ ];
           arguments = [
             "/home/alice/nvim"

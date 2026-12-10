@@ -128,6 +128,7 @@ pub fn boot_record_factory(generation: &str) -> BootRecord {
         parameters: Vec::new(),
         menu: Menu::from(menu_parts),
         files: Files::from(files_parts),
+        firmware_selection: None,
     };
     BootRecord::from(parts)
 }
@@ -203,6 +204,20 @@ pub fn boot_files_record_factory(
         parameters: record.parameters().to_vec(),
         menu: record.menu().clone(),
         files: Files::from(files_parts),
+        firmware_selection: record.maybe_firmware_selection().map(ToOwned::to_owned),
+    };
+    BootRecord::from(parts)
+}
+
+pub fn firmware_record_factory(generation: &str, selection: &str) -> BootRecord {
+    let record = boot_record_factory(generation);
+    let parts = BootRecordParts {
+        kernel: record.kernel().to_owned(),
+        initramfs: record.initramfs().to_owned(),
+        parameters: record.parameters().to_vec(),
+        menu: record.menu().clone(),
+        files: record.files().clone(),
+        firmware_selection: Some(selection.to_owned()),
     };
     BootRecord::from(parts)
 }

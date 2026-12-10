@@ -4,6 +4,14 @@ let
   inherit (builtins) attrNames;
   inherit (cymenixos.tree.ports.flavors.applications.media.music) server;
   marker_name = marker: marker.name;
+  default_errors =
+    value:
+    map (collection_error: collection_error.variant) (
+      type.errors {
+        type = server.settings;
+        inherit value;
+      }
+    );
   interface_errors =
     value:
     map (interface_error: interface_error.variant) (
@@ -50,6 +58,25 @@ in
       variant = "adapter";
       port = "flavors.(flavor).applications.files.directories";
     };
+  }
+  {
+    name = "every server of music is one of a list of adapters";
+    outcome = server.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the servers of music name no default server by default";
+    outcome =
+      (filling {
+        type = server.settings;
+        value = { };
+      }).default_server;
+    expectation = null;
+  }
+  {
+    name = "the default server of music names an adapter the node selects";
+    outcome = default_errors { default_server = "mpd"; };
+    expectation = [ ];
   }
   {
     name = "a server of music states its library and its socket";

@@ -106,6 +106,7 @@ let
     inherit (packages) cymenixos;
   };
   bus_name_readiness = callPackage ./bus_name_readiness { inherit core; };
+  i686_layout = drivers: callPackage ./i686_layout { inherit drivers; };
   account_home =
     account_name:
     if account_name == "root" then "/root" else "/home/${account_name}";
@@ -152,6 +153,7 @@ let
       applications
       bus_name_readiness
       checkout
+      i686_layout
       ;
     private_directory = path: {
       inherit path;

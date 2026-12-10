@@ -2,13 +2,14 @@
 
 What a flavor runs beside itself, or inside a host, through virtualization.
 
-- `hardware`: the hardware a hypervisor offers when the flavor itself is a guest, such as the
-  virtual devices of QEMU.
-- `hypervisor`: the hypervisor that runs virtual machines, the guests, on the flavor.
+- `hardware`: the hardware a hypervisor offers when the flavor itself is a guest, such
+  as the virtual devices of QEMU, a list of adapters, each an emulator.
+- `hypervisor`: the hypervisors that run virtual machines, the guests, on the
+  flavor, a list of adapters.
 - `containers.(engine)`: the engines that run containers, each an entry with its adapter, so a
   flavor runs docker and podman side by side.
-- `android`: Android in a container that shares the kernel of the flavor, whose apps appear in the
-  graphical session of an account.
+- `android`: Android in a container that shares the kernel of the flavor, whose apps
+  appear in the graphical session of an account, a list of adapters, each a runtime.
 
 Each of them is an `Option`. A hypervisor and an engine of containers run with one of two
 authorities, `account` by default or `machine`. With the authority of the account, every account

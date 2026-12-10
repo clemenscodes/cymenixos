@@ -11,13 +11,13 @@ let
     inherit cymenixos platform;
   };
   inherit (fixture) instance program_names entry_paths;
-  key = "development.version_control.forges.github";
+  key = "development.version_control.forges.adapters.gh";
   port_node =
     cymenixos.tree.nodes."flavors/applications/development/version_control/forges";
   adapter = port_node.adapters.gh;
   version_control = {
     adapter = "git";
-    forges.github.adapter = "gh";
+    forges.adapter = [ "gh" ];
   };
   plain_instance = instance {
     applications.development = { inherit version_control; };
@@ -30,8 +30,8 @@ let
   };
   exception_instance = instance {
     applications.development.version_control = version_control // {
-      forges.github = {
-        adapter = "gh";
+      forges = {
+        adapter = [ "gh" ];
         appearance.theme.palette.accent = "#ff0000";
       };
     };
@@ -61,8 +61,8 @@ let
   };
   token_instance = instance {
     applications.development.version_control = version_control // {
-      forges.github = {
-        adapter = "gh";
+      forges = {
+        adapter = [ "gh" ];
         adapters.gh.token_file = "/run/token";
       };
     };

@@ -1,42 +1,43 @@
 # Bootloader
 
-The port `system.startup.bootloader`: the program the firmware starts, which offers every flavor
-of every generation and starts the default flavor of the newest one where nobody chooses. Its
-settings are `menu.timeout`, the time the menu waits, and `files`, the `directory` of the boot
-files and the `mount_point` of the volume that contains them, and their `retention`, the count of the newest
-generations a transition always keeps, 3 by default. It receives the early files of the
-start, and its interface states the `menu`, its `path`, its `header` and the `entry_template` of
-an entry, which the transition fills for every flavor, and maybe the `group_template` of a group of
-entries, the `selection_template` that chooses the entry to start, and the `environment`, the
-file the bootloader reads at its start, with its `template`, its `size` and its `filler`, into
-which `cymenixos next` writes the entry of the next start, the boot `files` with their
-`directory` and `mount_point`, the `formats` of the file systems it reads its boot files from, and
-its `installation`. `installation.disk` is the program that writes the code of the bootloader for
-the BIOS onto a disk, or none where the firmware starts the bootloader otherwise, as Libreboot
-starts its payload. The image of a disk and the installation onto a real disk run it with the disk,
-the first sector and the sectors of its BIOS boot partition and the number of that partition, or
-with the gap before the first partition of a disk of MBR and no number. `installation.efi_system`
-is the tree that belongs on every EFI system partition of the pool of the root, such as
-`EFI/BOOT/BOOTX64.EFI`, and `installation.boot_tree` the tree that belongs below the mount point of
-the boot files, each none where the bootloader needs none.
-`installation.optical_disc` is the image of the code of the bootloader that the firmware loads
-from an optical disc through El Torito without emulation, or none where the bootloader starts from
-no optical disc. The optical image places it on the disc and names it as the image the firmware
-loads.
-Where it received early files, its interface states the `early_archive`: its `path` on the machine
-and its `writer`, the program that writes their archive below the directory it receives, so the
-writer of a disk places the archive the first start reads, as the transition writes it at every
-later start.
+The port `system.startup.bootloader`: the program the firmware starts, which offers every flavor of
+every generation and starts the default flavor of the newest one where nobody chooses. Its settings
+are `menu.timeout`, the time the menu waits, and `files`, the `directory` of the boot files and the
+`mount_point` of the volume that contains them, and their `retention`, the count of the newest
+generations a transition always keeps, 3 by default. It receives the early files of the start, and
+its interface states the `menu`, its `path`, its `header` and the `entry_template` of an entry,
+which the transition fills for every flavor, and maybe the `group_template` of a group of entries,
+the `selection_template` that chooses the entry to start, and the `environment`, the file the
+bootloader reads at its start, with its `template`, its `size` and its `filler`, into which
+`cymenixos next` writes the entry of the next start, the boot `files` with their `directory` and
+`mount_point`, the `formats` of the file systems it reads its boot files from, and its
+`installation`, and its `firmware_selections`, for every flavor the firmware starts itself, the
+program that chooses the entry of that flavor in the firmware for the next start, which the boot
+record of the flavor names as its `firmware_selection` and `cymenixos next` runs.
+`installation.disk` is the program that writes the code of the bootloader for the BIOS onto a disk,
+or none where the firmware starts the bootloader otherwise, as Libreboot starts its payload. The
+image of a disk and the installation onto a real disk run it with the disk, the first sector and the
+sectors of its BIOS boot partition and the number of that partition, or with the gap before the
+first partition of a disk of MBR and no number. `installation.efi_system` is the tree that belongs
+on every EFI system partition of the pool of the root, such as `EFI/BOOT/BOOTX64.EFI`, and
+`installation.boot_tree` the tree that belongs below the mount point of the boot files, each none
+where the bootloader needs none. `installation.optical_disc` is the image of the code of the
+bootloader that the firmware loads from an optical disc through El Torito without emulation, or none
+where the bootloader starts from no optical disc. The optical image places it on the disc and names
+it as the image the firmware loads. Where it received early files, its interface states the
+`early_archive`: its `path` on the machine and its `writer`, the program that writes their archive
+below the directory it receives, so the writer of a disk places the archive the first start reads,
+as the transition writes it at every later start.
 
 It receives the `measured_programs` of other ports, which a bootloader that predicts the
 measurement of its starts runs once it has written its menu, with the program of that measurement
 as their argument, such as the program that seals the host key of an endpoint in the TPM.
 
 It receives the `growths` of other ports, the programs that grow the volume of the boot files, such
-as `lvm-volume-growth` of the subpool `lvm`, and states them with its `files`, so `boot.json`
-names them. Before a transition writes boot files, it computes the bytes the files it lacks need,
-each file named by its path in the store, so a kernel is on the volume once however many
-generations name it. Where they do not fit, it removes the files no generation of the menu names
-any more, where that suffices, else it runs the growths with the mount point of the boot files,
-else it leaves out the oldest generation its `retention` does not keep, and where nothing makes
-them fit it refuses before it removes, writes or adds anything.
+as `lvm-volume-growth` of the subpool `lvm`, and states them with its `files`, so `boot.json` names
+them. Before a transition writes boot files, it computes the bytes the files it lacks need, each
+file named by its path in the store, so a kernel is on the volume once however many generations name
+it. Where they do not fit, it removes the files no generation of the menu names any more, where that
+suffices, else it runs the growths with the mount point of the boot files, else it leaves out the
+oldest generation its `retention` does not keep, and where nothing makes them fit it refuses before
+it removes, writes or adds anything.

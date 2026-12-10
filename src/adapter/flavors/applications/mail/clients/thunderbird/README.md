@@ -1,6 +1,6 @@
 # Thunderbird
 
-The adapter `thunderbird` of the port `flavors.(flavor).applications.mail.clients.(client)`:
+The adapter `thunderbird` of the port `flavors.(flavor).applications.mail.clients`:
 Thunderbird in the home of its user, with one profile of its own, named by its `profile_name`,
 which `.thunderbird/profiles.ini` makes the default. The file `user.js` of the profile states every
 account of the mail of its user as an account of IMAP over TLS with its server of SMTP over TLS and

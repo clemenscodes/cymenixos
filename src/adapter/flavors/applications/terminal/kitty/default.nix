@@ -75,6 +75,7 @@ adapter {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
@@ -117,6 +118,7 @@ adapter {
     in
     {
       errors = font_concern.errors ++ theme_concern.errors;
+      interface.default = node.default_terminal == entries.adapter;
       interface.application = {
         command = "kitty";
         desktop_entry = "kitty.desktop";

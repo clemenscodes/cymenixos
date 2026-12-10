@@ -64,5 +64,6 @@ port {
     early_archive = field (type.option early_archive_interface) {
       default = null;
     };
+    firmware_selections = field (type.map type.text) { default = { }; };
   };
 }

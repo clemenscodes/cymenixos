@@ -952,7 +952,7 @@ adapter {
         };
         contributions = [
           (contribution ports.flavors.startup.kernel {
-            blacklisted_modules = firewire_modules;
+            modules.refusals = firewire_modules;
           })
           (contribution ports.flavors.base.hierarchy {
             programs = [ cryptsetup ];

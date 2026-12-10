@@ -10,3 +10,8 @@ waiting game and every later one on that socket. It waits until the service ends
 the game ends, and listens again. After a service that ends with an error, it waits one second, so
 a service that cannot start never restarts in a tight loop. The service receives the signal
 `SIGTERM` once the program ends, so a stop of the init never leaves the service running.
+
+Its build checks the program end to end with `check.c`, which plays the service and the game:
+started on demand, the service finds the environment of socket activation and accepts the connection
+of the game on the descriptor 3 and responds, and a second connection after that service ended
+starts the service anew. A program that fails is never built.

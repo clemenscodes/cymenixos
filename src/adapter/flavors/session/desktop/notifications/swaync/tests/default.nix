@@ -14,7 +14,7 @@ let
   inherit (packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   desktop =
-    notifications: panel:
+    notifications: panels:
     {
       adapter = "hyprland";
       notifications = {
@@ -22,23 +22,22 @@ let
       }
       // notifications;
     }
-    // panel;
+    // panels;
   quickshell_panel = panel_settings: {
-    panel = {
-      adapter = "quickshell";
-      adapters.quickshell = panel_settings;
-    };
+    adapter = [ "quickshell" ];
+    adapters.quickshell = panel_settings;
   };
+  absent_service.configuration.notification_service = "absence";
   center =
     {
       notifications ? { },
       extension ? { },
-      panel ? { },
+      panels ? { },
     }:
     fixture.instance {
       scope = "session";
       key = "desktop.notifications";
-      flavor = fixture.desktop_flavor (desktop notifications panel) // extension;
+      flavor = fixture.desktop_flavor (desktop notifications panels) // extension;
     };
   error_path = stated_error: {
     inherit (stated_error) variant;
@@ -187,7 +186,11 @@ in
   }
   {
     name = "swaync beside a panel that serves the notifications is a collision of every user";
-    outcome = map error_path (center { panel = quickshell_panel { }; }).errors;
+    outcome =
+      map error_path
+        (center {
+          panels.panel = quickshell_panel { };
+        }).errors;
     expectation = [
       {
         variant = "notification_service_collision";
@@ -203,7 +206,7 @@ in
     name = "swaync beside a panel that serves no notifications serves them alone";
     outcome =
       (center {
-        panel = quickshell_panel { configuration.notification_service = "absence"; };
+        panels.panel = quickshell_panel absent_service;
       }).errors;
     expectation = [ ];
   }

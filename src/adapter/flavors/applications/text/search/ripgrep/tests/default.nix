@@ -14,8 +14,8 @@ let
   adapter =
     cymenixos.tree.nodes."flavors/applications/text/search".adapters.ripgrep;
 
-  applications.text.search.adapter = "ripgrep";
-  key = "text.search";
+  applications.text.search.adapter = [ "ripgrep" ];
+  key = "text.search.adapters.ripgrep";
   default_assembly = instance { inherit applications key; };
   inherit (default_assembly) contributions;
   bob_instance = instance {

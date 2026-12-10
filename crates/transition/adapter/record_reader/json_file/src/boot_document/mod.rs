@@ -16,6 +16,8 @@ pub struct BootDocument {
     parameters: Vec<String>,
     menu: MenuDocument,
     files: FilesDocument,
+    #[serde(default)]
+    firmware_selection: Option<String>,
 }
 
 impl From<BootDocument> for BootRecord {
@@ -26,6 +28,7 @@ impl From<BootDocument> for BootRecord {
             parameters,
             menu,
             files,
+            firmware_selection,
         } = document;
         let parts = BootRecordParts {
             kernel,
@@ -33,6 +36,7 @@ impl From<BootDocument> for BootRecord {
             parameters,
             menu: menu.into(),
             files: files.into(),
+            firmware_selection,
         };
         Self::from(parts)
     }
@@ -57,6 +61,24 @@ mod tests {
             .map(|boot_record| boot_record.files().mount_point());
         assert_eq!(menu_path, Ok("/boot/grub/grub.cfg"));
         assert_eq!(mount_point, Ok("/"));
+    }
+
+    #[test]
+    fn a_boot_record_names_the_selection_of_its_entry_of_the_firmware() {
+        let text = r#"{"kernel": "/k", "initramfs": "/i", "parameters": [], "menu": {"path": "/m", "header": "", "entry_template": ""}, "files": {"directory": "/boot", "mount_point": "/"}, "firmware_selection": "/nix/store/a-selection/bin/firmware-selection-eac"}"#;
+
+        let document: Result<BootDocument, serde_json::Error> = serde_json::from_str(text);
+
+        let record = document
+            .map(BootRecord::from)
+            .map_err(|error| error.to_string());
+        let selection = record
+            .as_ref()
+            .map(|boot_record| boot_record.maybe_firmware_selection());
+        assert_eq!(
+            selection,
+            Ok(Some("/nix/store/a-selection/bin/firmware-selection-eac"))
+        );
     }
 
     #[test]

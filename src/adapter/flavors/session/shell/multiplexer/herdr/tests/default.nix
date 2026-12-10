@@ -28,12 +28,12 @@ let
   herdr_instance =
     settings:
     instance {
-      key = "shell.multiplexer";
+      key = "shell.multiplexer.adapters.herdr";
       scope = "session";
       flavor.session.shell = {
         adapter = "zsh";
         multiplexer = {
-          adapter = "herdr";
+          adapter = [ "herdr" ];
           adapters.herdr = settings;
         };
       };
@@ -42,12 +42,12 @@ let
   themed_flavor = {
     session.shell = {
       adapter = "zsh";
-      multiplexer.adapter = "herdr";
+      multiplexer.adapter = [ "herdr" ];
     };
     appearance.theme.adapter = "catppuccin";
   };
   themed_herdr = instance {
-    key = "shell.multiplexer";
+    key = "shell.multiplexer.adapters.herdr";
     scope = "session";
     flavor = themed_flavor;
   };

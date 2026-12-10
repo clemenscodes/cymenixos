@@ -73,6 +73,7 @@ adapter {
     in
     {
       inherit (theme_concern) errors;
+      interface.default = node.default_client == entries.adapter;
       interface.application = {
         command = getExe client;
         desktop_entry = null;

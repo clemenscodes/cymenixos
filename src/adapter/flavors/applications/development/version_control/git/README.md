@@ -13,9 +13,9 @@ upstream, and compares and merges without a prompt and without a backup. Where t
 through the program the agent offers. The credentials come from libsecret, and from every forge
 for its addresses, through the invocation the forge offers.
 
-Its dependencies are options of other roles. Where the editors of text name a `default_editor`
-whose interface offers a `comparison`, git compares and merges with it as its tool `editor`: the
-difference receives the old and the new file, the merge the result, ours, the base and theirs.
-Where the flavor states the `accounts` of the mail and their `synchronization`, every account is
-an identity of `git send-email`, sent under its display name and submitted through the program of
-the synchronization.
+Its dependencies are options of other roles. Where the editors of text name a `default_editor` whose
+interface offers a `comparison`, git compares and merges with it as its tool `editor`: the
+difference receives the old and the new file, the merge the result, ours, the base and theirs. Where
+the flavor states the `accounts` of the mail and a `default_synchronizer` of its synchronizers,
+every account is an identity of `git send-email`, sent under its display name and submitted through
+the program of the default synchronizer.

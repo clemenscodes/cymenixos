@@ -59,7 +59,12 @@ adapter {
     machine = field machine_settings { default = { }; };
   };
   implementation =
-    { settings, entries, ... }:
+    {
+      settings,
+      entries,
+      node,
+      ...
+    }:
     let
       inherit (settings) included_files machine;
       flake_presence = machine.flake != null;
@@ -95,6 +100,7 @@ adapter {
       configuration = writeText "nix.conf" configuration_text;
     in
     {
+      interface.default = node.default_package_manager == entries.adapter;
       interface.application = {
         command = "nix";
         desktop_entry = null;

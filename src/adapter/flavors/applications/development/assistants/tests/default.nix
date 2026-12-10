@@ -37,8 +37,8 @@ in
   }
   {
     name = "an entry of the assistants is an assistant";
-    outcome = assistants.entry;
-    expectation = "assistant";
+    outcome = assistants.adapters.name;
+    expectation = "list";
   }
   {
     name = "an assistant has no setting of its port";

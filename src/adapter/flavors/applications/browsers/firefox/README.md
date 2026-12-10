@@ -1,18 +1,19 @@
 # Firefox
 
-The adapter `firefox` of the port `flavors.(flavor).applications.browsers.(browser)`: Firefox in the
-home of its user, started as `firefox` from `firefox.desktop`, which it states in `BROWSER` in
-every session of its user as the default browser of the collection, with one profile, `default` below
+The adapter `firefox` of the port `flavors.(flavor).applications.browsers`: Firefox in the home of
+its user, started as `firefox` from `firefox.desktop`, which it states in `BROWSER` in every session
+of its user as the default browser of its node, with one profile, `default` below
 `.config/mozilla/firefox`, under the `profile_name` its settings state. Its package receives the
-policies of the adapter, which turn off updates, studies, accounts, telemetry, Pocket, the import
-of profiles, the history of forms, the password manager and every suggestion and sponsored site,
-lock the protection against tracking, open the previous session, resolve names over HTTPS through
-the blocking resolver of Mullvad, force HTTPS and lock the preferences of the cache of the canvas
-and of the connections, and the `native_messaging_hosts` of its settings, none by default, since
-the connector of GNOME needs gnome-shell, which needs systemd. Every one of its `language_packs` is installed from Mozilla for the release of the
-package; where its settings state none, the pack of the language of the region of its user, such as
-`de` for the tag `de-DE`, is the one, and none for English, which Firefox contains, and `user.js`
-requests the tag of the region as the language of Firefox.
+policies of the adapter, which turn off updates, studies, accounts, telemetry, Pocket, the import of
+profiles, the history of forms, the password manager and every suggestion and sponsored site, lock
+the protection against tracking, open the previous session, resolve names over HTTPS through the
+blocking resolver of Mullvad, force HTTPS and lock the preferences of the cache of the canvas and of
+the connections, and the `native_messaging_hosts` of its settings, none by default, since the
+connector of GNOME needs gnome-shell, which needs systemd. Every one of its `language_packs` is
+installed from Mozilla for the release of the package; where its settings state none, the pack of
+the language of the region of its user, such as `de` for the tag `de-DE`, is the one, and none for
+English, which Firefox contains, and `user.js` requests the tag of the region as the language of
+Firefox.
 
 Every one of its `extensions`, packages of addons such as the ones of NUR, is a link below
 `extensions` in the profile, and `user.js` enables every extension found there. The file

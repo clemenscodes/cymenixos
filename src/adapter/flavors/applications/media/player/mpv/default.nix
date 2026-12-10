@@ -57,6 +57,7 @@ adapter {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
@@ -76,6 +77,7 @@ adapter {
     in
     {
       inherit (theme_concern) errors;
+      interface.default = node.default_player == entries.adapter;
       interface.application = {
         command = "mpv";
         desktop_entry = "mpv.desktop";

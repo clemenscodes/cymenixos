@@ -1,20 +1,25 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) concatStringsSep;
+  inherit (builtins) concatStringsSep elem filter;
   inherit (cymenixos)
     adapter
     contribution
+    error
     packages
     ports
     process
+    structure
+    type
     ;
   inherit (packages)
     callPackage
     coreutils
     lib
+    makeDesktopItem
+    symlinkJoin
     writeShellApplication
     ;
-  inherit (lib) escapeShellArg;
+  inherit (lib) escapeShellArg optional;
   service_package = callPackage ./program { };
   notification = callPackage ./notification { };
   activation = callPackage ./activation { };
@@ -53,6 +58,45 @@ let
     // {
       environment.LD_LIBRARY_PATH = "${notification}/lib";
     };
+  restart_name = "easy-anti-cheat-restart";
+  restart_script =
+    flavor: restart_program:
+    writeShellApplication {
+      name = restart_name;
+      text = ''
+        if cymenixos next ${escapeShellArg flavor}; then
+          exec ${restart_program}
+        fi
+        echo "error: ${restart_name}: no next start of ${flavor}" >&2
+        read -r _
+        exit 1
+      '';
+    };
+  restart_entry =
+    flavor:
+    makeDesktopItem {
+      name = restart_name;
+      desktopName = "Restart into ${flavor}";
+      comment = "Starts the flavor ${flavor} once and restarts the machine";
+      exec = restart_name;
+      terminal = true;
+      icon = "system-reboot";
+      categories = [ "Game" ];
+    };
+  restart_package =
+    flavor: restart_program:
+    symlinkJoin {
+      name = restart_name;
+      paths = [
+        (restart_script flavor restart_program)
+        (restart_entry flavor)
+      ];
+    };
+  restart_error = error.mismatch.type {
+    path = [ "start_flavor" ];
+    expectation = "a login of the flavor whose actions restart the machine";
+    finding = "a flavor without such a login";
+  };
 in
 adapter {
   port = ports.flavors.applications.games.anti_cheat;
@@ -61,9 +105,47 @@ adapter {
     ports.flavors.startup.init
     ports.flavors.base.hierarchy
   ];
+  dependencies = {
+    users = type.adapter ports.system.users;
+    login = type.option (type.adapter ports.flavors.session.login);
+  };
+  settings = structure "easy anti cheat" {
+    start_flavor = structure.field (type.option type.text) { default = null; };
+  };
   implementation =
-    { node, ... }:
     {
+      node,
+      settings,
+      dependencies,
+      ...
+    }:
+    let
+      inherit (settings) start_flavor;
+      login_actions =
+        if dependencies.login == null then null else dependencies.login.actions;
+      restart_program = if login_actions == null then null else login_actions.restart;
+      restart_presence = start_flavor != null && restart_program != null;
+      restart_errors = optional (
+        start_flavor != null && restart_program == null
+      ) restart_error;
+      restart_programs = optional restart_presence (
+        restart_package start_flavor restart_program
+      );
+      account_absence = player: !(elem player dependencies.users.accounts);
+      absent_players = filter account_absence node.players;
+      player_error =
+        player:
+        error.absence.entry {
+          path = [
+            "players"
+            player
+          ];
+          key = "system.users.accounts";
+          entry_name = player;
+        };
+    in
+    {
+      errors = map player_error absent_players ++ restart_errors;
       contributions = [
         (contribution ports.flavors.startup.init {
           services = [
@@ -82,6 +164,7 @@ adapter {
             }
           ];
           steps.transition = [ (authorization_step node.players) ];
+          programs = restart_programs;
         })
       ];
     };

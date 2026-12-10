@@ -10,9 +10,15 @@ in
     expectation = "option";
   }
   {
-    name = "a privilege elevation has no entry";
-    outcome = elevation.entry;
-    expectation = null;
+    name = "a flavor selects its programs of elevation side by side as a list of adapters";
+    outcome = {
+      cardinality = elevation.adapters.name;
+      inherit (elevation) entry;
+    };
+    expectation = {
+      cardinality = "list";
+      entry = null;
+    };
   }
   {
     name = "a privilege elevation costs an activation";

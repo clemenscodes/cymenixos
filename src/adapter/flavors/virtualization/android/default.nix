@@ -20,7 +20,7 @@ let
   };
 in
 port {
-  adapters = cardinality.optional;
+  adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ authority.machine_marker ];
   settings = structure "android" {

@@ -10,19 +10,19 @@ are these:
 - `games`, the `launchers` of the stores the person plays from;
 - `development`, the `version_control` of the repositories of the person, with its `clients` and
   its `forges`, and the `assistants` that write code beside the person;
-- `documents`, the `viewer` that shows a document and the `office` that edits one;
-- `files`, the `manager` that browses them, the `directories` of the home and the
+- `documents`, the `viewers` that show a document and the `office_suites` that edit one;
+- `files`, the `managers` that browse them, the `directories` of the home and the
   `remote_storage` the person mounts;
-- `images`, the `viewer` that shows them and the `editor` that edits them;
+- `images`, the `viewers` that show them and the `editors` that edit them;
 - `keys`, the `agent` that keeps the private keys of the person;
 - `mail`, the `accounts` of mail, their `synchronization` and the `clients` that read and write it;
-- `media`, the `player` of videos and the `music` of the person, with its `server` and its
-  `player`;
+- `media`, the `players` of videos and the `music` of the person, with its `servers` and its
+  `players`;
 - `monitoring`, the `resources` of the machine the person watches;
-- `package_manager`, the program with which the person installs packages for itself;
-- `passwords`, the manager that keeps the passwords of the person in a vault;
-- `remote`, the `shell` on another machine;
+- `package_managers`, the programs with which the person installs packages for itself;
+- `passwords`, the managers that keep the passwords of the person in a vault;
+- `remote`, the `shells` on other machines;
 - `secrets`, the secrets the person decrypts while the machine runs;
-- `terminal`, the emulator of the terminal of the person;
-- `text`, the `editors` side by side, the `viewer` that shows a text with its syntax and the
+- `terminals`, the emulators of the terminal of the person;
+- `text`, the `editors` side by side, the `viewers` that show a text with its syntax and the
   `search` that finds a text in the files below a directory.

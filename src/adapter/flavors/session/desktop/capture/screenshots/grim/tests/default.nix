@@ -9,13 +9,13 @@ let
   };
   desktop = {
     adapter = "hyprland";
-    capture.screenshots.adapter = "grim";
+    capture.screenshots.adapter = [ "grim" ];
   };
   screenshots =
     extension:
     fixture.instance {
       scope = "session";
-      key = "desktop.capture.screenshots";
+      key = "desktop.capture.screenshots.adapters.grim";
       flavor = fixture.desktop_flavor desktop // extension;
     };
   directories = directory: {

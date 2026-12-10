@@ -40,9 +40,9 @@ in
     expectation = presence.option;
   }
   {
-    name = "the search of text has no entry";
-    outcome = search.entry;
-    expectation = null;
+    name = "every tool of the search of text is one of a list of adapters";
+    outcome = search.adapters.name;
+    expectation = "list";
   }
   {
     name = "a search reads hidden files and no path below git by default";

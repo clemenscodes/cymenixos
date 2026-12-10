@@ -33,9 +33,12 @@ let
       inherit alice key;
     };
   viewers = {
-    media.player.adapter = "mpv";
-    images.viewer.adapter = "swayimg";
-    documents.viewer.adapter = "zathura";
+    media.player.adapter = [ "mpv" ];
+    images.viewer.adapter = [ "swayimg" ];
+    documents.viewer = {
+      default_viewer = "zathura";
+      adapter = [ "zathura" ];
+    };
   };
   default_assembly = stated { applications = viewers; };
   empty = stated { applications = { }; };
@@ -49,7 +52,10 @@ let
   };
   bare = stated {
     applications = viewers // {
-      text.viewer.adapter = "bat";
+      text.viewer = {
+        default_viewer = "bat";
+        adapter = [ "bat" ];
+      };
     };
     alice.applications.associations.defaults."text/plain" = "text.viewer";
   };
@@ -90,9 +96,9 @@ let
     in
     map (claim desktop_entry) media_types;
   viewer_claims = concatMap application_claims [
-    "media.player"
-    "images.viewer"
-    "documents.viewer"
+    "media.player.adapters.mpv"
+    "images.viewer.adapters.swayimg"
+    "documents.viewer.adapters.zathura"
   ];
   claim_order =
     first_claim: second_claim:
@@ -113,29 +119,25 @@ let
   alice_place = "preferences.alice.flavors.console.applications.associations";
   xdg_mime =
     cymenixos.tree.nodes."flavors/applications/associations".adapters.xdg_mime;
-  absent_entries = {
-    collection = null;
-    entries = { };
-  };
   absent_roles = {
-    browsers = absent_entries;
-    chat.clients = absent_entries;
-    development.version_control.clients = absent_entries;
+    browsers = { };
+    chat.clients = { };
+    development.version_control.clients = { };
     documents = {
-      office = null;
-      viewer = null;
+      office = { };
+      viewer = { };
     };
-    files.manager = null;
+    files.manager = { };
     images = {
-      editor = null;
-      viewer = null;
+      editor = { };
+      viewer = { };
     };
-    media.player = null;
-    package_manager = null;
-    terminal = null;
+    media.player = { };
+    package_manager = { };
+    terminal = { };
     text = {
-      editors = absent_entries;
-      viewer = null;
+      editors = { };
+      viewer = { };
     };
   };
   application = desktop_entry: {
@@ -143,11 +145,14 @@ let
     inherit desktop_entry;
     media_types = [ "image/gif" ];
   };
-  editor_application = application "editor.desktop";
+  tool = default: desktop_entry: {
+    inherit default;
+    application = application desktop_entry;
+  };
   rivals = absent_roles // {
-    media.player.application = application "player.desktop";
+    media.player.mpv = tool false "player.desktop";
     images = absent_roles.images // {
-      viewer.application = application "viewer.desktop";
+      viewer.swayimg = tool false "viewer.desktop";
     };
   };
   node =
@@ -164,41 +169,25 @@ let
     node = node { "image/gif" = "images.viewer"; };
     dependencies = rivals;
   };
-  editors = xdg_mime.implementation {
-    node = node { };
-    dependencies = absent_roles // {
-      text = absent_roles.text // {
-        editors = {
-          collection = {
-            settings.default_editor = "daily_editor";
-            entries = { };
-          };
-          entries.daily_editor.application = editor_application;
+  editing =
+    default:
+    xdg_mime.implementation {
+      node = node { };
+      dependencies = absent_roles // {
+        text = absent_roles.text // {
+          editors.neovim = tool default "editor.desktop";
         };
       };
     };
-  };
-  undecided = xdg_mime.implementation {
-    node = node { };
-    dependencies = absent_roles // {
-      text = absent_roles.text // {
-        editors = {
-          collection = {
-            settings.default_editor = null;
-            entries = { };
-          };
-          entries.daily_editor.application = editor_application;
-        };
-      };
-    };
-  };
+  editors = editing true;
+  undecided = editing false;
   chatting = stated {
     applications = {
-      chat.clients = {
-        discord.adapter = "discord";
-        element.adapter = "element";
-        teams.adapter = "teams_for_linux";
-      };
+      chat.clients.adapter = [
+        "discord"
+        "element"
+        "teams_for_linux"
+      ];
     };
   };
   chatting_file = association_file [
@@ -207,10 +196,13 @@ let
     "x-scheme-handler/io.element.desktop=element-desktop.desktop"
     "x-scheme-handler/msteams=teams-for-linux.desktop"
   ];
-  browser_application = desktop_entry: {
-    command = "browser";
-    inherit desktop_entry;
-    media_types = [ "text/html" ];
+  browser = default: desktop_entry: {
+    inherit default;
+    application = {
+      command = "browser";
+      inherit desktop_entry;
+      media_types = [ "text/html" ];
+    };
   };
   browsing =
     default_browser:
@@ -218,31 +210,25 @@ let
       node = node { };
       dependencies = absent_roles // {
         browsers = {
-          collection = {
-            settings = { inherit default_browser; };
-            entries = { };
-          };
-          entries = {
-            daily_browser.application = browser_application "daily.desktop";
-            spare_browser.application = browser_application "spare.desktop";
-          };
+          firefox = browser (default_browser == "firefox") "firefox.desktop";
+          brave = browser (default_browser == "brave") "brave.desktop";
         };
       };
     };
-  chosen_browsing = browsing "spare_browser";
+  chosen_browsing = browsing "brave";
   undecided_browsing = browsing null;
   error_variant = stated_error: stated_error.variant;
   variables = outcome: fixture.session_variables (implementation_values outcome);
   daily_editor = stated {
     applications.text.editors = {
-      default_editor = "daily_editor";
-      daily_editor.adapter = "neovim";
+      adapter = [ "neovim" ];
+      default_editor = "neovim";
     };
   };
   daily_browser = stated {
     applications.browsers = {
-      default_browser = "daily_browser";
-      daily_browser.adapter = "firefox";
+      adapter = [ "firefox" ];
+      default_browser = "firefox";
     };
   };
 in
@@ -343,23 +329,23 @@ in
     };
   }
   {
-    name = "the default entry decides a type two entries of one role claim";
+    name = "the default adapter decides a type two adapters of one role claim";
     outcome = {
       inherit (chosen_browsing) errors;
       file = outcome_source chosen_browsing;
     };
     expectation = {
       errors = [ ];
-      file = association_file [ "text/html=spare.desktop" ];
+      file = association_file [ "text/html=brave.desktop" ];
     };
   }
   {
-    name = "two entries of one role without a default entry are a collision";
+    name = "two adapters of one role without a default adapter are a collision";
     outcome = map cymenixos.error.description undecided_browsing.errors;
     expectation = [
       (
-        "defaults.text/html: different values from browsers.daily_browser "
-        + "and browsers.spare_browser"
+        "defaults.text/html: different values from browsers.adapters.brave "
+        + "and browsers.adapters.firefox"
       )
     ];
   }

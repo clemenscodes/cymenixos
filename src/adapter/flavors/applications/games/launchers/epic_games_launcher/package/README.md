@@ -8,10 +8,12 @@ and finds the library beside it through its own runtime path.
 
 A wrapper names everything else the program and the games it starts load, so the package runs
 without anything of the machine below `/usr/lib`. Its `LD_LIBRARY_PATH` names the libraries of the
-launcher, WebKitGTK 4.1, GTK 3, libsoup 3, GLib, GDK-Pixbuf, Cairo, D-Bus, X11, the C++ runtime,
-and libGL, libXi and libayatana-appindicator, which it loads with `dlopen`, libGL for the GL path
+launcher, WebKitGTK 4.1 as `web_engine` of the platform, GTK 3, libsoup 3, GLib, GDK-Pixbuf, Cairo,
+D-Bus, X11, the C++ runtime, and the dispatch of GL, `vendor_neutral_dispatch` of the platform,
+libXi and libayatana-appindicator, which it loads with `dlopen`, the dispatch of GL for the GL path
 that paints its window. It names as well the libraries that Wine of the GE-Proton the launcher
-downloads for the games of Windows links or loads with `dlopen`: the loader of Vulkan, which the
+downloads for the games of Windows links or loads with `dlopen`: the loader of Vulkan,
+`vulkan_loader` of the platform, which reads the drivers below `/usr/share/vulkan` and which the
 `proton` script itself loads, GnuTLS, libgcrypt and GMP for TLS, FreeType and Fontconfig for the
 fonts, the client of Wayland, libdrm, ALSA, PulseAudio, PipeWire and Opus for the sound, eudev,
 libusb, PC/SC, Kerberos, CUPS, Video4Linux and the extensions of X11. The drivers of Vulkan and GL

@@ -8,7 +8,7 @@ let
       program = "/nix/store/a-memory-status/bin/memory-status";
       arguments = [ host_key ] ++ terminals;
     };
-    extension.virtualization.hardware.adapter = "qemu";
+    extension.virtualization.hardware.adapter = [ "qemu" ];
   };
   console = configuration.flavors.console;
 in
@@ -32,7 +32,7 @@ in
       login = null;
       processor = "intel";
       disks = "memory_image";
-      virtualization = "qemu";
+      virtualization = [ "qemu" ];
     };
   }
 ]

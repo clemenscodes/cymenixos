@@ -1,7 +1,7 @@
 # Claude Code
 
 The adapter `claude_code` of the port
-`flavors.(flavor).applications.development.assistants.(assistant)`: Claude Code of its `package`
+`flavors.(flavor).applications.development.assistants`: Claude Code of its `package`
 for a base account and every further account its setting `accounts` names, each on a directory of
 its own, `.config/claude` for the base account and `.config/claude2` for the account `2`, so no two
 accounts share credentials or sessions. Every account has its program among the programs of the
@@ -34,12 +34,12 @@ such as Zed starts: the program `claude-agent-acp` of the `package` of its setti
 its `CLAUDE_CODE_EXECUTABLE`, so a session in the editor has the directory, the hooks and the
 servers of the base account.
 
-The multiplexer of the shell receives two labels of the agent `claude`: `claude-account-label`,
+Every multiplexer of the shell receives two labels of the agent `claude`: `claude-account-label`,
 whose text, `foreign_code/claude-account-name.sh`, is the name of the account, and
 `claude-usage-label`, whose text, `foreign_code/claude-usage-text.sh`, is the name, the weekly usage
 and the hours until the usage resets. At the start of every session a hook runs the command of the
 account label, and the status line of Claude Code runs the command of the usage label every minute,
-so the pane every account runs in shows its account and its usage. Each runs only where the
+so the pane every account runs in shows its account and its usage. Each runs only where a
 multiplexer offers the command, so a flavor without one changes nothing.
 
 Its other settings are options, none by default:

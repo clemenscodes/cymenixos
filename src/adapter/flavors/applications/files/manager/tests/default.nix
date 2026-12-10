@@ -46,8 +46,17 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "the manager of files has no entry";
-    outcome = manager.entry;
+    name = "every manager of files is one of a list of adapters";
+    outcome = manager.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the managers of files name no default manager by default";
+    outcome =
+      (filling {
+        type = manager.settings;
+        value = { };
+      }).default_manager;
     expectation = null;
   }
   {

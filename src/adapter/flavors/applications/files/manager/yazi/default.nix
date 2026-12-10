@@ -51,7 +51,7 @@ let
     optional
     optionals
     ;
-  inherit (cymenixos.collection) default_interface;
+  inherit (cymenixos.selection) default_interface;
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
   inherit (ports.flavors.applications)
@@ -62,6 +62,8 @@ let
     text
     ;
   inherit (development.version_control) clients;
+  default_application =
+    interfaces: (default_interface interfaces).application or null;
   manager_settings = filling {
     type = ports.flavors.applications.files.manager.settings;
     value = { };
@@ -190,12 +192,12 @@ adapter {
     shell
   ];
   dependencies = {
-    player = type.option (type.adapter media.player);
-    viewer = type.option (type.adapter images.viewer);
-    highlighter = type.option (type.adapter text.viewer);
-    terminal = type.option (type.adapter terminal);
+    players = type.map (type.adapter media.player);
+    viewers = type.map (type.adapter images.viewer);
+    highlighters = type.map (type.adapter text.viewer);
+    terminals = type.map (type.adapter terminal);
     prompt = type.option (type.adapter shell.prompt);
-    clients = type.option (type.collection clients);
+    clients = type.map (type.adapter clients);
   };
   settings = structure "yazi" {
     package = structure.field type.derivation { default = packages.yazi; };
@@ -205,17 +207,17 @@ adapter {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
       inherit (settings) package;
       inherit (dependencies) prompt;
-      player = dependencies.player.application or null;
-      viewer = dependencies.viewer.application or null;
-      highlighter = dependencies.highlighter.application or null;
-      terminal = dependencies.terminal.application or null;
-      client_interface = default_interface dependencies.clients "default_client";
-      client = client_interface.application or null;
+      player = default_application dependencies.players;
+      viewer = default_application dependencies.viewers;
+      highlighter = default_application dependencies.highlighters;
+      terminal = default_application dependencies.terminals;
+      client = default_application dependencies.clients;
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
@@ -283,6 +285,7 @@ adapter {
     in
     {
       errors = theme_concern.errors ++ directory_errors;
+      interface.default = node.default_manager == entries.adapter;
       interface.application = {
         inherit command;
         desktop_entry = "yazi.desktop";

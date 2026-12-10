@@ -44,16 +44,19 @@ let
       applications = terminal // {
         mail = {
           inherit accounts;
-          synchronization.adapter = "isync";
-          clients.daily_client = {
-            adapter = "neomutt";
+          synchronization = {
+            default_synchronizer = "isync";
+            adapter = [ "isync" ];
+          };
+          clients = {
+            adapter = [ "neomutt" ];
             adapters.neomutt = settings;
             appearance = exception;
           };
         };
       };
       inherit flavor;
-      key = "mail.clients.daily_client";
+      key = "mail.clients.adapters.neomutt";
     };
   catppuccin.appearance.theme.adapter = "catppuccin";
   themed_contributions =
@@ -69,7 +72,10 @@ let
   double_contributions =
     default_account:
     (client { accounts = double_accounts default_account; }).contributions;
-  kitty.terminal.adapter = "kitty";
+  kitty.terminal = {
+    default_terminal = "kitty";
+    adapter = [ "kitty" ];
+  };
   bindings =
     arguments:
     contribution.values [ "key_bindings" ] (client arguments).contributions;
@@ -77,8 +83,14 @@ let
   account_presence = path: match ".config/neomutt/.*@.*" path != null;
   configuration_path = ".config/neomutt/neomuttrc";
   viewer_roles = {
-    documents.viewer.adapter = "zathura";
-    media.player.adapter = "mpv";
+    documents.viewer = {
+      default_viewer = "zathura";
+      adapter = [ "zathura" ];
+    };
+    media.player = {
+      default_player = "mpv";
+      adapter = [ "mpv" ];
+    };
   };
   inherit (cymenixos.packages)
     gnupg
@@ -152,19 +164,19 @@ in
     expectation = null;
   }
   {
-    name = "neomutt without a synchronization is an error of every user";
+    name = "neomutt without a synchronizer is an error of every user";
     outcome =
       map (stated_error: stated_error.variant)
         (instance {
           applications.mail = {
             accounts = single_accounts;
-            clients.daily_client.adapter = "neomutt";
+            clients.adapter = [ "neomutt" ];
           };
-          key = "mail.clients.daily_client";
+          key = "mail.clients.adapters.neomutt";
         }).errors;
     expectation = [
-      "dependency_absence"
-      "dependency_absence"
+      "type_mismatch"
+      "type_mismatch"
     ];
   }
   {

@@ -4,12 +4,15 @@ let
   inherit (fixture) instance shell_work;
   secret_file = name: "/run/secrets/rclone/${name}";
   storage = instance {
-    key = "files.remote_storage";
+    key = "files.remote_storage.adapters.rclone";
     flavor.base.userspace_file_systems.adapter = "fuse";
     applications.files = {
-      manager.adapter = "yazi";
+      manager = {
+        default_manager = "yazi";
+        adapter = [ "yazi" ];
+      };
       remote_storage = {
-        adapter = "rclone";
+        adapter = [ "rclone" ];
         name = "gdrive";
         service = "google_drive";
         adapters.rclone.secret_files = {
@@ -34,7 +37,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the aliases of the drive open it in the manager of the person";
+    name = "the aliases of the drive open it in the default manager of the person";
     outcome = (shell_work storage.contributions).aliases;
     expectation = {
       gdrives = "y $GDRIVE_STORAGE";

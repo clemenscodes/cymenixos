@@ -6,6 +6,7 @@ let
     error
     packages
     ports
+    selection
     table
     ;
   inherit (builtins)
@@ -32,28 +33,34 @@ let
   inherit (applications) associations;
   roles = cymenixos.applications.roles associations.dependencies;
   role_name = stated_role: stated_role.name;
-  entry_presence = stated_role: stated_role.placeholder != null;
   role_table = table role_name identity roles;
   role_key = stated_role: (getAttrFromPath stated_role.path applications).key;
-  claim = role: entry: application: media_type: {
-    inherit role entry media_type;
-    inherit (application) desktop_entry;
+  claim = role: adapter_name: interface: media_type: {
+    inherit role adapter_name media_type;
+    default = interface.default or false;
+    inherit (interface.application) desktop_entry;
   };
-  application_claims =
-    role: entry: application:
+  interface_claims =
+    role: adapter_name: interface:
     let
-      presence = application != null && application.desktop_entry != null;
+      inherit (interface) application;
+      presence = application.desktop_entry != null;
       media_types = unique application.media_types;
     in
-    optionals presence (map (claim role entry application) media_types);
+    optionals presence (map (claim role adapter_name interface) media_types);
+  claim_default = stated_claim: stated_claim.default;
   claim_role = stated_claim: stated_claim.role;
   claim_media_type = stated_claim: stated_claim.media_type;
   claim_path =
     stated_claim:
     let
-      inherit (stated_claim) role entry;
+      inherit (stated_claim) role adapter_name;
     in
-    role_table.${role}.path ++ optional (entry != null) entry;
+    role_table.${role}.path
+    ++ [
+      "adapters"
+      adapter_name
+    ];
   defaults_path = media_type: [
     "defaults"
     media_type
@@ -86,32 +93,16 @@ adapter {
     { node, dependencies, ... }:
     let
       inherit (node) defaults;
-      role_value = stated_role: getAttrFromPath stated_role.path dependencies;
-      entry_interfaces = stated_role: (role_value stated_role).entries;
-      entry_application =
-        stated_role: entry_name:
-        (entry_interfaces stated_role).${entry_name}.application;
-      default_entry_name =
-        stated_role:
-        let
-          inherit (stated_role) placeholder;
-          inherit (role_value stated_role) collection;
-        in
-        collection.settings."default_${placeholder}" or null;
-      single_application = stated_role: (role_value stated_role).application or null;
+      role_interfaces = stated_role: getAttrFromPath stated_role.path dependencies;
       stated_role_claims =
         stated_role:
         let
-          inherit (stated_role) name;
-          entry_claim =
-            entry_name:
-            application_claims name entry_name (entry_application stated_role entry_name);
-          entry_names = attrNames (entry_interfaces stated_role);
+          interfaces = role_interfaces stated_role;
+          adapter_claims =
+            adapter_name:
+            interface_claims stated_role.name adapter_name interfaces.${adapter_name};
         in
-        if entry_presence stated_role then
-          concatMap entry_claim entry_names
-        else
-          application_claims name null (single_application stated_role);
+        concatMap adapter_claims (attrNames interfaces);
       claims = concatMap stated_role_claims roles;
       stated_media_types = map claim_media_type claims ++ attrNames defaults;
       media_types = sort lessThan (unique stated_media_types);
@@ -133,17 +124,8 @@ adapter {
       role_choice =
         media_type: role_claims:
         let
-          claimed_role = role_table.${(head role_claims).role};
-          default_entry = default_entry_name claimed_role;
-          default_presence = stated_claim: stated_claim.entry == default_entry;
-          default_claims = filter default_presence role_claims;
-          chosen_claims =
-            if length role_claims == 1 then
-              role_claims
-            else if default_entry != null then
-              default_claims
-            else
-              [ ];
+          default_claims = filter claim_default role_claims;
+          chosen_claims = if length role_claims == 1 then role_claims else default_claims;
           contributors = map claim_path role_claims;
         in
         if chosen_claims != [ ] then
@@ -152,21 +134,8 @@ adapter {
           resolution [ ] [ (collision media_type contributors) ];
       role_application =
         stated_role:
-        let
-          default_name = default_entry_name stated_role;
-        in
-        if !(entry_presence stated_role) then
-          single_application stated_role
-        else if default_name == null then
-          null
-        else
-          entry_application stated_role default_name;
-      stated_role_presence =
-        stated_role:
-        if entry_presence stated_role then
-          entry_interfaces stated_role != { }
-        else
-          role_value stated_role != null;
+        (selection.default_interface (role_interfaces stated_role)).application or null;
+      stated_role_presence = stated_role: role_interfaces stated_role != { };
       default_resolution =
         media_type: role:
         let

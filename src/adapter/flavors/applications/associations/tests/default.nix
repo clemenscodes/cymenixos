@@ -80,11 +80,8 @@ in
     ];
   }
   {
-    name = "a role with entries reads its collection and its entries";
-    outcome = attrNames associations.dependencies.browsers;
-    expectation = [
-      "collection"
-      "entries"
-    ];
+    name = "a role reads every adapter its port selects as a map";
+    outcome = associations.dependencies.browsers.variant;
+    expectation = "map";
   }
 ]

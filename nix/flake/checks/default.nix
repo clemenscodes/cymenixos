@@ -58,6 +58,14 @@ let
       declared_arguments = intersectAttrs (functionArgs cases) case_arguments;
     in
     cases declared_arguments;
+  machine = callPackage ./machine {
+    inherit
+      core
+      emulation
+      packages
+      platform
+      ;
+  };
   case_suffix = "/tests/default.nix";
   repository_text = toString repository;
   repository_name = file: removePrefix "${repository_text}/" (toString file);
@@ -90,14 +98,8 @@ in
   evaluation = callPackage ./evaluation {
     cases = concatMap directory_cases case_directories;
   };
-  machine = callPackage ./machine {
-    inherit
-      core
-      emulation
-      packages
-      platform
-      ;
-  };
+  inherit machine;
+  nixos_paths = callPackage ./nixos_paths { inherit (machine) generation; };
   flash_protection = callPackage ./flash_protection {
     inherit emulation platform;
   };

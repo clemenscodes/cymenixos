@@ -1,10 +1,11 @@
 # Nix
 
-The adapter `nix` of the port `flavors.(flavor).applications.package_manager`: nix as the package
-manager of one user. It needs the store of packages of its flavor,
-`flavors.(flavor).package_store`, whose daemon builds and keeps what the user installs. Its interface names the command `nix`,
-with no desktop entry and no media types. The shell of the user receives the alias `nix-repl-flake`,
-which evaluates the flake of the working directory in `nix repl`.
+The adapter `nix` of the port `flavors.(flavor).applications.package_manager`:
+nix as the package manager of one user. It needs the store of packages of its flavor,
+`flavors.(flavor).package_store`, whose daemon builds and keeps what the user installs. Its
+interface names the command `nix`, with no desktop entry and no media types. The shell of the user
+receives the alias `nix-repl-flake`, which evaluates the flake of the working directory in `nix
+repl`.
 
 The setting `machine.flake` names the directory of the flake of the machine, such as
 `/home/clemens/.local/src/nani`. Once the flake is stated, the session of the user receives the

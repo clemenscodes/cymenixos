@@ -14,8 +14,8 @@ let
         inherit value;
       }
     );
-  collection_settings = filling {
-    type = clients.collection;
+  filled_settings = filling {
+    type = clients.settings;
     value = { };
   };
   interface = filling {
@@ -40,9 +40,9 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "an entry of the clients is a client";
-    outcome = clients.entry;
-    expectation = "client";
+    name = "the clients are a list of adapters";
+    outcome = clients.adapters.name;
+    expectation = "list";
   }
   {
     name = "a client depends on exactly one version control";
@@ -56,17 +56,18 @@ in
   }
   {
     name = "the clients name no default client by default";
-    outcome = collection_settings.default_client;
+    outcome = filled_settings.default_client;
     expectation = null;
   }
   {
-    name = "the default client is the name of an entry, never a number";
-    outcome = structure_errors clients.collection { default_client = 1; };
+    name = "the default client is the name of an adapter, never a number";
+    outcome = structure_errors clients.settings { default_client = 1; };
     expectation = [ "type_mismatch" ];
   }
   {
     name = "a client is an application with its command alone by default";
     outcome = interface;
+    expectation.default = false;
     expectation.application = {
       command = "lazygit";
       desktop_entry = null;

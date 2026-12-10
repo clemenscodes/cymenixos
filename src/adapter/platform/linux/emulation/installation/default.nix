@@ -64,7 +64,7 @@ let
   serial_words = concatStringsSep " " disk_serials;
   serial_arguments = concatMapStringsSep " " escapeShellArg disk_serials;
   rehearsal_flavor = recursiveUpdate flavor {
-    virtualization.hardware.adapter = "qemu";
+    virtualization.hardware.adapter = [ "qemu" ];
     session.login.terminals = [ "ttyS0" ];
   };
   target_machine =

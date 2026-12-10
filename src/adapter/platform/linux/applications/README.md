@@ -5,9 +5,11 @@ packages of the adapter that calls it. The platform hands them to the declaratio
 `platform.applications`.
 
 - `default_variables`, in `default_variables`, the variables of a session that name the default
-  entry of a role, such as `EDITOR` for the default editor.
+  adapter of a role, such as `EDITOR` for the default editor.
 - `chromium_arguments`, in `chromium_arguments`, the command line of a program built on Chromium,
   such as a browser or an application of Electron, for the display protocol of the desktop of its
   user.
+- `chromium_family`, in `chromium_family`, what every browser of the family of Chromium shares,
+  as a function of `cymenixos`, the name of its adapter and its distribution.
 - `argument_package`, in `argument_package`, a package whose program starts with the arguments it
   receives, for a package that takes no arguments of its own.

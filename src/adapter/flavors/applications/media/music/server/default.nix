@@ -18,9 +18,12 @@ let
   };
 in
 port {
-  adapters = cardinality.optional;
+  adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
+  settings = structure "servers" {
+    default_server = field (type.option type.selection) { default = null; };
+  };
   dependencies = {
     directories = type.adapter directories;
   };
@@ -28,5 +31,6 @@ port {
     library = field library { };
     socket = field type.text { };
     visualizer = field (type.option visualizer) { default = null; };
+    default = field type.boolean { default = false; };
   };
 }

@@ -4,6 +4,20 @@ let
 in
 [
   {
+    name = "an absent selection names the port and the adapter it does not select";
+    outcome = error.description (
+      error.absence.selection {
+        path = [
+          "browsers"
+          "default_browser"
+        ];
+        key = "browsers";
+        adapter_name = "firefox";
+      }
+    );
+    expectation = "browsers.default_browser: port browsers selects no adapter firefox";
+  }
+  {
     name = "a type mismatch describes its path with the index of a list";
     outcome = error.description (
       error.mismatch.type {

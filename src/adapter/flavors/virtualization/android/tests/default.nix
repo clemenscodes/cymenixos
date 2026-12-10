@@ -38,9 +38,15 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "a flavor has one android and no entries of it";
-    outcome = android.entry;
-    expectation = null;
+    name = "a flavor selects its runtimes of Android side by side as a list of adapters";
+    outcome = {
+      cardinality = android.adapters.name;
+      inherit (android) entry;
+    };
+    expectation = {
+      cardinality = "list";
+      entry = null;
+    };
   }
   {
     name = "the display of android leaves its density and its size to android";

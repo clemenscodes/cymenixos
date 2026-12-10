@@ -9,7 +9,10 @@ let
     contributions = [ ];
     dependencies = { };
     collection = { };
-    entries = { };
+    entries = {
+      flavor = "desktop";
+      adapter = "ftdi";
+    };
     manifest = { };
     context = { };
   };

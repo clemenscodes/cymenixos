@@ -12,7 +12,7 @@ let
   inherit (ports.flavors) appearance;
 in
 port {
-  adapters = cardinality.optional;
+  adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {
@@ -20,7 +20,10 @@ port {
     fonts.monospace = type.option (type.adapter appearance.fonts.monospace);
   };
   settings = structure "terminal" {
+    default_terminal = structure.field (type.option type.selection) {
+      default = null;
+    };
     appearance = structure.field exception { default = { }; };
   };
-  inherit (cymenixos.linux.structures.applications) interface;
+  interface = cymenixos.linux.structures.applications.tool_interface;
 }

@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep;
-  inherit (cymenixos.packages) buildEnv lib mesa;
-  inherit (lib) optional optionals;
+  inherit (cymenixos.packages) lib mesa;
+  inherit (lib) optional;
   inherit (cymenixos)
     adapter
     contribution
@@ -30,30 +30,15 @@ adapter {
     let
       drivers = [ settings.package ] ++ settings.drivers;
       i686_presence = settings.i686.drivers != [ ];
-      i686_drivers = buildEnv {
-        name = "graphics-drivers-i686";
-        paths = settings.i686.drivers;
-      };
+      i686_programs = optional i686_presence (
+        cymenixos.linux.i686_layout settings.i686.drivers
+      );
       driver_packages = drivers ++ settings.i686.drivers;
       library_directories = map library_directory driver_packages;
       backend_directories = [
         "/usr/lib/gbm"
       ]
       ++ optional i686_presence "/usr/lib32/gbm";
-      i686_links = optional i686_presence {
-        path = "/usr/lib32";
-        target = "${i686_drivers}/lib";
-      };
-      i686_configuration_files = optionals i686_presence [
-        {
-          path = "/etc/glvnd/egl_vendor.d";
-          source = "${i686_drivers}/share/glvnd/egl_vendor.d";
-        }
-        {
-          path = "/etc/xdg/vulkan/icd.d";
-          source = "${i686_drivers}/share/vulkan/icd.d";
-        }
-      ];
       session_variables = [
         {
           name = "GBM_BACKENDS_PATH";
@@ -70,10 +55,8 @@ adapter {
     {
       contributions = [
         (contribution ports.flavors.base.hierarchy {
-          programs = drivers;
+          programs = drivers ++ i686_programs;
           inherit session_variables;
-          links = i686_links;
-          configuration_files = i686_configuration_files;
         })
       ];
     };

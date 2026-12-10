@@ -51,8 +51,8 @@ adapter {
   };
   implementation =
     {
+      node,
       settings,
-      collection,
       entries,
       ...
     }:
@@ -67,19 +67,21 @@ adapter {
       checkout_presence = configuration_presence && configuration_source != null;
       checkout_step = checkout {
         inherit packages;
-        name = "${entries.editor}_configuration_checkout";
+        name = "${entries.adapter}_configuration_checkout";
         target = configuration_directory;
         source = configuration_source;
       };
       checkout_steps = optional checkout_presence checkout_step;
+      default_presence = node.default_editor == entries.adapter;
       variables = default_variables {
-        placeholder = "editor";
         variable_name = "EDITOR";
-        inherit collection entries command;
+        default = default_presence;
+        inherit command;
       };
     in
     {
       interface = {
+        default = default_presence;
         application = {
           inherit command;
           desktop_entry = "nvim.desktop";

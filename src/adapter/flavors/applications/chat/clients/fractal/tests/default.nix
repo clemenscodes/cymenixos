@@ -4,8 +4,8 @@ let
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names;
   default_assembly = instance {
-    applications.chat.clients.daily_client.adapter = "fractal";
-    key = "chat.clients.daily_client";
+    applications.chat.clients.adapter = [ "fractal" ];
+    key = "chat.clients.adapters.fractal";
   };
   inherit (default_assembly) contributions interface;
   persistent_paths = contribution.values [

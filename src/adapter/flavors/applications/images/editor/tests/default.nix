@@ -33,8 +33,17 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "a flavor states one editor of images";
-    outcome = editor.entry;
+    name = "every editor of images is one of a list of adapters";
+    outcome = editor.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the editors of images name no default editor by default";
+    outcome =
+      (filling {
+        type = editor.settings;
+        value = { };
+      }).default_editor;
     expectation = null;
   }
   {

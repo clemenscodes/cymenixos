@@ -18,11 +18,11 @@ let
   client =
     settings:
     instance {
-      applications.chat.clients.irc_client = {
-        adapter = "weechat";
+      applications.chat.clients = {
+        adapter = [ "weechat" ];
         adapters.weechat = settings;
       };
-      key = "chat.clients.irc_client";
+      key = "chat.clients.adapters.weechat";
     };
   default_assembly = client { };
   inherit (default_assembly) contributions interface;

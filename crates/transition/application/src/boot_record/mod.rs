@@ -13,6 +13,7 @@ pub struct BootRecord {
     parameters: Vec<String>,
     menu: Menu,
     files: Files,
+    firmware_selection: Option<String>,
 }
 
 impl From<BootRecordParts> for BootRecord {
@@ -23,6 +24,7 @@ impl From<BootRecordParts> for BootRecord {
             parameters,
             menu,
             files,
+            firmware_selection,
         } = parts;
         Self {
             kernel,
@@ -30,6 +32,7 @@ impl From<BootRecordParts> for BootRecord {
             parameters,
             menu,
             files,
+            firmware_selection,
         }
     }
 }
@@ -58,5 +61,10 @@ impl BootRecord {
     #[must_use]
     pub fn files(&self) -> &Files {
         &self.files
+    }
+
+    #[must_use]
+    pub fn maybe_firmware_selection(&self) -> Option<&str> {
+        self.firmware_selection.as_deref()
     }
 }

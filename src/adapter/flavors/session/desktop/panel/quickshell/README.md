@@ -42,6 +42,6 @@ temperature.
 
 The programs of the user receive the helpers the configuration calls: brightnessctl, wtype,
 wl-clipboard, the libraries of the tray and `qs-mail` of its part `mail_count`, which counts the
-new mail of every inbox below the directory of the mailboxes the synchronization of the mail of the
-person states. The configuration `cymenix` is a file of the account, kept as it is in
+new mail of every inbox below the directory of the mailboxes the default synchronizer of the mail
+of the person states. The configuration `cymenix` is a file of the account, kept as it is in
 `foreign_code`.

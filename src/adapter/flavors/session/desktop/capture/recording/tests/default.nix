@@ -16,32 +16,38 @@ let
 in
 [
   {
-    name = "the recording of a flavor is an option";
+    name = "a flavor may leave out the recorders";
     outcome = recording.presence.name;
     expectation = "option";
   }
   {
-    name = "a change of the adapter of the recording needs an activation";
+    name = "a change of the adapter of a recorder needs an activation";
     outcome = recording.adapter_cost.name;
     expectation = "activation";
   }
   {
-    name = "the recording is a role of an account";
+    name = "a recorder is a role of an account";
     outcome = map marker_name recording.markers;
     expectation = [ "authority.account" ];
   }
   {
-    name = "the recording has no entries";
-    outcome = recording.entry;
-    expectation = null;
+    name = "a flavor selects its recorders side by side as a list of adapters";
+    outcome = {
+      cardinality = recording.adapters.name;
+      inherit (recording) entry;
+    };
+    expectation = {
+      cardinality = "list";
+      entry = null;
+    };
   }
   {
-    name = "the recording states no directory of its own";
+    name = "a recorder states no directory of its own";
     outcome = errors { directory = "/home/alice/Videos"; };
     expectation = [ "field_excess" ];
   }
   {
-    name = "the recording requires the directories of the person";
+    name = "every recorder requires the directories of the person";
     outcome = {
       inherit (recording.dependencies.directories) variant;
       inherit (recording.dependencies.directories.port) key;
@@ -52,7 +58,7 @@ in
     };
   }
   {
-    name = "the interface of the recording is the interface of an application";
+    name = "the interface of a recorder is the interface of an application";
     outcome =
       recording.interface == cymenixos.linux.structures.applications.application;
     expectation = true;

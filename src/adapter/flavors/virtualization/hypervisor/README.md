@@ -1,9 +1,10 @@
 # Hypervisor
 
-The port `flavors.(flavor).virtualization.hypervisor`, an `Option`: the hypervisor of a flavor.
-A hypervisor runs virtual machines, its guests, each with a kernel of its own on the processor of
-the machine. It needs the virtualization of the processor, which the kernel offers, and it offers
-its guests emulated hardware and an endpoint through which a principal manages them.
+The port `flavors.(flavor).virtualization.hypervisor`, an `Option`: the hypervisors of a flavor,
+a list of adapters its node selects, side by side. A hypervisor runs virtual machines, its guests,
+each with a kernel of its own on the processor of the machine. It needs the virtualization of the
+processor, which the kernel offers, and it offers its guests emulated hardware and an endpoint
+through which a principal manages them.
 
 Its setting `authority` states whose authority the guests run with.
 
@@ -21,7 +22,7 @@ default, or `absence`.
 | `directory_sharing` | directories of the machine, shared into the guest as a file system |
 | `device_redirection` | the devices on the universal serial bus of the session of an account, handed to a guest while the account is present at its seat |
 
-The hypervisor receives `hooks` from the adapters of other ports, each a program that runs
+Every hypervisor receives the `hooks` of the adapters of other ports, each a program that runs
 when a guest starts or stops, such as the lighting, which pauses while a guest uses the graphics
 card its controller reaches. A hook states its `name`; its `devices`, the bus addresses of the
 devices of the machine it watches, such as `0000:03:00.0`; its `start`, the invocation that runs

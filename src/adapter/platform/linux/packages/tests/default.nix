@@ -8,6 +8,16 @@ let
     match
     ;
   patched = import ../. { packages = nixpkgs; };
+  video_driver_directories = [
+    "/usr/lib/dri"
+    "/usr/lib/dri"
+    "/usr/lib32/dri"
+    "/usr/lib/x86_64-linux-gnu/dri"
+    "/usr/lib/i386-linux-gnu/dri"
+  ];
+  video_driver_flag = "-Ddriverdir=${concatStringsSep ":" video_driver_directories}";
+  buffer_backend_flag = "-Dgbm-backends-path=/usr/lib/gbm";
+  dispatch_flags = patched.vendor_neutral_dispatch.drvAttrs.NIX_CFLAGS_COMPILE;
   nixos_path = text: match ".*/run/(current-system|wrappers).*" text != null;
   libvirt_pattern = ".*/run/(wrappers|booted-system|libvirt/nix-[a-z]+).*";
   libvirt_path = text: match libvirt_pattern text != null;
@@ -81,6 +91,93 @@ in
     expectation = {
       driver_link = null;
       vulkan = [ ];
+    };
+  }
+  {
+    name = "the loader of vulkan reads its configuration below /etc, never a path of NixOS";
+    outcome = {
+      driver_link = any (
+        flag: match ".*/run/opengl-driver.*" flag != null
+      ) patched.vulkan_loader.cmakeFlags;
+      configuration = elem "-DSYSCONFDIR=/etc" patched.vulkan_loader.cmakeFlags;
+    };
+    expectation = {
+      driver_link = false;
+      configuration = true;
+    };
+  }
+  {
+    name = "the dispatch of GL finds its vendors and drivers at paths of the hierarchy alone";
+    outcome = {
+      vendor_directories = match ".*/run/opengl-driver.*" dispatch_flags;
+      inherit (patched.vendor_neutral_dispatch) postFixup;
+    };
+    expectation = {
+      vendor_directories = null;
+      postFixup = "";
+    };
+  }
+  {
+    name = "the sandbox of the web engine binds the store and no path of NixOS";
+    outcome = map (
+      patch:
+      match ".*-(fix-bubblewrap-paths|webkit-store-sandbox)[.]patch" (toString patch)
+    ) patched.web_engine.patches;
+    expectation = [
+      null
+      [ "webkit-store-sandbox" ]
+    ];
+  }
+  {
+    name = "mpv names no driver of NixOS in its runtime path";
+    outcome = match ".*addDriverRunpath.*" patched.mpv-unwrapped.postFixup;
+    expectation = null;
+  }
+  {
+    name = "zsh, oh-my-zsh and neovim name the paths of the hierarchy in their text files";
+    outcome =
+      map
+        (
+          package:
+          match ".*s[|]/run/current-system/sw/[|]/usr/[|]g.*" package.postFixup != null
+        )
+        [
+          patched.zsh
+          patched.oh-my-zsh
+          patched.neovim-unwrapped
+        ];
+    expectation = [
+      true
+      true
+      true
+    ];
+  }
+  {
+    name = "the drivers of video and compute are found at paths of the hierarchy";
+    outcome = {
+      dri =
+        match ".*dridriverdir=/usr/lib/dri.*" patched.dri-pkgconfig-stub.text != null;
+      video_acceleration = elem video_driver_flag patched.libva.mesonFlags;
+      minimal_video_acceleration = elem video_driver_flag patched.libva-minimal.mesonFlags;
+      buffers = elem buffer_backend_flag patched.libgbm.mesonFlags;
+      video_decoding = elem "-Dmoduledir=/usr/lib/vdpau" patched.libvdpau.mesonFlags;
+      compute = elem "--enable-custom-vendordir=/etc/OpenCL/vendors" patched.ocl-icd.configureFlags;
+      plugins = any (
+        flag: match ".*/run/current-system.*" flag != null
+      ) patched.lilv.mesonFlags;
+      runtime_path = match ".*addDriverRunpath.*" patched.ffmpeg.postFixup;
+      passwords = patched.openssh.env.PATH_PASSWD_PROG or null;
+    };
+    expectation = {
+      dri = true;
+      video_acceleration = true;
+      minimal_video_acceleration = true;
+      buffers = true;
+      video_decoding = true;
+      compute = true;
+      plugins = false;
+      runtime_path = null;
+      passwords = null;
     };
   }
   {

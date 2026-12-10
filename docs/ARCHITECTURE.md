@@ -252,19 +252,41 @@ platform Linux. A file of a configuration takes the flake instead, as stated abo
 
 ### How many adapters a node takes
 
-Every port states in `adapters` how many adapters it takes, and a node selects an adapter with its
-key `adapter`.
+Every port states in `adapters` how many adapters it takes, and a node selects them with its key
+`adapter`.
 
 | Cardinality | Adapters | Example |
 |---|---|---|
 | `required` | exactly one, no more and no fewer | `system.startup.bootloader` |
 | `optional` | none or one, and the configuration evaluates without the node | `flavors.(flavor).network.protection.firewall` |
-| `multiple` | any number side by side, each entry with one | `preferences.(user).applications.browsers.(browser)`, none or ten browsers |
+| `list` | any number side by side, `adapter` a list of their names | `preferences.(user).applications.browsers`, none or ten browsers |
+| `multiple` | any number of entries, each a thing of its own with its name and one adapter | `flavors.(flavor)`, `system.storage.pools.(pool)`, `flavors.(flavor).network.tunnels.(tunnel)` |
 
-A second adapter at one node is no value, since `adapter` takes one, so several adapters of a port
-of `multiple` are several entries, each named by its directory. Where the entries are
-alternatives, the port has a setting that names the default entry, such as `default_flavor`, of a
-type that admits exactly the names of the entries.
+A port takes a list of adapters wherever its tools can run side by side, such as the video editors
+DaVinci Resolve and Kdenlive, two services of lighting or two hypervisors. Only where the domain
+admits one at a time, such as the kernel, the bootloader, the init or the compositor of a desktop,
+does a port take exactly one or none.
+
+```nix
+applications.browsers = {
+  adapter = [ "brave" "firefox" ];
+  default_browser = "brave";
+  adapters.brave.profile = "work";
+};
+```
+
+A node of a port of `list` selects its adapters by their names in `adapter` and keeps the settings
+of each under `adapters.<name>`. Every adapter it selects is an instance of its own at
+`<port>.adapters.<name>`, with the settings of the node, and a dependent that reads the port as a
+`map` receives the interface of every adapter by its name. Where something can only be one of
+them, such as the browser that opens a link, a setting of the port of the type `selection` names
+one of the adapters the node selects, such as `default_browser`.
+
+A placeholder such as `(flavor)` names entries: several things of the same kind, each with its
+own name and identity, such as the flavors of a machine, its pools or its tunnels, never a choice of
+tools. An entry selects its one adapter with `adapter`, and the same adapter may serve several
+entries. Where the entries are alternatives, the port has a setting that names the default entry,
+such as `default_flavor`, of a type that admits exactly the names of the entries.
 
 ### The assembly
 
@@ -377,8 +399,9 @@ boot. A generation contains every flavor, the bootloader offers each of them, an
 flavor that `default_flavor` names where nobody chooses.
 
 Below a key directly beneath a root, a line marked `port` is a port the package requires, a line
-marked `Option` is one it may leave out, and a line without a mark is a scope, a key with no port
-of its own. The names in parentheses are adapters, each a directory beneath its port.
+marked `Option` is one it may leave out, a line marked `List` is one that takes a list of adapters
+side by side, none as well as several, and a line without a mark is a scope, a key with no port of
+its own. The names in parentheses are adapters, each a directory beneath its port.
 
 ```
 system
@@ -386,7 +409,7 @@ system
     disks                            port    every disk by its role and its serial number
     network_interfaces.(interface)   Option  every interface by its hardware address, with its wake
     processor                        port    (intel, amd)
-    model                            Option  the adapters a machine brings for its own hardware
+    model                            List    the adapters a machine brings for its own hardware
     firmware
       platform                       port    (bios, uefi, libreboot, raspberry_pi)
   startup                                    none where a host starts the machine
@@ -432,21 +455,21 @@ flavors.(flavor)                     port    default_flavor in its collection, a
     peripherals
       input
         remapping                    Option  (xremap)
-        keyboards                    Option  (wooting)
-        pointers                     Option  (openrazer)
-      bus_bridges                    Option  (ftdi)
+        keyboards                    List    (wooting)
+        pointers                     List    (openrazer)
+      bus_bridges                    List    (ftdi)
       printing                       Option  (cups)
       scanning                       Option  (sane)
-      audio_interfaces               Option  (scarlett2)
-      lighting                       Option  (openrgb)
+      audio_interfaces               List    (scarlett2)
+      lighting                       List    (openrgb)
       removable_storage              Option  (udisks)
     radio
       bluetooth                      Option  (bluez)
   virtualization
-    hardware                         Option  (qemu)
-    hypervisor                       Option  (libvirt)
+    hardware                         List    (qemu)
+    hypervisor                       List    (libvirt)
     containers.(engine)              Option  (docker, podman)
-    android                          Option  (waydroid)
+    android                          List    (waydroid)
   audio
     server                           Option  (pipewire)
     speech_synthesizer               Option  (speech_dispatcher)
@@ -479,11 +502,11 @@ flavors.(flavor)                     port    default_flavor in its collection, a
       methods.(method)               Option  (u2f, yubico)
       factors.(factor)               Option  the factors a grant names, no adapter
     authorization                    Option  (polkit)
-    privilege_elevation              Option  (sudo)
+    privilege_elevation              List    (sudo)
     secrets                          Option  (sops)
     tokens
       smart_card                     Option  (pcscd)
-      hardware_token                 Option  (yubikey)
+      hardware_token                 List    (yubikey)
     keyring                          Option  (gnome_keyring)
     certificate_authorities          Option  (cacert)
     trusted_platform_module          Option  (tpm2_tss)
@@ -526,70 +549,70 @@ flavors.(flavor)
     pointer                          Option  (libinput)
   applications
     associations                     Option  (xdg_mime) the role that opens a type of media
-    terminal                         Option  (kitty)
-    browsers.(browser)               Option  (chromium, firefox) default_browser in its collection
+    terminal                         List    (kitty) default_terminal names one
+    browsers                         List    (brave, chromium, firefox) default_browser names one
     mail
       accounts.(account)             Option  default_account in its collection, no adapter
-      synchronization                Option  (isync)
-      clients.(client)               Option  (neomutt, thunderbird)
+      synchronization                List    (isync)
+      clients                        List    (neomutt, thunderbird)
     chat
-      clients.(client)               Option  (discord, element, fractal, teams_for_linux, irssi,
+      clients                        List    (discord, element, fractal, teams_for_linux, irssi,
                                              weechat)
     text
-      editors.(editor)               Option  (neovim, vscode, zed) default_editor in its collection
-      viewer                         Option  (bat)
-      search                         Option  (ripgrep)
+      editors                        List    (neovim, vscode, zed) default_editor names one
+      viewer                         List    (bat) default_viewer names one
+      search                         List    (ripgrep)
     documents
-      viewer                         Option  (zathura)
-      office                         Option  (libreoffice)
+      viewer                         List    (zathura) default_viewer names one
+      office                         List    (libreoffice) default_office names one
     images
-      viewer                         Option  (swayimg)
-      editor                         Option  (gimp)
+      viewer                         List    (swayimg) default_viewer names one
+      editor                         List    (gimp) default_editor names one
     media
-      player                         Option  (mpv)
+      player                         List    (mpv) default_player names one
       music
-        server                       Option  (mpd)
-        player                       Option  (ncmpcpp)
+        server                       List    (mpd)
+        player                       List    (ncmpcpp) default_player names one
     files
-      manager                        Option  (yazi)
+      manager                        List    (yazi) default_manager names one
       directories                    Option  (xdg_user_dirs)
-      remote_storage                 Option  (rclone)
+      remote_storage                 List    (rclone)
     network
       connections                    Option  (network_manager_applet)
-    passwords                        Option  (bitwarden)
+    passwords                        List    (bitwarden)
     keys
       agent                          Option  (gnupg)
     secrets                          Option  (sops) the secrets of a person, decrypted at run time
     remote
-      shell                          Option  (openssh) the client with its hosts
+      shell                          List    (openssh) the client with its hosts
     development
       version_control                Option  (git)
-        clients.(client)             Option  (lazygit) default_client in its collection
-        forges.(forge)               Option  (gh)
-      assistants.(assistant)         Option  (claude_code, codex, opencode)
+        clients                      List    (lazygit) default_client names one
+        forges                       List    (gh)
+      assistants                     List    (claude_code, codex, opencode)
     monitoring
-      resources                      Option  (btop)
-    package_manager                  Option  (nix) the packages a person installs
+      resources                      List    (btop)
+    package_manager                  List    (nix) the packages a person installs
     dictation                        Option  (voxtype) the speech of a person turned into text
   session
     audio                            Option  (pipewire) the sound server of a person
     shell                            Option  (zsh) its login shell below /usr/bin is that of the person
       prompt                         Option  (starship)
-      navigation                     Option  (zoxide)
-      selection                      Option  (fzf)
-      multiplexer                    Option  (herdr)
+      navigation                     List    (zoxide)
+      selection                      List    (fzf)
+      multiplexer                    List    (herdr)
       project_variables              Option  (direnv)
     desktop                          Option  (hyprland)
-      panel                          Option  (quickshell)
+      panel                          List    (quickshell)
       notifications                  Option  (swaync)
       authentication                 Option  (polkit_kde_agent) the agent of the authorization
       lock
         screen                       Option  (hyprlock)
         idle                         Option  (hypridle)
       capture
-        screenshots                  Option  (grim)
-        recording                    Option  (obs)
-        colors                       Option  (hyprpicker)
+        screenshots                  List    (grim)
+        recording                    List    (obs)
+        colors                       List    (hyprpicker)
 preferences.(user)                           an entry only for a user that system.users names
 ```
 
@@ -710,7 +733,7 @@ Fedora do it. No path of NixOS exists on the machine.
 | `/bin`, `/sbin` | links to `usr/bin` |
 | `/lib`, `/lib64` | links to `usr/lib` |
 | `/usr/sbin`, `/usr/lib64` | links to `bin` and to `lib` |
-| `/usr/bin`, `/usr/lib`, `/usr/libexec`, `/usr/share`, `/usr/include` | real directories; every entry of the programs of the generation is a link into the store, and every privileged program a real file |
+| `/usr/bin`, `/usr/lib`, `/usr/lib32`, `/usr/libexec`, `/usr/share`, `/usr/include` | real directories; every entry of the programs of the generation is a link into the store, and every privileged program a real file |
 | `/usr/local` | a real directory of root, which no switch touches |
 | `/etc` | real files; every managed file is a copy that root can edit |
 | `/home`, `/root`, `/opt`, `/srv`, `/mnt`, `/media` | real directories, state |

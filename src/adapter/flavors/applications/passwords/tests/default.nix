@@ -20,8 +20,8 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "the manager of passwords has no entry";
-    outcome = passwords.entry;
-    expectation = null;
+    name = "every manager of passwords is one of a list of adapters";
+    outcome = passwords.adapters.name;
+    expectation = "list";
   }
 ]

@@ -5,9 +5,12 @@ The structures that the ports of the start of a machine receive, which the kerne
 bootloader at `system.startup.bootloader` declare as their reception: `work.kernel`,
 `work.early` and `work.boot`.
 
-The work of a kernel is its `parameters` and the `blacklisted_modules`, the modules of the kernel
-that nothing loads by their alias, and its `tunables`, the values of the tunables of the kernel by
-their names.
+The work of a kernel is its `parameters`, its `modules` and its `tunables`, the values of the
+tunables of the kernel by their names. Its `modules` are `modules.sets`, each a `module_set`, the
+`path` of a set of modules in the package set of the kernel, such as `[ "zfs_2_4" ]`, with the
+`patches` added to it; `modules.start`, the modules loaded once the machine started;
+`modules.refusals`, the modules of the kernel that nothing loads by their alias; and
+`modules.configuration`, lines of the configuration of modprobe, such as a `softdep`.
 
 The early work of an initramfs is:
 

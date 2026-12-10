@@ -92,7 +92,7 @@ in
   }
   {
     name = "a nftables forbids the module ip_tables to the kernel";
-    outcome = (kernel_work strict).blacklisted_modules;
+    outcome = (kernel_work strict).modules.refusals;
     expectation = [ "ip_tables" ];
   }
   {

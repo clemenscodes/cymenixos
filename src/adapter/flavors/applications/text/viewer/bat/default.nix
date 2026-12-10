@@ -44,6 +44,7 @@ adapter {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
@@ -68,6 +69,7 @@ adapter {
     in
     {
       inherit (bound_theme_concern) errors;
+      interface.default = node.default_viewer == entries.adapter;
       interface.application = {
         command = "bat --color=always";
         desktop_entry = null;

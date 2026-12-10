@@ -17,7 +17,7 @@ port {
   dependencies = {
     theme = type.option (type.adapter appearance.theme);
     fonts.text = type.option (type.adapter appearance.fonts.text);
-    panel = type.option (type.adapter ports.flavors.session.desktop.panel);
+    panels = type.map (type.adapter ports.flavors.session.desktop.panel);
   };
   settings = structure "notifications" {
     appearance = structure.field cymenixos.appearance.structures.exception {

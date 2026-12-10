@@ -32,7 +32,7 @@ let
       disks.target.serial = "cymenixos-target";
       firmware.platform.adapter = "uefi";
       processor.adapter = "amd";
-      model.adapter = "usb_board";
+      model.adapter = [ "usb_board" ];
     };
     startup.bootloader = {
       adapter = "grub_efi";

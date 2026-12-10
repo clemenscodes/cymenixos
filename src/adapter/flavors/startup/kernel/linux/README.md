@@ -13,17 +13,19 @@ compiling the kernel again. The kernel then trusts every module it loads, and no
 `module verification failed`. Its modules are those of the kernel joined with every package of its own setting
 `modules.packages`, such as a module built outside the tree of the kernel, which is built for that
 package alone and so belongs to the adapter, in one tree with its index. A contributor names a set of
-modules of the package set of nixpkgs instead, such as `zfs_2_4`, in its `module_sets`, and the
-adapter builds that set for its own kernel, so a module outside the tree always matches the kernel
-of the flavor. They are a program of the generation, so they appear at `/usr/lib/modules`, where kmod
+modules of the package set of nixpkgs instead, by its `path` in its `modules.sets`, such as
+`[ "zfs_2_4" ]` or `[ "nvidiaPackages" "latest" "open" ]`, with the `patches` the adapter adds to
+the patches of that set, and the adapter builds that set for its own kernel, so a module outside
+the tree always matches the kernel of the flavor. They are a program of the generation, so they appear at `/usr/lib/modules`, where kmod
 finds them through `/lib/modules` and the device manager loads the module of every device.
 
-Every module of `modules.start` of the port is loaded once while the machine starts, after the
-activation. The text `modules.configuration` of the port is `/etc/modprobe.d/machine.conf`, such as the options of a
-module, followed by a line `blacklist` for every module of `modules.refusals` and every module a
-contributor names in `blacklisted_modules`, and the `tunables` of the port and of every contributor, each a name of sysctl and its value,
-are `/etc/sysctl.d/machine.conf`, which every activation loads; a contributor that names a
-tunable of the settings decides its value.
+Every module of `modules.start` of the port and of every contributor is loaded once while the
+machine starts, after the activation. The text `modules.configuration` of the port is
+`/etc/modprobe.d/machine.conf`, such as the options of a module, followed by every line of
+`modules.configuration` of every contributor and a line `blacklist` for every module of
+`modules.refusals` of the port and of every contributor, and the `tunables` of the port and of
+every contributor, each a name of sysctl and its value, are `/etc/sysctl.d/machine.conf`, which
+every activation loads; a contributor that names a tunable of the settings decides its value.
 
 `modules.refusals` is `snd_pcsp` by default: it and `pcspkr` both drive the speaker of a PC, the
 second to load fails with `Driver 'pcspkr' is already registered`, and `snd_pcsp` offers nothing

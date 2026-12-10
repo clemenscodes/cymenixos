@@ -67,6 +67,7 @@ let
     enumeration = type: "a text among ${concatStringsSep ", " type.names}";
     structure = type: "a structure ${type.name}";
     entry = _: "the name of an entry";
+    selection = _: "the name of a selected adapter";
     port = _: "a port";
     adapter = type: "an adapter of ${dependency_port type}";
     collection = type: "the collection of ${dependency_port type}";
@@ -85,6 +86,7 @@ let
     enumeration = type: value: isString value && elem value type.names;
     structure = _: attribute_set_presence;
     entry = _: isString;
+    selection = _: isString;
     port = _: port_presence;
     adapter = refusal;
     collection = refusal;
@@ -158,6 +160,7 @@ let
     derivation = leaf_listing;
     enumeration = leaf_listing;
     entry = leaf_listing;
+    selection = leaf_listing;
     port = leaf_listing;
     adapter = leaf_listing;
     collection = leaf_listing;
@@ -306,6 +309,9 @@ in
   };
   entry = {
     variant = "entry";
+  };
+  selection = {
+    variant = "selection";
   };
   port = {
     variant = "port";

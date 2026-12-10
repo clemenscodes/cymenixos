@@ -58,6 +58,7 @@ let
     derivation = item: _: text_record item.value.outPath;
     enumeration = leaf_record;
     entry = leaf_record;
+    selection = leaf_record;
     port = item: _: text_record item.value.key;
     list = _: child_records: "[${comma_text child_records}]";
     map = map_record;

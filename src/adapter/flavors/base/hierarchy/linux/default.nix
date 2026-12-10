@@ -143,8 +143,9 @@ adapter {
       contributions,
       contribution_records,
       ...
-    }:
+    }@implementation_arguments:
     let
+      inherit (implementation_arguments.entries) flavor;
       inherit (dependencies) userland;
       inherit (userland) commands shell;
       marker_step =
@@ -388,6 +389,7 @@ adapter {
         initramfs = dependencies.initramfs.image;
         inherit (dependencies.kernel) parameters;
         inherit (bootloader) menu files;
+        firmware_selection = bootloader.firmware_selections.${flavor} or null;
       };
       boot_file = writeText "boot.json" (toJSON boot_record);
       bootloader_presence = bootloader != null;

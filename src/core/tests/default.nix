@@ -60,7 +60,6 @@ in
     expectation = [
       "adapter"
       "cardinality"
-      "collection"
       "configuration"
       "contribution"
       "cost"
@@ -73,6 +72,7 @@ in
       "presence"
       "record"
       "reference"
+      "selection"
       "structure"
       "table"
       "tree"

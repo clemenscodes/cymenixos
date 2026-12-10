@@ -26,7 +26,7 @@ let
   recording = adapter_settings: {
     adapter = "hyprland";
     capture.recording = {
-      adapter = "obs";
+      adapter = [ "obs" ];
       adapters.obs = required_settings // adapter_settings;
     };
   };
@@ -34,7 +34,7 @@ let
     desktop: extension:
     fixture.instance {
       scope = "session";
-      key = "desktop.capture.recording";
+      key = "desktop.capture.recording.adapters.obs";
       flavor = fixture.desktop_flavor desktop // extension;
     };
   recorder = desktop: recorder_instance desktop { };

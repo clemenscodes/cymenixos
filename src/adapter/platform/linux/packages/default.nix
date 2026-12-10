@@ -20,10 +20,13 @@ let
     cef-binary
     crun
     dbus
-    drbd
     discord
+    drbd
+    dri-pkgconfig-stub
     elogind
     eudev
+    ffmpeg
+    ffmpeg-headless
     freerdp
     gcr_4
     gjs
@@ -36,24 +39,37 @@ let
     kdePackages
     libcanberra
     libei
+    libgbm
+    libglvnd
     libgudev
     libnma
     libnvme
     libsecret
+    libva
+    libva-minimal
+    libvdpau
     libvirt
+    libxkbcommon
+    lilv
     linux
-    lxc
     linux-pam
     lvm2
+    lxc
+    mesa
     mpd
+    mpv-unwrapped
     msmtp
+    neovim-unwrapped
     networkmanager
     networkmanagerapplet
     newScope
-    nix
     nfs-utils
-    polkit
+    nix
+    ocl-icd
+    oh-my-zsh
+    openssh
     podman
+    polkit
     pythonPackagesExtensions
     qt6
     qt6Packages
@@ -68,6 +84,8 @@ let
     udisks
     umockdev
     vlc
+    vulkan-loader
+    webkitgtk_4_1
     weechat-unwrapped
     weston
     wireplumber
@@ -76,9 +94,9 @@ let
     xdg-desktop-portal-termfilechooser
     xkbcomp
     xkeyboard_config
-    libxkbcommon
     xwayland
     zfs
+    zsh
     ;
   test_server_absence = input: (input.pname or "") != "xvfb";
   keysym_library = libxkbcommon.overrideAttrs (previous: {
@@ -127,6 +145,48 @@ let
         "\"/usr/lib/polkit-1/"
       ];
   inherit (addDriverRunpath) driverLink;
+  hierarchy_drivers = mesa // {
+    driverLink = "/usr";
+  };
+  driver_runpath_absence = previous: {
+    postFixup =
+      replaceStrings
+        [
+          "addDriverRunpath ${placeholder "lib"}/lib/libavcodec.so\n"
+          "addDriverRunpath ${placeholder "lib"}/lib/libavutil.so\n"
+        ]
+        [ "" "" ]
+        previous.postFixup;
+  };
+  text_hierarchy_paths = ''
+    while IFS= read -r text_file; do
+      sed --in-place \
+        --expression "s|/run/current-system/sw/|/usr/|g" \
+        --expression "s|/run/booted-system/kernel-modules/lib/modules|/usr/lib/modules|g" \
+        --expression "s|/run/current-system/kernel-modules/lib/modules|/usr/lib/modules|g" \
+        --expression "s|/run/wrappers/bin/|/usr/bin/|g" \
+        "$text_file"
+    done < <(
+      grep --recursive --files-with-matches --binary-files=without-match \
+        --extended-regexp "/run/(current-system|booted-system|wrappers)/" "$out"
+    )
+  '';
+  text_path_fixup = previous: {
+    postFixup = (previous.postFixup or "") + text_hierarchy_paths;
+  };
+  bubblewrap_patch_absence =
+    patch: match ".*-fix-bubblewrap-paths[.]patch" (toString patch) == null;
+  store_sandbox_patch =
+    packages.replaceVars ./foreign_code/webkit-store-sandbox.patch
+      {
+        inherit (builtins) storeDir;
+      };
+  configuration_directory_flag =
+    flag:
+    if flag == "-DSYSCONFDIR=${driverLink}/share" then
+      "-DSYSCONFDIR=/etc"
+    else
+      flag;
   driver_paths =
     replaceStrings
       [
@@ -506,6 +566,42 @@ let
           postPatch = (previous.postPatch or "") + portal_exit_patch;
         });
     msmtp = msmtp.override { withSystemd = false; };
+    mpv-unwrapped = mpv-unwrapped.overrideAttrs (previous: {
+      postFixup =
+        replaceStrings [ "addDriverRunpath $out/bin/mpv\n" ] [ "" ]
+          previous.postFixup;
+    });
+    openssh = openssh.override { isNixos = false; };
+    dri-pkgconfig-stub = dri-pkgconfig-stub.override { mesa = hierarchy_drivers; };
+    libva = libva.override { mesa = hierarchy_drivers; };
+    libva-minimal = libva-minimal.override { mesa = hierarchy_drivers; };
+    libvdpau = libvdpau.override { mesa = hierarchy_drivers; };
+    libgbm = libgbm.override {
+      libglvnd = libglvnd // {
+        driverLink = "/usr";
+      };
+    };
+    ffmpeg = ffmpeg.overrideAttrs driver_runpath_absence;
+    ffmpeg-headless = ffmpeg-headless.overrideAttrs driver_runpath_absence;
+    ocl-icd = ocl-icd.overrideAttrs (previous: {
+      configureFlags = map (replaceStrings
+        [
+          "/run/opengl-driver/etc/OpenCL/vendors"
+        ]
+        [ "/etc/OpenCL/vendors" ]
+      ) previous.configureFlags;
+    });
+    lilv = lilv.overrideAttrs (previous: {
+      mesonFlags = map (replaceStrings
+        [
+          "/run/current-system/sw/lib/lv2"
+        ]
+        [ "/usr/lib/lv2" ]
+      ) previous.mesonFlags;
+    });
+    oh-my-zsh = oh-my-zsh.overrideAttrs text_path_fixup;
+    neovim-unwrapped = neovim-unwrapped.overrideAttrs text_path_fixup;
+    zsh = zsh.overrideAttrs text_path_fixup;
     bluez = bluez.override { udev = eudev; };
     nfs-utils = network_file_system;
     zfs = zfs.override {
@@ -539,6 +635,26 @@ let
     discord = plain_discord.overrideAttrs (previous: {
       installPhase = driver_paths previous.installPhase;
       buildInputs = previous.buildInputs ++ [ eudev ];
+    });
+    vendor_neutral_dispatch = libglvnd.overrideAttrs (previous: {
+      env = previous.env // {
+        NIX_CFLAGS_COMPILE =
+          replaceStrings
+            [
+              "${driverLink}/share/glvnd/egl_vendor.d:"
+            ]
+            [ "" ]
+            previous.env.NIX_CFLAGS_COMPILE;
+      };
+      postFixup = "";
+    });
+    web_engine = webkitgtk_4_1.overrideAttrs (previous: {
+      patches = filter bubblewrap_patch_absence previous.patches ++ [
+        store_sandbox_patch
+      ];
+    });
+    vulkan_loader = vulkan-loader.overrideAttrs (previous: {
+      cmakeFlags = map configuration_directory_flag previous.cmakeFlags;
     });
     glibc_loader = glibc.overrideAttrs (previous: {
       pname = "glibc-loader";

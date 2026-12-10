@@ -41,6 +41,11 @@ pub enum Error {
         ordinal: usize,
     },
     EnvironmentAbsence,
+    FirmwareGeneration {
+        flavor: String,
+        ordinal: usize,
+        generation_count: usize,
+    },
     PreviousHomeAbsence,
     HomeAbsence {
         path: String,
@@ -203,6 +208,14 @@ impl fmt::Display for Error {
             Self::EnvironmentAbsence => {
                 formatter.write_str("the bootloader keeps no environment for the next start")
             }
+            Self::FirmwareGeneration {
+                flavor,
+                ordinal,
+                generation_count,
+            } => write!(
+                formatter,
+                "the firmware starts generation {generation_count} of {flavor} alone, not {ordinal}"
+            ),
             Self::PreviousHomeAbsence => formatter.write_str("no previous home generation"),
             Self::HomeAbsence { path } => write!(formatter, "{path}: no home generation"),
             Self::PackageStore {
@@ -283,6 +296,7 @@ impl Error {
             | Self::GenerationAbsence { .. }
             | Self::FlavorAbsence { .. }
             | Self::EnvironmentAbsence
+            | Self::FirmwareGeneration { .. }
             | Self::PreviousHomeAbsence
             | Self::HomeAbsence { .. }
             | Self::PackageStore { .. }

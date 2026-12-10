@@ -526,23 +526,21 @@ let
     applications = {
       associations.adapter = "xdg_mime";
       terminal = {
-        adapter = "kitty";
+        adapter = [ "kitty" ];
         adapters.kitty.remote_control.socket = preferences.socket;
       };
       text.editors = {
+        adapter = [ "neovim" ];
         default_editor = "neovim";
-        neovim = {
-          adapter = "neovim";
-          adapters.neovim.configuration_directory = "${./foreign_code/neovim}";
-        };
+        adapters.neovim.configuration_directory = "${./foreign_code/neovim}";
       };
       files = {
-        manager.adapter = "yazi";
+        manager.adapter = [ "yazi" ];
         directories.adapter = "xdg_user_dirs";
       };
       media = {
-        player.adapter = "mpv";
-        music.server.adapter = "mpd";
+        player.adapter = [ "mpv" ];
+        music.server.adapter = [ "mpd" ];
       };
       keys.agent.adapter = "gnupg";
     };
@@ -554,7 +552,7 @@ let
       };
       desktop = {
         adapter = "hyprland";
-        panel.adapter = "quickshell";
+        panel.adapter = [ "quickshell" ];
       };
     };
   };
@@ -563,7 +561,7 @@ let
     account = "unix:/tmp/carol-account";
   };
   carol_terminal = socket: {
-    adapter = "kitty";
+    adapter = [ "kitty" ];
     adapters.kitty.remote_control = { inherit socket; };
   };
   package_store_grant = permission.grant resources.package_store [ "use" ] { };
@@ -598,7 +596,7 @@ let
       authority = core.authority.account "carol";
       preferences.carol.applications = {
         terminal = carol_terminal environment_sockets.account;
-        text.search.adapter = "ripgrep";
+        text.search.adapter = [ "ripgrep" ];
         keys.agent.adapter = "gnupg";
       };
     };
@@ -623,21 +621,22 @@ let
       };
     }
   );
+  gate = emulation.gate {
+    name = "machine";
+    prerequisite_reports =
+      preferences.reports ++ session.reports ++ environment.reports;
+    inherit machine;
+    boot_source = "kernel";
+    report_tag = "machine";
+    memory = "2048";
+    display_arguments = "-vga none -device virtio-vga";
+    error_commands = session_output_commands "machine" session_log;
+    success_report = "probe: ${remote_desktop_text}";
+    error_reports = [
+      "error: check_children"
+      "error: authentication error"
+      "unable to start greeter"
+    ];
+  };
 in
-emulation.gate {
-  name = "machine";
-  prerequisite_reports =
-    preferences.reports ++ session.reports ++ environment.reports;
-  inherit machine;
-  boot_source = "kernel";
-  report_tag = "machine";
-  memory = "2048";
-  display_arguments = "-vga none -device virtio-vga";
-  error_commands = session_output_commands "machine" session_log;
-  success_report = "probe: ${remote_desktop_text}";
-  error_reports = [
-    "error: check_children"
-    "error: authentication error"
-    "unable to start greeter"
-  ];
-}
+gate // { inherit (machine) generation; }

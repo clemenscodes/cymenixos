@@ -43,7 +43,11 @@ let
   contributions = [
     {
       parameters = [ "console=ttyS0" ];
-      blacklisted_modules = [ "nouveau" ];
+      modules = {
+        refusals = [ "nouveau" ];
+        start = [ "nvidia_uvm" ];
+        configuration = [ "softdep nvidia post: nvidia-uvm" ];
+      };
     }
   ];
   outcome = adapter.implementation {
@@ -157,7 +161,9 @@ in
     ];
   }
   {
-    name = "a kernel with a module to start loads it after the activation";
+    name =
+      "a kernel loads its modules to start and those of every contributor"
+      + " after the activation";
     outcome = map describe_step (hierarchy outcome).steps.start;
     expectation = [
       {
@@ -166,6 +172,7 @@ in
         arguments = [
           "--all"
           "virtio_pci"
+          "nvidia_uvm"
         ];
         predecessors = [ "activation" ];
       }

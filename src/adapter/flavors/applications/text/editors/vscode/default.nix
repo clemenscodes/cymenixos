@@ -66,6 +66,7 @@ let
   inherit (ports.flavors.session) shell;
   inherit (ports.flavors.security) keyring;
   inherit (ports.flavors.applications) terminal;
+  inherit (cymenixos.selection) default_interface;
   default_variables = cymenixos.linux.applications.default_variables {
     inherit packages;
   };
@@ -270,7 +271,7 @@ adapter {
   ];
   dependencies = {
     keyring = type.option (type.adapter keyring);
-    terminal = type.option (type.adapter terminal);
+    terminals = type.map (type.adapter terminal);
   };
   settings = structure "vscode" {
     package = field type.derivation { default = packages.vscode; };
@@ -280,7 +281,6 @@ adapter {
     {
       node,
       settings,
-      collection,
       entries,
       dependencies,
       ...
@@ -338,7 +338,8 @@ adapter {
       theme_settings = optionalAttrs (bound_theme != null) (
         palette_settings bound_theme
       );
-      terminal_part = terminal_settings dependencies.terminal;
+      terminal = default_interface dependencies.terminals;
+      terminal_part = terminal_settings terminal;
       environment_settings = monospace_settings // terminal_part // theme_settings;
       tool_settings = server_settings // extension_settings;
       user_settings = foreign_settings // environment_settings // tool_settings;
@@ -348,15 +349,17 @@ adapter {
       extension_list = writeText "extensions-immutable.json" (
         vscode-utils.toExtensionJson installed_extensions
       );
+      default_presence = node.default_editor == entries.adapter;
       variables = default_variables {
-        placeholder = "editor";
         variable_name = "EDITOR";
-        inherit collection entries command;
+        default = default_presence;
+        inherit command;
       };
     in
     {
       errors = monospace_font_concern.errors ++ bound_theme_concern.errors;
       interface = {
+        default = default_presence;
         application = {
           inherit command;
           desktop_entry = "code.desktop";

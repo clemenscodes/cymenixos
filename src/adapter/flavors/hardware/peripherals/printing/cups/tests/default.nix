@@ -265,7 +265,7 @@ in
   }
   {
     name = "the kernel refuses the module of the printer port of USB";
-    outcome = (received_value { } "startup.kernel").blacklisted_modules;
+    outcome = (received_value { } "startup.kernel").modules.refusals;
     expectation = [ "usblp" ];
   }
   {

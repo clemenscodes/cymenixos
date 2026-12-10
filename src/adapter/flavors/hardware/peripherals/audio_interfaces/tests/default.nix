@@ -60,9 +60,15 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "the audio interfaces are one concept and have no entries";
-    outcome = audio_interfaces.entry;
-    expectation = null;
+    name = "a flavor selects its audio interfaces side by side as a list of adapters";
+    outcome = {
+      cardinality = audio_interfaces.adapters.name;
+      inherit (audio_interfaces) entry;
+    };
+    expectation = {
+      cardinality = "list";
+      entry = null;
+    };
   }
   {
     name = "a flavor names no audio interface by default";

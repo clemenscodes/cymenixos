@@ -48,7 +48,9 @@ adapter {
         kinds = [ pointer_kind ];
         rules.derivations = [ pointer_rules ];
       })
-      (contribution ports.flavors.startup.kernel { module_sets = [ "openrazer" ]; })
+      (contribution ports.flavors.startup.kernel {
+        modules.sets = [ { path = [ "openrazer" ]; } ];
+      })
       (contribution ports.flavors.base.hierarchy {
         programs = [
           openrazer-daemon

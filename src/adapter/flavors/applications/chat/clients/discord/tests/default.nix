@@ -9,11 +9,11 @@ let
   client =
     settings:
     instance {
-      applications.chat.clients.gaming_client = {
-        adapter = "discord";
+      applications.chat.clients = {
+        adapter = [ "discord" ];
         adapters.discord = settings;
       };
-      key = "chat.clients.gaming_client";
+      key = "chat.clients.adapters.discord";
     };
   default_assembly = client { };
   inherit (default_assembly) contributions interface;

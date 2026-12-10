@@ -31,7 +31,10 @@ let
         })
       ];
       collection = { };
-      entries.flavor = "desktop";
+      entries = {
+        flavor = "desktop";
+        adapter = "libvirt";
+      };
       manifest = { };
       context = { };
     };

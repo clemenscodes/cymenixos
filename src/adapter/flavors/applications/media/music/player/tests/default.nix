@@ -3,7 +3,7 @@ let
   inherit (builtins) attrNames;
   inherit (cymenixos.tree.ports.flavors.applications.media.music) player;
   marker_name = marker: marker.name;
-  inherit (player.dependencies) server;
+  inherit (player.dependencies) servers;
 in
 [
   {
@@ -22,15 +22,20 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "the player of music requires the server of music";
+    name = "every player of music is one of a list of adapters";
+    outcome = player.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the player of music reads every server of music";
     outcome = {
       dependencies = attrNames player.dependencies;
-      inherit (server) variant;
-      port = server.port.key;
+      inherit (servers) variant;
+      port = servers.element.port.key;
     };
     expectation = {
-      dependencies = [ "server" ];
-      variant = "adapter";
+      dependencies = [ "servers" ];
+      variant = "map";
       port = "flavors.(flavor).applications.media.music.server";
     };
   }

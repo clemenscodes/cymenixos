@@ -328,6 +328,37 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
 - (owner, 2026-12-09) The gates start one virtual machine per firmware and one per disk:
   "eine vm pro firmware", "und eine vm pro disk. alles andere was software ist läuft in einem
   einzigen großen check." Each of these machines starts exactly once: "eine vm. ein boot."
+- (owner, 2026-12-10) The start for Easy Anti-Cheat uses no Microsoft key and no part of systemd:
+  "such weiter, grub ohne ms", "wie oft muss ich noch systemd verbannen bis du raffst was ein
+  systemd bann heißt?". GRUB stays the boot manager of every flavor. EAC refuses a start that GRUB,
+  signed with the keys of the owner, authenticates, and a GRUB that a distribution signs refuses
+  every kernel without shim, so the firmware starts the kernel of CachyOS, signed by the CachyOS EAC
+  CA, itself, through an entry of its own, which the setting `firmware_entry` of the kernel of the
+  flavor states, and `cymenixos next` chooses that entry for the next start. The service of Epic
+  runs under the init of the flavor, at `flavors.(flavor).applications.games.anti_cheat`.
+- (owner, 2026-12-10) A port takes several adapters unless the domain admits only one: "video
+  editor kanns mehrere geben. davinci resolve und kdenlive zusammen konfliktieren nicht",
+  "allgemein sind deine ports oft unnötig restriktiv. es gibt nur selten fälle wo man wirklich nur
+  einen port haben kann, wie zb desktop compositor oder bootloader oder kernel". Every port whose
+  tools coexist takes a list of adapters, before amaru moves, in the form the owner stated: "ne,
+  browsers.brave gibts nicht. browsers.adapter = brave und browsers.adapters.brave.<settings>",
+  with several as a list, `adapter = [ "brave" "firefox" ]`, never an entry per adapter: "es ging
+  mir darum dass man einfach schreint schedulers.adapters.(adapter) statt (scheduleradapter)". A
+  placeholder such as `(flavor)` is no choice of adapters: "(<name>) bedeutet dass der eintrag
+  mehrere gleichwertige dinge mit dem selben typ erlaubt. das sind doch keine adapter?". A port
+  whose tool can only run once on a system keeps one adapter: "scheduler kann doch nir sinnvoll
+  einzeln aufm system sein", and so do the network of a virtual private network, the
+  host of a remote desktop and the certificate authorities.
+- (owner, 2026-12-10) Brave is an adapter of its own beside `chromium`: "ich hätte brave als
+  eigenen adapter gesehen". This replaces the setting `distribution` of the adapter `chromium` that
+  the entry of 2026-11-29 names; CymenixOS still builds Brave itself.
+- (owner, 2026-12-10) The activation of the service of Easy Anti-Cheat and the library of three
+  functions it loads as `libsystemd.so.0` are written in Rust, in a repository of their own,
+  `runit-socket-activation`: "könnte man den systemd teil auch in rust schreiben?", "unsafe is ok
+  dafür", "bitte eigenes repo dafür". CymenixOS builds it as an ordinary derivation, never as an
+  input of its flake, and the adapter states it in a setting a configuration overrides: "input
+  lieber nicht, lieber normale derivation und option im adapter die overridavle is". The crate of
+  that library admits `unsafe` at its boundary to C, and no other crate does.
 
 ## Open
 

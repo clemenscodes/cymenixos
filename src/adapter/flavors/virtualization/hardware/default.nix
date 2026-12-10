@@ -8,7 +8,7 @@ let
     ;
 in
 port {
-  adapters = cardinality.optional;
+  adapters = cardinality.list;
   adapter_cost = cost.reboot;
   markers = [ authority.machine_marker ];
 }

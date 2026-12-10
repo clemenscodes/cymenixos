@@ -1,14 +1,13 @@
 # Zed
 
-The adapter `zed` of the port `flavors.(flavor).applications.text.editors.(editor)`: the editor
-Zed, from the package of its settings, `zed-editor` of nixpkgs by default, a program of the person
-beside television, started as `zeditor` from `dev.zed.Zed.desktop`. Its program finds the programs
-of the packages of its setting `path_programs` on its `PATH`, by default the language servers of
-Nix `nil` and `nixd` and television. As the default editor of the collection, it states its
-command `zeditor` in `EDITOR` in every session of its user. It shows a text in a window of its own
-and compares two files with `zeditor --wait --diff`, the original and the revision following it, and
-offers no merge. `.local/share/zed` and `.config/zed` persist on a machine whose home is erased at
-every start.
+The adapter `zed` of the port `flavors.(flavor).applications.text.editors`: the editor Zed, from the
+package of its settings, `zed-editor` of nixpkgs by default, a program of the person beside
+television, started as `zeditor` from `dev.zed.Zed.desktop`. Its program finds the programs of the
+packages of its setting `path_programs` on its `PATH`, by default the language servers of Nix `nil`
+and `nixd` and television. As the default editor of its node, it states its command `zeditor` in
+`EDITOR` in every session of its user. It shows a text in a window of its own and compares two files
+with `zeditor --wait --diff`, the original and the revision following it, and offers no merge.
+`.local/share/zed` and `.config/zed` persist on a machine whose home is erased at every start.
 
 `.config/zed/settings.json` is `foreign_code/settings.json`, the settings of the person: no
 telemetry and no update, the keys of vim on the keymap of VS Code, formats on save, the icons of VS
@@ -32,8 +31,7 @@ client of version control, `flavors.(flavor).applications.development.version_co
 the task `lazygit` of `foreign_code/version_control_task.json` runs its command, which the key
 `space g g` starts.
 
-Zed starts the assistants of the person,
-`flavors.(flavor).applications.development.assistants`, as its agents: every assistant whose
-interface states an `agent_server` is a custom agent server in `agent_servers` under the name of
-its entry, with the program, the arguments and the environment of that invocation, and an
-assistant without one, or a person without assistants, adds none.
+Zed starts the assistants of the person, `flavors.(flavor).applications.development.assistants`, as
+its agents: every assistant whose interface states an `agent_server` is a custom agent server in
+`agent_servers` under the name of its adapter, with the program, the arguments and the environment
+of that invocation, and an assistant without one, or a person without assistants, adds none.

@@ -91,7 +91,7 @@ in
   }
   {
     name = "the forges the version control depends on are the forges below it";
-    outcome = forge_dependency.element.port.entry;
-    expectation = "forge";
+    outcome = forge_dependency.element.port.key;
+    expectation = "flavors.(flavor).applications.development.version_control.forges";
   }
 ]

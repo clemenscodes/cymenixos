@@ -1,7 +1,7 @@
 # OpenCode
 
 The adapter `opencode` of the port
-`flavors.(flavor).applications.development.assistants.(assistant)`: OpenCode of its `package`
+`flavors.(flavor).applications.development.assistants`: OpenCode of its `package`
 among the programs of the person.
 
 Where the flavor has a theme, OpenCode shows it: `foreign_code/palette.json` filled with the

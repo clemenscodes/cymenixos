@@ -27,8 +27,8 @@ let
     program_names
     shell_work
     ;
-  key = "files.manager";
-  manager.files.manager.adapter = "yazi";
+  key = "files.manager.adapters.yazi";
+  manager.files.manager.adapter = [ "yazi" ];
   stated =
     {
       applications ? { },
@@ -39,18 +39,29 @@ let
       inherit flavor key;
     };
   default_assembly = stated { };
-  roles = stated {
-    applications = {
-      media.player.adapter = "mpv";
-      images.viewer.adapter = "swayimg";
-      terminal.adapter = "kitty";
-      text.viewer.adapter = "bat";
+  role_applications = {
+    media.player = {
+      default_player = "mpv";
+      adapter = [ "mpv" ];
+    };
+    images.viewer = {
+      default_viewer = "swayimg";
+      adapter = [ "swayimg" ];
+    };
+    terminal = {
+      default_terminal = "kitty";
+      adapter = [ "kitty" ];
+    };
+    text.viewer = {
+      default_viewer = "bat";
+      adapter = [ "bat" ];
     };
   };
+  roles = stated { applications = role_applications; };
   themed = stated { flavor.appearance.theme.adapter = "catppuccin"; };
   exception = {
     files.manager = {
-      adapter = "yazi";
+      adapter = [ "yazi" ];
       appearance.theme.palette.accent = "#102030";
     };
   };
@@ -107,17 +118,18 @@ let
   };
   absent_roles = {
     theme = null;
-    player = null;
-    viewer = null;
-    highlighter = null;
-    terminal = null;
+    players = { };
+    viewers = { };
+    highlighters = { };
+    terminals = { };
     prompt = null;
-    clients = null;
+    clients = { };
     directories = null;
   };
   person = yazi.implementation {
     node = manager_node;
     settings = yazi_settings;
+    entries.adapter = "yazi";
     dependencies = absent_roles // {
       prompt.rendering = {
         program = "starship";
@@ -128,9 +140,9 @@ let
           }
         ];
       };
-      clients = {
-        settings.default_client = "gitui";
-        interfaces.gitui.application.command = "gitui";
+      clients.gitui = {
+        application.command = "gitui";
+        default = true;
       };
     };
   };
@@ -167,8 +179,8 @@ let
     applications.development.version_control = {
       adapter = "git";
       clients = {
-        default_client = "daily_client";
-        daily_client.adapter = "lazygit";
+        adapter = [ "lazygit" ];
+        default_client = "lazygit";
       };
     };
   };
@@ -180,7 +192,7 @@ let
   };
   directory_assembly = stated {
     applications.files = {
-      manager.adapter = "yazi";
+      manager.adapter = [ "yazi" ];
       directories.adapter = "xdg_user_dirs";
     };
   };
@@ -195,6 +207,7 @@ let
   shortcut_person = yazi.implementation {
     node = shortcut_node;
     settings = yazi_settings;
+    entries.adapter = "yazi";
     dependencies = absent_roles // {
       directories.paths.downloads = "Downloads";
     };
@@ -202,6 +215,7 @@ let
   default_person = yazi.implementation {
     node = manager_node;
     settings = yazi_settings;
+    entries.adapter = "yazi";
     dependencies = absent_roles // {
       directories.paths.downloads = "Downloads";
     };
@@ -213,6 +227,7 @@ let
   renamed_person = yazi.implementation {
     node = renamed_node;
     settings = yazi_settings;
+    entries.adapter = "yazi";
     dependencies = absent_roles // {
       directories.paths.downloads = "Downloads";
     };
@@ -220,16 +235,26 @@ let
   machine_person = yazi.implementation {
     node = manager_node;
     settings = yazi_settings;
+    entries.adapter = "yazi";
     dependencies = absent_roles // {
       directories.paths.machine_configuration = ".local/src/machine";
     };
   };
   shell_initialization =
     (shell_work default_assembly.contributions).initialization.body.zsh;
-  unnamed = stated {
-    applications.development.version_control = {
-      adapter = "git";
-      clients.daily_client.adapter = "lazygit";
+  client_interface = command: {
+    application.command = command;
+    default = false;
+  };
+  unnamed = yazi.implementation {
+    node = manager_node;
+    settings = yazi_settings;
+    entries.adapter = "yazi";
+    dependencies = absent_roles // {
+      clients = {
+        lazygit = client_interface "lazygit";
+        gitui = client_interface "gitui";
+      };
     };
   };
 in
@@ -242,6 +267,7 @@ in
   {
     name = "yazi states its interface";
     outcome = default_assembly.interface;
+    expectation.default = false;
     expectation.application = {
       command = "y";
       desktop_entry = "yazi.desktop";
@@ -504,7 +530,9 @@ in
   }
   {
     name = "a person who names no default client has no binding of a client";
-    outcome = elem client_path (entry_paths "files" unnamed.contributions);
+    outcome = elem client_path (
+      entry_paths "files" (implementation_values unnamed)
+    );
     expectation = false;
   }
   {

@@ -29,9 +29,9 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "the monitor of the resources has no entry";
-    outcome = resources.entry;
-    expectation = null;
+    name = "every monitor of the resources is one of a list of adapters";
+    outcome = resources.adapters.name;
+    expectation = "list";
   }
   {
     name = "the monitor of the resources has no setting of its port";

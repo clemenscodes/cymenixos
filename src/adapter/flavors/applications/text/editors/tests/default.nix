@@ -8,8 +8,8 @@ let
     ;
   inherit (cymenixos.process) invocation;
   inherit (cymenixos.tree.ports.flavors.applications.text) editors;
-  filled_collection = filling {
-    type = editors.collection;
+  filled_settings = filling {
+    type = editors.settings;
     value = { };
   };
   application.command = "editor";
@@ -50,19 +50,19 @@ in
     expectation = presence.option;
   }
   {
-    name = "every editor of text is an entry";
-    outcome = editors.entry;
-    expectation = "editor";
+    name = "every editor of text is one of a list of adapters";
+    outcome = editors.adapters.name;
+    expectation = "list";
   }
   {
     name = "the editors name no default editor by default";
-    outcome = filled_collection.default_editor;
+    outcome = filled_settings.default_editor;
     expectation = null;
   }
   {
-    name = "the default editor is the name of an entry or none";
-    outcome = editors.collection.fields.default_editor.type;
-    expectation = type.option type.entry;
+    name = "the default editor is the name of a selected adapter or none";
+    outcome = editors.settings.fields.default_editor.type;
+    expectation = type.option type.selection;
   }
   {
     name = "an editor states an exception of the appearance at its node";

@@ -20,7 +20,7 @@ let
       adapter = "linux";
       name = "cymenixos";
     };
-    virtualization.hardware.adapter = "qemu";
+    virtualization.hardware.adapter = [ "qemu" ];
   };
   root_partition = {
     pool = "system";

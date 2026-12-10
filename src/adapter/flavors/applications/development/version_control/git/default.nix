@@ -2,10 +2,10 @@
 let
   inherit (cymenixos)
     adapter
-    collection
     contribution
     packages
     ports
+    selection
     structure
     type
     ;
@@ -119,8 +119,8 @@ adapter {
   dependencies = {
     key_agent = type.option (type.adapter keys.agent);
     accounts = type.option (type.collection mail.accounts);
-    synchronization = type.option (type.adapter mail.synchronization);
-    editors = type.option (type.collection text.editors);
+    synchronizers = type.map (type.adapter mail.synchronization);
+    editors = type.map (type.adapter text.editors);
   };
   settings = structure "git" {
     packages = field git_packages { default = { }; };
@@ -137,7 +137,7 @@ adapter {
       inherit (dependencies)
         key_agent
         accounts
-        synchronization
+        synchronizers
         editors
         forges
         ;
@@ -168,14 +168,15 @@ adapter {
         helper = "libsecret";
       }
       // address_sections;
-      mail_presence = accounts != null && synchronization != null;
+      synchronizer = selection.default_interface synchronizers;
+      mail_presence = accounts != null && synchronizer != null;
       mail_accounts = attrValues accounts.entries;
-      mail_identity = identity_section synchronization.submission_program;
+      mail_identity = identity_section synchronizer.submission_program;
       identity_sections = map mail_identity mail_accounts;
       mail_sections = optionalAttrs mail_presence {
         sendemail = listToAttrs identity_sections;
       };
-      default_editor = collection.default_interface editors "default_editor";
+      default_editor = selection.default_interface editors;
       comparison = mapNullable editor_comparison default_editor;
       difference = if comparison == null then null else comparison.difference;
       merge = if comparison == null then null else comparison.merge;

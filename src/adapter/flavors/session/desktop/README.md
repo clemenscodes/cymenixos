@@ -4,7 +4,7 @@ The port `flavors.(flavor).session.desktop`: the graphical session of a person, 
 Its roles live below it: the `panel`, which brings the launcher of applications, the
 `notifications`, the `authentication` agent, which asks the person for a password where polkit
 requests one, the `lock` with its screen and its idle timer, and the `capture` of the screen with
-its screenshots and its recording.
+its screenshots, its recording and its colors.
 
 A desktop needs the keyboard of its user, the concern `flavors.(flavor).input.keyboard`, and the
 directories of the person, `flavors.(flavor).applications.files.directories`, such as the

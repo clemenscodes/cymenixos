@@ -19,8 +19,14 @@ adapter {
     package = field type.derivation { default = packages.libreoffice; };
   };
   implementation =
-    { settings, ... }:
     {
+      settings,
+      node,
+      entries,
+      ...
+    }:
+    {
+      interface.default = node.default_office_suite == entries.adapter;
       interface.application = {
         command = "libreoffice";
         desktop_entry = "startcenter.desktop";

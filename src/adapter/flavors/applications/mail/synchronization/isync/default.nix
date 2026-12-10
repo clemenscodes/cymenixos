@@ -249,6 +249,7 @@ adapter {
     in
     {
       interface = {
+        default = node.default_synchronizer == entries.adapter;
         inherit mailbox_directory;
         submission_program = "${msmtp}/bin/msmtp";
       };

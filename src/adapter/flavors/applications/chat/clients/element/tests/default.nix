@@ -19,8 +19,8 @@ let
     in
     match wayland_pattern (program.installPhase or "") != null;
   default_assembly = instance {
-    applications.chat.clients.daily_client.adapter = "element";
-    key = "chat.clients.daily_client";
+    applications.chat.clients.adapter = [ "element" ];
+    key = "chat.clients.adapters.element";
   };
   inherit (default_assembly) contributions interface;
   persistent_paths = contribution.values [

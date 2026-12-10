@@ -1,4 +1,5 @@
-# The cases of the terminal
+# The cases of the terminals
 
-The terminal is a role, which belongs to an account, costs an activation, is an option and has no
-entry, states no exception of the appearance by default, and its interface is an application.
+The terminals are a role, which belongs to an account, cost an activation, are an option of a list
+of adapters, name no default terminal by default, state no exception of the appearance by default,
+and their interface is a tool.

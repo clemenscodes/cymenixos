@@ -9,12 +9,38 @@ let
     ;
   node_path = "flavors/applications/games/anti_cheat";
   easy_anti_cheat = cymenixos.tree.nodes.${node_path}.adapters.easy_anti_cheat;
+  restart_outcome =
+    login:
+    easy_anti_cheat.implementation {
+      node.players = [ "alice" ];
+      settings.start_flavor = "eac";
+      dependencies = {
+        users.accounts = [ "alice" ];
+        inherit login;
+      };
+      contributions = [ ];
+      collection = { };
+      entries = { };
+      manifest = { };
+      context = { };
+    };
+  restart_login.actions.restart = "/nix/store/a-session-restart/bin/session-restart";
+  restart_hierarchy =
+    let
+      restarted = restart_outcome restart_login;
+      hierarchy_presence =
+        contribution: receiver_name contribution == "flavors.base.hierarchy";
+    in
+    (head (filter hierarchy_presence restarted.contributions)).value;
   implementation_outcome =
     players:
     easy_anti_cheat.implementation {
       node = { inherit players; };
-      settings = { };
-      dependencies = { };
+      settings.start_flavor = null;
+      dependencies = {
+        users.accounts = [ "alice" ];
+        login = null;
+      };
       contributions = [ ];
       collection = { };
       entries = { };
@@ -93,5 +119,37 @@ in
     name = "easy anti cheat places no library below /usr/lib";
     outcome = hierarchy.programs or [ ];
     expectation = [ ];
+  }
+  {
+    name = "a player with an account of the machine is no error";
+    outcome = outcome.errors;
+    expectation = [ ];
+  }
+  {
+    name = "a player without an account of the machine is refused before any activation";
+    outcome = map (stated_error: {
+      inherit (stated_error) variant path;
+    }) (implementation_outcome [ "bob" ]).errors;
+    expectation = [
+      {
+        variant = "entry_absence";
+        path = [
+          "players"
+          "bob"
+        ];
+      }
+    ];
+  }
+  {
+    name = "easy anti cheat offers the restart into the flavor of its start where it names one";
+    outcome = map (program: program.name) restart_hierarchy.programs;
+    expectation = [ "easy-anti-cheat-restart" ];
+  }
+  {
+    name = "a start flavor without a login that restarts the machine is refused";
+    outcome =
+      map (stated_error: stated_error.variant)
+        (restart_outcome null).errors;
+    expectation = [ "type_mismatch" ];
   }
 ]

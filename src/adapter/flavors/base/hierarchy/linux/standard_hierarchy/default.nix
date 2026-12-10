@@ -78,6 +78,7 @@ in
   program_directories = [
     "bin"
     "lib"
+    "lib32"
     "libexec"
     "share"
     "include"

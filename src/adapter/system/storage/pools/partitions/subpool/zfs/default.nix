@@ -248,7 +248,7 @@ adapter {
         };
         contributions = [
           (contribution ports.flavors.startup.kernel {
-            module_sets = [ module_set_name ];
+            modules.sets = [ { path = [ module_set_name ]; } ];
           })
           (contribution ports.flavors.base.hierarchy {
             programs = [ zfs ];

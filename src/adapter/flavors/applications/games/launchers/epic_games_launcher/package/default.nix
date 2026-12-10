@@ -19,7 +19,6 @@
   libayatana-appindicator,
   libdrm,
   libgcrypt,
-  libGL,
   libkrb5,
   libopus,
   libpulseaudio,
@@ -40,10 +39,11 @@
   pipewire,
   python3,
   stdenv,
+  vendor_neutral_dispatch,
   v4l-utils,
-  vulkan-loader,
+  vulkan_loader,
   wayland,
-  webkitgtk_4_1,
+  web_engine,
   xkeyboard-config,
 }:
 let
@@ -74,7 +74,7 @@ let
     pcsclite
     pipewire
     v4l-utils
-    vulkan-loader
+    vulkan_loader
     wayland
   ];
   launcher_libraries = [
@@ -83,13 +83,13 @@ let
     gdk-pixbuf
     glib
     gtk3
-    libGL
+    vendor_neutral_dispatch
     libX11
     libayatana-appindicator
     libsoup_3
     libxi
     stdenv.cc.cc.lib
-    webkitgtk_4_1
+    web_engine
   ];
   schema_directory = "${gsettings-desktop-schemas}/share/gsettings-schemas";
   schemas = "${schema_directory}/${gsettings-desktop-schemas.name}";

@@ -1,5 +1,6 @@
 { cymenixos }:
 let
+  inherit (builtins) attrNames;
   inherit (cymenixos)
     cost
     filling
@@ -40,19 +41,29 @@ in
     expectation = presence.option;
   }
   {
-    name = "the office of documents has no entry and no setting";
+    name = "the office suites are a list of adapters whose setting names the default one";
     outcome = {
-      inherit (office) entry;
-      settings = office.settings.fields;
+      adapters = office.adapters.name;
+      settings = attrNames office.settings.fields;
     };
     expectation = {
-      entry = null;
-      settings = { };
+      adapters = "list";
+      settings = [ "default_office_suite" ];
     };
+  }
+  {
+    name = "the office suites name no default office suite by default";
+    outcome =
+      (filling {
+        type = office.settings;
+        value = { };
+      }).default_office_suite;
+    expectation = null;
   }
   {
     name = "the office of documents states its command and nothing else by default";
     outcome = filled_interface;
+    expectation.default = false;
     expectation.application = {
       command = "tool";
       desktop_entry = null;

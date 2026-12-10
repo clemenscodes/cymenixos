@@ -59,11 +59,12 @@ let
       applications.mail = {
         inherit accounts;
         synchronization = {
-          adapter = "isync";
+          adapter = [ "isync" ];
+          default_synchronizer = "isync";
         }
         // node;
       };
-      key = "mail.synchronization";
+      key = "mail.synchronization.adapters.isync";
     };
   double_accounts = default_account: {
     inherit default_account;
@@ -98,7 +99,10 @@ let
           entries = mapAttrs account_filling account_entries;
           settings = { inherit default_account; };
         };
-        entries.user = "alice";
+        entries = {
+          user = "alice";
+          adapter = "isync";
+        };
       };
     in
     implementation_values outcome;
@@ -315,8 +319,11 @@ in
     outcome =
       map (stated_error: stated_error.variant)
         (instance {
-          applications.mail.synchronization.adapter = "isync";
-          key = "mail.synchronization";
+          applications.mail.synchronization = {
+            default_synchronizer = "isync";
+            adapter = [ "isync" ];
+          };
+          key = "mail.synchronization.adapters.isync";
         }).errors;
     expectation = [
       "dependency_absence"

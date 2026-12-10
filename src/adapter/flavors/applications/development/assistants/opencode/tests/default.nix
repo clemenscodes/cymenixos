@@ -4,7 +4,7 @@ let
   inherit (builtins) match;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
-  key = "development.assistants.daily_assistant";
+  key = "development.assistants.adapters.opencode";
   port_node = cymenixos.tree.nodes."flavors/applications/development/assistants";
   adapter = port_node.adapters.opencode;
   stub_packages = cymenixos.packages // {
@@ -15,7 +15,7 @@ let
       packages = stub_packages;
     };
   };
-  assistants.daily_assistant.adapter = "opencode";
+  assistants.adapter = [ "opencode" ];
   plain_instance = instance {
     applications.development = { inherit assistants; };
     inherit key;
@@ -86,8 +86,8 @@ let
     instructions = "Be brief.";
   };
   instructed_instance = instance {
-    applications.development.assistants.daily_assistant = {
-      adapter = "opencode";
+    applications.development.assistants = {
+      adapter = [ "opencode" ];
     }
     // instructions;
     inherit key;

@@ -473,7 +473,7 @@ let
         adapter = "linux";
         name = "cymenixos";
       };
-      virtualization.hardware.adapter = "qemu";
+      virtualization.hardware.adapter = [ "qemu" ];
     };
     gate =
       {

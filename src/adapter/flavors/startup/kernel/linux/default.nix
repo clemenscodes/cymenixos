@@ -16,7 +16,7 @@ let
     ;
   inherit (contribution) values;
   inherit (structure) field list_field;
-  inherit (lib) optional unique;
+  inherit (lib) getAttrFromPath optional unique;
   module_settings = structure "linux modules" {
     packages = list_field type.derivation;
   };
@@ -44,8 +44,20 @@ adapter {
       inherit (settings) package;
       contributed_parameters = values [ "parameters" ] contributions;
       package_set = linuxPackagesFor package;
-      contributed_module_sets = map (name: package_set.${name}) (
-        unique (values [ "module_sets" ] contributions)
+      patched_module_set =
+        module_set:
+        let
+          plain_module_set = getAttrFromPath module_set.path package_set;
+          patch_addition = previous: {
+            patches = (previous.patches or [ ]) ++ module_set.patches;
+          };
+        in
+        if module_set.patches == [ ] then
+          plain_module_set
+        else
+          plain_module_set.overrideAttrs patch_addition;
+      contributed_module_sets = map patched_module_set (
+        unique (values [ "modules" "sets" ] contributions)
       );
       module_packages = settings.modules.packages ++ contributed_module_sets;
       module_sets = [ package.modules ] ++ module_packages;

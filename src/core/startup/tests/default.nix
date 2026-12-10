@@ -62,13 +62,38 @@ in
     };
   }
   {
-    name = "a kernel receives its parameters, refused modules, module sets and tunables";
+    name = "a kernel receives its parameters, its modules and its tunables";
     outcome = attrNames work.kernel.fields;
     expectation = [
-      "blacklisted_modules"
-      "module_sets"
+      "modules"
       "parameters"
       "tunables"
+    ];
+  }
+  {
+    name =
+      "the modules of a kernel are its sets, the modules to start, the refused modules"
+      + " and lines of the configuration of modprobe";
+    outcome = attrNames work.kernel.fields.modules.type.fields;
+    expectation = [
+      "configuration"
+      "refusals"
+      "sets"
+      "start"
+    ];
+  }
+  {
+    name = "a module set states its path in the package set of the kernel and its patches";
+    outcome =
+      (filling {
+        type = work.kernel;
+        value.modules.sets = [ { path = [ "openrazer" ]; } ];
+      }).modules.sets;
+    expectation = [
+      {
+        path = [ "openrazer" ];
+        patches = [ ];
+      }
     ];
   }
   {

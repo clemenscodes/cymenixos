@@ -10,14 +10,17 @@ let
     ;
 in
 port {
-  adapters = cardinality.optional;
+  adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
   settings = structure "viewer" {
+    default_viewer = structure.field (type.option type.selection) {
+      default = null;
+    };
     appearance = structure.field cymenixos.appearance.structures.exception {
       default = { };
     };
   };
-  inherit (cymenixos.linux.structures.applications) interface;
+  interface = cymenixos.linux.structures.applications.tool_interface;
 }

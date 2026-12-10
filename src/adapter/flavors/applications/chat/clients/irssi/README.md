@@ -1,6 +1,6 @@
 # Irssi
 
-The adapter `irssi` of the port `flavors.(flavor).applications.chat.clients.(client)`: Irssi, the
+The adapter `irssi` of the port `flavors.(flavor).applications.chat.clients`: Irssi, the
 client of IRC in the terminal, in the home of its user, as the old tree configured it. Its file
 `.irssi/config` is `foreign_code/config` with the `nick` of its settings, required: it connects at
 its start to the network Libera.Chat at `irc.libera.chat`, port 6697, over TLS with a verified

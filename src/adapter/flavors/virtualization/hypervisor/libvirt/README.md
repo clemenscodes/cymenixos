@@ -62,7 +62,7 @@ states its need `hardware_virtualization.use` to the authorization, realized thr
 ```nix
 flavors.desktop = {
   virtualization.hypervisor = {
-    adapter = "libvirt";
+    adapter = [ "libvirt" ];
     authority = "machine";
   };
   security.authorization.accounts.alice.grants = [

@@ -5,8 +5,8 @@ let
   inherit (fixture) instance program_names;
   gimp = cymenixos.tree.nodes."flavors/applications/images/editor".adapters.gimp;
   editor = instance {
-    applications.images.editor.adapter = "gimp";
-    key = "images.editor";
+    applications.images.editor.adapter = [ "gimp" ];
+    key = "images.editor.adapters.gimp";
   };
   inherit (editor) contributions;
   receiver_path = record: record.receiver_path;
@@ -38,6 +38,7 @@ in
   {
     name = "gimp starts from the entry of its package and opens no image";
     outcome = editor.interface;
+    expectation.default = false;
     expectation.application = {
       command = "gimp";
       desktop_entry = "gimp.desktop";

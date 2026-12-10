@@ -1,8 +1,10 @@
 # Search
 
 The port `flavors.(flavor).applications.text.search`, a role of an account and an `Option`: the
-program that finds a text in the files below a directory. Its settings are what a person decides
-about a search.
+programs that find a text in the files below a directory, a list of adapters side by side: its node
+selects them by their names in `adapter`, such as `adapter = [ "ripgrep" ];`, and keeps the settings
+of each under `adapters.<name>`. The settings of the node are what a person decides about a search,
+for every tool it selects.
 
 - `paths` names the files a search reads. `hidden_files` is `inclusion` by default, so a search
   reads hidden files as well, or `exclusion`. `exclusions` are the patterns of the paths a search

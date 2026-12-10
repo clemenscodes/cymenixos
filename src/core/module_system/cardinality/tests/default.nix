@@ -5,11 +5,12 @@ let
 in
 [
   {
-    name = "a cardinality is required, optional or multiple with the noun of an entry";
+    name = "a cardinality is required, optional, a list or multiple with the noun of an entry";
     outcome = map description [
       cardinality.required
       cardinality.optional
-      (cardinality.multiple "browser")
+      cardinality.list
+      (cardinality.multiple "flavor")
     ];
     expectation = [
       {
@@ -21,8 +22,12 @@ in
         entry_name = null;
       }
       {
+        name = "list";
+        entry_name = null;
+      }
+      {
         name = "multiple";
-        entry_name = "browser";
+        entry_name = "flavor";
       }
     ];
   }

@@ -4,11 +4,11 @@ let
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance shell_work program_names;
   zoxide = instance {
-    key = "shell.navigation";
+    key = "shell.navigation.adapters.zoxide";
     scope = "session";
     flavor.session.shell = {
       adapter = "zsh";
-      navigation.adapter = "zoxide";
+      navigation.adapter = [ "zoxide" ];
     };
   };
   inherit (zoxide) contributions;

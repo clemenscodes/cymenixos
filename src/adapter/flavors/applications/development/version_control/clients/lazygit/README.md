@@ -1,7 +1,7 @@
 # Lazygit
 
 The adapter `lazygit` of the port
-`flavors.(flavor).applications.development.version_control.clients.(client)`: lazygit among the
+`flavors.(flavor).applications.development.version_control.clients`: lazygit among the
 programs of the person, started by the alias `g` the shell receives, which control and g run in every zsh of the person
 through `foreign_code/initialization.zsh`. Its file
 `.config/lazygit/config.yml`, the text of the person in `foreign_code/config.yml`, fetches nothing

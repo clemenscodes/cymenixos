@@ -6,49 +6,75 @@ as "Packages patched to the FHS" in `docs/ARCHITECTURE.md` states them. `linux-p
 agent helper at `/usr/lib/polkit-1` and finds the session of a subject through elogind, since the
 platform runs no logind of systemd, and `elogind` calls `halt`, `poweroff` and `reboot` at
 `/usr/bin`, `sudo` calls its editor and `sendmail` at `/usr/bin`, `networkmanager` reads the
-firmware below `/usr/lib/firmware` and calls the agent helper of polkit at `/usr/lib/polkit-1`, and `libvirt`
-calls `qemu-bridge-helper` at `/usr/libexec`, `qemu-pr-helper` at `/usr/bin` and `libvirt_lxc` at
-`/usr/libexec`, finds its emulators in `/usr/bin` and reads the modules of the kernel at
-`/usr/lib/modules`. `linux` is built with `CONFIG_IMA_DISABLE_HTABLE`: the kernel of nixpkgs has
-IMA without it, so the device mapper warns at its start that duplicate measurements of IMA go
-unrecorded, while the platform loads no policy of IMA and IMA measures nothing. It is built without
-`CONFIG_CFG80211_WEXT`, the wireless extensions over cfg80211, which no program of the platform
-needs, since every one speaks nl80211, and whose use, such as by Chromium in Electron, warns that
-it stops working. Its profiling of allocations starts off, without
+firmware below `/usr/lib/firmware` and calls the agent helper of polkit at `/usr/lib/polkit-1`, and
+`libvirt` calls `qemu-bridge-helper` at `/usr/libexec`, `qemu-pr-helper` at `/usr/bin` and
+`libvirt_lxc` at `/usr/libexec`, finds its emulators in `/usr/bin` and reads the modules of the
+kernel at `/usr/lib/modules`. `linux` is built with `CONFIG_IMA_DISABLE_HTABLE`: the kernel of
+nixpkgs has IMA without it, so the device mapper warns at its start that duplicate measurements of
+IMA go unrecorded, while the platform loads no policy of IMA and IMA measures nothing. It is built
+without `CONFIG_CFG80211_WEXT`, the wireless extensions over cfg80211, which no program of the
+platform needs, since every one speaks nl80211, and whose use, such as by Chromium in Electron,
+warns that it stops working. Its profiling of allocations starts off, without
 `CONFIG_MEM_ALLOC_PROFILING_ENABLED_BY_DEFAULT`: the kernel of nixpkgs records the caller of every
 allocation from its start, a tool of debugging that costs memory and time at every allocation and
-warns that it failed to create the vector of a slab where an atomic allocation of its records
-fails under the pressure of the cache of pages, while nothing of the platform reads those records.
-`sysctl vm.mem_profiling=1` turns it on where a person debugs the memory of the kernel. Its
-patches in `foreign_code` keep the log of the kernel free of warnings about
-what works: `acpi-dsm-without-handle` lets `acpi_evaluate_dsm` answer nothing for a device without
-a node of ACPI, as iwlwifi asks under a firmware without one, where it warned that the evaluation
-failed; `btintel-reset-method-absence` reports a missing method `_PRR` of the Bluetooth of Intel at
-the level debug, as it reports a missing node; `smt-warning-with-smt-control` warns about
-simultaneous multithreading only when its control allows it and no rescan of the siblings runs,
-since under `nosmt` x86 starts every sibling once and later brings the disabled siblings online once
-more, with the control briefly on, so they settle in MWAIT, and the warnings of MDS and VMSCAPE
-appeared for those moments, which never last;
-`ata-quirk-information` reports at the level info the quirks the kernel applies to a drive and the
-link power management it turns off for a drive whose support is broken, since the kernel handles
-both itself; `aspm-disable-without-control` warns that a driver cannot disable ASPM on a link the
-firmware keeps from the kernel only where the firmware left a requested state on, since r8169 asks
-for it on every board whose FADT denies the kernel ASPM, such as the MSI B460M of oro, whose
-firmware left ASPM off, and still receives `-EPERM`, so the driver never takes over ASPM it does not
-control; and `blacklist-duplicate-hash` reports at the level debug a hash the list of forbidden
-signatures of the firmware names twice, since the kernel forbids it once all the same. `discord` runs without the environment of bubblewrap that nixpkgs wraps around
+warns that it failed to create the vector of a slab where an atomic allocation of its records fails
+under the pressure of the cache of pages, while nothing of the platform reads those records. `sysctl
+vm.mem_profiling=1` turns it on where a person debugs the memory of the kernel. Its patches in
+`foreign_code` keep the log of the kernel free of warnings about what works:
+`acpi-dsm-without-handle` lets `acpi_evaluate_dsm` answer nothing for a device without a node of
+ACPI, as iwlwifi asks under a firmware without one, where it warned that the evaluation failed;
+`btintel-reset-method-absence` reports a missing method `_PRR` of the Bluetooth of Intel at the
+level debug, as it reports a missing node; `smt-warning-with-smt-control` warns about simultaneous
+multithreading only when its control allows it and no rescan of the siblings runs, since under
+`nosmt` x86 starts every sibling once and later brings the disabled siblings online once more, with
+the control briefly on, so they settle in MWAIT, and the warnings of MDS and VMSCAPE appeared for
+those moments, which never last; `ata-quirk-information` reports at the level info the quirks the
+kernel applies to a drive and the link power management it turns off for a drive whose support is
+broken, since the kernel handles both itself; `aspm-disable-without-control` warns that a driver
+cannot disable ASPM on a link the firmware keeps from the kernel only where the firmware left a
+requested state on, since r8169 asks for it on every board whose FADT denies the kernel ASPM, such
+as the MSI B460M of oro, whose firmware left ASPM off, and still receives `-EPERM`, so the driver
+never takes over ASPM it does not control; and `blacklist-duplicate-hash` reports at the level debug
+a hash the list of forbidden signatures of the firmware names twice, since the kernel forbids it
+once all the same. `discord` runs without the environment of bubblewrap that nixpkgs wraps around
 it, whose paths are those of NixOS, and its wrapper names the drivers of Vulkan below
-`/usr/share/vulkan/icd.d`, where the graphics of the hierarchy places them, and leaves the
-libraries of the drivers to the `LD_LIBRARY_PATH` of the session, which names them in the store.
+`/usr/share/vulkan/icd.d`, where the graphics of the hierarchy places them, and leaves the libraries
+of the drivers to the `LD_LIBRARY_PATH` of the session, which names them in the store.
 `glibc_loader` is the glibc whose loader reads `/etc/ld.so.cache`, the loader of `/lib64` for every
-program built elsewhere. `podman` links the `libelogind` of the platform where nixpkgs gives it `libsystemd`, through an
-overridable copy that takes the arguments podman passes to `libsystemd`, such as `withCompression`.
-`device_mapper_rules` are the rules of eudev that `lvm2` ships for the
-devices of the device mapper, `10-dm.rules`, `11-dm-lvm.rules`, `13-dm-disk.rules` and
-`95-dm-notify.rules`, without `69-dm-lvm.rules`, which activates a volume group through
-`systemd-run` at `/run/current-system`, since the adapter `lvm` activates its volume group in the
-initramfs. The platform hands these packages to its adapters in place of those of
-nixpkgs.
+program built elsewhere. `vulkan_loader` is the loader of Vulkan that reads its configuration below
+`/etc`, `/etc/vulkan` and `/etc/xdg/vulkan`, and the drivers below `/usr/share/vulkan`, where
+nixpkgs compiles `/run/opengl-driver/share` into it, for a program that brings its loader along,
+such as the wrapper of the Epic Games Launcher, under its own name, so no package of nixpkgs that
+links the loader is built anew. `vendor_neutral_dispatch` is libglvnd, the dispatch of GL, under its
+own name for the same reason, which reads the vendors of EGL below `/etc/glvnd/egl_vendor.d` and
+`/usr/share/glvnd/egl_vendor.d` alone, where nixpkgs looks below `/run/opengl-driver/share` first,
+and whose `libGLX` names no `/run/opengl-driver/lib` in its runtime path, so it finds the drivers of
+GLX through the `LD_LIBRARY_PATH` of the session. `web_engine` is WebKitGTK 4.1, under its own name
+as well, whose sandbox of bubblewrap binds the store alone, through
+`foreign_code/webkit-store-sandbox.patch`, in place of the patch of nixpkgs that binds
+`/run/current-system` and `/run/opengl-driver` beside it, since the sandbox binds `/usr` and `/etc`
+of the hierarchy anyway. `mpv` names no `/run/opengl-driver/lib` in its runtime path, where nixpkgs
+looks for CUDA, and `zsh`, `oh-my-zsh` and `neovim-unwrapped` rewrite every path of NixOS in their
+text files after their installation, `/run/current-system/sw` to `/usr`, the modules of the kernel
+to `/usr/lib/modules` and `/run/wrappers/bin` to `/usr/bin`, such as the completion of `modprobe`
+and the plugins of `command-not-found` and autojump. The default path compiled into zsh comes from
+glibc and stays until glibc is built anew. The drivers of video and compute are found at the paths
+of the hierarchy, decided by the owner on 2026-12-10 although every package that links them is built
+anew at every update of nixpkgs, since no cache offers them: `dri-pkgconfig-stub`, which tells
+Xwayland and GStreamer where the drivers of DRI are, `libva` and `libva-minimal` look in
+`/usr/lib/dri`, `libvdpau` in `/usr/lib/vdpau`, `libgbm` in `/usr/lib/gbm`, `ocl-icd` in `/etc/OpenCL/vendors` and `lilv`
+in `/usr/lib/lv2`, each through the `driverLink` of `/usr` or the replaced path, `ffmpeg` and
+`ffmpeg-headless` name no `/run/opengl-driver/lib` in their runtime path, and `openssh` calls
+`passwd` at `/usr/bin/passwd`, its own path outside NixOS. glibc, dbus, kmod, linux-pam, util-linux
+and at-spi2-core keep the paths of NixOS nixpkgs compiles into them, which reach nothing on a
+machine of CymenixOS, since building them anew builds the whole system anew. `podman` links the
+`libelogind` of the platform where nixpkgs gives it `libsystemd`, through an overridable copy that
+takes the arguments podman passes to `libsystemd`, such as `withCompression`. `device_mapper_rules`
+are the rules of eudev that `lvm2` ships for the devices of the device mapper, `10-dm.rules`,
+`11-dm-lvm.rules`, `13-dm-disk.rules` and `95-dm-notify.rules`, without `69-dm-lvm.rules`, which
+activates a volume group through `systemd-run` at `/run/current-system`, since the adapter `lvm`
+activates its volume group in the initramfs. The platform hands these packages to its adapters in
+place of those of nixpkgs.
 
 elogind keeps the state of its seats, sessions, users and inhibitors below `/run/elogind`, since
 the platform has no `/run/systemd`: its build replaces every path below `/run/systemd` in its

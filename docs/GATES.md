@@ -20,6 +20,7 @@ lives in it, and a build runs only in the sandbox of `nix build`.
 | `flash_protection` | coreboot for the ThinkPad W541 whose configuration locks its flash without the setting `lock`, or does not lock it through the controller with that setting, or whose BIOS region is not that of its image of Libreboot, or a writer with a `protection` that keeps the BIOS of the saved image |
 | `libreboot_installation_image` | the image of the stick of real hardware of the machine of `libreboot_installation` that does not build |
 | `line` | a line of a Nix file outside a directory `foreign_code` that is longer than 100 characters |
+| `nixos_paths` | nothing: it lists every package of the generation of `machine` that names `/run/current-system`, `/run/opengl-driver`, `/run/wrappers` or `/run/booted-system`, and their count |
 | `readme` | a directory with a `default.nix` or a `Cargo.toml` and no `README.md` |
 | `rust` | a test of a crate that fails, run by nextest while the executor of plans builds |
 | `rustfmt` | a file of Rust that rustfmt would change |

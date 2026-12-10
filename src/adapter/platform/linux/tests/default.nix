@@ -39,7 +39,7 @@ let
       adapter = "linux";
       name = "cymenixos";
     };
-    virtualization.hardware.adapter = "qemu";
+    virtualization.hardware.adapter = [ "qemu" ];
   };
   system = {
     users.adapter = "account_database";
@@ -98,7 +98,7 @@ let
     flavors = {
       default_flavor = "console";
       console = flavor "linux" // {
-        applications.terminal.adapter = "kitty";
+        applications.terminal.adapter = [ "kitty" ];
       };
     };
     preferences.alice = {
@@ -150,7 +150,7 @@ let
       default_flavor = "desktop";
       desktop = service_flavor;
       gaming = service_flavor // {
-        applications.remote.shell.adapter = "openssh";
+        applications.remote.shell.adapter = [ "openssh" ];
       };
     };
     preferences.alice.applications.keys.agent.adapter = "gnupg";
@@ -457,7 +457,7 @@ in
       map (error: error.variant)
         (account_outcome {
           authority = alice_authority;
-          preferences.alice.applications.terminal.adapter = "zed";
+          preferences.alice.applications.terminal.adapter = [ "zed" ];
         }).errors;
     expectation = [ "adapter_absence" ];
   }

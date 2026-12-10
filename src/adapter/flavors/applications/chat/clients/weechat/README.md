@@ -1,6 +1,6 @@
 # WeeChat
 
-The adapter `weechat` of the port `flavors.(flavor).applications.chat.clients.(client)`: WeeChat,
+The adapter `weechat` of the port `flavors.(flavor).applications.chat.clients`: WeeChat,
 the client of IRC in the terminal, in the home of its user, with the `scripts` of its settings, by
 default the notifications through `notify-send`, the search with `grep`, the jump between buffers
 with `go`, the order of the buffers with `autosort`, the hints of addresses, the input of several

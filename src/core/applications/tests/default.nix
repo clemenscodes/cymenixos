@@ -2,32 +2,23 @@
 let
   inherit (core.applications.structures) application;
   inherit (core.module_system) filling type;
-  browsers = {
-    key = "flavors.(flavor).applications.browsers";
-    entry = "browser";
-  };
-  player = {
-    key = "flavors.(flavor).applications.media.player";
-    entry = null;
-  };
+  browsers.key = "flavors.(flavor).applications.browsers";
+  players.key = "flavors.(flavor).applications.media.player";
+  role = role_port: type.map (type.adapter role_port);
   dependencies = {
-    browsers = {
-      collection = type.option (type.collection browsers);
-      entries = type.map (type.adapter browsers);
-    };
-    media.player = type.option (type.adapter player);
+    browsers = role browsers;
+    media.player = role players;
   };
   roles = core.applications.roles dependencies;
 in
 [
   {
-    name = "a role with entries is named by its level and its placeholder";
+    name = "every role is named by its key below the applications";
     outcome = roles;
     expectation = [
       {
         name = "browsers";
         path = [ "browsers" ];
-        placeholder = "browser";
       }
       {
         name = "media.player";
@@ -35,7 +26,6 @@ in
           "media"
           "player"
         ];
-        placeholder = null;
       }
     ];
   }

@@ -214,9 +214,10 @@ adapter {
         inherit theme_file power_menu_file widgets_file;
       };
       directory = if cymenix_presence then "${cymenix_directory}" else own_directory;
-      synchronization = dependencies.mail_synchronization;
+      inherit (dependencies.mail) synchronizers;
+      synchronizer = cymenixos.selection.default_interface synchronizers;
       mailbox_directory =
-        if synchronization == null then "" else synchronization.mailbox_directory;
+        if synchronizer == null then "" else synchronizer.mailbox_directory;
       mail_count = callPackage ./mail_count { inherit mailbox_directory; };
       shell_command = "${package}/bin/qs";
       request = target: "${shell_command} -c ${name} ipc call ${target} toggle";

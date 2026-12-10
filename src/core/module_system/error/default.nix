@@ -72,6 +72,12 @@ let
         inherit (error) key adapter_name;
       in
       "${place error}: port ${key} has no adapter ${adapter_name}";
+    selection_absence =
+      error:
+      let
+        inherit (error) key adapter_name;
+      in
+      "${place error}: port ${key} selects no adapter ${adapter_name}";
     entry_collision =
       error:
       let
@@ -200,6 +206,11 @@ in
       "key"
     ];
     adapter = error_value "adapter_absence" [
+      "path"
+      "key"
+      "adapter_name"
+    ];
+    selection = error_value "selection_absence" [
       "path"
       "key"
       "adapter_name"

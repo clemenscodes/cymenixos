@@ -198,7 +198,9 @@ they bind wherever they can apply.
   outside an adapter or a presentation names a technology, such as a format, a protocol or an
   operating system.
 - No crate admits `unsafe`, and no crate allows a lint: a lint that fires shows that the code is
-  wrong.
+  wrong. The one exception, decided by the owner on 2026-12-10, is a crate whose whole purpose is
+  a boundary to C that a foreign program loads, such as the library `libsystemd.so.0` of the
+  repository `runit-socket-activation`: it admits `unsafe` at that boundary alone.
 
 ### Files and modules
 

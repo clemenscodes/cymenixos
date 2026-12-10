@@ -10,17 +10,17 @@ let
     ;
   fzf_shell = {
     adapter = "zsh";
-    selection.adapter = "fzf";
+    selection.adapter = [ "fzf" ];
   };
   fzf = instance {
-    key = "shell.selection";
+    key = "shell.selection.adapters.fzf";
     scope = "session";
     flavor.session.shell = fzf_shell;
   };
   inherit (fzf) contributions;
   work = shell_work contributions;
   theme_instance = instance {
-    key = "shell.selection";
+    key = "shell.selection.adapters.fzf";
     scope = "session";
     flavor = {
       session.shell = fzf_shell;

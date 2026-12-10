@@ -47,8 +47,8 @@ in
   }
   {
     name = "an entry of the forges is a forge";
-    outcome = forges.entry;
-    expectation = "forge";
+    outcome = forges.adapters.name;
+    expectation = "list";
   }
   {
     name = "a forge offers no credential by default";

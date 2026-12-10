@@ -33,8 +33,17 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "a flavor states one viewer of images";
-    outcome = viewer.entry;
+    name = "every viewer of images is one of a list of adapters";
+    outcome = viewer.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the viewers of images name no default viewer by default";
+    outcome =
+      (filling {
+        type = viewer.settings;
+        value = { };
+      }).default_viewer;
     expectation = null;
   }
   {

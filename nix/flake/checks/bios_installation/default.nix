@@ -32,7 +32,7 @@ let
       disks.target.serial = "cymenixos-target";
       firmware.platform.adapter = "bios";
       processor.adapter = "amd";
-      model.adapter = "bios_board";
+      model.adapter = [ "bios_board" ];
     };
     startup.bootloader = {
       adapter = "grub_bios";

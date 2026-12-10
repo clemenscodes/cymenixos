@@ -5,6 +5,7 @@ let
     contribution
     ports
     ;
+  inherit (builtins) concatStringsSep;
   inherit (cymenixos.packages) callPackage lib;
   inherit (contribution) values;
   inherit (lib) optional unique;
@@ -24,8 +25,11 @@ adapter {
       ...
     }:
     let
+      module_set_name = module_set: concatStringsSep "." module_set.path;
       modules = callPackage ./package {
-        module_set_names = unique (values [ "module_sets" ] contributions);
+        module_set_names = unique (
+          map module_set_name (values [ "modules" "sets" ] contributions)
+        );
       };
     in
     {

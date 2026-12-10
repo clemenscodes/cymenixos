@@ -69,9 +69,15 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "the lighting is one concept and has no entries";
-    outcome = lighting.entry;
-    expectation = null;
+    name = "a flavor selects its services of the lighting side by side as a list of adapters";
+    outcome = {
+      cardinality = lighting.adapters.name;
+      inherit (lighting) entry;
+    };
+    expectation = {
+      cardinality = "list";
+      entry = null;
+    };
   }
   {
     name = "a flavor names no lit device and switches nothing by default";

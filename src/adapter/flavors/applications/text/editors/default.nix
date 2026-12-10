@@ -41,7 +41,7 @@ let
   };
 in
 port {
-  adapters = cardinality.multiple "editor";
+  adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {
@@ -51,15 +51,14 @@ port {
       text = type.option (type.adapter appearance.fonts.text);
     };
   };
-  settings = structure "editor" {
+  settings = structure "editors" {
+    default_editor = field (type.option type.selection) { default = null; };
     appearance = field exception { default = { }; };
-  };
-  collection = structure "editors" {
-    default_editor = field (type.option type.entry) { default = null; };
   };
   interface = structure "editor interface" {
     application = field application { };
     surface = field surfaces { };
     comparison = field comparison { default = { }; };
+    default = field type.boolean { default = false; };
   };
 }

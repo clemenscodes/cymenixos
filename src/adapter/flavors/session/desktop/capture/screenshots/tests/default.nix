@@ -17,37 +17,43 @@ let
 in
 [
   {
-    name = "the capture of screenshots of a flavor is an option";
+    name = "a flavor may leave out the tools of screenshots";
     outcome = screenshots.presence.name;
     expectation = "option";
   }
   {
-    name = "a change of the adapter of the screenshots needs an activation";
+    name = "a change of the adapter of a tool of screenshots needs an activation";
     outcome = screenshots.adapter_cost.name;
     expectation = "activation";
   }
   {
-    name = "the screenshots are a role of an account";
+    name = "a tool of screenshots is a role of an account";
     outcome = map marker_name screenshots.markers;
     expectation = [ "authority.account" ];
   }
   {
-    name = "the screenshots have no entries";
-    outcome = screenshots.entry;
-    expectation = null;
+    name = "a flavor selects its tools of screenshots side by side as a list of adapters";
+    outcome = {
+      cardinality = screenshots.adapters.name;
+      inherit (screenshots) entry;
+    };
+    expectation = {
+      cardinality = "list";
+      entry = null;
+    };
   }
   {
-    name = "the screenshots need no setting of the port";
+    name = "a tool of screenshots needs no setting of the port";
     outcome = errors { };
     expectation = [ ];
   }
   {
-    name = "a setting of the port of the screenshots is unknown";
+    name = "a setting of the port of a tool of screenshots is unknown";
     outcome = errors { extra = 1; };
     expectation = [ "field_excess" ];
   }
   {
-    name = "the screenshots require the directories of the person";
+    name = "every tool of screenshots requires the directories of the person";
     outcome = {
       inherit (directories) variant;
       inherit (directories.port) key;

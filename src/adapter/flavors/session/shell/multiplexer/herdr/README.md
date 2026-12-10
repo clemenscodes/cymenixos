@@ -1,9 +1,9 @@
 # Herdr
 
-The adapter `herdr` of the port `flavors.(flavor).session.shell.multiplexer`: herdr, and the program
-`herdr-ls` of `foreign_code/session_list.sh`, which the alias `tls` runs and which lists every session with the
-workspace, the agent and the directory of every pane. Every file below `foreign_code` is a text of
-the person, with its comments.
+The adapter `herdr` of the port `flavors.(flavor).session.shell.multiplexer`: herdr,
+and the program `herdr-ls` of `foreign_code/session_list.sh`, which the alias `tls` runs and which
+lists every session with the workspace, the agent and the directory of every pane. Every file below
+`foreign_code` is a text of the person, with its comments.
 
 Its file `.config/herdr/config.toml` is `foreign_code/config.toml`, which skips the onboarding,
 never checks for an update, hides the sidebar until `alt+b` shows it, closes a pane without asking, puts the workspace before

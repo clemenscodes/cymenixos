@@ -27,6 +27,8 @@ use transition_application::network_wake::parts::NetworkWakeParts;
 use transition_application::port::card_reader::CardChallenge;
 use transition_application::port::package_store::ConfigurationOutput;
 use transition_application::port::package_store::ConfigurationRequest;
+use transition_application::port::privilege_elevation::ElevatedSelection;
+use transition_application::port::privilege_elevation::Privilege;
 use transition_application::port::privilege_elevation::TransitionKind;
 use transition_application::port::privilege_elevation::TransitionStatus;
 use transition_application::port::remote_host::RemoteAddress;
@@ -311,6 +313,7 @@ fn failure_code(error: &Error) -> ExitCode {
         | Error::GenerationAbsence { .. }
         | Error::FlavorAbsence { .. }
         | Error::EnvironmentAbsence
+        | Error::FirmwareGeneration { .. }
         | Error::PreviousHomeAbsence
         | Error::HomeAbsence { .. }
         | Error::PackageStore { .. }
@@ -401,10 +404,9 @@ impl Program {
                 .transition
                 .try_roll_back()
                 .map(|_cost| vec!["rolled back".to_owned()]),
-            Request::Next { flavor, generation } => self
-                .transition
-                .try_select_next(flavor, *generation)
-                .map(|path| vec![format!("next boot {path}")]),
+            Request::Next { flavor, generation } => {
+                return self.next_exit_code(flavor, *generation);
+            }
             Request::Place {
                 home_generation,
                 state_directory,
@@ -556,6 +558,33 @@ fn failure_exit_code(error: &Error) -> ExitCode {
 }
 
 impl Program {
+    fn next_exit_code(&self, flavor: &str, ordinal: Option<usize>) -> ExitCode {
+        let privilege = match self.machine_update.try_read_privilege() {
+            Ok(privilege) => privilege,
+            Err(error) => return failure_exit_code(&error),
+        };
+        match privilege {
+            Privilege::Root => {
+                let outcome = self
+                    .transition
+                    .try_select_next(flavor, ordinal)
+                    .map(|path| vec![format!("next boot {path}")]);
+                outcome_exit_code(outcome)
+            }
+            Privilege::Person => {
+                let selection = ElevatedSelection {
+                    flavor: flavor.to_owned(),
+                    ordinal,
+                };
+                match self.machine_update.try_elevate_selection(&selection) {
+                    Ok(TransitionStatus::Success) => ExitCode::SUCCESS,
+                    Ok(TransitionStatus::Refusal { status }) => ExitCode::from(status),
+                    Err(error) => failure_exit_code(&error),
+                }
+            }
+        }
+    }
+
     fn update_exit_code(
         &self,
         location: Option<&str>,

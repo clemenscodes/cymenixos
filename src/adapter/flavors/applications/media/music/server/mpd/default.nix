@@ -60,7 +60,13 @@ adapter {
     package = field type.derivation { default = packages.mpd; };
   };
   implementation =
-    { settings, dependencies, ... }:
+    {
+      settings,
+      dependencies,
+      node,
+      entries,
+      ...
+    }:
     let
       inherit (settings) package;
       library_directory = dependencies.directories.paths.music;
@@ -71,6 +77,7 @@ adapter {
     in
     {
       interface = {
+        default = node.default_server == entries.adapter;
         library.directory = library_directory;
         inherit socket;
         visualizer.pipe = "$HOME/${data_directory}/fifo";

@@ -3,6 +3,7 @@ let
   inherit (cymenixos)
     adapter
     contribution
+    error
     packages
     ports
     structure
@@ -16,8 +17,14 @@ let
     replaceStrings
     ;
   inherit (packages) lib mpc writeText;
-  inherit (lib) flip hasInfix splitString;
-  inherit (cymenixos.collection) default_interface;
+  inherit (lib)
+    flip
+    hasInfix
+    optional
+    optionals
+    splitString
+    ;
+  inherit (cymenixos.selection) default_interface;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.text) editors;
   inherit (structure) field;
@@ -63,11 +70,15 @@ let
     replaceStrings visualizer_placeholders [ data_source ] visualizer_template;
   library_text =
     library: replaceStrings library_placeholders [ library.directory ] template;
+  server_absence = error.mismatch.type {
+    path = [ "servers" ];
+    expectation = "one server of music or a default server";
+    finding = "none";
+  };
   configuration_text =
-    dependencies:
+    server: editors:
     let
-      inherit (dependencies) server;
-      editor = default_interface dependencies.editors "default_editor";
+      editor = default_interface editors;
       base_text = editor_text editor (library_text server.library);
       inherit (server) visualizer;
       visualizer_lines =
@@ -80,7 +91,7 @@ adapter {
   name = "ncmpcpp";
   receivers = [ preferences ];
   dependencies = {
-    editors = type.option (type.collection editors);
+    editors = type.map (type.adapter editors);
   };
   settings = structure "ncmpcpp" {
     package = field type.derivation { default = visualized_player; };
@@ -88,10 +99,15 @@ adapter {
   implementation =
     { settings, dependencies, ... }:
     let
-      configuration = writeText "config" (configuration_text dependencies);
+      server = default_interface dependencies.servers;
+      server_presence = server != null;
+      configuration = writeText "config" (
+        configuration_text server dependencies.editors
+      );
     in
     {
-      contributions = [
+      errors = optional (!server_presence) server_absence;
+      contributions = optionals server_presence [
         (contribution preferences {
           programs = [
             settings.package

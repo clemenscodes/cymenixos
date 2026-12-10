@@ -9,10 +9,10 @@ let
     ;
 in
 port {
-  adapters = cardinality.optional;
+  adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {
-    server = type.adapter ports.flavors.applications.media.music.server;
+    servers = type.map (type.adapter ports.flavors.applications.media.music.server);
   };
 }

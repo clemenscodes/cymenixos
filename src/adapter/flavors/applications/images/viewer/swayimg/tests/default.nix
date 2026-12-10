@@ -7,8 +7,8 @@ let
   swayimg =
     cymenixos.tree.nodes."flavors/applications/images/viewer".adapters.swayimg;
   viewer = instance {
-    applications.images.viewer.adapter = "swayimg";
-    key = "images.viewer";
+    applications.images.viewer.adapter = [ "swayimg" ];
+    key = "images.viewer.adapters.swayimg";
   };
   inherit (viewer) contributions;
   inherit (viewer.interface) application;

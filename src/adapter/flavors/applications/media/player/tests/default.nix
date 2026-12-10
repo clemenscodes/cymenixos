@@ -47,8 +47,17 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "a flavor states one player of media";
-    outcome = player.entry;
+    name = "every player of media is one of a list of adapters";
+    outcome = player.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the players of media name no default player by default";
+    outcome =
+      (filling {
+        type = player.settings;
+        value = { };
+      }).default_player;
     expectation = null;
   }
   {

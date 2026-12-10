@@ -1,6 +1,6 @@
 # Discord
 
-The adapter `discord` of the port `flavors.(flavor).applications.chat.clients.(client)`: Discord in
+The adapter `discord` of the port `flavors.(flavor).applications.chat.clients`: Discord in
 the home of its user, started with the `chromium_arguments` of `platform.applications`: its
 `arguments`, none by default, the capture of the screen through PipeWire, and the arguments of the
 display protocol of the desktop of its user, `flavors.(flavor).session.desktop`, where the user has

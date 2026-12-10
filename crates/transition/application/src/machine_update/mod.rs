@@ -11,6 +11,7 @@ use crate::flavor_generation::FlavorGeneration;
 use crate::port::generation_comparison::GenerationComparison;
 use crate::port::package_store::ConfigurationRequest;
 use crate::port::package_store::PackageStore;
+use crate::port::privilege_elevation::ElevatedSelection;
 use crate::port::privilege_elevation::ElevatedTransition;
 use crate::port::privilege_elevation::Privilege;
 use crate::port::privilege_elevation::PrivilegeElevation;
@@ -89,6 +90,21 @@ impl<C: Composition> MachineUpdate<C> {
             .map_err(|error| update_error(UpdateStep::Elevation, &error))
     }
 
+    pub fn try_read_privilege(&self) -> Result<Privilege, Error> {
+        self.privilege_elevation
+            .try_read_privilege()
+            .map_err(|error| update_error(UpdateStep::Elevation, &error))
+    }
+
+    pub fn try_elevate_selection(
+        &self,
+        selection: &ElevatedSelection,
+    ) -> Result<TransitionStatus, Error> {
+        self.privilege_elevation
+            .try_elevate_selection(selection)
+            .map_err(|error| update_error(UpdateStep::Elevation, &error))
+    }
+
     fn try_compare_current_generation(&self, next_generation: &str) -> Result<(), Error> {
         let current = self
             .state_store
@@ -144,6 +160,23 @@ mod tests {
             },
             transition_kind,
         }
+    }
+
+    #[test]
+    fn a_person_selects_the_next_start_through_the_elevation_with_its_flavor_and_generation() {
+        let update = update_factory(TransitionStatus::Success, None);
+        let selection = ElevatedSelection {
+            flavor: "eac".to_owned(),
+            ordinal: Some(3),
+        };
+
+        let privilege = update.try_read_privilege();
+        let status = update.try_elevate_selection(&selection);
+
+        let selections = update.privilege_elevation.selections();
+        assert_eq!(privilege, Ok(Privilege::Person));
+        assert_eq!(status, Ok(TransitionStatus::Success));
+        assert_eq!(selections, vec![selection]);
     }
 
     #[test]

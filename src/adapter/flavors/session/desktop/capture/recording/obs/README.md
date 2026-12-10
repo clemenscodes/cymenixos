@@ -1,7 +1,7 @@
 # Obs
 
-The adapter `obs` of the role `flavors.(flavor).session.desktop.capture.recording`: OBS Studio in
-the programs of its user, built with CUDA by default, with its plugins for capture, audio,
+The adapter `obs` of the role `flavors.(flavor).session.desktop.capture.recording`: OBS
+Studio in the programs of its user, built with CUDA by default, with its plugins for capture, audio,
 encoding, automation, filters, sources and overlays, and the GStreamer plugins its plugin for
 GStreamer loads. OBS starts in the tray with the profile `Default`, its replay buffer and a
 recording.

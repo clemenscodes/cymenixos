@@ -13,13 +13,13 @@ let
     inherit cymenixos platform;
   };
   inherit (fixture) instance program_names entry_paths;
-  key = "development.version_control.clients.daily_client";
+  key = "development.version_control.clients.adapters.lazygit";
   port_node =
     cymenixos.tree.nodes."flavors/applications/development/version_control/clients";
   adapter = port_node.adapters.lazygit;
   version_control = {
     adapter = "git";
-    clients.daily_client.adapter = "lazygit";
+    clients.adapter = [ "lazygit" ];
   };
   plain_instance = instance {
     applications.development = { inherit version_control; };
@@ -32,8 +32,8 @@ let
   };
   exception_instance = instance {
     applications.development.version_control = version_control // {
-      clients.daily_client = {
-        adapter = "lazygit";
+      clients = {
+        adapter = [ "lazygit" ];
         appearance.theme.palette.accent = "#102030";
       };
     };

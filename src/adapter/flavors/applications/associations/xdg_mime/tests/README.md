@@ -8,8 +8,7 @@ type, a default that adds a media type no role claims, the errors of a default t
 alice does not state or one without a desktop entry, the error of a media type two roles claim and
 the default that decides it, the default editor and the single editor, every chat client with its
 own links, two browsers of one person, which the default browser decides and which are a collision
-without one, and the absence of `EDITOR` and `BROWSER`, which the default entries state
-themselves.
+without one, and the absence of `EDITOR` and `BROWSER`, which the default adapters state themselves.
 
 A case never reads the built file of the associations. It compares the path of the file in the
 home with the path of a file of the same name whose text the case states: the lines of the media

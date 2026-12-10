@@ -16,6 +16,14 @@ let
         inherit value;
       }
     );
+  default_errors =
+    value:
+    variants (
+      type.errors {
+        type = synchronization.settings;
+        inherit value;
+      }
+    );
   interface = {
     mailbox_directory = ".local/share/mail";
     submission_program = "/usr/bin/msmtp";
@@ -38,9 +46,19 @@ in
     expectation = "activation";
   }
   {
-    name = "the synchronization of mail has one node and no entries";
-    outcome = synchronization.entry;
+    name = "every synchronizer of mail is one of a list of adapters";
+    outcome = synchronization.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the synchronizers of mail name no default synchronizer by default";
+    outcome = filled_settings.default_synchronizer;
     expectation = null;
+  }
+  {
+    name = "the default synchronizer of mail names an adapter the node selects";
+    outcome = default_errors { default_synchronizer = "isync"; };
+    expectation = [ ];
   }
   {
     name = "the synchronization of mail reads the collection of the accounts";

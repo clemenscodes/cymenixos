@@ -1,6 +1,6 @@
 { cymenixos }:
 let
-  inherit (cymenixos) cost presence;
+  inherit (cymenixos) cost filling presence;
   inherit (cymenixos.tree.ports.flavors.applications) terminal;
 in
 [
@@ -15,22 +15,32 @@ in
     expectation = cost.activation;
   }
   {
-    name = "a flavor may leave out the terminal, which has no entry";
+    name = "a flavor may leave out the terminals, a list of adapters";
     outcome = {
-      inherit (terminal) presence entry;
+      inherit (terminal) presence;
+      adapters = terminal.adapters.name;
     };
     expectation = {
       presence = presence.option;
-      entry = null;
+      adapters = "list";
     };
+  }
+  {
+    name = "the terminals name no default terminal by default";
+    outcome =
+      (filling {
+        type = terminal.settings;
+        value = { };
+      }).default_terminal;
+    expectation = null;
   }
   {
     name = "the terminal states no exception of the appearance by default";
     outcome =
-      (cymenixos.filling {
+      (filling {
         type = terminal.settings;
         value = { };
-      }).appearance == cymenixos.filling {
+      }).appearance == filling {
         type = cymenixos.appearance.structures.exception;
         value = { };
       };
@@ -39,6 +49,6 @@ in
   {
     name = "the interface of the terminal is an application";
     outcome = terminal.interface;
-    expectation = cymenixos.linux.structures.applications.interface;
+    expectation = cymenixos.linux.structures.applications.tool_interface;
   }
 ]

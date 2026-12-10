@@ -39,30 +39,26 @@ let
       }
     );
   browser_set = settings: {
-    default_browser = "daily_browser";
-    daily_browser = {
-      adapter = "firefox";
-      adapters.firefox = settings;
-    };
+    default_browser = "firefox";
+    adapter = [ "firefox" ];
+    adapters.firefox = settings;
   };
   browser =
     settings:
     instance {
       applications.browsers = browser_set settings;
-      key = "browsers.daily_browser";
+      key = "browsers.adapters.firefox";
     };
   contributions = settings: (browser settings).contributions;
   themed_browser =
     exception:
     instance {
       applications.browsers = {
-        daily_browser = {
-          adapter = "firefox";
-          appearance = exception;
-        };
+        adapter = [ "firefox" ];
+        appearance = exception;
       };
       flavor.appearance.theme.adapter = "catppuccin";
-      key = "browsers.daily_browser";
+      key = "browsers.adapters.firefox";
     };
   themed_contributions = exception: (themed_browser exception).contributions;
   regional_browser = instance {
@@ -71,7 +67,7 @@ let
       adapter = "glibc";
       language = "de_DE.UTF-8";
     };
-    key = "browsers.daily_browser";
+    key = "browsers.adapters.firefox";
   };
   preference_source =
     stated_contributions: file_source preferences_path stated_contributions;
@@ -189,10 +185,9 @@ let
   profile_list_path = ".config/mozilla/firefox/profiles.ini";
   bob_browser = instance {
     applications.browsers = browser_set { };
-    key = "browsers.daily_browser";
+    key = "browsers.adapters.firefox";
     user = "bob";
-    alice.applications.browsers.daily_browser.adapters.firefox.profile_name =
-      "work";
+    alice.applications.browsers.adapters.firefox.profile_name = "work";
   };
 in
 [

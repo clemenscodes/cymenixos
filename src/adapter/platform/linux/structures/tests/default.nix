@@ -24,6 +24,7 @@ in
       applications = [
         "application"
         "interface"
+        "tool_interface"
       ];
       generation = [
         "account_record"

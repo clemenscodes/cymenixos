@@ -15,11 +15,11 @@ let
   client =
     nick:
     instance {
-      applications.chat.clients.irc_client = {
-        adapter = "irssi";
+      applications.chat.clients = {
+        adapter = [ "irssi" ];
         adapters.irssi = { inherit nick; };
       };
-      key = "chat.clients.irc_client";
+      key = "chat.clients.adapters.irssi";
     };
   default_assembly = client "alice";
   inherit (default_assembly) contributions interface;

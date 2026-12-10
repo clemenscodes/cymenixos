@@ -382,7 +382,6 @@ adapter {
     {
       node,
       settings,
-      collection,
       entries,
       dependencies,
       ...
@@ -473,10 +472,11 @@ adapter {
         target = "${extension}/${addon_directory}/${extension.addonId}.xpi";
       };
       command = "firefox";
+      default_presence = node.default_browser == entries.adapter;
       variables = default_variables {
-        placeholder = "browser";
         variable_name = "BROWSER";
-        inherit collection entries command;
+        default = default_presence;
+        inherit command;
       };
       home = {
         programs = [ browser_package ];
@@ -497,6 +497,7 @@ adapter {
     in
     {
       inherit (theme_concern) errors;
+      interface.default = default_presence;
       interface.application = {
         inherit command;
         desktop_entry = "firefox.desktop";

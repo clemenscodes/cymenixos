@@ -19,8 +19,14 @@ adapter {
     package = field type.derivation { default = packages.gimp; };
   };
   implementation =
-    { settings, ... }:
     {
+      settings,
+      node,
+      entries,
+      ...
+    }:
+    {
+      interface.default = node.default_editor == entries.adapter;
       interface.application = {
         command = "gimp";
         desktop_entry = "gimp.desktop";

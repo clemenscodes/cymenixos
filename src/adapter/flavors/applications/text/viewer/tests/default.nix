@@ -1,6 +1,6 @@
 { cymenixos }:
 let
-  inherit (cymenixos) cost presence;
+  inherit (cymenixos) cost filling presence;
   inherit (builtins) attrNames;
   inherit (cymenixos.tree.ports.flavors.applications.text) viewer;
   marker_name = marker: marker.name;
@@ -22,21 +22,33 @@ in
     expectation = presence.option;
   }
   {
-    name = "the viewer of text has no entry and states only an exception of the appearance";
+    name = "the viewers of text are a list of adapters with their default and their exception";
     outcome = {
-      inherit (viewer) entry;
+      adapters = viewer.adapters.name;
       appearance = viewer.settings.fields.appearance.type;
       names = attrNames viewer.settings.fields;
     };
     expectation = {
-      entry = null;
+      adapters = "list";
       appearance = cymenixos.appearance.structures.exception;
-      names = [ "appearance" ];
+      names = [
+        "appearance"
+        "default_viewer"
+      ];
     };
+  }
+  {
+    name = "the viewers of text name no default viewer by default";
+    outcome =
+      (filling {
+        type = viewer.settings;
+        value = { };
+      }).default_viewer;
+    expectation = null;
   }
   {
     name = "the interface of the viewer of text is the application of every role";
     outcome = viewer.interface;
-    expectation = cymenixos.linux.structures.applications.interface;
+    expectation = cymenixos.linux.structures.applications.tool_interface;
   }
 ]

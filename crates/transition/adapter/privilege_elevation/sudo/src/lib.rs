@@ -1,10 +1,12 @@
 use core::fmt;
+use std::env;
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 use std::process::Command;
 
 use transition_application::port::privilege_elevation;
+use transition_application::port::privilege_elevation::ElevatedSelection;
 use transition_application::port::privilege_elevation::ElevatedTransition;
 use transition_application::port::privilege_elevation::Privilege;
 use transition_application::port::privilege_elevation::TransitionStatus;
@@ -14,6 +16,7 @@ const TRANSITION_PROGRAM_NAME: &str = "cymenixos";
 const GENERATION_PROGRAM_PATH: &str = "cymenixos/bin/cymenixos";
 const PROCESS_PATH: &str = "/proc/self";
 const ROOT_IDENTIFIER: u32 = 0;
+const SELECTION_REQUEST: &str = "next";
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Error {
@@ -54,6 +57,45 @@ fn compose_arguments(transition: &ElevatedTransition) -> Vec<String> {
     ]
 }
 
+fn try_compose_selection_arguments(selection: &ElevatedSelection) -> Result<Vec<String>, Error> {
+    let ElevatedSelection { flavor, ordinal } = selection;
+    let program = env::current_exe().map_err(|source| Error {
+        description: format!("{TRANSITION_PROGRAM_NAME}: {source}"),
+    })?;
+    let mut arguments = vec![
+        program.display().to_string(),
+        SELECTION_REQUEST.to_owned(),
+        flavor.clone(),
+    ];
+    if let Some(generation_ordinal) = ordinal {
+        arguments.push(generation_ordinal.to_string());
+    }
+    Ok(arguments)
+}
+
+fn try_run_elevated(arguments: Vec<String>) -> Result<TransitionStatus, Error> {
+    let status = Command::new(PROGRAM_NAME)
+        .args(arguments)
+        .status()
+        .map_err(|source| Error {
+            description: source.to_string(),
+        })?;
+    if status.success() {
+        return Ok(TransitionStatus::Success);
+    }
+    let Some(code) = status.code() else {
+        return Err(Error {
+            description: status.to_string(),
+        });
+    };
+    let refusal_status = u8::try_from(code).map_err(|source| Error {
+        description: format!("{status}: {source}"),
+    })?;
+    Ok(TransitionStatus::Refusal {
+        status: refusal_status,
+    })
+}
+
 impl privilege_elevation::PrivilegeElevation for PrivilegeElevation {
     type Error = Error;
 
@@ -62,26 +104,15 @@ impl privilege_elevation::PrivilegeElevation for PrivilegeElevation {
         transition: &ElevatedTransition,
     ) -> Result<TransitionStatus, Self::Error> {
         let arguments = compose_arguments(transition);
-        let status = Command::new(PROGRAM_NAME)
-            .args(arguments)
-            .status()
-            .map_err(|source| Error {
-                description: source.to_string(),
-            })?;
-        if status.success() {
-            return Ok(TransitionStatus::Success);
-        }
-        let Some(code) = status.code() else {
-            return Err(Error {
-                description: status.to_string(),
-            });
-        };
-        let refusal_status = u8::try_from(code).map_err(|source| Error {
-            description: format!("{status}: {source}"),
-        })?;
-        Ok(TransitionStatus::Refusal {
-            status: refusal_status,
-        })
+        try_run_elevated(arguments)
+    }
+
+    fn try_elevate_selection(
+        &self,
+        selection: &ElevatedSelection,
+    ) -> Result<TransitionStatus, Self::Error> {
+        let arguments = try_compose_selection_arguments(selection)?;
+        try_run_elevated(arguments)
     }
 
     fn try_read_privilege(&self) -> Result<Privilege, Self::Error> {

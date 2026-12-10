@@ -14,6 +14,7 @@ let
     derivation = leaf_value;
     enumeration = leaf_value;
     entry = leaf_value;
+    selection = leaf_value;
     port = leaf_value;
     list = _: child_values: child_values;
     map = map_value;

@@ -6,17 +6,26 @@ let
     glibc
     gnugrep
     gnused
+    lib
     pesign
     tpm2-tools
     util-linux
     writeShellApplication
     ;
+  inherit (lib) concatStrings escapeShellArg mapAttrsToList;
+  location_entry = flavor: location: "[${flavor}]=${escapeShellArg location} ";
 in
 {
   mount_point,
   menu_path,
   efi_loader,
+  firmware_locations,
 }:
+let
+  location_entries = concatStrings (
+    mapAttrsToList location_entry firmware_locations
+  );
+in
 writeShellApplication {
   name = "boot-measurement";
   runtimeInputs = [
@@ -69,6 +78,10 @@ writeShellApplication {
     loader=$(authenticode "$loader_file")
     loader_pcr=$(extend "$firmware_pcr" "$loader")
     kernel=""
+    entry_identifier=""
+    declare -A firmware_locations=(${location_entries})
+    declare -A firmware_flavors=()
+    firmware_lines=""
     group_stack=()
     group_names=()
     declare -A group_starts=()
@@ -81,6 +94,8 @@ writeShellApplication {
         ;;
       "menuentry "*"{")
         group_stack+=(entry)
+        entry_identifier="''${line##* --id }"
+        entry_identifier="''${entry_identifier%% *}"
         ;;
       "}")
         if [ "''${#group_stack[@]}" -gt 0 ]; then
@@ -106,13 +121,26 @@ writeShellApplication {
         fi
         kernel_file="${mount_point}$kernel"
         image_file="${mount_point}''${image_list[0]}"
-        pcr4=$(extend "$loader_pcr" "$(authenticode "$kernel_file")")
+        kernel_hash=$(authenticode "$kernel_file")
+        pcr4=$(extend "$loader_pcr" "$kernel_hash")
         options=$(
           { printf 'BOOT_IMAGE=%s %s' "$kernel" "$parameters" | iconv -f UTF-8 -t UTF-16LE
             printf '\0\0'; } | sha256sum | cut --delimiter ' ' --fields 1
         )
         image=$(sha256sum "$image_file" | cut --delimiter ' ' --fields 1)
         pcr9=$(extend "$(extend "$zero" "$options")" "$image")
+        entry_flavor="''${entry_identifier%-*}"
+        firmware_location="''${firmware_locations["$entry_flavor"]-}"
+        if [ -n "$firmware_location" ] && [ -z "''${firmware_flavors["$entry_flavor"]-}" ]; then
+          firmware_flavors["$entry_flavor"]=1
+          firmware_options=$(
+            printf '%s initrd=%s' "$parameters" "$firmware_location" |
+              iconv -f UTF-8 -t UTF-16LE | sha256sum | cut --delimiter ' ' --fields 1
+          )
+          firmware_pcr4=$(extend "$firmware_pcr" "$kernel_hash")
+          firmware_pcr9=$(extend "$(extend "$zero" "$firmware_options")" "$image")
+          firmware_lines+="$firmware_pcr4 $firmware_pcr9 $kernel"$'\n'
+        fi
         kernel_name="$kernel"
         kernel=""
         if [ -n "''${seen_starts["$pcr4 $pcr9"]-}" ]; then
@@ -133,6 +161,7 @@ writeShellApplication {
         ;;
       esac
     done < "$menu"
+    printf '%s' "$firmware_lines"
     if [ -n "''${group_starts[top]-}" ]; then
       printf '%s' "''${group_starts[top]}"
     fi

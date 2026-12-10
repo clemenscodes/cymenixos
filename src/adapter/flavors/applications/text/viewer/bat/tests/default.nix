@@ -12,8 +12,8 @@ let
     implementation_values
     ;
   adapter = cymenixos.tree.nodes."flavors/applications/text/viewer".adapters.bat;
-  applications.text.viewer.adapter = "bat";
-  key = "text.viewer";
+  applications.text.viewer.adapter = [ "bat" ];
+  key = "text.viewer.adapters.bat";
   default_viewer = instance { inherit applications key; };
   inherit (default_viewer) contributions;
   step_summary = step: {
@@ -31,6 +31,7 @@ let
   theme_outcome = adapter.implementation {
     node = filled_node;
     settings = filled_settings;
+    entries.adapter = "bat";
     dependencies.theme = { inherit palette; };
   };
   palette = {
@@ -79,6 +80,7 @@ in
   {
     name = "bat shows a file of text with its syntax in color, also in a pipe";
     outcome = default_viewer.interface;
+    expectation.default = false;
     expectation.application = {
       command = "bat --color=always";
       desktop_entry = null;

@@ -35,15 +35,13 @@ let
   text_adapter = import ../. { cymenixos = text_cymenixos; };
   zed_adapter = import ../../zed { cymenixos = text_cymenixos; };
   editor = settings: {
-    default_editor = "work_editor";
-    work_editor = {
-      adapter = "vscode";
-      adapters.vscode = recursiveUpdate {
-        extensions.packages.marketplace = [ ];
-      } settings;
-    };
+    adapter = [ "vscode" ];
+    default_editor = "vscode";
+    adapters.vscode = recursiveUpdate {
+      extensions.packages.marketplace = [ ];
+    } settings;
   };
-  key = "text.editors.work_editor";
+  key = "text.editors.adapters.vscode";
   editor_instance =
     settings:
     instance {
@@ -118,12 +116,11 @@ let
     text_adapter.implementation {
       inherit node;
       settings = direct_settings settings;
-      collection.default_editor = null;
-      entries.editor = "work_editor";
+      entries.adapter = "vscode";
       dependencies = {
         keyring = null;
         fonts.monospace = null;
-        terminal = null;
+        terminals = { };
         theme = null;
       }
       // dependencies;
@@ -140,8 +137,11 @@ let
     session_variables
       (instance {
         applications.text.editors = editor { } // {
-          default_editor = "code_editor";
-          code_editor.adapter = "neovim";
+          adapter = [
+            "vscode"
+            "neovim"
+          ];
+          default_editor = "neovim";
         };
         inherit key;
       }).contributions;
@@ -156,7 +156,22 @@ let
   small_exception_outcome = direct_outcome exception_node small_font;
   large_exception_outcome = direct_outcome exception_node large_font;
   terminal_outcome = direct_outcome plain_node {
-    terminal.application.command = "kitty";
+    terminals.kitty = {
+      application.command = "kitty";
+      default = true;
+    };
+  };
+  undecided_terminal_outcome = direct_outcome plain_node {
+    terminals = {
+      kitty = {
+        application.command = "kitty";
+        default = false;
+      };
+      foot = {
+        application.command = "foot";
+        default = false;
+      };
+    };
   };
   palette = {
     background = "#24273a";
@@ -192,13 +207,13 @@ let
     error = document."workbench.colorCustomizations"."errorForeground" or null;
   };
   font_editors = {
-    default_editor = "work_editor";
-    work_editor = {
-      adapter = "vscode";
-      adapters.vscode.extensions.packages.marketplace = [ ];
-      appearance.fonts.monospace.size = 17;
-    };
-    code_editor.adapter = "zed";
+    adapter = [
+      "vscode"
+      "zed"
+    ];
+    default_editor = "vscode";
+    adapters.vscode.extensions.packages.marketplace = [ ];
+    appearance.fonts.monospace.size = 17;
   };
   font_assembly = size: {
     applications.text.editors = font_editors;
@@ -209,10 +224,10 @@ let
   };
   font_instance =
     size: entry:
-    instance (font_assembly size // { key = "text.editors.${entry}"; });
+    instance (font_assembly size // { key = "text.editors.adapters.${entry}"; });
   settings_paths = {
-    work_editor = ".config/Code/User/settings.json";
-    code_editor = ".config/zed/settings.json";
+    vscode = ".config/Code/User/settings.json";
+    zed = ".config/zed/settings.json";
   };
   font_settings_source =
     size: entry:
@@ -220,7 +235,7 @@ let
       font_contributions = (font_instance size entry).contributions;
     in
     file_source settings_paths.${entry} font_contributions;
-  font_machine_errors = (font_instance 12 "work_editor").errors;
+  font_machine_errors = (font_instance 12 "vscode").errors;
   source_document = text: fromJSON (unsafeDiscardStringContext text);
   font_path = "preferences.alice.flavors.console.appearance.fonts";
   machine_fonts =
@@ -233,29 +248,31 @@ let
       text = interfaces."${font_path}.text" or null;
     };
   machine_texts = size: {
-    work_editor = file_source settings_paths.work_editor (
+    vscode = file_source settings_paths.vscode (
       implementation_values (
         direct_outcome exception_node { fonts = machine_fonts size; }
       )
     );
-    code_editor = file_source settings_paths.code_editor (
+    zed = file_source settings_paths.zed (
       implementation_values (
         zed_adapter.implementation {
           node = filling {
             type = editors_node.port.settings;
-            value = { };
+            value = {
+              default_editor = "vscode";
+              appearance.fonts.monospace.size = 17;
+            };
           };
           settings = filling {
             type = zed_adapter.settings;
             value = { };
           };
-          collection.default_editor = "work_editor";
-          entries.editor = "code_editor";
+          entries.adapter = "zed";
           dependencies = {
             fonts = machine_fonts size;
             theme = null;
-            clients = null;
-            assistants = null;
+            clients = { };
+            assistants = { };
           };
         }
       )
@@ -272,10 +289,9 @@ let
       identity = machine_source == "${packages.writeText "settings.json" text}";
     };
   vscode_size =
-    size:
-    (source_document (machine_text size "work_editor").text)."editor.fontSize";
+    size: (source_document (machine_text size "vscode").text)."editor.fontSize";
   zed_size =
-    size: (source_document (machine_text size "code_editor").text).buffer_font_size;
+    size: (source_document (machine_text size "zed").text).buffer_font_size;
   machine_identity = size: entry: (machine_text size entry).identity;
   installed_package = head (contribution.values [ "programs" ] contributions);
   program = "${installed_package}/bin/code";
@@ -512,20 +528,20 @@ in
     ];
   }
   {
-    name = "vscode at 17 beside zed at the size of the appearance in one machine";
+    name = "vscode and zed both take the exception of 17 of their node in one machine";
     outcome = {
       errors = map cymenixos.error.description font_machine_errors;
       vscode = vscode_size 20;
       zed = zed_size 20;
       identities = map (machine_identity 20) [
-        "work_editor"
-        "code_editor"
+        "vscode"
+        "zed"
       ];
     };
     expectation = {
       errors = [ ];
       vscode = 17;
-      zed = 20;
+      zed = 17;
       identities = [
         true
         true
@@ -533,9 +549,16 @@ in
     };
   }
   {
-    name = "the terminal of the person is the external terminal of vscode";
+    name = "the default terminal of the person is the external terminal of vscode";
     outcome = (outcome_settings terminal_outcome)."terminal.external.linuxExec";
     expectation = "kitty";
+  }
+  {
+    name = "terminals without a default terminal give vscode no external terminal";
+    outcome =
+      (outcome_settings undecided_terminal_outcome)."terminal.external.linuxExec"
+        or null;
+    expectation = null;
   }
   {
     name = "the package of vscode is a derivation, never a text";

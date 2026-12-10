@@ -20,13 +20,15 @@ in
     expectation = "reboot";
   }
   {
-    name = "a model has no settings and no entry";
+    name = "a model is a list of adapters without settings";
     outcome = {
       inherit (model.settings) fields;
+      cardinality = model.adapters.name;
       inherit (model) entry;
     };
     expectation = {
       fields = { };
+      cardinality = "list";
       entry = null;
     };
   }

@@ -19,8 +19,8 @@ let
     in
     match wayland_pattern (program.buildCommand or "") != null;
   default_assembly = instance {
-    applications.chat.clients.daily_client.adapter = "teams_for_linux";
-    key = "chat.clients.daily_client";
+    applications.chat.clients.adapter = [ "teams_for_linux" ];
+    key = "chat.clients.adapters.teams_for_linux";
   };
   inherit (default_assembly) contributions interface;
   persistent_paths = contribution.values [

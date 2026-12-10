@@ -10,10 +10,10 @@ let
     entry_paths
     file_source
     ;
-  key = "monitoring.resources";
+  key = "monitoring.resources.adapters.btop";
   port_node = cymenixos.tree.nodes."flavors/applications/monitoring/resources";
   adapter = port_node.adapters.btop;
-  resources.adapter = "btop";
+  resources.adapter = [ "btop" ];
   plain_instance = instance {
     applications.monitoring = { inherit resources; };
     inherit key;

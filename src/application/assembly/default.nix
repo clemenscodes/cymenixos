@@ -61,18 +61,28 @@ let
         dependent_entry: all (entry_match_presence dependent_entry) candidate.entries;
     in
     all candidate_agreement_presence dependent.entries;
-  extra_names =
+  extra_entries =
     dependent: candidate:
     let
       entry_identifier = entry: entry.identifier;
-      entry_name = entry: entry.name;
       dependent_places = map entry_identifier dependent.entries;
       placeholder_difference =
         candidate_entry: !(elem candidate_entry.identifier dependent_places);
-      extra_entries = filter placeholder_difference candidate.entries;
-      extra_entry_names = map entry_name extra_entries;
     in
-    concatStringsSep "." extra_entry_names;
+    filter placeholder_difference candidate.entries;
+  entry_text = entry: entry.name;
+  extra_names =
+    dependent: candidate:
+    concatStringsSep "." (map entry_text (extra_entries dependent candidate));
+  selection_difference = entry: entry.entry != "adapter";
+  reception_names =
+    dependent: candidate:
+    let
+      placeholder_entries = filter selection_difference (
+        extra_entries dependent candidate
+      );
+    in
+    concatStringsSep "." (map entry_text placeholder_entries);
   single_place_presence =
     variant:
     elem variant [
@@ -339,7 +349,7 @@ let
           contributions = addressed_contributions dependent port candidate;
         in
         map filled_contribution contributions;
-      candidate_groups = groupBy (extra_names dependent) entry.candidates;
+      candidate_groups = groupBy (reception_names dependent) entry.candidates;
       group_values = _: candidates: concatMap candidate_values candidates;
     in
     mapAttrs group_values candidate_groups;

@@ -1,10 +1,10 @@
 # OpenSSH
 
-The adapter `openssh` of the port `flavors.(flavor).applications.remote.shell`: the client of
-OpenSSH among the programs of the user, its directories `.ssh` and `.config/ssh`, which the user
+The adapter `openssh` of the port `flavors.(flavor).applications.remote.shell`: the client
+of OpenSSH among the programs of the user, its directories `.ssh` and `.config/ssh`, which the user
 alone reads, and its file `.ssh/config`, with a block `Host` for every host of the node, in the
-order of their names. A block states the address of the host as `HostName`, the alias of its key
-as `HostKeyAlias`, its account as `User` and the file of its identity as `IdentityFile`, and an
+order of their names. A block states the address of the host as `HostName`, the alias of its key as
+`HostKeyAlias`, its account as `User` and the file of its identity as `IdentityFile`, and an
 identity whose offering is `exclusivity` adds `IdentitiesOnly yes`, so ssh offers that identity
 alone. A host with a fallback has a block `Match originalhost` before its own, which sets the
 address of the fallback as `HostName` whenever the program of its condition exits with success.

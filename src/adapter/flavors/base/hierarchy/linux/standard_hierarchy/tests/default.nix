@@ -23,11 +23,12 @@ in
     ];
   }
   {
-    name = "the programs of a generation live in five directories";
+    name = "the programs of a generation live in six directories";
     outcome = standard.program_directories;
     expectation = [
       "bin"
       "lib"
+      "lib32"
       "libexec"
       "share"
       "include"

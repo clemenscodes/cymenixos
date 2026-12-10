@@ -41,6 +41,7 @@ use crate::home_owner::HomeOwner;
 use crate::machine_root::MachineRoot;
 use crate::port::account_database::AccountDatabase;
 use crate::port::file_system::FileSystem;
+use crate::port::plan_runner::PlanRunner;
 use crate::port::profile_store::ProfileStore;
 use crate::port::record_reader::RecordReader;
 use crate::port::state_store::StateStore;
@@ -529,6 +530,34 @@ impl<C: Composition> Transition<C> {
             .last()
             .map_or(machine_generation, |newest| newest);
         let newest_flavor_record = self.try_read_flavor_record(newest_generation)?;
+        if newest_flavor_record.menu_flavors().contains(&flavor) {
+            let flavor_parts = FlavorGenerationParts {
+                machine_generation: newest_generation.clone(),
+                flavor: flavor.to_owned(),
+            };
+            let flavor_generation = FlavorGeneration::from(flavor_parts).to_string();
+            let flavor_record_path = record_path(&flavor_generation, "boot.json");
+            let flavor_boot_record = self
+                .record_reader
+                .try_read_boot_record(&flavor_record_path)
+                .map_err(|error| record_error(&flavor_record_path, &error))?;
+            if let Some(selection) = flavor_boot_record.maybe_firmware_selection() {
+                if ordinal != generation_count {
+                    return Err(Error::FirmwareGeneration {
+                        flavor: flavor.to_owned(),
+                        ordinal,
+                        generation_count,
+                    });
+                }
+                self.plan_runner
+                    .try_follow_plan(selection)
+                    .map_err(|error| Error::Plan {
+                        path: selection.to_owned(),
+                        description: error.to_string(),
+                    })?;
+                return Ok(format!("{flavor} through the firmware"));
+            }
+        }
         let parts = FlavorGenerationParts {
             machine_generation: newest_generation.clone(),
             flavor: newest_flavor_record.default_flavor().to_owned(),
@@ -1111,6 +1140,66 @@ mod tests {
     }
 
     #[test]
+    fn a_next_start_of_a_flavor_the_firmware_starts_follows_the_selection_of_its_entry() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        let selection = "/nix/store/c-selection/bin/firmware-selection-gaming";
+        let gaming_record =
+            fixture::firmware_record_factory("/nix/store/a-generation/flavors/gaming", selection);
+        records.insert_boot_record(
+            "/nix/store/a-generation/flavors/gaming/boot.json",
+            gaming_record,
+        );
+        let transition = fixture::transition_factory(records);
+        let addition = transition
+            .profile_store
+            .try_add_generation("/nix/store/a-generation");
+
+        let outcome = transition.try_select_next("gaming", None);
+
+        let plans = transition.plan_runner.plans();
+        assert_eq!(addition, Ok(()));
+        assert_eq!(outcome, Ok("gaming through the firmware".to_owned()));
+        assert_eq!(plans, vec![selection]);
+    }
+
+    #[test]
+    fn a_next_start_of_an_older_generation_of_a_flavor_the_firmware_starts_is_an_error() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        records.insert_machine_generation("/nix/store/b-generation", "b");
+        let selection = "/nix/store/c-selection/bin/firmware-selection-gaming";
+        let gaming_record =
+            fixture::firmware_record_factory("/nix/store/b-generation/flavors/gaming", selection);
+        records.insert_boot_record(
+            "/nix/store/b-generation/flavors/gaming/boot.json",
+            gaming_record,
+        );
+        let transition = fixture::transition_factory(records);
+        let first_addition = transition
+            .profile_store
+            .try_add_generation("/nix/store/a-generation");
+        let second_addition = transition
+            .profile_store
+            .try_add_generation("/nix/store/b-generation");
+
+        let outcome = transition.try_select_next("gaming", Some(1));
+
+        let plans = transition.plan_runner.plans();
+        assert_eq!(first_addition, Ok(()));
+        assert_eq!(second_addition, Ok(()));
+        assert_eq!(
+            outcome,
+            Err(Error::FirmwareGeneration {
+                flavor: "gaming".to_owned(),
+                ordinal: 1,
+                generation_count: 2,
+            })
+        );
+        assert!(plans.is_empty(), "{plans:?}");
+    }
+
+    #[test]
     fn a_boot_follows_the_plan_boot_of_the_default_flavor_of_the_newest_generation() {
         let mut records = RecordReaderFixture::default();
         records.insert_machine_generation("/nix/store/a-generation", "a");
@@ -1163,6 +1252,7 @@ mod tests {
             parameters: vec!["mitigations=off".to_owned()],
             menu: RecordMenu::from(gaming_menu_parts),
             files: Files::from(gaming_files_parts),
+            firmware_selection: None,
         };
         let gaming_record = BootRecord::from(gaming_record_parts);
         records.insert_boot_record(

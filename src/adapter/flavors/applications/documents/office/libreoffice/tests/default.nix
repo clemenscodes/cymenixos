@@ -5,8 +5,8 @@ let
   inherit (fixture) instance program_names;
   inherit (cymenixos.tree) nodes;
   adapter = nodes."flavors/applications/documents/office".adapters.libreoffice;
-  applications.documents.office.adapter = "libreoffice";
-  key = "documents.office";
+  applications.documents.office.adapter = [ "libreoffice" ];
+  key = "documents.office.adapters.libreoffice";
   default_assembly = instance { inherit applications key; };
   bob_instance = instance {
     inherit applications key;
@@ -45,6 +45,7 @@ in
   {
     name = "libreoffice starts from its start center and names no media type";
     outcome = default_assembly.interface;
+    expectation.default = false;
     expectation.application = {
       command = "libreoffice";
       desktop_entry = "startcenter.desktop";
