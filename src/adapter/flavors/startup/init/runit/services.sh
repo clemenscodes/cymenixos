@@ -57,9 +57,16 @@ retire_service() {
   rm --recursive --force "$retired"
 }
 restart_service() {
-  case "$(sv status "$1")" in
-    run:*) sv -w 10 force-restart "$1" ;;
+  local service_status
+  service_status=$(sv status "$1" 2>&1) || true
+  case "$service_status" in
+    run:*) ;;
+    *) return 0 ;;
   esac
+  if ! sv -w 30 force-restart "$1"; then
+    echo "service-publication: $1 reports no run within 30 seconds of its restart;" \
+      "its supervisor keeps starting it: $(sv status "$1" 2>&1)" >&2
+  fi
 }
 target_root="$service_root"
 if [ -L "$service_root" ] || [ ! -d "$service_root" ]; then

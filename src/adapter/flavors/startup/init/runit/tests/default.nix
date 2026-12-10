@@ -220,7 +220,7 @@ in
     name = "the publication restarts a service only when its plans change beside their interpreter";
     outcome = map script_presence [
       "tail --lines \\+2"
-      "sv -w 10 force-restart"
+      "sv -w 30 force-restart"
       "mv --exchange"
     ];
     expectation = [

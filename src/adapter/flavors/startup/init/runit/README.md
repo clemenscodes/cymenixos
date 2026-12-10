@@ -33,8 +33,11 @@ the generation no longer names is renamed to a hidden directory, which `runsvdir
 restarts, receives `sv exit` for its log and for itself, and goes only once its `runsv` has ended,
 within ten seconds, so a service that returns at once, as at a roll-back, never meets the `runsv`
 of its predecessor, which keeps the lock of their shared supervision;
-a service whose `revision` changed restarts with `sv -w 10 force-restart`, which kills it where it
-still runs after ten seconds, its log as well. A service whose plans change only in their
+a service whose `revision` changed restarts with `sv -w 30 force-restart`, which kills it where it
+still runs after thirty seconds, its log as well. A service that reports no run within those
+thirty seconds, as a display manager or a daemon that starts slowly, is a warning that names it and
+its status, never the end of the switch, since its supervisor keeps starting it and every other
+service still receives its new revision. A service whose plans change only in their
 interpreter, as a new program `cymenixos` changes every plan, keeps its directory and runs on,
 since a plan hands off to the service and never runs beside it, so a switch restarts exactly the
 services it changes. Where `/run/runit/service` is still the link of an older generation into the
