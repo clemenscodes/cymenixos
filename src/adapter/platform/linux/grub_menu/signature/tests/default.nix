@@ -19,7 +19,7 @@ let
     signer = "0123ABCD";
   };
   step = head signed.steps;
-  remote_signing = "sign_pending \"$remote_name\" \"$home/remote.$remote_name\" \"\"";
+  remote_signing = "sign_pending \"$remote_name\" \"$remote_home\" \"$card_pin\"";
   race_pattern = ".*sign_here &.*sign_there \"[$]remote_name\" &.*wait -n -p finished.*";
 in
 [
@@ -65,7 +65,7 @@ in
     };
   }
   {
-    name = "a forwarded agent asks for the PIN with the pinentry of its own machine";
+    name = "a forwarded agent asks for the PIN once and signs every boot file with it";
     outcome = hasInfix remote_signing signed.program.text;
     expectation = true;
   }

@@ -34,9 +34,12 @@ socket leads to that agent. The card here asks for its PIN once in the graphical
 person who runs the step through `sudo`, with `pinentry-gnome3` as that person on the first Wayland
 display of their runtime directory and the bus of their session, whose prompter of gcr draws the
 window, and only where that session gives no PIN, on the terminal of the step, and hands it to every
-signature through the loopback of the pinentry. A forwarded agent asks for the PIN itself with the
-pinentry of its own machine on its own screen, since the request names no terminal and no display
-of this machine, so the prompt appears on every machine at once. Each signs into a directory of its
+signature through the loopback of the pinentry. A forwarded agent asks for the PIN once with
+`GET_PASSPHRASE` and the pinentry of its own machine on its own screen, since the request names no
+terminal and no display of this machine, and the step hands that PIN to every signature through the
+loopback of the pinentry, so a card that demands its PIN for every signature asks once; the loopback
+needs the standard socket of the agent, which the extra socket refuses, so every machine forwards
+its standard socket. The prompt appears on every machine at once. Each signs into a directory of its
 own, the first that signs every file wins, only its signatures reach the boot files, and the step
 then ends the others, their `gpg` as well, so the pinentries of the other machines close: it stops
 every process of the others from the top and kills them from the bottom, so a pinentry ends before

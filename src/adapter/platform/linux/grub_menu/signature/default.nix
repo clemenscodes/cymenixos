@@ -433,7 +433,17 @@ let
     }
     sign_there() {
       remote_name="$1"
-      sign_pending "$remote_name" "$home/remote.$remote_name" ""
+      remote_home="$home/remote.$remote_name"
+      pin_reply=$(env -u GPG_TTY -u DISPLAY -u WAYLAND_DISPLAY -u TERM \
+        GNUPGHOME="$remote_home" gpg-connect-agent --no-autostart \
+        "GET_PASSPHRASE --data X X PIN Boot+files+of+$HOSTNAME" /bye < /dev/null)
+      decode_pin "$pin_reply"
+      card_pin="$decoded_pin"
+      if [ -z "$card_pin" ]; then
+        echo "error: boot-signature: the agent of $remote_name gave no PIN" >&2
+        return 1
+      fi
+      sign_pending "$remote_name" "$remote_home" "$card_pin"
     }
     if [ -n "$local_presence" ]; then
       sign_here &
