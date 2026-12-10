@@ -33,6 +33,9 @@ adapter {
           "loglevel=7"
           "lockdown=integrity"
           "iommu.passthrough=0"
+          "lsm=landlock,lockdown,yama,integrity,bpf"
+          "module.sig_enforce=1"
+          "sysctl.kernel.kexec_load_disabled=1"
         ]
         ++ node.parameters
         ++ values [ "parameters" ] contributions;
