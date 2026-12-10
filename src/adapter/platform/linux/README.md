@@ -66,7 +66,8 @@ generation of the machine, which contains `flavors.json`, with the default flavo
 flavor, `reference.json`, the reference of the machine, `module_system.reference.machine` of the
 tree and the instances of the check of its configuration, which `cymenixos explain` reads and which
 the machine also yields as `reference`, `reference.html`, the page of that reference that
-`reference_page` writes, and every flavor below `flavors`. `reference` takes the directory of a
+`reference_page` writes, `cymenixos`, the command `cymenixos` of the generation, which every
+transition into it runs, and every flavor below `flavors`. `reference` takes the directory of a
 configuration and `self` and yields the page of that machine, which the flake offers as
 `lib.<system>.reference`, and `offer_page` is the page of the tree alone, which the flake offers as
 `packages.<system>.reference`. The generation of a flavor

@@ -7,6 +7,11 @@ where sudo requests the password. Success is the status `Success`, and every oth
 `Refusal` with that status, such as 3 for a change that needs a reboot, which `cymenixos` as root
 already reported. A transition that a signal ended is an error.
 
+The program it hands to sudo is the `cymenixos` of the generation itself, its entry
+`cymenixos/bin/cymenixos`, where the generation names one, and the `cymenixos` of the `PATH`
+otherwise, so the transition always reads the records of a generation with the program that wrote
+them and a field a newer generation adds never fails in the program of the running one.
+
 It reads the privilege of whoever runs `cymenixos` from the owner of `/proc/self`, the effective
 user of the process: the identifier 0 is root, every other one a person, so the use case refuses
 to build a generation as root.

@@ -382,6 +382,10 @@ let
           name = "reference.html";
           path = reference_page reference;
         }
+        {
+          name = "cymenixos";
+          path = packages.cymenixos_command;
+        }
       ]
       ++ map storage_entry storage_documents
       ++ map flavor_link flavor_names;

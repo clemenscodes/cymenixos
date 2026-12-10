@@ -1,6 +1,7 @@
 use core::fmt;
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
+use std::path::Path;
 use std::process::Command;
 
 use transition_application::port::privilege_elevation;
@@ -10,6 +11,7 @@ use transition_application::port::privilege_elevation::TransitionStatus;
 
 const PROGRAM_NAME: &str = "sudo";
 const TRANSITION_PROGRAM_NAME: &str = "cymenixos";
+const GENERATION_PROGRAM_PATH: &str = "cymenixos/bin/cymenixos";
 const PROCESS_PATH: &str = "/proc/self";
 const ROOT_IDENTIFIER: u32 = 0;
 
@@ -35,10 +37,18 @@ impl From<()> for PrivilegeElevation {
     }
 }
 
+fn generation_program(generation: &str) -> String {
+    let program = Path::new(generation).join(GENERATION_PROGRAM_PATH);
+    if program.exists() {
+        return program.display().to_string();
+    }
+    TRANSITION_PROGRAM_NAME.to_owned()
+}
+
 fn compose_arguments(transition: &ElevatedTransition) -> Vec<String> {
     let ElevatedTransition { kind, generation } = transition;
     vec![
-        TRANSITION_PROGRAM_NAME.to_owned(),
+        generation_program(generation),
         kind.to_string(),
         generation.clone(),
     ]
@@ -110,6 +120,31 @@ mod tests {
                 "cymenixos".to_owned(),
                 "boot".to_owned(),
                 "/nix/store/b-generation".to_owned(),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_elevation_runs_the_program_of_the_generation_where_it_names_one() {
+        let directory = std::env::temp_dir().join("cymenixos-elevation-test-generation");
+        let program_directory = directory.join("cymenixos/bin");
+        std::fs::create_dir_all(&program_directory).ok();
+        std::fs::write(program_directory.join("cymenixos"), "").ok();
+        let generation = directory.display().to_string();
+        let transition = ElevatedTransition {
+            kind: TransitionKind::Boot,
+            generation: generation.clone(),
+        };
+
+        let arguments = compose_arguments(&transition);
+
+        std::fs::remove_dir_all(&directory).ok();
+        assert_eq!(
+            arguments,
+            vec![
+                format!("{generation}/cymenixos/bin/cymenixos"),
+                "boot".to_owned(),
+                generation,
             ]
         );
     }
