@@ -56,6 +56,7 @@ adapter {
     ports.system.storage.unlocking
     ports.flavors.startup.initramfs
     ports.flavors.base.hierarchy
+    ports.system.startup.bootloader
   ];
   settings = structure "gpt" {
     partition_reference =

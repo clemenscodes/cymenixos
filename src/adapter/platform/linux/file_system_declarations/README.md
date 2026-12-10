@@ -7,3 +7,8 @@ a subpool: `ext4`, `btrfs`, `vfat` and `zfs`, each with its receivers and its im
 adapter that calls it, so the adapter of a volume never imports the adapter of a partition. A pool
 calls `vfat` itself for the EFI system partition that its firmware adds, since no partition of the
 owner names it.
+
+Every declaration states its `firmware_driver`, the driver of EfiFs that reads its format:
+`ext2_x64.efi` for ext4, `btrfs_x64.efi` for btrfs, `zfs_x64.efi` for zfs, and none for vfat, which
+the firmware reads itself. Its part `firmware_driver` hands that driver, after the drivers of the
+device below it, to the bootloader with the mount points of the file system.

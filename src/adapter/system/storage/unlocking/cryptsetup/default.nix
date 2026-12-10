@@ -877,6 +877,7 @@ adapter {
           copy_device = copy: {
             path = "/dev/mapper/${copy.name}";
             step = step_name;
+            firmware_drivers = null;
           };
         in
         {

@@ -1,10 +1,18 @@
 # Firmware driver
 
-The part of the menu of GRUB that makes the firmware load drivers of UEFI before it starts GRUB,
-such as `ext2_x64.efi` of the package `efifs`, so the firmware reads the file system of the boot
-files itself. Its caller hands it the paths of the images, as the setting `firmware_drivers` of
-`grub_efi` does, and only a GRUB with an EFI system partition has it. It yields two steps of the
-plan `signature`.
+The part of the menu of GRUB that makes the firmware load the drivers of UEFI that read the storage
+of the boot files before it starts anything, so the entries of the firmware start every generation
+from the boot files themselves, as the part `firmware_entry` states. Only a GRUB with an EFI system
+partition, `grub_efi`, has it.
+
+The bootloader receives `firmware_drivers` from the file systems, each the images of the drivers
+through which the firmware reads one file system with its mount points, as the part
+`firmware_driver` of `file_system_declarations` states. The part takes the images of every file
+system whose mount point is the mount point of the boot files, in their order and each once, so the
+volume driver of a volume of LVM comes before the driver of EfiFs of the format, such as
+`ext2_x64.efi`, and states in `reading` whether such a file system exists at all, even one that
+needs no driver, as vfat on a partition: the firmware reads the boot files then, and `load_option`
+yields its `firmware-file-system` for them. It yields two steps of the plan `signature`.
 
 `firmware driver placement`, the program `firmware-driver-placement`, runs before the step
 `boot_signature` and copies every image to `EFI/cymenixos/drivers/<name>` on the EFI system
@@ -25,7 +33,7 @@ an AMI firmware on a board of MSI, neither loaded nor measured a driver. The dri
 `LOAD_OPTION_FORCE_RECONNECT`, `0x00000003`, the length of its list of device paths, the description
 `CymenixOS driver <name>` in UTF-16 with its terminating zero, and the full device path of the copy:
 the path of the EFI system partition from the root of PCI down to the node of the hard drive, which
-its part `device_path` derives from sysfs, the node of the file `\EFI\cymenixos\drivers\<name>` in
+`firmware-device-path` of the part `load_option` derives from sysfs, the node of the file `\EFI\cymenixos\drivers\<name>` in
 UTF-16, and the node of the end. The program writes each variable
 with the attributes non volatile, boot service and runtime in a single write, after it lifts the
 immutable flag efivarfs sets on an existing variable, and writes nothing where the variable already
@@ -36,7 +44,7 @@ and the directory once it is empty, so a machine without drivers removes all of 
 with them. A machine where the directory does not exist, which never had such a driver, reads no
 variable of the firmware at all. A machine without EFI variables, such as an installer that writes
 the disks of another machine, keeps the copies, and the step states that in one line. An EFI system
-partition whose path `device_path` cannot name is an error. No step touches `BootOrder`.
+partition whose path `firmware-device-path` cannot name is an error. No step touches `BootOrder`.
 
 The step `firmware entry removal` of the part `firmware_entry` keeps the directory `drivers`, so no
 flavor of the firmware may be named `drivers`.

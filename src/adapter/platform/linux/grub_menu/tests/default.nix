@@ -69,32 +69,58 @@ let
   selection_directory = "/nix/store/[^/]*-firmware-selection-eac/bin";
   selection_pattern = "${selection_directory}/firmware-selection-eac";
   presence = pattern: text: match pattern text != null;
-  driver_images = [ "/efifs/ext2_x64.efi" ];
+  driver_sets = [
+    {
+      mount_points = [ "/boot/" ];
+      images = [
+        "/volume/volume_driver_x64.efi"
+        "/efifs/ext2_x64.efi"
+      ];
+    }
+    {
+      mount_points = [ "/" ];
+      images = [ "/efifs/zfs_x64.efi" ];
+    }
+    {
+      mount_points = [ "/boot/" ];
+      images = [ "/volume/volume_driver_x64.efi" ];
+    }
+  ];
+  driver_contributions = [ { firmware_drivers = driver_sets; } ];
   driver_outcome = grub_menu.outcome {
     inherit node;
-    contributions = [ ];
+    contributions = driver_contributions;
     settings = fill { signature.public_keys = [ "/keys/card.gpg" ]; };
     efi_system_directory = "/efi";
-    firmware_drivers = driver_images;
   };
   driver_steps =
     (builtins.head driver_outcome.contributions).value.steps.signature;
   named_step =
     steps: name: builtins.head (builtins.filter (step: step.name == name) steps);
+  load_option = import ../load_option { inherit (cymenixos) packages; };
   firmware_driver = import ../firmware_driver {
     inherit (cymenixos) packages process;
+    inherit load_option;
   };
-  driverless_part = firmware_driver.drivers {
-    efi_system_directory = "/efi";
-    images = [ ];
-    predecessors = [ ];
-  };
-  bios_driver_outcome = grub_menu.outcome {
-    inherit node;
-    contributions = [ ];
-    settings = fill { signature.public_keys = [ "/keys/card.gpg" ]; };
-    firmware_drivers = driver_images;
-  };
+  driver_part =
+    sets:
+    firmware_driver.drivers {
+      efi_system_directory = "/efi";
+      mount_point = "/boot/";
+      inherit sets;
+      predecessors = [ ];
+    };
+  boot_part = driver_part driver_sets;
+  driverless_part = driver_part [ ];
+  vfat_part = driver_part [
+    {
+      mount_points = [ "/boot/" ];
+      images = [ ];
+    }
+  ];
+  bios_driver_outcome = outcome {
+    signature.public_keys = [ "/keys/card.gpg" ];
+  } driver_contributions;
   bios_driver_steps =
     (builtins.head bios_driver_outcome.contributions).value.steps.signature;
 in
@@ -270,7 +296,7 @@ in
   {
     name =
       "a GRUB of UEFI without a firmware entry removes every entry a flavor no longer states, "
-      + "and every driver of the firmware it no longer states";
+      + "and every driver of the firmware no file system states";
     outcome = step_names entryless_steps.signature;
     expectation = [
       "firmware entry removal"
@@ -279,7 +305,7 @@ in
   }
   {
     name =
-      "a GRUB of UEFI places its drivers of the firmware before the signature, which signs "
+      "a GRUB of UEFI places the drivers of its boot files before the signature, which signs "
       + "them with GRUB, and registers them in the firmware after it";
     outcome = {
       steps = step_names driver_steps;
@@ -307,15 +333,45 @@ in
   }
   {
     name =
+      "the firmware loads the drivers of the file system of the boot files alone, each once, "
+      + "the volume driver before the driver of the file system, and reads the boot files";
+    outcome = {
+      inherit (boot_part) images directory reading;
+    };
+    expectation = {
+      images = [
+        "/volume/volume_driver_x64.efi"
+        "/efifs/ext2_x64.efi"
+      ];
+      directory = "/efi/EFI/cymenixos/drivers";
+      reading = true;
+    };
+  }
+  {
+    name = "vfat on a partition needs no driver, and the firmware still reads the boot files there";
+    outcome = {
+      inherit (vfat_part) images reading;
+      placement = step_names vfat_part.placement_steps;
+    };
+    expectation = {
+      images = [ ];
+      reading = true;
+      placement = [ ];
+    };
+  }
+  {
+    name =
       "a machine without drivers places nothing and its registration "
       + "removes every driver of earlier generations";
     outcome = {
       placement = step_names driverless_part.placement_steps;
       registration = step_names driverless_part.registration_steps;
+      inherit (driverless_part) reading;
     };
     expectation = {
       placement = [ ];
       registration = [ "firmware driver registration" ];
+      reading = false;
     };
   }
   {

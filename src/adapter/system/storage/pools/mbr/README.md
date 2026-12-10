@@ -15,4 +15,6 @@ partition on a pool `mbr` is an error. The firmware `bios` needs no partition he
 core in the gap before the first partition, so the pool leaves the BIOS boot partition out, and the
 firmware `uefi` adds the EFI system partition of the type `ef`.
 
-Its interface states the table of every disk, as `gpt` does.
+Its interface states the table of every disk, as `gpt` does. The entries of the firmware name no
+partition of MBR, since `firmware-device-path` of the menu of GRUB refuses a partition without GPT,
+so boot files on a disk of MBR reach the firmware through copies on the EFI system partition.

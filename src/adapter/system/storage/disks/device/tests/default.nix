@@ -245,6 +245,7 @@ in
       {
         path = "/dev/mapper/system-disk-vault";
         step = "unlocking system-disk-vault";
+        firmware_drivers = null;
       }
     ];
   }

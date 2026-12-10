@@ -6,9 +6,12 @@ let
     head
     match
     ;
-  ports.flavors = {
-    startup.initramfs.key = "flavors.(flavor).startup.initramfs";
-    base.hierarchy.key = "flavors.(flavor).base.hierarchy";
+  ports = {
+    flavors = {
+      startup.initramfs.key = "flavors.(flavor).startup.initramfs";
+      base.hierarchy.key = "flavors.(flavor).base.hierarchy";
+    };
+    system.startup.bootloader.key = "system.startup.bootloader";
   };
   lib = {
     optional = condition: element: if condition then [ element ] else [ ];
@@ -33,10 +36,12 @@ let
   plain_device = {
     path = "PARTUUID=5f39a1fb";
     step = null;
+    firmware_drivers = null;
   };
   opened_device = {
     path = "/dev/mapper/system-vault";
     step = "unlocking system-vault";
+    firmware_drivers = null;
   };
   outcome =
     {
@@ -93,11 +98,12 @@ in
     };
   }
   {
-    name = "the declaration of ext4 reaches the initramfs and the hierarchy";
+    name = "the declaration of ext4 reaches the initramfs, the hierarchy and the bootloader";
     outcome = map (receiver: receiver.key) declaration.receivers;
     expectation = [
       "flavors.(flavor).startup.initramfs"
       "flavors.(flavor).base.hierarchy"
+      "system.startup.bootloader"
     ];
   }
   {

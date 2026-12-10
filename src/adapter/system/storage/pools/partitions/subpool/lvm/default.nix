@@ -26,9 +26,11 @@ let
     device_mapper_rules
     gzip
     lvm2
+    volume_driver
     writeShellApplication
     writeText
     ;
+  volume_driver_image = "${volume_driver}/lib/volume-driver/volume_driver_x64.efi";
   mapper_text = replaceStrings [ "-" ] [ "--" ];
   resize_helper = "${lvm2.scripts}/libexec/lvresize_fs_helper";
   configuration = writeText "lvm.conf" ''
@@ -294,6 +296,7 @@ adapter {
         volume_device = volume: _: {
           path = "/dev/mapper/${mapper_text node.name}-${mapper_text volume}";
           step = step_name;
+          firmware_drivers = [ volume_driver_image ];
         };
         volumes = dependencies.volumes.entries;
         volume_check =

@@ -2,6 +2,7 @@
 let
   zfs_presence = import ../../zfs_presence { };
   mount_ownership = import ../ownership { inherit cymenixos; };
+  firmware_driver_contribution = import ../firmware_driver { inherit cymenixos; };
   inherit (builtins) concatStringsSep;
   inherit (cymenixos.packages)
     coreutils
@@ -86,6 +87,7 @@ in
   receivers = [
     cymenixos.ports.flavors.startup.initramfs
     cymenixos.ports.flavors.base.hierarchy
+    cymenixos.ports.system.startup.bootloader
   ];
   settings = structure "zfs" {
     lifetime =
@@ -108,6 +110,7 @@ in
     }:
     let
       inherit (node) mount_point;
+      firmware_driver = "zfs_x64.efi";
       dataset = device.path;
       import_predecessors = optionals (device.step != null) [ device.step ];
       renewal_name = "renewal ${dataset}";
@@ -161,6 +164,11 @@ in
           steps.root = root_steps;
         })
       ]
-      ++ mount_ownership node;
+      ++ mount_ownership node
+      ++ firmware_driver_contribution {
+        image_name = firmware_driver;
+        inherit device;
+        mount_points = [ mount_point ];
+      };
     };
 }

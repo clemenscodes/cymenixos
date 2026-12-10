@@ -1,28 +1,22 @@
-{ packages, process }:
+{
+  packages,
+  process,
+  load_option,
+}:
 let
   inherit (packages.lib) concatMapStrings;
   inherit (packages)
     coreutils
+    e2fsprogs
     efibootmgr
     gawk
     util-linux
     writeShellApplication
     ;
   label_prefix = "CymenixOS";
+  option_attributes = "1";
   efi_directory_location = flavor: "\\EFI\\cymenixos\\${flavor}";
   space_reserve_bytes = "4194304";
-  efi_variable_text = ''
-    find_efi_variables() {
-      local variable_directory=/sys/firmware/efi/efivars
-      if [ ! -d "$variable_directory" ]; then
-        return 1
-      fi
-      if [ -z "$(ls --almost-all "$variable_directory")" ]; then
-        return 1
-      fi
-      return 0
-    }
-  '';
   firmware_listing_text = ''
     list_firmware_entries() {
       efibootmgr | awk -F '\t' '
@@ -39,18 +33,22 @@ let
       mount_point,
       list_path,
       efi_system_directory,
+      file_system,
     }:
     flavor:
     writeShellApplication {
       name = "firmware-entry-${flavor}";
       runtimeInputs = [
         coreutils
+        e2fsprogs
         efibootmgr
+        file_system
         gawk
+        load_option.device_path
         util-linux
       ];
       text =
-        efi_variable_text
+        load_option.text
         + firmware_listing_text
         + ''
           flavor="${flavor}"
@@ -61,15 +59,31 @@ let
             echo "error: firmware-entry: no list of firmware generations at $list" >&2
             exit 1
           fi
-          variable_presence=yes
-          if ! find_efi_variables; then
-            variable_presence=""
+          boot_location=""
+          file_system_root=""
+          if location_text=$(firmware-file-system "${mount_point}"); then
+            read -r boot_location file_system_root <<< "$location_text"
+          else
+            location_status=$?
+            if [ "$location_status" -ne 3 ]; then
+              exit "$location_status"
+            fi
           fi
-          mkdir --parents "$flavor_directory"
+          variable_state=""
+          if variable_presence; then
+            variable_state=present
+          fi
+          system_location=""
+          if [ -z "$boot_location" ] && [ -n "$variable_state" ]; then
+            system_source=$(findmnt --noheadings --first-only --nofsroot --output SOURCE \
+              --target "${efi_system_directory}")
+            system_name=$(basename "$(readlink --canonicalize "$system_source")")
+            system_location=$(firmware-device-path "/sys/class/block/$system_name")
+          fi
           declare -A kept_files=()
           declare -A kept_numbers=()
           declare -A firmware_labels=()
-          if [ -n "$variable_presence" ]; then
+          if [ -n "$variable_state" ]; then
             while IFS=$'\t' read -r listed_number listed_label; do
               firmware_labels["$listed_number"]="$listed_label"
             done < <(list_firmware_entries)
@@ -94,72 +108,66 @@ let
               continue
             fi
             label="${label_prefix} $flavor $ordinal"
-            kernel_file="${mount_point}$kernel"
-            image_file="${mount_point}$image"
-            kernel_digest=$(sha256sum "$kernel_file" | cut --delimiter ' ' --fields 1)
-            image_digest=$(sha256sum "$image_file" | cut --delimiter ' ' --fields 1)
-            kernel_name="''${kernel_digest:0:16}.efi"
-            image_name="''${image_digest:0:16}.img"
-            room_presence=yes
-            if ! place_file "$kernel_file" "$flavor_directory/$kernel_name"; then
-              room_presence=""
-            elif ! place_file "$image_file" "$flavor_directory/$image_name"; then
-              room_presence=""
+            if [ -n "$boot_location" ]; then
+              loader_file=$(efi_path "$file_system_root" "$kernel")
+              loader_path="$boot_location$(file_node "$loader_file")7FFF0400"
+              options="$parameters initrd=$(efi_path "$file_system_root" "$image")"
+            else
+              mkdir --parents "$flavor_directory"
+              kernel_file="${mount_point}$kernel"
+              image_file="${mount_point}$image"
+              kernel_digest=$(sha256sum "$kernel_file" | cut --delimiter ' ' --fields 1)
+              image_digest=$(sha256sum "$image_file" | cut --delimiter ' ' --fields 1)
+              kernel_name="''${kernel_digest:0:16}.efi"
+              image_name="''${image_digest:0:16}.img"
+              room_presence=yes
+              if ! place_file "$kernel_file" "$flavor_directory/$kernel_name"; then
+                room_presence=""
+              elif ! place_file "$image_file" "$flavor_directory/$image_name"; then
+                room_presence=""
+              fi
+              if [ -z "$room_presence" ]; then
+                echo "firmware-entry: $label left out, no room on the EFI system partition"
+                continue
+              fi
+              kept_files["$kernel_name"]=1
+              kept_files["$image_name"]=1
+              loader_path="$system_location$(file_node "$efi_location\\$kernel_name")7FFF0400"
+              options="$parameters initrd=$efi_location\\$image_name"
             fi
-            if [ -z "$room_presence" ]; then
-              echo "firmware-entry: $label left out, no room on the EFI system partition"
-              continue
-            fi
-            kept_files["$kernel_name"]=1
-            kept_files["$image_name"]=1
-            if [ -z "$variable_presence" ]; then
+            if [ -z "$variable_state" ]; then
               echo "firmware-entry: $label without EFI variables, entry at the next activation"
               continue
             fi
-            loader="$efi_location\\$kernel_name"
-            options="$parameters initrd=$efi_location\\$image_name"
-            stamp="$label $kernel_name $image_name $options"
-            stamp_file="$flavor_directory/Boot$number"
+            option=$(load_option ${option_attributes} "$label" "$loader_path" "$options")
+            if [ "$(variable_bytes "Boot$number")" != "$option" ]; then
+              if ! write_variable "Boot$number" "$option"; then
+                echo "firmware-entry: $label left out, the firmware refused Boot$number"
+                continue
+              fi
+              echo "firmware-entry: Boot$number starts $label"
+            fi
             kept_numbers["$number"]=1
-            if [ "''${firmware_labels["$number"]-}" = "$label" ] && [ -f "$stamp_file" ] &&
-              [ "$(cat "$stamp_file")" = "$stamp" ]; then
-              continue
-            fi
-            if [ -n "''${firmware_labels["$number"]-}" ]; then
-              efibootmgr --quiet --bootnum "$number" --delete-bootnum
-            fi
-            partition_source=$(findmnt --noheadings --output SOURCE --target "$flavor_directory")
-            partition_name=$(basename "$partition_source")
-            disk_name=$(lsblk --noheadings --nodeps --output PKNAME "$partition_source")
-            partition_number=$(cat "/sys/class/block/$partition_name/partition")
-            if ! efibootmgr --quiet --create-only --bootnum "$number" \
-              --disk "/dev/$disk_name" --part "$partition_number" --label "$label" \
-              --loader "$loader" --unicode "$options"; then
-              echo "firmware-entry: $label left out, the firmware refused Boot$number"
-              rm --force "$stamp_file"
-              continue
-            fi
-            printf '%s' "$stamp" > "$stamp_file"
-            echo "firmware-entry: Boot$number starts $label"
           done < "$list"
-          shopt -s nullglob
-          for flavor_file in "$flavor_directory"/*; do
-            file_name=$(basename "$flavor_file")
-            case "$file_name" in
-            Boot*)
-              if [ -z "''${kept_numbers["''${file_name#Boot}"]-}" ]; then
-                rm "$flavor_file"
+          if [ -d "$flavor_directory" ]; then
+            shopt -s nullglob
+            for flavor_file in "$flavor_directory"/*; do
+              file_name=$(basename "$flavor_file")
+              if [ -n "''${kept_files["$file_name"]-}" ]; then
+                continue
               fi
-              ;;
-            *)
-              if [ -z "''${kept_files["$file_name"]-}" ]; then
-                rm "$flavor_file"
+              rm "$flavor_file"
+              case "$file_name" in
+              *.efi | *.img)
                 echo "firmware-entry: $file_name of $flavor removed"
-              fi
-              ;;
-            esac
-          done
-          if [ -z "$variable_presence" ]; then
+                ;;
+              esac
+            done
+            if [ -z "$(ls --almost-all "$flavor_directory")" ]; then
+              rmdir "$flavor_directory"
+            fi
+          fi
+          if [ -z "$variable_state" ]; then
             exit 0
           fi
           for listed_number in "''${!firmware_labels[@]}"; do
@@ -216,13 +224,10 @@ let
         gawk
       ];
       text =
-        efi_variable_text
+        load_option.text
         + firmware_listing_text
         + ''
           entry_directory="${efi_system_directory}/EFI/cymenixos"
-          if [ ! -d "$entry_directory" ]; then
-            exit 0
-          fi
           declare -A kept_flavors=(${concatMapStrings (flavor: "[${flavor}]=1 ") flavors})
           shopt -s nullglob
           for flavor_directory in "$entry_directory"/*/; do
@@ -235,7 +240,7 @@ let
               echo "firmware-entry-removal: files of $flavor removed"
             fi
           done
-          if find_efi_variables; then
+          if variable_presence; then
             while IFS=$'\t' read -r boot_number listed_label; do
               read -r listed_prefix listed_flavor _ <<< "$listed_label"
               if [ "$listed_prefix" != ${label_prefix} ] || [ -z "$listed_flavor" ]; then
@@ -247,7 +252,7 @@ let
               fi
             done < <(list_firmware_entries)
           fi
-          if [ -z "$(ls --almost-all "$entry_directory")" ]; then
+          if [ -d "$entry_directory" ] && [ -z "$(ls --almost-all "$entry_directory")" ]; then
             rmdir "$entry_directory"
           fi
         '';

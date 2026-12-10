@@ -22,7 +22,9 @@ nothing. Every partition whose `encryption` is `ciphertext` is contributed to
 device of its copy on every disk by the reference of the pool,
 `/dev/disk/by-partuuid/<identifier>` or `/dev/disk/by-partlabel/<partition>`, so the unlocking
 opens it. The EFI system partition has the file system
-of its firmware, whose mount at `/efi` the pool contributes to the initramfs and the hierarchy.
+of its firmware, whose mount at `/efi` the pool contributes to the initramfs and the hierarchy, and
+whose reading by the firmware, with no driver, to the bootloader. Every partition is a device the
+firmware sees with no driver.
 
 Its interface states the table of every disk, which the command line `cymenixos` places, compares
 and writes, as `platform.pool_layout` states.

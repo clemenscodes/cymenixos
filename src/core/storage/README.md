@@ -14,7 +14,10 @@ The structures and the decisions that the ports of `system.storage` share.
   of 1M without a file system, and `efi_system` of 300M with vfat at `/efi`.
 - `preservation` is what a foreign partition states: its identifier on the disk and its kind.
 - `block_device` is the device beneath a file system or a subpool: its path and the early step
-  after which it exists, or none where the device is there once the devices are settled.
+  after which it exists, or none where the device is there once the devices are settled, and its
+  `firmware_drivers`, the images of the drivers of UEFI through which the firmware sees the device,
+  none needed by default, as for a partition, the volume driver for a volume of LVM, and none at all
+  where the firmware cannot see the device, as for a volume `opened_device` names.
 - `partition_reference` is how a machine finds a partition on its disk: by its `identifier` or by
   its `label`, the name of the partition, as a disk another installer partitioned keeps it.
 - `encryption` is what a partition and a volume state of their content, `plaintext` or

@@ -8,7 +8,9 @@ that user alone.
 
 Its `clock` states the `rate`, the sample rate the server runs at, 48000 by default, the
 `quantum`, the size of the buffer of the server in frames, 1024 by default, and the
-`allowed_rates`, the sample rates it may switch between, 48000 alone by default. Its interface
+`allowed_rates`, the sample rates it may switch between, 48000 alone by default. Its `outputs`,
+none by default, are the outputs a person switches between, in order, each with the `device`, a
+part of the name of the output as the server lists it, and the `title` the switch announces. Its interface
 states its `socket`, by its `protocol`, `pulseaudio` alone so far, and its `path` below the
 runtime directory of its user, so a service of the machine, such as the remote desktop, reaches
 the sound of a user without knowing the adapter of the server.

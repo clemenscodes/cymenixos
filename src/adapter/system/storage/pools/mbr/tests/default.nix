@@ -3,13 +3,16 @@ let
   inherit (builtins) genList listToAttrs;
   inherit (cymenixos.storage) identifiers firmware_partitions;
   ports = {
-    system.hardware.disks.key = "system.hardware.disks.(disk)";
-    system.storage = {
-      pools = {
-        key = "system.storage.pools.(pool)";
-        dependencies = { };
+    system = {
+      hardware.disks.key = "system.hardware.disks.(disk)";
+      startup.bootloader.key = "system.startup.bootloader";
+      storage = {
+        pools = {
+          key = "system.storage.pools.(pool)";
+          dependencies = { };
+        };
+        unlocking.key = "system.storage.unlocking";
       };
-      unlocking.key = "system.storage.unlocking";
     };
     flavors = {
       startup.initramfs.key = "flavors.(flavor).startup.initramfs";

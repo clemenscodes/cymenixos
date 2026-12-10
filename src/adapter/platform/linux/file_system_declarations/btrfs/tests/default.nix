@@ -8,9 +8,12 @@ let
     removeAttrs
     ;
   inherit (cymenixos) filling type;
-  ports.flavors = {
-    startup.initramfs.key = "flavors.(flavor).startup.initramfs";
-    base.hierarchy.key = "flavors.(flavor).base.hierarchy";
+  ports = {
+    flavors = {
+      startup.initramfs.key = "flavors.(flavor).startup.initramfs";
+      base.hierarchy.key = "flavors.(flavor).base.hierarchy";
+    };
+    system.startup.bootloader.key = "system.startup.bootloader";
   };
   lib = {
     optional = condition: element: if condition then [ element ] else [ ];
@@ -40,6 +43,7 @@ let
   device = {
     path = "PARTUUID=5f39a1fb";
     step = null;
+    firmware_drivers = null;
   };
   outcome =
     {
@@ -95,11 +99,12 @@ let
 in
 [
   {
-    name = "the declaration of btrfs reaches the initramfs and the hierarchy";
+    name = "the declaration of btrfs reaches the initramfs, the hierarchy and the bootloader";
     outcome = map (receiver: receiver.key) declaration.receivers;
     expectation = [
       "flavors.(flavor).startup.initramfs"
       "flavors.(flavor).base.hierarchy"
+      "system.startup.bootloader"
     ];
   }
   {

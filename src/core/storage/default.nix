@@ -150,6 +150,9 @@ let
   block_device = structure "block device" {
     path = field type.text { };
     step = field (type.option type.text) { default = null; };
+    firmware_drivers = field (type.option (type.list type.text)) {
+      default = [ ];
+    };
   };
   partition_reference = type.enumeration [
     "identifier"
@@ -256,6 +259,7 @@ let
     {
       path = "/dev/mapper/${name}";
       step = "unlocking ${name}";
+      firmware_drivers = null;
     };
   subpool_step_name = names: "subpool ${place_key names}";
   volume_step_name = names: "volume ${place_key names}";

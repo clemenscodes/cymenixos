@@ -13,21 +13,42 @@ without GRUB in its chain.
 For every such flavor it yields the program `firmware-entry-<flavor>`, a step of the plan
 `signature`, which reads the list of firmware generations that the transition writes beside the
 menu, one line for each generation, `<number> <flavor> <generation> <kernel> <initramfs>
-<parameters>`, newest first. For every generation of its flavor it copies the kernel and the
+<parameters>`, newest first, and writes `Boot<number>` with the label `CymenixOS <flavor>
+<generation>` for every generation of its flavor itself, through efivarfs, with the functions of the
+part `load_option`: the attribute `LOAD_OPTION_ACTIVE`, the full device path of the kernel from the
+root of PCI down, and the command line of the generation with `initrd=` in UTF-16. It changes
+neither `BootOrder`, where GRUB stays, nor `BootNext`.
+
+Where the firmware reads the boot files, the entry starts every generation from them, with no copy:
+`firmware-file-system` of `load_option` names the file system of the boot files, the path of its
+partition or of its volume of LVM, which the volume driver shows to the firmware, and the root of
+that file system that contains the boot files, and the entry names the kernel and the initramfs
+by their paths below that root with backslashes, the paths the list states below the mount point
+of the boot files, so a kernel at `/boot/cymenixos/<kernel>` on a volume mounted at `/boot` is
+`\cymenixos\<kernel>`. The firmware reads that file system through the drivers that the part
+`firmware_driver` registers, a volume of LVM through the volume driver and ext4, btrfs or zfs
+through EfiFs, and vfat on its own, so the place of the kernels grows with the volume and every
+generation the menu keeps has its entry.
+
+Where the firmware cannot read the boot files, even with the drivers, the entry falls back to copies
+on the EFI system partition: where the file system has no driver set for the firmware, such as a
+dataset of ZFS, or where `firmware-file-system` refuses it at run time, such as a volume of LVM
+inside a volume of LUKS, a partition without GPT or a disk of USB. Then it copies the kernel and the
 initramfs unchanged to `EFI/cymenixos/<flavor>` on the EFI system partition, each named after the
 first 16 digits of its sha256, `<digest>.efi` and `<digest>.img`, so generations that share a file
-share its copy, and creates `Boot<number>` with the label `CymenixOS <flavor> <generation>` and
-`efibootmgr --create-only --bootnum`, which starts that kernel with the command line of the
-generation and `initrd=` of the copy, and changes neither `BootOrder`, where GRUB stays, nor
-`BootNext`. A file `Boot<number>` beside the copies keeps the label, the names of both copies and the
-command line of the entry, so an activation that changes none of them writes no variable of the
-firmware. A generation whose copies do not fit on the partition, with 4 MiB to spare, or whose
-entry the firmware refuses, such as a full NVRAM, is left out with a line that names it, and the
-older generations come last, so the newest are the ones that fit. Copies and entries of the flavor
-that no generation of the list names any more are removed, the single entry `CymenixOS <flavor>` of
-earlier versions among them. A machine without EFI variables, such as an installer that writes the
-disks of another machine, still receives the copies, and the step states in one line that the
-entries follow at the next activation.
+share its copy, and the entry names the copies on the path of that partition. A generation whose
+copies do not fit on the partition, with 4 MiB to spare, is left out with a line that names it, and
+the older generations come last, so the newest are the ones that fit.
+
+The step compares the bytes of every entry with the variable the firmware keeps and writes only an
+entry that differs, so an activation that changes nothing writes no variable of the firmware. An
+entry the firmware refuses, such as for a full NVRAM, is left out with a line that names it. Copies
+that no entry uses any more are removed, all of them once the entries start from the boot files,
+and the directory of the flavor once it is empty, and every entry of the flavor that no generation
+of the list names any more, the single entry `CymenixOS <flavor>` of earlier versions among them.
+A machine without EFI variables, such as an installer that writes the disks of another machine,
+still receives the copies where it needs them, and the step states in one line that the entries
+follow at the next activation.
 
 The part yields as well, for every such flavor, the program `firmware-selection-<flavor>`, which the
 interface of the bootloader offers in `firmware_selections`: it takes the number of a generation,
@@ -39,9 +60,10 @@ On every GRUB of UEFI, with or without such a flavor, its step `firmware entry r
 no flavor states any more: every directory below `EFI/cymenixos` and every entry of the firmware
 labelled `CymenixOS <flavor> ...` whose flavor no kernel names as a firmware entry, and
 `EFI/cymenixos` itself once it is empty. It keeps the directory `drivers`, the copies of the drivers
-of the firmware that the part `firmware_driver` places. A machine where `EFI/cymenixos` does not exist, which never
-had such an entry, reads no variable of the firmware at all. A machine without EFI variables
-removes the directories alone.
+of the firmware that the part `firmware_driver` places. It reads the entries of the firmware on
+every machine that has EFI variables, since entries that start from the boot files leave no
+directory below `EFI/cymenixos` behind; a machine without EFI variables removes the directories
+alone.
 
 The kernel measures its command line and its initramfs into PCR 9 as it does under GRUB, and the
 firmware verifies the kernel against its database of Secure Boot. The initramfs of such a start is

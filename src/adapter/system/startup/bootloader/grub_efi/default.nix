@@ -27,12 +27,7 @@ adapter {
     firmware = type.adapter ports.system.hardware.firmware.platform;
     signature = type.option (type.adapter ports.system.startup.signature);
   };
-  settings = structure "grub_efi" (
-    menu.settings_fields
-    // {
-      firmware_drivers = structure.list_field type.text;
-    }
-  );
+  settings = structure "grub_efi" menu.settings_fields;
   implementation =
     {
       node,
@@ -49,7 +44,6 @@ adapter {
         inherit node settings contributions;
         efi_loader = "${installation.efi_system}/EFI/BOOT/BOOTX64.EFI";
         firmware_setup = true;
-        inherit (settings) firmware_drivers;
         efi_signer =
           if startup_signature == null then null else startup_signature.signer;
         efi_certificates =

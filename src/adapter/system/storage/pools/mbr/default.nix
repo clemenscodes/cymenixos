@@ -30,6 +30,7 @@ adapter {
     ports.system.storage.unlocking
     ports.flavors.startup.initramfs
     ports.flavors.base.hierarchy
+    ports.system.startup.bootloader
   ];
   implementation = cymenixos.storage.implementation.pool {
     inherit (ports.system.hardware.disks) key;

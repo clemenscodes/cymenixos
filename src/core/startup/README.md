@@ -40,4 +40,8 @@ and its `measured_programs` the programs that receive the measurement of the sta
 bootloader that prints the predicted PCRs of every entry of its menu, as their only argument, once
 the bootloader has written its menu, such as the program that seals the host key of an endpoint in
 the TPM. Its `firmware_entries` name the flavors whose kernel the firmware starts itself, through an
-entry of its own, beside the menu of the bootloader.
+entry of its own, beside the menu of the bootloader. Its `firmware_drivers` are the drivers through
+which the firmware reads a file system, each a set of the `images` of drivers of UEFI, in the order
+the firmware loads them, the driver of the device below the file system first, and the
+`mount_points` of that file system; a set without images states a file system the firmware reads
+on its own.

@@ -8,7 +8,10 @@ requests the realtime scheduling of its threads.
 The server runs as three services of its user alone, which start at the first login of that user:
 `pipewire`, `wireplumber` and `pipewire_pulse`, which offers the interface of Pulse. The home of
 its user receives the programs of the server: pipewire, wireplumber, the client of Pulse and
-`pavucontrol`, and keeps `.local/state/wireplumber` across starts, where wireplumber remembers the
+`pavucontrol`, where the port states `outputs` the program `audio-output-switch`, which makes the
+output after the current one in that list the default of wireplumber, skips an output that is not
+present and announces the title through a notification, so a binding of the desktop such as
+`SUPER + A` switches between them, and keeps `.local/state/wireplumber` across starts, where wireplumber remembers the
 volume of every device and the default devices, so a root that a start resets keeps them. Its interface states the socket of `pipewire_pulse`, `pulse/native` below the
 runtime directory of the user, of the protocol `pulseaudio`. The `clock` of the port, its `rate`, its `allowed_rates` and its `quantum`, fills
 `foreign_code/10-clock.conf`, which goes to `.config/pipewire/pipewire.conf.d/10-clock.conf`, so

@@ -1,6 +1,7 @@
 { cymenixos }:
 let
   mount_ownership = import ../ownership { inherit cymenixos; };
+  firmware_driver_contribution = import ../firmware_driver { inherit cymenixos; };
   inherit (builtins) concatStringsSep;
   inherit (cymenixos.packages)
     coreutils
@@ -129,6 +130,7 @@ in
   receivers = [
     cymenixos.ports.flavors.startup.initramfs
     cymenixos.ports.flavors.base.hierarchy
+    cymenixos.ports.system.startup.bootloader
   ];
   implementation =
     {
@@ -185,10 +187,16 @@ in
       };
       root_presence = mount_point == "/";
       mount_presence = mount_point != null && !root_presence;
+      firmware_driver = "ext2_x64.efi";
       contributions =
         optional root_presence root_contribution
         ++ optional mount_presence mount_contribution
-        ++ mount_ownership node;
+        ++ mount_ownership node
+        ++ firmware_driver_contribution {
+          image_name = firmware_driver;
+          inherit device;
+          mount_points = [ mount_point ];
+        };
     in
     {
       interface = {

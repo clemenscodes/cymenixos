@@ -1,6 +1,11 @@
-{ packages, process }:
+{
+  packages,
+  process,
+  load_option,
+}:
 let
-  inherit (packages.lib) escapeShellArgs;
+  inherit (builtins) concatMap elem filter;
+  inherit (packages.lib) escapeShellArgs unique;
   inherit (packages)
     coreutils
     e2fsprogs
@@ -10,35 +15,8 @@ let
   label_prefix = "CymenixOS driver";
   number_base = "0xC000";
   option_attributes = "3";
-  global_guid = "8be4df61-93ca-11d2-aa0d-00e098032b8c";
   directory_name = "drivers";
   efi_location = "\\EFI\\cymenixos\\${directory_name}";
-  encoding_text = ''
-    little_endian() {
-      local value="$1"
-      local width="$2"
-      local position
-      for ((position = 0; position < width; position++)); do
-        printf '%02X' $(((value >> (8 * position)) & 255))
-      done
-    }
-    text_bytes() {
-      local text="$1"
-      local position
-      local character
-      for ((position = 0; position < ''${#text}; position++)); do
-        character="''${text:position:1}"
-        printf '%02X00' "'$character"
-      done
-    }
-    guid_bytes() {
-      local guid="''${1^^}"
-      guid="''${guid//-/}"
-      printf '%s' "''${guid:6:2}''${guid:4:2}''${guid:2:2}''${guid:0:2}"
-      printf '%s' "''${guid:10:2}''${guid:8:2}''${guid:14:2}''${guid:12:2}''${guid:16:16}"
-    }
-  '';
-  device_path = import ./device_path { inherit packages encoding_text; };
   placement_name = "firmware driver placement";
   registration_name = "firmware driver registration";
   placement_program =
@@ -71,11 +49,11 @@ let
       name = "firmware-driver-registration";
       runtimeInputs = [
         coreutils
-        device_path
+        load_option.device_path
         e2fsprogs
         util-linux
       ];
-      text = encoding_text + ''
+      text = load_option.text + ''
         directory="${directory}"
         images=(${escapeShellArgs images})
         if [ ! -d "$directory" ]; then
@@ -85,72 +63,36 @@ let
         for image in "''${images[@]}"; do
           kept_names["$(basename "$image")"]=1
         done
-        variable_directory=/sys/firmware/efi/efivars
-        global_guid=${global_guid}
-        work=$(mktemp --directory)
-        trap 'rm --recursive --force "$work"' EXIT
-        variable_path() {
-          printf '%s/%s-%s' "$variable_directory" "$1" "$global_guid"
-        }
-        variable_bytes() {
-          local path
-          path=$(variable_path "$1")
-          if [ ! -f "$path" ]; then
-            return 0
-          fi
-          od --address-radix=n --format=x1 --output-duplicates "$path" |
-            tr --delete ' \n' | tr a-f A-F | cut --characters=9-
-        }
-        write_variable() {
-          local path
-          path=$(variable_path "$1")
-          if [ -e "$path" ]; then
-            chattr -i "$path"
-          fi
-          printf '%s' "07000000$2" | basenc --base16 --decode > "$work/variable"
-          dd if="$work/variable" of="$path" conv=notrunc status=none \
-            bs="$(stat --format=%s "$work/variable")" count=1
-        }
-        remove_variable() {
-          local path
-          path=$(variable_path "$1")
-          chattr -i "$path"
-          rm "$path"
-        }
-        if [ ! -d "$variable_directory" ] ||
-          [ -z "$(ls --almost-all "$variable_directory")" ]; then
-          if [ "''${#images[@]}" -gt 0 ]; then
-            echo "firmware-driver: ''${#images[@]} drivers without EFI variables"
-          fi
-          variable_presence=""
-        else
-          variable_presence=yes
+        variable_state=""
+        if variable_presence; then
+          variable_state=present
+        elif [ "''${#images[@]}" -gt 0 ]; then
+          echo "firmware-driver: ''${#images[@]} drivers without EFI variables"
         fi
         declare -A kept_numbers=()
-        if [ -n "$variable_presence" ]; then
+        if [ -n "$variable_state" ]; then
           driver_order=""
           if [ "''${#images[@]}" -gt 0 ]; then
-            partition_source=$(findmnt --noheadings --output SOURCE --target "$directory")
-            partition_name=$(basename "$partition_source")
-            disk_node=$(firmware-device-path "/sys/class/block/$partition_name")
+            partition_source=$(findmnt --noheadings --first-only --nofsroot --output SOURCE \
+              --target "$directory")
+            partition_name=$(basename "$(readlink --canonicalize "$partition_source")")
+            partition_path=$(firmware-device-path "/sys/class/block/$partition_name")
           fi
           for position in "''${!images[@]}"; do
             name=$(basename "''${images[$position]}")
             number=$(printf '%04X' $((${number_base} + position)))
             label="${label_prefix} $name"
-            file_text="$(text_bytes '${efi_location}'"\\$name")0000"
-            file_node="0404$(little_endian $((4 + ''${#file_text} / 2)) 2)$file_text"
-            device_path="$disk_node''${file_node}7FFF0400"
-            option="$(little_endian ${option_attributes} 4)"
-            option+="$(little_endian $((''${#device_path} / 2)) 2)"
-            option+="$(text_bytes "$label")0000$device_path"
+            device_path="$partition_path$(file_node '${efi_location}'"\\$name")7FFF0400"
+            option=$(load_option ${option_attributes} "$label" "$device_path" "")
+            if [ "$(variable_bytes "Driver$number")" != "$option" ]; then
+              if ! write_variable "Driver$number" "$option"; then
+                echo "firmware-driver: $label left out, the firmware refused Driver$number"
+                continue
+              fi
+              echo "firmware-driver: Driver$number loads $name"
+            fi
             kept_numbers["$number"]=1
             driver_order+=$(little_endian $((16#$number)) 2)
-            if [ "$(variable_bytes "Driver$number")" = "$option" ]; then
-              continue
-            fi
-            write_variable "Driver$number" "$option"
-            echo "firmware-driver: Driver$number loads $name"
           done
           label_prefix_bytes=$(text_bytes "${label_prefix} ")
           shopt -s nullglob
@@ -170,9 +112,10 @@ let
             if [ -z "$driver_order" ]; then
               remove_variable DriverOrder
               echo "firmware-driver: DriverOrder removed"
-            else
-              write_variable DriverOrder "$driver_order"
+            elif write_variable DriverOrder "$driver_order"; then
               echo "firmware-driver: DriverOrder $driver_order"
+            else
+              echo "firmware-driver: the firmware refused DriverOrder $driver_order"
             fi
           fi
         fi
@@ -208,10 +151,15 @@ in
   drivers =
     {
       efi_system_directory,
-      images,
+      sets,
+      mount_point,
       predecessors,
     }:
     let
+      boot_set_presence = set: elem mount_point set.mount_points;
+      boot_sets = filter boot_set_presence sets;
+      set_images = set: set.images;
+      images = unique (concatMap set_images boot_sets);
       directory = "${efi_system_directory}/EFI/cymenixos/${directory_name}";
       location = { inherit directory images; };
       placement = placement_program location;
@@ -230,7 +178,8 @@ in
       placement_names = map (step: step.name) placement_steps;
     in
     {
-      inherit directory placement_steps;
+      inherit directory images placement_steps;
+      reading = boot_sets != [ ];
       registration_steps = [
         (process.program_step registration_name
           "${registration}/bin/firmware-driver-registration"

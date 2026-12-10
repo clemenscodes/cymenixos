@@ -1,4 +1,4 @@
-{ packages }:
+{ packages, load_option }:
 let
   inherit (packages)
     coreutils
@@ -21,6 +21,7 @@ in
   efi_loader,
   firmware_flavors,
   firmware_list_path,
+  file_system,
 }:
 let
   flavor_entries = concatMapStrings flavor_entry firmware_flavors;
@@ -29,6 +30,7 @@ writeShellApplication {
   name = "boot-measurement";
   runtimeInputs = [
     coreutils
+    file_system
     gawk
     glibc.bin
     gnugrep
@@ -37,7 +39,7 @@ writeShellApplication {
     tpm2-tools
     util-linux
   ];
-  text = ''
+  text = load_option.text + ''
     menu="${mount_point}${menu_path}"
     log=/sys/kernel/security/tpm0/binary_bios_measurements
     if ! mountpoint --quiet /sys/kernel/security; then
@@ -82,6 +84,16 @@ writeShellApplication {
     firmware_lines=""
     firmware_list="${mount_point}${firmware_list_path}"
     if [ "''${#firmware_flavors[@]}" -gt 0 ] && [ -f "$firmware_list" ]; then
+      boot_location=""
+      file_system_root=""
+      if location_text=$(firmware-file-system "${mount_point}"); then
+        read -r boot_location file_system_root <<< "$location_text"
+      else
+        location_status=$?
+        if [ "$location_status" -ne 3 ]; then
+          exit "$location_status"
+        fi
+      fi
       while read -r _ list_flavor _ list_kernel list_image list_parameters; do
         if [ -z "''${firmware_flavors["$list_flavor"]-}" ] ||
           [ -n "''${measured_flavors["$list_flavor"]-}" ]; then
@@ -91,7 +103,11 @@ writeShellApplication {
         list_kernel_file="${mount_point}$list_kernel"
         list_image_file="${mount_point}$list_image"
         list_image_digest=$(sha256sum "$list_image_file" | cut --delimiter ' ' --fields 1)
-        list_location="\EFI\cymenixos\$list_flavor\''${list_image_digest:0:16}.img"
+        if [ -n "$boot_location" ]; then
+          list_location=$(efi_path "$file_system_root" "$list_image")
+        else
+          list_location="\EFI\cymenixos\$list_flavor\''${list_image_digest:0:16}.img"
+        fi
         firmware_options=$(
           printf '%s initrd=%s' "$list_parameters" "$list_location" |
             iconv -f UTF-8 -t UTF-16LE | sha256sum | cut --delimiter ' ' --fields 1

@@ -7,15 +7,18 @@ let
     ;
   inherit (cymenixos.storage) identifiers firmware_partitions;
   ports = {
-    system.hardware.disks.key = "system.hardware.disks.(disk)";
-    system.storage = {
-      pools = {
-        key = "system.storage.pools.(pool)";
-        dependencies = { };
-      };
-      unlocking = {
-        key = "system.storage.unlocking";
-        dependencies = { };
+    system = {
+      hardware.disks.key = "system.hardware.disks.(disk)";
+      startup.bootloader.key = "system.startup.bootloader";
+      storage = {
+        pools = {
+          key = "system.storage.pools.(pool)";
+          dependencies = { };
+        };
+        unlocking = {
+          key = "system.storage.unlocking";
+          dependencies = { };
+        };
       };
     };
     flavors = {
@@ -128,7 +131,9 @@ let
 in
 [
   {
-    name = "a gpt belongs to the pools and reaches the unlocking, the initramfs and the hierarchy";
+    name =
+      "a gpt belongs to the pools and reaches the unlocking, the initramfs, the hierarchy "
+      + "and the bootloader";
     outcome = {
       port = gpt.port.key;
       inherit (gpt) name;
@@ -141,6 +146,7 @@ in
         "system.storage.unlocking"
         "flavors.(flavor).startup.initramfs"
         "flavors.(flavor).base.hierarchy"
+        "system.startup.bootloader"
       ];
     };
   }
@@ -205,16 +211,20 @@ in
     expectation = false;
   }
   {
-    name = "every partition is a device found by the identifier of its first copy";
+    name =
+      "every partition is a device found by the identifier of its first copy, "
+      + "which the firmware sees with no driver";
     outcome = encrypted_pair.interface.devices;
     expectation = {
       root = {
         path = "PARTUUID=${identifier first_serial "root"}";
         step = null;
+        firmware_drivers = [ ];
       };
       vault = {
         path = "PARTUUID=${identifier first_serial "vault"}";
         step = null;
+        firmware_drivers = [ ];
       };
     };
   }

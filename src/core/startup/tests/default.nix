@@ -97,13 +97,24 @@ in
     ];
   }
   {
-    name = "the work of a bootloader states the early files, its growths, programs and entries";
+    name =
+      "the work of a bootloader states the early files, its growths, programs, "
+      + "entries and the drivers of the firmware";
     outcome = attrNames work.boot.fields;
     expectation = [
       "early_files"
+      "firmware_drivers"
       "firmware_entries"
       "growths"
       "measured_programs"
+    ];
+  }
+  {
+    name = "a set of drivers of the firmware states the mount points it reads and its images";
+    outcome = attrNames work.boot.fields.firmware_drivers.type.element.fields;
+    expectation = [
+      "images"
+      "mount_points"
     ];
   }
   {

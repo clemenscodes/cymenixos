@@ -9,6 +9,7 @@ let
   opened_device = {
     path = "/dev/mapper/system-vault";
     step = "unlocking system-vault";
+    firmware_drivers = null;
   };
   dependencies = encryption: {
     pool.devices.vault = plaintext_device;
@@ -356,6 +357,7 @@ in
     expectation = {
       path = "/dev/mapper/system-disk-vault-root";
       step = "unlocking system-disk-vault-root";
+      firmware_drivers = null;
     };
   }
   {

@@ -48,7 +48,8 @@ the stub of the kernel measures them. An entry that loads several initramfs file
 is no application of EFI, are errors, since their measurement is not predicted. It receives the
 `firmware_entries` of the kernels, each the name of a flavor, and runs for each, in the same plan
 after the signature, its part `firmware_entry`, which places every generation of that flavor as an
-entry of the firmware on the EFI system partition. The menu states `firmware`: the generations of
+entry of the firmware, started from the boot files where the firmware reads them and from copies on
+the EFI system partition otherwise. The menu states `firmware`: the generations of
 such a flavor keep their place in the submenu of the flavor, and each runs `bootnext <number>`
 instead of loading a kernel, so GRUB sets `BootNext` to the entry of that generation and restarts,
 and the firmware starts it once; `BootOrder` keeps GRUB. The number of a generation is the block of
@@ -57,11 +58,13 @@ the number of the generation modulo 256, and two flavors in one block are an err
 `firmware_entries`. A GRUB without that partition, as `grub_bios` and `grub_libreboot`, refuses
 every firmware entry with an error at `firmware_entries.<flavor>`.
 
-Where its caller hands it `firmware_drivers`, the paths of images of drivers of UEFI, as the
-setting of `grub_efi` does, and it has an EFI system partition, it runs its part `firmware_driver`
-in the plan `signature`: the drivers go to `EFI/cymenixos/drivers` before the signature, which signs
-them with GRUB and the kernels, and become entries `Driver####` of the firmware after it. A GRUB
-without that partition has no such part.
+It receives the `firmware_drivers` of the file systems and, where it has an EFI system partition,
+runs its part `firmware_driver` in the plan `signature`: the drivers of the file system whose mount
+point is the mount point of the boot files go to `EFI/cymenixos/drivers` before the signature, which
+signs them with GRUB and the kernels, and become entries `Driver####` of the firmware after it, so
+the entries of the firmware start every generation from the boot files themselves. Its part
+`load_option` names the files and writes the variables for both parts. A GRUB without that
+partition has no such part.
 
 Its setting `signature` names the `public_keys` of the cards and maybe the `signer`, so the part
 `signature` signs the menu and the boot files in the plan `signature` with the card plugged into

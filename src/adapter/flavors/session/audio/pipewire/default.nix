@@ -3,13 +3,55 @@ let
   inherit (builtins) concatStringsSep readFile replaceStrings;
   inherit (packages)
     lib
+    libnotify
     pavucontrol
     pipewire
     pulseaudio
     wireplumber
+    writeShellApplication
     writeText
     ;
-  inherit (lib) concatMapStrings;
+  inherit (lib) concatMapStrings escapeShellArgs optional;
+  output_device = output: output.device;
+  output_title = output: output.title;
+  output_switch =
+    outputs:
+    writeShellApplication {
+      name = "audio-output-switch";
+      runtimeInputs = [
+        libnotify
+        wireplumber
+      ];
+      text = ''
+        sinks=$(wpctl status | sed -n '/Sinks:/,/Sources:/p')
+        sink_number() {
+          grep --fixed-strings -- "$1" <<< "$sinks" | grep --only-matching '[0-9][0-9]*\.' |
+            head -1 | tr -d '.'
+        }
+        current_number=$(grep '\*' <<< "$sinks" | grep --only-matching '[0-9][0-9]*\.' |
+          head -1 | tr -d '.')
+        devices=(${escapeShellArgs (map output_device outputs)})
+        titles=(${escapeShellArgs (map output_title outputs)})
+        count=''${#devices[@]}
+        next_index=0
+        for index in "''${!devices[@]}"; do
+          if [ "$(sink_number "''${devices[$index]}")" = "$current_number" ]; then
+            next_index=$(((index + 1) % count))
+          fi
+        done
+        for offset in $(seq 0 $((count - 1))); do
+          index=$(((next_index + offset) % count))
+          number=$(sink_number "''${devices[$index]}")
+          if [ -n "$number" ]; then
+            wpctl set-default "$number"
+            notify-send "Audio" "''${titles[$index]}" --icon=audio-card
+            exit 0
+          fi
+        done
+        echo "audio-output-switch: none of the outputs is present" >&2
+        exit 1
+      '';
+    };
   inherit (cymenixos)
     adapter
     contribution
@@ -115,7 +157,8 @@ adapter {
             wireplumber
             pulseaudio
             pavucontrol
-          ];
+          ]
+          ++ optional (node.outputs != [ ]) (output_switch node.outputs);
           files = [
             {
               path = ".config/pipewire/pipewire.conf.d/10-clock.conf";

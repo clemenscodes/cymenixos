@@ -190,6 +190,7 @@ let
         value = {
           path = device_paths.${partition_reference} record;
           step = null;
+          firmware_drivers = [ ];
         };
       };
       devices = listToAttrs (map device records);

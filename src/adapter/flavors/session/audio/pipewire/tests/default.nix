@@ -52,6 +52,17 @@ let
   };
   rate_audio = audio_instance { alice = rate_preference; };
   compatibility_audio = audio_instance { alice = compatibility_preference; };
+  output_preference.session.audio.outputs = [
+    {
+      device = "Scarlett 2i2";
+      title = "Scarlett";
+    }
+    {
+      device = "Arctis";
+      title = "Headset";
+    }
+  ];
+  output_audio = audio_instance { alice = output_preference; };
   bare_audio = fixture.instance {
     scope = "session";
     key = "audio";
@@ -199,6 +210,21 @@ in
       "directories"
     ] default_audio.contributions;
     expectation = [ ".local/state/wireplumber" ];
+  }
+  {
+    name = "pipewire offers the switch of the outputs only where the port states outputs";
+    outcome = {
+      plain = builtins.elem "audio-output-switch" (
+        fixture.program_names default_audio.contributions
+      );
+      switching = builtins.elem "audio-output-switch" (
+        fixture.program_names output_audio.contributions
+      );
+    };
+    expectation = {
+      plain = false;
+      switching = true;
+    };
   }
   {
     name = "pipewire starts three services for its user at the login";

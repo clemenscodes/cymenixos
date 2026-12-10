@@ -29,9 +29,14 @@ let
   appearance = import ./appearance { inherit packages process; };
   signature = import ./signature { inherit packages process; };
   enrollment = import ./enrollment { inherit packages process; };
-  measurement = import ./measurement { inherit packages; };
-  firmware_entry = import ./firmware_entry { inherit packages process; };
-  firmware_driver = import ./firmware_driver { inherit packages process; };
+  load_option = import ./load_option { inherit packages; };
+  measurement = import ./measurement { inherit packages load_option; };
+  firmware_entry = import ./firmware_entry {
+    inherit packages process load_option;
+  };
+  firmware_driver = import ./firmware_driver {
+    inherit packages process load_option;
+  };
   firmware_entry_error =
     flavor:
     cymenixos.error.mismatch.type {
@@ -127,7 +132,6 @@ let
       efi_enrollment ? null,
       efi_loader ? null,
       firmware_setup ? false,
-      firmware_drivers ? [ ],
     }:
     let
       inherit (node) files menu;
@@ -138,7 +142,7 @@ let
         inherit (files) mount_point;
         inherit menu_path efi_loader;
         firmware_flavors = attrNames firmware_entry_parts;
-        inherit firmware_list_path;
+        inherit firmware_list_path file_system;
       };
       measurement_path = "${measurement_program}/bin/boot-measurement";
       measured_step =
@@ -151,7 +155,7 @@ let
       firmware_entries = contribution.values [ "firmware_entries" ] contributions;
       firmware_entry_location = {
         inherit (files) mount_point;
-        inherit efi_system_directory;
+        inherit efi_system_directory file_system;
         list_path = firmware_list_path;
       };
       firmware_entry_part = flavor: {
@@ -198,11 +202,14 @@ let
         if firmware_entry_presence then
           firmware_driver.drivers {
             inherit efi_system_directory;
-            images = firmware_drivers;
+            inherit (files) mount_point;
+            sets = contribution.values [ "firmware_drivers" ] contributions;
             predecessors = signature_names;
           }
         else
           null;
+      file_system_reading = drivers != null && drivers.reading;
+      file_system = load_option.file_system file_system_reading;
       driver_directory = if drivers == null then null else drivers.directory;
       driver_placement_steps =
         if drivers == null then [ ] else drivers.placement_steps;

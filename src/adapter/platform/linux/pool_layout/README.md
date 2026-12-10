@@ -15,7 +15,8 @@ partitions the logical ones from 5 on, and the identifier of its copy on every d
 owner states for a foreign partition. The file system a partition of the firmware has is the
 declaration of `platform.file_system_declarations` of its format, on the device of the partition,
 with the options `umask=0077`, so only root reads the EFI system partition, and its contributions,
-the modules and the mount at `/efi`, are those of the pool. Every partition whose `encryption` is
+the modules, the mount at `/efi` and the reading by the firmware for the bootloader, are those of
+the pool, which states every partition as a device the firmware sees with no driver. Every partition whose `encryption` is
 `ciphertext` reaches `system.storage.unlocking` as an encrypted place, the names of the pool and
 of the partition, with its copy on every disk by its role and its device, the link below
 `/dev/disk/by-partuuid` or `/dev/disk/by-partlabel` that its `partition_reference` names.

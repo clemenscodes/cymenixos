@@ -18,6 +18,7 @@ let
       base.hierarchy.key = "flavors.(flavor).base.hierarchy";
     };
   };
+  volume_driver_image = "/volume-driver/lib/volume-driver/volume_driver_x64.efi";
   lvm2 = {
     bin = "/lvm2-bin";
     scripts = "/lvm2-scripts";
@@ -28,6 +29,7 @@ let
       packages = {
         inherit lvm2;
         device_mapper_rules = "/device-mapper-rules";
+        volume_driver = "/volume-driver";
         writeText = name: _: "/${name}";
         coreutils = "/coreutils";
         e2fsprogs = "/e2fsprogs";
@@ -129,16 +131,20 @@ in
     };
   }
   {
-    name = "every volume of a subpool is a device below /dev/mapper";
+    name =
+      "every volume of a subpool is a device below /dev/mapper, "
+      + "which the firmware sees through the volume driver";
     outcome = plain.interface.devices;
     expectation = {
       root = {
         path = "/dev/mapper/vault-root";
         step = "subpool system.vault";
+        firmware_drivers = [ volume_driver_image ];
       };
       home = {
         path = "/dev/mapper/vault-home";
         step = "subpool system.vault";
+        firmware_drivers = [ volume_driver_image ];
       };
     };
   }
@@ -251,6 +257,7 @@ in
               device = {
                 path = "/dev/mapper/vault-root";
                 step = "subpool system.vault";
+                firmware_drivers = [ volume_driver_image ];
               };
             }
           ];

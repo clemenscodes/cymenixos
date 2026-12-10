@@ -34,3 +34,7 @@ expands every device it receives into the pool with `zpool online -e`, so a pool
 encrypted volume of LVM grows once the volume and its opening grew, and its `free_space`,
 `zfs-free-space`, prints the free bytes of the pool, by which the reserve of the volume below the
 pool is measured, since every dataset shares that space.
+
+A dataset is no device the firmware names, so the `firmware_drivers` of every dataset is none, and
+its file system hands the bootloader no driver: boot files on a dataset reach the firmware through
+copies on the EFI system partition alone.

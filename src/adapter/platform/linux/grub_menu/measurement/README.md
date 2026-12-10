@@ -19,10 +19,22 @@ the initramfs, as the stub of the kernel measures both. Without an event log, fo
 application of EFI, and for an entry that loads several initramfs files, it fails. It receives as
 well `firmware_flavors`, the flavors the firmware starts itself, and `firmware_list_path`, the list
 of their generations beside the menu, and prints first, before every entry of the menu, the start of
-the newest generation of every such flavor as the firmware makes it, with the initramfs at
-`\EFI\cymenixos\<flavor>\<digest>.img`, the name the entry of the firmware gives its copy: PCR 4 replays the events of the firmware
-and extends the Authenticode hash of the kernel alone, since no GRUB runs, and PCR 9 extends the
+the newest generation of every such flavor as the firmware makes it, with the initramfs where the
+entry of the firmware names it: below the root of the file system of the boot files, as
+`firmware-file-system` of the part `load_option` decides it for the entry as well, or else at
+`\EFI\cymenixos\<flavor>\<digest>.img`, the name the entry gives its copy. PCR 4 replays the events
+of the firmware and extends the Authenticode hash of the kernel alone, since no GRUB runs, and PCR 9
+extends the
 SHA-256 of the command line `<parameters> initrd=<location>` in UTF-16LE without a terminating zero,
 as the firmware hands it to the stub, and the SHA-256 of the initramfs. On oro, on 2026-12-10, both
 equalled the PCRs of a start through the entry of the firmware, so a sealing that takes the first
 lines covers that start as well.
+
+The place of the kernel changes neither PCR 4 nor its prediction. The firmware extends PCR 4 with
+the Authenticode hash of the image it starts, whatever device and file system it reads it from, and
+the drivers through which it reads the boot files, the volume driver and those of EfiFs, are EFI
+boot service drivers that it measures into PCR 2, with the certificate that verified each into PCR 7
+under Secure Boot. So a kernel that the firmware reads from a volume of LVM through the volume driver
+and ext4 through EfiFs, or from vfat on its own, adds the same event to PCR 4 as its copy on the EFI
+system partition, and the replay of the events of PCR 4 before the first application leaves the
+events of PCR 2 out.

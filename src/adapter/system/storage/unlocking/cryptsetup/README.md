@@ -8,7 +8,8 @@ its contributor states, such as `/dev/disk/by-partuuid/<identifier>` of a partit
 `/dev/mapper/<group>-<volume>` of a volume of LVM, as a block device step once the device manager
 of the initramfs has settled every device, so the links below `/dev/disk` exist, once the early
 step after which the device exists has run, such as the activation of the group of a volume, and
-once the console has its layout, so a passphrase is typed with the keyboard of the machine.
+once the console has its layout, so a passphrase is typed with the keyboard of the machine. No
+opened device is seen by the firmware, so its `firmware_drivers` is none.
 
 The adapter realizes a policy that is a single factor, a disjunction of factors, or a conjunction
 of a passphrase with a factor `fido2` or a disjunction of them, and so is its recovery, and it tries every factor of the policy and then every factor of the recovery, in their

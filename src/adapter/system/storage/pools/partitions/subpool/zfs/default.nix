@@ -252,6 +252,7 @@ adapter {
         volume_device = volume: _: {
           path = "${node.name}/${volume}";
           step = step_name;
+          firmware_drivers = null;
         };
         installation = installation_programs {
           pool_name = node.name;
