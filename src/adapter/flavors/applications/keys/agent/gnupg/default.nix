@@ -180,10 +180,38 @@ adapter {
         ];
         text = ''
           unset GPG_TTY
-          until gpg-connect-agent --no-autostart updatestartuptty /bye < /dev/null; do
-            sleep 1
+          bound_state=""
+          while true; do
+            display_name=""
+            for socket_path in "$XDG_RUNTIME_DIR"/wayland-*; do
+              socket_name="''${socket_path##*/}"
+              case "$socket_name" in
+              *.lock | *-*-*) continue ;;
+              esac
+              if [ -S "$socket_path" ]; then
+                display_name="$socket_name"
+                break
+              fi
+            done
+            agent_reply=$(
+              gpg-connect-agent --no-autostart "GETINFO pid" /bye < /dev/null 2>&1
+            ) || true
+            agent_pid=$(sed -n 's/^D //p' <<< "$agent_reply")
+            current_state="$display_name $agent_pid"
+            binding_presence=yes
+            if [ -z "$display_name" ] || [ -z "$agent_pid" ]; then
+              binding_presence=""
+            elif [ "$current_state" = "$bound_state" ]; then
+              binding_presence=""
+            fi
+            if [ -n "$binding_presence" ]; then
+              if WAYLAND_DISPLAY="$display_name" \
+                gpg-connect-agent --no-autostart updatestartuptty /bye < /dev/null > /dev/null; then
+                bound_state="$current_state"
+              fi
+            fi
+            sleep 2
           done
-          exec sleep infinity
         '';
       };
       session_binding_invocation =

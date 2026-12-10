@@ -29,8 +29,11 @@ The agent starts with the first login, before any graphical session, so a prompt
 without a terminal of its own, such as a signature through an agent forwarded to another machine,
 would end with an error. Once the graphical session of the user runs, the service
 `gpg_agent_session` therefore hands the agent the environment of that session through
-`updatestartuptty`, without a terminal, so the prompt of such a request appears in the session. It
-then rests, so the supervisor does not start it again.
+`updatestartuptty`, without a terminal, so the prompt of such a request appears in the session. A
+service of the user receives no `WAYLAND_DISPLAY`, so it finds the display itself, the socket
+`wayland-<n>` below `$XDG_RUNTIME_DIR`, and it watches every two seconds the process of the agent
+and that socket, handing the session over again whenever the agent restarts or the session
+starts anew, so a prompt of the card reaches the screen of every machine where the person signs.
 
 The agent signs with a key of a card only once it knows the stub of that key in
 `.gnupg/private-keys-v1.d`, which `gpg --card-status` writes, so on a new home a signature, also
