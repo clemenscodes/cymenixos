@@ -14,9 +14,13 @@ impl composition::Composition for Composition {
     type RemoteHost = transition_adapter_remote_host_ssh_client::RemoteHost;
     type WakeSender = transition_adapter_wake_sender_udp_socket::WakeSender;
     type BroadcastSource = transition_adapter_broadcast_source_proc_route::BroadcastSource;
-    type CardReader = transition_adapter_card_reader_libfido2::CardReader;
+    type CardReader = transition_adapter_card_reader_libfido2::CardReader<
+        transition_adapter_passphrase_source_pinentry::PassphraseSource,
+    >;
     type PassphraseSource = transition_adapter_passphrase_source_pinentry::PassphraseSource;
-    type SecretDecryption = transition_adapter_secret_decryption_age::SecretDecryption;
+    type SecretDecryption = transition_adapter_secret_decryption_pkcs11::SecretDecryption<
+        transition_adapter_passphrase_source_pinentry::PassphraseSource,
+    >;
     type SecretEncryption = transition_adapter_secret_encryption_age::SecretEncryption;
     type GenerationComparison = transition_adapter_generation_comparison_nvd::GenerationComparison;
     type PrivilegeElevation = transition_adapter_privilege_elevation_sudo::PrivilegeElevation;

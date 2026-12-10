@@ -8,11 +8,8 @@ let
     ;
   inherit (cymenixos.packages)
     age
-    age-plugin-yubikey
-    card_pinentry
     coreutils
-    gnugrep
-    gnused
+    cymenixos_command
     lib
     rage
     sops
@@ -42,16 +39,11 @@ let
   provisioning_program = writeShellApplication {
     name = "provision_secret";
     runtimeInputs = [
-      age-plugin-yubikey
       coreutils
-      gnugrep
-      gnused
+      cymenixos_command
       rage
     ];
-    text = ''
-      export PINENTRY_PROGRAM=${card_pinentry}/bin/card-pinentry
-    ''
-    + readFile ./provisioning.sh;
+    text = readFile ./provisioning.sh;
   };
   provision = structure "sops provision" {
     name = structure.field type.text { };

@@ -36,7 +36,7 @@ members = [
   "crates/transition/adapter/plan_runner/child_process",
   "crates/transition/adapter/volume_growth/child_process",
   "crates/transition/adapter/remote_host/ssh_client",
-  "crates/transition/adapter/secret_decryption/age",
+  "crates/transition/adapter/secret_decryption/pkcs11",
   "crates/transition/adapter/secret_encryption/age",
   "crates/transition/adapter/card_reader/libfido2",
   "crates/transition/adapter/passphrase_source/pinentry",
@@ -119,7 +119,7 @@ transition_adapter_privilege_elevation_sudo = { path = "crates/transition/adapte
 transition_adapter_plan_runner_child_process = { path = "crates/transition/adapter/plan_runner/child_process" }
 transition_adapter_volume_growth_child_process = { path = "crates/transition/adapter/volume_growth/child_process" }
 transition_adapter_remote_host_ssh_client = { path = "crates/transition/adapter/remote_host/ssh_client" }
-transition_adapter_secret_decryption_age = { path = "crates/transition/adapter/secret_decryption/age" }
+transition_adapter_secret_decryption_pkcs11 = { path = "crates/transition/adapter/secret_decryption/pkcs11" }
 transition_adapter_secret_encryption_age = { path = "crates/transition/adapter/secret_encryption/age" }
 transition_adapter_wake_sender_udp_socket = { path = "crates/transition/adapter/wake_sender/udp_socket" }
 transition_adapter_broadcast_source_proc_route = { path = "crates/transition/adapter/broadcast_source/proc_route" }
@@ -156,10 +156,16 @@ wrapper_adapter_session_source_etc_environment = { path = "crates/wrapper/adapte
 wrapper_adapter_target_source_executable_trailer = { path = "crates/wrapper/adapter/target_source/executable_trailer" }
 wrapper_application = { path = "crates/wrapper/application" }
 wrapper_core_handoff = { path = "crates/wrapper/core/handoff" }
+age = { version = "=0.12.1", default-features = false, features = ["armor"] }
+age-core = "=0.12.0"
+base64 = "=0.22.1"
 clap = { version = "=4.6.10", features = ["derive"] }
-rustix = { version = "=1.1.6", features = ["fs", "thread"] }
+cryptoki = "=0.12.1"
+p256 = "=0.13.2"
+rustix = { version = "=1.1.6", features = ["fs", "process", "thread"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
+sha2 = "=0.10.9"
 tokio = { version = "=1.54.1", default-features = false, features = ["rt", "sync"] }
 
 [workspace.lints.rust]

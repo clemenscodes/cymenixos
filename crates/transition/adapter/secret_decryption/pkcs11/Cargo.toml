@@ -1,0 +1,21 @@
+[package]
+name = "transition_adapter_secret_decryption_pkcs11"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+age.workspace = true
+age-core.workspace = true
+base64.workspace = true
+cryptoki.workspace = true
+p256.workspace = true
+rustix.workspace = true
+sha2.workspace = true
+transition_application.workspace = true
+
+[dev-dependencies]
+p256 = { workspace = true, features = ["ecdh"] }
+
+[lints]
+workspace = true

@@ -8,6 +8,8 @@ use std::process::ExitCode;
 use domain_driven_design_core::command::SynchronousCommandHandler;
 use domain_driven_design_core::query::SynchronousQueryHandler;
 use transition_application::Error;
+use transition_application::card_access::CardAccess;
+use transition_application::card_access::parts::CardAccessParts;
 use transition_application::explanation::Explanation;
 use transition_application::explanation::explanation_request::ExplanationRequest;
 use transition_application::explanation::parts::ExplanationParts;
@@ -25,6 +27,7 @@ use transition_application::network_wake::NetworkWake;
 use transition_application::network_wake::WakeRequest;
 use transition_application::network_wake::parts::NetworkWakeParts;
 use transition_application::port::card_reader::CardChallenge;
+use transition_application::port::card_reader::CredentialAbsence;
 use transition_application::port::package_store::ConfigurationOutput;
 use transition_application::port::package_store::ConfigurationRequest;
 use transition_application::port::privilege_elevation::ElevatedSelection;
@@ -64,6 +67,7 @@ use transition_core_storage_plan::plan_verdict::PlanVerdict;
 use transition_core_storage_plan::storage_plan::StoragePlan;
 
 use crate::arguments::request::Request;
+use crate::arguments::request::card_request::CardRequest;
 use crate::arguments::request::deployment_arguments::DeploymentArguments;
 use crate::arguments::request::explanation_arguments::ExplanationArguments;
 use crate::arguments::request::generation_source::GenerationSource;
@@ -71,7 +75,15 @@ use crate::arguments::request::home_request::HomeRequest;
 use crate::arguments::request::installation_arguments::InstallationArguments;
 use crate::composition::Composition;
 use crate::explanation_lines;
+use transition_adapter_card_reader_libfido2::CardReader;
+use transition_adapter_card_reader_libfido2::card_reach::CardReach;
+use transition_adapter_card_reader_libfido2::parts::CardReaderParts;
+use transition_adapter_passphrase_source_pinentry::PassphraseSource;
 use transition_adapter_remote_host_ssh_client::RemoteHostParts;
+use transition_adapter_secret_decryption_pkcs11::SecretDecryption;
+use transition_adapter_secret_decryption_pkcs11::decryption_reach::DecryptionReach;
+use transition_adapter_secret_decryption_pkcs11::parts::SecretDecryptionParts;
+use transition_adapter_secret_decryption_pkcs11::token_place::TokenPlace;
 
 pub struct Program {
     request: Request,
@@ -85,6 +97,7 @@ pub struct Program {
     network_wake: NetworkWake<Composition>,
     remote_unlock: RemoteUnlock<Composition>,
     secret_sealing: SecretSealing<Composition>,
+    card_access: CardAccess<Composition>,
     key_admission: KeyAdmission<Composition>,
     machine_update: MachineUpdate<Composition>,
     explanation: Explanation<Composition>,
@@ -109,6 +122,7 @@ impl From<Request> for Program {
             | Request::Enroll { .. }
             | Request::Admit { .. }
             | Request::Accept
+            | Request::Card { .. }
             | Request::Seal { .. }
             | Request::Table { .. }
             | Request::Migrate { .. } => None,
@@ -154,12 +168,8 @@ impl From<Request> for Program {
             wake_sender: ().into(),
             broadcast_source: ().into(),
         });
-        let remote_unlock = RemoteUnlock::from(RemoteUnlockParts {
-            remote_host: ().into(),
-            card_reader: ().into(),
-            passphrase_source: ().into(),
-            secret_decryption: ().into(),
-        });
+        let remote_unlock = remote_unlock(&request);
+        let card_access = card_access(&request);
         let secret_sealing = SecretSealing::from(SecretSealingParts {
             passphrase_source: ().into(),
             secret_encryption: ().into(),
@@ -187,6 +197,7 @@ impl From<Request> for Program {
             network_wake,
             remote_unlock,
             secret_sealing,
+            card_access,
             key_admission,
             machine_update,
             explanation,
@@ -230,6 +241,91 @@ fn key_admission() -> KeyAdmission<Composition> {
     })
 }
 
+const PROGRAM_PATH: &str = "/proc/self/exe";
+
+fn card_reader(request: &Request) -> CardReader<PassphraseSource> {
+    let reach = match request {
+        Request::Card { .. } => CardReach::Here,
+        Request::Activate { .. }
+        | Request::Boot { .. }
+        | Request::Switch { .. }
+        | Request::RollBack
+        | Request::Next { .. }
+        | Request::Place { .. }
+        | Request::Home { .. }
+        | Request::Rights { .. }
+        | Request::Install { .. }
+        | Request::Deploy(_)
+        | Request::Explain(_)
+        | Request::Wake { .. }
+        | Request::Unlock { .. }
+        | Request::Enroll { .. }
+        | Request::Admit { .. }
+        | Request::Accept
+        | Request::Seal { .. }
+        | Request::Table { .. }
+        | Request::Migrate { .. } => CardReach::Everywhere,
+    };
+    CardReader::from(CardReaderParts {
+        reach,
+        passphrase_source: ().into(),
+    })
+}
+
+fn secret_decryption(request: &Request) -> SecretDecryption<PassphraseSource> {
+    let reach = match request {
+        Request::Card {
+            request: CardRequest::Decryption {
+                place: Some(place), ..
+            },
+        } => DecryptionReach::Place {
+            place: TokenPlace::from(place.as_str()),
+        },
+        Request::Card { .. }
+        | Request::Activate { .. }
+        | Request::Boot { .. }
+        | Request::Switch { .. }
+        | Request::RollBack
+        | Request::Next { .. }
+        | Request::Place { .. }
+        | Request::Home { .. }
+        | Request::Rights { .. }
+        | Request::Install { .. }
+        | Request::Deploy(_)
+        | Request::Explain(_)
+        | Request::Wake { .. }
+        | Request::Unlock { .. }
+        | Request::Enroll { .. }
+        | Request::Admit { .. }
+        | Request::Accept
+        | Request::Seal { .. }
+        | Request::Table { .. }
+        | Request::Migrate { .. } => DecryptionReach::Race {
+            program: PROGRAM_PATH.to_owned(),
+        },
+    };
+    SecretDecryption::from(SecretDecryptionParts {
+        reach,
+        passphrase_source: ().into(),
+    })
+}
+
+fn remote_unlock(request: &Request) -> RemoteUnlock<Composition> {
+    RemoteUnlock::from(RemoteUnlockParts {
+        remote_host: ().into(),
+        card_reader: card_reader(request),
+        passphrase_source: ().into(),
+        secret_decryption: secret_decryption(request),
+    })
+}
+
+fn card_access(request: &Request) -> CardAccess<Composition> {
+    CardAccess::from(CardAccessParts {
+        card_reader: card_reader(request),
+        secret_decryption: secret_decryption(request),
+    })
+}
+
 fn remote_deployment(request: &Request) -> RemoteDeployment<Composition> {
     let source_account = deployment_account(request);
     let remote_host_parts = RemoteHostParts { source_account };
@@ -237,9 +333,9 @@ fn remote_deployment(request: &Request) -> RemoteDeployment<Composition> {
         remote_host: remote_host_parts.into(),
         package_store: ().into(),
         declaration_source: ().into(),
-        card_reader: ().into(),
+        card_reader: card_reader(request),
         passphrase_source: ().into(),
-        secret_decryption: ().into(),
+        secret_decryption: secret_decryption(request),
     })
 }
 
@@ -324,6 +420,7 @@ fn failure_code(error: &Error) -> ExitCode {
         | Error::RemoteHost { .. }
         | Error::Wake { .. }
         | Error::Unlock { .. }
+        | Error::Card { .. }
         | Error::MachineUpdate { .. }
         | Error::Explanation { .. } => ExitCode::FAILURE,
     }
@@ -347,6 +444,7 @@ fn deployment_account(request: &Request) -> String {
         | Request::Unlock { .. }
         | Request::Enroll { .. }
         | Request::Accept
+        | Request::Card { .. }
         | Request::Seal { .. }
         | Request::Table { .. }
         | Request::Migrate { .. } => "root".to_owned(),
@@ -432,6 +530,7 @@ impl Program {
             Request::Admit {
                 host, flake, port, ..
             } => self.try_admit(host, flake, *port),
+            Request::Card { request } => return self.card_exit_code(request),
             Request::Accept => self
                 .key_admission
                 .try_admit()
@@ -731,6 +830,56 @@ impl Program {
         self.remote_deployment
             .try_admit(&request)
             .map(|()| vec![format!("every plugged card opens the disks of {host}")])
+    }
+
+    fn card_exit_code(&self, request: &CardRequest) -> ExitCode {
+        match request {
+            CardRequest::Secret {
+                relying_party,
+                salt,
+                creation,
+            } => {
+                let challenge = CardChallenge {
+                    relying_party: relying_party.clone(),
+                    salt: salt.clone(),
+                };
+                let absence = if *creation {
+                    CredentialAbsence::Creation
+                } else {
+                    CredentialAbsence::Omission
+                };
+                let outcome =
+                    self.card_access
+                        .try_read_secrets(&challenge, absence)
+                        .map(|secrets| {
+                            secrets
+                                .iter()
+                                .map(|secret| format!("secret {secret}"))
+                                .collect()
+                        });
+                outcome_exit_code(outcome)
+            }
+            CardRequest::Credential { relying_party } => {
+                let outcome = self
+                    .card_access
+                    .try_make_credential(relying_party)
+                    .map(|()| vec![format!("credential of {relying_party} made")]);
+                outcome_exit_code(outcome)
+            }
+            CardRequest::Decryption { encrypted_file, .. } => {
+                let secret = match self.card_access.try_decrypt_secret(encrypted_file) {
+                    Ok(secret) => secret,
+                    Err(error) => return failure_exit_code(&error),
+                };
+                match std::io::stdout().write_all(secret.as_bytes()) {
+                    Ok(()) => ExitCode::SUCCESS,
+                    Err(error) => {
+                        let description = format!("standard output: {error}");
+                        failure_exit_code(&Error::Card { description })
+                    }
+                }
+            }
+        }
     }
 
     fn try_seal(&self, encrypted_file: &str, recipients: &[String]) -> Result<Vec<String>, Error> {

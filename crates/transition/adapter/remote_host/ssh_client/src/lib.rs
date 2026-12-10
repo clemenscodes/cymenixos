@@ -1,5 +1,6 @@
 mod error;
 mod seed_archive;
+mod socket_forwarding;
 
 use core::cell::Cell;
 use std::env;
@@ -7,6 +8,7 @@ use std::fs;
 use std::fs::File;
 use std::io;
 use std::io::Write;
+use std::os::unix::fs::FileTypeExt as _;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -24,6 +26,8 @@ use transition_application::storage::secret_placement::SecretPlacement;
 
 pub use error::Error;
 use error::parts::ErrorParts;
+use socket_forwarding::CARD_RUNTIME_DIRECTORY;
+use socket_forwarding::SocketForwarding;
 
 const ADMISSION_COMMAND: &str = "cymenixos accept";
 const DEPLOYMENT_DIRECTORY: &str = "/run/cymenixos/deployment";
@@ -45,6 +49,12 @@ const ROOT_ACCOUNT: &str = "root";
 const GENERATION_FILE: &str = "generation";
 const FIRMWARE_MEASUREMENTS: &str = "/sys/kernel/security/tpm0/binary_bios_measurements";
 const GENERATION_LINK: &str = "/run/cymenixos/generation";
+const RUNTIME_VARIABLE: &str = "XDG_RUNTIME_DIR";
+const AGENT_SOCKET: &str = "gnupg/S.gpg-agent";
+const FORWARDED_CARD_DIRECTORY: &str = "p11-kit-remote";
+const FORWARDED_CARD_SOCKET: &str = "pkcs11";
+const FORWARDED_AGENT_DIRECTORY: &str = "gnupg-remote";
+const FORWARDED_AGENT_SOCKET: &str = "S.gpg-agent";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum HostKind {
@@ -180,11 +190,21 @@ fn quoted_word(word: &str) -> String {
     format!("'{}'", word.replace('\'', "'\\''"))
 }
 
-fn installation_command(installation: &RemoteInstallation, card_access: CardAccess) -> String {
+fn installation_command(
+    installation: &RemoteInstallation,
+    card_access: CardAccess,
+    agent_access: CardAccess,
+) -> String {
     let mut words = match card_access {
         CardAccess::Forwarded => vec![format!("{CARD_SOCKET_VARIABLE}={CARD_SOCKET}")],
         CardAccess::Absent => Vec::new(),
     };
+    match agent_access {
+        CardAccess::Forwarded => {
+            words.push(format!("{RUNTIME_VARIABLE}={CARD_RUNTIME_DIRECTORY}"));
+        }
+        CardAccess::Absent => {}
+    }
     words.extend([
         "cymenixos".to_owned(),
         "install".to_owned(),
@@ -218,6 +238,50 @@ fn installation_command(installation: &RemoteInstallation, card_access: CardAcce
         words.push(quoted_word(&format!("{}:{}", copy.source, copy.target)));
     }
     words.join(" ")
+}
+
+fn socket_presence(path: &Path) -> Result<bool, Error> {
+    match fs::metadata(path) {
+        Ok(metadata) => Ok(metadata.file_type().is_socket()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(command_error(&path.display().to_string(), &error)),
+    }
+}
+
+fn try_find_card_forwardings(runtime_directory: &Path) -> Result<Vec<SocketForwarding>, Error> {
+    let mut relatives = vec![PathBuf::from(AGENT_SOCKET)];
+    let directory = runtime_directory.join(FORWARDED_CARD_DIRECTORY);
+    let entries = match fs::read_dir(&directory) {
+        Ok(entries) => entries.collect::<Result<Vec<_>, _>>(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(error),
+    }
+    .map_err(|error| command_error(&directory.display().to_string(), &error))?;
+    let mut names: Vec<String> = entries
+        .iter()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    for name in names {
+        relatives.push(
+            Path::new(FORWARDED_CARD_DIRECTORY)
+                .join(&name)
+                .join(FORWARDED_CARD_SOCKET),
+        );
+        relatives.push(
+            Path::new(FORWARDED_AGENT_DIRECTORY)
+                .join(&name)
+                .join(FORWARDED_AGENT_SOCKET),
+        );
+    }
+    let mut forwardings = Vec::new();
+    for relative in relatives {
+        let local = runtime_directory.join(&relative);
+        if socket_presence(&local)? {
+            forwardings.push(SocketForwarding::from(relative.as_path()));
+        }
+    }
+    Ok(forwardings)
 }
 
 fn secret_name(index: usize) -> String {
@@ -403,6 +467,30 @@ impl RemoteHost {
 
     fn host_keys(address: &RemoteAddress) -> Option<String> {
         Self::try_scan_keys(address).ok()
+    }
+
+    fn try_create_forwarding_directories(
+        &self,
+        address: &RemoteAddress,
+        forwardings: &[SocketForwarding],
+    ) -> Result<(), Error> {
+        let mut words = vec![
+            "install".to_owned(),
+            "--directory".to_owned(),
+            "--mode".to_owned(),
+            "0700".to_owned(),
+        ];
+        for forwarding in forwardings {
+            words.push(quoted_word(forwarding.remote_directory()));
+        }
+        let mut removal = vec!["rm".to_owned(), "--force".to_owned()];
+        for forwarding in forwardings {
+            removal.push(quoted_word(forwarding.remote()));
+        }
+        let creation = words.join(" ");
+        self.try_run(address, HostKind::Image, &creation, Stdio::null())?;
+        let removal_command = removal.join(" ");
+        self.try_run(address, HostKind::Image, &removal_command, Stdio::null())
     }
 
     fn try_send_file(
@@ -762,8 +850,27 @@ impl remote_host::RemoteHost for RemoteHost {
         } else {
             CardAccess::Absent
         };
-        let remote_command = installation_command(installation, card_access);
+        let runtime_directory = env::var_os(RUNTIME_VARIABLE).map(PathBuf::from);
+        let forwardings = match &runtime_directory {
+            Some(directory) => try_find_card_forwardings(directory)?,
+            None => Vec::new(),
+        };
+        let agent_access = if forwardings.is_empty() {
+            CardAccess::Absent
+        } else {
+            self.try_create_forwarding_directories(address, &forwardings)?;
+            CardAccess::Forwarded
+        };
+        let remote_command = installation_command(installation, card_access, agent_access);
         let mut session = self.session(address, HostKind::Image);
+        if let Some(directory) = &runtime_directory {
+            for forwarding in &forwardings {
+                let argument = forwarding.argument(directory);
+                session
+                    .args(["-o", "ExitOnForwardFailure=yes", "-R"])
+                    .arg(argument);
+            }
+        }
         match card_access {
             CardAccess::Forwarded => {
                 let forwarding = format!("{CARD_SOCKET}:{}", card_socket.display());
@@ -938,7 +1045,7 @@ mod tests {
             }],
         };
 
-        let command = installation_command(&installation, CardAccess::Absent);
+        let command = installation_command(&installation, CardAccess::Absent, CardAccess::Absent);
 
         let expectation = "cymenixos install '/nix/store/a-generation' \
                            --closure '/nix/store/a-closure' \
@@ -960,9 +1067,11 @@ mod tests {
             copies: Vec::new(),
         };
 
-        let command = installation_command(&installation, CardAccess::Forwarded);
+        let command =
+            installation_command(&installation, CardAccess::Forwarded, CardAccess::Forwarded);
 
         let expectation = "PCSCLITE_CSOCK_NAME=/run/cymenixos/deployment/card.socket \
+                           XDG_RUNTIME_DIR=/run/user/0 \
                            cymenixos install '/nix/store/a-generation' \
                            --closure '/nix/store/a-closure'";
         assert_eq!(command, expectation);

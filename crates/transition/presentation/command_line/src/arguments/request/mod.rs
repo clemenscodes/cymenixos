@@ -1,3 +1,4 @@
+pub mod card_request;
 pub mod deployment_arguments;
 pub mod explanation_arguments;
 pub mod generation_source;
@@ -6,6 +7,7 @@ pub mod installation_arguments;
 
 use clap::Subcommand;
 
+use card_request::CardRequest;
 use deployment_arguments::DeploymentArguments;
 use explanation_arguments::ExplanationArguments;
 use generation_source::GenerationSource;
@@ -74,6 +76,10 @@ pub enum Request {
         account: String,
     },
     Accept,
+    Card {
+        #[command(subcommand)]
+        request: CardRequest,
+    },
     Seal {
         encrypted_file: String,
         #[arg(long = "recipient", required = true)]

@@ -1,16 +1,54 @@
 # libfido2
 
 The adapter `libfido2` of the port `CardReader` of the family `transition`: it asks the cards of
-FIDO2 plugged into the client through the programs of libfido2. `fido2-token -L` lists them, and
-for every card `fido2-assert -G -r -h` asks the hmac-secret of the resident credential of the
-relying party for the salt of the challenge, with a client data hash of 32 zero bytes, since the
-assertion only serves its hmac-secret; the sixth line of every assertion is that secret. A card
-that does not answer is skipped. A card that keeps no credential of the relying party answers
-`FIDO_ERR_NO_CREDENTIALS` at once, without a touch: where the absence of the request is `Creation`,
-the adapter makes the credential on that card and asks it again, and where it is `Omission`, it
-skips the card. `fido2-cred -M -r -h` makes the resident credential with the hmac-secret, for the
-user `owner`, on every card plugged in, which replaces a credential of the same relying party a
-card already keeps. Before every request it names on standard error the FIDO2 of the card, its
-product as `fido2-token -L` lists it and its device, the request with its relying party, and
-whether it asks for the FIDO2 PIN, not the PIV PIN, which the making of a credential does and the
-reading of an hmac-secret does not, and asks for the touch.
+FIDO2 of the person through the programs of libfido2, the cards plugged into this machine and the
+cards plugged into every machine that forwards its cards here.
+
+## The cards here
+
+`fido2-token -L` lists the cards plugged into this machine, and for every card `fido2-assert -G -r
+-h` asks the hmac-secret of the resident credential of the relying party for the salt of the
+challenge, with a client data hash of 32 zero bytes, since the assertion only serves its
+hmac-secret; the sixth line of every assertion is that secret. A card that does not answer is
+skipped. A card that keeps no credential of the relying party answers `FIDO_ERR_NO_CREDENTIALS` at
+once, without a touch: where the absence of the request is `Creation`, the adapter makes the
+credential on that card and asks it again, and where it is `Omission`, it skips the card.
+`fido2-cred -M -r -h` makes the resident credential with the hmac-secret, for the user `owner`, on
+every card plugged in, which replaces a credential of the same relying party a card already keeps.
+Before every request it names on standard error the FIDO2 of the card, its product as `fido2-token
+-L` lists it and its device, the request with its relying party, and whether it asks for the FIDO2
+PIN, not the PIV PIN, which the making of a credential does and the reading of an hmac-secret does
+not, and asks for the touch.
+
+`fido2-cred` reads the FIDO2 PIN from the terminal of the request where `/dev/tty` opens. Where it
+does not, as in a session of SSH without a terminal, `fido2-cred` reads the PIN from its standard
+input once it prints its prompt `Enter PIN`, and the adapter then asks the port `PassphraseSource`
+for it, the pinentry of the machine, and writes it there, so the PIN is typed where the card is.
+
+## Every machine
+
+With the reach `Here`, the request `cymenixos card secret` or `cymenixos card credential`, the
+adapter asks the cards here alone. Where its standard input is no terminal, as in a session of SSH,
+it ends its whole process group, every program of libfido2 and every pinentry with it, once that
+input ends, so a client that gives up a race stops the request it started.
+
+With the reach `Everywhere`, every other request, the adapter races the cards here against the cards
+of every machine that forwards its cards to this one: a machine is every name below
+`$XDG_RUNTIME_DIR/gnupg-remote` whose `S.gpg-agent` is a socket and every name below
+`$XDG_RUNTIME_DIR/p11-kit-remote` whose `pkcs11` is a socket, the sockets that the session of the
+person on that machine forwards while it reaches this one. The adapter reaches the machine as `ssh
+<name>`, the name of the directory as the host, with `BatchMode=yes`, the configuration of SSH of
+the person and the account it names, and runs `cymenixos card secret --relying-party <relying party>
+--salt <salt>`, with `--creation` where the absence is `Creation`, or `cymenixos card credential
+--relying-party <relying party>` there, which needs `cymenixos` in the path of that session. A word
+of such a request that the shell would split or expand, anything beside letters, digits and `+/=._:-@`,
+is an error, since the request reaches the machine unquoted. The machine prints every secret on a
+line `cymenixos: secret <secret>`.
+
+The cards here answer in a thread of the request itself, so `fido2-cred` keeps the terminal of the
+person. The first place whose cards answer wins: for a secret, the first place that yields at least
+one, and for a credential, the first place that makes it. The adapter then stops the others: it
+sends `SIGTERM` to every program of libfido2 it runs here, and it closes the standard input of every
+session of SSH that has not ended, which ends the request on that machine. Where only the cards here
+are reachable, nothing races, and the requests behave as before. Where no place answers, the error
+names every place.

@@ -114,3 +114,8 @@ fills one: the declaration source, the disk finder, the partition table, the con
 signature eraser, the layer tool, the consent source, the key store, the closure store, the mount
 table, the tree placement and the report sink. `StorageComposition` names the adapter of every one
 of them beside the ports of the transition.
+
+`CardAccess` serves the request `cymenixos card`: it makes a credential, reads the secrets of the
+cards for a challenge and decrypts a secret, through the ports `card_reader` and
+`secret_decryption`, whose adapters the presentation chooses for the cards here alone, so another
+machine that races its cards against this one asks this one through it.

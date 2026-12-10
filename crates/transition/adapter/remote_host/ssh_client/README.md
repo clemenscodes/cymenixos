@@ -61,8 +61,16 @@ and the endpoint of the unlocking admit root alone, and every session there is r
   `/run/cymenixos/deployment/card.socket` of the system in memory and the installation names that
   socket in `PCSCLITE_CSOCK_NAME`, so a provision of the machine decrypts its key with the card in
   the hands of the person, as a signature of git on a machine afar uses the card of its client.
-  The card never leaves the person, the PIN arrives through the terminal of the session, and the
-  forwarding ends with the connection to the system in memory, which the restart ends.
+  The card never leaves the person, and the
+  forwarding ends with the connection to the system in memory, which the restart ends. Beside it,
+  the session forwards every card of the person and the agent of each, found below the
+  `XDG_RUNTIME_DIR` of the person: the agent of GnuPG of the person `gnupg/S.gpg-agent`, and for
+  every machine below `p11-kit-remote` its socket of p11-kit `p11-kit-remote/<machine>/pkcs11` and
+  its agent `gnupg-remote/<machine>/S.gpg-agent`, each that is a socket, to the same path below
+  `/run/user/0` of the system in memory, after it created their directories there and removed what
+  an earlier session left, and the installation receives `XDG_RUNTIME_DIR=/run/user/0`, so a
+  provision and the signature of the boot race every card of every machine of the person, each
+  asking for its PIN on the machine of its card.
 - The restart runs `reboot` a second later in the background, so the session returns first, its
   output on the console, since a file it kept open would keep the root of the system in memory busy
   while it stops.

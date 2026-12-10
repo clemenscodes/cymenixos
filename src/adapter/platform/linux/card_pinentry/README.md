@@ -10,3 +10,7 @@ that did not answer end. `SETDESC` becomes the description and `SETPROMPT` the p
 command is accepted. A program that asks a pinentry for the PIN of a card, such as `rage` with the plugin of
 the YubiKey through `PINENTRY_PROGRAM`, or the signature of the boot, uses it, so no PIN of a card
 is ever read from a terminal.
+
+Where `CARD_AGENT_SOCKET` names a socket, it asks that agent alone, so a request for the PIN of the
+card of one machine, such as a worker of the decryption of `cymenixos` for a card forwarded from
+that machine, appears only on the screen next to that card.

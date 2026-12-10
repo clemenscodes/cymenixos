@@ -1055,6 +1055,12 @@ the endpoint after the restart, unlocks the machine and opens a shell there. The
 passphrase only at that unlock; every other step asks the card for its PIN and a touch, and every
 request names whether the PIV or the FIDO2 of the card asks.
 
+Every request that needs a card reaches the cards of the person on every machine, whichever machine
+it runs on: the card plugged in here and every card a machine of the person forwards here race, a
+file of age through PKCS#11 and the forwarded socket of p11-kit, a secret or a credential of FIDO2
+through `cymenixos card` on that machine over SSH, each asking for its PIN on the machine of its
+card, and the first card that answers wins.
+
 The installation consents to overwrite every disk the declaration names; a layer that agrees with
 the declaration stays, and an encryption no key of the installation opens is a contradiction it
 encrypts anew. The provisioning decrypts the keys of the machine through the socket of pcscd of the

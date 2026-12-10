@@ -102,6 +102,9 @@ pub enum Error {
     Unlock {
         description: String,
     },
+    Card {
+        description: String,
+    },
     MachineUpdate {
         step: UpdateStep,
         description: String,
@@ -184,6 +187,7 @@ impl fmt::Display for Error {
             }
             Self::Wake { description } => write!(formatter, "wake {description}"),
             Self::Unlock { description } => write!(formatter, "unlock {description}"),
+            Self::Card { description } => write!(formatter, "card: {description}"),
             Self::MachineUpdate { step, description } => write!(formatter, "{step}: {description}"),
             Self::Explanation { description } => write!(formatter, "explain: {description}"),
             Self::IdentifierAbsence { account_name } => {
@@ -294,6 +298,7 @@ impl Error {
             | Self::RemoteHost { .. }
             | Self::Wake { .. }
             | Self::Unlock { .. }
+            | Self::Card { .. }
             | Self::MachineUpdate { .. }
             | Self::Explanation { .. } => Ok(()),
         }

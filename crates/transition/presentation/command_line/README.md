@@ -132,6 +132,29 @@ slot to it. It sends the key of every card to `cymenixos accept` on the machine,
 from its standard input and runs the `addition` of the enrollment of its current generation, so
 every volume gains a slot for each key that does not open it yet.
 
+`deploy`, `unlock`, `admit` and `enroll` reach the cards of the person on every machine, whichever
+machine the request runs on, and race them as the signature of the boot does: the card plugged in
+here and every card a machine forwards here while its session of the person reaches this one, so a
+request on a machine without a card answers with the card on the desk of the person. A file of age
+is decrypted through PKCS#11, with the card here and every card forwarded below
+`$XDG_RUNTIME_DIR/p11-kit-remote/<machine>`, each asking for its PIV PIN through the agent of GnuPG
+of its own machine, and the first card that decrypts wins. An hmac-secret or a credential of FIDO2
+is asked of the cards here and, over SSH as `ssh <machine>`, of the cards of every machine below
+`$XDG_RUNTIME_DIR/gnupg-remote` or `$XDG_RUNTIME_DIR/p11-kit-remote`, through `cymenixos card` on
+that machine, so the touch and the FIDO2 PIN happen where the card is, and for every request the
+first machine whose cards answer wins. Where only the card here is reachable, every request behaves
+as it did without the race.
+
+`cymenixos card secret --relying-party <relying party> --salt <salt>` asks every card of FIDO2
+plugged into this machine for the hmac-secret of its credential of that relying party and prints
+each as a line `cymenixos: secret <secret>`, with `--creation` it first makes the credential on a
+card that keeps none, and `cymenixos card credential --relying-party <relying party>` makes the
+credential on every card plugged in here; both ask only the cards here, and where their standard
+input is no terminal, they end with it, so the client of a race stops them by closing the session.
+`cymenixos card decryption <file>` races every card for the file of age and prints the secret byte
+for byte to the standard output, and with `--place <place>`, `here` or the name of a machine whose
+card is forwarded here, it decrypts with that card alone, as each worker of the race does.
+
 `cymenixos seal <file> --recipient <recipient>` asks the person twice for a passphrase at the
 terminal and encrypts it with age for every `--recipient`, such as the key of age in a slot of PIV
 of each card of the person, `age1yubikey1...`, into that file, which the factor of the passphrase

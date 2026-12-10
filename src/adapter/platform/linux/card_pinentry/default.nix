@@ -39,8 +39,12 @@ writeShellApplication {
     card_pin() {
       agent_pids=()
       reply_number=0
-      for agent_socket in "/run/user/$person_identifier/gnupg/S.gpg-agent" \
-        "/run/user/$person_identifier"/gnupg-remote/*/S.gpg-agent; do
+      agent_sockets=("/run/user/$person_identifier/gnupg/S.gpg-agent"
+        "/run/user/$person_identifier"/gnupg-remote/*/S.gpg-agent)
+      if [ -n "''${CARD_AGENT_SOCKET-}" ]; then
+        agent_sockets=("$CARD_AGENT_SOCKET")
+      fi
+      for agent_socket in "''${agent_sockets[@]}"; do
         if [ -S "$agent_socket" ]; then
           reply_number=$((reply_number + 1))
           ask_agent "$agent_socket" "$reply_directory/reply.$reply_number" &
