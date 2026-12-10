@@ -50,6 +50,17 @@ let
   crash_record_step = process.step "crash_records" crash_record_invocation {
     predecessors = [ "runtime" ];
   };
+  security_record_invocation = process.invocation "${util-linux}/bin/mount" [
+    "--types"
+    "securityfs"
+    "securityfs"
+    "/sys/kernel/security"
+  ];
+  security_record_step =
+    process.step "security_records" security_record_invocation
+      {
+        predecessors = [ "runtime" ];
+      };
   terminal_mount_invocation = process.invocation "${util-linux}/bin/mount" [
     "--types"
     "devpts"
@@ -328,6 +339,7 @@ adapter {
             terminal_mount_step
             control_group_step
             crash_record_step
+            security_record_step
             activation_step
           ]
           ++ preparation_steps

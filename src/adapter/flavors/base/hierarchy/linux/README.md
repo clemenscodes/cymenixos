@@ -66,7 +66,9 @@ every terminal and `0666` for `/dev/ptmx`, so a terminal, `ssh` and every progra
 pseudo terminal works,
 mounts the control groups of the second version at `/sys/fs/cgroup`, which the registry of
 sessions and every engine of containers read, mounts `pstore` at `/sys/fs/pstore`, so the last
-lines of the kernel before a crash, which the firmware keeps, are readable after the next start, lets `cymenixos activate` place every entry, realize the accounts and mark the generation as the
+lines of the kernel before a crash, which the firmware keeps, are readable after the next start, mounts `securityfs` at `/sys/kernel/security`, so
+the state of the lockdown of the kernel, which an anti-cheat such as EAC reads, and the event log of
+the TPM are readable, lets `cymenixos activate` place every entry, realize the accounts and mark the generation as the
 current one, creates `/run/lock` with the command `directory_creation`, writes the cache of the
 loader with `ldconfig`, follows every step of `steps.start` and every step of `steps.transition`,
 then every step of `steps.completion`, which follows every other step of the plan, and hands off

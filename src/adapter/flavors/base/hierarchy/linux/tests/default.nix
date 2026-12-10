@@ -220,6 +220,19 @@ in
     ];
   }
   {
+    name = "the hierarchy mounts securityfs after the runtime";
+    outcome = map mount_summary (
+      filter (step: step.name == "security_records") activation_steps
+    );
+    expectation = [
+      {
+        name = "security_records";
+        target = "/sys/kernel/security";
+        predecessors = [ "runtime" ];
+      }
+    ];
+  }
+  {
     name = "the hierarchy adapter receives no contribution";
     outcome = adapter.receivers;
     expectation = [ ];
