@@ -204,6 +204,27 @@ let
       ipv6.method =
         addressing_methods.${network.addressing.internet_protocol_version_6};
     };
+  ethernet_profile =
+    profile_name: network:
+    ini.generate "${profile_name}.nmconnection" {
+      connection = {
+        id = profile_name;
+        type = "ethernet";
+        autoconnect = true;
+        autoconnect-priority = network.priority;
+      };
+      ipv4 = version_4_addressing network.addressing;
+      ipv6.method =
+        addressing_methods.${network.addressing.internet_protocol_version_6};
+    };
+  ethernet_line =
+    profile_name: network:
+    let
+      profile_path = "${connection_directory}/${profile_name}.nmconnection";
+    in
+    ''
+      install --mode=0600 ${ethernet_profile profile_name network} "${profile_path}"
+    '';
   profile_line =
     profile_name: network:
     let
@@ -234,7 +255,7 @@ adapter {
       ...
     }:
     let
-      inherit (node) managed_device_kinds wifi;
+      inherit (node) managed_device_kinds wifi ethernet;
       wake = cymenixos.linux.network_wake dependencies.network_interfaces;
       device_exceptions = map device_exception managed_device_kinds;
       unmanaged_devices = concatStringsSep ";" ([ "*" ] ++ device_exceptions);
@@ -275,6 +296,7 @@ adapter {
       modem_services = map (modem_service authorization_ports) modem_packages;
       profile_lines = concatStringsSep "\n" (
         mapAttrsToList profile_line wifi.networks
+        ++ mapAttrsToList ethernet_line ethernet.networks
       );
       secret_lines =
         if wifi.secret_file == null then
@@ -288,7 +310,7 @@ adapter {
             done < "${wifi.secret_file}"
           '';
       profile_script = writeShellApplication {
-        name = "ensure-wifi-profiles";
+        name = "ensure-network-profiles";
         runtimeInputs = [
           envsubst
           coreutils
@@ -308,14 +330,15 @@ adapter {
         state_directory
         "/var/lib/misc"
       ];
-      profile_program = "${profile_script}/bin/ensure-wifi-profiles";
+      profile_program = "${profile_script}/bin/ensure-network-profiles";
       profile_step =
         program_step "network_manager_profiles" profile_program
           [ ]
           [
             "activation"
           ];
-      profile_steps = optional (wifi.networks != { }) profile_step;
+      profile_presence = wifi.networks != { } || ethernet.networks != { };
+      profile_steps = optional profile_presence profile_step;
       state_arguments = [ "--parents" ] ++ state_directories;
       state_step =
         program_step "network_manager_state" mkdir_program state_arguments

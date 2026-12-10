@@ -1,7 +1,7 @@
 { core }:
 let
   inherit (core.module_system) filling type;
-  inherit (core.network.structures) wifi;
+  inherit (core.network.structures) ethernet wifi;
   network = filling {
     type = wifi.network;
     value = {
@@ -121,5 +121,28 @@ in
       }
     );
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a wired network has the priority 0 and addresses automatically by default";
+    outcome = filling {
+      type = ethernet.network;
+      value = { };
+    };
+    expectation = {
+      priority = 0;
+      addressing = {
+        internet_protocol_version_4 = "automatic";
+        internet_protocol_version_6 = "automatic";
+        fixed_address_version_4 = null;
+      };
+    };
+  }
+  {
+    name = "the wired networks of a connection are a map of profiles, none by default";
+    outcome = filling {
+      type = ethernet.settings;
+      value = { };
+    };
+    expectation.networks = { };
   }
 ]

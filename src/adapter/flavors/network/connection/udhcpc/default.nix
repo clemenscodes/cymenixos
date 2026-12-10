@@ -68,6 +68,14 @@ let
     expectation = "wired networks alone, which udhcpc joins";
     finding = "a wifi network";
   };
+  ethernet_error = error.mismatch.type {
+    path = [
+      "ethernet"
+      "networks"
+    ];
+    expectation = "no profile, since udhcpc joins every wired network through DHCP";
+    finding = "a profile of a wired network";
+  };
 in
 adapter {
   port = ports.flavors.network.connection;
@@ -83,7 +91,9 @@ adapter {
       wake = cymenixos.linux.network_wake dependencies.network_interfaces;
     in
     {
-      errors = optional (attrNames node.wifi.networks != [ ]) wifi_error;
+      errors =
+        optional (attrNames node.wifi.networks != [ ]) wifi_error
+        ++ optional (attrNames node.ethernet.networks != [ ]) ethernet_error;
       contributions = [
         (contribution ports.flavors.startup.init {
           shutdown_steps = wake.steps [ ];

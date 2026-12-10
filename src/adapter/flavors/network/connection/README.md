@@ -12,6 +12,9 @@ its `priority` and the `addressing` of `internet_protocol_version_4` and
 `disabled`, or a `fixed_address_version_4` with its `gateway` and its `name_servers`, such as the
 address a machine keeps at home so another machine reaches it by that address.
 The passphrase is read from its source at run time, so it never enters the store.
+`ethernet.networks` states every wired network by the name of its profile, with its `priority` and
+its `addressing` alike, which joins every device of ethernet whose cable is plugged in; a wired
+network of a higher priority than every wifi network is the one the flavor prefers.
 `wifi.secret_file` names the file whose lines `name=value` give the variables that the name of a
 network may name as `$name`, so that no name reaches the store either. The state of the
 connection survives a start through the persistence of the machine alone.

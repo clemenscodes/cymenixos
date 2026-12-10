@@ -5,12 +5,18 @@ let
   outcome =
     networks:
     udhcpc.implementation {
-      node.wifi.networks = networks;
+      node = {
+        wifi.networks = networks;
+        ethernet.networks = { };
+      };
       dependencies.network_interfaces = null;
     };
   service = head (head (outcome { }).contributions).value.services;
   waking_outcome = udhcpc.implementation {
-    node.wifi.networks = { };
+    node = {
+      wifi.networks = { };
+      ethernet.networks = { };
+    };
     dependencies.network_interfaces.entries.wired = {
       hardware_address = "52:54:00:12:34:56";
       wake = [ "magic_packet" ];
@@ -58,6 +64,24 @@ in
       (
         "wifi.networks: expected wired networks alone, which udhcpc joins, "
         + "found a wifi network"
+      )
+    ];
+  }
+  {
+    name = "a profile of a wired network is an error, since udhcpc joins every wired network";
+    outcome =
+      map cymenixos.error.description
+        (udhcpc.implementation {
+          node = {
+            wifi.networks = { };
+            ethernet.networks.wired = { };
+          };
+          dependencies.network_interfaces = null;
+        }).errors;
+    expectation = [
+      (
+        "ethernet.networks: expected no profile, since udhcpc joins every wired network "
+        + "through DHCP, found a profile of a wired network"
       )
     ];
   }

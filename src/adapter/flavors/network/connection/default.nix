@@ -40,5 +40,8 @@ port {
     wifi = structure.field network.structures.wifi.settings {
       default = { };
     };
+    ethernet = structure.field network.structures.ethernet.settings {
+      default = { };
+    };
   };
 }

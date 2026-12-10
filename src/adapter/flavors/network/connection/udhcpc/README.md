@@ -7,4 +7,5 @@ client in the foreground on each, until every client has stopped. The script of 
 address and the netmask of its interface, replaces the default route by the router of the lease
 and writes the nameservers of the lease to `/etc/resolv.conf`, unless that file is a link a
 generation manages. A wifi network among `wifi.networks` is an error, since udhcpc joins wired
-networks alone.
+networks alone, and so is a profile among `ethernet.networks`, since udhcpc joins every wired
+network through DHCP without one.

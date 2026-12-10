@@ -50,6 +50,12 @@ values, so that neither a network name nor a passphrase reaches the store. The a
 `/var/lib/NetworkManager` to the persistence of the machine, so where the machine keeps a
 persistence, the state of NetworkManager survives every start.
 
+Every network of `ethernet.networks` is a profile of the type `ethernet` that the same step writes
+beside them, with the mode `0600`, which connects by itself on every device of ethernet with its
+`priority` as the priority of its autoconnection, so NetworkManager brings the wire up at every
+start without a hand. Where the wire and a wifi network are both up, the route of the wire wins,
+since NetworkManager gives a device of ethernet a lower metric than one of wifi.
+
 The method of the addressing of a network becomes the method of NetworkManager: `automatic` is
 `auto`, `link_local` is `link-local`, and `shared` and `disabled` keep their names. A
 `fixed_address_version_4` becomes the method `manual` of version 4 with `address1`, the address and

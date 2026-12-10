@@ -45,7 +45,7 @@ let
     gateway = field type.text { };
     name_servers = list_field type.text;
   };
-  wifi_addressing = structure "wifi addressing" {
+  addressing = structure "addressing" {
     internet_protocol_version_4 = field addressing_method {
       default = "automatic";
     };
@@ -91,11 +91,18 @@ let
     name = field type.text { };
     passphrase = field wifi_passphrase { };
     priority = field type.integer { default = 0; };
-    addressing = field wifi_addressing { default = { }; };
+    addressing = field addressing { default = { }; };
   };
   wifi_settings = structure "wifi" {
     networks = field (type.map wifi_network) { default = { }; };
     secret_file = field (type.option type.text) { default = null; };
+  };
+  ethernet_network = structure "ethernet network" {
+    priority = field type.integer { default = 0; };
+    addressing = field addressing { default = { }; };
+  };
+  ethernet_settings = structure "ethernet" {
+    networks = field (type.map ethernet_network) { default = { }; };
   };
   tunnel_route = structure "tunnel route" {
     destination = field type.text { };
@@ -108,11 +115,15 @@ in
       opening = firewall_opening;
       work = firewall_work;
     };
+    inherit addressing;
     wifi = {
-      addressing = wifi_addressing;
       network = wifi_network;
       passphrase = wifi_passphrase;
       settings = wifi_settings;
+    };
+    ethernet = {
+      network = ethernet_network;
+      settings = ethernet_settings;
     };
     tunnel.route = tunnel_route;
   };

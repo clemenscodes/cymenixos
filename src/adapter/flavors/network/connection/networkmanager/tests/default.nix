@@ -41,6 +41,7 @@ let
           inherit networks;
           secret_file = null;
         };
+        ethernet.networks = { };
       };
       settings = { };
       dependencies = {
@@ -138,6 +139,7 @@ let
             networks.home = network;
             secret_file = "/run/secrets/wifi";
           };
+          ethernet.networks = { };
         };
         settings = { };
         dependencies = {
@@ -154,6 +156,36 @@ let
       profile_presence = step: step.name == "network_manager_profiles";
     in
     (head (filter profile_presence steps)).invocation.program;
+  wired_outcome = script_adapter.implementation {
+    node = {
+      managed_device_kinds = [ "ethernet" ];
+      wifi = {
+        networks = { };
+        secret_file = null;
+      };
+      ethernet.networks.wired = {
+        priority = 30;
+        inherit (home_network) addressing;
+      };
+    };
+    settings = { };
+    dependencies = {
+      name_resolution = null;
+      network_interfaces = null;
+    };
+    contributions = [ ];
+    collection = { };
+    entries.flavor = "desktop";
+    manifest = [ ];
+  };
+  wired_program =
+    let
+      steps =
+        (receiver_contribution wired_outcome "flavors.base.hierarchy").steps.transition;
+      profile_presence = step: step.name == "network_manager_profiles";
+    in
+    (head (filter profile_presence steps)).invocation.program;
+  wired_pattern = pattern: match pattern wired_program != null;
   file_pattern = ".*wifi_passphrase=\"[$][(]cat \"/run/secrets/home\"[)]\".*";
   profile_pattern =
     network: pattern: match pattern (profile_program network) != null;
@@ -328,6 +360,21 @@ in
       file = false;
       key = true;
       secrets = true;
+    };
+  }
+  {
+    name =
+      "a wired network is a profile that connects by itself with its priority, written with"
+      + " the mode 0600 among the profiles";
+    outcome = {
+      kind = wired_pattern ".*type=ethernet\n.*";
+      connection = wired_pattern ".*autoconnect=true\nautoconnect-priority=30\n.*";
+      placement = wired_pattern ".*install --mode=0600 .*wired.nmconnection.*";
+    };
+    expectation = {
+      kind = true;
+      connection = true;
+      placement = true;
     };
   }
   {
