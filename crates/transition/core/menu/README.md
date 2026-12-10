@@ -8,7 +8,8 @@ menu is text, and every template is data of the bootloader, so this crate knows 
 Where the bootloader states a template of a group, with `@title@`, `@identifier@` and `@entries@`,
 and a template of the selection, with `@default@`, the menu nests: after its header and the
 selection, whose default is the entry `default`, comes the newest generation of the default flavor
-as the entry `default`, then the group `flavors` with the title `Flavors`, which contains a group for
+as the entry `default`, then the newest generation of every other flavor as an entry with the name
+of its flavor as its identifier, such as `eac`, so every flavor starts from the top, then the group `flavors` with the title `Flavors`, which contains a group for
 every flavor, the default flavor first, and in it every generation of that flavor, newest first,
 each with the identifier `<flavor>-<ordinal>`. `entry_path` names such an entry for the start
 after the next, `flavors>eac>eac-16`. Without those templates the menu lists every entry after its

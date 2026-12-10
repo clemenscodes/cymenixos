@@ -127,6 +127,7 @@ adapter {
             }
           ];
           session.services.login = login_services;
+          persistence.directories = [ ".local/state/wireplumber" ];
         })
       ];
     };

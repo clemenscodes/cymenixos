@@ -193,6 +193,14 @@ in
     ];
   }
   {
+    name = "the home keeps the volumes and default devices of wireplumber across starts";
+    outcome = cymenixos.contribution.values [
+      "persistence"
+      "directories"
+    ] default_audio.contributions;
+    expectation = [ ".local/state/wireplumber" ];
+  }
+  {
     name = "pipewire starts three services for its user at the login";
     outcome = map service_name login_services;
     expectation = [

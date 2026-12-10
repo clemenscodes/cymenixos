@@ -141,6 +141,14 @@ impl Menu {
         if let Some(default_entry) = default_entries.first() {
             text.push_str(&self.entry_text(default_entry, DEFAULT_IDENTIFIER));
         }
+        for flavor in self.flavor_order() {
+            if flavor == self.default_flavor {
+                continue;
+            }
+            if let Some(newest_entry) = self.flavor_entries(flavor).first() {
+                text.push_str(&self.entry_text(newest_entry, flavor));
+            }
+        }
         let mut flavor_groups = String::new();
         for flavor in self.flavor_order() {
             let entries: String = self
@@ -242,7 +250,7 @@ mod tests {
     }
 
     #[test]
-    fn a_menu_boots_the_newest_generation_of_the_default_flavor_and_groups_every_flavor() {
+    fn a_menu_offers_the_newest_generation_of_every_flavor_at_its_top_and_groups_every_flavor() {
         let entries = vec![
             entry_factory("desktop", 2),
             entry_factory("eac", 2),
@@ -256,6 +264,7 @@ mod tests {
         let expectation = "set timeout=1\n\
                            select default\n\
                            entry default cymenixos 2 desktop /boot/desktop-2/kernel console=ttyS0\n\
+                           entry eac cymenixos 2 eac /boot/eac-2/kernel console=ttyS0\n\
                            group flavors Flavors {\n\
                            group desktop desktop {\n\
                            entry desktop-2 cymenixos 2 desktop /boot/desktop-2/kernel console=ttyS0\n\
@@ -286,6 +295,7 @@ mod tests {
         let expectation = "set timeout=1\n\
                            select default\n\
                            entry default cymenixos 2 desktop /boot/desktop-2/kernel console=ttyS0\n\
+                           firmware eac cymenixos 2 eac C302\n\
                            group flavors Flavors {\n\
                            group desktop desktop {\n\
                            entry desktop-2 cymenixos 2 desktop /boot/desktop-2/kernel console=ttyS0\n\
