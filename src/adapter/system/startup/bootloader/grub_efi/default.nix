@@ -69,5 +69,8 @@ adapter {
     if errors ++ menu_outcome.errors == [ ] then
       outcome
     else
-      { errors = errors ++ menu_outcome.errors; };
+      {
+        inherit (outcome) interface;
+        errors = errors ++ menu_outcome.errors;
+      };
 }

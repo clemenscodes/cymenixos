@@ -425,4 +425,14 @@ in
       )
     ];
   }
+  {
+    name =
+      "a bootloader with an error keeps its interface, so the ports that read it report"
+      + " their own errors instead of failing";
+    outcome = (outcome { start = "boot_sector"; }).interface.installation;
+    expectation = {
+      disk = null;
+      optical_disc = null;
+    };
+  }
 ]

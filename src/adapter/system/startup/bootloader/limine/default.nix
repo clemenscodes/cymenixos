@@ -116,5 +116,11 @@ adapter {
         contributions = optional (archive_part.steps != [ ]) hierarchy_contribution;
       };
     in
-    if errors == [ ] then outcome else { inherit errors; };
+    if errors == [ ] then
+      outcome
+    else
+      {
+        inherit (outcome) interface;
+        inherit errors;
+      };
 }
