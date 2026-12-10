@@ -271,11 +271,18 @@ adapter {
         node,
         dependencies,
         place,
+        device,
         device_step,
         step_name,
         ...
       }:
       let
+        container_drivers = if device == null then null else device.firmware_drivers;
+        volume_drivers =
+          if container_drivers == null then
+            null
+          else
+            container_drivers ++ [ volume_driver_image ];
         device_predecessor =
           if device_step == null then "device_preparation" else device_step;
         activation_invocation = process.invocation "${lvm2.bin}/bin/lvm" [
@@ -296,7 +303,7 @@ adapter {
         volume_device = volume: _: {
           path = "/dev/mapper/${mapper_text node.name}-${mapper_text volume}";
           step = step_name;
-          firmware_drivers = [ volume_driver_image ];
+          firmware_drivers = volume_drivers;
         };
         volumes = dependencies.volumes.entries;
         volume_check =

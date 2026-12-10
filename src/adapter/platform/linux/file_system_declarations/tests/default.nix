@@ -1,7 +1,7 @@
 { cymenixos }:
 let
   inherit (builtins) attrNames mapAttrs;
-  firmware_driver_contribution = import ../firmware_driver { inherit cymenixos; };
+  boot_file_system = import ../boot_file_system { inherit cymenixos; };
   plain_device = {
     path = "/dev/sda2";
     step = null;
@@ -13,20 +13,27 @@ let
   opened_device = plain_device // {
     firmware_drivers = null;
   };
-  image_set = set: {
-    inherit (set) mount_points;
-    images = map baseNameOf set.images;
+  driver_names =
+    drivers: if drivers == null then null else map baseNameOf drivers;
+  file_system_record = file_system: {
+    inherit (file_system) mount_point root;
+    firmware_drivers = driver_names file_system.firmware_drivers;
   };
-  record_sets = record: map image_set record.value.firmware_drivers;
-  driver_sets =
+  contribution_records =
+    contribution: map file_system_record contribution.value.file_systems;
+  file_systems =
     arguments:
     let
-      contributions = firmware_driver_contribution arguments;
+      contributions = boot_file_system arguments;
     in
     {
-      receivers = map (record: record.receiver.key) contributions;
-      sets = map record_sets contributions;
+      receivers = map (contribution: contribution.receiver.key) contributions;
+      records = map contribution_records contributions;
     };
+  mount = mount_point: {
+    inherit mount_point;
+    root = "";
+  };
   declarations = import ../. {
     cymenixos = cymenixos // {
       packages = { };
@@ -68,20 +75,21 @@ in
   }
   {
     name =
-      "a file system on a partition hands the bootloader the driver of EfiFs "
-      + "of its format with its mount point";
-    outcome = driver_sets {
+      "a file system on a partition hands the bootloader its mount point, its root "
+      + "and the driver of EfiFs of its format";
+    outcome = file_systems {
       image_name = "ext2_x64.efi";
       device = plain_device;
-      mount_points = [ "/boot" ];
+      mounts = [ (mount "/boot") ];
     };
     expectation = {
       receivers = [ "system.startup.bootloader" ];
-      sets = [
+      records = [
         [
           {
-            mount_points = [ "/boot" ];
-            images = [ "ext2_x64.efi" ];
+            mount_point = "/boot";
+            root = "";
+            firmware_drivers = [ "ext2_x64.efi" ];
           }
         ]
       ];
@@ -89,26 +97,38 @@ in
   }
   {
     name =
-      "a file system on a volume of LVM hands the bootloader the volume driver "
-      + "before the driver of its format, with the mount points of its subvolumes";
+      "a btrfs on a volume of LVM hands the bootloader a record for its top level and for every "
+      + "subvolume, each with the volume driver before the driver of btrfs";
     outcome =
-      (driver_sets {
+      (file_systems {
         image_name = "btrfs_x64.efi";
         device = volume_device;
-        mount_points = [
-          null
-          "/boot"
-          "/nix"
+        mounts = [
+          (mount null)
+          {
+            mount_point = "/boot";
+            root = "/boot";
+          }
+          {
+            mount_point = "/nix";
+            root = "/nix";
+          }
         ];
-      }).sets;
+      }).records;
     expectation = [
       [
         {
-          mount_points = [
-            "/boot"
-            "/nix"
+          mount_point = "/boot";
+          root = "/boot";
+          firmware_drivers = [
+            "volume_driver_x64.efi"
+            "btrfs_x64.efi"
           ];
-          images = [
+        }
+        {
+          mount_point = "/nix";
+          root = "/nix";
+          firmware_drivers = [
             "volume_driver_x64.efi"
             "btrfs_x64.efi"
           ];
@@ -122,32 +142,34 @@ in
       + "alone, none on a partition";
     outcome = {
       partition =
-        (driver_sets {
+        (file_systems {
           image_name = null;
           device = plain_device;
-          mount_points = [ "/boot" ];
-        }).sets;
+          mounts = [ (mount "/boot") ];
+        }).records;
       volume =
-        (driver_sets {
+        (file_systems {
           image_name = null;
           device = volume_device;
-          mount_points = [ "/boot" ];
-        }).sets;
+          mounts = [ (mount "/boot") ];
+        }).records;
     };
     expectation = {
       partition = [
         [
           {
-            mount_points = [ "/boot" ];
-            images = [ ];
+            mount_point = "/boot";
+            root = "";
+            firmware_drivers = [ ];
           }
         ]
       ];
       volume = [
         [
           {
-            mount_points = [ "/boot" ];
-            images = [ "volume_driver_x64.efi" ];
+            mount_point = "/boot";
+            root = "";
+            firmware_drivers = [ "volume_driver_x64.efi" ];
           }
         ]
       ];
@@ -155,29 +177,58 @@ in
   }
   {
     name =
-      "a file system without a mount point or on a device the firmware cannot see, "
-      + "such as an opened volume of LUKS, hands the bootloader nothing";
+      "a dataset of ZFS names its root by its dataset and an @, and a device the firmware cannot "
+      + "see, such as an opened volume of LUKS, keeps the root for GRUB and states no drivers";
     outcome = {
-      unmounted = driver_sets {
-        image_name = "zfs_x64.efi";
-        device = plain_device;
-        mount_points = [ null ];
-      };
-      opened = driver_sets {
-        image_name = "ext2_x64.efi";
-        device = opened_device;
-        mount_points = [ "/boot" ];
-      };
+      dataset =
+        (file_systems {
+          image_name = "zfs_x64.efi";
+          device = plain_device;
+          mounts = [
+            {
+              mount_point = "/boot";
+              root = "/boot@";
+            }
+          ];
+        }).records;
+      opened =
+        (file_systems {
+          image_name = "ext2_x64.efi";
+          device = opened_device;
+          mounts = [ (mount "/boot") ];
+        }).records;
     };
     expectation = {
-      unmounted = {
-        receivers = [ ];
-        sets = [ ];
-      };
-      opened = {
-        receivers = [ ];
-        sets = [ ];
-      };
+      dataset = [
+        [
+          {
+            mount_point = "/boot";
+            root = "/boot@";
+            firmware_drivers = [ "zfs_x64.efi" ];
+          }
+        ]
+      ];
+      opened = [
+        [
+          {
+            mount_point = "/boot";
+            root = "";
+            firmware_drivers = null;
+          }
+        ]
+      ];
+    };
+  }
+  {
+    name = "a file system without a mount point hands the bootloader nothing";
+    outcome = file_systems {
+      image_name = "zfs_x64.efi";
+      device = plain_device;
+      mounts = [ (mount null) ];
+    };
+    expectation = {
+      receivers = [ ];
+      records = [ ];
     };
   }
   {

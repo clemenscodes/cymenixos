@@ -210,6 +210,7 @@ let
     device = field type.text { };
     mount_point = field (type.option type.text) { default = null; };
     subvolumes = field (type.map subvolume_mount) { default = { }; };
+    pool_compatibility = field (type.option type.text) { default = null; };
     writer = field (type.option type.text) { default = null; };
     installation = field (type.option file_system_installation) {
       default = null;
@@ -342,7 +343,8 @@ let
     { implementation, unlocking }:
     arguments:
     let
-      inherit (arguments) entry_path dependencies;
+      inherit (arguments) entries entry_path dependencies;
+      inherit (dependencies) enclosing;
       place = place_names entry_path;
       partition_name = elemAt place 1;
       partition = dependencies.partitions.entries.${partition_name};
@@ -353,11 +355,28 @@ let
           dependencies.pool.devices.${partition_name}.step;
       device_step =
         if length place > 2 then volume_step_name place else partition_step;
+      partition_device = container_device {
+        inherit place;
+        device = dependencies.pool.devices.${partition_name};
+        inherit (partition) encryption;
+      };
+      enclosing_device = container_device {
+        inherit place;
+        device = enclosing.devices.${entries.volume};
+        inherit (enclosing.volume_settings.${entries.volume}) encryption;
+      };
+      device =
+        if length place <= 2 then
+          partition_device
+        else if enclosing == null then
+          null
+        else
+          enclosing_device;
       volumes = dependencies.volumes.entries;
       outcome = implementation (
         arguments
         // {
-          inherit place device_step;
+          inherit place device_step device;
           step_name = subpool_step_name place;
         }
       );
@@ -806,7 +825,25 @@ in
         mount_presence file_system
         || any mount_presence (attrValues (file_system.subvolumes or { }));
       boot_file_systems = filter boot_mount_presence file_systems;
-      boot_format = (head (boot_file_systems ++ [ { format = null; } ])).format;
+      boot_file_system = head (
+        boot_file_systems
+        ++ [
+          {
+            format = null;
+            pool_compatibility = null;
+          }
+        ]
+      );
+      boot_format = boot_file_system.format;
+      compatibility_presence =
+        boot_format != "zfs" || (boot_file_system.pool_compatibility or null) != null;
+      compatibility_error = error.mismatch.type {
+        path = [ ];
+        expectation =
+          "boot files at ${files.mount_point} on a pool of ZFS "
+          + "of the compatibility grub";
+        finding = "a pool of ZFS without a compatibility";
+      };
       format_error = error.mismatch.type {
         path = [ ];
         expectation = "boot files at ${files.mount_point} on a file system the bootloader reads";
@@ -836,7 +873,8 @@ in
       else
         [ ]
     )
-    ++ (if format_presence then [ ] else [ format_error ]);
+    ++ (if format_presence then [ ] else [ format_error ])
+    ++ (if compatibility_presence then [ ] else [ compatibility_error ]);
   firmware_partitions = {
     bios_boot = {
       name = "bios_boot";

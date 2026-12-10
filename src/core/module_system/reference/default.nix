@@ -25,6 +25,7 @@ let
     "adapter"
     "collection"
     "reception"
+    "enclosing"
   ];
   chain_item = depth: stated_type: {
     key = depth;

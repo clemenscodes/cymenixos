@@ -26,9 +26,12 @@ in
     expectation = "installation";
   }
   {
-    name = "a subpool depends on its pool, partitions and volumes, never on the unlocking it feeds";
+    name =
+      "a subpool depends on its pool, partitions, volumes and the subpool "
+      + "that encloses it, never on the unlocking it feeds";
     outcome = attrNames subpool.dependencies;
     expectation = [
+      "enclosing"
       "partitions"
       "pool"
       "volumes"

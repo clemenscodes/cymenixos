@@ -47,6 +47,25 @@ let
       outer = directory (recursion self_tree.ports.outer) { };
     };
   });
+  enclosing_port =
+    dependency_type:
+    port {
+      adapters = cardinality.optional;
+      adapter_cost = cost.activation;
+      dependencies.enclosing = dependency_type;
+    };
+  enclosing_errors =
+    wrapper:
+    let
+      enclosing_tree = module_system.tree (scope {
+        outer = directory bare_port {
+          inner = directory (enclosing_port (
+            wrapper (type.enclosing enclosing_tree.ports.outer)
+          )) { };
+        };
+      });
+    in
+    map error.description enclosing_tree.errors;
   setting_tree = module_system.tree (scope {
     outer = directory setting_port {
       inner = directory (recursion setting_tree.ports.outer) { };
@@ -140,5 +159,23 @@ in
     expectation = [
       "src/outer/inner: name already a key of the node of port outer"
     ];
+  }
+  {
+    name =
+      "an enclosing place is a dependency of its own, and an option of it "
+      + "is a dependency shape, since it is nothing where nothing encloses";
+    outcome = {
+      enclosing = enclosing_errors (dependency_type: dependency_type);
+      option = enclosing_errors type.option;
+    };
+    expectation = {
+      enclosing = [ ];
+      option = [
+        (
+          "src/outer/inner: dependency enclosing is no place of adapters, "
+          + "collection, reception or enclosing node"
+        )
+      ];
+    };
   }
 ]

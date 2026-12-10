@@ -4,8 +4,7 @@
   load_option,
 }:
 let
-  inherit (builtins) concatMap elem filter;
-  inherit (packages.lib) escapeShellArgs unique;
+  inherit (packages.lib) escapeShellArgs;
   inherit (packages)
     coreutils
     e2fsprogs
@@ -151,15 +150,10 @@ in
   drivers =
     {
       efi_system_directory,
-      sets,
-      mount_point,
+      images,
       predecessors,
     }:
     let
-      boot_set_presence = set: elem mount_point set.mount_points;
-      boot_sets = filter boot_set_presence sets;
-      set_images = set: set.images;
-      images = unique (concatMap set_images boot_sets);
       directory = "${efi_system_directory}/EFI/cymenixos/${directory_name}";
       location = { inherit directory images; };
       placement = placement_program location;
@@ -178,8 +172,7 @@ in
       placement_names = map (step: step.name) placement_steps;
     in
     {
-      inherit directory images placement_steps;
-      reading = boot_sets != [ ];
+      inherit directory placement_steps;
       registration_steps = [
         (process.program_step registration_name
           "${registration}/bin/firmware-driver-registration"

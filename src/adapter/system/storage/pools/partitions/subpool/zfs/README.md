@@ -35,6 +35,18 @@ encrypted volume of LVM grows once the volume and its opening grew, and its `fre
 `zfs-free-space`, prints the free bytes of the pool, by which the reserve of the volume below the
 pool is measured, since every dataset shares that space.
 
-A dataset is no device the firmware names, so the `firmware_drivers` of every dataset is none, and
-its file system hands the bootloader no driver: boot files on a dataset reach the firmware through
-copies on the EFI system partition alone.
+Every dataset states the `firmware_drivers` of the container device of the pool, the `device` the
+core hands it, a partition or a volume of an enclosing subpool, and none where the firmware cannot
+see it, such as a volume of LUKS; its file system adds `zfs_x64.efi`, and EfiFs, with the patch of
+the package `efifs` of the platform, finds every other vdev of the pool among the block devices of
+the firmware, so a pool of several disks, striped or with raidz, is read as well.
+
+Its setting `compatibility`, none by default or `grub`, states the features the pool may use. With
+`grub`, its creation installs the file `foreign_code/grub` at `/etc/zfs/compatibility.d/grub`, where
+`zpool` looks for it, and creates the pool with `-o compatibility=grub`, and every machine of the
+pool keeps that file at the same place, so `zpool` reads the property there: the features of
+`grub2-2.12` of OpenZFS and `zstd_compress`, which GRUB 2.14 and EfiFs both read, so the pool keeps
+the compression zstd. Its interface states the compatibility, and boot files on a dataset of a pool
+without it are an error of the check of the boot files, since neither GRUB nor the firmware reads a
+pool with features beyond it. A pool keeps the compatibility of its creation, so a change of the
+setting costs an installation.

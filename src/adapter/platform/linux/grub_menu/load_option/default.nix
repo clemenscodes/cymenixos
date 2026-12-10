@@ -1,12 +1,16 @@
 { packages }:
 let
+  inherit (builtins) match;
+  inherit (packages.lib) optional;
   inherit (packages)
     coreutils
+    gawk
     gnused
     stdenvNoCC
     util-linux
     writeShellApplication
     writeText
+    zfs
     ;
   global_guid = "8be4df61-93ca-11d2-aa0d-00e098032b8c";
   volume_guid = "bf9adcd7-9cf2-4f67-974b-817efee36bb6";
@@ -375,29 +379,36 @@ let
     '';
   };
   file_system_program =
-    reading:
+    { reading, root }:
+    let
+      dataset_presence = match ".*@" root != null;
+    in
     writeShellApplication {
       name = "firmware-file-system";
       runtimeInputs = [
         checked_program
         coreutils
+        gawk
         util-linux
-      ];
+      ]
+      ++ optional dataset_presence zfs;
       text =
         if reading then
           ''
             mount_point="$1"
             source=$(findmnt --noheadings --first-only --nofsroot --output SOURCE \
               --target "$mount_point")
-            file_system_root=$(findmnt --noheadings --first-only --output FSROOT \
-              --target "$mount_point")
+            format=$(findmnt --noheadings --first-only --output FSTYPE --target "$mount_point")
+            if [ "$format" = zfs ]; then
+              pool_name="''${source%%/*}"
+              source=$(zpool list -v -H -P "$pool_name" | awk '$1 ~ /^\// { print $1; exit }')
+            fi
             if [ ! -b "$source" ]; then
               echo "firmware-file-system: $mount_point on $source, no block device" >&2
               exit 3
             fi
             block_name=$(basename "$(readlink --canonicalize "$source")")
-            device_path=$(firmware-device-path "/sys/class/block/$block_name")
-            printf '%s %s\n' "$device_path" "$file_system_root"
+            firmware-device-path "/sys/class/block/$block_name"
           ''
         else
           ''

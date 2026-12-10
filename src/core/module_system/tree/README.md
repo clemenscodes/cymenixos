@@ -16,8 +16,9 @@ with the `description` of its own directory, and `errors`: an adapter beneath an
 its port, an adapter whose name differs from its directory, a recursion to a port that is no
 ancestor of its directory, a directory named like a key of the
 node of its port, a declaration that is neither a port, an adapter nor a recursion, settings of a
-collection without an entry, a dependency that is no place of adapters, no collection and no
-reception, and the errors of the declaration of an adapter, such as a dependency it states twice.
+collection without an entry, a dependency that is no place of adapters, no collection, no
+reception and no enclosing node, and the errors of the declaration of an adapter, such as a
+dependency it states twice.
 Neither `ports` nor `nodes` contain a node below a recursion, so both stay finite.
 
 Beside the walk, the tree offers the helpers every reader of its nodes shares: `identifier`, the

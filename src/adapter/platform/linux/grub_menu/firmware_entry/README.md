@@ -20,20 +20,22 @@ root of PCI down, and the command line of the generation with `initrd=` in UTF-1
 neither `BootOrder`, where GRUB stays, nor `BootNext`.
 
 Where the firmware reads the boot files, the entry starts every generation from them, with no copy:
-`firmware-file-system` of `load_option` names the file system of the boot files, the path of its
-partition or of its volume of LVM, which the volume driver shows to the firmware, and the root of
-that file system that contains the boot files, and the entry names the kernel and the initramfs
-by their paths below that root with backslashes, the paths the list states below the mount point
-of the boot files, so a kernel at `/boot/cymenixos/<kernel>` on a volume mounted at `/boot` is
-`\cymenixos\<kernel>`. The firmware reads that file system through the drivers that the part
-`firmware_driver` registers, a volume of LVM through the volume driver and ext4, btrfs or zfs
-through EfiFs, and vfat on its own, so the place of the kernels grows with the volume and every
-generation the menu keeps has its entry.
+`firmware-file-system` of `load_option` names the device of the file system of the boot files, its
+partition, its volume of LVM, which the volume driver shows to the firmware, or for a dataset of ZFS
+a vdev of its pool, and the entry names the kernel and the initramfs by the `root` of that file
+system, which the menu hands it, followed by their paths below the mount point of the boot files,
+with backslashes: a kernel at `/boot/cymenixos/<kernel>` is `\cymenixos\<kernel>` on a file system
+mounted at `/boot` whole, `\boot\cymenixos\<kernel>` on the subvolume `boot` of btrfs and
+`\boot@\cymenixos\<kernel>` on the dataset `boot` of ZFS, the syntax of GRUB, which EfiFs is made of.
+The firmware reads that file system through the drivers that the part `firmware_driver` registers,
+a volume of LVM through the volume driver and ext4, btrfs or zfs through EfiFs, and vfat on its own,
+so the place of the kernels grows with the volume and every generation the menu keeps has its
+entry.
 
 Where the firmware cannot read the boot files, even with the drivers, the entry falls back to copies
-on the EFI system partition: where the file system has no driver set for the firmware, such as a
-dataset of ZFS, or where `firmware-file-system` refuses it at run time, such as a volume of LVM
-inside a volume of LUKS, a partition without GPT or a disk of USB. Then it copies the kernel and the
+on the EFI system partition: where the file system states no drivers for the firmware, such as one
+on a volume of LUKS, or where `firmware-file-system` refuses it at run time, such as a partition
+without GPT or a disk of USB. Then it copies the kernel and the
 initramfs unchanged to `EFI/cymenixos/<flavor>` on the EFI system partition, each named after the
 first 16 digits of its sha256, `<digest>.efi` and `<digest>.img`, so generations that share a file
 share its copy, and the entry names the copies on the path of that partition. A generation whose

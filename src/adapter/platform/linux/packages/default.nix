@@ -578,7 +578,9 @@ let
     grub2_efi = grub2_efi.overrideAttrs (previous: {
       patches = (previous.patches or [ ]) ++ [ ./foreign_code/grub-bootnext.patch ];
     });
-    efifs = callPackage ./efifs { };
+    efifs = callPackage ./efifs {
+      patches = [ ./foreign_code/efifs-device-iterate.patch ];
+    };
     volume_driver = callPackage ./volume_driver {
       source = callPackage ./volume_driver/source { };
     };

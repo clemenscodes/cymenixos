@@ -1,5 +1,6 @@
 {
   fetchgit,
+  patches,
   pkgsCross,
   stdenv,
   which,
@@ -17,6 +18,7 @@ stdenv.mkDerivation {
     fetchSubmodules = true;
     hash = "sha256-M/qsjugpQGIeHK2JLWzUvmlcYxvpONrT/R01QopXA0w=";
   };
+  inherit patches;
   nativeBuildInputs = [
     compiler
     binutils

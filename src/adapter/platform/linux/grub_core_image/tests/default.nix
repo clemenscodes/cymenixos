@@ -17,7 +17,9 @@ let
   disc_image = core_image "i386-pc-eltorito" [ "biosdisk" ];
   system_image = core_image "x86_64-efi" [ ];
   presence = pattern: text: match pattern text != null;
-  module_pattern = ".* biosdisk part_gpt part_msdos lvm ext2 btrfs fat squash4 iso9660 .* linux .*";
+  module_pattern =
+    ".* biosdisk part_gpt part_msdos lvm ext2 btrfs zfs fat squash4 iso9660 "
+    + ".* linux .*";
 in
 [
   {
@@ -43,7 +45,9 @@ in
     expectation = true;
   }
   {
-    name = "the core image reads GPT, MBR, LVM, ext4, btrfs, FAT and ISO 9660 and starts Linux";
+    name =
+      "the core image reads GPT, MBR, LVM, ext4, btrfs, ZFS, FAT and ISO 9660 "
+      + "and starts Linux";
     outcome = presence module_pattern disk_image.buildPhase;
     expectation = true;
   }

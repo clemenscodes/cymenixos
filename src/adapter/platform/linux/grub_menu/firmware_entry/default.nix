@@ -34,6 +34,7 @@ let
       list_path,
       efi_system_directory,
       file_system,
+      file_root,
     }:
     flavor:
     writeShellApplication {
@@ -60,9 +61,9 @@ let
             exit 1
           fi
           boot_location=""
-          file_system_root=""
+          file_system_root="${file_root}"
           if location_text=$(firmware-file-system "${mount_point}"); then
-            read -r boot_location file_system_root <<< "$location_text"
+            boot_location="$location_text"
           else
             location_status=$?
             if [ "$location_status" -ne 3 ]; then

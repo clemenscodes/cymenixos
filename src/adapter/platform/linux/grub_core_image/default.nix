@@ -51,6 +51,7 @@ let
       "lvm"
       "ext2"
       "btrfs"
+      "zfs"
       "fat"
       "squash4"
       "iso9660"

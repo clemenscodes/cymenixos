@@ -56,6 +56,7 @@ let
     "uhci"
     "usbms"
     "usb_keyboard"
+    "zfs"
   ];
   early_configuration = writeText "early.cfg" ''
     set check_signatures=enforce

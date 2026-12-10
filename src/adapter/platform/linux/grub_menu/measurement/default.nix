@@ -22,6 +22,7 @@ in
   firmware_flavors,
   firmware_list_path,
   file_system,
+  file_root,
 }:
 let
   flavor_entries = concatMapStrings flavor_entry firmware_flavors;
@@ -85,9 +86,9 @@ writeShellApplication {
     firmware_list="${mount_point}${firmware_list_path}"
     if [ "''${#firmware_flavors[@]}" -gt 0 ] && [ -f "$firmware_list" ]; then
       boot_location=""
-      file_system_root=""
+      file_system_root="${file_root}"
       if location_text=$(firmware-file-system "${mount_point}"); then
-        read -r boot_location file_system_root <<< "$location_text"
+        boot_location="$location_text"
       else
         location_status=$?
         if [ "$location_status" -ne 3 ]; then
@@ -152,8 +153,8 @@ writeShellApplication {
           echo "boot-measurement: $kernel loads several initramfs files" >&2
           exit 1
         fi
-        kernel_file="${mount_point}$kernel"
-        image_file="${mount_point}''${image_list[0]}"
+        kernel_file="${mount_point}''${kernel#"${file_root}"}"
+        image_file="${mount_point}''${image_list[0]#"${file_root}"}"
         kernel_hash=$(authenticode "$kernel_file")
         pcr4=$(extend "$loader_pcr" "$kernel_hash")
         options=$(

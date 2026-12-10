@@ -1,0 +1,167 @@
+--- a/src/diskcache.c
++++ b/src/diskcache.c
+@@ -59,6 +59,7 @@
+ 
+ typedef struct {
+ 	UINT8  *Data;
++	EFI_FS *Fs;
+ 	UINT64  Block;
+ 	UINT64  MediaBytes;
+ 	UINT32  MediaId;
+@@ -160,7 +161,8 @@
+ 	EFI_BLOCK_IO_MEDIA *Media = CacheMedia(Fs);
+ 	UINT64 BlockBase = Block * DISKCACHE_BLOCK_SIZE;
+ 
+-	if (Slot->Valid && Slot->Block == Block && Slot->MediaId == Media->MediaId &&
++	if (Slot->Valid && Slot->Fs == Fs && Slot->Block == Block &&
++		Slot->MediaId == Media->MediaId &&
+ 		Slot->BlockSize == Media->BlockSize && Slot->MediaBytes == MediaBytes) {
+ 		CopyMem(Dst, Slot->Data + InBlk, Len);
+ 		CacheHits++;
+@@ -176,7 +178,7 @@
+ 	}
+ 
+ 	/* Free whatever this slot held before reusing the buffer. */
+-	if (Slot->Data != NULL && (!Slot->Valid || Slot->Block != Block ||
++	if (Slot->Data != NULL && (!Slot->Valid || Slot->Fs != Fs || Slot->Block != Block ||
+ 		Slot->MediaId != Media->MediaId || Slot->BlockSize != Media->BlockSize ||
+ 		Slot->MediaBytes != MediaBytes)) {
+ 		FreePool(Slot->Data);
+@@ -205,6 +207,7 @@
+ 	}
+ 
+ 	/* Publish only once the buffer is complete. */
++	Slot->Fs = Fs;
+ 	Slot->Block = Block;
+ 	Slot->MediaId = Media->MediaId;
+ 	Slot->BlockSize = Media->BlockSize;
+--- a/src/grub_file.c
++++ b/src/grub_file.c
+@@ -34,6 +34,65 @@
+ /* Keep track of the mounted filesystems */
+ LIST_ENTRY FsListHead;
+ 
++/*
++ * Every block device the firmware offers, for a file system that spans
++ * several devices, such as a pool of ZFS: GRUB reaches them through
++ * grub_device_iterate() and grub_device_open(). A probe keeps the handle
++ * of its device and fetches its protocols anew at every iteration, since a
++ * reconnection of the controllers may install them again.
++ */
++typedef struct {
++	EFI_FS     Fs;
++	EFI_HANDLE Handle;
++} EFI_PROBE;
++
++static LIST_ENTRY ProbeListHead;
++static BOOLEAN ProbeListReady = FALSE;
++
++static EFI_PROBE *
++FindProbe(EFI_HANDLE Handle)
++{
++	EFI_PROBE *Probe;
++
++	for (Probe = (EFI_PROBE *) FORWARD_LINK_REF(ProbeListHead);
++			Probe != (EFI_PROBE *) &ProbeListHead;
++			Probe = (EFI_PROBE *) Probe->Fs.Flink) {
++		if (Probe->Handle == Handle)
++			return Probe;
++	}
++	return NULL;
++}
++
++static EFI_STATUS
++RefreshProbe(EFI_PROBE *Probe)
++{
++	EFI_STATUS Status;
++	EFI_FS *Fs = &Probe->Fs;
++
++	Fs->DevicePath = DevicePathFromHandle(Probe->Handle);
++	if (Fs->DevicePath == NULL)
++		return EFI_NO_MAPPING;
++	Status = BS->HandleProtocol(Probe->Handle, &gEfiBlockIoProtocolGuid,
++			(VOID **) &Fs->BlockIo);
++	if (EFI_ERROR(Status))
++		return Status;
++	if (!Fs->BlockIo->Media->MediaPresent)
++		return EFI_NO_MEDIA;
++	Status = BS->HandleProtocol(Probe->Handle, &gEfiBlockIo2ProtocolGuid,
++			(VOID **) &Fs->BlockIo2);
++	if (EFI_ERROR(Status))
++		Fs->BlockIo2 = NULL;
++	Status = BS->HandleProtocol(Probe->Handle, &gEfiDiskIoProtocolGuid,
++			(VOID **) &Fs->DiskIo);
++	if (EFI_ERROR(Status))
++		return Status;
++	Status = BS->HandleProtocol(Probe->Handle, &gEfiDiskIo2ProtocolGuid,
++			(VOID **) &Fs->DiskIo2);
++	if (EFI_ERROR(Status))
++		Fs->DiskIo2 = NULL;
++	return EFI_SUCCESS;
++}
++
+ grub_file_filter_t grub_file_filters_all[GRUB_FILE_FILTER_MAX];
+ grub_file_filter_t grub_file_filters_enabled[GRUB_FILE_FILTER_MAX];
+ 
+@@ -128,8 +187,38 @@
+ int
+ grub_device_iterate(grub_device_iterate_hook_t hook, void *hook_data)
+ {
+-	PrintError(L"grub_device_iterate() called\n");
+-	return 0;
++	EFI_STATUS Status;
++	EFI_HANDLE *Handles = NULL;
++	UINTN HandleCount = 0, Index;
++	EFI_PROBE *Probe;
++	int Stop = 0;
++
++	if (!ProbeListReady) {
++		InitializeListHead(&ProbeListHead);
++		ProbeListReady = TRUE;
++	}
++
++	Status = BS->LocateHandleBuffer(ByProtocol, &gEfiBlockIoProtocolGuid,
++			NULL, &HandleCount, &Handles);
++	if (EFI_ERROR(Status))
++		return 0;
++
++	for (Index = 0; Index < HandleCount && !Stop; Index++) {
++		Probe = FindProbe(Handles[Index]);
++		if (Probe == NULL) {
++			Probe = AllocateZeroPool(sizeof(EFI_PROBE));
++			if (Probe == NULL)
++				break;
++			Probe->Handle = Handles[Index];
++			InsertTailList(&ProbeListHead, (LIST_ENTRY *) &Probe->Fs);
++		}
++		if (EFI_ERROR(RefreshProbe(Probe)))
++			continue;
++		Stop = hook((const char *) Probe->Fs.DevicePath, hook_data);
++	}
++
++	FreePool(Handles);
++	return Stop;
+ }
+ 
+ grub_disk_read_hook_t grub_file_progress_hook = NULL;
+@@ -214,8 +303,19 @@
+ 		if (CompareDevicePaths(FileSystem->DevicePath, DevicePath) == 0)
+ 			break;
+ 	}
+-	if (FileSystem == (EFI_FS *) &FsListHead)
++	if (FileSystem == (EFI_FS *) &FsListHead && ProbeListReady) {
++		for (FileSystem = (EFI_FS *) FORWARD_LINK_REF(ProbeListHead);
++				FileSystem != (EFI_FS *) &ProbeListHead;
++				FileSystem = (EFI_FS *) FileSystem->Flink) {
++			if (FileSystem->DevicePath != NULL &&
++					CompareDevicePaths(FileSystem->DevicePath, DevicePath) == 0)
++				break;
++		}
++		if (FileSystem == (EFI_FS *) &ProbeListHead)
++			return NULL;
++	} else if (FileSystem == (EFI_FS *) &FsListHead) {
+ 		return NULL;
++	}
+ 
+ 	device = grub_zalloc(sizeof(struct grub_device));
+ 	if (device == NULL)

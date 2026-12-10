@@ -37,11 +37,12 @@ It receives the `measured_programs` of other ports, which a bootloader that pred
 measurement of its starts runs once it has written its menu, with the program of that measurement
 as their argument, such as the program that seals the host key of an endpoint in the TPM.
 
-It receives the `firmware_drivers` of the file systems, each the images of the drivers of UEFI
-through which the firmware reads one file system, with its mount points, and a bootloader that the
-firmware of UEFI starts loads the drivers of the file system whose mount point is the `mount_point`
-of its `files`, so the firmware reads the boot files itself, as the part `firmware_driver` of the
-menu of GRUB does for `grub_efi`. A bootloader of another firmware ignores them.
+It receives the `file_systems` of the file systems, one for every mount point, with its `root` in
+the syntax of the readers of GRUB and the drivers of UEFI through which the firmware reads it. A
+bootloader names its boot files by the root of the file system at the `mount_point` of its `files`,
+and a bootloader that the firmware of UEFI starts loads its drivers, so the firmware reads the boot
+files itself, as the menu of GRUB does for `grub_efi`. A bootloader of another firmware ignores the
+drivers.
 
 It receives the `growths` of other ports, the programs that grow the volume of the boot files, such
 as `volume-growth-system-boot-files` of `platform.volume_growth` for a volume with a rule of

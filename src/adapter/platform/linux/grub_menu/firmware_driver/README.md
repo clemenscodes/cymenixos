@@ -5,14 +5,13 @@ of the boot files before it starts anything, so the entries of the firmware star
 from the boot files themselves, as the part `firmware_entry` states. Only a GRUB with an EFI system
 partition, `grub_efi`, has it.
 
-The bootloader receives `firmware_drivers` from the file systems, each the images of the drivers
-through which the firmware reads one file system with its mount points, as the part
-`firmware_driver` of `file_system_declarations` states. The part takes the images of every file
-system whose mount point is the mount point of the boot files, in their order and each once, so the
-volume driver of a volume of LVM comes before the driver of EfiFs of the format, such as
-`ext2_x64.efi`, and states in `reading` whether such a file system exists at all, even one that
-needs no driver, as vfat on a partition: the firmware reads the boot files then, and `load_option`
-yields its `firmware-file-system` for them. It yields two steps of the plan `signature`.
+The menu of GRUB takes, through its `file_reading`, the record of `file_systems` whose mount point is
+the mount point of the boot files, as the part `boot_file_system` of `file_system_declarations`
+states it, and hands its drivers to this part in their order and each once, so the volume driver of
+a volume of LVM comes before the driver of EfiFs of the format, such as `ext2_x64.efi`. A record
+whose drivers are none, as on a volume of LUKS, or no record at all leaves the part without
+drivers, and the firmware then does not read the boot files. It yields two steps of the plan
+`signature`.
 
 `firmware driver placement`, the program `firmware-driver-placement`, runs before the step
 `boot_signature` and copies every image to `EFI/cymenixos/drivers/<name>` on the EFI system

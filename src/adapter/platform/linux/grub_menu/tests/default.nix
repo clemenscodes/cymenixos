@@ -69,24 +69,24 @@ let
   selection_directory = "/nix/store/[^/]*-firmware-selection-eac/bin";
   selection_pattern = "${selection_directory}/firmware-selection-eac";
   presence = pattern: text: match pattern text != null;
-  driver_sets = [
+  boot_drivers = [
+    "/volume/volume_driver_x64.efi"
+    "/efifs/ext2_x64.efi"
+    "/volume/volume_driver_x64.efi"
+  ];
+  driver_file_systems = [
     {
-      mount_points = [ "/boot/" ];
-      images = [
-        "/volume/volume_driver_x64.efi"
-        "/efifs/ext2_x64.efi"
-      ];
+      mount_point = "/boot/";
+      root = "";
+      firmware_drivers = boot_drivers;
     }
     {
-      mount_points = [ "/" ];
-      images = [ "/efifs/zfs_x64.efi" ];
-    }
-    {
-      mount_points = [ "/boot/" ];
-      images = [ "/volume/volume_driver_x64.efi" ];
+      mount_point = "/";
+      root = "";
+      firmware_drivers = [ "/efifs/zfs_x64.efi" ];
     }
   ];
-  driver_contributions = [ { firmware_drivers = driver_sets; } ];
+  driver_contributions = [ { file_systems = driver_file_systems; } ];
   driver_outcome = grub_menu.outcome {
     inherit node;
     contributions = driver_contributions;
@@ -102,22 +102,31 @@ let
     inherit (cymenixos) packages process;
     inherit load_option;
   };
-  driver_part =
-    sets:
-    firmware_driver.drivers {
-      efi_system_directory = "/efi";
+  driverless_part = firmware_driver.drivers {
+    efi_system_directory = "/efi";
+    images = [ ];
+    predecessors = [ ];
+  };
+  boot_reading =
+    file_systems:
+    grub_menu.file_reading {
+      inherit file_systems;
       mount_point = "/boot/";
-      inherit sets;
-      predecessors = [ ];
     };
-  boot_part = driver_part driver_sets;
-  driverless_part = driver_part [ ];
-  vfat_part = driver_part [
+  dataset_file_systems = [
     {
-      mount_points = [ "/boot/" ];
-      images = [ ];
+      mount_point = "/boot/";
+      root = "/boot@";
+      firmware_drivers = [ "/efifs/zfs_x64.efi" ];
     }
   ];
+  dataset_template = dataset_outcome.interface.menu.entry_template;
+  dataset_outcome = grub_menu.outcome {
+    inherit node;
+    contributions = [ { file_systems = dataset_file_systems; } ];
+    settings = fill { };
+    efi_system_directory = "/efi";
+  };
   bios_driver_outcome = outcome {
     signature.public_keys = [ "/keys/card.gpg" ];
   } driver_contributions;
@@ -335,28 +344,71 @@ in
     name =
       "the firmware loads the drivers of the file system of the boot files alone, each once, "
       + "the volume driver before the driver of the file system, and reads the boot files";
-    outcome = {
-      inherit (boot_part) images directory reading;
-    };
+    outcome = boot_reading driver_file_systems;
     expectation = {
+      root = "";
+      reading = true;
       images = [
         "/volume/volume_driver_x64.efi"
         "/efifs/ext2_x64.efi"
       ];
-      directory = "/efi/EFI/cymenixos/drivers";
-      reading = true;
     };
   }
   {
     name = "vfat on a partition needs no driver, and the firmware still reads the boot files there";
+    outcome = boot_reading [
+      {
+        mount_point = "/boot/";
+        root = "";
+        firmware_drivers = [ ];
+      }
+    ];
+    expectation = {
+      root = "";
+      reading = true;
+      images = [ ];
+    };
+  }
+  {
+    name =
+      "boot files on a file system the firmware cannot see, or on none it knows, "
+      + "are read by no driver";
+    outcome = map boot_reading [
+      [
+        {
+          mount_point = "/boot/";
+          root = "/boot";
+          firmware_drivers = null;
+        }
+      ]
+      [ ]
+    ];
+    expectation = [
+      {
+        root = "/boot";
+        reading = false;
+        images = [ ];
+      }
+      {
+        root = "";
+        reading = false;
+        images = [ ];
+      }
+    ];
+  }
+  {
+    name =
+      "boot files on a dataset of ZFS put its root before every path of the menu of GRUB, "
+      + "as GRUB names a file of a dataset";
     outcome = {
-      inherit (vfat_part) images reading;
-      placement = step_names vfat_part.placement_steps;
+      inherit (dataset_outcome) menu_search_path;
+      kernel = presence ".*linux /boot@@kernel@ .*" dataset_template;
+      initramfs = presence ".*initrd /boot@@initramfs@.*" dataset_template;
     };
     expectation = {
-      images = [ ];
-      reading = true;
-      placement = [ ];
+      menu_search_path = "/boot@/grub/grub.cfg";
+      kernel = true;
+      initramfs = true;
     };
   }
   {
@@ -366,12 +418,10 @@ in
     outcome = {
       placement = step_names driverless_part.placement_steps;
       registration = step_names driverless_part.registration_steps;
-      inherit (driverless_part) reading;
     };
     expectation = {
       placement = [ ];
       registration = [ "firmware driver registration" ];
-      reading = false;
     };
   }
   {

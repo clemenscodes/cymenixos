@@ -15,7 +15,7 @@ let
     structure
     type
     ;
-  inherit (packages.lib) escapeShellArg optionalString;
+  inherit (packages.lib) escapeShellArg optional optionalString;
   inherit (packages)
     aggregateModules
     coreutils
@@ -52,10 +52,22 @@ let
     ${module_text}${zfs_presence.pool}
   '';
   layout_words = layout: optionalString (layout != null) "${layout} ";
+  compatibility_directory = "/etc/zfs/compatibility.d";
+  compatibility_files.grub = ./foreign_code/grub;
+  compatibility_text =
+    compatibility:
+    optionalString (compatibility != null) ''
+      install -D --mode=0644 ${compatibility_files.${compatibility}} \
+        "${compatibility_directory}/${compatibility}"
+    '';
+  compatibility_words =
+    compatibility:
+    optionalString (compatibility != null) "-o compatibility=${compatibility} ";
   installation_programs =
     {
       pool_name,
       layout,
+      compatibility,
       volumes,
     }:
     let
@@ -110,7 +122,9 @@ let
               exit 1
             fi
           done
-          zpool create -o ashift=12 -O mountpoint=none -O canmount=off -O compression=zstd \
+          ${compatibility_text compatibility}zpool create -o ashift=12 \
+            ${compatibility_words compatibility}\
+            -O mountpoint=none -O canmount=off -O compression=zstd \
             -O acltype=posixacl -O xattr=sa -O atime=off "$pool_name" ${layout_words layout}"$@"
         '';
       };
@@ -220,6 +234,10 @@ adapter {
           default = null;
           cost = cymenixos.cost.installation;
         };
+    compatibility = field (type.option (type.enumeration [ "grub" ])) {
+      default = null;
+      cost = cymenixos.cost.installation;
+    };
   };
   implementation = cymenixos.storage.implementation.subpool {
     inherit (ports.system.storage) unlocking;
@@ -228,6 +246,7 @@ adapter {
         node,
         settings,
         dependencies,
+        device,
         device_step,
         step_name,
         ...
@@ -249,14 +268,15 @@ adapter {
           retry = cymenixos.storage.device_retry;
         };
         volumes = dependencies.volumes.entries;
+        container_drivers = if device == null then null else device.firmware_drivers;
         volume_device = volume: _: {
           path = "${node.name}/${volume}";
           step = step_name;
-          firmware_drivers = null;
+          firmware_drivers = container_drivers;
         };
         installation = installation_programs {
           pool_name = node.name;
-          inherit (settings) layout;
+          inherit (settings) layout compatibility;
           inherit volumes;
         };
       in
@@ -264,6 +284,7 @@ adapter {
         interface = {
           devices = mapAttrs volume_device volumes;
           volume_kind = "dataset";
+          inherit (settings) compatibility;
           inherit installation;
         };
         contributions = [
@@ -272,6 +293,10 @@ adapter {
           })
           (contribution ports.flavors.base.hierarchy {
             programs = [ zfs ];
+            configuration_files = optional (settings.compatibility != null) {
+              path = "${compatibility_directory}/${settings.compatibility}";
+              source = "${compatibility_files.${settings.compatibility}}";
+            };
           })
           (contribution ports.flavors.startup.initramfs {
             modules.start = [ "zfs" ];

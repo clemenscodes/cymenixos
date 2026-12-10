@@ -4,8 +4,9 @@ The types of values and places: `text`, `integer`, `boolean`, `derivation`, `lis
 `option`, `enumeration`, a structure from `structure`, `entry`, the name of an entry of a
 collection, `selection`, the name of one of the adapters a port of a list of adapters selects, `port`, a port of the tree by its value, such as the port a service depends on,
 `adapter`, the place of
-exactly one adapter of a port, `collection`, the place of the collection of a port, and
-`reception`, the place of the contributions a port receives. `errors`
+exactly one adapter of a port, `collection`, the place of the collection of a port,
+`reception`, the place of the contributions a port receives, and `enclosing`, the place of the
+nearest instance of a port that encloses the dependent, which is nothing where none does. `errors`
 checks a value against a type and returns every error with its path, and `specification_errors`
 runs every specification of every structure the walk reaches.
 

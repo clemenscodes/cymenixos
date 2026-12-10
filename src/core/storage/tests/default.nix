@@ -82,6 +82,41 @@ let
         volumes.entries = volumes;
       };
     };
+  nested_subpool_device =
+    enclosing:
+    let
+      implementation = storage.implementation.subpool {
+        unlocking = unlocking_port;
+        implementation =
+          { device, ... }:
+          {
+            interface = {
+              inherit device;
+              volume_kind = "block_device";
+              devices = { };
+            };
+          };
+      };
+      outcome = implementation {
+        node = { };
+        entries.volume = "root";
+        entry_path = volume_path [
+          "vault"
+          "root"
+        ];
+        dependencies = {
+          pool.devices.disk = plaintext_device;
+          partitions.entries.disk.encryption = "plaintext";
+          volumes.entries = { };
+          inherit enclosing;
+        };
+      };
+    in
+    outcome.interface.device;
+  enclosing_subpool = encryption: {
+    devices.root = volume_device "root";
+    volume_settings.root = volume_record encryption;
+  };
   subpool_steps =
     arguments:
     let
@@ -358,6 +393,25 @@ in
       path = "/dev/mapper/system-disk-vault-root";
       step = "unlocking system-disk-vault-root";
       firmware_drivers = null;
+    };
+  }
+  {
+    name =
+      "a subpool of a volume receives the container device of that volume, "
+      + "from the subpool that encloses it";
+    outcome = {
+      plaintext = nested_subpool_device (enclosing_subpool "plaintext");
+      ciphertext = nested_subpool_device (enclosing_subpool "ciphertext");
+      unenclosed = nested_subpool_device null;
+    };
+    expectation = {
+      plaintext = volume_device "root";
+      ciphertext = {
+        path = "/dev/mapper/system-disk-vault-root";
+        step = "unlocking system-disk-vault-root";
+        firmware_drivers = null;
+      };
+      unenclosed = null;
     };
   }
   {
@@ -1118,5 +1172,42 @@ in
         + "found the format ext4"
       )
     ];
+  }
+  {
+    name =
+      "boot files on a dataset of ZFS require a pool of the compatibility grub, "
+      + "which GRUB and the firmware read";
+    outcome =
+      let
+        zfs_arguments =
+          compatibility:
+          boot_arguments {
+            kinds = [ "efi_system" ];
+            installation.efi_system = "/trees/efi_system";
+            boot_format = "zfs";
+          }
+          // {
+            file_systems = [
+              {
+                format = "zfs";
+                mount_point = "/boot";
+                pool_compatibility = compatibility;
+              }
+            ];
+          };
+      in
+      {
+        absent = map error_description (storage.boot_errors (zfs_arguments null));
+        stated = storage.boot_errors (zfs_arguments "grub");
+      };
+    expectation = {
+      absent = [
+        (
+          "the configuration: expected boot files at /boot on a pool of ZFS of the compatibility "
+          + "grub, found a pool of ZFS without a compatibility"
+        )
+      ];
+      stated = [ ];
+    };
   }
 ]

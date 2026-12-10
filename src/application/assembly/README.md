@@ -59,3 +59,9 @@ that names one name of a placeholder reaches the instances whose innermost name 
 one that names a list of names reaches the instances whose path of that placeholder is that list.
 Every implementation receives `entry_path`, the steps of the path of its instance, beside
 `entries`, the innermost name of every placeholder.
+
+A dependency of the type `type.enclosing` resolves to the nearest instance of its port whose path
+is a strict prefix of the path of the dependent, or to `null` where there is none or where that
+nearest node selects no adapter. That instance is a predecessor of the dependent, so a node never
+depends on itself, a sibling or a deeper node through it, and an enclosing node that depends on
+the node it encloses is a cycle.

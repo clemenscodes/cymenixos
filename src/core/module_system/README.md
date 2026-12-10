@@ -44,3 +44,12 @@ the mounts above read `system.disk.vault` and `system.disk.vault.root` apart. A 
 every depth, and one that names a list, such as `{ volume = [ "vault" "root" ]; }`, reaches only the
 node whose path of that placeholder is that list. Where nothing recurses, every rule is the rule of
 a tree without recursion.
+
+A port reads the node that encloses it through the dependency `type.enclosing <port>`: the nearest
+instance of that port whose path in the configuration contains the path of the dependent, so the
+subpool below the volume `vault` reads the subpool that contains `vault`, never itself, a sibling or a
+deeper subpool. Where no node of that port encloses the dependent, as for the outermost subpool,
+or where the nearest one selects no adapter, the dependency is `null`. Since nothing is a regular
+value of it, `type.enclosing` is never wrapped in `type.option`, and the tree refuses that wrapper
+as a dependency shape. The enclosing node is a predecessor of the dependent, so the assembly
+orders it first, and an enclosing node that depends on the node it encloses is a cycle.

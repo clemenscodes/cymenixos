@@ -27,16 +27,19 @@ let
     prepended_archives = list_field type.text;
     firmware = list_field type.text;
   };
-  firmware_driver_set = structure "firmware driver set" {
-    mount_points = list_field type.text;
-    images = list_field type.text;
+  boot_file_system = structure "boot file system" {
+    mount_point = field type.text { };
+    root = field type.text { default = ""; };
+    firmware_drivers = field (type.option (type.list type.text)) {
+      default = null;
+    };
   };
   boot_work = structure "boot work" {
     early_files = list_field early_file;
     growths = list_field type.text;
     measured_programs = list_field type.text;
     firmware_entries = list_field type.text;
-    firmware_drivers = list_field firmware_driver_set;
+    file_systems = list_field boot_file_system;
   };
   module_set = structure "module set" {
     path = list_field type.text;

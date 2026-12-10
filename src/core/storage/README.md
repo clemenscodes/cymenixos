@@ -38,7 +38,8 @@ The structures and the decisions that the ports of `system.storage` share.
   file system of a partition and of the file system of a volume: the mount point, none where only
   parts of the file system are mounted, the options of every mount, the `owner` of the root of the
   mounted file system, none by default, the format, the device, and
-  the `subvolume_mount` of every subvolume by its name, and the `writer`, none where the format
+  the `subvolume_mount` of every subvolume by its name, the `pool_compatibility`, the
+  compatibility of the pool of a dataset of ZFS, none elsewhere, and the `writer`, none where the format
   writes no image, the program that writes the file system with the tree of a directory, its first
   argument, into a file, its second, of the size that file has, or of its own size where the format
   is read only, run by root or under fakeroot, so a writer of a disk knows no tool of a format,
@@ -58,7 +59,8 @@ as `256M`, or a share above 0 and at most 100 percent, such as `33.3%`, and no p
 system after one that takes the rest. `boot_errors` checks a bootloader against the pool of the
 root: it fills every boot partition the pool has, the pool has one it can fill, a disk of MBR
 keeping the code for the BIOS in its gap, and the file system at the mount point of its boot files
-is of a format it reads.
+is of a format it reads, and of a pool whose `pool_compatibility` is stated where it is a dataset
+of ZFS, since GRUB and the firmware read no pool whose features go beyond it.
 
 `installation_status` is the status with which the `probe` of every layer of the storage ends, so
 the program that installs the storage knows no tool: 0, the `presence` of the layer as the
@@ -94,7 +96,11 @@ implementation below a volume the container device of the volume, from the devic
 states and the encryption the collection of its volumes states. `implementation.subpool` hands a
 subpool its `place`, its `step_name` and its `device_step`, the step after which its devices
 exist: below a partition the step that opens the partition where it is `ciphertext`, else the step
-of the device of its pool; below a volume the step of that volume, at any depth. It adds the
+of the device of its pool; below a volume the step of that volume, at any depth. It hands it its
+`device` as well: below a partition the container device of the partition, and below a volume the
+container device of that volume, from the device the enclosing subpool, its dependency
+`enclosing`, states for the volume and the encryption its `volume_settings` state, or nothing
+where no subpool encloses it. It adds the
 settings of its volumes to its interface as `volume_settings`, and it contributes every
 `ciphertext` volume to the unlocking as an encrypted place with the device the subpool states for
 it. A subpool whose `volume_kind` is `dataset` refuses a volume that is `ciphertext` or states a

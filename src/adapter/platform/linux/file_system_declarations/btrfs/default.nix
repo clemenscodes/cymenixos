@@ -1,10 +1,9 @@
 { cymenixos }:
 let
   mount_ownership = import ../ownership { inherit cymenixos; };
-  firmware_driver_contribution = import ../firmware_driver { inherit cymenixos; };
+  boot_file_system = import ../boot_file_system { inherit cymenixos; };
   inherit (builtins)
     attrNames
-    attrValues
     catAttrs
     concatMap
     concatStringsSep
@@ -454,9 +453,17 @@ in
         programs = [ btrfs-progs ];
       };
       firmware_driver = "btrfs_x64.efi";
-      subvolume_mount_points = catAttrs "mount_point" (
-        attrValues settings.subvolumes
-      );
+      boot_subvolume_mount = name: {
+        inherit (settings.subvolumes.${name}) mount_point;
+        root = "/${name}";
+      };
+      boot_mounts = [
+        {
+          mount_point = top_level_mount_point;
+          root = "";
+        }
+      ]
+      ++ map boot_subvolume_mount subvolume_names;
       top_level_mounts = optional (top_level_mount_point != null) {
         mount_point = top_level_mount_point;
         options = top_level_options;
@@ -494,10 +501,10 @@ in
         })
       ]
       ++ mount_ownership node
-      ++ firmware_driver_contribution {
+      ++ boot_file_system {
         image_name = firmware_driver;
         inherit device;
-        mount_points = [ top_level_mount_point ] ++ subvolume_mount_points;
+        mounts = boot_mounts;
       };
     };
 }

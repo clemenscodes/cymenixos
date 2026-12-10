@@ -39,4 +39,23 @@ in
       true
     ];
   }
+  {
+    name =
+      "the GRUB of the flash reads every format of the boot files that the menu of GRUB names, "
+      + "ext4, btrfs and ZFS on LVM and LUKS";
+    outcome = map text_presence [
+      " ext2 "
+      " btrfs "
+      " lvm "
+      " luks2 "
+      " zfs"
+    ];
+    expectation = [
+      true
+      true
+      true
+      true
+      true
+    ];
+  }
 ]

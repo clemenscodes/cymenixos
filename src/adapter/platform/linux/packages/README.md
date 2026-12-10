@@ -73,7 +73,8 @@ machine of CymenixOS, since building them anew builds the whole system anew.
 restarts, since no command of GRUB writes that variable.
 `efifs` and `volume_driver` are packages of the platform of their own, not fixes of nixpkgs: the
 drivers of UEFI of EfiFs and of the repository `volume-driver`, through which the firmware reads the
-file system of the boot files and the volume of LVM below it, as their own READMEs state.
+file system of the boot files and the volume of LVM below it, as their own READMEs state; `efifs`
+takes `foreign_code/efifs-device-iterate.patch`, so its reader of ZFS finds every vdev of a pool.
 `yubikey-touch-detector` gains the switch `YUBIKEY_TOUCH_DETECTOR_NOSSH` of
 `foreign_code/touch-detector-ssh-watcher.patch`, which keeps it from moving the socket of the agent
 of SSH aside for a proxy that fails once that agent restarts. `podman` links the

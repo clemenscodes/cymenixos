@@ -1,7 +1,7 @@
 { cymenixos }:
 let
   mount_ownership = import ../ownership { inherit cymenixos; };
-  firmware_driver_contribution = import ../firmware_driver { inherit cymenixos; };
+  boot_file_system = import ../boot_file_system { inherit cymenixos; };
   inherit (builtins) concatStringsSep substring;
   inherit (cymenixos.packages)
     coreutils
@@ -195,10 +195,15 @@ in
           optional mount_presence module_contribution
           ++ optional mount_presence mount_contribution
           ++ mount_ownership node
-          ++ firmware_driver_contribution {
+          ++ boot_file_system {
             image_name = firmware_driver;
             inherit device;
-            mount_points = [ mount_point ];
+            mounts = [
+              {
+                inherit mount_point;
+                root = "";
+              }
+            ];
           };
       };
     in

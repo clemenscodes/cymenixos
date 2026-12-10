@@ -1,0 +1,25 @@
+# The features of a pool of ZFS that carries boot files of CymenixOS: those of grub2-2.12 of
+# OpenZFS, which GRUB 2.14 reads, and zstd_compress, which GRUB 2.14 and EfiFs 1.13 read too.
+allocation_classes
+async_destroy
+block_cloning
+bookmarks
+device_rebuild
+embedded_data
+empty_bpobj
+enabled_txg
+extensible_dataset
+filesystem_limits
+hole_birth
+large_blocks
+livelist
+log_spacemap
+lz4_compress
+project_quota
+resilver_defer
+spacemap_histogram
+spacemap_v2
+userobj_accounting
+zilsaxattr
+zpool_checkpoint
+zstd_compress

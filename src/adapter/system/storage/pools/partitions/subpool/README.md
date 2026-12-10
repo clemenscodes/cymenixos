@@ -4,7 +4,8 @@ The port `system.storage.pools.(pool).partitions.(partition).subpool`: a pool in
 or inside a volume, with its `name` and the volumes of its own, such as a volume group of LVM or a
 pool of ZFS. A volume states it again through the recursion `volumes/subpool`, so subpools nest to
 any depth. It reads its pool, the collection of the partitions and the volumes of its collection,
-and it depends on no unlocking: it contributes its encrypted volumes to the unlocking, and the
+and below a volume, through `enclosing`, the subpool that encloses it, never itself. It depends
+on no unlocking: it contributes its encrypted volumes to the unlocking, and the
 unlocking that it read as well would close a cycle. The device below it is the place of its
 `entry_path`, and `implementation.subpool` of `src/core/storage` hands it the step after which that
 device exists: the step that opens its partition where the partition is `ciphertext`, else the
@@ -13,7 +14,9 @@ device of its pool, and below a volume the step `volume <place>` of that volume,
 Its interface states the block device of every volume by the name of the volume, with the early
 step after which it exists, and its `volume_kind`, `block_device` where every volume is a block
 device that a file system, an encryption or a subpool can take, or `dataset`, such as a dataset of
-ZFS, which takes none of them and no rule of growth. A subpool of block devices states for every
+ZFS, which takes none of them and no rule of growth, and its `compatibility`, none by default, the
+set of features its pool keeps to, such as `grub` for a pool of ZFS that GRUB and the firmware
+read. A subpool of block devices states for every
 volume a step `volume <place>`, after which the device of the volume exists, opened where the
 volume is `ciphertext`, so a subpool below that volume waits for it. Its interface also states
 `volume_settings`, the settings of its volumes, which the core adds, so the storage, which depends

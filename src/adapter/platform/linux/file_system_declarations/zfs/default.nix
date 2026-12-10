@@ -2,7 +2,7 @@
 let
   zfs_presence = import ../../zfs_presence { };
   mount_ownership = import ../ownership { inherit cymenixos; };
-  firmware_driver_contribution = import ../firmware_driver { inherit cymenixos; };
+  boot_file_system = import ../boot_file_system { inherit cymenixos; };
   inherit (builtins) concatStringsSep;
   inherit (cymenixos.packages)
     coreutils
@@ -106,6 +106,8 @@ in
       node,
       settings,
       device,
+      entries,
+      dependencies,
       ...
     }:
     let
@@ -155,6 +157,7 @@ in
         format = "zfs";
         device = dataset;
         inherit mount_point installation;
+        pool_compatibility = dependencies.subpool.compatibility;
       };
       contributions = [
         (contribution cymenixos.ports.flavors.base.hierarchy {
@@ -165,10 +168,15 @@ in
         })
       ]
       ++ mount_ownership node
-      ++ firmware_driver_contribution {
+      ++ boot_file_system {
         image_name = firmware_driver;
         inherit device;
-        mount_points = [ mount_point ];
+        mounts = [
+          {
+            inherit mount_point;
+            root = "/${entries.volume}@";
+          }
+        ];
       };
     };
 }

@@ -37,6 +37,7 @@ port {
     pool = type.adapter pools;
     partitions = type.collection pools.partitions;
     volumes = type.collection pools.partitions.subpool.volumes;
+    enclosing = type.enclosing pools.partitions.subpool;
   };
   settings = structure "subpool" {
     name = structure.field type.text { cost = cost.installation; };
@@ -52,6 +53,7 @@ port {
       "block_device"
       "dataset"
     ]) { };
+    compatibility = structure.field (type.option type.text) { default = null; };
     writer = structure.field (type.option writer) { default = null; };
     installation = structure.field (type.option installation) {
       default = null;

@@ -10,5 +10,7 @@ owner names it.
 
 Every declaration states its `firmware_driver`, the driver of EfiFs that reads its format:
 `ext2_x64.efi` for ext4, `btrfs_x64.efi` for btrfs, `zfs_x64.efi` for zfs, and none for vfat, which
-the firmware reads itself. Its part `firmware_driver` hands that driver, after the drivers of the
-device below it, to the bootloader with the mount points of the file system.
+the firmware reads itself. Its part `boot_file_system` hands the bootloader every mount point of the
+file system with its root in the syntax of GRUB and that driver after the drivers of the device
+below it. The declaration of zfs states as well the compatibility of its pool, which the check of
+the boot files reads.

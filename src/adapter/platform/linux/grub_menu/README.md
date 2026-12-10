@@ -58,9 +58,14 @@ the number of the generation modulo 256, and two flavors in one block are an err
 `firmware_entries`. A GRUB without that partition, as `grub_bios` and `grub_libreboot`, refuses
 every firmware entry with an error at `firmware_entries.<flavor>`.
 
-It receives the `firmware_drivers` of the file systems and, where it has an EFI system partition,
-runs its part `firmware_driver` in the plan `signature`: the drivers of the file system whose mount
-point is the mount point of the boot files go to `EFI/cymenixos/drivers` before the signature, which
+It receives the `file_systems` of the file systems, and `file_reading` takes the one at the mount
+point of the boot files: its `root`, the path of that mount point in the syntax of GRUB, such as
+`/boot` for a subvolume of btrfs or `/boot@` for a dataset of ZFS, starts every path of the menu,
+the kernel and the initramfs of every entry through the template, the menu that the core image
+searches, the environment block and the files of the appearance, so GRUB reads its boot files on
+every file system it reads, ext4, btrfs, vfat, squashfs and zfs. Where it has an EFI system
+partition, it runs its part `firmware_driver` in the plan `signature`: the drivers of that file
+system go to `EFI/cymenixos/drivers` before the signature, which
 signs them with GRUB and the kernels, and become entries `Driver####` of the firmware after it, so
 the entries of the firmware start every generation from the boot files themselves. Its part
 `load_option` names the files and writes the variables for both parts. A GRUB without that

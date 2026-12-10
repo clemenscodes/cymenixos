@@ -56,9 +56,10 @@ of a volume runs it first, and the layers above the volume follow, as the README
 `system.storage.pools.(pool).partitions.(partition).subpool.volumes.(volume)` states. Its
 `free_space`, `lvm-free-space`, prints the free bytes of the group.
 
-Every volume of its interface states the image of `volume_driver` of the platform,
+Every volume of its interface states the drivers of the container device of the group, the
+`device` the core hands it, followed by the image of `volume_driver` of the platform,
 `volume_driver_x64.efi`, in its `firmware_drivers`, since the firmware sees no volume of LVM without
-that driver. The file system on the volume hands it to the bootloader before its own driver, so the
+that driver, and none where the firmware cannot see the container, such as a volume of LUKS. The file system on the volume hands it to the bootloader before its own driver, so the
 firmware of a GRUB of UEFI loads it where the boot files live on such a volume, and no driver
 otherwise. The subpool itself contributes no driver, since only the file system knows its mount
 point and only the bootloader knows the mount point of the boot files.

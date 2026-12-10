@@ -6,8 +6,10 @@ let
     attrValues
     concatStringsSep
     dirOf
+    filter
     genList
     hashString
+    head
     length
     listToAttrs
     mapAttrs
@@ -120,6 +122,26 @@ let
     }
   '';
   firmware_list_path = "/boot/grub/firmware-entries";
+  file_reading =
+    { file_systems, mount_point }:
+    let
+      boot_presence = file_system: file_system.mount_point == mount_point;
+      boot_file_system = head (
+        filter boot_presence file_systems
+        ++ [
+          {
+            root = "";
+            firmware_drivers = null;
+          }
+        ]
+      );
+      reading = boot_file_system.firmware_drivers != null;
+    in
+    {
+      inherit (boot_file_system) root;
+      inherit reading;
+      images = if reading then unique boot_file_system.firmware_drivers else [ ];
+    };
   menu_path = "/boot/grub/grub.cfg";
   outcome =
     {
@@ -135,14 +157,22 @@ let
     }:
     let
       inherit (node) files menu;
-      menu_location = boot_menu.location files.mount_point;
+      boot_reading = file_reading {
+        file_systems = contribution.values [ "file_systems" ] contributions;
+        inherit (files) mount_point;
+      };
+      file_root = boot_reading.root;
+      firmware_reading = boot_reading.reading;
+      firmware_images = boot_reading.images;
+      mount_location = boot_menu.location files.mount_point;
+      menu_location = path: file_root + mount_location path;
       early_files = contribution.values [ "early_files" ] contributions;
       measured_programs = contribution.values [ "measured_programs" ] contributions;
       measurement_program = measurement {
         inherit (files) mount_point;
         inherit menu_path efi_loader;
         firmware_flavors = attrNames firmware_entry_parts;
-        inherit firmware_list_path file_system;
+        inherit firmware_list_path file_system file_root;
       };
       measurement_path = "${measurement_program}/bin/boot-measurement";
       measured_step =
@@ -155,7 +185,7 @@ let
       firmware_entries = contribution.values [ "firmware_entries" ] contributions;
       firmware_entry_location = {
         inherit (files) mount_point;
-        inherit efi_system_directory file_system;
+        inherit efi_system_directory file_system file_root;
         list_path = firmware_list_path;
       };
       firmware_entry_part = flavor: {
@@ -202,14 +232,15 @@ let
         if firmware_entry_presence then
           firmware_driver.drivers {
             inherit efi_system_directory;
-            inherit (files) mount_point;
-            sets = contribution.values [ "firmware_drivers" ] contributions;
+            images = firmware_images;
             predecessors = signature_names;
           }
         else
           null;
-      file_system_reading = drivers != null && drivers.reading;
-      file_system = load_option.file_system file_system_reading;
+      file_system = load_option.file_system {
+        reading = drivers != null && firmware_reading;
+        root = file_root;
+      };
       driver_directory = if drivers == null then null else drivers.directory;
       driver_placement_steps =
         if drivers == null then [ ] else drivers.placement_steps;
@@ -250,12 +281,14 @@ let
       ];
       initrd_lines =
         if early_files == [ ] then
-          guarded_initrd "@initramfs@"
+          guarded_initrd "${file_root}@initramfs@"
         else
           [ "if [ -f ${menu_archive} ]; then" ]
-          ++ map (line: "  " + line) (guarded_initrd "@initramfs@ ${menu_archive}")
+          ++ map (line: "  " + line) (
+            guarded_initrd "${file_root}@initramfs@ ${menu_archive}"
+          )
           ++ [ "else" ]
-          ++ map (line: "  " + line) (guarded_initrd "@initramfs@")
+          ++ map (line: "  " + line) (guarded_initrd "${file_root}@initramfs@")
           ++ [ "fi" ];
       initrd_text = concatMapStrings indented_line initrd_lines;
       signature_part = signature {
@@ -348,7 +381,7 @@ let
           entry_template = ''
             menuentry "@title@" --id @identifier@ {
               set gfxpayload=keep
-            ${entry_commands}  linux @kernel@ @parameters@
+            ${entry_commands}  linux ${file_root}@kernel@ @parameters@
             ${initrd_text}}
           '';
           group_template = ''
@@ -384,6 +417,7 @@ let
           "btrfs"
           "vfat"
           "squashfs"
+          "zfs"
         ];
         early_archive =
           if archive_part.writer == null then
@@ -401,5 +435,5 @@ in
     entry_commands = list_field type.text;
     signature = field (type.option signature_settings) { default = null; };
   };
-  inherit outcome;
+  inherit outcome file_reading;
 }

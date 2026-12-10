@@ -293,6 +293,7 @@ let
           "adapter"
           "collection"
           "reception"
+          "enclosing"
         ]
         || element_shape_presence
         || option_collection_presence;

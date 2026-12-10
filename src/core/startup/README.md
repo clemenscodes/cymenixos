@@ -40,8 +40,11 @@ and its `measured_programs` the programs that receive the measurement of the sta
 bootloader that prints the predicted PCRs of every entry of its menu, as their only argument, once
 the bootloader has written its menu, such as the program that seals the host key of an endpoint in
 the TPM. Its `firmware_entries` name the flavors whose kernel the firmware starts itself, through an
-entry of its own, beside the menu of the bootloader. Its `firmware_drivers` are the drivers through
-which the firmware reads a file system, each a set of the `images` of drivers of UEFI, in the order
-the firmware loads them, the driver of the device below the file system first, and the
-`mount_points` of that file system; a set without images states a file system the firmware reads
-on its own.
+entry of its own, beside the menu of the bootloader. Its `file_systems` are the file systems that may
+contain its files, one for every `mount_point` of a file system: its `root`, the path of that mount
+point in the syntax of the readers of GRUB, which the firmware reads through EfiFs as well, empty
+for a file system whose root is mounted, `/<subvolume>` for a subvolume of btrfs and `/<dataset>@`
+for a dataset of ZFS, and its `firmware_drivers`, the images of the drivers of UEFI through which
+the firmware reads it, in the order it loads them, the drivers of the device below the file system
+first, none where the firmware reads it on its own, as vfat on a partition, and nothing at all
+where the firmware cannot read it, as on a volume of LUKS.

@@ -33,7 +33,29 @@ A working note, which decides nothing. The decisions of the owner, of 2026-12-10
 3. Growth: `limit` optional; every layer states its `growth` (lvextend, `cryptsetup resize`,
    `zpool online -e`, `resize2fs`, `btrfs filesystem resize`, and for vfat unmount, `fatresize`,
    mount), and the growth of a volume runs the chain of the layers above it.
-4. A gate that installs and boots the layout of stage 2 once, as `docs/GATES.md` allows.
+4. A gate that installs and boots the layout of stage 2 once, as `docs/GATES.md` allows. It also
+   covers every format of `/boot` that the firmware reads, vfat, ext4, btrfs and zfs, each on a
+   partition and on a volume of LVM, eight variants. The owner allows one virtual machine per
+   firmware and one per disk, each started once, so a variant needs no machine of its own: what a
+   boot proves is that the firmware loads the drivers of `Driver####` and reads a file through them,
+   and one start can prove that for every variant on one disk at once. The proposal is two machines
+   of UEFI under OVMF, each started once:
+   - one disk: the EFI system partition, then a partition each of vfat, ext4, btrfs with a
+     subvolume `boot` and a pool of ZFS of one vdev with a dataset `boot` and the compatibility
+     `grub`, then a physical volume of LVM with a volume each of the same four formats. `/boot` is
+     the volume of ext4 on LVM, the layout of oro. Every other file system contains a marker file at
+     the path the root of its record names. The generation adds a probe `Boot####` that starts the
+     shell of UEFI from the EFI system partition once, through `BootNext`, whose startup script
+     reads the marker of every file system through the drivers the firmware loaded, prints each to
+     the serial console, and then starts the kernel of the newest generation of a flavor of the
+     firmware by the path of its own `Boot####`, so the same start also proves the entry. The check
+     counts eight markers and the start of the machine.
+   - three disks: a pool of ZFS with `raidz1` across a partition on every disk, a dataset `boot` of
+     the compatibility `grub` as `/boot`, and the root in the same pool, so the start proves that
+     EfiFs with its patch finds every vdev and reads a file a single disk cannot reconstruct, and
+     GRUB reads its menu from the dataset as well.
+   Neither machine needs Secure Boot; a third machine with the keys enrolled would prove the
+   signature of the drivers, and the owner decides whether that is worth a start of its own.
 5. Firmware: efifs as a package of the platform; a driver per format; `Driver####` of the driver
    of LVM and of the format of `/boot`, signed in the plan `signature`; `Boot####` of every
    generation of a flavor of the firmware with the path of the volume and of its files on `/boot`;

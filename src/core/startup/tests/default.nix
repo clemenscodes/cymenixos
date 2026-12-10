@@ -99,22 +99,25 @@ in
   {
     name =
       "the work of a bootloader states the early files, its growths, programs, "
-      + "entries and the drivers of the firmware";
+      + "entries and the file systems that may contain its files";
     outcome = attrNames work.boot.fields;
     expectation = [
       "early_files"
-      "firmware_drivers"
+      "file_systems"
       "firmware_entries"
       "growths"
       "measured_programs"
     ];
   }
   {
-    name = "a set of drivers of the firmware states the mount points it reads and its images";
-    outcome = attrNames work.boot.fields.firmware_drivers.type.element.fields;
+    name =
+      "a file system of the boot files states its mount point, its root in the syntax of the "
+      + "readers and the drivers through which the firmware reads it";
+    outcome = attrNames work.boot.fields.file_systems.type.element.fields;
     expectation = [
-      "images"
-      "mount_points"
+      "firmware_drivers"
+      "mount_point"
+      "root"
     ];
   }
   {

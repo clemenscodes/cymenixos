@@ -51,10 +51,11 @@ namespace 1 and its EUI-64, a volume of LVM on that disk its path and the node o
 volume of LUKS, a volume of LVM on it and a disk of USB must be refused; and the load option of an
 entry with a command line must yield its bytes.
 
-`file_system` yields the program `firmware-file-system` for a bootloader whose boot files the
-firmware reads, which the part `firmware_driver` decides from the drivers of the file systems: it
-takes a mount point and prints the device path of the file system there and the root of that file
-system that contains the mount point, such as `/` or the subvolume of btrfs, or ends with the
-status 3 where the firmware cannot read it at run time, such as a `/boot` on a volume of LVM inside
-a volume of LUKS. For a bootloader whose boot files the firmware does not read, the program always
-ends with the status 3.
+`file_system` yields the program `firmware-file-system` from `reading`, whether the firmware reads
+the boot files, which the menu decides from the drivers of their file system, and `root`, the root
+of that file system in the syntax of GRUB: it takes a mount point and prints the device path of the
+file system there, the path of its block device, or for a dataset of ZFS, whose root ends with `@`,
+the path of the first vdev that `zpool list -v -H -P` names for its pool, since EfiFs finds every
+other vdev itself, or ends with the status 3 where the firmware cannot read it at run time, such as
+a partition without GPT. Only for a dataset does the program contain the tools of ZFS. For a
+bootloader whose boot files the firmware does not read, it always ends with the status 3.

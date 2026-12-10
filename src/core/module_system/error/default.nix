@@ -136,7 +136,7 @@ let
     dependency_shape =
       error:
       "${directory error}: dependency ${error.dependency_name} "
-      + "is no place of adapters, collection or reception";
+      + "is no place of adapters, collection, reception or enclosing node";
     dependency_absence =
       error:
       let

@@ -752,6 +752,35 @@ let
   depth_interfaces =
     suffix:
     mapAttrs (_: text: recursive_machine.interfaces."${text}${suffix}") depth_texts;
+  enclosure_value = _: interface: interface.enclosure;
+  enclosing_tree =
+    let
+      inherit (enclosing_scope) ports;
+      bare_port =
+        dependencies:
+        port {
+          adapters = cardinality.optional;
+          adapter_cost = cost.activation;
+          inherit dependencies;
+        };
+      bare_adapter =
+        port: name:
+        adapter {
+          inherit port name;
+          implementation = _: { };
+        };
+      enclosing_scope = module_system.tree (scope {
+        outer =
+          directory (bare_port { inner = type.option (type.adapter ports.outer.inner); })
+            {
+              container = directory (bare_adapter ports.outer "container") { };
+              inner = directory (bare_port { enclosing = type.enclosing ports.outer; }) {
+                content = directory (bare_adapter ports.outer.inner "content") { };
+              };
+            };
+      });
+    in
+    enclosing_scope;
   leaf_machine = leaf: {
     system.storage.pools.system = {
       adapter = "gpt";
@@ -1378,7 +1407,9 @@ in
       "a dependency below a recursion takes the node of the same entry at "
       + "every depth, and one above it the node of its own ancestor";
     outcome = {
-      volumes = depth_interfaces "";
+      volumes = mapAttrs (_: volume: { inherit (volume) partition path; }) (
+        depth_interfaces ""
+      );
       labels = mapAttrs (_: file_system: file_system.label) (
         depth_interfaces ".filesystem"
       );
@@ -1508,5 +1539,55 @@ in
         third = names "leaf";
         fourth = names "tip";
       };
+  }
+  {
+    name =
+      "an enclosing place resolves to the nearest enclosing node at depth "
+      + "1, 2 and 3, and to nothing outside a recursion";
+    outcome = {
+      outer = recursive_machine.interfaces."${disk_text}.subpool".enclosure;
+      depths = mapAttrs enclosure_value subpool_interfaces;
+    };
+    expectation = {
+      outer = null;
+      depths = {
+        first = "system.disk";
+        second = "system.disk.vault";
+        third = "system.disk.vault.root";
+      };
+    };
+  }
+  {
+    name =
+      "an enclosing place never resolves to the dependent itself, a sibling "
+      + "or a deeper node";
+    outcome = {
+      sibling = recursive_machine.interfaces.${outer_root_text}.enclosure;
+      depths = mapAttrs enclosure_value (depth_interfaces "");
+    };
+    expectation = {
+      sibling = null;
+      depths = {
+        first = null;
+        second = "system.disk.vault";
+        third = "system.disk.vault.root";
+        fourth = "system.disk.vault.root.leaf";
+      };
+    };
+  }
+  {
+    name =
+      "an enclosing node comes before the node it encloses, so an "
+      + "enclosing node that depends on it is a cycle";
+    outcome =
+      map module_system.error.description
+        (assembly {
+          tree = enclosing_tree;
+          configuration.outer = {
+            adapter = "container";
+            inner.adapter = "content";
+          };
+        }).errors;
+    expectation = [ "outer.inner -> outer: cycle of dependencies" ];
   }
 ]

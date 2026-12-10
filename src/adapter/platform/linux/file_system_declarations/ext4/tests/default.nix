@@ -161,14 +161,20 @@ in
     ];
   }
   {
-    name = "an ext4 on the root reaches the initramfs alone";
+    name = "an ext4 on the root reaches the initramfs and the bootloader";
     outcome = receiver_keys root;
-    expectation = [ "flavors.(flavor).startup.initramfs" ];
+    expectation = [
+      "flavors.(flavor).startup.initramfs"
+      "system.startup.bootloader"
+    ];
   }
   {
-    name = "an ext4 elsewhere reaches the hierarchy alone";
+    name = "an ext4 elsewhere reaches the hierarchy and the bootloader";
     outcome = receiver_keys data;
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
+    expectation = [
+      "flavors.(flavor).base.hierarchy"
+      "system.startup.bootloader"
+    ];
   }
   {
     name = "an ext4 without a mount point contributes nothing";

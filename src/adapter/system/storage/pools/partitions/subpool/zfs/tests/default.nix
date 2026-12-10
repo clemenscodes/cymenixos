@@ -1,0 +1,109 @@
+{ cymenixos, ... }:
+let
+  inherit (builtins) filter head match;
+  zfs = import ../. {
+    cymenixos = cymenixos // {
+      packages = cymenixos.packages // {
+        writeShellApplication = program: "/${program.name}\n${program.text}";
+      };
+    };
+  };
+  settings =
+    value:
+    cymenixos.filling {
+      type = zfs.settings;
+      inherit value;
+    };
+  plain_device = {
+    path = "PARTUUID=5f39a1fb";
+    step = null;
+    firmware_drivers = [ ];
+  };
+  path_step = entry: name: { inherit entry name; };
+  outcome =
+    {
+      encryption ? "plaintext",
+      setting_values ? { },
+    }:
+    zfs.implementation {
+      node.name = "system";
+      settings = settings setting_values;
+      entries = {
+        pool = "system";
+        partition = "vault";
+      };
+      entry_path = [
+        (path_step "pool" "system")
+        (path_step "partition" "vault")
+      ];
+      dependencies = {
+        pool.devices.vault = plain_device;
+        partitions.entries.vault = { inherit encryption; };
+        volumes.entries.boot = {
+          size = null;
+          growth = null;
+          encryption = "plaintext";
+        };
+        enclosing = null;
+      };
+    };
+  plain = outcome { };
+  grub = outcome { setting_values.compatibility = "grub"; };
+  grub_creation = grub.interface.installation.creation;
+  hierarchy_value =
+    result:
+    let
+      hierarchy_presence =
+        contribution: contribution.receiver.key == "flavors.(flavor).base.hierarchy";
+    in
+    (head (filter hierarchy_presence result.contributions)).value;
+  presence = pattern: text: match pattern text != null;
+in
+[
+  {
+    name =
+      "a dataset of a pool on a plaintext partition is seen by the firmware through the drivers "
+      + "of that partition, none";
+    outcome = plain.interface.devices.boot.firmware_drivers;
+    expectation = [ ];
+  }
+  {
+    name = "a dataset of a pool on a ciphertext partition is seen by no firmware";
+    outcome =
+      (outcome { encryption = "ciphertext"; })
+      .interface.devices.boot.firmware_drivers;
+    expectation = null;
+  }
+  {
+    name =
+      "a pool of the compatibility grub is created with the features the readers of GRUB read, "
+      + "whose file every machine of the pool keeps";
+    outcome = {
+      inherit (grub.interface) compatibility;
+      creation = presence ".*zpool create -o ashift=12 .*-o compatibility=grub .*" grub_creation;
+      file = presence ".*install -D --mode=0644 .*/etc/zfs/compatibility.d/grub.*" grub_creation;
+      configuration =
+        map (file: file.path)
+          (hierarchy_value grub).configuration_files;
+    };
+    expectation = {
+      compatibility = "grub";
+      creation = true;
+      file = true;
+      configuration = [ "/etc/zfs/compatibility.d/grub" ];
+    };
+  }
+  {
+    name = "a pool without a compatibility names none and keeps no file of features";
+    outcome = {
+      inherit (plain.interface) compatibility;
+      creation = presence ".*compatibility.*" plain.interface.installation.creation;
+      configuration = (hierarchy_value plain).configuration_files;
+    };
+    expectation = {
+      compatibility = null;
+      creation = false;
+      configuration = [ ];
+    };
+  }
+]

@@ -53,6 +53,7 @@ let
   plain_device = {
     path = "PARTUUID=${identifier}";
     step = null;
+    firmware_drivers = [ ];
   };
   volume_setting = size: encryption: {
     inherit size encryption;

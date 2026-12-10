@@ -154,6 +154,7 @@ let
       "adapter"
       "collection"
       "reception"
+      "enclosing"
     ];
   place_port =
     dependency_type:
@@ -203,6 +204,31 @@ let
     dependency_type:
     dependency_type.variant == "collection"
     || (dependency_type.element.variant or null) == "collection";
+  enclosing_place_presence =
+    dependency_type: dependency_type.variant == "enclosing";
+  enclosing_candidates =
+    instance: directory:
+    let
+      path_length = length instance.path;
+      enclosure_presence =
+        candidate:
+        let
+          candidate_length = length candidate.path;
+          path_prefix = genList (elemAt instance.path) candidate_length;
+        in
+        candidate.directory == directory
+        && candidate_length < path_length
+        && path_prefix == candidate.path;
+      enclosures = filter enclosure_presence configuration_check.instances;
+      depth_order = left: right: length left.path > length right.path;
+      nearest_enclosure = head (sort depth_order enclosures);
+    in
+    if enclosures == [ ] then
+      [ ]
+    else if nearest_enclosure.adapter == null then
+      [ ]
+    else
+      [ instances.${nearest_enclosure.text} ];
   dependency_candidates =
     instance: dependency_type:
     let
@@ -220,6 +246,8 @@ let
       filter collection_candidate_presence configuration_check.collections
     else if reception_place_presence dependency_type then
       filter contributor_presence instance_list
+    else if enclosing_place_presence dependency_type then
+      enclosing_candidates instance directory
     else
       filter (agreement_presence instance) (by_directory.${directory} or [ ]);
   resolution_errors =

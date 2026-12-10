@@ -72,6 +72,7 @@ let
     adapter = type: "an adapter of ${dependency_port type}";
     collection = type: "the collection of ${dependency_port type}";
     reception = type: "the contributions of ${dependency_port type}";
+    enclosing = type: "the enclosing node of ${dependency_port type}";
   };
   expectation = type: expectations.${type.variant} type;
   refusal = _: _: false;
@@ -91,6 +92,7 @@ let
     adapter = refusal;
     collection = refusal;
     reception = refusal;
+    enclosing = refusal;
   };
   conformity =
     subject: conformities.${subject.type.variant} subject.type subject.value;
@@ -165,6 +167,7 @@ let
     adapter = leaf_listing;
     collection = leaf_listing;
     reception = leaf_listing;
+    enclosing = leaf_listing;
     list = list_items;
     map = map_items;
     option = option_items;
@@ -342,6 +345,10 @@ in
   };
   reception = port: {
     variant = "reception";
+    inherit port;
+  };
+  enclosing = port: {
+    variant = "enclosing";
     inherit port;
   };
   inherit

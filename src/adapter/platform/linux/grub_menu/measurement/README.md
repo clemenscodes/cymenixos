@@ -20,8 +20,8 @@ application of EFI, and for an entry that loads several initramfs files, it fail
 well `firmware_flavors`, the flavors the firmware starts itself, and `firmware_list_path`, the list
 of their generations beside the menu, and prints first, before every entry of the menu, the start of
 the newest generation of every such flavor as the firmware makes it, with the initramfs where the
-entry of the firmware names it: below the root of the file system of the boot files, as
-`firmware-file-system` of the part `load_option` decides it for the entry as well, or else at
+entry of the firmware names it: below the `root` of the file system of the boot files, where
+`firmware-file-system` of the part `load_option` names its device for the entry as well, or else at
 `\EFI\cymenixos\<flavor>\<digest>.img`, the name the entry gives its copy. PCR 4 replays the events
 of the firmware and extends the Authenticode hash of the kernel alone, since no GRUB runs, and PCR 9
 extends the
@@ -38,3 +38,8 @@ under Secure Boot. So a kernel that the firmware reads from a volume of LVM thro
 and ext4 through EfiFs, or from vfat on its own, adds the same event to PCR 4 as its copy on the EFI
 system partition, and the replay of the events of PCR 4 before the first application leaves the
 events of PCR 2 out.
+
+Every path of the menu starts with the `root` of the file system of the boot files, such as `/boot@`
+for a dataset of ZFS, since GRUB reads the files there; the measurement strips that root to find a
+file below the mount point, and measures the command line with the path as GRUB hands it on in
+`BOOT_IMAGE`.

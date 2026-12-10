@@ -26,6 +26,7 @@ let
   step_name = step: step.name;
   path_text = entry_path: concatStringsSep "." (map step_name entry_path);
   text_list = type.list type.text;
+  enclosure_path = enclosure: if enclosure == null then null else enclosure.path;
   name_interface = structure "name interface" { name = field type.text { }; };
   mounts_port = port {
     adapters = cardinality.optional;
@@ -99,6 +100,7 @@ let
     dependencies = {
       volumes = type.collection subpool.volumes;
       offers = type.reception subpool;
+      enclosing = type.enclosing subpool;
     };
     reception.structure = structure "volume offer" {
       volume = field type.text { };
@@ -107,6 +109,7 @@ let
       path = field type.text { };
       volumes = field text_list { };
       offers = field (type.map text_list) { };
+      enclosure = field (type.option type.text) { default = null; };
     };
   };
   lvm = adapter {
@@ -123,19 +126,24 @@ let
           path = path_text entry_path;
           volumes = attrNames dependencies.volumes.entries;
           offers = mapAttrs offer_volumes dependencies.offers;
+          enclosure = enclosure_path dependencies.enclosing;
         };
       };
   };
   volumes_port = port {
     adapters = cardinality.multiple "volume";
     adapter_cost = cost.installation;
-    dependencies.partition = type.adapter partitions;
+    dependencies = {
+      partition = type.adapter partitions;
+      enclosing = type.enclosing volumes;
+    };
     settings = structure "volume" {
       size = field (type.option type.integer) { default = null; };
     };
     interface = structure "volume interface" {
       path = field type.text { };
       partition = field type.text { };
+      enclosure = field (type.option type.text) { default = null; };
     };
   };
   linear = adapter {
@@ -153,6 +161,7 @@ let
         interface = {
           path = path_text entry_path;
           partition = dependencies.partition.name;
+          enclosure = enclosure_path dependencies.enclosing;
         };
         contributions = [ (contribution subpool { inherit (entries) volume; }) ];
       };
