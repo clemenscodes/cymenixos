@@ -171,6 +171,7 @@ in
       ++ boot_file_system {
         image_name = firmware_driver;
         inherit device;
+        mount_plan = "initramfs";
         mounts = [
           {
             inherit mount_point;

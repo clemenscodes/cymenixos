@@ -293,6 +293,24 @@ in
     };
   }
   {
+    name =
+      "boot files that the initramfs mounts, as a dataset of zfs, need no mount of the start before"
+      + " the environment of GRUB";
+    outcome =
+      (grub_menu.file_reading {
+        file_systems = [
+          {
+            mount_point = "/boot";
+            root = "/boot@";
+            mount_plan = "initramfs";
+            firmware_drivers = [ ];
+          }
+        ];
+        mount_point = "/boot";
+      }).mount_plan;
+    expectation = "initramfs";
+  }
+  {
     name = "a GRUB without a flavor of the firmware states no firmware in its menu";
     outcome = entryless_outcome.interface.menu.firmware;
     expectation = null;
@@ -347,6 +365,7 @@ in
     outcome = boot_reading driver_file_systems;
     expectation = {
       root = "";
+      mount_plan = "start";
       reading = true;
       images = [
         "/volume/volume_driver_x64.efi"
@@ -365,6 +384,7 @@ in
     ];
     expectation = {
       root = "";
+      mount_plan = "start";
       reading = true;
       images = [ ];
     };
@@ -386,11 +406,13 @@ in
     expectation = [
       {
         root = "/boot";
+        mount_plan = "start";
         reading = false;
         images = [ ];
       }
       {
         root = "";
+        mount_plan = "start";
         reading = false;
         images = [ ];
       }

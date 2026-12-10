@@ -36,7 +36,9 @@ The group keeps its `overhead`, the first megabyte and one extent, for itself, s
 file fills the rest of the file always fits. The identifiers of the group, its physical volume and
 its volumes are random.
 
-A volume without a size takes the rest of the group, so a second one is an error at its `size`.
+A volume without a size takes the rest of the group, so a second one is an error at its `size`. A
+size that ends in `%`, such as `80%`, is that share of the whole group, `lvcreate --extents 80%VG`,
+so one declaration fits disks of every size and leaves the rest free for the growth of the volumes.
 
 Its `installation` states `lvm-probe`, which finds a physical volume of LVM on every device it
 receives through `signature-probe`, refuses one of another group, and lists every volume of the

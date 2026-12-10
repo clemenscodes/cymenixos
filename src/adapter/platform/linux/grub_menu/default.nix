@@ -139,6 +139,7 @@ let
     in
     {
       inherit (boot_file_system) root;
+      mount_plan = boot_file_system.mount_plan or "start";
       inherit reading;
       images = if reading then unique boot_file_system.firmware_drivers else [ ];
     };
@@ -353,7 +354,7 @@ let
         environment_header + concatStringsSep "" environment_filler
       );
       environment_predecessors =
-        if files.mount_point == "/" then
+        if files.mount_point == "/" || boot_reading.mount_plan == "initramfs" then
           [ "activation" ]
         else
           [ (storage.mount_step_name files.mount_point) ];

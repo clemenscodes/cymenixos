@@ -30,6 +30,10 @@ let
   boot_file_system = structure "boot file system" {
     mount_point = field type.text { };
     root = field type.text { default = ""; };
+    mount_plan = field (type.enumeration [
+      "start"
+      "initramfs"
+    ]) { default = "start"; };
     firmware_drivers = field (type.option (type.list type.text)) {
       default = null;
     };

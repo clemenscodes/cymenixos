@@ -19,7 +19,7 @@ let
     ports
     process
     ;
-  inherit (packages.lib) concatStrings escapeShellArg;
+  inherit (packages.lib) concatStrings escapeShellArg hasSuffix;
   inherit (packages)
     coreutils
     gnugrep
@@ -100,8 +100,11 @@ let
   volume_creation_text =
     volume_name: volume:
     let
+      share_presence = volume_size_presence volume && hasSuffix "%" volume.size;
       size_arguments =
-        if volume_size_presence volume then
+        if share_presence then
+          "--extents ${escapeShellArg "${volume.size}VG"}"
+        else if volume_size_presence volume then
           "--size ${escapeShellArg volume.size}"
         else
           "--extents 100%FREE";

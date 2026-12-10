@@ -44,7 +44,9 @@ entry of its own, beside the menu of the bootloader. Its `file_systems` are the 
 contain its files, one for every `mount_point` of a file system: its `root`, the path of that mount
 point in the syntax of the readers of GRUB, which the firmware reads through EfiFs as well, empty
 for a file system whose root is mounted, `/<subvolume>` for a subvolume of btrfs and `/<dataset>@`
-for a dataset of ZFS, and its `firmware_drivers`, the images of the drivers of UEFI through which
+for a dataset of ZFS, its `mount_plan`, `start` where a step of the start mounts it and
+`initramfs` where the initramfs mounts it already, as every dataset of ZFS, and its
+`firmware_drivers`, the images of the drivers of UEFI through which
 the firmware reads it, in the order it loads them, the drivers of the device below the file system
 first, none where the firmware reads it on its own, as vfat on a partition, and nothing at all
 where the firmware cannot read it, as on a volume of LUKS.

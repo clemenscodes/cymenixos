@@ -1,7 +1,8 @@
 # Volumes
 
 The port `system.storage.pools.(pool).partitions.(partition).subpool.volumes.(volume)`: a volume of
-a subpool with its size, or none for the remainder of the subpool. A volume has nothing to
+a subpool with its size, an amount in powers of 1024 or a share of the subpool such as `80%` where
+the subpool divides by shares, as `lvm` does, or none for the remainder of the subpool. A volume has nothing to
 implement: its subpool creates and activates it. A volume states what a partition states, as the
 owner decided on 2026-12-10: its `encryption`, `plaintext` by default, or `ciphertext`, so the
 unlocking opens it before anything reads it, and below it a file system, or a subpool, the

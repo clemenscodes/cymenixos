@@ -40,6 +40,15 @@ let
         lib = {
           escapeShellArg = text: "'${text}'";
           concatStrings = builtins.concatStringsSep "";
+          hasSuffix =
+            suffix: text:
+            let
+              text_length = builtins.stringLength text;
+              suffix_length = builtins.stringLength suffix;
+            in
+            text_length >= suffix_length
+            &&
+              builtins.substring (text_length - suffix_length) suffix_length text == suffix;
         };
         writeShellApplication = program: "/${program.name}\n${program.text}";
       };
@@ -337,6 +346,18 @@ in
         ".*--name 'root' --size '8G' \"[$]group_name\".*"
         + "--name 'home' --extents 100%FREE \"[$]group_name\".*"
       ) plain.interface.installation.creation != null;
+    expectation = true;
+  }
+  {
+    name = "a volume with a share takes that share of the whole group";
+    outcome =
+      match ".*--name 'vault' --extents '80%VG' \"[$]group_name\".*"
+        (outcome {
+          volumes = {
+            vault = volume_setting "80%" "plaintext";
+            files = volume_setting "4G" "plaintext";
+          };
+        }).interface.installation.creation != null;
     expectation = true;
   }
   {
