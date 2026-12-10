@@ -4,7 +4,11 @@ The part `measurement` of the menu of GRUB of the platform, `boot-measurement`: 
 predicts the PCR 4 and the PCR 9 of SHA-256 of every entry of the menu, as the menu describes it.
 It takes the mount point of the boot files, the path of the menu and the path of the GRUB the
 firmware starts, `EFI/BOOT/BOOTX64.EFI` of the installation of the bootloader, and prints one line
-per entry: PCR 4, PCR 9 and the path of the kernel. PCR 4 replays the events of the firmware before
+per start: PCR 4, PCR 9 and the path of the kernel. An entry whose PCRs equal those of an earlier
+one, such as the entry `default` and its twin below `Flavors`, is printed once, and the order puts
+the newest generation of every flavor first: the entries of the top level, then the entries of the
+submenus in rounds, the first of every submenu, then the second of every one, so a sealing that
+takes the first lines alone covers every flavor and its newest generations. PCR 4 replays the events of the firmware before
 its first application from the event log of the current start, which it reads from securityfs,
 mounting it where it is absent, or else from `/run/cymenixos/deployment/firmware_measurements`,
 the log a deployment read on the running machine before its kexec, since a start through kexec

@@ -174,13 +174,18 @@ let
       empty_environment = packages.writeText "grubenv" (
         environment_header + concatStringsSep "" environment_filler
       );
+      environment_predecessors =
+        if files.mount_point == "/" then
+          [ "activation" ]
+        else
+          [ (storage.mount_step_name files.mount_point) ];
       environment_step =
         process.program_step "boot_environment" "${packages.coreutils}/bin/cp"
           [
             "${empty_environment}"
             environment_path
           ]
-          [ "activation" ];
+          environment_predecessors;
     in
     {
       menu_search_path = menu_location menu_path;

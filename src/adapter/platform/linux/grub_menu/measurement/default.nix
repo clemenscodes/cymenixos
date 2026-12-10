@@ -69,9 +69,24 @@ writeShellApplication {
     loader=$(authenticode "$loader_file")
     loader_pcr=$(extend "$firmware_pcr" "$loader")
     kernel=""
-    grep --extended-regexp '^[[:space:]]*(linux|if ! initrd) ' "$menu" |
-      sed 's/^[[:space:]]*//' | while IFS= read -r line; do
+    group_stack=()
+    group_names=()
+    declare -A group_starts=()
+    declare -A seen_starts=()
+    while IFS= read -r raw_line; do
+      line="''${raw_line#"''${raw_line%%[![:space:]]*}"}"
       case "$line" in
+      "submenu "*"{")
+        group_stack+=("''${line%% --id*}")
+        ;;
+      "menuentry "*"{")
+        group_stack+=(entry)
+        ;;
+      "}")
+        if [ "''${#group_stack[@]}" -gt 0 ]; then
+          unset 'group_stack[-1]'
+        fi
+        ;;
       "linux "*)
         read -r _ kernel parameters <<< "$line"
         if [ "''${kernel##*/}" = refused ]; then
@@ -98,10 +113,44 @@ writeShellApplication {
         )
         image=$(sha256sum "$image_file" | cut --delimiter ' ' --fields 1)
         pcr9=$(extend "$(extend "$zero" "$options")" "$image")
-        printf '%s %s %s\n' "$pcr4" "$pcr9" "$kernel"
+        kernel_name="$kernel"
         kernel=""
+        if [ -n "''${seen_starts["$pcr4 $pcr9"]-}" ]; then
+          continue
+        fi
+        seen_starts["$pcr4 $pcr9"]=1
+        group_name=top
+        for group_entry in "''${group_stack[@]}"; do
+          if [ "$group_entry" != entry ]; then
+            group_name="$group_entry"
+          fi
+        done
+        if [ -z "''${group_starts["$group_name"]-}" ]; then
+          group_names+=("$group_name")
+          group_starts["$group_name"]=""
+        fi
+        group_starts["$group_name"]+="$pcr4 $pcr9 $kernel_name"$'\n'
         ;;
       esac
+    done < "$menu"
+    if [ -n "''${group_starts[top]-}" ]; then
+      printf '%s' "''${group_starts[top]}"
+    fi
+    round=1
+    remaining=1
+    while [ "$remaining" -eq 1 ]; do
+      remaining=0
+      for group_name in "''${group_names[@]}"; do
+        if [ "$group_name" = top ]; then
+          continue
+        fi
+        start_line=$(sed --quiet "''${round}p" <<< "''${group_starts["$group_name"]}")
+        if [ -n "$start_line" ]; then
+          printf '%s\n' "$start_line"
+          remaining=1
+        fi
+      done
+      round=$(( round + 1 ))
     done
   '';
 }
