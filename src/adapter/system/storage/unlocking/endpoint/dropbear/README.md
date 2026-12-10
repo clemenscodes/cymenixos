@@ -51,7 +51,10 @@ Its step `endpoint end` ends `tcpsvd` at the completion of the initramfs, right 
 to the root, so no process of the initramfs keeps the port of SSH from the SSH server of the system,
 and ends a dropbear only where a session is still open. A dropbear that runs as a daemon writes
 `Early exit: Terminated by signal` to the log of the kernel at every such end, while `tcpsvd` ends
-without an error and every dropbear of a session ends with its session.
+without an error and every dropbear of a session ends with its session. The step also flushes the
+addresses of every wired interface the endpoint configured and sets it down, so the network of the
+system configures that interface itself: NetworkManager otherwise assumes the address of the
+initramfs as an external connection and never activates the profile the machine states.
 
 Where the unlocking waits for a passphrase together with a card, `/bin/unlock` first prints every
 line of the challenge beside the pipe, `challenge: <relying party> <salt>`, so `cymenixos unlock`

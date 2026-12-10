@@ -1,7 +1,7 @@
 # Package
 
 The package of the Epic Games Launcher: the `.deb` that Epic offers for Linux at
-`launcher.epicgames.com`, its version 0.132.0, fixed by its hash. It contains the program
+`launcher.epicgames.com`, its version 0.133.0, fixed by its hash. It contains the program
 `EpicGamesLauncher`, the library `libEOSSDK-Linux-Shipping.so` of the Epic Online Services below
 `lib/epic-games-launcher` and its desktop entry. The program stays byte for byte as Epic built it
 and finds the library beside it through its own runtime path.

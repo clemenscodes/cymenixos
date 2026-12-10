@@ -123,6 +123,14 @@ let
     if [ -n "$(pidof dropbear)" ]; then
       killall dropbear
     fi
+    for interface_path in /sys/class/net/*; do
+      name="''${interface_path##*/}"
+      if [ "$name" = lo ] || [ -e "$interface_path/wireless" ]; then
+        continue
+      fi
+      ip address flush dev "$name"
+      ip link set "$name" down
+    done
   '';
   passwd = writeText "passwd" ''
     root:x:0:0:root:/root:/bin/sh

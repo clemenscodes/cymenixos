@@ -96,10 +96,10 @@ let
 in
 stdenv.mkDerivation {
   pname = "epic-games-launcher";
-  version = "0.132.0";
+  version = "0.133.0";
   src = fetchurl {
     url = "${installer_location}/EpicGamesLauncher-x86_64.deb";
-    hash = "sha256-LnHe4d+gK9rJmrGDJptTkXm/4bo455rF4iS/Zdog8+8=";
+    hash = "sha256-sHQXtJ7cPuwVszkLtRKgNmcvM07tf007y8+ySUXDXfo=";
   };
   nativeBuildInputs = [
     dpkg
