@@ -37,9 +37,11 @@ window, and only where that session gives no PIN, on the terminal of the step, a
 signature through the loopback of the pinentry. A forwarded agent asks for the PIN once with
 `GET_PASSPHRASE` and the pinentry of its own machine on its own screen, since the request names no
 terminal and no display of this machine, and the step hands that PIN to every signature through the
-loopback of the pinentry, so a card that demands its PIN for every signature asks once; the loopback
-needs the standard socket of the agent, which the extra socket refuses, so every machine forwards
-its standard socket. The prompt appears on every machine at once. Each signs into a directory of its
+loopback of the pinentry, so a card that demands its PIN for every signature asks once. The
+loopback needs the standard socket of the agent; an agent forwarded through its extra socket
+refuses `OPTION pinentry-mode=loopback`, and the step then signs without the loopback, so that agent
+asks for the PIN with the pinentry of its own machine as the card needs it and the signature works
+through either socket. The prompt appears on every machine at once. Each signs into a directory of its
 own, the first that signs every file wins, only its signatures reach the boot files, and the step
 then ends the others, their `gpg` as well, so the pinentries of the other machines close: it stops
 every process of the others from the top and kills them from the bottom, so a pinentry ends before

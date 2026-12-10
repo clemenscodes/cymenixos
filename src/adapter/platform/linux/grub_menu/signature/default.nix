@@ -379,8 +379,12 @@ let
           GNUPGHOME="$worker_home" gpg --batch --yes "''${autostart_flags[@]}" \
             --pinentry-mode loopback --passphrase-fd 3 ${signer_flag}--detach-sign \
             --output "$target" "$file" 3<<< "$card_pin" < /dev/null
-        else
+        elif [ "$worker_name" = local ]; then
           GNUPGHOME="$worker_home" gpg --batch --yes "''${autostart_flags[@]}" \
+            ${signer_flag}--detach-sign --output "$target" "$file" < /dev/null
+        else
+          env -u GPG_TTY -u DISPLAY -u WAYLAND_DISPLAY -u TERM \
+            GNUPGHOME="$worker_home" gpg --batch --yes "''${autostart_flags[@]}" \
             ${signer_flag}--detach-sign --output "$target" "$file" < /dev/null
         fi
       done < "$pending"
@@ -434,6 +438,12 @@ let
     sign_there() {
       remote_name="$1"
       remote_home="$home/remote.$remote_name"
+      loopback_reply=$(GNUPGHOME="$remote_home" gpg-connect-agent --no-autostart \
+        "OPTION pinentry-mode=loopback" /bye < /dev/null)
+      if [ "''${loopback_reply:0:2}" != OK ]; then
+        sign_pending "$remote_name" "$remote_home" ""
+        return
+      fi
       pin_reply=$(env -u GPG_TTY -u DISPLAY -u WAYLAND_DISPLAY -u TERM \
         GNUPGHOME="$remote_home" gpg-connect-agent --no-autostart \
         "GET_PASSPHRASE --data X X PIN Boot+files+of+$HOSTNAME" /bye < /dev/null)
