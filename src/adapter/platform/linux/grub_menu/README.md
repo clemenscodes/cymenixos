@@ -47,9 +47,15 @@ bootloader and of the kernel, from `pesign`, and PCR 9 extends the SHA-256 of th
 the stub of the kernel measures them. An entry that loads several initramfs files, and a GRUB that
 is no application of EFI, are errors, since their measurement is not predicted. It receives the
 `firmware_entries` of the kernels, each the name of a flavor, and runs for each, in the same plan
-after the signature, its part `firmware_entry`, which places the newest entry of that flavor as an
-entry of the firmware on the EFI system partition. A GRUB without that partition, as `grub_bios` and
-`grub_libreboot`, refuses every firmware entry with an error at `firmware_entries.<flavor>`.
+after the signature, its part `firmware_entry`, which places every generation of that flavor as an
+entry of the firmware on the EFI system partition. The menu states `firmware`: the generations of
+such a flavor keep their place in the submenu of the flavor, and each runs `bootnext <number>`
+instead of loading a kernel, so GRUB sets `BootNext` to the entry of that generation and restarts,
+and the firmware starts it once; `BootOrder` keeps GRUB. The number of a generation is the block of
+its flavor, 192 plus the first byte of the sha256 of the name of the flavor modulo 48, followed by
+the number of the generation modulo 256, and two flavors in one block are an error at
+`firmware_entries`. A GRUB without that partition, as `grub_bios` and `grub_libreboot`, refuses
+every firmware entry with an error at `firmware_entries.<flavor>`.
 
 Its setting `signature` names the `public_keys` of the cards and maybe the `signer`, so the part
 `signature` signs the menu and the boot files in the plan `signature` with the card plugged into

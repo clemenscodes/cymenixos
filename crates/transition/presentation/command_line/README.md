@@ -17,8 +17,8 @@ machine generation before the current one, with the same choice of flavor; `cyme
 generation where it names none, by writing it into the environment of the bootloader, so a machine
 reached from afar starts an older generation or another flavor without a hand at its menu; for a
 flavor whose boot record names a `firmware_selection`, a flavor the firmware starts itself, it runs
-that program instead, which sets `BootNext` of the firmware to the entry of that flavor, and refuses
-every generation but the newest, the only one the entry of the firmware starts; run by a person, it
+that program instead with the generation as its single argument, and the program sets `BootNext` of
+the firmware to the entry of that generation of that flavor; run by a person, it
 runs itself again through `sudo` with the same flavor and generation, as root it selects the start
 at once; `cymenixos place <home generation> <state directory>` places the generation of a home with
 the rights of whoever runs it, writing every file beside its path and renaming it over the path, and

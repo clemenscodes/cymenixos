@@ -1,0 +1,99 @@
+diff -urN a/grub-core/commands/efi/bootnext.c b/grub-core/commands/efi/bootnext.c
+--- a/grub-core/commands/efi/bootnext.c	1970-01-01 01:00:00.000000000 +0100
++++ b/grub-core/commands/efi/bootnext.c	2026-12-10 17:58:06.560699640 +0100
+@@ -0,0 +1,79 @@
++/* bootnext.c - Start a firmware entry once at the next start. */
++/*
++ *  GRUB  --  GRand Unified Bootloader
++ *
++ *  GRUB is free software: you can redistribute it and/or modify
++ *  it under the terms of the GNU General Public License as published by
++ *  the Free Software Foundation, either version 3 of the License, or
++ *  (at your option) any later version.
++ */
++
++#include <grub/types.h>
++#include <grub/mm.h>
++#include <grub/misc.h>
++#include <grub/err.h>
++#include <grub/efi/api.h>
++#include <grub/efi/efi.h>
++#include <grub/command.h>
++#include <grub/i18n.h>
++
++GRUB_MOD_LICENSE ("GPLv3+");
++
++static grub_err_t
++grub_cmd_bootnext (grub_command_t cmd __attribute__ ((unused)),
++		   int argc, char **args)
++{
++  static grub_guid_t global = GRUB_EFI_GLOBAL_VARIABLE_GUID;
++  const char *end = NULL;
++  unsigned long number;
++  grub_uint16_t boot_next;
++  char option_name[sizeof ("Boot0000")];
++  void *option = NULL;
++  grub_size_t option_size = 0;
++  grub_err_t status;
++
++  if (argc != 1)
++    return grub_error (GRUB_ERR_BAD_ARGUMENT,
++		       N_("expected one firmware entry, such as C305"));
++
++  if (grub_strlen (args[0]) != 4)
++    return grub_error (GRUB_ERR_BAD_ARGUMENT,
++		       N_("expected four hexadecimal digits, found %s"), args[0]);
++
++  number = grub_strtoul (args[0], &end, 16);
++  if (grub_errno != GRUB_ERR_NONE || end == NULL || *end != '\0')
++    return grub_error (GRUB_ERR_BAD_ARGUMENT,
++		       N_("expected four hexadecimal digits, found %s"), args[0]);
++
++  grub_snprintf (option_name, sizeof (option_name), "Boot%04lX", number);
++  grub_efi_get_variable (option_name, &global, &option_size, &option);
++  grub_free (option);
++  if (option == NULL)
++    return grub_error (GRUB_ERR_FILE_NOT_FOUND,
++		       N_("the firmware has no entry %s"), option_name);
++
++  boot_next = (grub_uint16_t) number;
++  status = grub_efi_set_variable ("BootNext", &global, &boot_next,
++				  sizeof (boot_next));
++  if (status != GRUB_ERR_NONE)
++    return status;
++
++  grub_reboot ();
++
++  return GRUB_ERR_BUG;
++}
++
++static grub_command_t cmd = NULL;
++
++GRUB_MOD_INIT (bootnext)
++{
++  cmd = grub_register_command ("bootnext", grub_cmd_bootnext, N_("NUMBER"),
++			       N_("Start the firmware entry Boot####"
++				  " once, at the next start, and restart."));
++}
++
++GRUB_MOD_FINI (bootnext)
++{
++  if (cmd)
++    grub_unregister_command (cmd);
++}
+diff -urN a/grub-core/Makefile.core.def b/grub-core/Makefile.core.def
+--- a/grub-core/Makefile.core.def	2026-12-10 17:58:06.557323711 +0100
++++ b/grub-core/Makefile.core.def	2026-12-10 17:58:06.614466976 +0100
+@@ -843,6 +843,12 @@
+ };
+ 
+ module = {
++  name = bootnext;
++  efi = commands/efi/bootnext.c;
++  enable = efi;
++};
++
++module = {
+   name = efitextmode;
+   efi = commands/efi/efitextmode.c;
+   enable = efi;

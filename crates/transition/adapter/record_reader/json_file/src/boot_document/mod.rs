@@ -45,6 +45,7 @@ impl From<BootDocument> for BootRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use transition_application::boot_record::menu::firmware::Firmware;
 
     #[test]
     fn a_boot_record_decodes_its_menu_and_its_files_as_structures_of_their_own() {
@@ -79,6 +80,57 @@ mod tests {
             selection,
             Ok(Some("/nix/store/a-selection/bin/firmware-selection-eac"))
         );
+    }
+
+    #[test]
+    fn a_boot_record_decodes_the_firmware_of_its_menu_as_a_structure_of_its_own() {
+        let text = r#"{"kernel": "/k", "initramfs": "/i", "parameters": [], "menu": {"path": "/m", "header": "", "entry_template": "", "firmware": {"entry_template": "bootnext @boot_number@\n", "flavors": {"eac": 195}, "list_path": "/boot/grub/firmware_generations"}}, "files": {"directory": "/boot", "mount_point": "/"}}"#;
+
+        let document: Result<BootDocument, serde_json::Error> = serde_json::from_str(text);
+
+        let record = document
+            .map(BootRecord::from)
+            .map_err(|error| error.to_string());
+        let firmware = record
+            .as_ref()
+            .map(|boot_record| boot_record.menu().maybe_firmware());
+        let template = firmware.map(|maybe_firmware| maybe_firmware.map(Firmware::entry_template));
+        let list_path = firmware.map(|maybe_firmware| maybe_firmware.map(Firmware::list_path));
+        assert_eq!(template, Ok(Some("bootnext @boot_number@\n")));
+        assert_eq!(list_path, Ok(Some("/boot/grub/firmware_generations")));
+    }
+
+    #[test]
+    fn a_boot_record_with_a_null_firmware_has_none() {
+        let text = r#"{"kernel": "/k", "initramfs": "/i", "parameters": [], "menu": {"path": "/m", "header": "", "entry_template": "", "firmware": null}, "files": {"directory": "/boot", "mount_point": "/"}}"#;
+
+        let document: Result<BootDocument, serde_json::Error> = serde_json::from_str(text);
+
+        let record = document
+            .map(BootRecord::from)
+            .map_err(|error| error.to_string());
+        let firmware = record
+            .as_ref()
+            .map(|boot_record| boot_record.menu().maybe_firmware());
+        assert_eq!(firmware, Ok(None));
+    }
+
+    #[test]
+    fn a_boot_record_whose_firmware_lacks_the_path_of_its_list_is_an_error() {
+        let text = r#"{"kernel": "/k", "initramfs": "/i", "parameters": [], "menu": {"path": "/m", "header": "", "entry_template": "", "firmware": {"entry_template": "", "flavors": {"eac": 195}}}, "files": {"directory": "/boot", "mount_point": "/"}}"#;
+
+        let document: Result<BootDocument, serde_json::Error> = serde_json::from_str(text);
+
+        assert!(document.is_err());
+    }
+
+    #[test]
+    fn a_boot_record_with_the_firmware_fields_flat_in_its_menu_is_an_error() {
+        let text = r#"{"kernel": "/k", "initramfs": "/i", "parameters": [], "menu": {"path": "/m", "header": "", "entry_template": "", "firmware_entry_template": ""}, "files": {"directory": "/boot", "mount_point": "/"}}"#;
+
+        let document: Result<BootDocument, serde_json::Error> = serde_json::from_str(text);
+
+        assert!(document.is_err());
     }
 
     #[test]

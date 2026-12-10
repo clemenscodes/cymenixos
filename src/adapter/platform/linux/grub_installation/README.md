@@ -8,4 +8,6 @@ completely and the disk starts through the BIOS and through UEFI: `disk`, the pr
 `boot_sector`, which writes `boot.img` and the core image of `platform.grub_core_image` for the BIOS
 into the BIOS boot partition or the gap of a disk of MBR; `optical_disc`, the core image in the
 format of El Torito; and `efi_system`, the tree of its part `system_tree`, the core image for
-`x86_64-efi` at `EFI/BOOT/BOOTX64.EFI`, with the module `efifwsetup` of the command `fwsetup`. Each core image embeds the search for the menu and reads it.
+`x86_64-efi` at `EFI/BOOT/BOOTX64.EFI`, with the module `efifwsetup` of the command `fwsetup` and the module `bootnext` of the command
+`bootnext`, which the platform adds to GRUB, so an entry of the menu starts an entry of the firmware
+once. Each core image embeds the search for the menu and reads it.

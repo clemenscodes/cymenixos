@@ -3,6 +3,12 @@ pub mod parts;
 use core::fmt;
 
 use crate::boot_entry::BootEntry;
+use crate::boot_number::BootNumber;
+use crate::boot_number::parts::BootNumberParts;
+use crate::firmware::Firmware;
+use crate::firmware_entry::FirmwareEntry;
+use crate::firmware_entry::parts::FirmwareEntryParts;
+use crate::firmware_list::FirmwareList;
 use parts::MenuParts;
 
 pub const DEFAULT_IDENTIFIER: &str = "default";
@@ -13,6 +19,7 @@ const FLAVOR_GROUP_TITLE: &str = "Flavors";
 pub struct Menu {
     header: String,
     entry_template: String,
+    firmware: Option<Firmware>,
     group_template: Option<String>,
     selection_template: Option<String>,
     default_flavor: String,
@@ -24,6 +31,7 @@ impl From<MenuParts> for Menu {
         let MenuParts {
             header,
             entry_template,
+            firmware,
             group_template,
             selection_template,
             default_flavor,
@@ -32,6 +40,7 @@ impl From<MenuParts> for Menu {
         Self {
             header,
             entry_template,
+            firmware,
             group_template,
             selection_template,
             default_flavor,
@@ -53,13 +62,56 @@ fn group_text(template: &str, title: &str, identifier: &str, entries: &str) -> S
 }
 
 impl Menu {
+    #[must_use]
+    pub fn firmware_list(&self) -> FirmwareList {
+        let mut firmware_entries = Vec::new();
+        for flavor in self.flavor_order() {
+            for entry in self.flavor_entries(flavor) {
+                let Some(boot_number) = self.maybe_boot_number(entry) else {
+                    continue;
+                };
+                let boot_entry = entry.clone();
+                let parts = FirmwareEntryParts {
+                    boot_number,
+                    boot_entry,
+                };
+                firmware_entries.push(FirmwareEntry::from(parts));
+            }
+        }
+        FirmwareList::from(firmware_entries)
+    }
+
+    fn maybe_boot_number(&self, entry: &BootEntry) -> Option<BootNumber> {
+        let flavor = entry.flavor();
+        let flavor_byte = self.firmware.as_ref()?.maybe_flavor_byte(flavor)?;
+        let ordinal = entry.ordinal();
+        let parts = BootNumberParts {
+            flavor_byte,
+            ordinal,
+        };
+        Some(BootNumber::from(parts))
+    }
+
     fn entry_text(&self, entry: &BootEntry, identifier: &str) -> String {
+        let title = entry.title();
+        if let Some(firmware) = &self.firmware
+            && let Some(boot_number) = self.maybe_boot_number(entry)
+        {
+            let boot_number_text = boot_number.to_string();
+            return firmware
+                .entry_template()
+                .replace("@title@", title)
+                .replace("@identifier@", identifier)
+                .replace("@boot_number@", &boot_number_text);
+        }
+        let kernel = entry.kernel();
+        let initramfs = entry.initramfs();
         let parameters = entry.parameters().join(" ");
         self.entry_template
-            .replace("@title@", entry.title())
+            .replace("@title@", title)
             .replace("@identifier@", identifier)
-            .replace("@kernel@", entry.kernel())
-            .replace("@initramfs@", entry.initramfs())
+            .replace("@kernel@", kernel)
+            .replace("@initramfs@", initramfs)
             .replace("@parameters@", &parameters)
     }
 
@@ -129,7 +181,10 @@ impl fmt::Display for Menu {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
+
     use crate::boot_entry::parts::BootEntryParts;
+    use crate::firmware::parts::FirmwareParts;
 
     fn entry_factory(flavor: &str, ordinal: usize) -> BootEntry {
         let parts = BootEntryParts {
@@ -144,9 +199,29 @@ mod tests {
     }
 
     fn menu_factory(group_template: Option<&str>, entries: Vec<BootEntry>) -> Menu {
+        firmware_menu_factory(group_template, BTreeMap::new(), entries)
+    }
+
+    fn firmware_factory(flavors: BTreeMap<String, u8>) -> Option<Firmware> {
+        if flavors.is_empty() {
+            return None;
+        }
+        let parts = FirmwareParts {
+            entry_template: "firmware @identifier@ @title@ @boot_number@\n".to_owned(),
+            flavors,
+        };
+        Some(Firmware::from(parts))
+    }
+
+    fn firmware_menu_factory(
+        group_template: Option<&str>,
+        flavors: BTreeMap<String, u8>,
+        entries: Vec<BootEntry>,
+    ) -> Menu {
         let parts = MenuParts {
             header: "set timeout=1\n".to_owned(),
             entry_template: "entry @identifier@ @title@ @kernel@ @parameters@\n".to_owned(),
+            firmware: firmware_factory(flavors),
             group_template: group_template.map(str::to_owned),
             selection_template: group_template.map(|_| "select @default@\n".to_owned()),
             default_flavor: "desktop".to_owned(),
@@ -192,6 +267,87 @@ mod tests {
                            }\n\
                            }\n";
         assert_eq!(text, expectation);
+    }
+
+    #[test]
+    fn an_entry_of_a_firmware_flavor_starts_its_boot_number_inside_the_nested_menu() {
+        let mut flavors = BTreeMap::new();
+        flavors.insert("eac".to_owned(), 0xC3);
+        let entries = vec![
+            entry_factory("desktop", 2),
+            entry_factory("eac", 2),
+            entry_factory("eac", 1),
+        ];
+        let group_template = Some("group @identifier@ @title@ {\n@entries@}\n");
+        let menu = firmware_menu_factory(group_template, flavors, entries);
+
+        let text = menu.to_string();
+
+        let expectation = "set timeout=1\n\
+                           select default\n\
+                           entry default cymenixos 2 desktop /boot/desktop-2/kernel console=ttyS0\n\
+                           group flavors Flavors {\n\
+                           group desktop desktop {\n\
+                           entry desktop-2 cymenixos 2 desktop /boot/desktop-2/kernel console=ttyS0\n\
+                           }\n\
+                           group eac eac {\n\
+                           firmware eac-2 cymenixos 2 eac C302\n\
+                           firmware eac-1 cymenixos 1 eac C301\n\
+                           }\n\
+                           }\n";
+        assert_eq!(text, expectation);
+    }
+
+    #[test]
+    fn the_default_entry_of_a_firmware_flavor_starts_its_boot_number() {
+        let mut flavors = BTreeMap::new();
+        flavors.insert("desktop".to_owned(), 0x0A);
+        let entries = vec![entry_factory("desktop", 3)];
+        let group_template = Some("group @identifier@ @title@ {\n@entries@}\n");
+        let menu = firmware_menu_factory(group_template, flavors, entries);
+
+        let text = menu.to_string();
+
+        let expectation = "set timeout=1\n\
+                           select default\n\
+                           firmware default cymenixos 3 desktop 0A03\n\
+                           group flavors Flavors {\n\
+                           group desktop desktop {\n\
+                           firmware desktop-3 cymenixos 3 desktop 0A03\n\
+                           }\n\
+                           }\n";
+        assert_eq!(text, expectation);
+    }
+
+    #[test]
+    fn the_firmware_list_names_every_entry_of_a_firmware_flavor_newest_first() {
+        let mut flavors = BTreeMap::new();
+        flavors.insert("eac".to_owned(), 0xC3);
+        flavors.insert("rescue".to_owned(), 0xC4);
+        let entries = vec![
+            entry_factory("desktop", 2),
+            entry_factory("eac", 1),
+            entry_factory("rescue", 1),
+            entry_factory("eac", 2),
+        ];
+        let menu = firmware_menu_factory(None, flavors, entries);
+
+        let firmware_list = menu.firmware_list();
+
+        let expectation = "C302 eac 2 /boot/eac-2/kernel /boot/eac-2/initramfs console=ttyS0\n\
+                           C301 eac 1 /boot/eac-1/kernel /boot/eac-1/initramfs console=ttyS0\n\
+                           C401 rescue 1 /boot/rescue-1/kernel /boot/rescue-1/initramfs console=ttyS0\n";
+        assert_eq!(firmware_list.to_string(), expectation);
+    }
+
+    #[test]
+    fn a_menu_without_a_firmware_flavor_has_an_empty_firmware_list() {
+        let entries = vec![entry_factory("desktop", 2)];
+        let menu = menu_factory(None, entries);
+
+        let firmware_list = menu.firmware_list();
+
+        assert_eq!(firmware_list.to_string(), "");
     }
 
     #[test]

@@ -1,6 +1,8 @@
 pub mod environment;
+pub mod firmware;
 
 use environment::EnvironmentDocument;
+use firmware::FirmwareDocument;
 use serde::Deserialize;
 use transition_application::boot_record::menu::Menu;
 use transition_application::boot_record::menu::parts::MenuParts;
@@ -11,6 +13,8 @@ pub struct MenuDocument {
     path: String,
     header: String,
     entry_template: String,
+    #[serde(default)]
+    firmware: Option<FirmwareDocument>,
     #[serde(default)]
     group_template: Option<String>,
     #[serde(default)]
@@ -25,6 +29,7 @@ impl From<MenuDocument> for Menu {
             path,
             header,
             entry_template,
+            firmware,
             group_template,
             selection_template,
             environment,
@@ -33,6 +38,7 @@ impl From<MenuDocument> for Menu {
             path,
             header,
             entry_template,
+            firmware: firmware.map(Into::into),
             group_template,
             selection_template,
             environment: environment.map(Into::into),

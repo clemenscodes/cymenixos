@@ -2,17 +2,25 @@
 { cymenixos }:
 let
   inherit (builtins)
+    attrNames
     attrValues
     concatStringsSep
     dirOf
     genList
+    hashString
     length
     listToAttrs
     mapAttrs
     stringLength
+    substring
     ;
   inherit (cymenixos.packages) lib;
-  inherit (lib) concatMapStrings optional optionalString;
+  inherit (lib)
+    concatMapStrings
+    optional
+    optionalString
+    unique
+    ;
   inherit (cymenixos) contribution structure type;
   inherit (cymenixos) process storage;
   inherit (structure) field list_field;
@@ -71,6 +79,41 @@ let
     }
   '';
   indented_line = line: "  ${line}\n";
+  hexadecimal_digits = {
+    "0" = 0;
+    "1" = 1;
+    "2" = 2;
+    "3" = 3;
+    "4" = 4;
+    "5" = 5;
+    "6" = 6;
+    "7" = 7;
+    "8" = 8;
+    "9" = 9;
+    a = 10;
+    b = 11;
+    c = 12;
+    d = 13;
+    e = 14;
+    f = 15;
+  };
+  firmware_block_count = 48;
+  firmware_block_start = 192;
+  firmware_high_byte =
+    flavor:
+    let
+      digest = hashString "sha256" flavor;
+      digit = position: hexadecimal_digits.${substring position 1 digest};
+      digest_byte = digit 0 * 16 + digit 1;
+      block = digest_byte - digest_byte / firmware_block_count * firmware_block_count;
+    in
+    firmware_block_start + block;
+  firmware_template = ''
+    menuentry "@title@" --id @identifier@ {
+      bootnext @boot_number@
+    }
+  '';
+  firmware_list_path = "/boot/grub/firmware-entries";
   menu_path = "/boot/grub/grub.cfg";
   outcome =
     {
@@ -92,7 +135,8 @@ let
       measurement_program = measurement {
         inherit (files) mount_point;
         inherit menu_path efi_loader;
-        firmware_locations = mapAttrs (_: firmware_initramfs) firmware_entry_parts;
+        firmware_flavors = attrNames firmware_entry_parts;
+        inherit firmware_list_path;
       };
       measurement_path = "${measurement_program}/bin/boot-measurement";
       measured_step =
@@ -105,12 +149,34 @@ let
       firmware_entries = contribution.values [ "firmware_entries" ] contributions;
       firmware_entry_location = {
         inherit (files) mount_point;
-        inherit menu_path efi_system_directory;
+        inherit efi_system_directory;
+        list_path = firmware_list_path;
       };
       firmware_entry_part = flavor: {
         name = flavor;
-        value = firmware_entry.entry firmware_entry_location flavor;
+        value = firmware_entry.entry firmware_entry_location flavor (
+          firmware_high_byte flavor
+        );
       };
+      firmware_high_bytes = map firmware_high_byte (attrNames firmware_entry_parts);
+      firmware_collision_presence =
+        length (unique firmware_high_bytes) != length firmware_high_bytes;
+      firmware_collision_errors = optional firmware_collision_presence (
+        cymenixos.error.mismatch.type {
+          path = [ "firmware_entries" ];
+          expectation = "flavors whose names yield different blocks of Boot numbers";
+          finding = "two flavors in one block of Boot numbers";
+        }
+      );
+      firmware_menu =
+        if firmware_entry_parts == { } then
+          null
+        else
+          {
+            entry_template = firmware_template;
+            flavors = mapAttrs (flavor: _: firmware_high_byte flavor) firmware_entry_parts;
+            list_path = firmware_list_path;
+          };
       firmware_entry_presence = efi_system_directory != null;
       firmware_entry_parts =
         if firmware_entry_presence then
@@ -119,7 +185,6 @@ let
           { };
       firmware_entry_step = part: part.step;
       firmware_entry_selection = part: part.selection;
-      firmware_initramfs = part: part.initramfs_location;
       firmware_entry_removal_steps = optional firmware_entry_presence (
         firmware_entry.removal efi_system_directory firmware_entries
       );
@@ -236,7 +301,7 @@ let
           environment_predecessors;
     in
     {
-      errors = firmware_entry_errors;
+      errors = firmware_entry_errors ++ firmware_collision_errors;
       menu_search_path = menu_location menu_path;
       interface = {
         menu = {
@@ -274,6 +339,7 @@ let
             size = 1024;
             filler = "#";
           };
+          firmware = firmware_menu;
         };
         files = files // {
           growths = contribution.values [ "growths" ] contributions;

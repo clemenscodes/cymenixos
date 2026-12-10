@@ -58,6 +58,7 @@ let
   };
   efi_entry_steps = (builtins.head efi_entry_outcome.contributions).value.steps;
   bare_entry_outcome = outcome { } entry_contributions;
+  firmware_menu = efi_entry_outcome.interface.menu.firmware;
   entryless_outcome = grub_menu.outcome {
     inherit node;
     contributions = [ ];
@@ -212,6 +213,25 @@ in
       errors = [ ];
       selection = true;
     };
+  }
+  {
+    name =
+      "the menu of a GRUB of UEFI starts every generation of a flavor of the firmware through"
+      + " bootnext, with a block of Boot numbers of that flavor and the list of its generations";
+    outcome = {
+      inherit (firmware_menu) flavors list_path;
+      bootnext = presence ".*bootnext @boot_number@.*" firmware_menu.entry_template;
+    };
+    expectation = {
+      flavors.eac = 237;
+      list_path = "/boot/grub/firmware-entries";
+      bootnext = true;
+    };
+  }
+  {
+    name = "a GRUB without a flavor of the firmware states no firmware in its menu";
+    outcome = entryless_outcome.interface.menu.firmware;
+    expectation = null;
   }
   {
     name = "a GRUB without an EFI system partition refuses a firmware entry";

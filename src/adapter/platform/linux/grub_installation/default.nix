@@ -25,7 +25,10 @@ let
     inherit menu_search_path public_keys;
     format = "x86_64-efi";
     grub = grub2_efi;
-    platform_modules = [ "efifwsetup" ];
+    platform_modules = [
+      "efifwsetup"
+      "bootnext"
+    ];
     firmware_verification = signature != null;
   };
   boot_sector = callPackage ./boot_sector { inherit boot_image core_image; };

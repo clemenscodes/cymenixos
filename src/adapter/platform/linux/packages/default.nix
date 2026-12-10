@@ -28,6 +28,7 @@ let
     ffmpeg
     ffmpeg-headless
     freerdp
+    grub2_efi
     gcr_4
     gjs
     glibc
@@ -573,6 +574,9 @@ let
           previous.postFixup;
     });
     openssh = openssh.override { isNixos = false; };
+    grub2_efi = grub2_efi.overrideAttrs (previous: {
+      patches = (previous.patches or [ ]) ++ [ ./foreign_code/grub-bootnext.patch ];
+    });
     yubikey-touch-detector = yubikey-touch-detector.overrideAttrs (previous: {
       patches = (previous.patches or [ ]) ++ [
         ./foreign_code/touch-detector-ssh-watcher.patch

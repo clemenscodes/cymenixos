@@ -23,8 +23,10 @@ impl PlanRunnerFixture {
 impl PlanRunner for PlanRunnerFixture {
     type Error = FixtureError;
 
-    fn try_follow_plan(&self, path: &str) -> Result<(), Self::Error> {
-        let plan = path.to_owned();
+    fn try_follow_plan(&self, path: &str, arguments: &[String]) -> Result<(), Self::Error> {
+        let mut words = vec![path.to_owned()];
+        words.extend_from_slice(arguments);
+        let plan = words.join(" ");
         self.plans.borrow_mut().push(plan);
         let failing_plan_names = self.failing_plan_names.borrow();
         let failure_presence = failing_plan_names

@@ -9,11 +9,15 @@ its interface states the `menu`, its `path`, its `header` and the `entry_templat
 which the transition fills for every flavor, and maybe the `group_template` of a group of entries,
 the `selection_template` that chooses the entry to start, and the `environment`, the file the
 bootloader reads at its start, with its `template`, its `size` and its `filler`, into which
-`cymenixos next` writes the entry of the next start, the boot `files` with their `directory` and
+`cymenixos next` writes the entry of the next start, and the `firmware` of the menu, for a bootloader
+whose flavors the firmware starts itself, with the `entry_template` of their generations, whose
+`@boot_number@` the transition fills, the `flavors` with the high byte of the numbers of each, and
+the `list_path` of the list of their generations that the transition writes beside the menu, the boot `files` with their `directory` and
 `mount_point`, the `formats` of the file systems it reads its boot files from, and its
 `installation`, and its `firmware_selections`, for every flavor the firmware starts itself, the
-program that chooses the entry of that flavor in the firmware for the next start, which the boot
-record of the flavor names as its `firmware_selection` and `cymenixos next` runs.
+program that chooses the entry of a generation of that flavor in the firmware for the next start,
+with the number of the generation as its argument, which the boot record of the flavor names as its
+`firmware_selection` and `cymenixos next` runs.
 `installation.disk` is the program that writes the code of the bootloader for the BIOS onto a disk,
 or none where the firmware starts the bootloader otherwise, as Libreboot starts its payload. The
 image of a disk and the installation onto a real disk run it with the disk, the first sector and the

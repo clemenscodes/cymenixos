@@ -12,6 +12,7 @@ use transition_core_entry::presence::Presence;
 use transition_core_generation::cost::Cost;
 use transition_core_menu::boot_entry::BootEntry;
 use transition_core_menu::boot_entry::parts::BootEntryParts;
+use transition_core_menu::firmware::Firmware as MenuFirmware;
 use transition_core_menu::menu::Menu;
 use transition_core_menu::menu::entry_path;
 use transition_core_menu::menu::parts::MenuParts;
@@ -265,6 +266,7 @@ impl<C: Composition> Transition<C> {
         let menu_parts = MenuParts {
             header: record_menu.header().to_owned(),
             entry_template: record_menu.entry_template().to_owned(),
+            firmware: record_menu.maybe_firmware().map(MenuFirmware::from),
             group_template: record_menu.group_template().map(str::to_owned),
             selection_template: record_menu.selection_template().map(str::to_owned),
             default_flavor,
@@ -276,6 +278,13 @@ impl<C: Composition> Transition<C> {
         self.file_system
             .try_write_text(&menu_path, &menu_text)
             .map_err(|error| file_system_error(&menu_path, &error))?;
+        if let Some(firmware) = record_menu.maybe_firmware() {
+            let placed_firmware_list_path = self.root.place_path(firmware.list_path());
+            let firmware_list_text = menu.firmware_list().to_string();
+            self.file_system
+                .try_write_text(&placed_firmware_list_path, &firmware_list_text)
+                .map_err(|error| file_system_error(&placed_firmware_list_path, &error))?;
+        }
         if let Some(environment) = record_menu.environment() {
             let environment_path = self.root.place_path(environment.path());
             self.file_system
@@ -542,15 +551,9 @@ impl<C: Composition> Transition<C> {
                 .try_read_boot_record(&flavor_record_path)
                 .map_err(|error| record_error(&flavor_record_path, &error))?;
             if let Some(selection) = flavor_boot_record.maybe_firmware_selection() {
-                if ordinal != generation_count {
-                    return Err(Error::FirmwareGeneration {
-                        flavor: flavor.to_owned(),
-                        ordinal,
-                        generation_count,
-                    });
-                }
+                let arguments = vec![ordinal.to_string()];
                 self.plan_runner
-                    .try_follow_plan(selection)
+                    .try_follow_plan(selection, &arguments)
                     .map_err(|error| Error::Plan {
                         path: selection.to_owned(),
                         description: error.to_string(),
@@ -872,6 +875,8 @@ mod tests {
     use crate::boot_record::files::Files;
     use crate::boot_record::files::parts::FilesParts;
     use crate::boot_record::menu::Menu as RecordMenu;
+    use crate::boot_record::menu::firmware::Firmware;
+    use crate::boot_record::menu::firmware::parts::FirmwareParts;
     use crate::boot_record::menu::parts::MenuParts as RecordMenuParts;
     use crate::boot_record::parts::BootRecordParts;
     use crate::fixture;
@@ -1160,11 +1165,12 @@ mod tests {
         let plans = transition.plan_runner.plans();
         assert_eq!(addition, Ok(()));
         assert_eq!(outcome, Ok("gaming through the firmware".to_owned()));
-        assert_eq!(plans, vec![selection]);
+        assert_eq!(plans, vec![format!("{selection} 1")]);
     }
 
     #[test]
-    fn a_next_start_of_an_older_generation_of_a_flavor_the_firmware_starts_is_an_error() {
+    fn a_next_start_of_an_older_generation_of_a_flavor_the_firmware_starts_follows_the_selection_with_its_ordinal()
+     {
         let mut records = RecordReaderFixture::default();
         records.insert_machine_generation("/nix/store/a-generation", "a");
         records.insert_machine_generation("/nix/store/b-generation", "b");
@@ -1188,15 +1194,119 @@ mod tests {
         let plans = transition.plan_runner.plans();
         assert_eq!(first_addition, Ok(()));
         assert_eq!(second_addition, Ok(()));
+        assert_eq!(outcome, Ok("gaming through the firmware".to_owned()));
+        assert_eq!(plans, vec![format!("{selection} 1")]);
+    }
+
+    #[test]
+    fn a_next_start_of_a_generation_the_menu_does_not_list_is_an_error_for_a_flavor_the_firmware_starts()
+     {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        let selection = "/nix/store/c-selection/bin/firmware-selection-gaming";
+        let gaming_record =
+            fixture::firmware_record_factory("/nix/store/a-generation/flavors/gaming", selection);
+        records.insert_boot_record(
+            "/nix/store/a-generation/flavors/gaming/boot.json",
+            gaming_record,
+        );
+        let transition = fixture::transition_factory(records);
+        let addition = transition
+            .profile_store
+            .try_add_generation("/nix/store/a-generation");
+
+        let outcome = transition.try_select_next("gaming", Some(2));
+
+        let plans = transition.plan_runner.plans();
+        assert_eq!(addition, Ok(()));
         assert_eq!(
             outcome,
-            Err(Error::FirmwareGeneration {
-                flavor: "gaming".to_owned(),
-                ordinal: 1,
-                generation_count: 2,
+            Err(Error::GenerationAbsence {
+                ordinal: 2,
+                generation_count: 1,
             })
         );
         assert!(plans.is_empty(), "{plans:?}");
+    }
+
+    #[test]
+    fn a_boot_writes_the_firmware_list_beside_the_menu_where_the_menu_names_its_path() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        let mut flavors = BTreeMap::new();
+        flavors.insert("gaming".to_owned(), 0xC3);
+        let firmware_parts = FirmwareParts {
+            entry_template: "bootnext @boot_number@ @title@\n".to_owned(),
+            flavors,
+            list_path: "/boot/grub/firmware_generations".to_owned(),
+        };
+        let menu_parts = RecordMenuParts {
+            path: "/boot/grub/grub.cfg".to_owned(),
+            header: "set timeout=1\n".to_owned(),
+            entry_template: "entry @title@ @kernel@\n".to_owned(),
+            firmware: Some(Firmware::from(firmware_parts)),
+            group_template: None,
+            selection_template: None,
+            environment: None,
+        };
+        let desktop_record =
+            fixture::boot_record_factory("/nix/store/a-generation/flavors/desktop");
+        let record_parts = BootRecordParts {
+            kernel: desktop_record.kernel().to_owned(),
+            initramfs: desktop_record.initramfs().to_owned(),
+            parameters: desktop_record.parameters().to_vec(),
+            menu: RecordMenu::from(menu_parts),
+            files: desktop_record.files().clone(),
+            firmware_selection: None,
+        };
+        records.insert_boot_record(
+            "/nix/store/a-generation/flavors/desktop/boot.json",
+            BootRecord::from(record_parts),
+        );
+        let transition = fixture::transition_factory(records);
+
+        let outcome = transition.try_boot("/nix/store/a-generation");
+
+        let texts = transition.file_system.texts();
+        let menu_expectation = concat!(
+            "set timeout=1\n",
+            "entry cymenixos 1 desktop /boot/cymenixos/files/a-generation-flavors-desktop-kernel\n",
+            "bootnext C301 cymenixos 1 gaming\n",
+        );
+        let list_expectation = concat!(
+            "C301 gaming 1 /boot/cymenixos/files/a-generation-flavors-gaming-kernel ",
+            "/boot/cymenixos/files/a-generation-flavors-gaming-initramfs ",
+            "init=/nix/store/a-generation/flavors/gaming/activation\n",
+        );
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            texts.get("/boot/grub/grub.cfg").map(String::as_str),
+            Some(menu_expectation)
+        );
+        assert_eq!(
+            texts
+                .get("/boot/grub/firmware_generations")
+                .map(String::as_str),
+            Some(list_expectation)
+        );
+    }
+
+    #[test]
+    fn a_boot_writes_no_firmware_list_where_the_menu_names_no_path() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        let transition = fixture::transition_factory(records);
+        let earlier_texts = transition.file_system.texts();
+
+        let outcome = transition.try_boot("/nix/store/a-generation");
+
+        let texts = transition.file_system.texts();
+        let paths: Vec<&String> = texts
+            .keys()
+            .filter(|path| !earlier_texts.contains_key(*path))
+            .collect();
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(paths, vec!["/boot/grub/grub.cfg"]);
     }
 
     #[test]
@@ -1236,6 +1346,7 @@ mod tests {
             path: "/boot/grub/gaming.cfg".to_owned(),
             header: "set timeout=5\n".to_owned(),
             entry_template: "gaming @title@ @parameters@\n".to_owned(),
+            firmware: None,
             group_template: None,
             selection_template: None,
             environment: None,

@@ -22,6 +22,11 @@ let
     size = field type.integer { };
     filler = field type.text { };
   };
+  menu_firmware = structure "bootloader menu firmware" {
+    entry_template = field type.text { };
+    flavors = field (type.map type.integer) { };
+    list_path = field type.text { };
+  };
   menu_interface = structure "bootloader menu interface" {
     path = field type.text { };
     header = field type.text { };
@@ -29,6 +34,7 @@ let
     group_template = field (type.option type.text) { default = null; };
     selection_template = field (type.option type.text) { default = null; };
     environment = field (type.option menu_environment) { default = null; };
+    firmware = field (type.option menu_firmware) { default = null; };
   };
   file_interface = structure "bootloader files interface" {
     directory = field type.text { };

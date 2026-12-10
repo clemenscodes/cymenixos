@@ -31,7 +31,11 @@ goes with it, add the new machine generation
 to the profile and remove the generations it left out from it. The menu lists the machine generations newest
 first and the default flavor first inside every machine generation, every entry titled with its
 generation and its flavor, such as `cymenixos 3 of 5 gaming`, with the parameters of its record and
-`init`, the activation of its flavor generation. The header and the template of the menu come from
+`init`, the activation of its flavor generation. Where the menu has a `firmware`, an entry of a flavor it
+starts takes the entry template of the firmware and starts its entry `Boot####` instead, and
+`boot` writes the list of firmware generations at the `list_path` of the firmware, every entry of
+such a flavor with its boot number, at the same moment and in the same way as the menu. The header
+and the template of the menu come from
 the default flavor of the newest machine generation, so its entry is the first one and the one the
 bootloader starts where nobody chooses. A transition receives the `machine_root`: the root of the
 running machine, or a directory such as `/mnt`, below which `boot` places the boot files and the

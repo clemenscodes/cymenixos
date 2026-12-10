@@ -11,8 +11,12 @@ and, optionally, its `capabilities`, a `directory` with its `mode`, or a `mirror
 `cap_from_text` of libcap reads them, such as `cap_sys_nice+ep`, absent or `null` where a file has
 none, and a field the format does not know is an error. The file `boot.json` states the `kernel`,
 the `initramfs` and the `parameters` of a flavor, the `menu` of its bootloader with its `path`, its
-`header` and its `entry_template`, and the boot `files` with their `directory` and the
-`mount_point` of their volume, and a field it does not know is an error as well. The record
+`header` and its `entry_template`, and its `firmware`, absent or `null` where no flavor starts
+through the firmware, and otherwise a structure of its own with all three of its `entry_template`,
+its `flavors`, a map from every flavor the firmware starts to the byte of its entries `Boot####`,
+such as `{"eac": 195}`, and the `list_path` of the list of firmware generations, and the boot
+`files` with their `directory` and the `mount_point` of their volume, and a field it does not know is an error
+as well. The record
 `manifest.json` states its `instances`, its `grants` and its `homes`, and the reader reads all
 three in one step. Every instance states the `instance_path`
 of a node, such as `flavors.console.startup.kernel`, the name of its adapter, its digest and its

@@ -313,7 +313,6 @@ fn failure_code(error: &Error) -> ExitCode {
         | Error::GenerationAbsence { .. }
         | Error::FlavorAbsence { .. }
         | Error::EnvironmentAbsence
-        | Error::FirmwareGeneration { .. }
         | Error::PreviousHomeAbsence
         | Error::HomeAbsence { .. }
         | Error::PackageStore { .. }

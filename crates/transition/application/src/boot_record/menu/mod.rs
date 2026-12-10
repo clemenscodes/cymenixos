@@ -1,7 +1,9 @@
 pub mod environment;
+pub mod firmware;
 pub mod parts;
 
 use environment::Environment;
+use firmware::Firmware;
 use parts::MenuParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -9,6 +11,7 @@ pub struct Menu {
     path: String,
     header: String,
     entry_template: String,
+    firmware: Option<Firmware>,
     group_template: Option<String>,
     selection_template: Option<String>,
     environment: Option<Environment>,
@@ -20,6 +23,7 @@ impl From<MenuParts> for Menu {
             path,
             header,
             entry_template,
+            firmware,
             group_template,
             selection_template,
             environment,
@@ -28,6 +32,7 @@ impl From<MenuParts> for Menu {
             path,
             header,
             entry_template,
+            firmware,
             group_template,
             selection_template,
             environment,
@@ -49,6 +54,11 @@ impl Menu {
     #[must_use]
     pub fn entry_template(&self) -> &str {
         &self.entry_template
+    }
+
+    #[must_use]
+    pub const fn maybe_firmware(&self) -> Option<&Firmware> {
+        self.firmware.as_ref()
     }
 
     #[must_use]
@@ -77,6 +87,7 @@ mod tests {
             path: "/boot/grub/grub.cfg".to_owned(),
             header: "set timeout=1\n".to_owned(),
             entry_template: "entry @title@\n".to_owned(),
+            firmware: None,
             group_template: None,
             selection_template: None,
             environment: None,

@@ -17,9 +17,10 @@ Authenticode hash of GRUB and of the kernel from `pesign`. PCR 9 extends the SHA
 line `BOOT_IMAGE=<kernel> <parameters>` in UTF-16LE with its terminating zero, and the SHA-256 of
 the initramfs, as the stub of the kernel measures both. Without an event log, for a GRUB that is no
 application of EFI, and for an entry that loads several initramfs files, it fails. It receives as
-well `firmware_locations`, the location on the EFI system partition of the initramfs of every flavor
-the firmware starts itself, and prints first, before every entry of the menu, the start of the
-newest entry of every such flavor as the firmware makes it: PCR 4 replays the events of the firmware
+well `firmware_flavors`, the flavors the firmware starts itself, and `firmware_list_path`, the list
+of their generations beside the menu, and prints first, before every entry of the menu, the start of
+the newest generation of every such flavor as the firmware makes it, with the initramfs at
+`\EFI\cymenixos\<flavor>\<digest>.img`, the name the entry of the firmware gives its copy: PCR 4 replays the events of the firmware
 and extends the Authenticode hash of the kernel alone, since no GRUB runs, and PCR 9 extends the
 SHA-256 of the command line `<parameters> initrd=<location>` in UTF-16LE without a terminating zero,
 as the firmware hands it to the stub, and the SHA-256 of the initramfs. On oro, on 2026-12-10, both

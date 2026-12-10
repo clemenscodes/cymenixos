@@ -99,6 +99,7 @@ in
       menu = menu // {
         group_template = null;
         selection_template = null;
+        firmware = null;
         environment = null;
       };
       files = files // {

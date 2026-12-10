@@ -137,8 +137,9 @@ impl<C: Composition> HomeTransition<C> {
 
     fn try_place_home(&self, generation: &str, state_directory: &str) -> Result<(), Error> {
         let plan_path = record_path(generation, ACTIVATION_NAME);
+        let arguments = Vec::new();
         self.plan_runner
-            .try_follow_plan(&plan_path)
+            .try_follow_plan(&plan_path, &arguments)
             .map_err(|error| Error::Plan {
                 path: plan_path.clone(),
                 description: error.to_string(),

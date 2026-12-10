@@ -12,19 +12,18 @@ let
     util-linux
     writeShellApplication
     ;
-  inherit (lib) concatStrings escapeShellArg mapAttrsToList;
-  location_entry = flavor: location: "[${flavor}]=${escapeShellArg location} ";
+  inherit (lib) concatMapStrings escapeShellArg;
+  flavor_entry = flavor: "[${escapeShellArg flavor}]=1 ";
 in
 {
   mount_point,
   menu_path,
   efi_loader,
-  firmware_locations,
+  firmware_flavors,
+  firmware_list_path,
 }:
 let
-  location_entries = concatStrings (
-    mapAttrsToList location_entry firmware_locations
-  );
+  flavor_entries = concatMapStrings flavor_entry firmware_flavors;
 in
 writeShellApplication {
   name = "boot-measurement";
@@ -78,10 +77,30 @@ writeShellApplication {
     loader=$(authenticode "$loader_file")
     loader_pcr=$(extend "$firmware_pcr" "$loader")
     kernel=""
-    entry_identifier=""
-    declare -A firmware_locations=(${location_entries})
-    declare -A firmware_flavors=()
+    declare -A firmware_flavors=(${flavor_entries})
+    declare -A measured_flavors=()
     firmware_lines=""
+    firmware_list="${mount_point}${firmware_list_path}"
+    if [ "''${#firmware_flavors[@]}" -gt 0 ] && [ -f "$firmware_list" ]; then
+      while read -r _ list_flavor _ list_kernel list_image list_parameters; do
+        if [ -z "''${firmware_flavors["$list_flavor"]-}" ] ||
+          [ -n "''${measured_flavors["$list_flavor"]-}" ]; then
+          continue
+        fi
+        measured_flavors["$list_flavor"]=1
+        list_kernel_file="${mount_point}$list_kernel"
+        list_image_file="${mount_point}$list_image"
+        list_image_digest=$(sha256sum "$list_image_file" | cut --delimiter ' ' --fields 1)
+        list_location="\EFI\cymenixos\$list_flavor\''${list_image_digest:0:16}.img"
+        firmware_options=$(
+          printf '%s initrd=%s' "$list_parameters" "$list_location" |
+            iconv -f UTF-8 -t UTF-16LE | sha256sum | cut --delimiter ' ' --fields 1
+        )
+        firmware_pcr4=$(extend "$firmware_pcr" "$(authenticode "$list_kernel_file")")
+        firmware_pcr9=$(extend "$(extend "$zero" "$firmware_options")" "$list_image_digest")
+        firmware_lines+="$firmware_pcr4 $firmware_pcr9 $list_kernel"$'\n'
+      done < "$firmware_list"
+    fi
     group_stack=()
     group_names=()
     declare -A group_starts=()
@@ -94,8 +113,6 @@ writeShellApplication {
         ;;
       "menuentry "*"{")
         group_stack+=(entry)
-        entry_identifier="''${line##* --id }"
-        entry_identifier="''${entry_identifier%% *}"
         ;;
       "}")
         if [ "''${#group_stack[@]}" -gt 0 ]; then
@@ -129,18 +146,6 @@ writeShellApplication {
         )
         image=$(sha256sum "$image_file" | cut --delimiter ' ' --fields 1)
         pcr9=$(extend "$(extend "$zero" "$options")" "$image")
-        entry_flavor="''${entry_identifier%-*}"
-        firmware_location="''${firmware_locations["$entry_flavor"]-}"
-        if [ -n "$firmware_location" ] && [ -z "''${firmware_flavors["$entry_flavor"]-}" ]; then
-          firmware_flavors["$entry_flavor"]=1
-          firmware_options=$(
-            printf '%s initrd=%s' "$parameters" "$firmware_location" |
-              iconv -f UTF-8 -t UTF-16LE | sha256sum | cut --delimiter ' ' --fields 1
-          )
-          firmware_pcr4=$(extend "$firmware_pcr" "$kernel_hash")
-          firmware_pcr9=$(extend "$(extend "$zero" "$firmware_options")" "$image")
-          firmware_lines+="$firmware_pcr4 $firmware_pcr9 $kernel"$'\n'
-        fi
         kernel_name="$kernel"
         kernel=""
         if [ -n "''${seen_starts["$pcr4 $pcr9"]-}" ]; then
