@@ -7,16 +7,20 @@ let
     ;
   inherit (cymenixos.packages) callPackage lib;
   inherit (contribution) values;
-  inherit (lib) unique;
+  inherit (lib) optional unique;
 in
 adapter {
   port = ports.flavors.startup.kernel;
   name = "cachyos_eac";
-  receivers = [ ports.flavors.base.hierarchy ];
+  receivers = [
+    ports.flavors.base.hierarchy
+    ports.system.startup.bootloader
+  ];
   implementation =
     {
       node,
       contributions,
+      entries,
       ...
     }:
     let
@@ -51,6 +55,11 @@ adapter {
               ;
           }
         ))
-      ];
+      ]
+      ++ optional node.firmware_entry (
+        contribution ports.system.startup.bootloader {
+          firmware_entries = [ entries.flavor ];
+        }
+      );
     };
 }

@@ -4,6 +4,7 @@ let
     baseNameOf
     concatStringsSep
     elemAt
+    length
     map
     match
     parseDrvName
@@ -46,17 +47,20 @@ let
     }
   ];
   outcome = adapter.implementation {
+    entries.flavor = "desktop";
     node = stated;
     settings = settings_for { };
     inherit contributions;
   };
   bare = adapter.implementation {
+    entries.flavor = "desktop";
     node = node_for { };
     settings = settings_for { };
     contributions = [ ];
   };
   hierarchy = result: (elemAt result.contributions 0).value;
   contributed_tunable = adapter.implementation {
+    entries.flavor = "desktop";
     node = node_for { };
     settings = settings_for { };
     contributions = [
@@ -83,9 +87,10 @@ in
     expectation.modules.packages = [ ];
   }
   {
-    name = "a kernel states no parameter, module or tunable by default, and refuses snd_pcsp alone";
+    name = "a kernel states no parameter, module, tunable or firmware entry by default";
     outcome = node_for { };
     expectation = {
+      firmware_entry = false;
       parameters = [ ];
       modules = {
         start = [ ];
@@ -222,5 +227,31 @@ in
       (elemAt (hierarchy outcome).configuration_files 0).source
       == (elemAt (hierarchy bare).configuration_files 0).source;
     expectation = false;
+  }
+  {
+    name = "a kernel without a firmware entry hands nothing to the bootloader";
+    outcome = length bare.contributions;
+    expectation = 1;
+  }
+  {
+    name = "a kernel with a firmware entry hands the name of its flavor to the bootloader";
+    outcome =
+      let
+        entered = adapter.implementation {
+          entries.flavor = "eac";
+          node = node_for { firmware_entry = true; };
+          settings = settings_for { };
+          contributions = [ ];
+        };
+        bootloader_contribution = elemAt entered.contributions 1;
+      in
+      {
+        receiver = bootloader_contribution.receiver.key;
+        inherit (bootloader_contribution.value) firmware_entries;
+      };
+    expectation = {
+      receiver = "system.startup.bootloader";
+      firmware_entries = [ "eac" ];
+    };
   }
 ]

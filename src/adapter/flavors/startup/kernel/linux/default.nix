@@ -16,7 +16,7 @@ let
     ;
   inherit (contribution) values;
   inherit (structure) field list_field;
-  inherit (lib) unique;
+  inherit (lib) optional unique;
   module_settings = structure "linux modules" {
     packages = list_field type.derivation;
   };
@@ -24,7 +24,10 @@ in
 adapter {
   port = ports.flavors.startup.kernel;
   name = "linux";
-  receivers = [ ports.flavors.base.hierarchy ];
+  receivers = [
+    ports.flavors.base.hierarchy
+    ports.system.startup.bootloader
+  ];
   settings = structure "linux" {
     package = field type.derivation { default = linux; };
     modules = field module_settings { default = { }; };
@@ -34,6 +37,7 @@ adapter {
       node,
       settings,
       contributions,
+      entries,
       ...
     }:
     let
@@ -81,6 +85,11 @@ adapter {
               ;
           }
         ))
-      ];
+      ]
+      ++ optional node.firmware_entry (
+        contribution ports.system.startup.bootloader {
+          firmware_entries = [ entries.flavor ];
+        }
+      );
     };
 }

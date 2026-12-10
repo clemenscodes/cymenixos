@@ -27,6 +27,16 @@ let
       expectation = "a firmware that starts the boot_sector or an efi_application";
       finding = "a firmware that starts the ${start}";
     };
+  firmware_entry_error =
+    flavor:
+    error.mismatch.type {
+      path = [
+        "firmware_entries"
+        flavor
+      ];
+      expectation = "a bootloader that places an entry of the firmware, as grub_efi";
+      finding = "limine, which places none";
+    };
   menu_path =
     mount_point:
     if mount_point == "/" then
@@ -50,7 +60,10 @@ adapter {
     let
       inherit (dependencies.firmware) start;
       inherit (node) files menu;
-      errors = optional (!(elem start accepted_starts)) (start_error start);
+      firmware_entries = contribution.values [ "firmware_entries" ] contributions;
+      errors =
+        optional (!(elem start accepted_starts)) (start_error start)
+        ++ map firmware_entry_error firmware_entries;
       menu_location = linux.boot_menu.location files.mount_point;
       early_files = contribution.values [ "early_files" ] contributions;
       archive_part = archive {

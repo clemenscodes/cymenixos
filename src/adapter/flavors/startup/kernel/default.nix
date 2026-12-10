@@ -25,6 +25,7 @@ port {
     parameters = list_field type.text;
     modules = field module_settings { default = { }; };
     tunables = field (type.map type.text) { default = { }; };
+    firmware_entry = field type.boolean { default = false; };
   };
   interface = structure "kernel interface" {
     image = structure.field type.text { };

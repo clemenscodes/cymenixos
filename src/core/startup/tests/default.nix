@@ -72,10 +72,11 @@ in
     ];
   }
   {
-    name = "the work of a bootloader states the early files, its growths and measured programs";
+    name = "the work of a bootloader states the early files, its growths, programs and entries";
     outcome = attrNames work.boot.fields;
     expectation = [
       "early_files"
+      "firmware_entries"
       "growths"
       "measured_programs"
     ];

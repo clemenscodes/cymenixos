@@ -19,6 +19,17 @@ let
   signature = import ./signature { inherit packages process; };
   enrollment = import ./enrollment { inherit packages process; };
   measurement = import ./measurement { inherit packages; };
+  firmware_entry = import ./firmware_entry { inherit packages; };
+  firmware_entry_error =
+    flavor:
+    cymenixos.error.mismatch.type {
+      path = [
+        "firmware_entries"
+        flavor
+      ];
+      expectation = "a GRUB that the firmware of UEFI starts, beside an entry of the firmware";
+      finding = "a GRUB without an EFI system partition";
+    };
   submenu = structure "submenu" {
     title = field type.text { };
     menu_path = field type.text { };
@@ -87,6 +98,30 @@ let
         ]) { };
       measured_steps = map measured_step measured_programs;
       measured_names = map (step: step.name) measured_steps;
+      firmware_entries = contribution.values [ "firmware_entries" ] contributions;
+      firmware_entry_program = firmware_entry {
+        inherit (files) mount_point;
+        inherit menu_path efi_system_directory;
+      };
+      firmware_entry_path = "${firmware_entry_program}/bin/firmware-entry";
+      firmware_entry_step =
+        flavor:
+        process.step "firmware entry ${flavor}" (process.invocation firmware_entry_path
+          [
+            flavor
+          ]
+        ) { };
+      firmware_entry_presence = efi_system_directory != null;
+      firmware_entry_steps =
+        if firmware_entry_presence then
+          map firmware_entry_step firmware_entries
+        else
+          [ ];
+      firmware_entry_errors =
+        if firmware_entry_presence then
+          [ ]
+        else
+          map firmware_entry_error firmware_entries;
       archive_part = archive {
         inherit early_files menu_location;
         boot_directory = files.directory;
@@ -158,7 +193,11 @@ let
               platform_key
               ;
           }).steps;
-      signature_steps = measured_steps ++ enrollment_steps ++ signature_part.steps;
+      signature_steps =
+        measured_steps
+        ++ enrollment_steps
+        ++ signature_part.steps
+        ++ firmware_entry_steps;
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         steps = {
           transition = transition_steps;
@@ -188,6 +227,7 @@ let
           environment_predecessors;
     in
     {
+      errors = firmware_entry_errors;
       menu_search_path = menu_location menu_path;
       interface = {
         menu = {

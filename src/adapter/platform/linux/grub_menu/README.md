@@ -38,14 +38,18 @@ image of GRUB contains `loadenv` for both commands. The boot writes the block of
 of the boot leaves it out.
 
 It receives the `measured_programs` of other ports and runs each in the plan `signature` with the
-path of its measurement, `boot-measurement`, which prints for every entry of the menu the PCR 4
-and the PCR 9 of SHA-256 that its start measures, in hexadecimal, and the path of its kernel. PCR 4
-replays the events of the firmware before its first application from the event log of the
-current start, then extends the Authenticode hash of `EFI/BOOT/BOOTX64.EFI` of the installation of
-the bootloader and of the kernel, from `pesign`, and PCR 9 extends the SHA-256 of the command line
+path of its measurement, `boot-measurement`, which prints for every entry of the menu the PCR 4 and
+the PCR 9 of SHA-256 that its start measures, in hexadecimal, and the path of its kernel. PCR 4
+replays the events of the firmware before its first application from the event log of the current
+start, then extends the Authenticode hash of `EFI/BOOT/BOOTX64.EFI` of the installation of the
+bootloader and of the kernel, from `pesign`, and PCR 9 extends the SHA-256 of the command line
 `BOOT_IMAGE=<kernel> <parameters>` in UTF-16LE with its terminating zero and of the initramfs, as
 the stub of the kernel measures them. An entry that loads several initramfs files, and a GRUB that
-is no application of EFI, are errors, since their measurement is not predicted.
+is no application of EFI, are errors, since their measurement is not predicted. It receives the
+`firmware_entries` of the kernels, each the name of a flavor, and runs for each, in the same plan
+after the signature, its part `firmware_entry`, which places the newest entry of that flavor as an
+entry of the firmware on the EFI system partition. A GRUB without that partition, as `grub_bios` and
+`grub_libreboot`, refuses every firmware entry with an error at `firmware_entries.<flavor>`.
 
 Its setting `signature` names the `public_keys` of the cards and maybe the `signer`, so the part
 `signature` signs the menu and the boot files in the plan `signature` with the card plugged into

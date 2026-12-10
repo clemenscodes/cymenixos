@@ -49,6 +49,15 @@ let
   } [ { early_files = [ early_file ]; } ];
   signed_steps = (builtins.head signed_outcome.contributions).value.steps;
   step_names = steps: map (step: step.name) steps;
+  entry_contributions = [ { firmware_entries = [ "eac" ]; } ];
+  efi_entry_outcome = grub_menu.outcome {
+    inherit node;
+    contributions = entry_contributions;
+    settings = fill { };
+    efi_system_directory = "/efi";
+  };
+  efi_entry_steps = (builtins.head efi_entry_outcome.contributions).value.steps;
+  bare_entry_outcome = outcome { } entry_contributions;
   presence = pattern: text: match pattern text != null;
 in
 [
@@ -178,5 +187,21 @@ in
       plain = null;
       early = true;
     };
+  }
+  {
+    name = "a GRUB of UEFI places the firmware entry of a flavor once it wrote its menu";
+    outcome = {
+      signature = step_names efi_entry_steps.signature;
+      inherit (efi_entry_outcome) errors;
+    };
+    expectation = {
+      signature = [ "firmware entry eac" ];
+      errors = [ ];
+    };
+  }
+  {
+    name = "a GRUB without an EFI system partition refuses a firmware entry";
+    outcome = map (stated_error: stated_error.variant) bare_entry_outcome.errors;
+    expectation = [ "type_mismatch" ];
   }
 ]

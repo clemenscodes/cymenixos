@@ -66,5 +66,8 @@ adapter {
         inherit (menu_outcome) contributions;
       };
     in
-    if errors == [ ] then outcome else { inherit errors; };
+    if errors ++ menu_outcome.errors == [ ] then
+      outcome
+    else
+      { errors = errors ++ menu_outcome.errors; };
 }
