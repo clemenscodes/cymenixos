@@ -9,11 +9,22 @@ let
     ;
   node_path = "flavors/applications/games/anti_cheat";
   easy_anti_cheat = cymenixos.tree.nodes.${node_path}.adapters.easy_anti_cheat;
+  adapter_settings =
+    value:
+    cymenixos.filling {
+      type = easy_anti_cheat.settings;
+      inherit value;
+    };
+  replacement_activation = derivation {
+    name = "replacement-activation";
+    system = "x86_64-linux";
+    builder = "/bin/sh";
+  };
   restart_outcome =
     login:
     easy_anti_cheat.implementation {
       node.players = [ "alice" ];
-      settings.start_flavor = "eac";
+      settings = adapter_settings { start_flavor = "eac"; };
       dependencies = {
         users.accounts = [ "alice" ];
         inherit login;
@@ -32,11 +43,11 @@ let
         contribution: receiver_name contribution == "flavors.base.hierarchy";
     in
     (head (filter hierarchy_presence restarted.contributions)).value;
-  implementation_outcome =
-    players:
+  settings_outcome =
+    players: value:
     easy_anti_cheat.implementation {
       node = { inherit players; };
-      settings.start_flavor = null;
+      settings = adapter_settings value;
       dependencies = {
         users.accounts = [ "alice" ];
         login = null;
@@ -47,6 +58,7 @@ let
       manifest = { };
       context = { };
     };
+  implementation_outcome = players: settings_outcome players { };
   outcome = implementation_outcome [ "alice" ];
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
   receiver_contribution =
@@ -60,9 +72,19 @@ let
   link = head hierarchy.links;
   argument_text = argument: argument.text;
   store_presence = pattern: text: match pattern text != null;
-  activation_directory = "/nix/store/[^/]*-easy-anti-cheat-activation-1/bin";
-  activation_pattern = "${activation_directory}/easy-anti-cheat-activation";
-  notification_pattern = "/nix/store/[^/]*-easy-anti-cheat-notification-1/lib";
+  activation_directory = "/nix/store/[^/]*-socket-activation-0.1.0/bin";
+  activation_pattern = "${activation_directory}/socket-activation";
+  notification_pattern = "/nix/store/[^/]*-notification-0.1.0/lib";
+  replacement_outcome = settings_outcome [ "alice" ] {
+    activation = replacement_activation;
+  };
+  replacement_service =
+    let
+      init_presence =
+        contribution: receiver_name contribution == "flavors.startup.init";
+    in
+    head (head (filter init_presence replacement_outcome.contributions))
+      .value.services;
   program_pattern = "/nix/store/[^/]*-easyanticheat-eos-0.1.7/bin/easyanticheat_eos";
 in
 [
@@ -84,8 +106,19 @@ in
     expectation = {
       name = "easy_anti_cheat";
       program = true;
-      arguments = [ "/usr/local/bin/easyanticheat_eos" ];
+      arguments = [
+        "--socket"
+        "easyanticheat_eos"
+        "--variable"
+        "EAC_MODE_SERVICE=1"
+        "/usr/local/bin/easyanticheat_eos"
+      ];
     };
+  }
+  {
+    name = "a configuration replaces the program of the activation through its setting";
+    outcome = replacement_service.invocation.program;
+    expectation = "${replacement_activation}/bin/socket-activation";
   }
   {
     name = "only the service of easy anti cheat finds its notification library";

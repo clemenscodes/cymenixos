@@ -21,8 +21,9 @@ let
     ;
   inherit (lib) escapeShellArg optional;
   service_package = callPackage ./program { };
-  notification = callPackage ./notification { };
-  activation = callPackage ./activation { };
+  source = callPackage ./source { };
+  notification = callPackage ./notification { inherit source; };
+  activation = callPackage ./activation { inherit source; };
   service_path = "/usr/local/bin/easyanticheat_eos";
   authorization_directory = "/var/lib/easyanticheat_eos/authorizedusers";
   player_lines =
@@ -52,11 +53,16 @@ let
       [ ]
       [ "activation" ];
   service_invocation =
-    process.invocation "${activation}/bin/easy-anti-cheat-activation" [
+    programs:
+    process.invocation "${programs.activation}/bin/socket-activation" [
+      "--socket"
+      "easyanticheat_eos"
+      "--variable"
+      "EAC_MODE_SERVICE=1"
       service_path
     ]
     // {
-      environment.LD_LIBRARY_PATH = "${notification}/lib";
+      environment.LD_LIBRARY_PATH = "${programs.notification}/lib";
     };
   restart_name = "easy-anti-cheat-restart";
   restart_script =
@@ -111,6 +117,8 @@ adapter {
   };
   settings = structure "easy anti cheat" {
     start_flavor = structure.field (type.option type.text) { default = null; };
+    activation = structure.field type.derivation { default = activation; };
+    notification = structure.field type.derivation { default = notification; };
   };
   implementation =
     {
@@ -152,7 +160,7 @@ adapter {
             {
               name = "easy_anti_cheat";
               log.name = "easy_anti_cheat";
-              invocation = service_invocation;
+              invocation = service_invocation settings;
             }
           ];
         })

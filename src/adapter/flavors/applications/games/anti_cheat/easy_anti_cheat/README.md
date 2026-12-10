@@ -8,10 +8,18 @@ systemd.
 - `program`, the program of Epic, unchanged, which the hierarchy links at
   `/usr/local/bin/easyanticheat_eos`, the path at which the launcher of Epic finds an installed
   service, so it never runs the installer of Epic, which requests systemd and `pkexec`.
-- `activation`, the program that the service `easy_anti_cheat` of the init runs as root: it listens
-  on `@easyanticheat_eos` and starts the program of Epic on demand with the socket.
-- `notification`, the three functions the program of Epic calls from `libsystemd.so.0`, which only
-  the service names in `LD_LIBRARY_PATH`.
+- `activation`, the program `socket-activation` that the service `easy_anti_cheat` of the init
+  runs as root: it listens on `@easyanticheat_eos` and starts the program of Epic on demand with
+  the socket and `EAC_MODE_SERVICE=1`.
+- `notification`, the library `libsystemd.so.0` with the three functions the program of Epic calls,
+  which only the service names in `LD_LIBRARY_PATH`.
+- `source`, the commit of the repository `runit-socket-activation` both are built from, in Rust,
+  as the owner decided on 2026-12-10.
+
+The settings `activation` and `notification` of the adapter are these two derivations by default,
+and a configuration states another derivation for either, such as a build of a local checkout of
+`runit-socket-activation`; the service runs `bin/socket-activation` of `activation` and finds
+`lib/libsystemd.so.0` of `notification`.
 
 A step of every activation, and so of every start, recreates
 `/var/lib/easyanticheat_eos/authorizedusers` with one empty file named after the identifier of every
