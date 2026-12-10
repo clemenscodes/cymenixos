@@ -30,8 +30,11 @@ of the top level by their number, then reads `next_entry` from the environment b
 beside the menu with `load_env --skip-sig`, which takes that one variable even where GRUB checks
 signatures, so an unsigned block lets choose only among the signed entries. Where `next_entry`
 names an entry, such as `flavors>eac>eac-16`, which `cymenixos next eac 16` writes, GRUB starts
-that entry once, empties `next_entry` and writes the block back with `save_env`, so the start
-after it is the default again. The boot writes the block of 1024 bytes empty, and the signature
+that entry once, empties `next_entry` and writes the block back with `save_env`, where its disk
+admits the write of GRUB, so the start after it is the default again. GRUB writes onto no volume of
+LVM, so the step `boot_environment` of the start of the machine writes the empty block over the
+file as well, which makes the entry of `cymenixos next` last for one start everywhere. The core
+image of GRUB contains `loadenv` for both commands. The boot writes the block of 1024 bytes empty, and the signature
 of the boot leaves it out.
 
 It receives the `measured_programs` of other ports and runs each in the plan `signature` with the

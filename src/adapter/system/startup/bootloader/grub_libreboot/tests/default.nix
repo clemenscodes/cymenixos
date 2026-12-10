@@ -272,9 +272,19 @@ in
     };
   }
   {
-    name = "a menu without early files and without a look needs no transition step";
-    outcome = (outcome { }).contributions;
-    expectation = [ ];
+    name = "a menu without early files and a look empties its environment at the start alone";
+    outcome = map (contribution: {
+      inherit (contribution.value.steps) transition boot signature;
+      start = map (step: step.name) contribution.value.steps.start;
+    }) (outcome { }).contributions;
+    expectation = [
+      {
+        transition = [ ];
+        boot = [ ];
+        signature = [ ];
+        start = [ "boot_environment" ];
+      }
+    ];
   }
   {
     name = "an early file adds the archive behind the image of the initramfs";

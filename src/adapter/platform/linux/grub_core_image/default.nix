@@ -57,6 +57,7 @@ let
       "search"
       "search_fs_file"
       "configfile"
+      "loadenv"
       "normal"
       "linux"
       "echo"

@@ -6,6 +6,7 @@ let
     dirOf
     genList
     length
+    stringLength
     ;
   inherit (cymenixos.packages) lib;
   inherit (lib) concatMapStrings optional optionalString;
@@ -158,16 +159,28 @@ let
               ;
           }).steps;
       signature_steps = measured_steps ++ enrollment_steps ++ signature_part.steps;
-      transition_presence = boot_steps != [ ] || signature_steps != [ ];
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         steps = {
           transition = transition_steps;
           boot = boot_steps;
           signature = signature_steps;
+          start = [ environment_step ];
         };
       };
       environment_path = "${dirOf menu_path}/grubenv";
       environment_location = menu_location environment_path;
+      environment_header = "# GRUB Environment Block\nnext_entry=\n";
+      environment_filler = genList (_: "#") (1024 - stringLength environment_header);
+      empty_environment = packages.writeText "grubenv" (
+        environment_header + concatStringsSep "" environment_filler
+      );
+      environment_step =
+        process.program_step "boot_environment" "${packages.coreutils}/bin/cp"
+          [
+            "${empty_environment}"
+            environment_path
+          ]
+          [ "activation" ];
     in
     {
       menu_search_path = menu_location menu_path;
@@ -223,7 +236,7 @@ let
           else
             { inherit (archive_part) writer path; };
       };
-      contributions = optional transition_presence hierarchy_contribution;
+      contributions = [ hierarchy_contribution ];
     };
 in
 {
