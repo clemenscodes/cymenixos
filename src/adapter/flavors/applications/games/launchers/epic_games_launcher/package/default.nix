@@ -1,28 +1,83 @@
 {
+  alsa-lib,
   cairo,
+  cups,
   dbus,
   dpkg,
+  eudev,
   fetchurl,
+  fontconfig,
+  freetype,
   gdk-pixbuf,
   glib,
   glib-networking,
+  gmp,
+  gnutls,
   gsettings-desktop-schemas,
   gtk3,
   lib,
-  libGL,
-  libX11,
   libayatana-appindicator,
+  libdrm,
+  libgcrypt,
+  libGL,
+  libkrb5,
+  libopus,
+  libpulseaudio,
   libsoup_3,
+  libusb1,
+  libX11,
+  libxcomposite,
+  libxcursor,
+  libxext,
+  libxfixes,
   libxi,
+  libxinerama,
+  libxrandr,
+  libxrender,
+  libxxf86vm,
   makeWrapper,
+  pcsclite,
+  pipewire,
   python3,
   stdenv,
+  v4l-utils,
+  vulkan-loader,
+  wayland,
   webkitgtk_4_1,
+  xkeyboard-config,
 }:
 let
   installer_host = "https://launcher-public-service-prod06.ol.epicgames.com";
   installer_location = "${installer_host}/launcher/api/installer/download";
-  libraries = [
+  wine_libraries = [
+    alsa-lib
+    cups
+    eudev
+    fontconfig
+    freetype
+    gmp
+    gnutls
+    libdrm
+    libgcrypt
+    libkrb5
+    libopus
+    libpulseaudio
+    libusb1
+    libxcomposite
+    libxcursor
+    libxext
+    libxfixes
+    libxinerama
+    libxrandr
+    libxrender
+    libxxf86vm
+    pcsclite
+    pipewire
+    v4l-utils
+    vulkan-loader
+    wayland
+  ];
+  launcher_libraries = [
     cairo
     dbus
     gdk-pixbuf
@@ -60,10 +115,13 @@ stdenv.mkDerivation {
     cp --recursive unpacked/usr/lib unpacked/usr/share "$out"
     cp unpacked/usr/bin/EpicGamesLauncher "$out/lib/epic-games-launcher"
     makeWrapper "$out/lib/epic-games-launcher/EpicGamesLauncher" "$out/bin/EpicGamesLauncher" \
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath libraries} \
+      --prefix LD_LIBRARY_PATH : ${
+        lib.makeLibraryPath (launcher_libraries ++ wine_libraries)
+      } \
       --prefix GIO_EXTRA_MODULES : ${glib-networking}/lib/gio/modules \
       --prefix XDG_DATA_DIRS : ${schemas} \
-      --prefix PATH : ${lib.makeBinPath [ python3 ]}
+      --prefix PATH : ${lib.makeBinPath [ python3 ]} \
+      --set-default XKB_CONFIG_ROOT ${xkeyboard-config}/share/X11/xkb
   '';
   meta = {
     description = "The Epic Games Launcher of Epic Games for Linux";

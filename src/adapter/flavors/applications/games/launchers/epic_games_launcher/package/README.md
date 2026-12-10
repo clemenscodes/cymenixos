@@ -3,12 +3,20 @@
 The package of the Epic Games Launcher: the `.deb` that Epic offers for Linux at
 `launcher.epicgames.com`, its version 0.132.0, fixed by its hash. It contains the program
 `EpicGamesLauncher`, the library `libEOSSDK-Linux-Shipping.so` of the Epic Online Services below
-`lib/epic-games-launcher` and its desktop entry. `autoPatchelfHook` points the program at WebKitGTK
-4.1, GTK 3, libsoup 3, D-Bus, X11 and the library beside it, and adds libGL, libXi and
-libayatana-appindicator to its runtime path, since the program loads them with `dlopen`, libGL for
-the GL path that paints its window, and no machine of CymenixOS places them below `/usr/lib`. Its
-wrapper names the modules of GIO of glib-networking in `GIO_EXTRA_MODULES` for the TLS of libsoup,
-the schemas of GSettings in `XDG_DATA_DIRS` and `python3` in `PATH`, which the `proton` script of
-the GE-Proton the launcher downloads for the games of Windows runs through `/usr/bin/env`. The
-plugins of GStreamer come from `/usr/lib/gstreamer-1.0` of the hierarchy. When Epic publishes a new version, the hash changes and the build fails until it names
-the new one.
+`lib/epic-games-launcher` and its desktop entry. The program stays byte for byte as Epic built it
+and finds the library beside it through its own runtime path.
+
+A wrapper names everything else the program and the games it starts load, so the package runs
+without anything of the machine below `/usr/lib`. Its `LD_LIBRARY_PATH` names the libraries of the
+launcher, WebKitGTK 4.1, GTK 3, libsoup 3, GLib, GDK-Pixbuf, Cairo, D-Bus, X11, the C++ runtime,
+and libGL, libXi and libayatana-appindicator, which it loads with `dlopen`, libGL for the GL path
+that paints its window. It names as well the libraries that Wine of the GE-Proton the launcher
+downloads for the games of Windows links or loads with `dlopen`: the loader of Vulkan, which the
+`proton` script itself loads, GnuTLS, libgcrypt and GMP for TLS, FreeType and Fontconfig for the
+fonts, the client of Wayland, libdrm, ALSA, PulseAudio, PipeWire and Opus for the sound, eudev,
+libusb, PC/SC, Kerberos, CUPS, Video4Linux and the extensions of X11. The drivers of Vulkan and GL
+come from the graphics of the machine. The wrapper names the modules of GIO of glib-networking in
+`GIO_EXTRA_MODULES` for the TLS of libsoup, the schemas of GSettings in `XDG_DATA_DIRS`, `python3`
+in `PATH`, which the `proton` script runs through `/usr/bin/env`, and the data of xkeyboard-config
+in `XKB_CONFIG_ROOT`, from which Wine reads the layout of the keyboard. When Epic publishes a new
+version, the hash changes and the build fails until it names the new one.
