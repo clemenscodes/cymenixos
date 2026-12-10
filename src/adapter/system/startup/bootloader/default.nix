@@ -16,10 +16,19 @@ let
     mount_point = field type.text { default = "/"; };
     retention = field (type.option type.integer) { default = 3; };
   };
+  menu_environment = structure "bootloader menu environment" {
+    path = field type.text { };
+    template = field type.text { };
+    size = field type.integer { };
+    filler = field type.text { };
+  };
   menu_interface = structure "bootloader menu interface" {
     path = field type.text { };
     header = field type.text { };
     entry_template = field type.text { };
+    group_template = field (type.option type.text) { default = null; };
+    selection_template = field (type.option type.text) { default = null; };
+    environment = field (type.option menu_environment) { default = null; };
   };
   file_interface = structure "bootloader files interface" {
     directory = field type.text { };

@@ -46,6 +46,7 @@ let
     generation: flavor: "init=${generation}/flavors/${flavor}/activation";
   placeholders = [
     "@title@"
+    "@identifier@"
     "@kernel@"
     "@initramfs@"
     "@parameters@"
@@ -73,6 +74,7 @@ let
           parameters = hierarchy.parameters ++ [ activation ];
           values = [
             "cymenixos 1 ${flavor}"
+            "${flavor}-1"
             (boot_location "${flavor_directory flavor}/kernel")
             (boot_location "${flavor_directory flavor}/initramfs")
             (concatStringsSep " " parameters)

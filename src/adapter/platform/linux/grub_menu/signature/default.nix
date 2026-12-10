@@ -313,7 +313,7 @@ let
             rm "$signature"
           fi
         done
-      find "$directory" -type f ! -name '*.sig' -print0 |
+      find "$directory" -type f ! -name '*.sig' ! -name grubenv -print0 |
         while IFS= read -r -d "" file; do
           if [ ! -e "$file.sig" ] || [ "$file" -nt "$file.sig" ]; then
             printf '%s\0' "$file" >> "$pending"

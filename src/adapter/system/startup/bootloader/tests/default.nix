@@ -96,7 +96,11 @@ in
       value = { inherit menu files; };
     };
     expectation = {
-      inherit menu;
+      menu = menu // {
+        group_template = null;
+        selection_template = null;
+        environment = null;
+      };
       files = files // {
         retention = null;
         growths = [ ];

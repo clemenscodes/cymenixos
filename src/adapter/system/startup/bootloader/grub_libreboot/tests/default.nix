@@ -193,7 +193,7 @@ in
     name = "an entry keeps the graphics mode, loads the kernel and the initramfs";
     outcome = (outcome { }).interface.menu.entry_template;
     expectation = ''
-      menuentry "@title@" {
+      menuentry "@title@" --id @identifier@ {
         set gfxpayload=keep
         linux @kernel@ @parameters@
         if ! initrd @initramfs@; then
@@ -212,7 +212,7 @@ in
         ];
       }).interface.menu.entry_template;
     expectation = ''
-      menuentry "@title@" {
+      menuentry "@title@" --id @identifier@ {
         set gfxpayload=keep
         echo loading
         sleep 1
@@ -281,7 +281,7 @@ in
     outcome =
       (outcome { early_files = [ early_file ]; }).interface.menu.entry_template;
     expectation = ''
-      menuentry "@title@" {
+      menuentry "@title@" --id @identifier@ {
         set gfxpayload=keep
         linux @kernel@ @parameters@
         if [ -f /boot/cymenixos/early_files/initramfs.cpio ]; then
@@ -307,7 +307,7 @@ in
         };
       }).interface.menu.entry_template;
     expectation = ''
-      menuentry "@title@" {
+      menuentry "@title@" --id @identifier@ {
         set gfxpayload=keep
         linux @kernel@ @parameters@
         if [ -f /cymenixos/early_files/initramfs.cpio ]; then

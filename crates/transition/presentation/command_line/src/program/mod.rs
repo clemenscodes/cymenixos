@@ -95,6 +95,7 @@ impl From<Request> for Program {
             Request::Activate { .. }
             | Request::Switch { .. }
             | Request::RollBack
+            | Request::Next { .. }
             | Request::Place { .. }
             | Request::Home { .. }
             | Request::Rights { .. }
@@ -307,6 +308,9 @@ fn failure_code(error: &Error) -> ExitCode {
         | Error::Plan { .. }
         | Error::IdentifierAbsence { .. }
         | Error::PreviousGenerationAbsence
+        | Error::GenerationAbsence { .. }
+        | Error::FlavorAbsence { .. }
+        | Error::EnvironmentAbsence
         | Error::PreviousHomeAbsence
         | Error::HomeAbsence { .. }
         | Error::PackageStore { .. }
@@ -331,6 +335,7 @@ fn deployment_account(request: &Request) -> String {
         | Request::Boot { .. }
         | Request::Switch { .. }
         | Request::RollBack
+        | Request::Next { .. }
         | Request::Place { .. }
         | Request::Home { .. }
         | Request::Rights { .. }
@@ -396,6 +401,10 @@ impl Program {
                 .transition
                 .try_roll_back()
                 .map(|_cost| vec!["rolled back".to_owned()]),
+            Request::Next { flavor, generation } => self
+                .transition
+                .try_select_next(flavor, *generation)
+                .map(|path| vec![format!("next boot {path}")]),
             Request::Place {
                 home_generation,
                 state_directory,

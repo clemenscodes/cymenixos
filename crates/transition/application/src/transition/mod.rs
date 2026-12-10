@@ -13,6 +13,7 @@ use transition_core_generation::cost::Cost;
 use transition_core_menu::boot_entry::BootEntry;
 use transition_core_menu::boot_entry::parts::BootEntryParts;
 use transition_core_menu::menu::Menu;
+use transition_core_menu::menu::entry_path;
 use transition_core_menu::menu::parts::MenuParts;
 
 use crate::Error;
@@ -257,9 +258,15 @@ impl<C: Composition> Transition<C> {
         self.synchronizer()
             .try_follow_plan(newest_generation, "boot")?;
         let record_menu = newest_record.menu();
+        let default_flavor = FlavorGeneration::try_from(newest_generation)?
+            .flavor()
+            .to_owned();
         let menu_parts = MenuParts {
             header: record_menu.header().to_owned(),
             entry_template: record_menu.entry_template().to_owned(),
+            group_template: record_menu.group_template().map(str::to_owned),
+            selection_template: record_menu.selection_template().map(str::to_owned),
+            default_flavor,
             entries,
         };
         let menu = Menu::from(menu_parts);
@@ -268,6 +275,12 @@ impl<C: Composition> Transition<C> {
         self.file_system
             .try_write_text(&menu_path, &menu_text)
             .map_err(|error| file_system_error(&menu_path, &error))?;
+        if let Some(environment) = record_menu.environment() {
+            let environment_path = self.root.place_path(environment.path());
+            self.file_system
+                .try_write_text(&environment_path, &environment.text(""))
+                .map_err(|error| file_system_error(&environment_path, &error))?;
+        }
         self.synchronizer()
             .try_follow_plan(newest_generation, "signature")
     }
@@ -485,6 +498,57 @@ impl<C: Composition> Transition<C> {
         Ok(false)
     }
 
+    pub fn try_select_next(
+        &self,
+        flavor: &str,
+        maybe_ordinal: Option<usize>,
+    ) -> Result<String, Error> {
+        let machine_generations = self
+            .profile_store
+            .try_list_generations()
+            .map_err(|error| profile_error(&error))?;
+        let generation_count = machine_generations.len();
+        let ordinal = maybe_ordinal.unwrap_or(generation_count);
+        let Some(machine_generation) = ordinal
+            .checked_sub(1)
+            .and_then(|position| machine_generations.get(position))
+        else {
+            return Err(Error::GenerationAbsence {
+                ordinal,
+                generation_count,
+            });
+        };
+        let flavor_record = self.try_read_flavor_record(machine_generation)?;
+        if !flavor_record.menu_flavors().contains(&flavor) {
+            return Err(Error::FlavorAbsence {
+                flavor: flavor.to_owned(),
+                ordinal,
+            });
+        }
+        let newest_generation = machine_generations
+            .last()
+            .map_or(machine_generation, |newest| newest);
+        let newest_flavor_record = self.try_read_flavor_record(newest_generation)?;
+        let parts = FlavorGenerationParts {
+            machine_generation: newest_generation.clone(),
+            flavor: newest_flavor_record.default_flavor().to_owned(),
+        };
+        let record_path_text = record_path(&FlavorGeneration::from(parts).to_string(), "boot.json");
+        let record = self
+            .record_reader
+            .try_read_boot_record(&record_path_text)
+            .map_err(|error| record_error(&record_path_text, &error))?;
+        let Some(environment) = record.menu().environment() else {
+            return Err(Error::EnvironmentAbsence);
+        };
+        let path = entry_path(flavor, ordinal);
+        let environment_path = self.root.place_path(environment.path());
+        self.file_system
+            .try_write_text(&environment_path, &environment.text(&path))
+            .map_err(|error| file_system_error(&environment_path, &error))?;
+        Ok(path)
+    }
+
     pub fn try_switch(&self, machine_generation: &str) -> Result<Cost, Error> {
         let flavor_generation = self.try_select_flavor_generation(machine_generation)?;
         let generation = flavor_generation.to_string();
@@ -596,6 +660,8 @@ impl<C: Composition> Transition<C> {
         parameters.push(init_parameter);
         let parts = BootEntryParts {
             title,
+            flavor: flavor.to_owned(),
+            ordinal,
             kernel: menu_relative_path(&kernel_path, mount_point),
             initramfs: menu_relative_path(&initramfs_path, mount_point),
             parameters,
@@ -1081,6 +1147,9 @@ mod tests {
             path: "/boot/grub/gaming.cfg".to_owned(),
             header: "set timeout=5\n".to_owned(),
             entry_template: "gaming @title@ @parameters@\n".to_owned(),
+            group_template: None,
+            selection_template: None,
+            environment: None,
         };
         let gaming_files_parts = FilesParts {
             directory: "/boot/cymenixos".to_owned(),

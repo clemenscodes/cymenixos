@@ -166,6 +166,8 @@ let
           signature = signature_steps;
         };
       };
+      environment_path = "${dirOf menu_path}/grubenv";
+      environment_location = menu_location environment_path;
     in
     {
       menu_search_path = menu_location menu_path;
@@ -180,11 +182,31 @@ let
             + concatMapStrings submenu_text settings.submenus
             + optionalString firmware_setup firmware_setup_text;
           entry_template = ''
-            menuentry "@title@" {
+            menuentry "@title@" --id @identifier@ {
               set gfxpayload=keep
             ${entry_commands}  linux @kernel@ @parameters@
             ${initrd_text}}
           '';
+          group_template = ''
+            submenu "@title@" --id @identifier@ {
+            @entries@}
+          '';
+          selection_template = ''
+            set default="@default@"
+            set fallback=
+            load_env --file ${environment_location} --skip-sig next_entry
+            if [ -n "''${next_entry}" ]; then
+              set default="''${next_entry}"
+              set next_entry=
+              save_env --file ${environment_location} next_entry
+            fi
+          '';
+          environment = {
+            path = environment_path;
+            template = "# GRUB Environment Block\nnext_entry=@entry@\n";
+            size = 1024;
+            filler = "#";
+          };
         };
         files = files // {
           growths = contribution.values [ "growths" ] contributions;

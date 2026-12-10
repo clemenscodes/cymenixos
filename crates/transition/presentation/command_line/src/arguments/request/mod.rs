@@ -28,6 +28,10 @@ pub enum Request {
         source: GenerationSource,
     },
     RollBack,
+    Next {
+        flavor: String,
+        generation: Option<usize>,
+    },
     Place {
         home_generation: String,
         state_directory: String,

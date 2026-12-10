@@ -13,7 +13,10 @@ its plan `boot` inside it through `chroot`; `cymenixos switch <generation>`
 switches the running machine to a machine generation whose change costs at most an activation, in
 the flavor that runs now where the generation has it and in its default flavor where it does not;
 `cymenixos roll-back` switches to the machine generation before the current one, with the same
-choice of flavor; `cymenixos place <home generation> <state directory>` places the generation of
+choice of flavor; `cymenixos next <flavor> [<generation>]` chooses the entry the bootloader starts
+once at the next start, the newest generation where it names none, by writing it into the
+environment of the bootloader, so a machine reached from afar starts an older generation or another
+flavor without a hand at its menu; `cymenixos place <home generation> <state directory>` places the generation of
 a home with the rights of whoever runs it, writing every file beside its path and renaming it over
 the path, and removes every link and file of the home that the record in the state directory names
 and the home generation no longer states; `cymenixos home activate <home generation>`, which the

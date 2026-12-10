@@ -32,6 +32,15 @@ pub enum Error {
         account_name: String,
     },
     PreviousGenerationAbsence,
+    GenerationAbsence {
+        ordinal: usize,
+        generation_count: usize,
+    },
+    FlavorAbsence {
+        flavor: String,
+        ordinal: usize,
+    },
+    EnvironmentAbsence,
     PreviousHomeAbsence,
     HomeAbsence {
         path: String,
@@ -181,6 +190,19 @@ impl fmt::Display for Error {
                 write!(formatter, "account {account_name}: no identifier")
             }
             Self::PreviousGenerationAbsence => formatter.write_str("no previous generation"),
+            Self::GenerationAbsence {
+                ordinal,
+                generation_count,
+            } => write!(
+                formatter,
+                "no generation {ordinal}, the machine has {generation_count}"
+            ),
+            Self::FlavorAbsence { flavor, ordinal } => {
+                write!(formatter, "generation {ordinal} has no flavor {flavor}")
+            }
+            Self::EnvironmentAbsence => {
+                formatter.write_str("the bootloader keeps no environment for the next start")
+            }
             Self::PreviousHomeAbsence => formatter.write_str("no previous home generation"),
             Self::HomeAbsence { path } => write!(formatter, "{path}: no home generation"),
             Self::PackageStore {
@@ -258,6 +280,9 @@ impl Error {
             | Self::CostExcess { .. }
             | Self::IdentifierAbsence { .. }
             | Self::PreviousGenerationAbsence
+            | Self::GenerationAbsence { .. }
+            | Self::FlavorAbsence { .. }
+            | Self::EnvironmentAbsence
             | Self::PreviousHomeAbsence
             | Self::HomeAbsence { .. }
             | Self::PackageStore { .. }

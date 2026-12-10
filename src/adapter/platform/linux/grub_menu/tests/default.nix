@@ -137,7 +137,7 @@ in
     name = "an entry without early files loads the initramfs alone";
     outcome = menu.entry_template;
     expectation = ''
-      menuentry "@title@" {
+      menuentry "@title@" --id @identifier@ {
         set gfxpayload=keep
         linux @kernel@ @parameters@
         if ! initrd @initramfs@; then

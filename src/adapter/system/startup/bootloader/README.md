@@ -6,7 +6,10 @@ settings are `menu.timeout`, the time the menu waits, and `files`, the `director
 files and the `mount_point` of the volume that contains them, and their `retention`, the count of the newest
 generations a transition always keeps, 3 by default. It receives the early files of the
 start, and its interface states the `menu`, its `path`, its `header` and the `entry_template` of
-an entry, which the transition fills for every flavor, the boot `files` with their
+an entry, which the transition fills for every flavor, and maybe the `group_template` of a group of
+entries, the `selection_template` that chooses the entry to start, and the `environment`, the
+file the bootloader reads at its start, with its `template`, its `size` and its `filler`, into
+which `cymenixos next` writes the entry of the next start, the boot `files` with their
 `directory` and `mount_point`, the `formats` of the file systems it reads its boot files from, and
 its `installation`. `installation.disk` is the program that writes the code of the bootloader for
 the BIOS onto a disk, or none where the firmware starts the bootloader otherwise, as Libreboot

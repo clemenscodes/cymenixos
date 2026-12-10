@@ -112,6 +112,9 @@ pub fn boot_record_factory(generation: &str) -> BootRecord {
         path: "/boot/grub/grub.cfg".to_owned(),
         header: "set timeout=1\n".to_owned(),
         entry_template: "entry @title@ @kernel@ @parameters@\n".to_owned(),
+        group_template: None,
+        selection_template: None,
+        environment: None,
     };
     let files_parts = FilesParts {
         directory: "/boot/cymenixos".to_owned(),

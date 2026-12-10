@@ -22,6 +22,18 @@ and otherwise says that the firmware offers none and returns to the menu. Every 
 and `fallback` counts the submenus and that entry, so the first entry of a generation stays the
 default, and the setup is reachable on every machine whose firmware takes no key during its start.
 
+The menu of a machine nests its entries: the entry `default` starts the newest generation of the
+default flavor, and the submenu `Flavors` contains a submenu for every flavor with every generation of
+that flavor, newest first, each with the identifier `<flavor>-<ordinal>`. The selection after the
+header sets `default` to that entry and clears `fallback`, since GRUB falls back only to entries
+of the top level by their number, then reads `next_entry` from the environment block `grubenv`
+beside the menu with `load_env --skip-sig`, which takes that one variable even where GRUB checks
+signatures, so an unsigned block lets choose only among the signed entries. Where `next_entry`
+names an entry, such as `flavors>eac>eac-16`, which `cymenixos next eac 16` writes, GRUB starts
+that entry once, empties `next_entry` and writes the block back with `save_env`, so the start
+after it is the default again. The boot writes the block of 1024 bytes empty, and the signature
+of the boot leaves it out.
+
 It receives the `measured_programs` of other ports and runs each in the plan `signature` with the
 path of its measurement, `boot-measurement`, which prints for every entry of the menu the PCR 4
 and the PCR 9 of SHA-256 that its start measures, in hexadecimal, and the path of its kernel. PCR 4
