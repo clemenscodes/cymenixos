@@ -35,6 +35,7 @@ let
     "gcry_sha512"
     "halt"
     "linux"
+    "loadenv"
     "luks"
     "luks2"
     "lvm"

@@ -6,8 +6,8 @@ beside it. Its `writer` takes a saved image, the path of the new one and the fil
 the rescue, and changes a copy of the saved image, so the image never enters the store.
 
 - GRUB is the image of `grub-mkimage` for the platform `coreboot`, under the `payload_name` of the
-  settings, with every module it needs inside, among them the mass storage of USB and LUKS on the
-  disks and with the `public_keys` of the signature embedded, so it sets `check_signatures` to
+  settings, with every module it needs inside, among them the mass storage of USB, LUKS on the
+  disks and `loadenv`, which reads the next entry that `cymenixos next` chooses, and with the `public_keys` of the signature embedded, so it sets `check_signatures` to
   `enforce` and loads no file without a detached signature of one of those keys, its own menu among
   them. Its embedded configuration starts that menu from `(cbfsdisk)/rescue/grub.cfg`.
 - The menu first loads the font `euro.pf2` of GRUB, signed like every file of the rescue, whose

@@ -192,3 +192,7 @@ A boot may state `host_inputs`, each with a `prompt` and a `command`: once the c
 prompt, the gate runs the command with bash on its own side, in the background, in the order of
 the list, such as `ssh` through a port QEMU forwards into the machine, so a gate unlocks a machine
 from afar as its owner does. `openssh` is among the programs of every gate. A command that fails fails the gate at once.
+
+`test_pinentry` is a function of a passphrase that yields the pinentry of a gate, which answers
+every request of a PIN with that passphrase, so a probe that enrolls a card in a machine without an
+agent of GnuPG gives `cymenixos enroll` its passphrase through `PINENTRY_PROGRAM`.

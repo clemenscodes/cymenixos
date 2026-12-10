@@ -1250,6 +1250,7 @@ let
     disk_image = disk_image.image;
   };
   test_card = callPackage ./test_card { };
+  test_pinentry = callPackage ./test_pinentry { };
   card_secret = "${test_card}/card_secret.asc";
   boot_signing = callPackage ./boot_signing { inherit card_secret; };
   coreboot_image = callPackage ./coreboot_image { };
@@ -1279,6 +1280,7 @@ emulation
   inherit
     installation
     test_card
+    test_pinentry
     boot_signing
     flash_image
     flash_overrides
