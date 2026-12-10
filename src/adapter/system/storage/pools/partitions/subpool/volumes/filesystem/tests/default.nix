@@ -23,11 +23,15 @@ in
     expectation = "installation";
   }
   {
-    name = "the file system of a volume depends on its subpool and the storage";
+    name =
+      "the file system of a volume depends on its subpool, its volumes, "
+      + "the unlocking and the storage";
     outcome = attrNames filesystem.dependencies;
     expectation = [
       "storage"
       "subpool"
+      "unlocking"
+      "volumes"
     ];
   }
   {

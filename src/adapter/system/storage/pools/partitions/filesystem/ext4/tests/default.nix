@@ -42,7 +42,7 @@ let
     step = "unlocking system-root";
   };
   outcome =
-    encryption: unlocking:
+    encryption:
     ext4.implementation {
       node = {
         mount_point = null;
@@ -54,16 +54,10 @@ let
         pool = "system";
         partition = "root";
       };
+      entry_path = [ ];
       dependencies = {
         pool.devices.root = plain_device;
-        pool.partitions = [
-          {
-            name = "root";
-            inherit identifier;
-          }
-        ];
         partitions.entries.root = { inherit encryption; };
-        inherit unlocking;
         storage.root = {
           pool = "system";
           partition = "root";
@@ -71,9 +65,6 @@ let
         };
       };
     };
-  unlocking = {
-    devices.${identifier} = opened_device;
-  };
 in
 [
   {
@@ -89,45 +80,22 @@ in
   }
   {
     name = "the ext4 the root of the storage names mounts at /";
-    outcome = (outcome "plaintext" null).interface.mount_point;
+    outcome = (outcome "plaintext").interface.mount_point;
     expectation = "/";
   }
   {
     name = "a plaintext partition is formatted ext4 on the device of its pool";
-    outcome = (outcome "plaintext" null).interface.device;
+    outcome = (outcome "plaintext").interface.device;
     expectation = "PARTUUID=${identifier}";
   }
   {
     name = "a ciphertext partition is formatted ext4 on the device the unlocking opens";
-    outcome = (outcome "ciphertext" unlocking).interface.device;
-    expectation = "/dev/mapper/system-root";
+    outcome = (outcome "ciphertext").interface.device;
+    expectation = opened_device.path;
   }
   {
-    name = "a ciphertext partition without an unlocking is a dependency absence";
-    outcome =
-      let
-        result = outcome "ciphertext" null;
-      in
-      {
-        errors = map (entry: {
-          inherit (entry) variant key dependency_name;
-        }) result.errors;
-        inherit (result) contributions;
-      };
-    expectation = {
-      errors = [
-        {
-          variant = "dependency_absence";
-          key = "system.storage.unlocking";
-          dependency_name = "unlocking";
-        }
-      ];
-      contributions = [ ];
-    };
-  }
-  {
-    name = "a plaintext partition without an unlocking yields no error";
-    outcome = (outcome "plaintext" null).errors or [ ];
+    name = "a plaintext partition yields no error";
+    outcome = (outcome "plaintext").errors or [ ];
     expectation = [ ];
   }
 ]

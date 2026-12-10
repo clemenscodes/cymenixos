@@ -268,4 +268,23 @@ in
     outcome = seat_directory_presence patched.networkmanager.postPatch;
     expectation = true;
   }
+  {
+    name =
+      "the volume driver builds from the commit of its repository, "
+      + "and a configuration builds it from another source";
+    outcome = {
+      inherit (patched.volume_driver.src) owner repo;
+      local = (patched.volume_driver.override { source = "/volume-driver"; }).src;
+    };
+    expectation = {
+      owner = "clemenscodes";
+      repo = "volume-driver";
+      local = "/volume-driver";
+    };
+  }
+  {
+    name = "EfiFs is the release 1.13";
+    outcome = patched.efifs.version;
+    expectation = "1.13";
+  }
 ]

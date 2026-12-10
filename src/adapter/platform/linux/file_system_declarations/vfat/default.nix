@@ -5,6 +5,7 @@ let
   inherit (cymenixos.packages)
     coreutils
     dosfstools
+    fatresize
     lib
     mtools
     util-linux
@@ -55,6 +56,33 @@ let
         fi
       '';
     };
+  growth_program = writeShellApplication {
+    name = "vfat-growth";
+    runtimeInputs = [
+      fatresize
+      util-linux
+    ];
+    text = ''
+      device="$1"
+      targets=()
+      options=""
+      if target_text=$(findmnt --noheadings --list --output TARGET --source "$device"); then
+        while IFS= read -r target; do
+          targets+=("$target")
+        done <<< "$target_text"
+        options=$(findmnt --noheadings --first-only --output OPTIONS --source "$device")
+      fi
+      for target in "''${targets[@]}"; do
+        umount "$target"
+      done
+      device_kibibytes=$(($(blockdev --getsize64 "$device") / 1024))
+      fatresize --quiet --force-yes --partition 1 --size "$((device_kibibytes - 1024))ki" \
+        "$device"
+      for target in "''${targets[@]}"; do
+        mount --types vfat --options "$options" "$device" "$target"
+      done
+    '';
+  };
   mount_program =
     options:
     let
@@ -110,11 +138,14 @@ in
       node,
       device,
       entries,
+      entry_path,
       ...
     }:
     let
       inherit (node) mount_point options;
-      label = file_system_label (entries.volume or entries.partition);
+      label = file_system_label (
+        cymenixos.storage.file_system_label { inherit entries entry_path; }
+      );
       writer = writer_program label;
       option_arguments = optionals (options != [ ]) [
         "--options"
@@ -154,6 +185,7 @@ in
             probe = "${probe_program}/bin/vfat-probe";
             creation = "${creation_program label}/bin/vfat-creation";
             mount = "${mount_program options}/bin/vfat-mount";
+            growth = "${growth_program}/bin/vfat-growth";
           };
         };
         contributions =

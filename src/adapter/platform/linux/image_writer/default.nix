@@ -44,8 +44,9 @@ let
         pool != null && elem storage_root.partition partition_names;
       root_member = record: record.name == storage_root.partition;
       partition = head (filter root_member pool.partitions);
+      partition_place = "${storage_root.pool}.${storage_root.partition}";
       encryption_presence =
-        unlocking != null && hasAttr partition.identifier unlocking.devices;
+        unlocking != null && hasAttr partition_place unlocking.devices;
       volume_presence = storage_root.volume != null;
       file_systems =
         if volume_presence then
@@ -67,11 +68,7 @@ let
       inherit pool partition_presence;
       inherit partition;
       file_system = file_systems.${root_place} or null;
-      subpool =
-        if volume_presence then
-          subpools."${storage_root.pool}.${storage_root.partition}" or null
-        else
-          null;
+      subpool = if volume_presence then subpools.${partition_place} or null else null;
       encryption =
         if encryption_presence then { inherit (unlocking) writer; } else null;
     };

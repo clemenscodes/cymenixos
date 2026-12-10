@@ -4,8 +4,8 @@ use domain_driven_design_core::layer::DomainLayer;
 use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::value_object::ValueObject;
 
+use crate::container::Container;
 use crate::device_path::DevicePath;
-use crate::file_system::FileSystem;
 use crate::layer_name::LayerName;
 use crate::tools::Tools;
 use parts::VolumeParts;
@@ -15,7 +15,7 @@ pub struct Volume {
     name: LayerName,
     device: DevicePath,
     tools: Tools,
-    file_system: Option<FileSystem>,
+    container: Container,
 }
 
 impl Layer for Volume {
@@ -30,13 +30,13 @@ impl From<VolumeParts> for Volume {
             name,
             device,
             tools,
-            file_system,
+            container,
         } = parts;
         Self {
             name,
             device,
             tools,
-            file_system,
+            container,
         }
     }
 }
@@ -58,8 +58,8 @@ impl Volume {
     }
 
     #[must_use]
-    pub fn maybe_file_system(&self) -> Option<&FileSystem> {
-        self.file_system.as_ref()
+    pub fn container(&self) -> &Container {
+        &self.container
     }
 }
 
@@ -67,6 +67,12 @@ impl Volume {
 mod tests {
     use super::*;
 
+    use crate::container::parts::ContainerParts;
+    use crate::mapper_name::MapperName;
+    use crate::opening::Opening;
+    use crate::opening::parts::OpeningParts;
+    use crate::subpool::Subpool;
+    use crate::subpool::parts::SubpoolParts;
     use crate::tool::Tool;
     use crate::tools::parts::ToolsParts;
 
@@ -89,7 +95,7 @@ mod tests {
             name: LayerName::from("state"),
             device: DevicePath::from("/dev/mapper/vault-state"),
             tools: tools_factory(None),
-            file_system: None,
+            container: Container::default(),
         };
 
         let volume = Volume::from(parts);
@@ -99,7 +105,7 @@ mod tests {
             volume.device(),
             &DevicePath::from("/dev/mapper/vault-state")
         );
-        assert_eq!(volume.maybe_file_system(), None);
+        assert_eq!(volume.container().maybe_file_system(), None);
     }
 
     #[test]
@@ -108,7 +114,7 @@ mod tests {
             name: LayerName::from("root"),
             device: DevicePath::from("vault/root"),
             tools: tools_factory(Some("/nix/store/a-zfs/bin/zfs-volume-probe")),
-            file_system: None,
+            container: Container::default(),
         };
 
         let volume = Volume::from(parts);
@@ -117,5 +123,40 @@ mod tests {
             volume.tools().maybe_probe(),
             Some(&Tool::from("/nix/store/a-zfs/bin/zfs-volume-probe"))
         );
+    }
+
+    #[test]
+    fn a_volume_keeps_its_opening_and_the_subpool_below_it() {
+        let opening_parts = OpeningParts {
+            mapper_name: MapperName::from("system-disk-vault"),
+            device: DevicePath::from("/dev/mapper/system-disk-vault"),
+        };
+        let subpool_parts = SubpoolParts {
+            tools: tools_factory(None),
+            volumes: Vec::new(),
+        };
+        let container_parts = ContainerParts {
+            openings: vec![Opening::from(opening_parts)],
+            subpool: Some(Subpool::from(subpool_parts)),
+            file_system: None,
+            shrinkage: None,
+        };
+        let parts = VolumeParts {
+            name: LayerName::from("vault"),
+            device: DevicePath::from("/dev/mapper/system-vault"),
+            tools: tools_factory(None),
+            container: Container::from(container_parts),
+        };
+
+        let volume = Volume::from(parts);
+
+        let mapper_names: Vec<&MapperName> = volume
+            .container()
+            .openings()
+            .iter()
+            .map(Opening::mapper_name)
+            .collect();
+        assert_eq!(mapper_names, vec![&MapperName::from("system-disk-vault")]);
+        assert!(volume.container().maybe_subpool().is_some());
     }
 }

@@ -36,11 +36,12 @@ in
     };
   }
   {
-    name = "the storage depends on its pools and their subpools";
+    name = "the storage depends on its pools, their subpools and the unlocking";
     outcome = attrNames storage.dependencies;
     expectation = [
       "pools"
       "subpools"
+      "unlocking"
     ];
   }
   {

@@ -5,9 +5,20 @@ encrypts. Its `policy` and its `recovery`, which the start tries once the policy
 values of `src/core/authentication`, and every factor they name is an entry of
 `system.storage.unlocking.factors.(factor)`, by the name of the entry.
 
-It receives every encrypted partition, with the names of its pool and of the partition and its
-identifier, from the pool of the partition, and its interface states the opened device of every
-such partition by the identifier of the partition, with the early step that opens it.
+It receives every encrypted place, a partition or a volume at any depth, as its `place`, the names
+of its pool, its partition and every volume along its path, such as `[ "system" "disk" "vault" ]`,
+with the device of every copy and the early step after which that device exists, from what
+contains it: a partition from its pool, which states a copy on every disk, and a volume from its
+subpool. The contributor states the device, so the unlocking builds no path of its own. Its
+interface states the opened devices of every place by the key of the place, its names joined by
+dots, such as `system.disk.vault`, one for every copy, each with the early step that opens it. The
+reception is required: a place that is encrypted on a machine without an unlocking is an error of
+the contribution that states it.
+
+The opened device of a place follows from the place alone, as `opened_device` of
+`src/core/storage` decides it: `/dev/mapper/<names joined by dashes>`, opened by the step
+`unlocking <names joined by dashes>`, such as `/dev/mapper/system-disk-vault`, so a subpool below
+an encrypted volume, which depends on no unlocking, follows the same step.
 
 Its interface also states its `writer`, where its adapter can write an encrypted partition into a
 file without a running kernel: the `program` that encrypts the content of a file in place with the
@@ -20,7 +31,8 @@ device: the `probe` of a device, the `creation`, which formats a device with the
 adds the passphrase of a second file where it receives one, the `opening` of a device under a name
 with a key file or the passphrase a person types, the `closing` of that name, and the `key_source`
 of the writer, which an installation fills with the key it formatted the partition with, and the
-`growth`, which grows the opened volume under its name to its partition once the partition grew,
+`growth`, which grows the opened volume under its name to its device once the device grew, a
+partition or a volume, as the chain of growth of a volume runs it,
 with a key file where it receives one, or none where the format cannot grow, and the `migration`,
 which encrypts a device that contains a plaintext file system in place, once that file system gave
 up the `overhead` of the writer at its end, and its `enrollment`, none unless a policy joins a

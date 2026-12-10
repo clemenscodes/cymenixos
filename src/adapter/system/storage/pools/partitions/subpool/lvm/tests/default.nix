@@ -52,18 +52,19 @@ let
     path = "PARTUUID=${identifier}";
     step = null;
   };
-  opened_device = {
-    path = "/dev/mapper/system-vault";
-    step = "unlocking system-vault";
+  volume_setting = size: encryption: {
+    inherit size encryption;
+    growth = null;
   };
+  path_step = entry: name: { inherit entry name; };
   outcome =
     {
       name ? "vault",
       encryption ? "plaintext",
-      unlocking ? null,
+      containers ? [ ],
       volumes ? {
-        root.size = "8G";
-        home = { };
+        root = volume_setting "8G" "plaintext";
+        home = volume_setting null "plaintext";
       },
     }:
     lvm.implementation {
@@ -72,17 +73,15 @@ let
         pool = "system";
         partition = "vault";
       };
+      entry_path = [
+        (path_step "pool" "system")
+        (path_step "partition" "vault")
+      ]
+      ++ map (path_step "volume") containers;
       dependencies = {
         pool.devices.vault = plain_device;
-        pool.partitions = [
-          {
-            name = "vault";
-            inherit identifier;
-          }
-        ];
         partitions.entries.vault = { inherit encryption; };
         volumes.entries = volumes;
-        inherit unlocking;
       };
     };
   step_record = step: {
@@ -92,12 +91,14 @@ let
   };
   plain = outcome { };
   contribution_value = index: (elemAt plain.contributions index).value;
-  activation_steps =
+  block_device_steps =
     result: (elemAt result.contributions 2).value.steps.block_device;
+  activation_steps = result: [ (head (block_device_steps result)) ];
+  step_order = step: { inherit (step) name predecessors; };
 in
 [
   {
-    name = "a lvm belongs to the subpool and reaches its five receivers";
+    name = "a lvm belongs to the subpool and reaches its four receivers";
     outcome = {
       port = lvm.port.key;
       inherit (lvm) name;
@@ -110,8 +111,7 @@ in
         "flavors.(flavor).startup.initramfs"
         "flavors.(flavor).hardware.devices"
         "flavors.(flavor).base.hierarchy"
-        "system.startup.bootloader"
-        "flavors.(flavor).startup.init"
+        "system.storage.unlocking"
       ];
     };
   }
@@ -134,11 +134,11 @@ in
     expectation = {
       root = {
         path = "/dev/mapper/vault-root";
-        step = "subpool vault";
+        step = "subpool system.vault";
       };
       home = {
         path = "/dev/mapper/vault-home";
-        step = "subpool vault";
+        step = "subpool system.vault";
       };
     };
   }
@@ -152,7 +152,7 @@ in
     outcome = map step_record (activation_steps plain);
     expectation = [
       {
-        name = "subpool vault";
+        name = "subpool system.vault";
         predecessors = [
           "modules"
           "device_preparation"
@@ -174,10 +174,7 @@ in
     name = "a subpool on an encrypted partition waits for the step that opens it";
     outcome =
       let
-        result = outcome {
-          encryption = "ciphertext";
-          unlocking.devices.${identifier} = opened_device;
-        };
+        result = outcome { encryption = "ciphertext"; };
       in
       map (step: step.predecessors) (activation_steps result);
     expectation = [
@@ -188,13 +185,85 @@ in
     ];
   }
   {
-    name = "an encrypted subpool without an unlocking is a dependency absence";
+    name = "a subpool below a volume waits for the step of that volume";
+    outcome = map (step: step.predecessors) (
+      activation_steps (outcome {
+        containers = [ "outer" ];
+      })
+    );
+    expectation = [
+      [
+        "modules"
+        "volume system.vault.outer"
+      ]
+    ];
+  }
+  {
+    name = "every volume has a step after which its device exists, opened where it is ciphertext";
+    outcome = map step_order (
+      builtins.tail (
+        block_device_steps (outcome {
+          volumes = {
+            root = volume_setting "8G" "ciphertext";
+            home = volume_setting null "plaintext";
+          };
+        })
+      )
+    );
+    expectation = [
+      {
+        name = "volume system.vault.home";
+        predecessors = [ "subpool system.vault" ];
+      }
+      {
+        name = "volume system.vault.root";
+        predecessors = [ "unlocking system-vault-root" ];
+      }
+    ];
+  }
+  {
+    name = "a ciphertext volume reaches the unlocking by its place and its device";
     outcome =
       let
-        result = outcome { encryption = "ciphertext"; };
+        result = outcome {
+          volumes = {
+            root = volume_setting "8G" "ciphertext";
+            home = volume_setting null "plaintext";
+          };
+        };
+        unlocking_contribution = elemAt result.contributions 3;
       in
-      map (entry: entry.variant) result.errors;
-    expectation = [ "dependency_absence" ];
+      {
+        receiver = unlocking_contribution.receiver.key;
+        inherit (unlocking_contribution) value;
+      };
+    expectation = {
+      receiver = "system.storage.unlocking";
+      value.places = [
+        {
+          place = [
+            "system"
+            "vault"
+            "root"
+          ];
+          copies = [
+            {
+              device = {
+                path = "/dev/mapper/vault-root";
+                step = "subpool system.vault";
+              };
+            }
+          ];
+        }
+      ];
+    };
+  }
+  {
+    name = "every volume of a subpool grows by extension within its group";
+    outcome =
+      match ".*/bin/lvm-volume-extension" plain.interface.installation.volumes.root.growth
+      != null;
+    expectation = true;
   }
   {
     name = "the devices receive the rules of the logical volume manager";
@@ -233,8 +302,8 @@ in
       let
         result = outcome {
           volumes = {
-            root = { };
-            home = { };
+            root = volume_setting null "plaintext";
+            home = volume_setting null "plaintext";
           };
         };
         error_record = entry: {

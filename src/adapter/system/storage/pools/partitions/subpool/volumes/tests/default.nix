@@ -26,15 +26,31 @@ in
     };
   }
   {
-    name = "a volume has no size and no growth unless it states them";
+    name = "a volume is plaintext without a size and a growth unless it states them";
     outcome = filling {
       type = volumes.settings;
       value = { };
     };
     expectation = {
       size = null;
+      encryption = "plaintext";
       growth = null;
     };
+  }
+  {
+    name = "a volume grows without a limit until its group is full";
+    outcome = errors {
+      growth = {
+        reserve = "1G";
+        step = "1G";
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "an encryption other than plaintext or ciphertext is a type mismatch";
+    outcome = errors { encryption = "compressed"; };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a volume with a size conforms";

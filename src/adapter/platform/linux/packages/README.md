@@ -71,6 +71,9 @@ machine of CymenixOS, since building them anew builds the whole system anew.
 `grub2_efi` gains the module `bootnext` of `foreign_code/grub-bootnext.patch`, whose command
 `bootnext <number>` sets `BootNext` to the entry `Boot<number>` of the firmware, where it exists, and
 restarts, since no command of GRUB writes that variable.
+`efifs` and `volume_driver` are packages of the platform of their own, not fixes of nixpkgs: the
+drivers of UEFI of EfiFs and of the repository `volume-driver`, through which the firmware reads the
+file system of the boot files and the volume of LVM below it, as their own READMEs state.
 `yubikey-touch-detector` gains the switch `YUBIKEY_TOUCH_DETECTOR_NOSSH` of
 `foreign_code/touch-detector-ssh-watcher.patch`, which keeps it from moving the socket of the agent
 of SSH aside for a proxy that fails once that agent restarts. `podman` links the

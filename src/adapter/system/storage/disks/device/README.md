@@ -10,12 +10,16 @@ The adapter knows no tool of a format. Every layer of the storage states the pro
 `installation` in its interface beside its writer, and the document names them in the order of the
 tree, as the writer of an image composes the writers: every disk by its role and serial; every pool
 with the table of every role, the description its pool states; the layer of every partition by its
-name and number, with its `openings` where the unlocking opens it, one for the copy on every disk
-of the pool, its subpool with the device, the
-tools its subpool states for it and the file system of every volume, or its file system, `first`
-where only the first disk of the pool
-has it and `every` for the EFI system partition that the firmware of the pool adds to every
-disk, and the `shrinkage` of its file system, which an encryption in place needs; the unlocking
+name and number, with the layer of a container: its `openings` where the unlocking opens it, one
+for the copy on every disk of the pool, its `subpool` with its tools and its volumes, or its
+`file_system`, `first` where only the first disk of the pool has it and `every` for the EFI system
+partition that the firmware of the pool adds to every disk, and the `shrinkage` of its file
+system, which an encryption in place needs. Every volume of a subpool states its name, its device,
+the tools its subpool states for it and the same layer of a container: its `openings`, the one
+opening of an encrypted volume by the key of its place in the unlocking, the `subpool` below it,
+whose volumes nest the same way to any depth, its `file_system` and its `shrinkage`. The document
+nests the subpools by reading them from one table of every subpool by its place, so no function
+recurses; the unlocking
 with its tools, the source of its key and the overhead of its header; the swap and the persistence
 as the layers below the root; and the code of the bootloader with the mount point of its boot files.
 

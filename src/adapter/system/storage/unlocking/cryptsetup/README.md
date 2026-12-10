@@ -1,11 +1,14 @@
 # Cryptsetup
 
-The adapter `cryptsetup` of the port `system.storage.unlocking`: every encrypted partition is a
-volume of LUKS that `cryptsetup` opens in the initramfs as `/dev/mapper/<pool>-<partition>`, from
-`/dev/disk/by-partuuid/<identifier>`, or from `/dev/disk/by-partlabel/<partition>` where its pool
-refers to its partitions by label, as a block device step once the device manager of the
-initramfs has settled every device, so the links below `/dev/disk` exist, and once the console has
-its layout, so a passphrase is typed with the keyboard of the machine.
+The adapter `cryptsetup` of the port `system.storage.unlocking`: every encrypted place, a partition
+or a volume, is a volume of LUKS that `cryptsetup` opens in the initramfs under the mapper name of
+its place, such as `/dev/mapper/system-vault` for the partition `vault` of the pool `system` or
+`/dev/mapper/system-disk-vault` for the volume `vault` below the partition `disk`, from the device
+its contributor states, such as `/dev/disk/by-partuuid/<identifier>` of a partition or
+`/dev/mapper/<group>-<volume>` of a volume of LVM, as a block device step once the device manager
+of the initramfs has settled every device, so the links below `/dev/disk` exist, once the early
+step after which the device exists has run, such as the activation of the group of a volume, and
+once the console has its layout, so a passphrase is typed with the keyboard of the machine.
 
 The adapter realizes a policy that is a single factor, a disjunction of factors, or a conjunction
 of a passphrase with a factor `fido2` or a disjunction of them, and so is its recovery, and it tries every factor of the policy and then every factor of the recovery, in their
@@ -69,8 +72,8 @@ before, and adds the passphrase of the file it receives. Opening and closing lea
 both run without the device manager of the system, as the initramfs does.
 
 A partition of a pool of several disks has a copy on every disk, and the pool states every copy
-with its role and its identifier. The copy on the first disk opens as `<pool>-<partition>`, every
-other one as `<pool>-<partition>-<role>`. Where a partition has more than one copy, a factor whose key is a file opens every copy with that
+with its role and its device. The copy on the first disk opens as `<pool>-<partition>`, every
+other one as `<pool>-<partition>-<role>`. A volume has one copy. Where a partition has more than one copy, a factor whose key is a file opens every copy with that
 file in one program of busybox. A factor whose key is typed is always such a program: it keeps the
 named pipe `/run/cymenixos/unlocking` open, the `pipe` of its interface, asks
 `Enter passphrase for <pool>-<partition>` on the console without its echo and writes what the

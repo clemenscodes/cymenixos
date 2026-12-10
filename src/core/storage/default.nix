@@ -2,7 +2,9 @@
 let
   inherit (builtins)
     any
+    attrNames
     attrValues
+    concatMap
     head
     concatStringsSep
     elem
@@ -15,10 +17,12 @@ let
     length
     match
     split
+    stringLength
     substring
     ;
   inherit (module_system)
     adapter
+    contribution
     cost
     structure
     table
@@ -151,19 +155,25 @@ let
     "identifier"
     "label"
   ];
-  partition_copy = structure "partition copy" {
-    role = field type.text { };
-    identifier = field type.text { };
+  encryption = type.enumeration [
+    "plaintext"
+    "ciphertext"
+  ];
+  encrypted_copy = structure "encrypted copy" {
+    role = field (type.option type.text) { default = null; };
+    device = field block_device { };
   };
-  encrypted_partition = structure "encrypted partition" {
-    pool = field type.text { };
-    partition = field type.text { };
-    identifier = field type.text { };
-    reference = field partition_reference { default = "identifier"; };
-    copies = field (type.list partition_copy) { default = [ ]; };
+  encrypted_place = structure "encrypted place" {
+    place = field (type.list type.text) { };
+    copies = field (type.list encrypted_copy) { };
   };
   subvolume_mount = structure "subvolume mount" {
     mount_point = field type.text { };
+  };
+  growth_rule = structure "volume growth" {
+    reserve = field type.text { };
+    step = field type.text { };
+    limit = field (type.option type.text) { default = null; };
   };
   storage_root = structure "storage root" {
     pool = field type.text { };
@@ -202,6 +212,10 @@ let
       default = null;
     };
   };
+  growth_status = {
+    growth = 0;
+    standstill = 3;
+  };
   installation_status = {
     presence = 0;
     absence = 4;
@@ -229,64 +243,141 @@ let
       errors = errors ++ (outcome.errors or [ ]);
       contributions = [ ];
     };
-  ciphertext_presence =
-    { entries, dependencies }:
-    let
-      partition = dependencies.partitions.entries.${entries.partition};
-    in
-    partition.encryption == "ciphertext";
-  device_errors =
-    {
-      entries,
-      dependencies,
-      key,
-    }:
-    let
-      unlocking_absence =
-        ciphertext_presence { inherit entries dependencies; }
-        && dependencies.unlocking == null;
-      absence = error.absence.dependency {
-        path = [ ];
-        dependency_name = "unlocking";
-        inherit key;
-      };
-    in
-    if unlocking_absence then [ absence ] else [ ];
+  step_name = step: step.name;
   record_name = record: record.name;
-  record_identifier = record: record.identifier;
-  partition_device =
-    { entries, dependencies, ... }:
+  place_names = entry_path: map step_name entry_path;
+  place_key = names: concatStringsSep "." names;
+  mapper_name = names: concatStringsSep "-" names;
+  opened_device =
+    names:
     let
-      records = dependencies.pool.partitions;
-      identifiers = table record_name record_identifier records;
-      identifier = identifiers.${entries.partition};
-      unlocking_presence =
-        ciphertext_presence { inherit entries dependencies; }
-        && dependencies.unlocking != null;
+      name = mapper_name names;
     in
-    if unlocking_presence then
-      dependencies.unlocking.devices.${identifier}
-    else
-      dependencies.pool.devices.${entries.partition};
+    {
+      path = "/dev/mapper/${name}";
+      step = "unlocking ${name}";
+    };
+  subpool_step_name = names: "subpool ${place_key names}";
+  volume_step_name = names: "volume ${place_key names}";
+  file_system_label =
+    { entries, entry_path }:
+    let
+      volume_presence = step: step.entry == "volume";
+      volume_names = map step_name (filter volume_presence entry_path);
+    in
+    if volume_names == [ ] then entries.partition else mapper_name volume_names;
+  container_device =
+    {
+      place,
+      device,
+      encryption,
+    }:
+    if encryption == "ciphertext" then opened_device place else device;
   partition_implementation =
-    { implementation, key }:
-    arguments:
-    let
-      errors = device_errors {
-        inherit (arguments) entries dependencies;
-        inherit key;
-      };
-      device = partition_device arguments;
-      outcome = implementation (arguments // { inherit device; });
-    in
-    if errors == [ ] then outcome else error_outcome outcome errors;
-  volume_implementation =
     implementation: arguments:
     let
       inherit (arguments) entries dependencies;
-      device = dependencies.subpool.devices.${entries.volume};
+      partition = dependencies.partitions.entries.${entries.partition};
+      device = container_device {
+        place = [
+          entries.pool
+          entries.partition
+        ];
+        device = dependencies.pool.devices.${entries.partition};
+        inherit (partition) encryption;
+      };
     in
     implementation (arguments // { inherit device; });
+  volume_implementation =
+    implementation: arguments:
+    let
+      inherit (arguments) entries entry_path dependencies;
+      volume = dependencies.volumes.entries.${entries.volume};
+      device = container_device {
+        place = place_names entry_path;
+        device = dependencies.subpool.devices.${entries.volume};
+        inherit (volume) encryption;
+      };
+    in
+    implementation (arguments // { inherit device; });
+  ciphertext_names =
+    volumes:
+    let
+      ciphertext_presence = name: volumes.${name}.encryption == "ciphertext";
+    in
+    filter ciphertext_presence (attrNames volumes);
+  growth_names =
+    volumes:
+    let
+      growth_presence = name: volumes.${name}.growth != null;
+    in
+    filter growth_presence (attrNames volumes);
+  dataset_errors =
+    volumes:
+    let
+      setting_error =
+        setting: expectation: finding: name:
+        error.mismatch.type {
+          path = [
+            "volumes"
+            name
+            setting
+          ];
+          inherit expectation finding;
+        };
+      encryption_error =
+        setting_error "encryption" "plaintext, since a dataset is no block device"
+          "ciphertext";
+      growth_error =
+        setting_error "growth" "no growth, since a dataset shares its subpool"
+          "a rule of growth";
+    in
+    map encryption_error (ciphertext_names volumes)
+    ++ map growth_error (growth_names volumes);
+  subpool_implementation =
+    { implementation, unlocking }:
+    arguments:
+    let
+      inherit (arguments) entry_path dependencies;
+      place = place_names entry_path;
+      partition_name = elemAt place 1;
+      partition = dependencies.partitions.entries.${partition_name};
+      partition_step =
+        if partition.encryption == "ciphertext" then
+          (opened_device place).step
+        else
+          dependencies.pool.devices.${partition_name}.step;
+      device_step =
+        if length place > 2 then volume_step_name place else partition_step;
+      volumes = dependencies.volumes.entries;
+      outcome = implementation (
+        arguments
+        // {
+          inherit place device_step;
+          step_name = subpool_step_name place;
+        }
+      );
+      interface = outcome.interface // {
+        volume_settings = volumes;
+      };
+      dataset_presence = interface.volume_kind == "dataset";
+      errors = if dataset_presence then dataset_errors volumes else [ ];
+      encrypted_names = ciphertext_names volumes;
+      volume_place = name: {
+        place = place ++ [ name ];
+        copies = [ { device = interface.devices.${name}; } ];
+      };
+      unlocking_contribution = contribution unlocking {
+        places = map volume_place encrypted_names;
+      };
+      unlocking_contributions =
+        if encrypted_names == [ ] then [ ] else [ unlocking_contribution ];
+      contributions = (outcome.contributions or [ ]) ++ unlocking_contributions;
+      full_outcome = outcome // {
+        inherit interface contributions;
+      };
+    in
+    if errors == [ ] then full_outcome else error_outcome full_outcome errors;
   inherit (table) identity;
   role_errors =
     {
@@ -366,6 +457,25 @@ let
       outcome = implementation (arguments // { node = file_system_node; });
     in
     if errors == [ ] then outcome else error_outcome outcome errors;
+  last_name =
+    key:
+    let
+      names = filter isString (split "[.]" key);
+    in
+    elemAt names (length names - 1);
+  volume_places =
+    {
+      places,
+      place,
+      name,
+    }:
+    let
+      prefix = "${place}.";
+      prefix_length = stringLength prefix;
+      place_presence =
+        key: substring 0 prefix_length key == prefix && last_name key == name;
+    in
+    filter place_presence places;
   root_errors =
     {
       root,
@@ -377,7 +487,23 @@ let
       inherit (root) pool partition volume;
       pool_interface = pools.${pool} or null;
       partition_names = map record_name pool_interface.partitions;
-      subpool = subpools."${pool}.${partition}" or null;
+      partition_place = place_key [
+        pool
+        partition
+      ];
+      subpool = subpools.${partition_place} or null;
+      subpool_volume_places =
+        subpool_place:
+        let
+          volume_place = name: "${subpool_place}.${name}";
+        in
+        map volume_place (attrNames subpools.${subpool_place}.devices);
+      places = concatMap subpool_volume_places (attrNames subpools);
+      matches = volume_places {
+        inherit places;
+        place = partition_place;
+        name = volume;
+      };
       absence_error =
         field_name: entry_name:
         error.absence.entry {
@@ -401,6 +527,12 @@ let
         partition_name = partition;
         volume_name = volume;
       };
+      volume_collision_error = error.collision.volume {
+        path = volume_path;
+        partition_name = partition;
+        volume_name = volume;
+        places = matches;
+      };
     in
     if pool_interface == null then
       [ (absence_error "pool" pool) ]
@@ -412,14 +544,152 @@ let
       [ ]
     else if subpool == null then
       [ volume_excess_error ]
-    else if !(hasAttr volume subpool.devices) then
+    else if matches == [ ] then
       [ (absence_error "volume" volume) ]
+    else if length matches > 1 then
+      [ volume_collision_error ]
     else
       [ ];
+  growth_chain =
+    {
+      rule,
+      volume,
+      opening,
+      top,
+    }:
+    let
+      limit_arguments = if rule.limit == null then [ ] else [ rule.limit ];
+      volume_layer = {
+        inherit (volume) tool;
+        arguments = [
+          volume.device
+          rule.step
+        ]
+        ++ limit_arguments;
+      };
+      opening_layers =
+        if opening == null then
+          [ ]
+        else
+          [
+            {
+              inherit (opening) tool;
+              arguments = [ opening.mapper_name ];
+            }
+          ];
+    in
+    [ volume_layer ] ++ opening_layers ++ [ top ];
+  growth_errors =
+    {
+      volume_name,
+      volume_tool,
+      opening_tool,
+      top_tool,
+      ciphertext_presence,
+    }:
+    let
+      growth_error =
+        expectation:
+        error.mismatch.type {
+          path = [ ];
+          inherit expectation;
+          finding = "the rule of growth of the volume ${volume_name}";
+        };
+      volume_errors =
+        if volume_tool == null then
+          [ (growth_error "a subpool that grows the volume") ]
+        else
+          [ ];
+      opening_errors =
+        if ciphertext_presence && opening_tool == null then
+          [ (growth_error "an unlocking that grows the opened volume") ]
+        else
+          [ ];
+      top_errors =
+        if top_tool == null then
+          [ (growth_error "a layer above the volume that grows") ]
+        else
+          [ ];
+    in
+    volume_errors ++ opening_errors ++ top_errors;
+  installation_tool =
+    installation: name:
+    if installation == null then null else installation.${name} or null;
+  growth_implementation =
+    { implementation, growth }:
+    arguments:
+    let
+      inherit (arguments)
+        entries
+        entry_path
+        dependencies
+        device
+        ;
+      outcome = implementation arguments;
+      volume_name = entries.volume;
+      volume = dependencies.volumes.entries.${volume_name};
+      rule = volume.growth;
+      inherit (dependencies) subpool unlocking;
+      place = place_names entry_path;
+      ciphertext_presence = volume.encryption == "ciphertext";
+      volume_installation =
+        if subpool.installation == null then
+          null
+        else
+          subpool.installation.volumes.${volume_name} or null;
+      volume_tool = installation_tool volume_installation "growth";
+      unlocking_installation =
+        if unlocking == null then null else unlocking.installation;
+      opening_tool = installation_tool unlocking_installation "growth";
+      top_tool = installation_tool (outcome.interface.installation or null) "growth";
+      errors = growth_errors {
+        inherit
+          volume_name
+          volume_tool
+          opening_tool
+          top_tool
+          ciphertext_presence
+          ;
+      };
+      opening =
+        if ciphertext_presence then
+          {
+            tool = opening_tool;
+            mapper_name = mapper_name place;
+          }
+        else
+          null;
+      layers = growth_chain {
+        inherit rule opening;
+        volume = {
+          tool = volume_tool;
+          device = subpool.devices.${volume_name}.path;
+        };
+        top = {
+          tool = top_tool;
+          arguments = [ device.path ];
+        };
+      };
+      growth_contributions = growth.contributions {
+        name = mapper_name place;
+        inherit layers;
+        sources = [ device.path ];
+        inherit (rule) reserve;
+        measure.device = device.path;
+      };
+      contributions = (outcome.contributions or [ ]) ++ growth_contributions;
+      outcome_errors = outcome.errors or [ ];
+      dataset_presence = subpool.volume_kind == "dataset";
+    in
+    if rule == null || dataset_presence || outcome_errors != [ ] then
+      outcome
+    else if errors != [ ] then
+      error_outcome outcome errors
+    else
+      outcome // { inherit contributions; };
   partition_file_system_adapter =
     {
       port,
-      unlocking,
       storage,
       name,
       declaration,
@@ -428,13 +698,10 @@ let
       declaration
       // {
         inherit port name;
-        implementation = partition_implementation {
-          implementation = root_implementation {
-            inherit (declaration) implementation;
-            inherit (storage) key;
-          };
-          inherit (unlocking) key;
-        };
+        implementation = partition_implementation (root_implementation {
+          inherit (declaration) implementation;
+          inherit (storage) key;
+        });
       }
     );
   volume_file_system_adapter =
@@ -443,14 +710,25 @@ let
       storage,
       name,
       declaration,
+      growth,
     }:
+    let
+      declaration_receivers = declaration.receivers or [ ];
+      receiver_key = receiver: receiver.key;
+      declaration_keys = map receiver_key declaration_receivers;
+      receiver_absence = receiver: !(elem receiver.key declaration_keys);
+    in
     adapter (
       declaration
       // {
         inherit port name;
-        implementation = volume_implementation (root_implementation {
-          inherit (declaration) implementation;
-          inherit (storage) key;
+        receivers = declaration_receivers ++ filter receiver_absence growth.receivers;
+        implementation = volume_implementation (growth_implementation {
+          implementation = root_implementation {
+            inherit (declaration) implementation;
+            inherit (storage) key;
+          };
+          inherit growth;
         });
       }
     );
@@ -466,10 +744,12 @@ in
       preservation
       partition_reference
       block_device
-      encrypted_partition
+      encryption
+      encrypted_place
       subvolume_mount
       ;
     root = storage_root;
+    growth = growth_rule;
     file_system = {
       settings = file_system_settings;
       interface = file_system_interface;
@@ -478,6 +758,7 @@ in
   implementation = {
     partition = partition_implementation;
     volume = volume_implementation;
+    subpool = subpool_implementation;
     pool = pool_implementation;
   };
   file_system_adapter = {
@@ -576,11 +857,23 @@ in
   };
   inherit
     ancestor_directories
+    container_device
     device_retry
     error_outcome
+    file_system_label
+    growth_chain
+    growth_errors
+    growth_status
     installation_status
+    mapper_name
+    opened_device
+    place_key
+    place_names
     root_errors
     size_errors
+    subpool_step_name
+    volume_places
+    volume_step_name
     ;
   mount_step_name =
     mount_point: if mount_point == "/" then "root" else "mount ${mount_point}";

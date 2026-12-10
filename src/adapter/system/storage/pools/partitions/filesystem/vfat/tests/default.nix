@@ -47,6 +47,7 @@ let
         pool = "system";
         partition = "boot";
       };
+      entry_path = [ ];
       dependencies = {
         pool.devices.boot = device;
         pool.partitions = [

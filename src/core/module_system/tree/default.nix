@@ -11,9 +11,12 @@ let
     concatMap
     concatStringsSep
     elem
+    elemAt
     filter
+    genList
     genericClosure
     isAttrs
+    length
     removeAttrs
     ;
   inherit (table) identity item_key;
@@ -38,10 +41,19 @@ let
     "port"
     "scope"
   ];
+  child_variants = key_variants ++ [ "recursion" ];
   declaration_kinds = [
     "port"
     "adapter"
+    "recursion"
   ];
+  ancestor_presence =
+    ancestor_path: path:
+    let
+      ancestor_length = length ancestor_path;
+      path_prefix = genList (elemAt path) ancestor_length;
+    in
+    length path >= ancestor_length && path_prefix == ancestor_path;
   tree_value =
     root:
     let
@@ -124,6 +136,8 @@ let
         in
         filter membership (attrNames item.directory.children);
       key_children = variant_children key_variants;
+      node_children = variant_children child_variants;
+      recursion_children = variant_children [ "recursion" ];
       adapter_children = variant_children [ "adapter" ];
       key_presence = item: elem item.variant key_variants;
       key_items = filter key_presence items;
@@ -152,6 +166,12 @@ let
             children.${name}.declaration // { inherit (children.${name}) description; };
         in
         table identity adapter_declaration (adapter_children item);
+      ancestor_paths =
+        item:
+        let
+          ancestor_path = name: item.directory.children.${name}.declaration.port.path;
+        in
+        table identity ancestor_path (recursion_children item);
       node = item: {
         inherit (item)
           path
@@ -160,7 +180,8 @@ let
           variant
           ;
         key = key_text item.segments;
-        children = key_children item;
+        children = node_children item;
+        ancestors = ancestor_paths item;
         port = if item.variant == "port" then views.${item.key} else null;
         adapters = adapter_declarations item;
         inherit (item.directory) description;
@@ -177,14 +198,29 @@ let
         in
         item.parent_variant != "port" || port_difference;
       name_difference = item: item.directory.declaration.name != item.name;
+      recursion_misplacement =
+        item:
+        let
+          inherit (item.directory.declaration) port;
+          port_variant_presence = (port.module_system_variant or null) == "port";
+        in
+        !port_variant_presence || !(ancestor_presence port.path item.parent_path);
       placement_errors =
         item:
         let
           inherit (item.directory) declaration;
           adapter_presence = item.variant == "adapter";
+          recursion_presence = item.variant == "recursion";
         in
         if item.variant == "unrecognized_declaration" then
           [ (error.mismatch.declaration { directory = item.path; }) ]
+        else if recursion_presence && recursion_misplacement item then
+          [
+            (error.recursion_placement {
+              directory = item.path;
+              key = declaration.port.key or "without a key";
+            })
+          ]
         else if adapter_presence && misplacement item then
           [
             (error.adapter_placement {
@@ -211,7 +247,7 @@ let
         item:
         let
           port_key_presence =
-            item.parent_variant == "port" && elem item.variant key_variants;
+            item.parent_variant == "port" && elem item.variant child_variants;
         in
         port_key_presence && elem item.name (reserved_names item);
       collision_errors =

@@ -18,6 +18,7 @@ port {
   dependencies = {
     pools = type.map (type.adapter pools);
     subpools = type.map (type.adapter pools.partitions.subpool);
+    unlocking = type.option (type.adapter ports.system.storage.unlocking);
   };
   settings = structure "storage" {
     root = structure.field root { cost = cost.installation; };

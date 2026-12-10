@@ -41,10 +41,15 @@ port {
   dependencies = {
     factors = type.map (type.adapter ports.system.storage.unlocking.factors);
   };
-  reception.structure = structure "unlocking work" {
-    partitions =
-      structure.field (type.list cymenixos.storage.structures.encrypted_partition)
-        { default = [ ]; };
+  reception = {
+    structure = structure "unlocking work" {
+      places =
+        structure.field (type.list cymenixos.storage.structures.encrypted_place)
+          {
+            default = [ ];
+          };
+    };
+    presence = cymenixos.presence.requirement;
   };
   settings = structure "unlocking" {
     policy = structure.field cymenixos.authentication.policy {
@@ -56,7 +61,7 @@ port {
     };
   };
   interface = structure "unlocking interface" {
-    devices = structure.field (type.map block_device) { };
+    devices = structure.field (type.map (type.list block_device)) { };
     pipe = structure.field (type.option type.text) { default = null; };
     writer = structure.field (type.option writer) { default = null; };
     installation = structure.field (type.option installation) {

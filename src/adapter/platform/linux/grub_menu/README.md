@@ -57,6 +57,12 @@ the number of the generation modulo 256, and two flavors in one block are an err
 `firmware_entries`. A GRUB without that partition, as `grub_bios` and `grub_libreboot`, refuses
 every firmware entry with an error at `firmware_entries.<flavor>`.
 
+Where its caller hands it `firmware_drivers`, the paths of images of drivers of UEFI, as the
+setting of `grub_efi` does, and it has an EFI system partition, it runs its part `firmware_driver`
+in the plan `signature`: the drivers go to `EFI/cymenixos/drivers` before the signature, which signs
+them with GRUB and the kernels, and become entries `Driver####` of the firmware after it. A GRUB
+without that partition has no such part.
+
 Its setting `signature` names the `public_keys` of the cards and maybe the `signer`, so the part
 `signature` signs the menu and the boot files in the plan `signature` with the card plugged into
 the machine, for a GRUB in a flash that checks signatures.

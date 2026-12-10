@@ -323,16 +323,19 @@ in
     expectation = [
       {
         receiver = "system.storage.unlocking";
-        value.partitions = [
+        value.places = [
           {
-            pool = "system";
-            partition = "vault";
-            identifier = identifier first_serial "vault";
-            reference = "identifier";
+            place = [
+              "system"
+              "vault"
+            ];
             copies = [
               {
                 role = "system";
-                identifier = identifier first_serial "vault";
+                device = {
+                  path = "/dev/disk/by-partuuid/${identifier first_serial "vault"}";
+                  step = null;
+                };
               }
             ];
           }

@@ -18,8 +18,10 @@ reference by label on a pool of several disks is ambiguous and an error at the s
 A role of the pool that no disk of `system.hardware.disks.(disk)` states is an error at its
 position in `disks`, through the check of `src/core/storage`, and the pool then contributes
 nothing. Every partition whose `encryption` is `ciphertext` is contributed to
-`system.storage.unlocking` with the names of its pool and of the partition, its identifier and the
-reference of the pool, so the unlocking opens it. The EFI system partition has the file system
+`system.storage.unlocking` as its place, the names of its pool and of the partition, with the
+device of its copy on every disk by the reference of the pool,
+`/dev/disk/by-partuuid/<identifier>` or `/dev/disk/by-partlabel/<partition>`, so the unlocking
+opens it. The EFI system partition has the file system
 of its firmware, whose mount at `/efi` the pool contributes to the initramfs and the hierarchy.
 
 Its interface states the table of every disk, which the command line `cymenixos` places, compares

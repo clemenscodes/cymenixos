@@ -4,22 +4,16 @@ use domain_driven_design_core::layer::DomainLayer;
 use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::value_object::ValueObject;
 
-use crate::file_system::FileSystem;
+use crate::container::Container;
 use crate::layer_name::LayerName;
-use crate::opening::Opening;
 use crate::partition_number::PartitionNumber;
-use crate::subpool::Subpool;
-use crate::tool::Tool;
 use parts::PartitionLayerParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PartitionLayer {
     name: LayerName,
     number: PartitionNumber,
-    openings: Vec<Opening>,
-    subpool: Option<Subpool>,
-    file_system: Option<FileSystem>,
-    shrinkage: Option<Tool>,
+    container: Container,
 }
 
 impl Layer for PartitionLayer {
@@ -33,18 +27,12 @@ impl From<PartitionLayerParts> for PartitionLayer {
         let PartitionLayerParts {
             name,
             number,
-            openings,
-            subpool,
-            file_system,
-            shrinkage,
+            container,
         } = parts;
         Self {
             name,
             number,
-            openings,
-            subpool,
-            file_system,
-            shrinkage,
+            container,
         }
     }
 }
@@ -61,23 +49,8 @@ impl PartitionLayer {
     }
 
     #[must_use]
-    pub fn openings(&self) -> &[Opening] {
-        &self.openings
-    }
-
-    #[must_use]
-    pub fn maybe_subpool(&self) -> Option<&Subpool> {
-        self.subpool.as_ref()
-    }
-
-    #[must_use]
-    pub fn maybe_file_system(&self) -> Option<&FileSystem> {
-        self.file_system.as_ref()
-    }
-
-    #[must_use]
-    pub fn maybe_shrinkage(&self) -> Option<&Tool> {
-        self.shrinkage.as_ref()
+    pub fn container(&self) -> &Container {
+        &self.container
     }
 }
 
@@ -90,16 +63,13 @@ mod tests {
         let parts = PartitionLayerParts {
             name: LayerName::from("vault"),
             number: PartitionNumber::from(2),
-            openings: Vec::new(),
-            subpool: None,
-            file_system: None,
-            shrinkage: None,
+            container: Container::default(),
         };
 
         let layer = PartitionLayer::from(parts);
 
         assert_eq!(layer.name(), &LayerName::from("vault"));
         assert_eq!(layer.number(), PartitionNumber::from(2));
-        assert_eq!(layer.openings(), &[]);
+        assert_eq!(layer.container().openings(), &[]);
     }
 }

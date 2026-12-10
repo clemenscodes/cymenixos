@@ -69,6 +69,34 @@ let
   selection_directory = "/nix/store/[^/]*-firmware-selection-eac/bin";
   selection_pattern = "${selection_directory}/firmware-selection-eac";
   presence = pattern: text: match pattern text != null;
+  driver_images = [ "/efifs/ext2_x64.efi" ];
+  driver_outcome = grub_menu.outcome {
+    inherit node;
+    contributions = [ ];
+    settings = fill { signature.public_keys = [ "/keys/card.gpg" ]; };
+    efi_system_directory = "/efi";
+    firmware_drivers = driver_images;
+  };
+  driver_steps =
+    (builtins.head driver_outcome.contributions).value.steps.signature;
+  named_step =
+    steps: name: builtins.head (builtins.filter (step: step.name == name) steps);
+  firmware_driver = import ../firmware_driver {
+    inherit (cymenixos) packages process;
+  };
+  driverless_part = firmware_driver.drivers {
+    efi_system_directory = "/efi";
+    images = [ ];
+    predecessors = [ ];
+  };
+  bios_driver_outcome = grub_menu.outcome {
+    inherit node;
+    contributions = [ ];
+    settings = fill { signature.public_keys = [ "/keys/card.gpg" ]; };
+    firmware_drivers = driver_images;
+  };
+  bios_driver_steps =
+    (builtins.head bios_driver_outcome.contributions).value.steps.signature;
 in
 [
   {
@@ -209,6 +237,7 @@ in
       signature = [
         "firmware entry eac"
         "firmware entry removal"
+        "firmware driver registration"
       ];
       errors = [ ];
       selection = true;
@@ -239,8 +268,59 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a GRUB of UEFI without a firmware entry removes every entry a flavor no longer states";
+    name =
+      "a GRUB of UEFI without a firmware entry removes every entry a flavor no longer states, "
+      + "and every driver of the firmware it no longer states";
     outcome = step_names entryless_steps.signature;
-    expectation = [ "firmware entry removal" ];
+    expectation = [
+      "firmware entry removal"
+      "firmware driver registration"
+    ];
+  }
+  {
+    name =
+      "a GRUB of UEFI places its drivers of the firmware before the signature, which signs "
+      + "them with GRUB, and registers them in the firmware after it";
+    outcome = {
+      steps = step_names driver_steps;
+      signature = (named_step driver_steps "boot_signature").predecessors;
+      registration =
+        (named_step driver_steps "firmware driver registration").predecessors;
+    };
+    expectation = {
+      steps = [
+        "firmware driver placement"
+        "boot_signature"
+        "firmware entry removal"
+        "firmware driver registration"
+      ];
+      signature = [
+        "activation"
+        "firmware driver placement"
+      ];
+      registration = [
+        "activation"
+        "firmware driver placement"
+        "boot_signature"
+      ];
+    };
+  }
+  {
+    name =
+      "a machine without drivers places nothing and its registration "
+      + "removes every driver of earlier generations";
+    outcome = {
+      placement = step_names driverless_part.placement_steps;
+      registration = step_names driverless_part.registration_steps;
+    };
+    expectation = {
+      placement = [ ];
+      registration = [ "firmware driver registration" ];
+    };
+  }
+  {
+    name = "a GRUB without an EFI system partition, as grub_bios, loads no driver of the firmware";
+    outcome = step_names bios_driver_steps;
+    expectation = [ "boot_signature" ];
   }
 ]

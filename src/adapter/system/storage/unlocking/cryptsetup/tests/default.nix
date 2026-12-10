@@ -89,18 +89,74 @@ let
           path = null;
         };
       };
-      contributions = [
-        {
-          partitions = [
-            {
-              pool = "system";
-              partition = "vault";
-              inherit identifier reference;
-            }
-          ];
-        }
-      ];
+      contributions = [ { places = [ (partition_place reference) ]; } ];
     };
+  reference_paths = {
+    identifier = "/dev/disk/by-partuuid/${identifier}";
+    label = "/dev/disk/by-partlabel/vault";
+  };
+  partition_place = reference: {
+    place = [
+      "system"
+      "vault"
+    ];
+    copies = [
+      {
+        role = "first";
+        device = {
+          path = reference_paths.${reference};
+          step = null;
+        };
+      }
+    ];
+  };
+  volume_outcome = cryptsetup.implementation {
+    node = {
+      policy = key_policy;
+      recovery = null;
+    };
+    settings = {
+      format = {
+        version = "luks2";
+        cipher = "aes-xts-plain64";
+        hash = "sha512";
+        key = {
+          size = 512;
+          derivation = "argon2id";
+        };
+        identifier = null;
+      };
+      cipher_modules = [ "xts" ];
+      discard_requests = "refusal";
+    };
+    dependencies.factors.key.key = {
+      origin = "file";
+      path = "/luks.key";
+      source = "/persist/luks.key";
+    };
+    contributions = [
+      {
+        places = [
+          {
+            place = [
+              "system"
+              "disk"
+              "vault"
+            ];
+            copies = [
+              {
+                role = null;
+                device = {
+                  path = "/dev/mapper/group-vault";
+                  step = "subpool system.disk";
+                };
+              }
+            ];
+          }
+        ];
+      }
+    ];
+  };
   outcome = referenced_outcome "identifier";
   label_steps =
     (elemAt (referenced_outcome "label" key_policy null).contributions 2)
@@ -164,11 +220,55 @@ in
     };
   }
   {
-    name = "an encrypted partition opens as /dev/mapper/<pool>-<partition>";
+    name = "an encrypted partition opens as /dev/mapper/<pool>-<partition>, keyed by its place";
     outcome = (outcome key_policy null).interface.devices;
-    expectation.${identifier} = {
-      path = "/dev/mapper/system-vault";
-      step = "unlocking system-vault";
+    expectation."system.vault" = [
+      {
+        path = "/dev/mapper/system-vault";
+        step = "unlocking system-vault";
+      }
+    ];
+  }
+  {
+    name = "an encrypted volume opens by its place after the step of its subpool";
+    outcome = {
+      inherit (volume_outcome.interface) devices;
+      steps = map step_order (elemAt volume_outcome.contributions 2)
+      .value.steps.block_device;
+    };
+    expectation = {
+      devices."system.disk.vault" = [
+        {
+          path = "/dev/mapper/system-disk-vault";
+          step = "unlocking system-disk-vault";
+        }
+      ];
+      steps = [
+        {
+          name = "unlocking locks";
+          predecessors = [ ];
+        }
+        {
+          name = "unlocking system-disk-vault device";
+          predecessors = [
+            "modules"
+            "device_preparation"
+            "console"
+            "subpool system.disk"
+          ];
+        }
+        {
+          name = "unlocking system-disk-vault";
+          predecessors = [
+            "unlocking system-disk-vault device"
+            "unlocking locks"
+          ];
+        }
+        {
+          name = "unlocking key removal";
+          predecessors = [ "unlocking system-disk-vault" ];
+        }
+      ];
     };
   }
   {
@@ -223,7 +323,7 @@ in
     ];
   }
   {
-    name = "a partition found by its label opens through its label";
+    name = "a copy opens through the device its contributor states, such as its label";
     outcome =
       map (argument: argument.text)
         (elemAt label_steps 2).invocation.arguments;

@@ -71,6 +71,7 @@ in
       "port"
       "presence"
       "record"
+      "recursion"
       "reference"
       "selection"
       "structure"

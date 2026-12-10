@@ -30,6 +30,10 @@ let
     identifier = record: "PARTUUID=${record.identifier}";
     label = record: "PARTLABEL=${record.name}";
   };
+  copy_paths = {
+    identifier = copy: "/dev/disk/by-partuuid/${copy.identifier}";
+    label = copy: "/dev/disk/by-partlabel/${copy.name}";
+  };
   system_partition_options = [ "umask=0077" ];
   record_name = record: record.name;
   position_order =
@@ -223,6 +227,16 @@ let
             inherit pool;
             partition = descriptor.name;
           };
+          entry_path = [
+            {
+              entry = "pool";
+              name = pool;
+            }
+            {
+              entry = "partition";
+              inherit (descriptor) name;
+            }
+          ];
         };
       file_system_entry = descriptor: {
         inherit (descriptor) name;
@@ -239,22 +253,32 @@ let
         name: file_system_outcomes.${name}.contributions or [ ];
       file_system_errors = name: file_system_outcomes.${name}.errors or [ ];
       ciphertext_presence = name: partitions.${name}.encryption == "ciphertext";
-      encrypted_partition = name: {
-        inherit pool;
-        partition = name;
-        inherit (record_table.${name}) identifier;
-        reference = partition_reference;
-        copies = map (role: {
+      encrypted_copy =
+        name: role:
+        let
+          copy = {
+            inherit name;
+            identifier = record_table.${name}.identifiers.${role};
+          };
+        in
+        {
           inherit role;
-          identifier = record_table.${name}.identifiers.${role};
-        }) roles;
+          device = {
+            path = copy_paths.${partition_reference} copy;
+            step = null;
+          };
+        };
+      encrypted_place = name: {
+        place = [
+          pool
+          name
+        ];
+        copies = map (encrypted_copy name) roles;
       };
-      encrypted_partitions = map encrypted_partition (
-        filter ciphertext_presence names
-      );
-      unlocking_contributions = optional (encrypted_partitions != [ ]) (
+      encrypted_places = map encrypted_place (filter ciphertext_presence names);
+      unlocking_contributions = optional (encrypted_places != [ ]) (
         contribution ports.system.storage.unlocking {
-          partitions = encrypted_partitions;
+          places = encrypted_places;
         }
       );
       description_record = role: record: {

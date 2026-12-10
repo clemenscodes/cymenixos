@@ -39,6 +39,7 @@ let
       };
       inherit device;
       entries.partition = "efi_system";
+      entry_path = [ ];
     };
   system_partition = outcome "/efi";
   step_record = step: {

@@ -83,7 +83,7 @@ in
       assembled stray_tree { system.bootloader.adapter = "grub"; }
     );
     expectation = [
-      "src/system/stray: neither port nor adapter"
+      "src/system/stray: neither port, adapter nor recursion"
     ];
   }
   {

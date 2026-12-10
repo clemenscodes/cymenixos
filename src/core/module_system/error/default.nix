@@ -107,6 +107,8 @@ let
       + "required by an entry of ${entry_key}";
     adapter_placement =
       error: "${directory error}: adapter not directly below its port ${error.key}";
+    recursion_placement =
+      error: "${directory error}: recursion to ${error.key}, no ancestor port";
     name_mismatch =
       error:
       "${directory error}: adapter named ${error.adapter_name}, "
@@ -116,7 +118,7 @@ let
       let
         location = directory error;
       in
-      "${location}: neither port nor adapter";
+      "${location}: neither port, adapter nor recursion";
     declaration_collision =
       error:
       let
@@ -304,6 +306,10 @@ in
     "keys"
   ];
   adapter_placement = error_value "adapter_placement" [
+    "directory"
+    "key"
+  ];
+  recursion_placement = error_value "recursion_placement" [
     "directory"
     "key"
   ];

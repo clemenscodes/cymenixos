@@ -1,16 +1,20 @@
 pub(crate) mod closing;
+pub(crate) mod container_owner;
+pub(crate) mod container_settling;
 pub(crate) mod disk_place;
 pub(crate) mod encryption_creation;
 pub(crate) mod file_system_mount;
 pub(crate) mod layer_kind;
 pub(crate) mod layer_settling;
 pub(crate) mod parts;
+pub(crate) mod settlement_step;
 pub(crate) mod table_inspection;
 pub(crate) mod unlocked;
 
 use std::collections::BTreeMap;
 
 use domain_driven_design_core::factory::Factory;
+use transition_core_storage_declaration::container::Container;
 use transition_core_storage_declaration::declaration::Declaration;
 use transition_core_storage_declaration::device_path::DevicePath;
 use transition_core_storage_declaration::file_system::FileSystem;
@@ -25,6 +29,7 @@ use transition_core_storage_declaration::serial::Serial;
 use transition_core_storage_declaration::subpool::Subpool;
 use transition_core_storage_declaration::tool::Tool;
 use transition_core_storage_declaration::tools::Tools;
+use transition_core_storage_declaration::volume::Volume;
 use transition_core_storage_inventory::inventory::Inventory;
 use transition_core_storage_layer::action::Action;
 use transition_core_storage_layer::combination::Combination;
@@ -74,12 +79,15 @@ use crate::storage::report_mode::ReportMode;
 use crate::storage::storage_service::INSTALLATION_ROOT;
 use crate::storage::storage_service::StorageService;
 use closing::Closing;
+use container_owner::ContainerOwner;
+use container_settling::ContainerSettling;
 use disk_place::DiskPlace;
 use encryption_creation::EncryptionCreation;
 use file_system_mount::FileSystemMount;
 use layer_kind::LayerKind;
 use layer_settling::LayerSettling;
 use parts::WalkParts;
+use settlement_step::SettlementStep;
 use table_inspection::TableInspection;
 use unlocked::Unlocked;
 
@@ -538,48 +546,196 @@ impl<C: StorageComposition> Walk<'_, C> {
         }
         let serial = self.try_disk_serial(first_role)?;
         let place = format!("{}.{}", pool.name(), partition.name());
-        let openings = partition.openings();
-        if !openings.is_empty() {
-            let file_system_shrinkage = partition
-                .maybe_file_system()
-                .and_then(|file_system| file_system.tools().maybe_shrinkage())
-                .or_else(|| partition.maybe_shrinkage())
-                .cloned();
-            let mut copy_states = Vec::new();
-            let mut opened_devices = Vec::new();
-            for (index, opening) in openings.iter().enumerate() {
-                let Some(role) = roles.get(index) else {
-                    continue;
-                };
-                let copy_devices: Vec<DevicePath> =
-                    devices.iter().skip(index).take(1).cloned().collect();
-                let copy_place = if openings.len() > 1 {
-                    format!("{place} {role}")
-                } else {
-                    place.clone()
-                };
-                let copy_serial = self.try_disk_serial(role)?;
-                let unlocked = self.try_settle_unlocking(
-                    &copy_place,
-                    &copy_serial,
-                    state,
-                    copy_devices,
-                    opening,
-                    file_system_shrinkage.clone(),
-                )?;
-                copy_states.push(unlocked.state);
-                opened_devices.extend(unlocked.devices);
+        let settling = ContainerSettling {
+            pool,
+            owner: ContainerOwner::Partition,
+            place,
+            serial,
+            parent: state,
+            devices,
+            container: partition.container(),
+        };
+        self.try_settle_containers(settling)
+    }
+
+    fn try_settle_containers(&mut self, settling: ContainerSettling<'_>) -> Result<(), Error> {
+        let mut steps = vec![SettlementStep::Container { settling }];
+        while let Some(step) = steps.pop() {
+            match step {
+                SettlementStep::Container {
+                    settling: step_settling,
+                } => {
+                    self.try_settle_container(step_settling, &mut steps)?;
+                }
+                SettlementStep::Volume {
+                    pool,
+                    place,
+                    serial,
+                    parent,
+                    volume,
+                } => {
+                    let volume_settling =
+                        self.try_settle_volume(pool, place, serial, parent, volume)?;
+                    steps.push(SettlementStep::Container {
+                        settling: volume_settling,
+                    });
+                }
+                SettlementStep::FileSystem {
+                    pool,
+                    owner,
+                    place,
+                    parent,
+                    devices,
+                    file_system,
+                } => {
+                    let replication = match owner {
+                        ContainerOwner::Partition => file_system.replication(),
+                        ContainerOwner::Volume => Replication::First,
+                    };
+                    self.try_settle_container_file_system(
+                        pool,
+                        replication,
+                        &place,
+                        parent,
+                        &devices,
+                        file_system,
+                    )?;
+                }
             }
-            state = Combination.combine_states(&copy_states);
-            devices = opened_devices;
-        }
-        if let Some(subpool) = partition.maybe_subpool() {
-            self.try_settle_subpool(&place, &serial, state, &devices, subpool)?;
-        }
-        if let Some(file_system) = partition.maybe_file_system() {
-            self.try_settle_partition_file_system(pool, &place, state, &devices, file_system)?;
         }
         Ok(())
+    }
+
+    fn try_settle_container<'declaration>(
+        &mut self,
+        settling: ContainerSettling<'declaration>,
+        steps: &mut Vec<SettlementStep<'declaration>>,
+    ) -> Result<(), Error> {
+        let ContainerSettling {
+            pool,
+            owner,
+            place,
+            serial,
+            parent,
+            devices,
+            container,
+        } = settling;
+        let unlocked = self.try_open_container(pool, owner, &place, parent, devices, container)?;
+        let Unlocked {
+            state,
+            devices: opened_devices,
+        } = unlocked;
+        if let Some(file_system) = container.maybe_file_system() {
+            steps.push(SettlementStep::FileSystem {
+                pool,
+                owner,
+                place: place.clone(),
+                parent: state,
+                devices: opened_devices.clone(),
+                file_system,
+            });
+        }
+        if let Some(subpool) = container.maybe_subpool() {
+            let subpool_state =
+                self.try_settle_subpool(&place, &serial, state, &opened_devices, subpool)?;
+            for volume in subpool.volumes().iter().rev() {
+                steps.push(SettlementStep::Volume {
+                    pool,
+                    place: format!("{place}.{}", volume.name()),
+                    serial: serial.clone(),
+                    parent: subpool_state,
+                    volume,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn try_open_container(
+        &mut self,
+        pool: &Pool,
+        owner: ContainerOwner,
+        place: &str,
+        parent: LayerState,
+        devices: Vec<DevicePath>,
+        container: &Container,
+    ) -> Result<Unlocked, Error> {
+        let openings = container.openings();
+        if openings.is_empty() {
+            return Ok(Unlocked {
+                state: parent,
+                devices,
+            });
+        }
+        let roles = pool.roles();
+        let copy_roles = match owner {
+            ContainerOwner::Partition => roles,
+            ContainerOwner::Volume => roles.get(..1).unwrap_or_default(),
+        };
+        let file_system_shrinkage = container
+            .maybe_file_system()
+            .and_then(|file_system| file_system.tools().maybe_shrinkage())
+            .or_else(|| container.maybe_shrinkage())
+            .cloned();
+        let mut copy_states = Vec::new();
+        let mut opened_devices = Vec::new();
+        for (index, opening) in openings.iter().enumerate() {
+            let Some(role) = copy_roles.get(index) else {
+                continue;
+            };
+            let copy_devices: Vec<DevicePath> =
+                devices.iter().skip(index).take(1).cloned().collect();
+            let copy_place = if openings.len() > 1 {
+                format!("{place} {role}")
+            } else {
+                place.to_owned()
+            };
+            let copy_serial = self.try_disk_serial(role)?;
+            let unlocked = self.try_settle_unlocking(
+                &copy_place,
+                &copy_serial,
+                parent,
+                copy_devices,
+                opening,
+                file_system_shrinkage.clone(),
+            )?;
+            copy_states.push(unlocked.state);
+            opened_devices.extend(unlocked.devices);
+        }
+        Ok(Unlocked {
+            state: Combination.combine_states(&copy_states),
+            devices: opened_devices,
+        })
+    }
+
+    fn try_settle_volume<'declaration>(
+        &mut self,
+        pool: &'declaration Pool,
+        place: String,
+        serial: Serial,
+        parent: LayerState,
+        volume: &'declaration Volume,
+    ) -> Result<ContainerSettling<'declaration>, Error> {
+        let devices = vec![volume.device().clone()];
+        let settling = LayerSettling {
+            subject: format!("volume {place}"),
+            serial: serial.clone(),
+            parent,
+            tools: volume.tools(),
+            devices: devices.clone(),
+            growth_mode: GrowthMode::Absence,
+            kind: LayerKind::Volume,
+        };
+        let state = self.try_settle_layer(&settling)?;
+        Ok(ContainerSettling {
+            pool,
+            owner: ContainerOwner::Volume,
+            place,
+            serial,
+            parent: state,
+            devices,
+            container: volume.container(),
+        })
     }
 
     fn try_refine_growth(&self, devices: &[DevicePath]) -> Result<LayerState, Error> {
@@ -609,7 +765,7 @@ impl<C: StorageComposition> Walk<'_, C> {
     ) -> Result<Unlocked, Error> {
         let declaration = self.declaration;
         let unlocking = declaration.maybe_unlocking().ok_or_else(|| {
-            let description = format!("partition {place} is encrypted, no unlocking states how");
+            let description = format!("{place} is encrypted, no unlocking states how");
             Error::StorageDeclaration { description }
         })?;
         let subject = format!("unlocking {place}");
@@ -724,7 +880,7 @@ impl<C: StorageComposition> Walk<'_, C> {
         parent: LayerState,
         devices: &[DevicePath],
         subpool: &Subpool,
-    ) -> Result<(), Error> {
+    ) -> Result<LayerState, Error> {
         let tools = subpool.tools();
         let growth_mode = match tools.maybe_growth() {
             Some(_) => GrowthMode::Program,
@@ -746,31 +902,7 @@ impl<C: StorageComposition> Walk<'_, C> {
         {
             self.try_open_subpool(subpool)?;
         }
-        for volume in subpool.volumes() {
-            let volume_place = format!("{place}.{}", volume.name());
-            let volume_settling = LayerSettling {
-                subject: format!("volume {volume_place}"),
-                serial: serial.clone(),
-                parent: state,
-                tools: volume.tools(),
-                devices: vec![volume.device().clone()],
-                growth_mode: GrowthMode::Absence,
-                kind: LayerKind::Volume,
-            };
-            let volume_state = self.try_settle_layer(&volume_settling)?;
-            if let Some(file_system) = volume.maybe_file_system() {
-                let subject = format!("file system {volume_place}");
-                let volume_devices = vec![volume.device().clone()];
-                self.try_settle_file_system(
-                    &subject,
-                    serial,
-                    volume_state,
-                    &volume_devices,
-                    file_system,
-                )?;
-            }
-        }
-        Ok(())
+        Ok(state)
     }
 
     fn try_read_subpool_presence(&self, subpool: &Subpool) -> Result<DevicePresence, Error> {
@@ -800,15 +932,16 @@ impl<C: StorageComposition> Walk<'_, C> {
         Ok(())
     }
 
-    fn try_settle_partition_file_system(
+    fn try_settle_container_file_system(
         &mut self,
         pool: &Pool,
+        replication: Replication,
         place: &str,
         parent: LayerState,
         devices: &[DevicePath],
         file_system: &FileSystem,
     ) -> Result<(), Error> {
-        match file_system.replication() {
+        match replication {
             Replication::First => {
                 let subject = format!("file system {place}");
                 let first_devices: Vec<DevicePath> = devices.iter().take(1).cloned().collect();
@@ -1269,5 +1402,145 @@ impl<C: StorageComposition> Walk<'_, C> {
         let line = format!("filled {device}");
         self.service.report_sink().record_line(&line);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use domain_driven_design_core::command::SynchronousCommandHandler;
+
+    use crate::fixture::storage::declaration_factory::encrypted_volume_declaration_factory;
+    use crate::fixture::storage::declaration_factory::nested_declaration_factory;
+    use crate::fixture::storage::declaration_factory::table_factory;
+    use crate::fixture::storage::journal::StorageJournal;
+    use crate::fixture::storage::service_fixture::STORAGE_GENERATION;
+    use crate::fixture::storage::service_fixture::ServiceFixture;
+    use crate::fixture::storage::service_fixture::ServiceFixtureParts;
+    use crate::fixture::storage::world::StorageWorld;
+    use crate::storage::installation_request::InstallationRequest;
+    use crate::storage::key_choice::KeyChoice;
+
+    use super::*;
+
+    fn installation_request() -> InstallationRequest {
+        let key_choice = KeyChoice {
+            key_file: Some(String::from("/run/key")),
+            passphrase_file: None,
+        };
+        InstallationRequest {
+            generation: STORAGE_GENERATION.to_owned(),
+            key_choice,
+            closure_directory: None,
+            consents: Vec::new(),
+            secrets: Vec::new(),
+            copies: Vec::new(),
+        }
+    }
+
+    fn fixture_factory(declaration: Declaration) -> ServiceFixture {
+        let parts = ServiceFixtureParts {
+            declaration,
+            table: Some(table_factory()),
+            world: StorageWorld::default(),
+        };
+        ServiceFixture::from(parts)
+    }
+
+    fn select_layer_runs(journal: &StorageJournal) -> Vec<&str> {
+        journal
+            .runs
+            .iter()
+            .map(String::as_str)
+            .filter(|run| run.contains("-creation") || run.contains("-mount"))
+            .collect()
+    }
+
+    fn select_creation_entries(journal: &StorageJournal) -> Vec<&str> {
+        journal
+            .entries
+            .iter()
+            .map(String::as_str)
+            .filter(|entry| entry.starts_with("created ") && entry.contains("system."))
+            .collect()
+    }
+
+    #[test]
+    fn an_encrypted_volume_settles_its_subpool_and_its_file_system_on_the_opened_device() {
+        let fixture = fixture_factory(encrypted_volume_declaration_factory());
+
+        let outcome = fixture.service.dispatch_command(installation_request());
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        let journal = fixture.journal.borrow();
+        assert_eq!(
+            select_layer_runs(&journal),
+            vec![
+                "lvm-creation /dev/target1",
+                "vault-creation /dev/mapper/system-vault",
+                "unlocking-creation /dev/mapper/system-vault /run/key",
+                "zfs-pool-creation /dev/mapper/system-disk-vault",
+                "root-creation vault/root",
+                "zfs-creation vault/root",
+                "home-creation /dev/mapper/system-home",
+                "unlocking-creation /dev/mapper/system-home /run/key",
+                "ext4-creation /dev/mapper/system-disk-home",
+                "zfs-mount vault/root /mnt /",
+                "ext4-mount /dev/mapper/system-disk-home /mnt /home",
+            ]
+        );
+        assert_eq!(
+            select_creation_entries(&journal),
+            vec![
+                "created subpool system.disk",
+                "created volume system.disk.vault",
+                "created unlocking system.disk.vault",
+                "created subpool system.disk.vault",
+                "created volume system.disk.vault.root",
+                "created file system system.disk.vault.root",
+                "created volume system.disk.home",
+                "created unlocking system.disk.home",
+                "created file system system.disk.home",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_subpool_two_levels_deep_settles_before_the_next_volume_of_the_outer_subpool() {
+        let fixture = fixture_factory(nested_declaration_factory());
+
+        let outcome = fixture.service.dispatch_command(installation_request());
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        let journal = fixture.journal.borrow();
+        assert_eq!(
+            select_layer_runs(&journal),
+            vec![
+                "lvm-creation /dev/target1",
+                "vault-creation /dev/mapper/system-vault",
+                "middle-creation /dev/mapper/system-vault",
+                "inner-creation /dev/mapper/middle-inner",
+                "zfs-pool-creation /dev/mapper/middle-inner",
+                "root-creation vault/root",
+                "zfs-creation vault/root",
+                "swap-creation /dev/mapper/system-swap",
+                "ext4-creation /dev/mapper/system-swap",
+                "zfs-mount vault/root /mnt /",
+                "ext4-mount /dev/mapper/system-swap /mnt /swap",
+            ]
+        );
+        assert_eq!(
+            select_creation_entries(&journal),
+            vec![
+                "created subpool system.disk",
+                "created volume system.disk.vault",
+                "created subpool system.disk.vault",
+                "created volume system.disk.vault.inner",
+                "created subpool system.disk.vault.inner",
+                "created volume system.disk.vault.inner.root",
+                "created file system system.disk.vault.inner.root",
+                "created volume system.disk.swap",
+                "created file system system.disk.swap",
+            ]
+        );
     }
 }

@@ -116,10 +116,9 @@ let
       "/run/cryptsetup"
     ]
   ) { };
-  unlocking_devices = unlocking: unlocking.devices;
-  partition_devices = {
-    identifier = partition: "/dev/disk/by-partuuid/${partition.identifier}";
-    label = partition: "/dev/disk/by-partlabel/${partition.partition}";
+  unlocking_devices = unlocking: {
+    inherit (unlocking) name;
+    value = unlocking.devices;
   };
   key_protection_modules = [ "cbc" ];
   overhead_mebibytes = 32;
@@ -565,15 +564,15 @@ adapter {
       factor_errors = concatMap name_errors policies;
       realization_errors = map realization_error unrealized_policies;
       identifier_errors =
-        optional (settings.format.identifier != null && length partitions > 1)
+        optional (settings.format.identifier != null && length places > 1)
           (
             error.mismatch.type {
               path = [
                 "format"
                 "identifier"
               ];
-              expectation = "one encrypted partition, since the identifier names one header";
-              finding = "${toString (length partitions)} encrypted partitions";
+              expectation = "one encrypted place, since the identifier names one header";
+              finding = "${toString (length places)} encrypted places";
             }
           );
       errors = factor_errors ++ realization_errors ++ identifier_errors;
@@ -610,35 +609,24 @@ adapter {
       discard_arguments = optional (
         settings.discard_requests == "forwarding"
       ) "--allow-discards";
-      partitions = contribution.values [ "partitions" ] contributions;
-      partition_unlocking =
-        partition:
+      places = contribution.values [ "places" ] contributions;
+      place_unlocking =
+        encrypted_place:
         let
-          base_name = "${partition.pool}-${partition.partition}";
-          step_name = "unlocking ${base_name}";
-          stated_copies =
-            if (partition.copies or [ ]) == [ ] then
-              [
-                {
-                  role = null;
-                  inherit (partition) identifier;
-                }
-              ]
-            else
-              partition.copies;
+          inherit (encrypted_place) place;
+          base_name = cymenixos.storage.mapper_name place;
+          step_name = (cymenixos.storage.opened_device place).step;
+          stated_copies = encrypted_place.copies;
           copy_count = length stated_copies;
           copy_record =
             index: copy:
             let
               name = if index == 0 then base_name else "${base_name}-${copy.role}";
-              copy_partition = partition // {
-                inherit (copy) identifier;
-              };
             in
             {
               inherit name;
-              inherit (copy) identifier;
-              device = partition_devices.${partition.reference} copy_partition;
+              device = copy.device.path;
+              device_predecessors = optional (copy.device.step != null) copy.device.step;
             };
           copies = genList (
             index: copy_record index (elemAt stated_copies index)
@@ -878,7 +866,8 @@ adapter {
                   "modules"
                   "device_preparation"
                   "console"
-                ];
+                ]
+                ++ copy.device_predecessors;
                 inherit retry;
               };
           device_steps = map device_step copies;
@@ -886,18 +875,16 @@ adapter {
             predecessors = map (step: step.name) device_steps ++ [ lock_step.name ];
           };
           copy_device = copy: {
-            name = copy.identifier;
-            value = {
-              path = "/dev/mapper/${copy.name}";
-              step = step_name;
-            };
+            path = "/dev/mapper/${copy.name}";
+            step = step_name;
           };
         in
         {
+          name = cymenixos.storage.place_key place;
           steps = device_steps ++ [ unlock_step ];
           devices = map copy_device copies;
         };
-      unlockings = map partition_unlocking partitions;
+      unlockings = map place_unlocking places;
       unlock_step_of = unlocking: elemAt unlocking.steps (length unlocking.steps - 1);
       unlock_step_name = unlocking: (unlock_step_of unlocking).name;
       chained_steps =
@@ -937,7 +924,7 @@ adapter {
       ];
       outcome = {
         interface = {
-          devices = listToAttrs (concatMap unlocking_devices unlockings);
+          devices = listToAttrs (map unlocking_devices unlockings);
           pipe = unlocking_pipe;
           inherit writer;
           installation =

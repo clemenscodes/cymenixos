@@ -10,28 +10,85 @@ let
     path = "/dev/mapper/system-vault";
     step = "unlocking system-vault";
   };
-  dependencies = encryption: unlocking: {
+  dependencies = encryption: {
     pool.devices.vault = plaintext_device;
-    pool.partitions = [
-      {
-        name = "vault";
-        inherit identifier;
-      }
-    ];
     partitions.entries.vault = { inherit encryption; };
-    inherit unlocking;
-  };
-  unlocking = {
-    devices.${identifier} = opened_device;
   };
   entries = {
     pool = "system";
     partition = "vault";
   };
-  device_implementation = storage.implementation.partition {
-    implementation = { device, ... }: { interface = { inherit device; }; };
-    key = "system.storage.unlocking";
+  device_implementation = storage.implementation.partition (
+    { device, ... }: { interface = { inherit device; }; }
+  );
+  path_step = entry: name: { inherit entry name; };
+  volume_path =
+    names:
+    [
+      (path_step "pool" "system")
+      (path_step "partition" "disk")
+    ]
+    ++ map (path_step "volume") names;
+  volume_device = name: {
+    path = "/dev/mapper/group-${name}";
+    step = "subpool system.disk";
   };
+  volume_record = encryption: {
+    inherit encryption;
+    growth = null;
+  };
+  volume_outcome_device =
+    { names, encryption }:
+    storage.implementation.volume ({ device, ... }: device) {
+      entries.volume = builtins.elemAt names (builtins.length names - 1);
+      entry_path = volume_path names;
+      dependencies = {
+        subpool.devices.root = volume_device "root";
+        volumes.entries.root = volume_record encryption;
+      };
+    };
+  unlocking_port.key = "system.storage.unlocking";
+  subpool_implementation = storage.implementation.subpool {
+    unlocking = unlocking_port;
+    implementation =
+      {
+        device_step,
+        step_name,
+        node,
+        ...
+      }:
+      {
+        interface = {
+          inherit device_step step_name;
+          inherit (node) volume_kind;
+          devices.vault = volume_device "vault";
+        };
+      };
+  };
+  subpool_outcome =
+    {
+      names,
+      encryption,
+      volume_kind ? "block_device",
+      volumes ? { },
+    }:
+    subpool_implementation {
+      node = { inherit volume_kind; };
+      entry_path = volume_path (builtins.tail (builtins.tail names));
+      dependencies = {
+        pool.devices.disk = plaintext_device;
+        partitions.entries.disk = { inherit encryption; };
+        volumes.entries = volumes;
+      };
+    };
+  subpool_steps =
+    arguments:
+    let
+      inherit (subpool_outcome arguments) interface;
+    in
+    {
+      inherit (interface) device_step step_name;
+    };
   pool_implementation = storage.implementation.pool {
     implementation = { node, ... }: { interface = { inherit (node) disks; }; };
     key = "system.hardware.disks.(disk)";
@@ -43,11 +100,13 @@ let
     };
     key = "system.hardware.disks.(disk)";
   };
+  pool_dependencies.disks.entries.first.serial = "S6B0NL0W000001";
   pool_outcome =
     roles:
     pool_implementation {
       node.disks = roles;
-      dependencies.disks.entries.first.serial = "S6B0NL0W000001";
+      entries.pool = "system";
+      dependencies = pool_dependencies;
     };
   partition_key = "system.storage.pools.(pool).partitions.(partition)";
   root_keys = {
@@ -58,8 +117,17 @@ let
   root_pools.system.partitions = [
     { name = "boot"; }
     { name = "vault"; }
+    { name = "disk"; }
   ];
-  root_subpools."system.vault".devices.root = opened_device;
+  root_subpools = {
+    "system.vault".devices.root = opened_device;
+    "system.disk".devices.vault = opened_device;
+    "system.disk.vault".devices = {
+      root = opened_device;
+      nix = opened_device;
+    };
+    "system.disk.vault.nix".devices.root = opened_device;
+  };
   root_descriptions =
     root:
     map core.error.description (
@@ -80,7 +148,6 @@ let
   };
   file_system_adapter = storage.file_system_adapter.partition {
     port.key = "system.storage.pools.(pool).partitions.(partition).filesystem";
-    unlocking.key = "system.storage.unlocking";
     storage.key = "system.storage";
     name = "probe";
     declaration.implementation =
@@ -97,14 +164,7 @@ let
       entries = root_entries;
       dependencies = {
         pool.devices.root = plaintext_device;
-        pool.partitions = [
-          {
-            name = "root";
-            identifier = "root-identifier";
-          }
-        ];
         partitions.entries.root.encryption = "plaintext";
-        unlocking = null;
         storage.root = {
           pool = "system";
           inherit partition;
@@ -124,30 +184,58 @@ let
     "adapters.probe: expected a probe, " + "found the probe of a case";
   file_system_descriptions =
     arguments: map core.error.description (file_system_outcome arguments).errors;
+  growth_fake = {
+    receivers = [ { key = "system.startup.bootloader"; } ];
+    contributions = chain: [ chain ];
+  };
   volume_adapter = storage.file_system_adapter.volume {
     port.key = "${root_keys.volume}.filesystem";
     storage.key = "system.storage";
     name = "probe";
+    growth = growth_fake;
     declaration.implementation =
       { node, device, ... }:
       {
         interface = {
           inherit (node) mount_point;
           inherit device;
+          installation.growth = "/ext4-growth";
         };
       };
   };
-  volume_outcome =
-    volume:
-    volume_adapter.implementation {
+  growth_rule = {
+    reserve = "1G";
+    step = "2G";
+    limit = null;
+  };
+  volume_arguments =
+    {
+      volume,
+      encryption ? "plaintext",
+      growth ? null,
+      volume_growth ? "/lvm-volume-extension",
+      unlocking ? null,
+    }:
+    {
       node.mount_point = null;
       entries = {
         pool = "system";
         partition = "vault";
         volume = "root";
       };
+      entry_path = [
+        (path_step "pool" "system")
+        (path_step "partition" "vault")
+        (path_step "volume" "root")
+      ];
       dependencies = {
-        subpool.devices.root = opened_device;
+        subpool = {
+          devices.root = volume_device "root";
+          volume_kind = "block_device";
+          installation.volumes.root.growth = volume_growth;
+        };
+        volumes.entries.root = { inherit encryption growth; };
+        inherit unlocking;
         storage.root = {
           pool = "system";
           partition = "vault";
@@ -155,6 +243,16 @@ let
         };
       };
     };
+  volume_outcome =
+    volume:
+    volume_adapter.implementation (volume_arguments {
+      inherit volume;
+    });
+  growth_outcome =
+    arguments:
+    volume_adapter.implementation (
+      volume_arguments ({ volume = "home"; } // arguments)
+    );
   inherit (builtins) match;
   error_variant = entry: entry.variant;
   error_description = core.error.description;
@@ -222,7 +320,7 @@ in
     name = "a plaintext partition hands its file system the device of its pool";
     outcome = device_implementation {
       inherit entries;
-      dependencies = dependencies "plaintext" null;
+      dependencies = dependencies "plaintext";
     };
     expectation = {
       interface.device = plaintext_device;
@@ -232,40 +330,283 @@ in
     name = "a ciphertext partition hands over the device the unlocking opens";
     outcome = device_implementation {
       inherit entries;
-      dependencies = dependencies "ciphertext" unlocking;
+      dependencies = dependencies "ciphertext";
     };
     expectation = {
       interface.device = opened_device;
     };
   }
   {
-    name = "a ciphertext partition without an unlocking is an error";
-    outcome = device_implementation {
-      inherit entries;
-      dependencies = dependencies "ciphertext" null;
+    name = "a plaintext volume hands its file system the device its subpool states";
+    outcome = volume_outcome_device {
+      names = [ "root" ];
+      encryption = "plaintext";
+    };
+    expectation = volume_device "root";
+  }
+  {
+    name = "a ciphertext volume at any depth hands over the device its place opens";
+    outcome = volume_outcome_device {
+      names = [
+        "vault"
+        "root"
+      ];
+      encryption = "ciphertext";
     };
     expectation = {
-      interface.device = plaintext_device;
-      errors = [
-        {
-          variant = "dependency_absence";
-          path = [ ];
-          dependency_name = "unlocking";
-          key = "system.storage.unlocking";
-        }
+      path = "/dev/mapper/system-disk-vault-root";
+      step = "unlocking system-disk-vault-root";
+    };
+  }
+  {
+    name = "a subpool of a plaintext partition follows the device of its pool";
+    outcome = subpool_steps {
+      names = [
+        "system"
+        "disk"
+      ];
+      encryption = "plaintext";
+    };
+    expectation = {
+      device_step = null;
+      step_name = "subpool system.disk";
+    };
+  }
+  {
+    name = "a subpool of a ciphertext partition follows the step that opens it";
+    outcome = subpool_steps {
+      names = [
+        "system"
+        "disk"
+      ];
+      encryption = "ciphertext";
+    };
+    expectation = {
+      device_step = "unlocking system-disk";
+      step_name = "subpool system.disk";
+    };
+  }
+  {
+    name = "a subpool of a volume at any depth follows the step of that volume";
+    outcome = subpool_steps {
+      names = [
+        "system"
+        "disk"
+        "vault"
+        "inner"
+      ];
+      encryption = "plaintext";
+    };
+    expectation = {
+      device_step = "volume system.disk.vault.inner";
+      step_name = "subpool system.disk.vault.inner";
+    };
+  }
+  {
+    name = "a subpool hands every ciphertext volume to the unlocking, keyed by its place";
+    outcome =
+      (subpool_outcome {
+        names = [
+          "system"
+          "disk"
+        ];
+        encryption = "plaintext";
+        volumes.vault = volume_record "ciphertext";
+      }).contributions;
+    expectation = [
+      {
+        module_system_variant = "contribution";
+        receiver = unlocking_port;
+        value.places = [
+          {
+            place = [
+              "system"
+              "disk"
+              "vault"
+            ];
+            copies = [ { device = volume_device "vault"; } ];
+          }
+        ];
+      }
+    ];
+  }
+  {
+    name = "a subpool of datasets refuses a ciphertext volume and a rule of growth";
+    outcome =
+      let
+        outcome = subpool_outcome {
+          names = [
+            "system"
+            "disk"
+          ];
+          encryption = "plaintext";
+          volume_kind = "dataset";
+          volumes = {
+            vault = volume_record "ciphertext";
+            home = {
+              encryption = "plaintext";
+              growth = growth_rule;
+            };
+          };
+        };
+      in
+      {
+        descriptions = map core.error.description outcome.errors;
+        inherit (outcome) contributions;
+      };
+    expectation = {
+      descriptions = [
+        (
+          "volumes.vault.encryption: expected plaintext, since a dataset is "
+          + "no block device, found ciphertext"
+        )
+        (
+          "volumes.home.growth: expected no growth, since a dataset shares "
+          + "its subpool, found a rule of growth"
+        )
       ];
       contributions = [ ];
     };
   }
   {
-    name = "a volume hands its file system the device its subpool states";
-    outcome = storage.implementation.volume ({ device, ... }: device) {
-      entries = entries // {
-        volume = "rootvol";
+    name = "a subpool states the settings of its volumes for the storage";
+    outcome =
+      (subpool_outcome {
+        names = [
+          "system"
+          "disk"
+        ];
+        encryption = "plaintext";
+        volumes.vault = volume_record "ciphertext";
+      }).interface.volume_settings;
+    expectation.vault = volume_record "ciphertext";
+  }
+  {
+    name = "the label of a file system is its partition, or the path of its volume";
+    outcome = map storage.file_system_label [
+      {
+        entries.partition = "boot";
+        entry_path = volume_path [ ];
+      }
+      {
+        entries.partition = "disk";
+        entry_path = volume_path [ "files" ];
+      }
+      {
+        entries.partition = "disk";
+        entry_path = volume_path [
+          "vault"
+          "root"
+        ];
+      }
+    ];
+    expectation = [
+      "boot"
+      "files"
+      "vault-root"
+    ];
+  }
+  {
+    name = "a chain of growth runs the volume, its opening and the layer above in order";
+    outcome = storage.growth_chain {
+      rule = growth_rule // {
+        limit = "16G";
       };
-      dependencies.subpool.devices.rootvol = opened_device;
+      volume = {
+        tool = "/lvm-volume-extension";
+        device = "/dev/mapper/system-vault";
+      };
+      opening = {
+        tool = "/luks-growth";
+        mapper_name = "system-disk-vault";
+      };
+      top = {
+        tool = "/zfs-growth";
+        arguments = [ "/dev/mapper/system-disk-vault" ];
+      };
     };
-    expectation = opened_device;
+    expectation = [
+      {
+        tool = "/lvm-volume-extension";
+        arguments = [
+          "/dev/mapper/system-vault"
+          "2G"
+          "16G"
+        ];
+      }
+      {
+        tool = "/luks-growth";
+        arguments = [ "system-disk-vault" ];
+      }
+      {
+        tool = "/zfs-growth";
+        arguments = [ "/dev/mapper/system-disk-vault" ];
+      }
+    ];
+  }
+  {
+    name = "a volume without a limit grows until its group is full";
+    outcome = growth_outcome { growth = growth_rule; };
+    expectation = {
+      interface = {
+        mount_point = null;
+        device = volume_device "root";
+        installation.growth = "/ext4-growth";
+      };
+      contributions = [
+        {
+          name = "system-vault-root";
+          layers = [
+            {
+              tool = "/lvm-volume-extension";
+              arguments = [
+                "/dev/mapper/group-root"
+                "2G"
+              ];
+            }
+            {
+              tool = "/ext4-growth";
+              arguments = [ "/dev/mapper/group-root" ];
+            }
+          ];
+          sources = [ "/dev/mapper/group-root" ];
+          reserve = "1G";
+          measure.device = "/dev/mapper/group-root";
+        }
+      ];
+    };
+  }
+  {
+    name = "the growth of a ciphertext volume grows its opening before its file system";
+    outcome =
+      map (layer: layer.tool)
+        (builtins.head
+          (growth_outcome {
+            growth = growth_rule;
+            encryption = "ciphertext";
+            unlocking.installation.growth = "/luks-growth";
+          }).contributions
+        ).layers;
+    expectation = [
+      "/lvm-volume-extension"
+      "/luks-growth"
+      "/ext4-growth"
+    ];
+  }
+  {
+    name = "a rule of growth on a volume its subpool cannot grow is an error";
+    outcome =
+      map core.error.description
+        (growth_outcome {
+          growth = growth_rule;
+          volume_growth = null;
+        }).errors;
+    expectation = [
+      (
+        "the configuration: expected a subpool that grows the volume, "
+        + "found the rule of growth of the volume root"
+      )
+    ];
   }
   {
     name = "a block device without an early step conforms to a block device";
@@ -289,8 +630,18 @@ in
   }
   {
     name = "a pool whose roles are disks of the machine yields no error";
-    outcome = pool_outcome [ "first" ];
-    expectation.interface.disks = [ "first" ];
+    outcome =
+      let
+        outcome = pool_outcome [ "first" ];
+      in
+      {
+        inherit (outcome.interface) disks;
+        errors = outcome.errors or [ ];
+      };
+    expectation = {
+      disks = [ "first" ];
+      errors = [ ];
+    };
   }
   {
     name = "a role of a pool that no disk states is an error at its position";
@@ -362,6 +713,44 @@ in
     ];
   }
   {
+    name = "a root names a volume at any depth by its innermost name";
+    outcome = root_descriptions {
+      partition = "disk";
+      volume = "nix";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a root whose volume name several places share is a collision";
+    outcome = root_descriptions {
+      partition = "disk";
+      volume = "root";
+    };
+    expectation = [
+      (
+        "root.volume: partition disk has several volumes root, at "
+        + "system.disk.vault.root and system.disk.vault.nix.root"
+      )
+    ];
+  }
+  {
+    name = "the places of a volume name are those below its partition";
+    outcome = storage.volume_places {
+      places = [
+        "system.disk.vault.root"
+        "system.disk.root"
+        "system.diskette.root"
+        "system.disk.vault.nix"
+      ];
+      place = "system.disk";
+      name = "root";
+    };
+    expectation = [
+      "system.disk.vault.root"
+      "system.disk.root"
+    ];
+  }
+  {
     name = "a root on a volume the subpool lacks is an error at its volume";
     outcome = root_descriptions {
       partition = "vault";
@@ -430,7 +819,8 @@ in
     outcome = (volume_outcome "root").interface;
     expectation = {
       mount_point = "/";
-      device = opened_device;
+      device = volume_device "root";
+      installation.growth = "/ext4-growth";
     };
   }
   {
@@ -483,7 +873,8 @@ in
       map core.error.description
         (erring_pool_implementation {
           node.disks = [ "second" ];
-          dependencies.disks.entries.first.serial = "S6B0NL0W000001";
+          entries.pool = "system";
+          dependencies = pool_dependencies;
         }).errors;
     expectation = [
       (
@@ -494,31 +885,45 @@ in
     ];
   }
   {
-    name = "an encrypted partition is found by its identifier unless it states its label";
+    name = "an encrypted place names its path, and a copy names no role unless it states one";
     outcome = {
-      default =
-        (module_system.filling {
-          type = storage.structures.encrypted_partition;
-          value = {
-            pool = "system";
-            partition = "luks";
-            inherit identifier;
+      filled =
+        let
+          filled = module_system.filling {
+            type = storage.structures.encrypted_place;
+            value = {
+              place = [
+                "system"
+                "disk"
+                "vault"
+              ];
+              copies = [ { device = volume_device "vault"; } ];
+            };
           };
-        }).reference;
+        in
+        {
+          inherit (filled) place;
+          inherit (builtins.head filled.copies) role;
+        };
       other = map (stated_error: stated_error.variant) (
         module_system.type.errors {
-          type = storage.structures.encrypted_partition;
+          type = storage.structures.encrypted_place;
           value = {
-            pool = "system";
-            partition = "luks";
-            inherit identifier;
-            reference = "serial";
+            place = "system.disk.vault";
+            copies = [ ];
           };
         }
       );
     };
     expectation = {
-      default = "identifier";
+      filled = {
+        place = [
+          "system"
+          "disk"
+          "vault"
+        ];
+        role = null;
+      };
       other = [ "type_mismatch" ];
     };
   }

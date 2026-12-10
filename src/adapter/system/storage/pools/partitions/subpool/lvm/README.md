@@ -1,10 +1,14 @@
 # LVM
 
 The adapter `lvm` of the port `system.storage.pools.(pool).partitions.(partition).subpool`: a volume
-group of LVM, named by the `name` of the subpool, whose logical volumes `lvm vgchange` activates in
-the initramfs as a block device step, once the device of its partition is there: after the early
-step that opens it where the partition is `ciphertext`, else after the marker `device_preparation`, which
-follows the device manager.
+group of LVM, named by the `name` of the subpool, on a partition or on a volume, whose logical
+volumes `lvm vgchange` activates in the initramfs as the block device step `subpool <place>`, once
+the device below it is there: after the step `implementation.subpool` of `src/core/storage` hands
+it, the step that opens its partition, the step `volume <place>` of the volume it lives on, or else
+the marker `device_preparation`, which follows the device manager. For every volume it adds the step
+`volume <place>`, which waits for the device of the volume, opened where the volume is
+`ciphertext`, so a subpool on that volume follows it, and it contributes every `ciphertext` volume
+to the unlocking with its device below `/dev/mapper`.
 The device mapper creates the nodes of its volumes itself: the activation states
 `activation { udev_sync = 0 udev_rules = 0 }` to lvm, so it neither waits for the device manager
 nor leaves the nodes to its rules, and the interface states every volume as `/dev/mapper/<group>-<volume>`, every dash of
@@ -43,12 +47,11 @@ physical volume to its grown partition with `pvresize`, so the group gains their
 `activation { udev_sync = 0 udev_rules = 0 } devices { obtain_device_list_from_udev = 0 }`, so
 the installation needs no rules of the device mapper.
 
-A volume with the rule `growth` of its port, its `reserve`, its `step` and its `limit` in powers of
-1024, grows while it is in use. The adapter contributes `lvm-volume-growth` to the `growths` of the
-bootloader: it receives a mount point, finds the volume of the subpool that contains it, extends
-that volume by its step up to its limit with `lvextend`, makes its nodes anew with `vgmknodes` and
-grows its file system online, `resize2fs` for ext2 to ext4 and `btrfs filesystem resize max` for
-btrfs, and ends with the status 3 where the volume reached its limit or contains no part of that
-mount point. Between transitions, a service `lvm-reserve-<group>-<volume>` of the init of every
-flavor checks every minute whether the volume has less free space than its reserve and runs the
-same program where it has.
+For every volume its `installation` states the `growth` `lvm-volume-extension`, which receives
+the device of the volume, a step and a limit, none where the volume grows until its group is full:
+it extends the volume with `lvextend` by the extents of the step, by fewer where the group has
+fewer free extents or the limit leaves less, makes the nodes anew with `vgmknodes`, and ends with
+the status 3 where the group has no free extent or the volume reached its limit. The chain of growth
+of a volume runs it first, and the layers above the volume follow, as the README of the port
+`system.storage.pools.(pool).partitions.(partition).subpool.volumes.(volume)` states. Its
+`free_space`, `lvm-free-space`, prints the free bytes of the group.

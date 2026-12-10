@@ -2,7 +2,9 @@
 
 The adapter `bind_mount` of the port `system.storage.persistence`. The mount point of its location
 is the mount point of the file system it names, or of its subvolume, and a location that reaches no
-mounted file system is an error. For every persisted directory, the initramfs creates the
+mounted file system is an error. A location names a volume at any depth below its partition by the
+innermost name of the volume, as the root of the storage does, and a name that several volumes
+below the partition share is an error at `location.volume`. For every persisted directory, the initramfs creates the
 directory with its mode below that mount point and mounts it at its path in the root, once the root
 and that file system are mounted, so the activation already finds the state of the machine in
 place. For every persisted file, it creates the directory of the file with its mode below that

@@ -4,9 +4,11 @@ let
     attrNames
     catAttrs
     concatMap
+    concatStringsSep
     elem
     elemAt
     filter
+    head
     isString
     length
     sort
@@ -231,12 +233,33 @@ adapter {
       );
       conflict_errors = map conflict_error (conflict_paths (directories ++ files));
       partition_name = "${location.pool}.${location.partition}";
-      volume_name = "${partition_name}.${location.volume}";
+      volume_places = storage.volume_places {
+        places = attrNames volume_file_systems;
+        place = partition_name;
+        name = location.volume;
+      };
+      volume_place_text = concatStringsSep ", " volume_places;
+      volume_collision_error = error.mismatch.type {
+        path = [
+          "location"
+          "volume"
+        ];
+        expectation = "a volume that one place of the partition names";
+        finding = "the volume ${location.volume} at ${volume_place_text}";
+      };
+      volume_collision_errors = optional (
+        location.volume != null && length volume_places > 1
+      ) volume_collision_error;
+      volume_file_system =
+        if length volume_places == 1 then
+          volume_file_systems.${head volume_places}
+        else
+          null;
       file_system =
         if location.volume == null then
           partition_file_systems.${partition_name} or null
         else
-          volume_file_systems.${volume_name} or null;
+          volume_file_system;
       subvolume_mount = file_system.subvolumes.${subvolume} or absent_subvolume;
       mount_point =
         if file_system == null then
@@ -246,7 +269,10 @@ adapter {
         else
           subvolume_mount.mount_point;
       errors =
-        optional (mount_point == null) location_error ++ home_errors ++ conflict_errors;
+        optional (mount_point == null && volume_collision_errors == [ ]) location_error
+        ++ volume_collision_errors
+        ++ home_errors
+        ++ conflict_errors;
       storage_step_name = storage.mount_step_name mount_point;
       location_prefix = if mount_point == "/" then "" else mount_point;
       running_location_path = path: "${location_prefix}${path}";

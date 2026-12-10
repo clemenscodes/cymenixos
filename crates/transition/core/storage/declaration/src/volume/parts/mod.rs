@@ -2,8 +2,8 @@ use domain_driven_design_core::layer::DomainLayer;
 use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::value_object::ValueObject;
 
+use crate::container::Container;
 use crate::device_path::DevicePath;
-use crate::file_system::FileSystem;
 use crate::layer_name::LayerName;
 use crate::tools::Tools;
 
@@ -12,7 +12,7 @@ pub struct VolumeParts {
     pub name: LayerName,
     pub device: DevicePath,
     pub tools: Tools,
-    pub file_system: Option<FileSystem>,
+    pub container: Container,
 }
 
 impl Layer for VolumeParts {

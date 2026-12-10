@@ -1,10 +1,23 @@
 # Subpool
 
-The port `system.storage.pools.(pool).partitions.(partition).subpool`: a pool inside a partition,
-with its `name` and the volumes of its own, such as a volume group of LVM. It reads the block
-device of its partition the same way a file system does, the device the unlocking opens where the
-partition is `ciphertext`, and the volumes of its collection. Its interface states the block
-device of every volume by the name of the volume, with the early step after which it exists.
+The port `system.storage.pools.(pool).partitions.(partition).subpool`: a pool inside a partition
+or inside a volume, with its `name` and the volumes of its own, such as a volume group of LVM or a
+pool of ZFS. A volume states it again through the recursion `volumes/subpool`, so subpools nest to
+any depth. It reads its pool, the collection of the partitions and the volumes of its collection,
+and it depends on no unlocking: it contributes its encrypted volumes to the unlocking, and the
+unlocking that it read as well would close a cycle. The device below it is the place of its
+`entry_path`, and `implementation.subpool` of `src/core/storage` hands it the step after which that
+device exists: the step that opens its partition where the partition is `ciphertext`, else the
+device of its pool, and below a volume the step `volume <place>` of that volume, at any depth.
+
+Its interface states the block device of every volume by the name of the volume, with the early
+step after which it exists, and its `volume_kind`, `block_device` where every volume is a block
+device that a file system, an encryption or a subpool can take, or `dataset`, such as a dataset of
+ZFS, which takes none of them and no rule of growth. A subpool of block devices states for every
+volume a step `volume <place>`, after which the device of the volume exists, opened where the
+volume is `ciphertext`, so a subpool below that volume waits for it. Its interface also states
+`volume_settings`, the settings of its volumes, which the core adds, so the storage, which depends
+on every subpool, reads the encryption and the growth of a volume of any depth.
 
 Its interface also states its `writer`, where its adapter can write the subpool into a file without
 a running kernel: the `program` that receives the file and the name and the file of every volume
@@ -12,10 +25,14 @@ and writes the subpool with every volume in it, and the `overhead`, the bytes of
 the volumes that the subpool keeps for itself.
 
 Its interface also states its `installation`, where its adapter installs the subpool on real
-devices: the `probe` and the `creation`, which receive the device of the partition on every disk of
-the pool, the `opening`, which makes every volume a block device, and the `closing`. The probe
+devices: the `probe` and the `creation`, which receive the device below the subpool on every disk
+of the pool, the `opening`, which makes every volume a block device, and the `closing`. The probe
 ends with incompleteness where the subpool lacks a volume, and the creation then creates only what
-is missing. The `growth`, none where the subpool cannot grow, receives the same devices once their
-partitions grew and grows the subpool into them. Where a volume is no block device, such as a dataset of ZFS,
-`volumes` states the `probe` and the `creation` of that volume by its name, which receive its
-device, so the installation asks them and not the presence of a device.
+is missing. The `growth`, none where the subpool cannot grow, receives the same devices once they
+grew and grows the subpool into them, and the `free_space`, none where the subpool states none,
+prints the bytes the subpool has free, by which the reserve of a volume whose top layer is this
+subpool is measured. For every volume, `volumes` states the `probe` and the `creation` of that
+volume where it is no block device, such as a dataset of ZFS, which receive its device, so the
+installation asks them and not the presence of a device, and its `growth`, which receives the
+device of the volume, a step and a limit and grows the volume by that step within its subpool,
+ending with the status 3 where the subpool is full or the volume reached its limit.

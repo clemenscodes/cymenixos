@@ -17,6 +17,7 @@ let
     brightnessctl
     brltty
     buildVscode
+    callPackage
     cef-binary
     crun
     dbus
@@ -577,6 +578,10 @@ let
     grub2_efi = grub2_efi.overrideAttrs (previous: {
       patches = (previous.patches or [ ]) ++ [ ./foreign_code/grub-bootnext.patch ];
     });
+    efifs = callPackage ./efifs { };
+    volume_driver = callPackage ./volume_driver {
+      source = callPackage ./volume_driver/source { };
+    };
     yubikey-touch-detector = yubikey-touch-detector.overrideAttrs (previous: {
       patches = (previous.patches or [ ]) ++ [
         ./foreign_code/touch-detector-ssh-watcher.patch

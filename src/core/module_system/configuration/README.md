@@ -33,3 +33,12 @@ entries of both.
 It yields `errors`, `instances`, every node with its path, its entries, its port, its adapter and
 its settings filled with their defaults, `collections`, every collection with its settings and the
 names of its entries, and `bindings`, the path and the names of the entries of every binding.
+
+A key that names a recursion of its node is checked as the port that recursion names, at its place
+in the configuration, so a configuration nests the port as deep as it states the key, and the key
+of a recursion is never required. Below a recursion a placeholder repeats: the `entries` of an
+instance are the path from the root, `entry_names` keeps the innermost name of every placeholder,
+`entry_path` lists every step of the path with its `entry` and its `name`, and `positions` states,
+for every directory at or below the port a recursion names, the number of entries before the last
+passage of the walk through it, which a collection records as well, so the assembly matches nodes
+at the same depth. Where nothing recurses, `positions` is empty.

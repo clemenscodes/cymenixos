@@ -181,6 +181,7 @@ let
           member_path = path ++ [ member ];
           setting_names = attrNames (real_node name).port.collection.fields;
           children = filter (child: child_name child == member) (child_identifiers name);
+          ancestor_path = (real_node name).ancestors.${member} or null;
           plain = empty_result // {
             configuration.${member} = member_value;
           };
@@ -190,6 +191,10 @@ let
             plain
           else
             nested_result member (resolved name true member_path member_value)
+        else if ancestor_path != null then
+          nested_result member (
+            resolved (identifier ancestor_path) false member_path member_value
+          )
         else if children != [ ] then
           nested_result member (resolved (head children) false member_path member_value)
         else

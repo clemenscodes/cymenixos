@@ -64,8 +64,8 @@ let
         console = flavor;
       };
     };
-  descriptions =
-    arguments: map cymenixos.error.description (machine arguments).errors;
+  descriptions_of = result: map cymenixos.error.description result.errors;
+  descriptions = arguments: descriptions_of (machine arguments);
   storage_document =
     (machine { }).outcome.interfaces."system.storage.disks".storage;
   uefi_document =
@@ -108,6 +108,100 @@ let
     partitions = vault_partitions;
     unlocking = key_unlocking;
   };
+  nested_machine =
+    { vault_volumes, root_volume }:
+    platform.machine {
+      system = {
+        users.adapter = "account_database";
+        hardware = {
+          disks.first.serial = "S6B0NL0W000001";
+          firmware.platform.adapter = "uefi";
+          processor.adapter = "amd";
+        };
+        startup.bootloader = {
+          adapter = "grub_efi";
+          files.mount_point = "/boot";
+        };
+        storage = {
+          adapter = "linux";
+          root = {
+            pool = "system";
+            partition = "disk";
+            volume = root_volume;
+          };
+          pools.system = {
+            adapter = "gpt";
+            disks = [ "first" ];
+            firmware.adapter = "uefi";
+            partitions.disk = {
+              position = 1;
+              subpool = {
+                adapter = "lvm";
+                name = "system";
+                volumes = {
+                  files = {
+                    size = "4G";
+                    growth = {
+                      reserve = "1G";
+                      step = "1G";
+                    };
+                    filesystem = {
+                      adapter = "vfat";
+                      mount_point = "/boot";
+                    };
+                  };
+                  vault = {
+                    encryption = "ciphertext";
+                    subpool = {
+                      adapter = "zfs";
+                      name = "vault";
+                      volumes = vault_volumes;
+                    };
+                  };
+                };
+              };
+            };
+          };
+          disks.adapter = "device";
+          unlocking = {
+            adapter = "cryptsetup";
+            factors.phrase.adapter = "passphrase";
+            policy = cymenixos.authentication.factor "phrase";
+          };
+        };
+      };
+      flavors = {
+        default_flavor = "console";
+        console = flavor;
+      };
+    };
+  dataset = mount_point: {
+    filesystem = {
+      adapter = "zfs";
+      inherit mount_point;
+    };
+  };
+  nested_volumes = {
+    root.filesystem.adapter = "zfs";
+    nix = dataset "/nix";
+    persist = dataset "/persist";
+  };
+  nested_outcome =
+    (nested_machine {
+      vault_volumes = nested_volumes;
+      root_volume = "root";
+    }).outcome;
+  nested_storage = builtins.fromJSON (
+    builtins.unsafeDiscardStringContext
+      nested_outcome.interfaces."system.storage.disks".storage.text
+  );
+  nested_partition = builtins.head (
+    builtins.tail (builtins.head nested_storage.pools).partitions
+  );
+  volume_by_name =
+    volumes: name:
+    builtins.head (builtins.filter (volume: volume.name == name) volumes);
+  nested_vault = volume_by_name nested_partition.subpool.volumes "vault";
   secret_presence =
     description:
     builtins.match ".*early files on the plaintext file system system.root.*" description
@@ -120,6 +214,91 @@ in
       + "since whoever reads the disk reads the key";
     outcome = builtins.any secret_presence key_descriptions;
     expectation = true;
+  }
+  {
+    name = "an encrypted volume of LVM opens by its place, with its subpool of ZFS below it";
+    outcome = {
+      inherit (nested_vault) device openings;
+      nested_volumes = map (volume: volume.name) nested_vault.subpool.volumes;
+      root_device = (volume_by_name nested_vault.subpool.volumes "root").device;
+    };
+    expectation = {
+      device = "/dev/mapper/system-vault";
+      openings = [
+        {
+          mapper_name = "system-disk-vault";
+          device = "/dev/mapper/system-disk-vault";
+        }
+      ];
+      nested_volumes = [
+        "nix"
+        "persist"
+        "root"
+      ];
+      root_device = "vault/root";
+    };
+  }
+  {
+    name = "the unlocking of a machine opens an encrypted volume of any depth by its place";
+    outcome = nested_outcome.interfaces."system.storage.unlocking".devices;
+    expectation."system.disk.vault" = [
+      {
+        path = "/dev/mapper/system-disk-vault";
+        step = "unlocking system-disk-vault";
+      }
+    ];
+  }
+  {
+    name = "a root and a volume growing without a limit settle at any depth";
+    outcome =
+      map cymenixos.error.description
+        (nested_machine {
+          vault_volumes = nested_volumes;
+          root_volume = "root";
+        }).outcome.errors;
+    expectation = [ ];
+  }
+  {
+    name = "an encrypted dataset and a subpool below a dataset are errors";
+    outcome = descriptions_of (nested_machine {
+      vault_volumes = nested_volumes // {
+        home = dataset "/home" // {
+          encryption = "ciphertext";
+          subpool = {
+            adapter = "lvm";
+            name = "inner";
+            volumes.scratch.size = "1G";
+          };
+        };
+      };
+      root_volume = "root";
+    });
+    expectation = [
+      (
+        "system.storage: expected a subpool below a volume that is a block device, "
+        + "found the subpool below the dataset system.disk.vault.home"
+      )
+      (
+        "system.storage.pools.system.partitions.disk.subpool.volumes.vault.subpool.volumes.home."
+        + "encryption: expected plaintext, since a dataset is no block device, found ciphertext"
+      )
+    ];
+  }
+  {
+    name = "a ciphertext partition without an unlocking is an error of its delivery";
+    outcome = descriptions {
+      partitions = vault_partitions // {
+        vault = vault_partitions.vault // {
+          size = "1G";
+        };
+      };
+    };
+    expectation = [
+      (
+        "system.storage.pools.system.contributions[0]: contribution lost, "
+        + "no reachable node of port system.storage.unlocking"
+      )
+    ];
   }
   {
     name = "a machine whose disks are devices states its storage as a document";

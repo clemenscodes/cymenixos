@@ -1,6 +1,60 @@
-{ cymenixos, ... }:
+{
+  cymenixos,
+  module_system,
+  ...
+}:
 let
   constructors = import ../. { inherit (cymenixos) tree error; };
+  recursive = import ../../../../../core/module_system/recursion/tests/fixture {
+    inherit module_system;
+  };
+  recursive_constructors = import ../. {
+    inherit (recursive) tree;
+    inherit (cymenixos) error;
+  };
+  recursive_ports = recursive_constructors.ports;
+  inherit (recursive_ports.system.storage) pools;
+  inherit (pools) partitions;
+  inherit (partitions) subpool;
+  recursive_resolution =
+    nested_subpool:
+    recursive_constructors.resolution arguments (recursive_ports {
+      system = recursive_ports.system {
+        storage = recursive_ports.system.storage {
+          pools = pools {
+            system = pools {
+              adapter = "gpt";
+              partitions = partitions {
+                disk = partitions {
+                  adapter = "plain";
+                  subpool = subpool {
+                    adapter = "lvm";
+                    volumes = subpool.volumes {
+                      vault = subpool.volumes {
+                        adapter = "linear";
+                        subpool = nested_subpool;
+                      };
+                    };
+                  };
+                };
+              };
+            };
+          };
+        };
+      };
+    });
+  subpool_path = [
+    "system"
+    "storage"
+    "pools"
+    "system"
+    "partitions"
+    "disk"
+    "subpool"
+    "volumes"
+    "vault"
+    "subpool"
+  ];
   arguments.cymenixos.lib.x86_64-linux = { inherit (constructors) ports; };
   resolved = directory: constructors.resolution arguments directory;
   machine = resolved ./machine;
@@ -74,6 +128,44 @@ in
       {
         variant = "type_mismatch";
         path = [ "flavors" ];
+      }
+    ];
+  }
+  {
+    name = "the place of a recursion takes the constructor of the port it names";
+    outcome = recursive_resolution (subpool {
+      adapter = "lvm";
+      volumes = subpool.volumes {
+        root = subpool.volumes { adapter = "linear"; };
+      };
+    });
+    expectation = {
+      configuration.system.storage.pools.system = {
+        adapter = "gpt";
+        partitions.disk = {
+          adapter = "plain";
+          subpool = {
+            adapter = "lvm";
+            volumes.vault = {
+              adapter = "linear";
+              subpool = {
+                adapter = "lvm";
+                volumes.root.adapter = "linear";
+              };
+            };
+          };
+        };
+      };
+      errors = [ ];
+    };
+  }
+  {
+    name = "another constructor at the place of a recursion is an error";
+    outcome = map error_place (recursive_resolution (subpool.volumes { })).errors;
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = subpool_path;
       }
     ];
   }

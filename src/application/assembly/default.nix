@@ -21,10 +21,13 @@ let
     groupBy
     hasAttr
     head
+    isList
     length
     mapAttrs
     removeAttrs
     sort
+    stringLength
+    substring
     toJSON
     ;
   inherit (module_system)
@@ -49,28 +52,84 @@ let
   instances = table instance_text identity selected_instances;
   instance_list = attrValues instances;
   by_directory = groupBy instance_directory instance_list;
-  same_placeholder_presence = left: right: left.identifier == right.identifier;
+  entry_text = entry: entry.name;
+  placeholder_entries =
+    record: placeholder:
+    let
+      placeholder_presence = entry: entry.identifier == placeholder;
+    in
+    filter placeholder_presence record.entries;
+  placeholder_names =
+    record: placeholder: map entry_text (placeholder_entries record placeholder);
+  leading_names =
+    names: count:
+    let
+      name_count = if length names < count then length names else count;
+    in
+    genList (elemAt names) name_count;
+  placeholder_agreement_presence =
+    dependent: candidate: placeholder:
+    let
+      dependent_names = placeholder_names dependent placeholder;
+      candidate_names = placeholder_names candidate placeholder;
+      count = length dependent_names;
+    in
+    leading_names candidate_names count
+    == leading_names dependent_names (length candidate_names);
+  directory_ancestor_presence =
+    ancestor: directory:
+    let
+      ancestor_length = stringLength ancestor;
+      directory_prefix = substring 0 (ancestor_length + 1) directory;
+    in
+    directory == ancestor || directory_prefix == "${ancestor}/";
+  anchor_entries =
+    record: directory:
+    genList (elemAt record.entries) record.positions.${directory};
+  anchor_agreement_presence =
+    dependent: candidate:
+    let
+      shared_anchor_presence =
+        directory:
+        hasAttr directory candidate.positions
+        && directory_ancestor_presence directory dependent.directory
+        && directory_ancestor_presence directory candidate.directory;
+      shared_anchors = filter shared_anchor_presence (attrNames dependent.positions);
+      same_anchor_presence =
+        directory:
+        anchor_entries dependent directory == anchor_entries candidate directory;
+    in
+    all same_anchor_presence shared_anchors;
   agreement_presence =
     dependent: candidate:
     let
-      entry_match_presence =
-        dependent_entry: candidate_entry:
-        !(same_placeholder_presence dependent_entry candidate_entry)
-        || candidate_entry.name == dependent_entry.name;
-      candidate_agreement_presence =
-        dependent_entry: all (entry_match_presence dependent_entry) candidate.entries;
+      entry_identifier = entry: entry.identifier;
+      placeholders = map entry_identifier dependent.entries;
     in
-    all candidate_agreement_presence dependent.entries;
+    all (placeholder_agreement_presence dependent candidate) placeholders
+    && anchor_agreement_presence dependent candidate;
   extra_entries =
     dependent: candidate:
     let
-      entry_identifier = entry: entry.identifier;
-      dependent_places = map entry_identifier dependent.entries;
-      placeholder_difference =
-        candidate_entry: !(elem candidate_entry.identifier dependent_places);
+      inherit (candidate) entries;
+      occurrence =
+        index:
+        let
+          entry = elemAt entries index;
+          preceding_entries = genList (elemAt entries) index;
+          same_placeholder_presence = preceding: preceding.identifier == entry.identifier;
+        in
+        length (filter same_placeholder_presence preceding_entries);
+      extra_presence =
+        index:
+        let
+          entry = elemAt entries index;
+          dependent_count = length (placeholder_entries dependent entry.identifier);
+        in
+        occurrence index >= dependent_count;
+      indices = genList identity (length entries);
     in
-    filter placeholder_difference candidate.entries;
-  entry_text = entry: entry.name;
+    map (elemAt entries) (filter extra_presence indices);
   extra_names =
     dependent: candidate:
     concatStringsSep "." (map entry_text (extra_entries dependent candidate));
@@ -117,8 +176,22 @@ let
     instance: contribution:
     let
       address = contribution.address or { };
+      path_names =
+        name:
+        let
+          step_presence = step: step.entry == name;
+        in
+        map entry_text (filter step_presence instance.entry_path);
       entry_agreement_presence =
-        name: (instance.entry_names.${name} or null) == address.${name};
+        name:
+        let
+          stated_names = address.${name};
+          innermost_name = instance.entry_names.${name} or null;
+        in
+        if isList stated_names then
+          path_names name == stated_names
+        else
+          innermost_name == stated_names;
     in
     all entry_agreement_presence (attrNames address);
   addressed_contributions =
@@ -406,6 +479,7 @@ let
       inherit (instance) node settings collection;
       inherit manifest;
       entries = instance.entry_names;
+      inherit (instance) entry_path;
       dependencies = dependency.nesting instance.adapter.dependencies resolved_dependency;
       contributions = received_contributions instance;
       contribution_records = received_records instance;

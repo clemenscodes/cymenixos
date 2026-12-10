@@ -11,10 +11,11 @@ let
     elemAt
     filter
     fromJSON
+    genList
     hasAttr
-    head
     isString
     length
+    mapAttrs
     split
     toJSON
     ;
@@ -88,43 +89,46 @@ let
         inherit role;
         inherit (disks.entries.${role}) serial namespace;
       };
-      opening_document =
-        record:
-        let
-          opened_device = unlocking.devices.${record.identifier} or null;
-        in
-        if !unlocking_presence || opened_device == null then
-          null
-        else
-          {
-            mapper_name = baseNameOf opened_device.path;
-            device = opened_device.path;
-          };
-      volume_document = place: subpool: name: {
-        inherit name;
-        device = subpool.devices.${name}.path;
-        tools = tools (subpool.installation.volumes.${name} or { });
-        file_system =
-          let
-            file_system = volume_file_systems."${place}.${name}" or null;
-          in
-          if installed_file_system file_system then
-            file_system_document "first" file_system
-          else
-            null;
+      opening_document = opened_device: {
+        mapper_name = baseNameOf opened_device.path;
+        device = opened_device.path;
       };
-      subpool_document =
+      opening_documents =
         place:
-        let
-          subpool = subpools.${place} or null;
-        in
-        if subpool == null then
-          null
+        if unlocking_presence then
+          map opening_document (unlocking.devices.${place} or [ ])
         else
-          {
-            tools = tools subpool.installation;
-            volumes = map (volume_document place subpool) (attrNames subpool.devices);
-          };
+          [ ];
+      shrinkage_tool =
+        file_system:
+        if installed_file_system file_system then
+          file_system.installation.shrinkage or null
+        else
+          null;
+      volume_document =
+        place: subpool: name:
+        let
+          volume_place = "${place}.${name}";
+          file_system = volume_file_systems.${volume_place} or null;
+        in
+        {
+          inherit name;
+          device = subpool.devices.${name}.path;
+          tools = tools (subpool.installation.volumes.${name} or { });
+          openings = opening_documents volume_place;
+          subpool = subpool_documents.${volume_place} or null;
+          file_system =
+            if installed_file_system file_system then
+              file_system_document "first" file_system
+            else
+              null;
+          shrinkage = shrinkage_tool file_system;
+        };
+      subpool_document = place: subpool: {
+        tools = tools subpool.installation;
+        volumes = map (volume_document place subpool) (attrNames subpool.devices);
+      };
+      subpool_documents = mapAttrs subpool_document subpools;
       partition_document =
         pool_name: pool: record:
         let
@@ -141,21 +145,10 @@ let
         in
         {
           inherit (record) name number;
-          openings =
-            let
-              copy_record = role: {
-                identifier = record.identifiers.${role} or record.identifier;
-              };
-              copy_openings = map (role: opening_document (copy_record role)) pool.disks;
-            in
-            filter (opening: opening != null) copy_openings;
-          subpool = subpool_document place;
+          openings = opening_documents place;
+          subpool = subpool_documents.${place} or null;
           inherit file_system;
-          shrinkage =
-            if installed_file_system owner_file_system then
-              owner_file_system.installation.shrinkage or null
-            else
-              null;
+          shrinkage = shrinkage_tool owner_file_system;
         };
       table_document = pool: role: {
         inherit role;
@@ -273,15 +266,13 @@ let
         place:
         let
           parts = place_parts place;
-          pool_name = elemAt parts 0;
-          partition_name = elemAt parts 1;
-          records = filter (record: record.name == partition_name) (
-            pools.${pool_name}.partitions or [ ]
+          container_place = count: concatStringsSep "." (genList (elemAt parts) count);
+          container_places = genList (index: container_place (index + 2)) (
+            length parts - 1
           );
-          identifier = if records == [ ] then null else (head records).identifier;
+          ciphertext_presence = container: hasAttr container unlocking.devices;
         in
-        identifier != null
-        && !(unlocking_presence && hasAttr identifier unlocking.devices);
+        !(unlocking_presence && any ciphertext_presence container_places);
       plaintext_places = filter plaintext_presence boot_places;
       plaintext_text = concatStringsSep ", " plaintext_places;
       key_file_presence =

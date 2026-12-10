@@ -49,6 +49,7 @@ let
       node = { inherit mount_point options owner; };
       inherit device;
       entries.partition = "data";
+      entry_path = [ ];
     };
   receiver_keys =
     result: map (contribution: contribution.receiver.key) result.contributions;
@@ -141,6 +142,7 @@ in
             };
             device = plain_device;
             entries.partition = "data";
+            entry_path = [ ];
           }).interface.writer;
       in
       map (pattern: match pattern writer_text != null) [
@@ -274,6 +276,7 @@ in
             };
             device = plain_device;
             entries.partition = "data";
+            entry_path = [ ];
           }).interface.installation;
         creation_pattern = ".*mke2fs -q -t ext4 -b 4096 -L \"data\" \"[$]device\".*";
         mount_pattern = ".*mount --mkdir --types ext4 --options noatime \"[$]device\".*";

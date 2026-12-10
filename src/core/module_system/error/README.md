@@ -8,7 +8,7 @@ field, the `field_absence` of a field a structure requires and states no default
 `contributors` are the paths of the instances that state one item with different values, `mismatch`
 of a type, a declaration or a name, and `excess` of a field, the `field_excess` of a field a
 structure lacks, or of a dependency, beside
-`key_exclusion`, `adapter_placement`, `dependency_shape` and `cycle`. `description` turns an error into the text a
+`key_exclusion`, `adapter_placement`, `recursion_placement`, `dependency_shape` and `cycle`. `description` turns an error into the text a
 person reads, through `descriptions`, the text of every variant, which a domain extends with its
 own, and `prefixed_error` moves an error into a place of a larger configuration, its `path` and its
 `paths` below a prefix, such as the place of an instance before an error its implementation yields.

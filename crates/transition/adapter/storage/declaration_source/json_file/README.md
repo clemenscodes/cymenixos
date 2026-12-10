@@ -10,6 +10,15 @@ the root and the code of the bootloader. Every layer states its tools as an obje
 that is missing and a key that is null both mean the layer has no such tool. A file system states
 its mount points and its replication, `first` or `every`.
 
+A partition states its `name` and its `number` beside its container: its `openings`, each a
+`mapper_name` and the opened `device`, its `subpool`, its `file_system` and its `shrinkage`. A
+subpool states its `tools` and its `volumes`, and a volume states its `name`, its raw `device`
+and its `tools` beside the same container, so a volume opens on its raw device and contains a
+further subpool, nested to any depth. The adapter turns this tree into the domain without a
+function that calls itself: it flattens the documents into a list of rows by a work list, every
+row of a volume naming the position of the row of its parent, and builds the containers from the
+last row back to the first, so every volume is complete before its subpool takes it.
+
 The partition table of a role is the same description the module system writes for a table, and
 the adapter also reads such a description alone from a file of its own: its
 `table`, `gpt` or `mbr`, its `identifier`, its `reference`, `identifier` where it is absent or

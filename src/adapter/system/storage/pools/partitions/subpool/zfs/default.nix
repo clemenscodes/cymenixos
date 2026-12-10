@@ -163,6 +163,22 @@ let
           fi
         '';
       };
+      growth = writeShellApplication {
+        name = "zfs-growth";
+        runtimeInputs = runtime_inputs;
+        text = ''
+          ${pool_text pool_name}for device in "$@"; do
+            zpool online -e "$pool_name" "$device"
+          done
+        '';
+      };
+      free_space = writeShellApplication {
+        name = "zfs-free-space";
+        runtimeInputs = runtime_inputs;
+        text = ''
+          ${pool_text pool_name}zpool list -H -p -o free "$pool_name"
+        '';
+      };
       volume_installation = name: {
         inherit name;
         value = {
@@ -176,6 +192,8 @@ let
       creation = "${creation}/bin/zfs-creation";
       opening = "${opening}/bin/zfs-opening";
       closing = "${closing}/bin/zfs-closing";
+      growth = "${growth}/bin/zfs-growth";
+      free_space = "${free_space}/bin/zfs-free-space";
       volumes = listToAttrs (map volume_installation names);
     };
 in
@@ -203,20 +221,20 @@ adapter {
           cost = cymenixos.cost.installation;
         };
   };
-  implementation = cymenixos.storage.implementation.partition {
-    inherit (ports.system.storage.unlocking) key;
+  implementation = cymenixos.storage.implementation.subpool {
+    inherit (ports.system.storage) unlocking;
     implementation =
       {
         node,
         settings,
         dependencies,
-        device,
+        device_step,
+        step_name,
         ...
       }:
       let
-        step_name = "subpool ${node.name}";
         device_predecessor =
-          if device.step == null then "device_preparation" else device.step;
+          if device_step == null then "device_preparation" else device_step;
         import_invocation = process.invocation "${zfs}/bin/zpool" [
           "import"
           "-N"
@@ -244,6 +262,7 @@ adapter {
       {
         interface = {
           devices = mapAttrs volume_device volumes;
+          volume_kind = "dataset";
           inherit installation;
         };
         contributions = [

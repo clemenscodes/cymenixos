@@ -203,7 +203,11 @@ let
       '';
     };
   removal_program =
-    efi_system_directory: flavors:
+    {
+      efi_system_directory,
+      flavors,
+      driver_directory_name,
+    }:
     writeShellApplication {
       name = "firmware-entry-removal";
       runtimeInputs = [
@@ -223,6 +227,9 @@ let
           shopt -s nullglob
           for flavor_directory in "$entry_directory"/*/; do
             flavor=$(basename "$flavor_directory")
+            if [ "$flavor" = ${driver_directory_name} ]; then
+              continue
+            fi
             if [ -z "''${kept_flavors["$flavor"]-}" ]; then
               rm --recursive "$flavor_directory"
               echo "firmware-entry-removal: files of $flavor removed"
@@ -261,9 +268,9 @@ in
       selection = "${selection}/bin/firmware-selection-${flavor}";
     };
   removal =
-    efi_system_directory: flavors:
+    location:
     let
-      program = removal_program efi_system_directory flavors;
+      program = removal_program location;
     in
     process.step "firmware entry removal" (process.invocation
       "${program}/bin/firmware-entry-removal"

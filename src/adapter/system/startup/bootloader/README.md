@@ -38,7 +38,8 @@ measurement of its starts runs once it has written its menu, with the program of
 as their argument, such as the program that seals the host key of an endpoint in the TPM.
 
 It receives the `growths` of other ports, the programs that grow the volume of the boot files, such
-as `lvm-volume-growth` of the subpool `lvm`, and states them with its `files`, so `boot.json` names
+as `volume-growth-system-boot-files` of `platform.volume_growth` for a volume with a rule of
+growth, and states them with its `files`, so `boot.json` names
 them. Before a transition writes boot files, it computes the bytes the files it lacks need, each
 file named by its path in the store, so a kernel is on the volume once however many generations name
 it. Where they do not fit, it removes the files no generation of the menu names any more, where that

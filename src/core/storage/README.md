@@ -17,11 +17,20 @@ The structures and the decisions that the ports of `system.storage` share.
   after which it exists, or none where the device is there once the devices are settled.
 - `partition_reference` is how a machine finds a partition on its disk: by its `identifier` or by
   its `label`, the name of the partition, as a disk another installer partitioned keeps it.
-- `encrypted_partition` is a partition that the unlocking opens: the names of its pool and of the
-  partition, its identifier and its `partition_reference`, `identifier` by default.
+- `encryption` is what a partition and a volume state of their content, `plaintext` or
+  `ciphertext`.
+- `encrypted_place` is a place that the unlocking opens, a partition or a volume at any depth: its
+  `place`, the names of its pool, its partition and every volume along its path, and its `copies`,
+  each the `block_device` its contributor states, with the `role` of its disk, none for a volume.
 - `subvolume_mount` is the mount point of a subvolume of a file system.
 - `root` is the root of a machine: the names of its pool and of its partition, and the name of
-  the volume where the root is the file system of a volume of the subpool of that partition.
+  the volume where the root is the file system of a volume below that partition, at any depth: the
+  innermost name of the volume, as a contribution addresses a placeholder by one name, so `root`
+  names the volume `root` of the subpool below the volume `vault` as well. A name that several
+  volumes below the partition share is a collision; the module system has no type that takes a
+  text or a list, so the field takes one name and never a path.
+- `growth` is the rule by which a volume grows while it is in use: its `reserve`, its `step` and
+  its `limit`, none where the volume grows until its group is full.
 - `file_system.settings` and `file_system.interface` are the settings and the interface of the
   file system of a partition and of the file system of a volume: the mount point, none where only
   parts of the file system are mounted, the options of every mount, the `owner` of the root of the
@@ -63,29 +72,59 @@ the retry of an early step that waits for a block device: every 250 milliseconds
 seconds. `ancestor_directories` yields the directories above a path, from the top down, so the
 ancestors of `/home/alice/.config` are `/home` and `/home/alice`.
 
+A place is the path of names from the pool to a partition or a volume, as `place_names` reads it
+from the `entry_path` of an implementation, and `place_key` joins it with dots, such as
+`system.disk.vault`, the key by which the module system names a node below a recursion. The core
+decides the names that follow from a place: `mapper_name` joins it with dashes, `opened_device`
+is the device the unlocking opens for it, `/dev/mapper/<mapper name>` after the step
+`unlocking <mapper name>`, `subpool_step_name` is the step `subpool <place>` that activates the
+subpool of a place, and `volume_step_name` is the step `volume <place>` after which the device of a
+volume exists, opened where it is `ciphertext`. `container_device` is the device of a place: the
+opened device where its encryption is `ciphertext`, else the device it receives. The core names
+them, so a subpool below an encrypted volume follows the right step without depending on the
+unlocking, which receives the volumes of every subpool and would else close a cycle.
+
 `implementation.partition` hands an implementation below a partition its block device as
-`device`: the device that the unlocking opens, by the identifier its pool states for the partition,
-where the collection of the partitions states the
-partition as `ciphertext`, else the device of the partition that its pool states. Where the
-partition is `ciphertext` and the machine states no unlocking, it yields the error instead.
-`implementation.volume` hands an implementation below a volume the device of the volume that its
-subpool states. `implementation.pool` checks the roles of the disks of a pool against the disks
-of the machine, the collection it receives as `disks`, and a role that no disk states is an error
-at its position in `disks`.
+`device`: the container device of the partition, from the device its pool states and the
+encryption the collection of the partitions states. `implementation.volume` hands an
+implementation below a volume the container device of the volume, from the device its subpool
+states and the encryption the collection of its volumes states. `implementation.subpool` hands a
+subpool its `place`, its `step_name` and its `device_step`, the step after which its devices
+exist: below a partition the step that opens the partition where it is `ciphertext`, else the step
+of the device of its pool; below a volume the step of that volume, at any depth. It adds the
+settings of its volumes to its interface as `volume_settings`, and it contributes every
+`ciphertext` volume to the unlocking as an encrypted place with the device the subpool states for
+it. A subpool whose `volume_kind` is `dataset` refuses a volume that is `ciphertext` or states a
+rule of growth, since a dataset is no block device and shares the space of its subpool.
+`implementation.pool` checks the roles of the disks of a pool against the disks of the machine,
+the collection it receives as `disks`, and a role that no disk states is an error at its position
+in `disks`.
 
 `root_errors` checks a root against the interfaces of the pools by their names and of the
-subpools by the names of their pool and their partition: the pool and the partition the root
-names exist, the root names a volume exactly where its partition has a subpool, and that volume
-is one of the subpool. The path of each error is the field of the root that names what is
-missing.
+subpools by their places: the pool and the partition the root names exist, the root names a volume
+exactly where its partition has a subpool, and exactly one volume below the partition, at any
+depth, has that name, as `volume_places` finds the places of a name below a place. The path of each
+error is the field of the root that names what is missing.
+
+`growth_chain` is the chain of the growth of a volume, from the volume up: the growth of the volume
+in its subpool with the device, the step and the limit of its rule, where it states one, the growth
+of its opening where it is `ciphertext`, by its mapper name, and the growth of the layer above it,
+its file system or its subpool. `growth_errors` refuses a rule of growth whose chain lacks a tool,
+and `growth_status` names the status 3, `standstill`, with which the growth of a volume ends where
+its subpool is full or it reached its limit, so nothing grew. `file_system_label` is the label of a
+file system: its partition, or the path of its volume joined by dashes, so a nested volume `root`
+below `vault` is `vault-root` and never shares the label of a volume `root` beside `vault`.
 
 `file_system_adapter.partition` and `file_system_adapter.volume` yield the adapter of a file
-system of a partition and of a volume from its port, the ports of the unlocking and of the
-storage, its name and the declaration of its format, so a format behaves the same on a partition
+system of a partition and of a volume from its port, the port of the storage, its name and the
+declaration of its format, and for a volume the `growth` of the platform, so a format behaves the same on a partition
 and on a volume, with the implementation that receives its device. The file system that the root
 of the storage names is the root: its implementation receives the mount point `/`, and a mount
 point it states itself is an error, as is the mount point `/` on any other file system, so the
 root is stated once, by the storage, and the errors of the declaration stay beside it.
-`error_outcome` turns the outcome of an implementation into one with the errors it receives
+The file system of a volume with a rule of growth composes its chain from the growth its subpool
+states for the volume, the growth of the unlocking where the volume is `ciphertext` and its own
+growth, and hands it to `growth`, which contributes the programs that grow the volume to the
+bootloader and the service that keeps its reserve to the init. `error_outcome` turns the outcome of an implementation into one with the errors it receives
 before the errors of the implementation itself, and
 without its contributions, so an adapter that finds an error contributes nothing.

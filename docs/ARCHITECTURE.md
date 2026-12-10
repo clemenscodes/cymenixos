@@ -421,8 +421,9 @@ system
       partitions.(partition)         port    size, position, encryption, preservation
         filesystem                   Option  (btrfs, ext4, squashfs, vfat)
         subpool                      Option  (lvm, zfs)
-          volumes.(volume)           port    size
-            filesystem               Option  (btrfs, ext4)
+          volumes.(volume)           port    size, encryption, growth
+            filesystem               Option  (btrfs, ext4, vfat, zfs)
+            subpool                          the recursion to the subpool, to any depth
     disks                            port    (image, optical_image, device)
     unlocking                        Option  (cryptsetup) the one policy of factors of the machine
       factors.(factor)               port    (passphrase, key_file, fido2)
@@ -906,7 +907,54 @@ system.storage.pools.system = {
 ```
 
 Every dataset of ZFS is a volume of its subpool, which creates it as `lvm` creates its volumes, and
-its file system `zfs` mounts it, the root where `system.storage.root` names its volume. A dataset
+its file system `zfs` mounts it, the root where `system.storage.root` names its volume.
+
+A volume states what a partition states, as the owner decided on 2026-12-10: its `encryption`, and
+below it a file system or a subpool, the port of the subpool again, nested to any depth. So one
+group of LVM can follow the EFI system partition over the rest of the disk, with a volume `files`
+of vfat at `/boot` and a volume `vault` that LUKS encrypts, with a pool of ZFS and its datasets
+below it:
+
+```nix
+partitions.disk = {
+  position = 1;
+  subpool = {
+    adapter = "lvm";
+    name = "system";
+    volumes = {
+      files = {
+        size = "4G";
+        growth = {reserve = "1G"; step = "1G";};
+        filesystem = {adapter = "vfat"; mount_point = "/boot";};
+      };
+      vault = {
+        encryption = "ciphertext";
+        growth = {reserve = "8G"; step = "8G";};
+        subpool = {
+          adapter = "zfs";
+          name = "vault";
+          volumes = {
+            root.filesystem.adapter = "zfs";
+            nix.filesystem = {adapter = "zfs"; mount_point = "/nix";};
+            persist.filesystem = {adapter = "zfs"; mount_point = "/persist";};
+          };
+        };
+      };
+    };
+  };
+};
+```
+
+Every place of the storage, a partition or a volume, is named by the path of its names, such as
+`system.disk.vault`, and the core decides what follows from it: the opened device of an encrypted
+place, `/dev/mapper/system-disk-vault`, the step `subpool <place>` that activates a subpool, and
+the step `volume <place>` after which the device of a volume exists. The pool hands its encrypted
+partitions to the unlocking and a subpool its encrypted volumes, each with its device, so the
+unlocking opens a place of any depth by the same policy. A subpool depends on no unlocking: it
+follows the step the core names for the device below it. The root and the location of the
+persistence name a volume of any depth by its innermost name, and a name that several volumes below
+the partition share is an error. A dataset is no block device, so a volume of ZFS takes no
+encryption, no subpool and no rule of growth. A dataset
 of the `lifetime` `start` returns to its empty snapshot at every start, as a subvolume of `btrfs`
 of that lifetime is created anew. Where `/boot` is a volume of its own, the bootloader states it
 in `files.mount_point`, so GRUB reads its menu and the kernels from that volume, which its core
@@ -922,8 +970,15 @@ reads on LVM.
    the space is short, the transition grows the volume by its rule `growth`, then removes the
    oldest generations that its rule `retention` does not keep, and refuses before it writes
    anything where the space is still short.
-3. Between transitions, the adapter `lvm` contributes a service that grows the volume once its
-   reserve is reached.
+3. Every layer states its growth: the volume `lvextend` within its group, the opening
+   `cryptsetup resize`, a subpool of ZFS `zpool online -e`, and the file system `resize2fs`,
+   `btrfs filesystem resize max`, or for vfat, which grows only while unmounted, an unmount,
+   `fatresize` and a mount at the same mount point. The growth of a volume runs the chain of the
+   layers above it in order, and its `limit` is optional, so a volume without one grows until its
+   group is full. The top layer of the chain composes it, the file system of the volume or, where
+   a subpool is above the volume, the storage, and contributes it to the bootloader and a service
+   to the init of every flavor that grows the volume between transitions once its reserve is
+   reached, the free space of its file system or of the subpool above it.
 
 ### Unlock
 

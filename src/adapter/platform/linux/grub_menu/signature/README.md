@@ -57,6 +57,8 @@ Secure Boot. It passes over every program that the certificate of the signer or 
 `efi_certificates`, the certificates of the database of the port, already verifies, so a kernel
 another authority signed, such as the kernel of CachyOS for EAC that the CachyOS EAC CA signed,
 keeps that signature alone and is never signed again.
+It signs every driver of the firmware below `EFI/cymenixos/drivers` the same way, the
+`efi_driver_directory` the menu names, which the part `firmware_driver` places before this step.
 It signs GRUB on the EFI system partition the same way, `EFI/BOOT/BOOTX64.EFI` below the
 `efi_system_directory` the bootloader names, `/efi` for `grub_efi`, so the card signs GRUB and every
 kernel in one run and no image is signed by hand. `cymenixos switch` and `cymenixos boot` renew GRUB

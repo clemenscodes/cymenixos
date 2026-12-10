@@ -1,5 +1,7 @@
 use transition_core_storage_declaration::boot_code::BootCode;
 use transition_core_storage_declaration::boot_code::parts::BootCodeParts;
+use transition_core_storage_declaration::container::Container;
+use transition_core_storage_declaration::container::parts::ContainerParts;
 use transition_core_storage_declaration::declaration::Declaration;
 use transition_core_storage_declaration::declaration::parts::DeclarationParts;
 use transition_core_storage_declaration::device_path::DevicePath;
@@ -9,7 +11,10 @@ use transition_core_storage_declaration::enrollment::Enrollment;
 use transition_core_storage_declaration::file_system::FileSystem;
 use transition_core_storage_declaration::file_system::parts::FileSystemParts;
 use transition_core_storage_declaration::layer_name::LayerName;
+use transition_core_storage_declaration::mapper_name::MapperName;
 use transition_core_storage_declaration::mount_point::MountPoint;
+use transition_core_storage_declaration::opening::Opening;
+use transition_core_storage_declaration::opening::parts::OpeningParts;
 use transition_core_storage_declaration::overhead::Overhead;
 use transition_core_storage_declaration::partition_layer::PartitionLayer;
 use transition_core_storage_declaration::partition_layer::parts::PartitionLayerParts;
@@ -119,23 +124,28 @@ pub fn dataset_declaration_factory() -> Declaration {
         mount_points: vec![MountPoint::from("/")],
         replication: Replication::First,
     };
+    let volume_container_parts = ContainerParts {
+        file_system: Some(FileSystem::from(file_system_parts)),
+        ..ContainerParts::default()
+    };
     let volume_parts = VolumeParts {
         name: LayerName::from("root"),
         device: DevicePath::from("vault/root"),
         tools: tools_factory("dataset", &["probe", "creation"]),
-        file_system: Some(FileSystem::from(file_system_parts)),
+        container: Container::from(volume_container_parts),
     };
     let subpool_parts = SubpoolParts {
         tools: tools_factory("pool", &["probe", "creation", "opening", "closing"]),
         volumes: vec![Volume::from(volume_parts)],
     };
+    let container_parts = ContainerParts {
+        subpool: Some(Subpool::from(subpool_parts)),
+        ..ContainerParts::default()
+    };
     let partition_parts = PartitionLayerParts {
         name: LayerName::from("root"),
         number: PartitionNumber::from(1),
-        openings: Vec::new(),
-        subpool: Some(Subpool::from(subpool_parts)),
-        file_system: None,
-        shrinkage: None,
+        container: Container::from(container_parts),
     };
     partition_declaration_factory(PartitionLayer::from(partition_parts), None)
 }
@@ -160,15 +170,124 @@ fn root_partition_layer() -> PartitionLayer {
         mount_points: vec![MountPoint::from("/")],
         replication: Replication::First,
     };
+    let container_parts = ContainerParts {
+        file_system: Some(FileSystem::from(file_system_parts)),
+        ..ContainerParts::default()
+    };
     let partition_parts = PartitionLayerParts {
         name: LayerName::from("root"),
         number: PartitionNumber::from(1),
-        openings: Vec::new(),
-        subpool: None,
-        file_system: Some(FileSystem::from(file_system_parts)),
-        shrinkage: None,
+        container: Container::from(container_parts),
     };
     PartitionLayer::from(partition_parts)
+}
+
+fn file_system_factory(prefix: &str, mount_point: &str) -> FileSystem {
+    let parts = FileSystemParts {
+        tools: tools_factory(prefix, &["probe", "creation", "mount"]),
+        mount_points: vec![MountPoint::from(mount_point)],
+        replication: Replication::First,
+    };
+    FileSystem::from(parts)
+}
+
+fn file_system_container(prefix: &str, mount_point: &str) -> Container {
+    let file_system = file_system_factory(prefix, mount_point);
+    let parts = ContainerParts {
+        file_system: Some(file_system),
+        ..ContainerParts::default()
+    };
+    Container::from(parts)
+}
+
+fn subpool_factory(prefix: &str, volumes: Vec<Volume>) -> Subpool {
+    let parts = SubpoolParts {
+        tools: tools_factory(prefix, &["probe", "creation"]),
+        volumes,
+    };
+    Subpool::from(parts)
+}
+
+fn subpool_container(prefix: &str, volumes: Vec<Volume>) -> Container {
+    let subpool = subpool_factory(prefix, volumes);
+    let parts = ContainerParts {
+        subpool: Some(subpool),
+        ..ContainerParts::default()
+    };
+    Container::from(parts)
+}
+
+fn volume_factory(name: &str, device: &str, container: Container) -> Volume {
+    let parts = VolumeParts {
+        name: LayerName::from(name),
+        device: DevicePath::from(device),
+        tools: tools_factory(name, &["probe", "creation"]),
+        container,
+    };
+    Volume::from(parts)
+}
+
+fn disk_partition_layer(container: Container) -> PartitionLayer {
+    let parts = PartitionLayerParts {
+        name: LayerName::from("disk"),
+        number: PartitionNumber::from(1),
+        container,
+    };
+    PartitionLayer::from(parts)
+}
+
+fn opening_factory(mapper_name: &str) -> Opening {
+    let device = format!("/dev/mapper/{mapper_name}");
+    let parts = OpeningParts {
+        mapper_name: MapperName::from(mapper_name),
+        device: DevicePath::from(device),
+    };
+    Opening::from(parts)
+}
+
+pub fn encrypted_volume_declaration_factory() -> Declaration {
+    let root_container = file_system_container("zfs", "/");
+    let root = volume_factory("root", "vault/root", root_container);
+    let zfs_subpool = subpool_factory("zfs-pool", vec![root]);
+    let vault_container_parts = ContainerParts {
+        openings: vec![opening_factory("system-disk-vault")],
+        subpool: Some(zfs_subpool),
+        ..ContainerParts::default()
+    };
+    let vault_container = Container::from(vault_container_parts);
+    let vault = volume_factory("vault", "/dev/mapper/system-vault", vault_container);
+    let home_file_system = file_system_factory("ext4", "/home");
+    let home_container_parts = ContainerParts {
+        openings: vec![opening_factory("system-disk-home")],
+        file_system: Some(home_file_system),
+        ..ContainerParts::default()
+    };
+    let home_container = Container::from(home_container_parts);
+    let home = volume_factory("home", "/dev/mapper/system-home", home_container);
+    let disk_container = subpool_container("lvm", vec![vault, home]);
+    let unlocking_parts = UnlockingParts {
+        tools: tools_factory("unlocking", &["probe", "creation", "opening", "closing"]),
+        key_source: None,
+        overhead: Overhead::from(0),
+        enrollment: None,
+    };
+    let unlocking = Unlocking::from(unlocking_parts);
+    let partition = disk_partition_layer(disk_container);
+    partition_declaration_factory(partition, Some(unlocking))
+}
+
+pub fn nested_declaration_factory() -> Declaration {
+    let root_container = file_system_container("zfs", "/");
+    let root = volume_factory("root", "vault/root", root_container);
+    let inner_container = subpool_container("zfs-pool", vec![root]);
+    let inner = volume_factory("inner", "/dev/mapper/middle-inner", inner_container);
+    let vault_container = subpool_container("middle", vec![inner]);
+    let vault = volume_factory("vault", "/dev/mapper/system-vault", vault_container);
+    let swap_container = file_system_container("ext4", "/swap");
+    let swap = volume_factory("swap", "/dev/mapper/system-swap", swap_container);
+    let disk_container = subpool_container("lvm", vec![vault, swap]);
+    let partition = disk_partition_layer(disk_container);
+    partition_declaration_factory(partition, None)
 }
 
 pub fn enrolled_declaration_factory(enrollment: Enrollment) -> Declaration {

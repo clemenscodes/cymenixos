@@ -31,6 +31,7 @@ let
   enrollment = import ./enrollment { inherit packages process; };
   measurement = import ./measurement { inherit packages; };
   firmware_entry = import ./firmware_entry { inherit packages process; };
+  firmware_driver = import ./firmware_driver { inherit packages process; };
   firmware_entry_error =
     flavor:
     cymenixos.error.mismatch.type {
@@ -126,6 +127,7 @@ let
       efi_enrollment ? null,
       efi_loader ? null,
       firmware_setup ? false,
+      firmware_drivers ? [ ],
     }:
     let
       inherit (node) files menu;
@@ -186,8 +188,27 @@ let
       firmware_entry_step = part: part.step;
       firmware_entry_selection = part: part.selection;
       firmware_entry_removal_steps = optional firmware_entry_presence (
-        firmware_entry.removal efi_system_directory firmware_entries
+        firmware_entry.removal {
+          inherit efi_system_directory;
+          flavors = firmware_entries;
+          driver_directory_name = firmware_driver.directory_name;
+        }
       );
+      drivers =
+        if firmware_entry_presence then
+          firmware_driver.drivers {
+            inherit efi_system_directory;
+            images = firmware_drivers;
+            predecessors = signature_names;
+          }
+        else
+          null;
+      driver_directory = if drivers == null then null else drivers.directory;
+      driver_placement_steps =
+        if drivers == null then [ ] else drivers.placement_steps;
+      driver_registration_steps =
+        if drivers == null then [ ] else drivers.registration_steps;
+      driver_placement_names = map (step: step.name) driver_placement_steps;
       firmware_entry_steps =
         map firmware_entry_step (attrValues firmware_entry_parts)
         ++ firmware_entry_removal_steps;
@@ -235,8 +256,10 @@ let
         boot_directory = files.directory;
         menu_directory = dirOf menu_path;
         inherit efi_signer efi_certificates efi_system_directory;
-        predecessors = [ "activation" ] ++ measured_names;
+        efi_driver_directory = driver_directory;
+        predecessors = [ "activation" ] ++ measured_names ++ driver_placement_names;
       };
+      signature_names = map (step: step.name) signature_part.steps;
       link_steps = optional (files.mount_point != "/") (
         process.program_step "boot_link" "${packages.coreutils}/bin/ln"
           [
@@ -270,8 +293,10 @@ let
       signature_steps =
         measured_steps
         ++ enrollment_steps
+        ++ driver_placement_steps
         ++ signature_part.steps
-        ++ firmware_entry_steps;
+        ++ firmware_entry_steps
+        ++ driver_registration_steps;
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         steps = {
           transition = transition_steps;

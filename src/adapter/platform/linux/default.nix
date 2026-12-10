@@ -89,6 +89,7 @@ let
   share_layers = import ./share_layers;
   creation_guard = import ./creation_guard;
   file_system_declarations = import ./file_system_declarations;
+  volume_growth = import ./volume_growth;
   terminal_login = import ./terminal_login;
   rescue_shell = import ./rescue_shell { inherit packages; };
   network_wake = import ./network_wake {
@@ -145,6 +146,7 @@ let
       share_layers
       creation_guard
       file_system_declarations
+      volume_growth
       terminal_login
       rescue_shell
       network_wake

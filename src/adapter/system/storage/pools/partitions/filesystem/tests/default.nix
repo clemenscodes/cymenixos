@@ -23,13 +23,12 @@ in
     expectation = "installation";
   }
   {
-    name = "a file system depends on its pool, partitions, unlocking and storage";
+    name = "a file system depends on its pool, partitions and storage";
     outcome = attrNames filesystem.dependencies;
     expectation = [
       "partitions"
       "pool"
       "storage"
-      "unlocking"
     ];
   }
   {

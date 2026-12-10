@@ -65,7 +65,7 @@ let
     root_dependencies { }
     // {
       unlocking = {
-        devices."5f39a1fb".path = "/dev/mapper/system-root";
+        devices."system.root" = [ { path = "/dev/mapper/system-root"; } ];
         writer.program = "/luks-writer";
       };
     }

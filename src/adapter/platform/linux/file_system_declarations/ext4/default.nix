@@ -135,11 +135,12 @@ in
       node,
       device,
       entries,
+      entry_path,
       ...
     }:
     let
       inherit (node) mount_point options;
-      label = entries.volume or entries.partition;
+      label = cymenixos.storage.file_system_label { inherit entries entry_path; };
       writer = writer_program label;
       option_arguments = optionals (options != [ ]) [
         "--options"

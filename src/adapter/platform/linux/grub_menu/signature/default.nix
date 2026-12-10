@@ -9,6 +9,7 @@
   efi_signer ? null,
   efi_certificates ? [ ],
   efi_system_directory ? null,
+  efi_driver_directory ? null,
   predecessors ? [ "activation" ],
 }:
 let
@@ -90,6 +91,12 @@ let
       printf '%s\0' "$loader"
     fi
   '';
+  driver_text = optionalString (efi_driver_directory != null) ''
+    driver_directory="$root${efi_driver_directory}"
+    if [ -d "$driver_directory" ]; then
+      find "$driver_directory" -type f -name '*.efi' -print0
+    fi
+  '';
   pending_text = ''
     efi_directory=${home}/efi
     rm --recursive --force "$efi_directory"
@@ -98,7 +105,7 @@ let
     : > "$efi_pending"
     {
       find "$root${boot_directory}" -type f ! -name '*.sig' -print0
-      ${loader_text}
+      ${loader_text}${driver_text}
     } |
       while IFS= read -r -d "" file; do
         if [ "$(head --bytes 2 "$file")" != MZ ]; then

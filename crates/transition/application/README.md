@@ -93,9 +93,13 @@ table of a description onto an empty disk or image; and the `InspectionRequest`,
 walks every layer and changes nothing.
 
 Every request walks the layers of the declaration in the order of the tree, the disks of every
-pool, then the layer of every partition, its encryption, its subpool with the volumes and their
-file systems, or its file system, and the layers below the root, and asks the `SettlementRule` of
-the domain for every step. An installation inspects first. Where a disk contradicts, it names what
+pool, then the layer of every partition and its container, and the layers below the root, and asks
+the `SettlementRule` of the domain for every step. A container settles its encryption, then its
+subpool with every volume in order, each volume followed by its own container, and then its file
+system. The container of a partition has a copy on every disk of its pool, and the container of a
+volume has a single copy on the device of the volume, which its encryption replaces with the
+opened device for the subpool or the file system inside it. The walk keeps the steps still to
+settle in a work list, so subpools nest to any depth and no function calls itself. An installation inspects first. Where a disk contradicts, it names what
 is on that disk through the report sink and asks the consent source; without consent for every
 contradicting disk it refuses with `StorageContradiction` before anything changes, and a disk the
 person consented to is the only one it overwrites. A pending migration refuses an installation,

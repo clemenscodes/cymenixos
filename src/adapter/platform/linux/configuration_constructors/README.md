@@ -19,3 +19,9 @@ A file that states `inclusion = false` keeps its settings in the repository and 
 of the configuration, with every node below it, as if its parent named no such child, so a machine
 switches an application off without deleting what it states for it. Where the port of that node is
 `required`, the check of the configuration then reports the node as absent.
+
+A key that names a recursion of its node, such as `subpool` below a volume, takes the constructor
+of the port the recursion names, `cymenixos.lib.<system>.ports.system.storage.pools.partitions.subpool`,
+at its place, nested as deep as the configuration states it, and any other constructor there is an
+error that names the full nested path. The constructors offer no key below a recursion, so `ports`
+stays finite.

@@ -117,12 +117,18 @@ mod tests {
         let partitions = pool.map(Pool::partitions).unwrap_or_default();
         let replications: Vec<Option<Replication>> = partitions
             .iter()
-            .map(|partition| partition.maybe_file_system().map(FileSystem::replication))
+            .map(|partition| {
+                partition
+                    .container()
+                    .maybe_file_system()
+                    .map(FileSystem::replication)
+            })
             .collect();
         let mapper_names: Vec<Option<String>> = partitions
             .iter()
             .map(|partition| {
                 partition
+                    .container()
                     .openings()
                     .first()
                     .map(|opening| opening.mapper_name().to_string())
@@ -130,7 +136,7 @@ mod tests {
             .collect();
         let volume_count = partitions
             .iter()
-            .filter_map(|partition| partition.maybe_subpool())
+            .filter_map(|partition| partition.container().maybe_subpool())
             .map(|subpool| subpool.volumes().len())
             .sum::<usize>();
         let overhead = declaration

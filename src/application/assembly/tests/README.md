@@ -8,3 +8,8 @@ receives what the roles of every user contribute by the name of the user and a p
 below the names of the flavor and the user, a role that depends on a port which receives its
 contributions is a cycle, a contribution record names its contributor, its entries and its
 receiver, and the manifest records the entries of every node.
+The cases of recursion assemble the fixture of the concept recursion, a subpool nested three times
+below volumes: a dependency resolves at the depth of its dependent, a collection and a reception
+of a subpool contain its own depth alone, a map outside the recursion names every depth by its full
+path, an address reaches the innermost name or the path it lists, and an error names its full
+nested path.

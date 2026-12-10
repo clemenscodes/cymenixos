@@ -158,7 +158,7 @@ let
       };
       owner_place = record: "${pool_name}.${record.name}";
       encrypted_presence =
-        record: unlocking != null && hasAttr record.identifier unlocking.devices;
+        record: unlocking != null && hasAttr (owner_place record) unlocking.devices;
       owner_presence =
         record:
         let

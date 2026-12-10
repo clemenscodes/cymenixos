@@ -8,9 +8,10 @@ gives it once the accounts exist, none by default. Its structures are those of `
 which the file system of a volume shares.
 
 It reads the block device of its partition: where the collection of the partitions of its pool
-states the partition as `ciphertext`, the device that `system.storage.unlocking` opens, else the
-device of the partition that its pool states. A ciphertext partition without an unlocking is an
-error. It reads the root of the storage, and the file system the root names is the root, which
+states the partition as `ciphertext`, the device that `system.storage.unlocking` opens for the place
+of the partition, whose name `opened_device` of `src/core/storage` decides, else the device of the
+partition that its pool states. A ciphertext partition on a machine without an unlocking is an
+error of the contribution of its pool to the unlocking. It reads the root of the storage, and the file system the root names is the root, which
 the initramfs mounts at `/`, so it states no mount point of its own, and no other file system
 states the mount point `/`. Its interface states its format, its device, its mount point, `/` for
 the root, and the mount point of every subvolume.

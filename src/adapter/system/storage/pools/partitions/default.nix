@@ -8,7 +8,7 @@ let
     type
     ;
   inherit (structure) field;
-  inherit (cymenixos.storage.structures) preservation;
+  inherit (cymenixos.storage.structures) encryption preservation;
 in
 port {
   adapters = cardinality.multiple "partition";
@@ -20,16 +20,10 @@ port {
       default = "100%";
       cost = cost.installation;
     };
-    encryption =
-      field
-        (type.enumeration [
-          "plaintext"
-          "ciphertext"
-        ])
-        {
-          default = "plaintext";
-          cost = cost.installation;
-        };
+    encryption = field encryption {
+      default = "plaintext";
+      cost = cost.installation;
+    };
     preservation = field (type.option preservation) {
       default = null;
       cost = cost.installation;

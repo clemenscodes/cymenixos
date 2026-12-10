@@ -58,6 +58,7 @@ let
       };
       inherit device;
       entries.partition = "system";
+      entry_path = [ ];
     };
   initramfs_work = result: (elemAt result.contributions 1).value;
   root_steps = arguments: (initramfs_work (outcome arguments)).steps.root;

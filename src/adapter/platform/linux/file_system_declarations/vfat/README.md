@@ -6,7 +6,8 @@ its file system as `device`. FAT32 contains no root, so a vfat at `/` is an erro
 point is mounted by the activation, with the modules `vfat`, `nls_cp437` and `nls_iso8859_1` that
 the initramfs loads, and a file system without a mount point is mounted nowhere.
 
-Its label is the name of its partition in upper case, cut to the 11 characters FAT keeps.
+Its label is the `file_system_label` of `src/core/storage`, the name of its partition or the path
+of its volume, in upper case, cut to the 11 characters FAT keeps.
 
 Its interface states its `writer`, the program `vfat-writer`, which formats the file it receives
 as FAT32 at the size of that file and copies the tree of the directory it receives into it through
@@ -16,5 +17,9 @@ without a running kernel.
 Its interface states its `installation`: `vfat-probe`, which finds FAT on a device through
 `signature-probe`, `vfat-creation`, which formats the device as FAT32 with its label, and
 `vfat-mount`, which mounts the device with its options at a mount point below the root it
-receives. `mkfs.vfat` prints its version on every start, so both keep its output and print it only
+receives, and `vfat-growth`, which grows the file system to its grown device while it is unmounted:
+it unmounts every mount point of the device, grows the file system with `fatresize` to the device
+less one MiB, since `fatresize` refuses the whole device and its size `max` on a device without a
+partition table, such as a volume of LVM, and mounts the device again at every mount point with the
+options it had, so `/boot` stays mounted where it was. `mkfs.vfat` prints its version on every start, so both keep its output and print it only
 with an error.

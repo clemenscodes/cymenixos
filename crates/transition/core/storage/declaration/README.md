@@ -6,10 +6,13 @@ root, the code of its bootloader and the name of the pool of its root.
 
 A `Pool` names its disks by their roles and states the partition table of every role, a `Table` of
 `transition_core_storage_table`, and the layer of every partition, a `PartitionLayer`: its name, its
-number in the table, its `Opening` where the unlocking opens it under a name of the device mapper,
-and either its `Subpool` with the `Volume`s and their file systems, or its `FileSystem`, with the
-mount points of its subvolumes and its `Replication`, `First` where the first disk of the pool
-has it, and `Every` where every disk has a copy, as every copy of the EFI system partition.
+number in the table and its `Container`. A `Container` is what a device contains: its `Opening`
+where the unlocking opens it under a name of the device mapper, the tool of its shrinkage, and
+either its `Subpool` with its `Volume`s, or its `FileSystem`, with the mount points of its
+subvolumes and its `Replication`, `First` where the first disk of the pool has it, and `Every`
+where every disk has a copy, as every copy of the EFI system partition. A `Volume` of a subpool
+names its raw device and its tools and contains a `Container` of its own, so a volume opens at most
+once on its raw device and contains a file system or a further subpool, nested to any depth.
 
 Every layer states its `Tools`, the programs its adapter of the module system wrote: the probe, the
 creation, the growth, the migration, the shrinkage, the mount, the opening and the closing, each

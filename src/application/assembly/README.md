@@ -47,3 +47,15 @@ the cost of a change of its adapter, `setting_costs`, the cost of a change of ev
 name, apart for the `port` and for the `adapter`, and the digest of its settings. Every value but
 `errors` and `configuration_check` is
 read only where `errors` is empty.
+
+Below a recursion, where a placeholder repeats along the path of an instance, two instances agree
+where their names of every placeholder agree in order, the first with the first, as far as both
+reach, and where they passed every ancestor directory inside a recursion that their directories
+share at the same place, as their `positions` state, so a dependency, a collection and a reception
+resolve at the depth of the dependent while a port outside the recursion reaches every depth. The
+names of the entries a dependent lacks are the entries of the candidate beyond the occurrences of
+each placeholder the dependent has, such as `vault.root` for a port that has neither. An `address`
+that names one name of a placeholder reaches the instances whose innermost name of it agrees, and
+one that names a list of names reaches the instances whose path of that placeholder is that list.
+Every implementation receives `entry_path`, the steps of the path of its instance, beside
+`entries`, the innermost name of every placeholder.

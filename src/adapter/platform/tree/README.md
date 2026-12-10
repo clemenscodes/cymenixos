@@ -6,7 +6,7 @@ source, the `src` of CymenixOS and the `src` of every consumer, merges them into
 directories, and hands it to the tree of the module system. A directory with a `default.nix` is
 imported with the arguments of the platform, which are `cymenixos` alone, whose `ports` is the tree
 itself, so every declaration names the ports it needs by their value. The walk enters every scope and every port and never an
-adapter, and it skips the directories `foreign_code` and `tests`. A directory that two sources
+adapter or a recursion, and it skips the directories `foreign_code` and `tests`. A directory that two sources
 declare is a collision. Every directory has the text of its `README.md` as its `description`,
 read from the first source that has one, or `null` where none has. It is the only code that reads a
 directory, so the core and the

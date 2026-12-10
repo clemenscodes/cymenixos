@@ -38,7 +38,8 @@ start, and that one alone, starts that generation through the firmware, which
 On every GRUB of UEFI, with or without such a flavor, its step `firmware entry removal` removes what
 no flavor states any more: every directory below `EFI/cymenixos` and every entry of the firmware
 labelled `CymenixOS <flavor> ...` whose flavor no kernel names as a firmware entry, and
-`EFI/cymenixos` itself once it is empty. A machine where `EFI/cymenixos` does not exist, which never
+`EFI/cymenixos` itself once it is empty. It keeps the directory `drivers`, the copies of the drivers
+of the firmware that the part `firmware_driver` places. A machine where `EFI/cymenixos` does not exist, which never
 had such an entry, reads no variable of the firmware at all. A machine without EFI variables
 removes the directories alone.
 

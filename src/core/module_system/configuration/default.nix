@@ -39,9 +39,20 @@ let
     ;
   inherit (type) attribute_set_presence member;
   path_node = path: tree.nodes.${identifier path};
-  child_node = tree_node: name: path_node (tree_node.path ++ [ name ]);
+  child_node =
+    tree_node: name:
+    let
+      ancestor_path = tree_node.ancestors.${name} or null;
+    in
+    if ancestor_path == null then
+      path_node (tree_node.path ++ [ name ])
+    else
+      path_node ancestor_path;
+  recursion_presence = tree_node: name: hasAttr name tree_node.ancestors;
   configuration_value = path: foldl' member value path;
   tree_nodes = attrValues tree.nodes;
+  node_ancestor_paths = tree_node: attrValues tree_node.ancestors;
+  recursion_targets = concatMap node_ancestor_paths tree_nodes;
   port_nodes = filter port_presence tree_nodes;
   binding_nodes = filter binding_presence port_nodes;
   prefix_presence =
@@ -53,6 +64,21 @@ let
     length path >= prefix_length && path_prefix == prefix;
   strict_prefix_presence =
     prefix: path: prefix_presence prefix path && path != prefix;
+  recursion_scope_presence =
+    tree_node:
+    let
+      target_presence = target: prefix_presence target tree_node.path;
+    in
+    any target_presence recursion_targets;
+  passage_positions =
+    walk_item: tree_node:
+    let
+      inherit (walk_item) positions;
+      position = {
+        ${identifier tree_node.path} = length walk_item.entries;
+      };
+    in
+    if recursion_scope_presence tree_node then positions // position else positions;
   marker_presence = name: tree_node: elem name (marker.names tree_node.port);
   marker_reach_presence =
     name: tree_node:
@@ -103,6 +129,7 @@ let
     inherit value;
     path = [ ];
     entries = [ ];
+    positions = { };
     collection_value = { };
     walk = "configuration";
     extent = "every_field";
@@ -126,6 +153,7 @@ let
         extent
         reach
         ;
+      positions = passage_positions walk_item tree_node;
       collection_value = { };
     };
   stated_entry_names =
@@ -163,7 +191,7 @@ let
     {
       key = toJSON (walk_item.path ++ [ name ]);
       kind = "block";
-      inherit (walk_item) tree_node walk;
+      inherit (walk_item) tree_node walk positions;
       subtree_node = if binding_entry then bound_node else tree_node;
       value = walk_item.value.${name};
       path = walk_item.path ++ [ name ];
@@ -236,6 +264,7 @@ let
         (entry_record bound_node bound_name)
         (entry_record binding_node binding_name)
       ];
+      positions = { };
       collection_value = bound_collection;
       walk = "binding";
       extent = "every_field";
@@ -339,9 +368,13 @@ let
       port_requirement_presence =
         name:
         let
-          child = child_node walk_item.subtree_node name;
+          inherit (walk_item) subtree_node;
+          child = child_node subtree_node name;
+          requirement_presence = child.port.presence.name == "requirement";
         in
-        child.variant == "port" && child.port.presence.name == "requirement";
+        child.variant == "port"
+        && requirement_presence
+        && !(recursion_presence subtree_node name);
       missing_names = filter missing_node_presence (allowed_children walk_item);
       missing_node_presence =
         name: !(hasAttr name walk_item.value) && port_requirement_presence name;
@@ -644,9 +677,12 @@ let
       type = structure;
       value = settings_value structure stated_value;
     };
-  entry_placeholder = entry: entry.entry;
-  entry_name = entry: entry.name;
-  entry_name_record = table entry_placeholder entry_name;
+  entry_name_record =
+    let
+      innermost_names = record: entry: record // { ${entry.entry} = entry.name; };
+    in
+    foldl' innermost_names { };
+  entry_step = entry: { inherit (entry) entry name; };
   instance_value =
     walk_item: adapter: path: entries:
     let
@@ -664,6 +700,8 @@ let
       settings = if adapter == null then { } else adapter_settings;
       collection = filled_settings port.collection walk_item.collection_value;
       entry_names = entry_name_record entries;
+      entry_path = map entry_step entries;
+      inherit (walk_item) positions;
     };
   selection_record = walk_item: adapter_name: {
     identifier = identifier walk_item.tree_node.path;
@@ -702,7 +740,7 @@ let
       collection_structure = walk_item.tree_node.port.collection;
     in
     {
-      inherit (walk_item) path entries;
+      inherit (walk_item) path entries positions;
       directory = identifier walk_item.tree_node.path;
       settings = filled_settings collection_structure walk_item.value;
       names = entry_names walk_item;

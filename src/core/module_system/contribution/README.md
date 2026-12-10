@@ -12,3 +12,8 @@ of a field of a list, such as `[ "steps" "root" ]`, and contributions, such as t
 implementation receives or those an instance returns to several receivers, and yields the values
 of that field over all of them, one list after the other in the order of the contributions, where
 a contribution without the field, or with an option along the path that is none, adds none.
+
+Where a placeholder repeats along a path below a recursion, the name an address states for it is
+matched against the innermost name of that placeholder, and a list of names, such as
+`{ volume = [ "vault" "root" ]; }`, against every name of that placeholder along the path, from
+the outside in.

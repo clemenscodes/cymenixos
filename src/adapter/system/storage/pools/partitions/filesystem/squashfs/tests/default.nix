@@ -49,6 +49,7 @@ let
         pool = "live";
         partition = "root";
       };
+      entry_path = [ ];
       dependencies = {
         pool.devices.root = medium_device;
         pool.partitions = [

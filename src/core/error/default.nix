@@ -100,6 +100,10 @@ let
       error:
       "${path_text error.path}: partition ${error.partition_name} "
       + "has no subpool, root names volume ${error.volume_name}";
+    volume_collision =
+      error:
+      "${path_text error.path}: partition ${error.partition_name} "
+      + "has several volumes ${error.volume_name}, at ${name_listing error.places}";
     file_system_absence =
       error:
       "${path_text error.path}: root partition ${error.partition_name} "
@@ -272,6 +276,12 @@ system_error
     notification_service = error_value "notification_service_collision" [
       "path"
       "key"
+    ];
+    volume = error_value "volume_collision" [
+      "path"
+      "partition_name"
+      "volume_name"
+      "places"
     ];
   };
   descriptions = all_descriptions;

@@ -267,10 +267,11 @@ in
       settings,
       device,
       entries,
+      entry_path,
       ...
     }:
     let
-      label = entries.volume or entries.partition;
+      label = cymenixos.storage.file_system_label { inherit entries entry_path; };
       subvolume_names = attrNames settings.subvolumes;
       subvolume_placement =
         name:

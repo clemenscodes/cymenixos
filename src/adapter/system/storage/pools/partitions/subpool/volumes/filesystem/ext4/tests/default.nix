@@ -11,7 +11,9 @@ let
         dependencies = { };
       };
     };
+    system.startup.bootloader.key = "system.startup.bootloader";
     flavors = {
+      startup.init.key = "flavors.(flavor).startup.init";
       startup.initramfs.key = "flavors.(flavor).startup.initramfs";
       base.hierarchy.key = "flavors.(flavor).base.hierarchy";
     };
@@ -44,7 +46,26 @@ let
         partition = "vault";
         inherit volume;
       };
+      entry_path = [
+        {
+          entry = "pool";
+          name = "system";
+        }
+        {
+          entry = "partition";
+          name = "vault";
+        }
+        {
+          entry = "volume";
+          name = volume;
+        }
+      ];
       dependencies = {
+        volumes.entries.${volume} = {
+          encryption = "plaintext";
+          growth = null;
+        };
+        unlocking = null;
         subpool.devices = {
           root = {
             path = "/dev/mapper/vault-root";

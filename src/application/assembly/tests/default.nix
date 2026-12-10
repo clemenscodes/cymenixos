@@ -7,6 +7,7 @@ let
     filter
     head
     mapAttrs
+    removeAttrs
     ;
   inherit (module_system)
     adapter
@@ -717,6 +718,64 @@ let
       history.adapter = "journal";
     };
   };
+  recursive = import ../../../core/module_system/recursion/tests/fixture {
+    inherit module_system;
+  };
+  recursive_assembly =
+    configuration:
+    assembly {
+      inherit (recursive) tree;
+      inherit configuration;
+      keys = [ "system" ];
+    };
+  recursive_machine = recursive_assembly recursive.machine;
+  recursive_descriptions =
+    configuration:
+    map module_system.error.description (recursive_assembly configuration).errors;
+  disk_text = "system.storage.pools.system.partitions.disk";
+  depth_texts = {
+    first = "${disk_text}.subpool.volumes.vault";
+    second = "${depth_texts.first}.subpool.volumes.root";
+    third = "${depth_texts.second}.subpool.volumes.leaf";
+    fourth = "${depth_texts.third}.subpool.volumes.tip";
+  };
+  depth_paths = {
+    first = "system.disk.vault";
+    second = "system.disk.vault.root";
+    third = "system.disk.vault.root.leaf";
+    fourth = "system.disk.vault.root.leaf.tip";
+  };
+  outer_root_text = "${disk_text}.subpool.volumes.root";
+  subpool_interfaces = mapAttrs (
+    _: text: recursive_machine.interfaces."${text}.subpool"
+  ) (removeAttrs depth_texts [ "fourth" ]);
+  depth_interfaces =
+    suffix:
+    mapAttrs (_: text: recursive_machine.interfaces."${text}${suffix}") depth_texts;
+  leaf_machine = leaf: {
+    system.storage.pools.system = {
+      adapter = "gpt";
+      partitions.disk = {
+        adapter = "plain";
+        subpool = {
+          adapter = "lvm";
+          volumes.vault = {
+            adapter = "linear";
+            subpool = {
+              adapter = "lvm";
+              volumes.root = {
+                adapter = "linear";
+                subpool = {
+                  adapter = "lvm";
+                  volumes = { inherit leaf; };
+                };
+              };
+            };
+          };
+        };
+      };
+    };
+  };
 in
 [
   {
@@ -1308,5 +1367,146 @@ in
         adapter.package = "activation";
       }
     ];
+  }
+  {
+    name = "a configuration that nests a recursive port three times assembles without errors";
+    outcome = recursive_machine.errors;
+    expectation = [ ];
+  }
+  {
+    name =
+      "a dependency below a recursion takes the node of the same entry at "
+      + "every depth, and one above it the node of its own ancestor";
+    outcome = {
+      volumes = depth_interfaces "";
+      labels = mapAttrs (_: file_system: file_system.label) (
+        depth_interfaces ".filesystem"
+      );
+    };
+    expectation = {
+      volumes = mapAttrs (_: text: {
+        partition = "disk";
+        path = text;
+      }) depth_paths;
+      labels = depth_paths;
+    };
+  }
+  {
+    name = "the collection of a recursive port contains the entries of its own depth alone";
+    outcome = {
+      outer = recursive_machine.interfaces."${disk_text}.subpool".volumes;
+      depths = mapAttrs (_: subpool: subpool.volumes) subpool_interfaces;
+    };
+    expectation = {
+      outer = [
+        "root"
+        "vault"
+      ];
+      depths = {
+        first = [ "root" ];
+        second = [ "leaf" ];
+        third = [ "tip" ];
+      };
+    };
+  }
+  {
+    name = "a map outside a recursion names the node of every depth by its full path";
+    outcome =
+      attrNames
+        recursive_machine.interfaces."system.storage.mounts".file_systems;
+    expectation = [
+      "system.disk.root"
+      "system.disk.vault"
+      "system.disk.vault.root"
+      "system.disk.vault.root.leaf"
+      "system.disk.vault.root.leaf.tip"
+    ];
+  }
+  {
+    name =
+      "a reception below a recursion groups the contributions of its own "
+      + "depth by the names of the entries the receiver lacks";
+    outcome = {
+      outer = recursive_machine.interfaces."${disk_text}.subpool".offers;
+      depths = mapAttrs (_: subpool: subpool.offers) subpool_interfaces;
+    };
+    expectation = {
+      outer = {
+        root = [ "root" ];
+        vault = [ "vault" ];
+      };
+      depths = {
+        first.root = [ "root" ];
+        second.leaf = [ "leaf" ];
+        third.tip = [ "tip" ];
+      };
+    };
+  }
+  {
+    name =
+      "an address of one name reaches the innermost entry of that name at "
+      + "every depth, and an address of a list of names the path it states";
+    outcome = {
+      outer = recursive_machine.interfaces."${outer_root_text}.filesystem".notes;
+      second = (depth_interfaces ".filesystem").second.notes;
+      third = (depth_interfaces ".filesystem").third.notes;
+    };
+    expectation = {
+      outer = [ "innermost root" ];
+      second = [
+        "innermost root"
+        "root below vault"
+      ];
+      third = [ ];
+    };
+  }
+  {
+    name = "an error of an implementation below a recursion names its full nested path";
+    outcome = recursive_descriptions (leaf_machine {
+      adapter = "linear";
+      filesystem = {
+        adapter = "ext4";
+        label = "broken";
+      };
+    });
+    expectation = [
+      (
+        "${depth_texts.third}.filesystem.label: "
+        + "expected a label of a volume, found broken"
+      )
+    ];
+  }
+  {
+    name = "a dependency absence below a recursion names its full nested path";
+    outcome = recursive_descriptions (leaf_machine {
+      filesystem.adapter = "ext4";
+    });
+    expectation = [
+      (
+        "${depth_texts.third}.filesystem: dependency volume needs a node of port "
+        + "system.storage.pools.(pool).partitions.(partition).subpool.volumes.(volume) "
+        + "with an adapter"
+      )
+    ];
+  }
+  {
+    name = "the instances below a recursion record the innermost names of their entries";
+    outcome = mapAttrs (
+      _: text: recursive_machine.instances.${text}.entry_names
+    ) depth_texts;
+    expectation =
+      let
+        names = volume: {
+          pool = "system";
+          partition = "disk";
+          inherit volume;
+        };
+      in
+      {
+        first = names "vault";
+        second = names "root";
+        third = names "leaf";
+        fourth = names "tip";
+      };
   }
 ]

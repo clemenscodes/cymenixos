@@ -11,6 +11,7 @@ let
   port = import ./port { inherit cardinality presence structure; };
   adapter = import ./adapter { inherit error structure; };
   contribution = import ./contribution;
+  recursion = import ./recursion;
   selection = import ./selection;
   filling = import ./filling { inherit table type; };
   reference = import ./reference { inherit filling; };
@@ -60,6 +61,7 @@ in
     port
     adapter
     contribution
+    recursion
     selection
     tree
     configuration

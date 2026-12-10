@@ -26,12 +26,11 @@ in
     expectation = "installation";
   }
   {
-    name = "a subpool depends on its pool, partitions, unlocking and volumes";
+    name = "a subpool depends on its pool, partitions and volumes, never on the unlocking it feeds";
     outcome = attrNames subpool.dependencies;
     expectation = [
       "partitions"
       "pool"
-      "unlocking"
       "volumes"
     ];
   }
@@ -57,12 +56,24 @@ in
         path = "/dev/mapper/vault-root";
         step = "subpool vault";
       };
+      volume_kind = "block_device";
     };
     expectation = [ ];
   }
   {
+    name = "a subpool states whether its volumes are block devices or datasets";
+    outcome = errors subpool.interface {
+      devices = { };
+      volume_kind = "directory";
+    };
+    expectation = [ "type_mismatch" ];
+  }
+  {
     name = "a device of a subpool without its path misses a field";
-    outcome = errors subpool.interface { devices.root.step = "subpool vault"; };
+    outcome = errors subpool.interface {
+      devices.root.step = "subpool vault";
+      volume_kind = "block_device";
+    };
     expectation = [ "field_absence" ];
   }
 ]
