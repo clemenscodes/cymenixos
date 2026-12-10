@@ -257,6 +257,7 @@
               "davinci-resolve"
               "davinci-resolve-studio"
               "discord"
+              "easyanticheat-eos"
               "epic-games-launcher"
               "discord-unwrapped"
               "hplip"
