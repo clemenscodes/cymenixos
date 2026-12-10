@@ -7,6 +7,7 @@ are these:
 - `associations`, the program that opens every media type;
 - `browsers`, every browser of the person, with the default one;
 - `chat`, the `clients` of chat the person talks through;
+- `games`, the `launchers` of the stores the person plays from;
 - `development`, the `version_control` of the repositories of the person, with its `clients` and
   its `forges`, and the `assistants` that write code beside the person;
 - `documents`, the `viewer` that shows a document and the `office` that edits one;

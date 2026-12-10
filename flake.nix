@@ -257,6 +257,7 @@
               "davinci-resolve"
               "davinci-resolve-studio"
               "discord"
+              "epic-games-launcher"
               "discord-unwrapped"
               "hplip"
               "ida-free"
