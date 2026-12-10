@@ -35,8 +35,28 @@ let
     stated_contributions:
     (dbus.implementation {
       node = { };
+      settings.machine_identifier = null;
       contributions = stated_contributions;
     }).contributions;
+  identified =
+    machine_identifier:
+    dbus.implementation {
+      node = { };
+      settings = { inherit machine_identifier; };
+      contributions = [ ];
+    };
+  identified_steps =
+    machine_identifier:
+    let
+      hierarchy_presence = contribution: receiver_key contribution == hierarchy_key;
+      identified_hierarchy = head (
+        filter hierarchy_presence (identified machine_identifier).contributions
+      );
+    in
+    identified_hierarchy.value.steps.transition;
+  identifier_step =
+    steps: head (filter (step: step.name == "machine_identifier") steps);
+  identifier = "0bec7d5ba0adb28aa909e9876b1a0b1b";
   receiver_key = contribution: contribution.receiver.key;
   keyed_value =
     key: stated_contributions:
@@ -283,6 +303,7 @@ in
         inherit
           ((dbus.implementation {
             node = { };
+            settings.machine_identifier = null;
             contributions = [ ];
           }).interface
           )
@@ -297,5 +318,39 @@ in
       program = "/dbus/bin/dbus-update-activation-environment";
       arguments = [ "--all" ];
     };
+  }
+  {
+    name = "D-Bus generates a machine identifier only where none is declared";
+    outcome = map argument_text (identifier_step hierarchy.steps.transition)
+    .invocation.arguments;
+    expectation = [ "--ensure=/etc/machine-id" ];
+  }
+  {
+    name = "a declared machine identifier is placed by every activation and outlasts every start";
+    outcome =
+      let
+        step = identifier_step (identified_steps identifier);
+      in
+      {
+        inherit (step) predecessors;
+        program = step.invocation.program;
+        arguments = map argument_text step.invocation.arguments;
+      };
+    expectation = {
+      predecessors = [ "activation" ];
+      program = "/coreutils/bin/install";
+      arguments = [
+        "--mode=0444"
+        "${identifier}\n"
+        "/etc/machine-id"
+      ];
+    };
+  }
+  {
+    name = "a machine identifier that is no lower hexadecimal text of 32 digits is refused";
+    outcome =
+      map (stated_error: stated_error.variant)
+        (identified "0BEC7D5B").errors;
+    expectation = [ "type_mismatch" ];
   }
 ]

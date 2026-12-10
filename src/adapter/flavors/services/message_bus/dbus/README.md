@@ -3,15 +3,18 @@
 The adapter `dbus` of the port `flavors.(flavor).services.message_bus`: `dbus-daemon` as the bus of
 the system on `/run/dbus/system_bus_socket`, running as the account `messagebus`, which reads the
 policies and the services of every provider it receives and of itself from
-`/etc/dbus-1/system.conf`. For every account an access
-it receives names, its configuration states a policy of that account that allows every message of
-those accesses, each to its destination and, where the message names them, to its interface and
-its member. Every activation ensures
-the identifier of the machine in `/etc/machine-id`, state that no switch replaces, which the link
-`/var/lib/dbus/machine-id` names. The bus starts no service itself: its configuration names no
-directory of services of the system, so a name that is not yet owned is never activated by the bus
-beside the service of the init that owns it, and every service of the bus is a service of the init
-that states its dependencies and its readiness.
+`/etc/dbus-1/system.conf`. For every account an access it receives names, its configuration states a
+policy of that account that allows every message of those accesses, each to its destination and,
+where the message names them, to its interface and its member. Its setting `machine_identifier`,
+none by default, declares the identifier of the machine, 32 hexadecimal digits in lower case, which
+every activation, and so every start, places in `/etc/machine-id`, so a program that seals its state
+with that identifier, such as the login of the launcher of Epic, opens it again after every start of
+a root that is erased. Without it, every activation ensures the identifier in `/etc/machine-id`,
+state that no switch replaces, which a start of such a root creates anew. The link
+`/var/lib/dbus/machine-id` names that file. The bus starts no service itself: its configuration
+names no directory of services of the system, so a name that is not yet owned is never activated by
+the bus beside the service of the init that owns it, and every service of the bus is a service of
+the init that states its dependencies and its readiness.
 
 Every account has its session bus: the adapter hands the port
 `flavors.(flavor).session.account_services` the service `session_bus`, a `dbus-daemon` that the

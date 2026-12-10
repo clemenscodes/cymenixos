@@ -7,14 +7,18 @@ let
     concatStringsSep
     elem
     filter
+    match
     readFile
     replaceStrings
     ;
   inherit (cymenixos)
     adapter
     contribution
+    error
     ports
     process
+    structure
+    type
     ;
   inherit (cymenixos.packages)
     callPackage
@@ -97,10 +101,43 @@ let
     program_step "bus_reload" "${reload_program}/bin/bus-reload"
       [ ]
       [ "activation" ];
-  identifier_step =
-    program_step "machine_identifier" "${dbus}/bin/dbus-uuidgen"
-      [ "--ensure=/etc/machine-id" ]
+  identifier_path = "/etc/machine-id";
+  identifier_pattern = "[0-9a-f]{32}";
+  identifier_error =
+    identifier:
+    error.mismatch.type {
+      path = [ "machine_identifier" ];
+      expectation = "32 hexadecimal digits in lower case";
+      finding = identifier;
+    };
+  identifier_errors =
+    identifier:
+    if identifier == null || match identifier_pattern identifier != null then
+      [ ]
+    else
+      [ (identifier_error identifier) ];
+  identifier_file = identifier: writeText "machine-id" "${identifier}\n";
+  identifier_placement =
+    identifier:
+    program_step "machine_identifier" "${coreutils}/bin/install"
+      [
+        "--mode=0444"
+        "${identifier_file identifier}"
+        identifier_path
+      ]
       [ "activation" ];
+  identifier_generation =
+    program_step "machine_identifier" "${dbus}/bin/dbus-uuidgen"
+      [
+        "--ensure=${identifier_path}"
+      ]
+      [ "activation" ];
+  identifier_step =
+    identifier:
+    if identifier == null then
+      identifier_generation
+    else
+      identifier_placement identifier;
 in
 adapter {
   port = ports.flavors.services.message_bus;
@@ -110,9 +147,15 @@ adapter {
     ports.flavors.session.account_services
     ports.flavors.base.hierarchy
   ];
+  settings = structure "dbus" {
+    machine_identifier = structure.field (type.option type.text) {
+      default = null;
+    };
+  };
   implementation =
-    { contributions, ... }:
+    { contributions, settings, ... }:
     let
+      inherit (settings) machine_identifier;
       provided_packages = contribution.values [ "providers" ] contributions;
       bus_packages = [ dbus ] ++ provided_packages;
       directory_texts = map bus_directories bus_packages;
@@ -151,6 +194,7 @@ adapter {
       };
     in
     {
+      errors = identifier_errors machine_identifier;
       interface.activation =
         process.invocation "${dbus}/bin/dbus-update-activation-environment"
           [ "--all" ];
@@ -180,12 +224,12 @@ adapter {
           links = [
             {
               path = "/var/lib/dbus/machine-id";
-              target = "/etc/machine-id";
+              target = identifier_path;
             }
           ];
           steps.transition = [
             directory_step
-            identifier_step
+            (identifier_step machine_identifier)
             reload_step
           ];
         })
