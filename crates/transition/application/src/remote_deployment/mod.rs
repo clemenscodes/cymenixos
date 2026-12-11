@@ -6,6 +6,7 @@ use core::fmt;
 
 use crate::Error;
 use crate::port::card_reader::CardChallenge;
+use crate::port::card_reader::CardGathering;
 use crate::port::card_reader::CardReader;
 use crate::port::card_reader::CredentialAbsence;
 use crate::port::package_store::ConfigurationOutput;
@@ -209,11 +210,17 @@ impl<C: StorageComposition> RemoteDeployment<C> {
                 relying_party: card.relying_party().to_owned(),
                 salt: card.salt().to_owned(),
             };
+            let gathering = CardGathering::Collection;
             let secrets = self
                 .card_reader
-                .try_read_secrets(&challenge, absence)
+                .try_read_secrets(&challenge, absence, gathering)
                 .map_err(|error| remote_error("enrollment", &error))?;
-            keys.extend(secrets.iter().map(|secret| derived_key(passphrase, secret)));
+            for secret in &secrets {
+                let key = derived_key(passphrase, secret);
+                if !keys.contains(&key) {
+                    keys.push(key);
+                }
+            }
         }
         if keys.is_empty() {
             return Err(remote_error(
@@ -226,12 +233,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
 
     fn try_enroll_cards(&self, enrollment: &Enrollment) -> Result<String, Error> {
         let passphrase = self.try_read_enrollment_passphrase(enrollment)?;
-        for card in enrollment.cards() {
-            self.card_reader
-                .try_make_credential(card.relying_party())
-                .map_err(|error| remote_error("enrollment", &error))?;
-        }
-        self.try_derive_card_keys(enrollment, &passphrase, CredentialAbsence::Omission)
+        self.try_derive_card_keys(enrollment, &passphrase, CredentialAbsence::Creation)
     }
 
     fn try_choose_passphrase(
@@ -522,7 +524,14 @@ mod tests {
             "installation /nix/store/a-generation over S6B0NL0W000001 on 192.0.2.1:22 with keys {keys}"
         );
         assert_eq!(deployment.remote_host.steps().get(4), Some(&installation));
-        assert_eq!(deployment.card_reader.credentials(), vec!["oro".to_owned()]);
+        assert_eq!(
+            deployment.card_reader.credentials(),
+            vec!["oro where absent".to_owned()]
+        );
+        assert_eq!(
+            deployment.card_reader.gatherings(),
+            vec![CardGathering::Collection, CardGathering::Race]
+        );
         assert_eq!(
             deployment.secret_decryption.files(),
             vec!["/nix/store/a-passphrase.age".to_owned()]

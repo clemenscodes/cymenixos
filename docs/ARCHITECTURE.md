@@ -1059,7 +1059,11 @@ Every request that needs a card reaches the cards of the person on every machine
 it runs on: the card plugged in here and every card a machine of the person forwards here race, a
 file of age through PKCS#11 and the forwarded socket of p11-kit, a secret or a credential of FIDO2
 through `cymenixos card` on that machine over SSH, each asking for its PIN on the machine of its
-card, and the first card that answers wins.
+card. For a decryption and an unlock the first card that answers wins, since any one card opens
+them. The enrollment of `deploy`, `enroll` and `admit` waits for every card on every machine,
+asking the cards of one machine all at once, and takes the key of each, so every card that answers
+opens the disks; a card that already keeps the credential of the relying party keeps it, so a
+deployment that runs again derives the same keys.
 
 The installation consents to overwrite every disk the declaration names; a layer that agrees with
 the declaration stays, and an encryption no key of the installation opens is a contradiction it

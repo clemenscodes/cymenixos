@@ -202,7 +202,7 @@ fn file_system_container(prefix: &str, mount_point: &str) -> Container {
 
 fn subpool_factory(prefix: &str, volumes: Vec<Volume>) -> Subpool {
     let parts = SubpoolParts {
-        tools: tools_factory(prefix, &["probe", "creation"]),
+        tools: tools_factory(prefix, &["probe", "creation", "opening", "closing"]),
         volumes,
     };
     Subpool::from(parts)

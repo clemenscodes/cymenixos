@@ -8,7 +8,8 @@ fixed by rule: the high byte is the block of the flavor, which `grub_menu` deriv
 the flavor, and the low byte is the number of the generation modulo 256, so the generation 5 of
 `eac`, whose block is `ED`, is `BootED05`. The menu of GRUB starts that generation with
 `bootnext ED05`, which sets `BootNext` and restarts, so the firmware starts the generation once,
-without GRUB in its chain.
+without GRUB in its chain. Where the firmware keeps no `BootED05` or refuses `BootNext`, the entry
+starts the same generation through GRUB instead, as the menu of GRUB states.
 
 For every such flavor it yields the program `firmware-entry-<flavor>`, a step of the plan
 `signature`, which reads the list of firmware generations that the transition writes beside the

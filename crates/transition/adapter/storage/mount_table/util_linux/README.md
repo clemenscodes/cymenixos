@@ -8,7 +8,10 @@ is released with `umount`, and a tree of mounts with `umount --recursive` where 
 mount point. Every program that ends with an error yields an error with its invocation, its status
 and its standard error.
 
-Before an installation boots its generation below a root, it binds `/dev`, `/proc`, `/sys` and
-`/run` of the running system recursively into that root as slaves, so a step of that generation
+Before an installation boots its generation below a root, it mounts efivarfs at
+`/sys/firmware/efi/efivars` of the running system where the firmware offers it, where
+`/sys/firmware/efi` exists and nothing is mounted there yet, so the installation writes the entries
+of the firmware at once instead of leaving them to the next activation. It then binds `/dev`,
+`/proc`, `/sys` and `/run` of the running system recursively into that root as slaves, so a step of that generation
 reaches the devices of the machine, such as a card that signs the boot files, and the recursive
 unmount of the root at the end of the installation leaves the trees of the running system alone.

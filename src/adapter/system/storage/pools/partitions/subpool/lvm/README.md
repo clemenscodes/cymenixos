@@ -44,7 +44,8 @@ Its `installation` states `lvm-probe`, which finds a physical volume of LVM on e
 receives through `signature-probe`, refuses one of another group, and lists every volume of the
 group, `lvm-creation`, which creates the physical volumes, the group and every missing volume,
 every volume with a size first and the rest of the group last, `lvm-opening`, which activates the
-group, `lvm-closing`, which deactivates it where it exists, and `lvm-growth`, which grows every
+group, `lvm-closing`, which deactivates it where it exists and prints `lvm-closing: <group>
+deactivated`, and `lvm-growth`, which grows every
 physical volume to its grown partition with `pvresize`, so the group gains their free extents. Every call states
 `activation { udev_sync = 0 udev_rules = 0 } devices { obtain_device_list_from_udev = 0 }`, so
 the installation needs no rules of the device mapper.

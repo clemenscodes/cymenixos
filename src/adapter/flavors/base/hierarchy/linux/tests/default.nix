@@ -233,6 +233,21 @@ in
     ];
   }
   {
+    name =
+      "the hierarchy mounts efivarfs after the activation, which places the modules of the kernel,"
+      + " where the firmware offers it, so a start writes the entries of the firmware";
+    outcome = map mount_summary (
+      filter (step: step.name == "firmware_variables") activation_steps
+    );
+    expectation = [
+      {
+        name = "firmware_variables";
+        target = "/sys/firmware/efi/efivars";
+        predecessors = [ "activation" ];
+      }
+    ];
+  }
+  {
     name = "the hierarchy adapter receives no contribution";
     outcome = adapter.receivers;
     expectation = [ ];

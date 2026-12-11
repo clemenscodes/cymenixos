@@ -56,8 +56,20 @@ after the signature, its part `firmware_entry`, which places every generation of
 entry of the firmware, started from the boot files where the firmware reads them and from copies on
 the EFI system partition otherwise. The menu states `firmware`: the generations of
 such a flavor keep their place in the submenu of the flavor, and each runs `bootnext <number>`
-instead of loading a kernel, so GRUB sets `BootNext` to the entry of that generation and restarts,
-and the firmware starts it once; `BootOrder` keeps GRUB. The number of a generation is the block of
+first, so GRUB sets `BootNext` to the entry of that generation and restarts, and the firmware starts
+it once; `BootOrder` keeps GRUB. Where `bootnext` cannot, since the firmware has no such entry, as
+after an installation that wrote none, or refuses `BootNext`, it prints one line why and the entry
+goes on as every other entry does: it loads the kernel and the initramfs of the same generation
+with the same parameters through GRUB. `bootnext` notes the number it hands to the firmware in the
+variable `CymenixOSBootNext` of the vendor `6c2f5d1e-8a3b-4c7d-9e2f-1a5b7c9d3e4f` before it sets
+`BootNext`, and every start of a machine with such a flavor removes that variable in its step
+`firmware_attempt`, once the step `firmware_variables` of the hierarchy mounted efivarfs. Where
+GRUB finds it still naming the same entry, the firmware did not start that entry, such as an entry
+whose disk moved to another place on the bus or whose copy is gone, so `bootnext` removes it,
+prints one line and the entry starts through GRUB, instead of handing the broken entry to the
+firmware at every start without end. So the entry of a firmware flavor never strands the machine
+in the menu, even where the keyboard is dead at that point, as under the Fast Boot of MSI. The
+measurement predicts that start through GRUB as well. The number of a generation is the block of
 its flavor, 192 plus the first byte of the sha256 of the name of the flavor modulo 48, followed by
 the number of the generation modulo 256, and two flavors in one block are an error at
 `firmware_entries`. A GRUB without that partition, as `grub_bios` and `grub_libreboot`, refuses

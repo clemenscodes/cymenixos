@@ -103,8 +103,16 @@ settle in a work list, so subpools nest to any depth and no function calls itsel
 is on that disk through the report sink and asks the consent source; without consent for every
 contradicting disk it refuses with `StorageContradiction` before anything changes, and a disk the
 person consented to is the only one it overwrites. A pending migration refuses an installation,
-and a new encryption whose key no factor keeps refuses it too. Every opening it performs is closed
-again, also after an error.
+and a new encryption whose key no factor keeps refuses it too. Before an installation writes onto a
+disk it may overwrite, a disk the request or the person consented to, it releases what it or an
+earlier run that ended without its cleanup left open on the pools of that disk: it unmounts the
+tree below `/mnt` and the EFI system partition of the boot code, then runs the closing tool of
+every layer the declaration states there once, the deepest first, so a pool of ZFS is exported, a
+group of LVM deactivated and every encryption closed before anything of the disk is erased. Every
+closing tool leaves a layer that is not open as it is and prints a line for what it closes. At its
+end, also after an error, the installation unmounts the tree below `/mnt` first and then closes
+every opening it performed, in the reverse order, since a pool whose dataset is still mounted
+stays imported and keeps its encryption in use.
 
 The `Deployment` boots a generation on the running machine and refuses one whose change costs a
 migration or an installation while the storage on the disks does not agree with its declaration.

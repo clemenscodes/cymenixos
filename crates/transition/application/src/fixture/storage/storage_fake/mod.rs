@@ -268,8 +268,13 @@ impl ClosureStore for StorageFake {
 impl MountTable for StorageFake {
     type Error = FixtureError;
 
-    fn try_read_mount_presence(&self, _: &str) -> Result<MountPresence, Self::Error> {
-        Ok(MountPresence::Absence)
+    fn try_read_mount_presence(&self, path: &str) -> Result<MountPresence, Self::Error> {
+        let presence = if self.world.mounts.iter().any(|mount| mount == path) {
+            MountPresence::Presence
+        } else {
+            MountPresence::Absence
+        };
+        Ok(presence)
     }
 
     fn try_mount_system_partition(&self, _: &DevicePath, _: &str) -> Result<(), Self::Error> {
@@ -280,7 +285,9 @@ impl MountTable for StorageFake {
         Ok(())
     }
 
-    fn try_unmount_tree(&self, _: &str) -> Result<(), Self::Error> {
+    fn try_unmount_tree(&self, path: &str) -> Result<(), Self::Error> {
+        let run = format!("unmount {path}");
+        self.journal.borrow_mut().runs.push(run);
         Ok(())
     }
 

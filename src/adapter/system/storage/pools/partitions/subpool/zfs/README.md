@@ -22,7 +22,8 @@ and with presence otherwise, `zfs-creation`, which creates the pool where it doe
 refuses a partition that is not empty, `zfs-opening`, which imports the pool where it is not
 imported, and `zfs-closing`, which exports it unless a dataset of it is mounted, such as the root
 or the data at `/mnt/data` of the running system, since a running system never lets go of a pool it
-uses, so `cymenixos install --plan` reads a running machine without disturbing it. For every volume it states `zfs-volume-probe` and
+uses, so `cymenixos install --plan` reads a running machine without disturbing it, and prints
+`zfs-closing: <pool> exported` where it exports. For every volume it states `zfs-volume-probe` and
 `zfs-volume-creation`, which find and create the dataset. Every program loads the module `zfs`
 where the running kernel has not loaded it, from the modules of the running system or else from
 the module set of ZFS built for the kernel of nixpkgs, so an installer of CymenixOS needs no

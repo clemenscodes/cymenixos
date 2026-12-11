@@ -78,7 +78,12 @@ and at-spi2-core keep the paths of NixOS nixpkgs compiles into them, which reach
 machine of CymenixOS, since building them anew builds the whole system anew.
 `grub2_efi` gains the module `bootnext` of `foreign_code/grub-bootnext.patch`, whose command
 `bootnext <number>` sets `BootNext` to the entry `Boot<number>` of the firmware, where it exists, and
-restarts, since no command of GRUB writes that variable.
+restarts, since no command of GRUB writes that variable. Where the entry is absent or the firmware
+refuses the variable, it prints one line `bootnext: ...` and fails as a test fails, which GRUB
+neither prints as an error nor answers with a wait for a key, so the commands after it in the entry
+run at once. Before it sets `BootNext`, it writes the number into `CymenixOSBootNext` of the vendor
+`6c2f5d1e-8a3b-4c7d-9e2f-1a5b7c9d3e4f`, and where that variable still names the same entry at its
+next run, the firmware did not start the entry: it removes the variable and fails the same way.
 `efifs` and `volume_driver` are packages of the platform of their own, not fixes of nixpkgs: the
 drivers of UEFI of EfiFs and of the repository `volume-driver`, through which the firmware reads the
 file system of the boot files and the volume of LVM below it, as their own READMEs state; `efifs`

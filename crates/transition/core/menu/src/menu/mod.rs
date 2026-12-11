@@ -54,6 +54,25 @@ pub fn entry_path(flavor: &str, ordinal: usize) -> String {
     format!("{FLAVOR_GROUP_IDENTIFIER}>{flavor}>{flavor}-{ordinal}")
 }
 
+fn template_text(
+    template: &str,
+    entry: &BootEntry,
+    identifier: &str,
+    boot_number_text: &str,
+) -> String {
+    let title = entry.title();
+    let kernel = entry.kernel();
+    let initramfs = entry.initramfs();
+    let parameters = entry.parameters().join(" ");
+    template
+        .replace("@title@", title)
+        .replace("@identifier@", identifier)
+        .replace("@boot_number@", boot_number_text)
+        .replace("@kernel@", kernel)
+        .replace("@initramfs@", initramfs)
+        .replace("@parameters@", &parameters)
+}
+
 fn group_text(template: &str, title: &str, identifier: &str, entries: &str) -> String {
     template
         .replace("@title@", title)
@@ -93,26 +112,16 @@ impl Menu {
     }
 
     fn entry_text(&self, entry: &BootEntry, identifier: &str) -> String {
-        let title = entry.title();
         if let Some(firmware) = &self.firmware
             && let Some(boot_number) = self.maybe_boot_number(entry)
         {
+            let template = firmware.entry_template();
             let boot_number_text = boot_number.to_string();
-            return firmware
-                .entry_template()
-                .replace("@title@", title)
-                .replace("@identifier@", identifier)
-                .replace("@boot_number@", &boot_number_text);
+            return template_text(template, entry, identifier, &boot_number_text);
         }
-        let kernel = entry.kernel();
-        let initramfs = entry.initramfs();
-        let parameters = entry.parameters().join(" ");
-        self.entry_template
-            .replace("@title@", title)
-            .replace("@identifier@", identifier)
-            .replace("@kernel@", kernel)
-            .replace("@initramfs@", initramfs)
-            .replace("@parameters@", &parameters)
+        let template = self.entry_template.as_str();
+        let boot_number_text = String::new();
+        template_text(template, entry, identifier, &boot_number_text)
     }
 
     fn flavor_order(&self) -> Vec<&str> {
@@ -327,6 +336,35 @@ mod tests {
                            }\n\
                            }\n";
         assert_eq!(text, expectation);
+    }
+
+    #[test]
+    fn an_entry_of_a_firmware_flavor_names_its_start_through_the_bootloader_as_well() {
+        let mut flavors = BTreeMap::new();
+        flavors.insert("eac".to_owned(), 0xC3);
+        let parts = FirmwareParts {
+            entry_template: "bootnext @boot_number@ or @kernel@ @initramfs@ @parameters@\n"
+                .to_owned(),
+            flavors,
+        };
+        let firmware = Some(Firmware::from(parts));
+        let menu_parts = MenuParts {
+            header: String::new(),
+            entry_template: String::new(),
+            firmware,
+            group_template: None,
+            selection_template: None,
+            default_flavor: "eac".to_owned(),
+            entries: vec![entry_factory("eac", 5)],
+        };
+        let menu = Menu::from(menu_parts);
+
+        let text = menu.to_string();
+
+        assert_eq!(
+            text,
+            "bootnext C305 or /boot/eac-5/kernel /boot/eac-5/initramfs console=ttyS0\n"
+        );
     }
 
     #[test]

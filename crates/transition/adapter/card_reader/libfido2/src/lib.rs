@@ -1,6 +1,8 @@
+pub mod assertion_outcome;
 pub mod card_place;
 pub mod card_reach;
 pub mod child_registry;
+pub mod device_outcome;
 pub mod parts;
 pub mod place_outcome;
 pub mod race_decision;
@@ -25,12 +27,15 @@ use rustix::process::Signal;
 use rustix::process::kill_current_process_group;
 use transition_application::port::card_reader;
 use transition_application::port::card_reader::CardChallenge;
+use transition_application::port::card_reader::CardGathering;
 use transition_application::port::card_reader::CredentialAbsence;
 use transition_application::port::passphrase_source::PassphraseSource;
 
+use assertion_outcome::AssertionOutcome;
 use card_place::CardPlace;
 use card_reach::CardReach;
 use child_registry::ChildRegistry;
+use device_outcome::DeviceOutcome;
 use parts::CardReaderParts;
 use place_outcome::PlaceOutcome;
 use race_decision::RaceDecision;
@@ -46,12 +51,6 @@ const RUNTIME_VARIABLE: &str = "XDG_RUNTIME_DIR";
 const SECRET_PREFIX: &str = "cymenixos: secret ";
 const FORWARDED_SOCKETS: [&str; 2] = ["gnupg-remote/S.gpg-agent", "p11-kit-remote/pkcs11"];
 const SHELL_WORD_CHARACTERS: &str = "+/=._:-@";
-
-enum AssertionOutcome {
-    Secrets(Vec<String>),
-    CredentialAbsence,
-    Refusal,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Error {
@@ -164,7 +163,11 @@ pub fn card_request_words(request: &CardRequest<'_>) -> Vec<String> {
             words.extend(["credential".to_owned(), "--relying-party".to_owned()]);
             words.push((*relying_party).to_owned());
         }
-        CardRequest::Secret { challenge, absence } => {
+        CardRequest::Secret {
+            challenge,
+            absence,
+            gathering,
+        } => {
             words.extend(["secret".to_owned(), "--relying-party".to_owned()]);
             words.push(challenge.relying_party.clone());
             words.push("--salt".to_owned());
@@ -172,6 +175,10 @@ pub fn card_request_words(request: &CardRequest<'_>) -> Vec<String> {
             match absence {
                 CredentialAbsence::Omission => {}
                 CredentialAbsence::Creation => words.push("--creation".to_owned()),
+            }
+            match gathering {
+                CardGathering::Race => {}
+                CardGathering::Collection => words.push("--collection".to_owned()),
             }
         }
     }
@@ -186,7 +193,18 @@ pub enum CardRequest<'request> {
     Secret {
         challenge: &'request CardChallenge,
         absence: CredentialAbsence,
+        gathering: CardGathering,
     },
+}
+
+impl CardRequest<'_> {
+    #[must_use]
+    pub const fn gathering(&self) -> CardGathering {
+        match self {
+            Self::Credential { .. } => CardGathering::Collection,
+            Self::Secret { gathering, .. } => *gathering,
+        }
+    }
 }
 
 fn try_read_machines(runtime_directory: &Path) -> Result<Vec<String>, Error> {
@@ -244,6 +262,50 @@ pub fn maybe_winner(outcomes: &[PlaceOutcome]) -> Option<&PlaceOutcome> {
             .secrets
             .as_ref()
             .is_ok_and(|secrets| !secrets.is_empty())
+    })
+}
+
+#[must_use]
+pub fn collected_secrets(outcomes: &[PlaceOutcome]) -> Vec<String> {
+    let mut ordered_outcomes: Vec<&PlaceOutcome> = outcomes.iter().collect();
+    ordered_outcomes.sort_by_key(|outcome| outcome.position);
+    let mut collection = Vec::new();
+    for outcome in ordered_outcomes {
+        let Ok(secrets) = &outcome.secrets else {
+            continue;
+        };
+        for secret in secrets {
+            if !collection.contains(secret) {
+                collection.push(secret.clone());
+            }
+        }
+    }
+    collection
+}
+
+#[must_use]
+pub fn device_secrets(outcomes: &[DeviceOutcome]) -> Vec<String> {
+    let mut collection = Vec::new();
+    for outcome in outcomes {
+        let Ok(AssertionOutcome::Secrets { secrets }) = &outcome.assertion else {
+            continue;
+        };
+        for secret in secrets {
+            if !collection.contains(secret) {
+                collection.push(secret.clone());
+            }
+        }
+    }
+    collection
+}
+
+#[must_use]
+pub fn answer_presence(outcomes: &[DeviceOutcome]) -> bool {
+    outcomes.iter().any(|outcome| {
+        matches!(
+            &outcome.assertion,
+            Ok(AssertionOutcome::Secrets { secrets }) if !secrets.is_empty()
+        )
     })
 }
 
@@ -419,7 +481,8 @@ impl<P: PassphraseSource + Sync> CardReader<P> {
         let output = output.map_err(|error| program_error("fido2-assert", &error))?;
         if output.status.success() {
             let answer = String::from_utf8_lossy(&output.stdout).into_owned();
-            return Ok(AssertionOutcome::Secrets(secrets(&answer)));
+            let secrets = secrets(&answer);
+            return Ok(AssertionOutcome::Secrets { secrets });
         }
         let complaint = String::from_utf8_lossy(&output.stderr);
         if complaint.contains(CREDENTIAL_ABSENCE_ERROR) {
@@ -460,43 +523,129 @@ impl<P: PassphraseSource + Sync> CardReader<P> {
     }
 
     fn try_make_credential_here(&self, relying_party: &str) -> Result<(), Error> {
-        for device in self.try_list_devices()? {
-            self.try_make_device_credential(&device, relying_party)?;
+        let challenge = CardChallenge {
+            relying_party: relying_party.to_owned(),
+            salt: CLIENT_DATA_HASH.to_owned(),
+        };
+        let absence = CredentialAbsence::Creation;
+        let gathering = CardGathering::Collection;
+        let secrets = self.try_read_secrets_here(&challenge, absence, gathering)?;
+        if secrets.is_empty() {
+            let description = format!("no card keeps a credential of {relying_party}");
+            return Err(program_error("fido2", &description));
         }
         Ok(())
+    }
+
+    fn try_assert_devices(
+        &self,
+        devices: &[&CardDevice],
+        input: &str,
+        gathering: CardGathering,
+    ) -> Result<Vec<DeviceOutcome>, Error> {
+        let (sender, receiver) = mpsc::channel();
+        let mut outcomes = Vec::new();
+        std::thread::scope(|scope| {
+            let mut handles = Vec::new();
+            for (position, device) in devices.iter().enumerate() {
+                let device_sender = sender.clone();
+                handles.push(scope.spawn(move || {
+                    let assertion = self.try_assert(device, input);
+                    let outcome = DeviceOutcome {
+                        position,
+                        assertion,
+                    };
+                    device_sender
+                        .send(outcome)
+                        .map_err(|error| program_error("fido2", &error))
+                }));
+            }
+            drop(sender);
+            let mut decision = RaceDecision::Open;
+            for outcome in &receiver {
+                outcomes.push(outcome);
+                if gathering == CardGathering::Race
+                    && decision == RaceDecision::Open
+                    && answer_presence(&outcomes)
+                {
+                    decision = RaceDecision::Closed;
+                    self.children.stop_children();
+                }
+            }
+            for handle in handles {
+                match handle.join() {
+                    Ok(delivery) => delivery?,
+                    Err(_) => return Err(program_error("fido2", &"an asking thread panicked")),
+                }
+            }
+            Ok(())
+        })?;
+        outcomes.sort_by_key(|outcome| outcome.position);
+        Ok(outcomes)
     }
 
     fn try_read_secrets_here(
         &self,
         challenge: &CardChallenge,
         absence: CredentialAbsence,
+        gathering: CardGathering,
     ) -> Result<Vec<String>, Error> {
         let input = format!(
             "{CLIENT_DATA_HASH}\n{}\n{}\n",
             challenge.relying_party, challenge.salt
         );
-        let mut found_secrets = Vec::new();
         let relying_party = &challenge.relying_party;
-        for device in self.try_list_devices()? {
-            let request = format!(
+        let devices = self.try_list_devices()?;
+        let device_references: Vec<&CardDevice> = devices.iter().collect();
+        for device in &device_references {
+            note(&format!(
                 "{device}: reads the hmac-secret of the relying party {relying_party}. No PIN, \
                  touch the card."
-            );
-            note(&request);
-            let outcome = match self.try_assert(&device, &input)? {
-                AssertionOutcome::CredentialAbsence if absence == CredentialAbsence::Creation => {
-                    note(&format!(
-                        "{device}: keeps no credential of the relying party {relying_party}."
-                    ));
-                    self.try_make_device_credential(&device, relying_party)?;
-                    note(&request);
-                    self.try_assert(&device, &input)?
+            ));
+        }
+        let mut outcomes = self.try_assert_devices(&device_references, &input, gathering)?;
+        let mut errors = Vec::new();
+        if absence == CredentialAbsence::Creation {
+            let absent_devices: Vec<&CardDevice> = outcomes
+                .iter()
+                .filter(|outcome| {
+                    matches!(outcome.assertion, Ok(AssertionOutcome::CredentialAbsence))
+                })
+                .filter_map(|outcome| device_references.get(outcome.position).copied())
+                .collect();
+            let mut credential_devices = Vec::new();
+            for device in absent_devices {
+                note(&format!(
+                    "{device}: keeps no credential of the relying party {relying_party}."
+                ));
+                match self.try_make_device_credential(device, relying_party) {
+                    Ok(()) => credential_devices.push(device),
+                    Err(error) => errors.push(error),
                 }
-                outcome => outcome,
-            };
-            if let AssertionOutcome::Secrets(device_secrets) = outcome {
-                found_secrets.extend(device_secrets);
             }
+            for device in &credential_devices {
+                note(&format!(
+                    "{device}: reads the hmac-secret of the relying party {relying_party}. No \
+                     PIN, touch the card."
+                ));
+            }
+            let renewed_outcomes =
+                self.try_assert_devices(&credential_devices, &input, gathering)?;
+            outcomes.extend(renewed_outcomes);
+        }
+        for outcome in &outcomes {
+            if let Err(error) = &outcome.assertion {
+                errors.push(error.clone());
+            }
+        }
+        let found_secrets = device_secrets(&outcomes);
+        if found_secrets.is_empty() && !errors.is_empty() {
+            let descriptions: Vec<String> = errors.iter().map(ToString::to_string).collect();
+            let description = descriptions.join("; ");
+            return Err(program_error("fido2", &description));
+        }
+        for error in &errors {
+            eprintln!("error: {error}");
         }
         Ok(found_secrets)
     }
@@ -506,9 +655,11 @@ impl<P: PassphraseSource + Sync> CardReader<P> {
             CardRequest::Credential { relying_party } => self
                 .try_make_credential_here(relying_party)
                 .map(|()| vec![relying_party.to_owned()]),
-            CardRequest::Secret { challenge, absence } => {
-                self.try_read_secrets_here(challenge, absence)
-            }
+            CardRequest::Secret {
+                challenge,
+                absence,
+                gathering,
+            } => self.try_read_secrets_here(challenge, absence, gathering),
         }
     }
 
@@ -534,16 +685,43 @@ impl<P: PassphraseSource + Sync> CardReader<P> {
             remotes.push(remote);
         }
         let outcomes = self.race_outcomes(request, &places, remotes)?;
-        let Some(winner) = maybe_winner(&outcomes) else {
-            return Err(program_error(
-                "fido2",
-                &format!("no card answered: {name_text}"),
-            ));
-        };
-        if let Some(place) = places.get(winner.position) {
-            note(&format!("cymenixos: FIDO2 answered: {place}"));
+        let absence_error = program_error("fido2", &format!("no card answered: {name_text}"));
+        match request.gathering() {
+            CardGathering::Race => {
+                let Some(winner) = maybe_winner(&outcomes) else {
+                    return Err(absence_error);
+                };
+                if let Some(place) = places.get(winner.position) {
+                    note(&format!("cymenixos: FIDO2 answered: {place}"));
+                }
+                winner.secrets.clone()
+            }
+            CardGathering::Collection => {
+                let collection = collected_secrets(&outcomes);
+                if collection.is_empty() {
+                    return Err(absence_error);
+                }
+                let mut answering_positions: Vec<usize> = outcomes
+                    .iter()
+                    .filter(|outcome| {
+                        outcome
+                            .secrets
+                            .as_ref()
+                            .is_ok_and(|secrets| !secrets.is_empty())
+                    })
+                    .map(|outcome| outcome.position)
+                    .collect();
+                answering_positions.sort_unstable();
+                let answering_names: Vec<String> = answering_positions
+                    .iter()
+                    .filter_map(|position| places.get(*position))
+                    .map(ToString::to_string)
+                    .collect();
+                let answering_text = answering_names.join(", ");
+                note(&format!("cymenixos: FIDO2 answered: {answering_text}"));
+                Ok(collection)
+            }
         }
-        winner.secrets.clone()
     }
 
     fn race_outcomes(
@@ -601,7 +779,10 @@ impl<P: PassphraseSource + Sync> CardReader<P> {
             let mut decision = RaceDecision::Open;
             for outcome in &receiver {
                 outcomes.push(outcome);
-                if decision == RaceDecision::Open && maybe_winner(&outcomes).is_some() {
+                if request.gathering() == CardGathering::Race
+                    && decision == RaceDecision::Open
+                    && maybe_winner(&outcomes).is_some()
+                {
                     decision = RaceDecision::Closed;
                     let finished: Vec<usize> = outcomes.iter().map(|done| done.position).collect();
                     if !finished.contains(&0) {
@@ -647,14 +828,19 @@ impl<P: PassphraseSource + Sync> card_reader::CardReader for CardReader<P> {
         &self,
         challenge: &CardChallenge,
         absence: CredentialAbsence,
+        gathering: CardGathering,
     ) -> Result<Vec<String>, Self::Error> {
         match self.reach {
             CardReach::Here => {
                 watch_input();
-                self.try_read_secrets_here(challenge, absence)
+                self.try_read_secrets_here(challenge, absence, gathering)
             }
             CardReach::Everywhere => {
-                let request = CardRequest::Secret { challenge, absence };
+                let request = CardRequest::Secret {
+                    challenge,
+                    absence,
+                    gathering,
+                };
                 self.try_race(request)
             }
         }
@@ -717,6 +903,7 @@ mod tests {
         let request = CardRequest::Secret {
             challenge: &challenge,
             absence: CredentialAbsence::Creation,
+            gathering: CardGathering::Race,
         };
 
         let words = card_request_words(&request);
@@ -734,6 +921,112 @@ mod tests {
                 "--creation"
             ]
         );
+    }
+
+    #[test]
+    fn a_request_for_the_secrets_of_every_card_reaches_another_machine_with_collection() {
+        let challenge = CardChallenge {
+            relying_party: "oro".to_owned(),
+            salt: "AAEC".to_owned(),
+        };
+        let request = CardRequest::Secret {
+            challenge: &challenge,
+            absence: CredentialAbsence::Omission,
+            gathering: CardGathering::Collection,
+        };
+
+        let words = card_request_words(&request);
+
+        assert_eq!(
+            words,
+            [
+                "cymenixos",
+                "card",
+                "secret",
+                "--relying-party",
+                "oro",
+                "--salt",
+                "AAEC",
+                "--collection"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_request_for_a_credential_waits_for_every_card() {
+        let request = CardRequest::Credential {
+            relying_party: "oro",
+        };
+
+        let gathering = request.gathering();
+
+        assert_eq!(gathering, CardGathering::Collection);
+    }
+
+    #[test]
+    fn a_collection_takes_the_secrets_of_every_place_that_answers_in_the_order_of_the_places() {
+        let outcomes = [
+            outcome_factory(2, Ok(&["third", "first"])),
+            outcome_factory(1, Err("connection refused")),
+            outcome_factory(0, Ok(&["first", "second"])),
+            outcome_factory(3, Ok(&[])),
+        ];
+
+        let collection = collected_secrets(&outcomes);
+
+        assert_eq!(
+            collection,
+            vec!["first".to_owned(), "second".to_owned(), "third".to_owned()]
+        );
+    }
+
+    #[test]
+    fn the_secrets_of_the_devices_here_are_those_of_every_device_that_answers() {
+        let outcomes = [
+            DeviceOutcome {
+                position: 0,
+                assertion: Ok(AssertionOutcome::Refusal),
+            },
+            DeviceOutcome {
+                position: 1,
+                assertion: Ok(AssertionOutcome::Secrets {
+                    secrets: vec!["first".to_owned()],
+                }),
+            },
+            DeviceOutcome {
+                position: 2,
+                assertion: Ok(AssertionOutcome::CredentialAbsence),
+            },
+            DeviceOutcome {
+                position: 3,
+                assertion: Ok(AssertionOutcome::Secrets {
+                    secrets: vec!["second".to_owned()],
+                }),
+            },
+        ];
+
+        let found_secrets = device_secrets(&outcomes);
+
+        assert_eq!(found_secrets, vec!["first".to_owned(), "second".to_owned()]);
+        assert!(answer_presence(&outcomes));
+    }
+
+    #[test]
+    fn devices_without_a_credential_or_an_answer_end_no_race() {
+        let outcomes = [
+            DeviceOutcome {
+                position: 0,
+                assertion: Ok(AssertionOutcome::CredentialAbsence),
+            },
+            DeviceOutcome {
+                position: 1,
+                assertion: Err(program_error("fido2-assert", &"busy")),
+            },
+        ];
+
+        let presence = answer_presence(&outcomes);
+
+        assert!(!presence);
     }
 
     #[test]

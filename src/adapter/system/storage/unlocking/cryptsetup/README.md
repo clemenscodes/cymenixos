@@ -69,7 +69,8 @@ volume of LUKS is open, `luks-growth`, which grows an opened volume to its parti
 ext4 or btrfs instead of a header, it ends with the status `migration`, and `luks-encryption`
 encrypts the partition in place with `cryptsetup reencrypt --encrypt` in the `format` of the
 volume, giving the header the 32 MiB at the end of the partition that the file system gave up
-before, and adds the passphrase of the file it receives. Opening and closing leave a volume that is already open or closed as it is, and
+before, and adds the passphrase of the file it receives. Opening and closing leave a volume that is already open or closed as it is, `luks-closing` prints
+`luks-closing: <name> closed` where it closes one, and
 both run without the device manager of the system, as the initramfs does.
 
 A partition of a pool of several disks has a copy on every disk, and the pool states every copy

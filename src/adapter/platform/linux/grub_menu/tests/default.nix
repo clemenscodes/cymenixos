@@ -331,13 +331,45 @@ in
       + " bootnext, with a block of Boot numbers of that flavor and the list of its generations";
     outcome = {
       inherit (firmware_menu) flavors list_path;
-      bootnext = presence ".*bootnext @boot_number@.*" firmware_menu.entry_template;
     };
     expectation = {
       flavors.eac = 237;
       list_path = "/boot/grub/firmware-entries";
-      bootnext = true;
     };
+  }
+  {
+    name =
+      "a start of a machine with a firmware flavor removes the attempt of bootnext once efivarfs is"
+      + " mounted, so GRUB starts the entry of the firmware again at the next start";
+    outcome = map (step: {
+      inherit (step) name predecessors;
+    }) (builtins.head efi_entry_outcome.contributions).value.steps.start;
+    expectation = [
+      {
+        name = "boot_environment";
+        predecessors = [ "mount /boot/" ];
+      }
+      {
+        name = "firmware_attempt";
+        predecessors = [ "firmware_variables" ];
+      }
+    ];
+  }
+  {
+    name =
+      "an entry of a firmware flavor starts its generation through GRUB where bootnext finds no"
+      + " entry or the firmware refuses BootNext";
+    outcome = firmware_menu.entry_template;
+    expectation = ''
+      menuentry "@title@" --id @identifier@ {
+        bootnext @boot_number@
+        set gfxpayload=keep
+        linux @kernel@ @parameters@
+        if ! initrd @initramfs@; then
+          linux /cymenixos/refused
+        fi
+      }
+    '';
   }
   {
     name =

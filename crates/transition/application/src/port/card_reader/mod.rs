@@ -10,6 +10,12 @@ pub enum CredentialAbsence {
     Creation,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum CardGathering {
+    Race,
+    Collection,
+}
+
 pub trait CardReader {
     type Error: core::error::Error;
 
@@ -19,5 +25,6 @@ pub trait CardReader {
         &self,
         challenge: &CardChallenge,
         absence: CredentialAbsence,
+        gathering: CardGathering,
     ) -> Result<Vec<String>, Self::Error>;
 }

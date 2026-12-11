@@ -27,6 +27,7 @@ use transition_application::network_wake::NetworkWake;
 use transition_application::network_wake::WakeRequest;
 use transition_application::network_wake::parts::NetworkWakeParts;
 use transition_application::port::card_reader::CardChallenge;
+use transition_application::port::card_reader::CardGathering;
 use transition_application::port::card_reader::CredentialAbsence;
 use transition_application::port::package_store::ConfigurationOutput;
 use transition_application::port::package_store::ConfigurationRequest;
@@ -838,6 +839,7 @@ impl Program {
                 relying_party,
                 salt,
                 creation,
+                collection,
             } => {
                 let challenge = CardChallenge {
                     relying_party: relying_party.clone(),
@@ -848,15 +850,20 @@ impl Program {
                 } else {
                     CredentialAbsence::Omission
                 };
-                let outcome =
-                    self.card_access
-                        .try_read_secrets(&challenge, absence)
-                        .map(|secrets| {
-                            secrets
-                                .iter()
-                                .map(|secret| format!("secret {secret}"))
-                                .collect()
-                        });
+                let gathering = if *collection {
+                    CardGathering::Collection
+                } else {
+                    CardGathering::Race
+                };
+                let outcome = self
+                    .card_access
+                    .try_read_secrets(&challenge, absence, gathering)
+                    .map(|secrets| {
+                        secrets
+                            .iter()
+                            .map(|secret| format!("secret {secret}"))
+                            .collect()
+                    });
                 outcome_exit_code(outcome)
             }
             CardRequest::Credential { relying_party } => {

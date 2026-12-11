@@ -224,6 +224,7 @@ let
           if grep --quiet --line-regexp --fixed-strings "$group_name" \
             <<< "$group_names"; then
             lvm vgchange --quiet --quiet --config "$lvm_configuration" --activate n "$group_name"
+            echo "lvm-closing: $group_name deactivated"
           fi
         '';
       };

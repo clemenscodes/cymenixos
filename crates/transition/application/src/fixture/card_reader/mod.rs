@@ -2,6 +2,7 @@ use core::cell::RefCell;
 
 use crate::fixture::error::FixtureError;
 use crate::port::card_reader::CardChallenge;
+use crate::port::card_reader::CardGathering;
 use crate::port::card_reader::CardReader;
 use crate::port::card_reader::CredentialAbsence;
 
@@ -10,6 +11,7 @@ pub struct CardReaderFixture {
     secrets: Vec<String>,
     credentials: RefCell<Vec<String>>,
     challenges: RefCell<Vec<CardChallenge>>,
+    gatherings: RefCell<Vec<CardGathering>>,
 }
 
 impl CardReaderFixture {
@@ -27,6 +29,10 @@ impl CardReaderFixture {
     pub fn challenges(&self) -> Vec<CardChallenge> {
         self.challenges.borrow().clone()
     }
+
+    pub fn gatherings(&self) -> Vec<CardGathering> {
+        self.gatherings.borrow().clone()
+    }
 }
 
 impl CardReader for CardReaderFixture {
@@ -41,8 +47,10 @@ impl CardReader for CardReaderFixture {
         &self,
         challenge: &CardChallenge,
         absence: CredentialAbsence,
+        gathering: CardGathering,
     ) -> Result<Vec<String>, Self::Error> {
         self.challenges.borrow_mut().push(challenge.clone());
+        self.gatherings.borrow_mut().push(gathering);
         match absence {
             CredentialAbsence::Omission => {}
             CredentialAbsence::Creation => {

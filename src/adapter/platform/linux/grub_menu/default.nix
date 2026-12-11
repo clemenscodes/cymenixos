@@ -119,12 +119,14 @@ let
       block = digest_byte - digest_byte / firmware_block_count * firmware_block_count;
     in
     firmware_block_start + block;
-  firmware_template = ''
-    menuentry "@title@" --id @identifier@ {
-      bootnext @boot_number@
-    }
-  '';
   firmware_list_path = "/boot/grub/firmware-entries";
+  attempt_variable_name = "CymenixOSBootNext";
+  attempt_variable_guid = "6c2f5d1e-8a3b-4c7d-9e2f-1a5b7c9d3e4f";
+  attempt_variable_directory = "/sys/firmware/efi/efivars";
+  attempt_variable_file = concatStringsSep "-" [
+    "${attempt_variable_directory}/${attempt_variable_name}"
+    attempt_variable_guid
+  ];
   file_reading =
     { file_systems, mount_point }:
     let
@@ -300,6 +302,15 @@ let
           ++ map (line: "  " + line) (guarded_initrd "${file_root}@initramfs@")
           ++ [ "fi" ];
       initrd_text = concatMapStrings indented_line initrd_lines;
+      start_text = ''
+          set gfxpayload=keep
+        ${entry_commands}  linux ${file_root}@kernel@ @parameters@
+        ${initrd_text}'';
+      firmware_template = ''
+        menuentry "@title@" --id @identifier@ {
+          bootnext @boot_number@
+        ${start_text}}
+      '';
       signature_part = signature {
         settings = settings.signature or null;
         boot_directory = files.directory;
@@ -351,7 +362,7 @@ let
           transition = transition_steps;
           boot = boot_steps;
           signature = signature_steps;
-          start = [ environment_step ];
+          start = [ environment_step ] ++ attempt_steps;
         };
       };
       environment_path = "${dirOf menu_path}/grubenv";
@@ -375,6 +386,28 @@ let
           fi
         '';
       };
+      attempt_program = packages.writeShellApplication {
+        name = "firmware-attempt";
+        runtimeInputs = [
+          packages.coreutils
+          packages.e2fsprogs
+        ];
+        text = ''
+          attempt_file="${attempt_variable_file}"
+          if [ ! -e "$attempt_file" ]; then
+            exit 0
+          fi
+          chattr -i "$attempt_file"
+          rm "$attempt_file"
+          echo "firmware-attempt: ${attempt_variable_name} removed"
+        '';
+      };
+      attempt_steps = optional (firmware_entry_parts != { }) (
+        process.program_step "firmware_attempt"
+          "${attempt_program}/bin/firmware-attempt"
+          [ ]
+          [ "firmware_variables" ]
+      );
       environment_step =
         process.program_step "boot_environment"
           "${environment_program}/bin/boot-environment"
@@ -396,9 +429,7 @@ let
             + optionalString firmware_setup firmware_setup_text;
           entry_template = ''
             menuentry "@title@" --id @identifier@ {
-              set gfxpayload=keep
-            ${entry_commands}  linux ${file_root}@kernel@ @parameters@
-            ${initrd_text}}
+            ${start_text}}
           '';
           group_template = ''
             submenu "@title@" --id @identifier@ {

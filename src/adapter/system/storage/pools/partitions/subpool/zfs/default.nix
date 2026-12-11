@@ -153,6 +153,7 @@ let
           done <<< "$mounted_sources"
           if pool_presence "$pool_name"; then
             zpool export "$pool_name"
+            echo "zfs-closing: $pool_name exported"
           fi
         '';
       };

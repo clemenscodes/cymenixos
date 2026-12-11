@@ -339,7 +339,12 @@ let
           file = blank_file blank_disk;
           drive = "file=${file},if=none,${drive_options.fixed_disk},id=${role}";
           sectors = "logical_block_size=${sector_size},physical_block_size=${sector_size}";
-          device = "${device_name},drive=${role},serial=${serial},${sectors}";
+          slot = optionalString (blank_disk ? slot) ",addr=${blank_disk.slot}";
+          boot_index = optionalString (
+            blank_disk ? boot_index
+          ) ",bootindex=${toString blank_disk.boot_index}";
+          placement = "${slot}${boot_index}";
+          device = "${device_name},drive=${role},serial=${serial},${sectors}${placement}";
         in
         "-drive ${drive} -device ${device}";
       writing = disk_image.writing {
@@ -549,6 +554,12 @@ let
           firmware = "-bios ${firmware_image}";
           disk = "-boot c";
           uefi = "-bios ${uefi_firmware.fd}/FV/OVMF.fd -boot c";
+          persistent_uefi = concatStringsSep " " [
+            "-drive if=pflash,format=raw,unit=0,readonly=on,file=${persistent_code}"
+            "-drive if=pflash,format=raw,unit=1,file=${persistent_variable_file}"
+            "-action reboot=reset"
+            "-boot c"
+          ];
           optical_disc = "-boot d";
           kernel = "${kernel_arguments} -append '${kernel_command_line}'";
         };
@@ -639,6 +650,14 @@ let
             )
           }
           sources_${toString ordinal}=(${source_arguments boot})
+        '';
+        persistent_code = "${uefi_firmware.fd}/FV/OVMF_CODE.fd";
+        persistent_variable_file = "uefi_variables.fd";
+        persistent_source_presence = any (
+          boot: (boot.boot_source or boot_source) == "persistent_uefi"
+        ) boots;
+        persistent_variable_commands = optionalString persistent_source_presence ''
+          install --mode 0644 ${uefi_firmware.fd}/FV/OVMF_VARS.fd ${persistent_variable_file}
         '';
         secure_firmware = OVMF.override { secureBoot = true; };
         secure_code = "${secure_firmware.fd}/FV/OVMF_CODE.fd";
@@ -773,7 +792,8 @@ let
                 fi
               done
             }
-            ${disk_placement_commands}${blank_file_commands}${boot_list_commands}
+            ${disk_placement_commands}${blank_file_commands}
+            ${persistent_variable_commands}${boot_list_commands}
             ${initial_ramdisk_commands}
             qemu_running() {
               jobs -pr | grep --quiet --line-regexp "$qemu"

@@ -1,7 +1,6 @@
-diff -urN a/grub-core/commands/efi/bootnext.c b/grub-core/commands/efi/bootnext.c
 --- a/grub-core/commands/efi/bootnext.c	1970-01-01 01:00:00.000000000 +0100
-+++ b/grub-core/commands/efi/bootnext.c	2026-12-10 17:58:06.560699640 +0100
-@@ -0,0 +1,79 @@
++++ b/grub-core/commands/efi/bootnext.c	1970-01-01 01:00:00.000000000 +0100
+@@ -0,0 +1,130 @@
 +/* bootnext.c - Start a firmware entry once at the next start. */
 +/*
 + *  GRUB  --  GRand Unified Bootloader
@@ -23,6 +22,15 @@ diff -urN a/grub-core/commands/efi/bootnext.c b/grub-core/commands/efi/bootnext.
 +
 +GRUB_MOD_LICENSE ("GPLv3+");
 +
++/* The number of the entry the last bootnext handed to the firmware.  The
++   system that the entry starts removes it, so where it still names the same
++   entry, the firmware did not start that entry.  */
++#define ATTEMPT_VARIABLE "CymenixOSBootNext"
++
++static grub_guid_t cymenixos_guid =
++  { 0x6c2f5d1e, 0x8a3b, 0x4c7d,
++    { 0x9e, 0x2f, 0x1a, 0x5b, 0x7c, 0x9d, 0x3e, 0x4f } };
++
 +static grub_err_t
 +grub_cmd_bootnext (grub_command_t cmd __attribute__ ((unused)),
 +		   int argc, char **args)
@@ -34,6 +42,9 @@ diff -urN a/grub-core/commands/efi/bootnext.c b/grub-core/commands/efi/bootnext.
 +  char option_name[sizeof ("Boot0000")];
 +  void *option = NULL;
 +  grub_size_t option_size = 0;
++  void *attempt = NULL;
++  grub_size_t attempt_size = 0;
++  grub_uint16_t attempt_number = 0;
 +  grub_err_t status;
 +
 +  if (argc != 1)
@@ -50,17 +61,56 @@ diff -urN a/grub-core/commands/efi/bootnext.c b/grub-core/commands/efi/bootnext.
 +		       N_("expected four hexadecimal digits, found %s"), args[0]);
 +
 +  grub_snprintf (option_name, sizeof (option_name), "Boot%04lX", number);
++
++  grub_efi_get_variable (ATTEMPT_VARIABLE, &cymenixos_guid, &attempt_size,
++			 &attempt);
++  if (attempt != NULL)
++    {
++      if (attempt_size == sizeof (attempt_number))
++	grub_memcpy (&attempt_number, attempt, sizeof (attempt_number));
++      grub_free (attempt);
++      grub_efi_set_variable (ATTEMPT_VARIABLE, &cymenixos_guid, NULL, 0);
++      grub_errno = GRUB_ERR_NONE;
++      if (attempt_size == sizeof (attempt_number)
++	  && attempt_number == (grub_uint16_t) number)
++	{
++	  grub_printf ("bootnext: %s did not start at the last attempt\n",
++		       option_name);
++	  return grub_error (GRUB_ERR_TEST_FAILURE,
++			     N_("the firmware did not start %s"), option_name);
++	}
++    }
++
 +  grub_efi_get_variable (option_name, &global, &option_size, &option);
 +  grub_free (option);
 +  if (option == NULL)
-+    return grub_error (GRUB_ERR_FILE_NOT_FOUND,
-+		       N_("the firmware has no entry %s"), option_name);
++    {
++      grub_errno = GRUB_ERR_NONE;
++      grub_printf ("bootnext: no %s in the firmware\n", option_name);
++      return grub_error (GRUB_ERR_TEST_FAILURE,
++			 N_("the firmware has no entry %s"), option_name);
++    }
 +
 +  boot_next = (grub_uint16_t) number;
++  status = grub_efi_set_variable (ATTEMPT_VARIABLE, &cymenixos_guid,
++				  &boot_next, sizeof (boot_next));
++  if (status != GRUB_ERR_NONE)
++    {
++      grub_errno = GRUB_ERR_NONE;
++      grub_printf ("bootnext: %s refused by the firmware\n", ATTEMPT_VARIABLE);
++      return grub_error (GRUB_ERR_TEST_FAILURE,
++			 N_("the firmware refused %s"), ATTEMPT_VARIABLE);
++    }
 +  status = grub_efi_set_variable ("BootNext", &global, &boot_next,
 +				  sizeof (boot_next));
 +  if (status != GRUB_ERR_NONE)
-+    return status;
++    {
++      grub_errno = GRUB_ERR_NONE;
++      grub_printf ("bootnext: BootNext for %s refused by the firmware\n",
++		   option_name);
++      return grub_error (GRUB_ERR_TEST_FAILURE,
++			 N_("the firmware refused BootNext"));
++    }
 +
 +  grub_reboot ();
 +
@@ -81,9 +131,8 @@ diff -urN a/grub-core/commands/efi/bootnext.c b/grub-core/commands/efi/bootnext.
 +  if (cmd)
 +    grub_unregister_command (cmd);
 +}
-diff -urN a/grub-core/Makefile.core.def b/grub-core/Makefile.core.def
---- a/grub-core/Makefile.core.def	2026-12-10 17:58:06.557323711 +0100
-+++ b/grub-core/Makefile.core.def	2026-12-10 17:58:06.614466976 +0100
+--- a/grub-core/Makefile.core.def	2026-12-11 15:52:48.702953919 +0100
++++ b/grub-core/Makefile.core.def	2026-12-11 15:52:48.704593297 +0100
 @@ -843,6 +843,12 @@
  };
  

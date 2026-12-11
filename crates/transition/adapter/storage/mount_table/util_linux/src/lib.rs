@@ -30,6 +30,9 @@ const SYSTEM_TREE_MODE: u32 = 0o755;
 const SYSTEM_TREES: [&str; 4] = ["/dev", "/proc", "/sys", "/run"];
 const RECURSIVE_BIND_OPTION: &str = "--rbind";
 const RECURSIVE_SLAVE_OPTION: &str = "--make-rslave";
+const FIRMWARE_DIRECTORY: &str = "/sys/firmware/efi";
+const FIRMWARE_VARIABLE_DIRECTORY: &str = "/sys/firmware/efi/efivars";
+const FIRMWARE_VARIABLE_TYPE: &str = "efivarfs";
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy, Default)]
 pub struct MountTable;
@@ -89,6 +92,32 @@ fn try_run_program(program: &str, arguments: &[&str]) -> Result<(), Error> {
     }
 }
 
+impl MountTable {
+    fn try_mount_firmware_variables(self) -> Result<(), Error> {
+        let firmware_existence = Path::new(FIRMWARE_DIRECTORY)
+            .try_exists()
+            .map_err(|source| Error::Directory {
+                path: FIRMWARE_DIRECTORY.to_owned(),
+                description: source.to_string(),
+            })?;
+        if !firmware_existence {
+            return Ok(());
+        }
+        let presence =
+            mount_table::MountTable::try_read_mount_presence(&self, FIRMWARE_VARIABLE_DIRECTORY)?;
+        if presence == MountPresence::Presence {
+            return Ok(());
+        }
+        let arguments = [
+            TYPE_OPTION,
+            FIRMWARE_VARIABLE_TYPE,
+            FIRMWARE_VARIABLE_TYPE,
+            FIRMWARE_VARIABLE_DIRECTORY,
+        ];
+        try_run_program(MOUNT_PROGRAM, &arguments)
+    }
+}
+
 impl mount_table::MountTable for MountTable {
     type Error = Error;
 
@@ -132,6 +161,7 @@ impl mount_table::MountTable for MountTable {
     }
 
     fn try_bind_system_trees(&self, root: &str) -> Result<(), Self::Error> {
+        self.try_mount_firmware_variables()?;
         for tree in SYSTEM_TREES {
             let target = format!("{root}{tree}");
             DirBuilder::new()

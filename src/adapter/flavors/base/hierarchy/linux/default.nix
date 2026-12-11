@@ -17,6 +17,7 @@ let
   inherit (cymenixos.packages)
     concatText
     glibc_loader
+    kmod
     lib
     util-linux
     writeShellApplication
@@ -61,6 +62,29 @@ let
       {
         predecessors = [ "runtime" ];
       };
+  firmware_variable_program = writeShellApplication {
+    name = "firmware-variables";
+    runtimeInputs = [
+      kmod
+      util-linux
+    ];
+    text = ''
+      variable_directory="$1"
+      if [ ! -d "''${variable_directory%/*}" ]; then
+        exit 0
+      fi
+      if mountpoint --quiet "$variable_directory"; then
+        exit 0
+      fi
+      modprobe efivarfs
+      mount --types efivarfs efivarfs "$variable_directory"
+    '';
+  };
+  firmware_variable_step =
+    program_step "firmware_variables"
+      "${firmware_variable_program}/bin/firmware-variables"
+      [ "/sys/firmware/efi/efivars" ]
+      [ "activation" ];
   terminal_mount_invocation = process.invocation "${util-linux}/bin/mount" [
     "--types"
     "devpts"
@@ -341,6 +365,7 @@ adapter {
             control_group_step
             crash_record_step
             security_record_step
+            firmware_variable_step
             activation_step
           ]
           ++ preparation_steps

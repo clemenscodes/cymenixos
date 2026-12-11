@@ -143,15 +143,18 @@ is decrypted through PKCS#11, with the card here and every card forwarded below
 of its own machine, and the first card that decrypts wins. An hmac-secret or a credential of FIDO2
 is asked of the cards here and, over SSH as `ssh <machine>`, of the cards of every machine below
 `$XDG_RUNTIME_DIR/gnupg-remote` or `$XDG_RUNTIME_DIR/p11-kit-remote`, through `cymenixos card` on
-that machine, so the touch and the FIDO2 PIN happen where the card is, and for every request the
-first machine whose cards answer wins. Where only the card here is reachable, every request behaves
-as it did without the race.
+that machine, so the touch and the FIDO2 PIN happen where the card is. The unlocking takes the
+first machine whose cards answer, since any one card opens the disks, while `deploy`, `enroll` and
+`admit` wait for every machine and take every card that answers, so every card reachable from the
+desk of the person opens the disks afterwards. Where only the card here is reachable, nothing races.
 
 `cymenixos card secret --relying-party <relying party> --salt <salt>` asks every card of FIDO2
 plugged into this machine for the hmac-secret of its credential of that relying party and prints
 each as a line `cymenixos: secret <secret>`, with `--creation` it first makes the credential on a
-card that keeps none, and `cymenixos card credential --relying-party <relying party>` makes the
-credential on every card plugged in here; both ask only the cards here, and where their standard
+card that keeps none, and with `--collection` it waits for every card, where it otherwise takes the
+first card that answers. `cymenixos card credential --relying-party <relying party>` makes the
+credential on every card plugged in here that keeps none and keeps the credential of every other
+card as it is; both ask only the cards here, all of them at once, and where their standard
 input is no terminal, they end with it, so the client of a race stops them by closing the session.
 `cymenixos card decryption <file>` races every card for the file of age and prints the secret byte
 for byte to the standard output, and with `--place <place>`, `here` or the name of a machine whose

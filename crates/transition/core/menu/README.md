@@ -18,7 +18,9 @@ header, as a bootloader that knows no groups demands.
 The `Firmware` of a menu, where it has one, maps every flavor the firmware starts itself, such as
 `eac`, to a byte, and states the template of its entries. Every entry of such a flavor, also the
 entry `default` at the top, takes that template instead of the template of an entry, with the
-placeholders `@title@`, `@identifier@` and `@boot_number@`. The `BootNumber` of an entry is the number of its entry
+placeholders `@title@`, `@identifier@` and `@boot_number@`, and also `@kernel@`, `@initramfs@` and
+`@parameters@`, so the entry starts the same generation through the bootloader where the firmware
+cannot start it. The `BootNumber` of an entry is the number of its entry
 `Boot####` of the firmware, four upper case hexadecimal digits: the byte of its flavor, then its
 ordinal modulo 256, so generation 5 of a flavor with the byte `C3` is `C305`. The order and the
 nesting of the menu stay the same. The `FirmwareList` of a menu has one line for every entry of a

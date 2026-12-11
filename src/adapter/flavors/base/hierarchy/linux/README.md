@@ -72,7 +72,12 @@ the TPM are readable, lets `cymenixos activate` place every entry, realize the a
 current one, creates `/run/lock` with the command `directory_creation`, writes the cache of the
 loader with `ldconfig`, follows every step of `steps.start` and every step of `steps.transition`,
 then every step of `steps.completion`, which follows every other step of the plan, and hands off
-to the program of the init of its flavor. The plan `switch` follows the transition and the
+to the program of the init of its flavor. After the activation, which places the modules of the
+kernel, the step `firmware_variables` mounts efivarfs at `/sys/firmware/efi/efivars` where the
+firmware offers it, where `/sys/firmware/efi` exists, loading its module first with `modprobe`,
+since the kernel does not load the module of a file system by itself where it finds no
+`/sbin/modprobe`, so every machine and the system in memory of a deployment read and write the
+variables of the firmware, such as the entries of a flavor the firmware starts. The plan `switch` follows the transition and the
 completion steps alone, after `cymenixos switch` has activated the generation, so the services
 of the new generation start only once its steps are done, and it marks the points
 `runtime` and `activation` with the command `marker` of the userland. A contributed step follows the

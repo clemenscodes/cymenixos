@@ -346,6 +346,7 @@ let
           name="$1"
           if [ -e "/dev/mapper/$name" ]; then
             DM_DISABLE_UDEV=1 cryptsetup close "$name"
+            echo "luks-closing: $name closed"
           fi
         '';
       };

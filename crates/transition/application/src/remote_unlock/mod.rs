@@ -4,6 +4,7 @@ pub mod parts;
 use crate::Error;
 use crate::composition::Composition;
 use crate::port::card_reader::CardChallenge;
+use crate::port::card_reader::CardGathering;
 use crate::port::card_reader::CardReader;
 use crate::port::card_reader::CredentialAbsence;
 use crate::port::passphrase_source::PassphraseSource;
@@ -63,11 +64,13 @@ fn try_derive_keys<K: CardReader>(
     card_reader: &K,
     passphrase: &str,
     challenges: &[CardChallenge],
+    absence: CredentialAbsence,
+    gathering: CardGathering,
 ) -> Result<Vec<String>, Error> {
     let mut keys = Vec::new();
     for challenge in challenges {
         let secrets = card_reader
-            .try_read_secrets(challenge, CredentialAbsence::Omission)
+            .try_read_secrets(challenge, absence, gathering)
             .map_err(|error| unlock_error(&error))?;
         keys.extend(secrets.iter().map(|secret| derived_key(passphrase, secret)));
     }
@@ -97,7 +100,15 @@ pub fn try_answer_challenge<R: RemoteHost, K: CardReader, P: PassphraseSource>(
         .passphrase_source
         .try_read_passphrase(&prompt)
         .map_err(|error| unlock_error(&error))?;
-    let keys = try_derive_keys(ports.card_reader, &passphrase, &stated_challenges)?;
+    let absence = CredentialAbsence::Omission;
+    let gathering = CardGathering::Race;
+    let keys = try_derive_keys(
+        ports.card_reader,
+        &passphrase,
+        &stated_challenges,
+        absence,
+        gathering,
+    )?;
     let line = format!("{KEY_PREFIX}{}", keys.join(" "));
     ports
         .remote_host
@@ -124,9 +135,6 @@ impl<C: Composition> RemoteUnlock<C> {
         challenge: &CardChallenge,
         encrypted_passphrase: Option<&str>,
     ) -> Result<Vec<String>, Error> {
-        self.card_reader
-            .try_make_credential(&challenge.relying_party)
-            .map_err(|error| unlock_error(&error))?;
         let passphrase = match encrypted_passphrase {
             Some(encrypted_file) => self
                 .secret_decryption
@@ -137,10 +145,15 @@ impl<C: Composition> RemoteUnlock<C> {
                 .try_read_new_passphrase("Passphrase: ")
                 .map_err(|error| unlock_error(&error))?,
         };
+        let challenges = core::slice::from_ref(challenge);
+        let absence = CredentialAbsence::Creation;
+        let gathering = CardGathering::Collection;
         try_derive_keys(
             &self.card_reader,
             &passphrase,
-            core::slice::from_ref(challenge),
+            challenges,
+            absence,
+            gathering,
         )
     }
 }
@@ -199,6 +212,7 @@ mod tests {
             salt: SALT.to_owned(),
         };
         assert_eq!(unlock.card_reader.challenges(), vec![challenge]);
+        assert_eq!(unlock.card_reader.gatherings(), vec![CardGathering::Race]);
     }
 
     #[test]
@@ -234,7 +248,7 @@ mod tests {
     }
 
     #[test]
-    fn an_enrollment_makes_a_credential_and_yields_the_derived_key() {
+    fn an_enrollment_asks_every_card_and_makes_a_credential_only_where_a_card_keeps_none() {
         let unlock = unlock_factory("", &["first"]);
         let challenge = CardChallenge {
             relying_party: "cymenixos".to_owned(),
@@ -246,7 +260,11 @@ mod tests {
         assert_eq!(outcome, Ok(vec![derived_key("test-passphrase", "first")]));
         assert_eq!(
             unlock.card_reader.credentials(),
-            vec!["cymenixos".to_owned()]
+            vec!["cymenixos where absent".to_owned()]
+        );
+        assert_eq!(
+            unlock.card_reader.gatherings(),
+            vec![CardGathering::Collection]
         );
     }
 }

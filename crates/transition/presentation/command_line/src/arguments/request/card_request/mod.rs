@@ -9,6 +9,8 @@ pub enum CardRequest {
         salt: String,
         #[arg(long)]
         creation: bool,
+        #[arg(long)]
+        collection: bool,
     },
     Credential {
         #[arg(long)]

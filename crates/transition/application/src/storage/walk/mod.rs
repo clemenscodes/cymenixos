@@ -172,15 +172,108 @@ impl<C: StorageComposition> Walk<'_, C> {
 
     pub(crate) fn try_finish(&mut self, result: Result<(), Error>) -> Result<(), Error> {
         let closing_result = self.try_close_openings();
-        match (result, closing_result) {
-            (Err(error), Err(closing_error)) => {
-                let line = format!("error: {closing_error}");
+        self.combined_result(result, closing_result)
+    }
+
+    pub(crate) fn try_finish_installation(
+        &mut self,
+        result: Result<(), Error>,
+    ) -> Result<(), Error> {
+        let unmount_result = self.try_unmount_tree(INSTALLATION_ROOT);
+        let combined_result = self.combined_result(result, unmount_result);
+        self.try_finish(combined_result)
+    }
+
+    fn combined_result(
+        &self,
+        result: Result<(), Error>,
+        later_result: Result<(), Error>,
+    ) -> Result<(), Error> {
+        match (result, later_result) {
+            (Err(error), Err(later_error)) => {
+                let line = format!("error: {later_error}");
                 self.service.report_sink().record_line(&line);
                 Err(error)
             }
             (Err(error), Ok(())) | (Ok(()), Err(error)) => Err(error),
             (Ok(()), Ok(())) => Ok(()),
         }
+    }
+
+    fn try_unmount_tree(&self, path: &str) -> Result<(), Error> {
+        let mount_table = self.service.mount_table();
+        let presence = mount_table
+            .try_read_mount_presence(path)
+            .map_err(|error| storage_error("mount table", &error))?;
+        if presence == MountPresence::Absence {
+            return Ok(());
+        }
+        mount_table
+            .try_unmount_tree(path)
+            .map_err(|error| storage_error("mount table", &error))?;
+        let line = format!("unmounted {path}");
+        self.service.report_sink().record_line(&line);
+        Ok(())
+    }
+
+    pub(crate) fn try_release_layers(&self) -> Result<(), Error> {
+        if self.consents.is_empty() {
+            return Ok(());
+        }
+        self.try_unmount_tree(SYSTEM_PARTITION_DIRECTORY)?;
+        self.try_unmount_tree(INSTALLATION_ROOT)?;
+        let mut closings = Vec::new();
+        for pool in self.declaration.pools() {
+            let overwrite_presence = pool
+                .roles()
+                .iter()
+                .filter_map(|role| self.declaration.maybe_disk(role))
+                .any(|disk| self.consents.contains(disk.serial()));
+            if !overwrite_presence {
+                continue;
+            }
+            for partition in pool.partitions() {
+                let container = partition.container();
+                let container_closings = self.layer_closings(container);
+                closings.extend(container_closings);
+            }
+        }
+        while let Some(closing) = closings.pop() {
+            let Closing { tool, arguments } = closing;
+            self.try_run(&tool, &arguments)?;
+        }
+        Ok(())
+    }
+
+    fn layer_closings(&self, container: &Container) -> Vec<Closing> {
+        let unlocking_closing = self
+            .declaration
+            .maybe_unlocking()
+            .and_then(|unlocking| unlocking.tools().maybe_closing());
+        let mut closings = Vec::new();
+        let mut containers = vec![container];
+        while let Some(current) = containers.pop() {
+            if let Some(tool) = unlocking_closing {
+                for opening in current.openings() {
+                    closings.push(Closing {
+                        tool: tool.clone(),
+                        arguments: vec![opening.mapper_name().to_string()],
+                    });
+                }
+            }
+            let Some(subpool) = current.maybe_subpool() else {
+                continue;
+            };
+            if let Some(tool) = subpool.tools().maybe_closing() {
+                closings.push(Closing {
+                    tool: tool.clone(),
+                    arguments: Vec::new(),
+                });
+            }
+            let volume_containers = subpool.volumes().iter().map(Volume::container);
+            containers.extend(volume_containers);
+        }
+        closings
     }
 
     fn try_close_openings(&mut self) -> Result<(), Error> {
@@ -1409,6 +1502,7 @@ impl<C: StorageComposition> Walk<'_, C> {
 mod tests {
     use domain_driven_design_core::command::SynchronousCommandHandler;
 
+    use crate::fixture::storage::declaration_factory::STORAGE_SERIAL;
     use crate::fixture::storage::declaration_factory::encrypted_volume_declaration_factory;
     use crate::fixture::storage::declaration_factory::nested_declaration_factory;
     use crate::fixture::storage::declaration_factory::table_factory;
@@ -1501,6 +1595,74 @@ mod tests {
                 "created unlocking system.disk.home",
                 "created file system system.disk.home",
             ]
+        );
+    }
+
+    #[test]
+    fn an_installation_over_a_disk_releases_every_declared_layer_deepest_first_before_it_writes() {
+        let world = StorageWorld {
+            mounts: vec![String::from(INSTALLATION_ROOT)],
+            ..StorageWorld::default()
+        };
+        let parts = ServiceFixtureParts {
+            declaration: encrypted_volume_declaration_factory(),
+            table: Some(table_factory()),
+            world,
+        };
+        let fixture = ServiceFixture::from(parts);
+        let request = InstallationRequest {
+            consents: vec![Serial::from(STORAGE_SERIAL)],
+            ..installation_request()
+        };
+
+        let outcome = fixture.service.dispatch_command(request);
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        let journal = fixture.journal.borrow();
+        let release_runs: Vec<&str> = journal.runs.iter().take(5).map(String::as_str).collect();
+        assert_eq!(
+            release_runs,
+            vec![
+                "unmount /mnt",
+                "zfs-pool-closing ",
+                "unlocking-closing system-disk-vault",
+                "unlocking-closing system-disk-home",
+                "lvm-closing ",
+            ]
+        );
+        assert_eq!(
+            journal.runs.last().map(String::as_str),
+            Some("unmount /mnt")
+        );
+    }
+
+    #[test]
+    fn an_installation_that_overwrites_no_disk_releases_nothing() {
+        let world = StorageWorld {
+            mounts: vec![String::from(INSTALLATION_ROOT)],
+            ..StorageWorld::default()
+        };
+        let parts = ServiceFixtureParts {
+            declaration: encrypted_volume_declaration_factory(),
+            table: Some(table_factory()),
+            world,
+        };
+        let fixture = ServiceFixture::from(parts);
+
+        let outcome = fixture.service.dispatch_command(installation_request());
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        let journal = fixture.journal.borrow();
+        let closing_runs: Vec<&str> = journal
+            .runs
+            .iter()
+            .map(String::as_str)
+            .filter(|run| run.contains("-closing"))
+            .collect();
+        assert_eq!(closing_runs, Vec::<&str>::new());
+        assert_ne!(
+            journal.runs.first().map(String::as_str),
+            Some("unmount /mnt")
         );
     }
 

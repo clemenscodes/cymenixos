@@ -7,6 +7,7 @@ use transition_core_storage_layer::finding::Finding;
 pub struct StorageWorld {
     pub signatures: BTreeMap<String, String>,
     pub findings: BTreeMap<String, Finding>,
+    pub mounts: Vec<String>,
     pub consent: Consent,
 }
 
@@ -15,6 +16,7 @@ impl Default for StorageWorld {
         Self {
             signatures: BTreeMap::new(),
             findings: BTreeMap::new(),
+            mounts: Vec::new(),
             consent: Consent::Refusal,
         }
     }

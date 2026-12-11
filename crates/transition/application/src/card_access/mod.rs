@@ -3,6 +3,7 @@ pub mod parts;
 use crate::Error;
 use crate::composition::Composition;
 use crate::port::card_reader::CardChallenge;
+use crate::port::card_reader::CardGathering;
 use crate::port::card_reader::CardReader;
 use crate::port::card_reader::CredentialAbsence;
 use crate::port::secret_decryption::SecretDecryption;
@@ -43,9 +44,10 @@ impl<C: Composition> CardAccess<C> {
         &self,
         challenge: &CardChallenge,
         absence: CredentialAbsence,
+        gathering: CardGathering,
     ) -> Result<Vec<String>, Error> {
         self.card_reader
-            .try_read_secrets(challenge, absence)
+            .try_read_secrets(challenge, absence, gathering)
             .map_err(|error| card_error(&error))
     }
 
@@ -77,8 +79,10 @@ mod tests {
             relying_party: "oro".to_owned(),
             salt: "AAEC".to_owned(),
         };
+        let absence = CredentialAbsence::Omission;
+        let gathering = CardGathering::Collection;
 
-        let secrets = access.try_read_secrets(&challenge, CredentialAbsence::Omission);
+        let secrets = access.try_read_secrets(&challenge, absence, gathering);
 
         assert_eq!(secrets, Ok(vec!["first".to_owned(), "second".to_owned()]));
     }

@@ -43,7 +43,12 @@ stick in the boot menu of a real BIOS, and a blank disk never comes before them.
 With the `boot_source` `secure_uefi`, QEMU starts OVMF built with Secure Boot, its code read only
 and the store of its variables from `firmware_variables`, of the gate or of a single boot, in a
 snapshot, so every boot starts from the same keys and a gate states the keys of Secure Boot as a
-file of variables. With `trusted_platform_module`, every boot of the gate has a TPM 2.0 of
+file of variables. With the `boot_source` `persistent_uefi`, QEMU starts OVMF with its code read
+only and the store of its variables in `uefi_variables.fd` of the build directory, a copy of the
+empty store of OVMF that every boot of the gate with that source shares, and a reset of the machine
+restarts it in place instead of ending QEMU, so an entry of the firmware that one boot writes, such
+as the `Boot####` of a generation, and a `BootNext` that GRUB sets before its reset take effect in
+the boots after it, as on a real machine. With `trusted_platform_module`, every boot of the gate has a TPM 2.0 of
 `swtpm` behind `tpm-tis`, whose state lives in the build directory across all boots of the gate,
 and the `uefi` start is an OVMF built with its measurements, so a gate seals and unseals across
 starts.
@@ -95,7 +100,11 @@ file `<role>.raw` of that size before the first boot and attaches it as a fixed 
 serial, as an installer finds a new disk of a real machine. A blank disk may name its
 `controller`, `nvme` for a controller of NVMe, `virtio` or `ahci` as `disk_bus` by default, which
 the gate adds where `disk_bus` names another, and its
-`sector_size`, 512 bytes by default and 4096 for a disk of native 4K sectors, and its `image`, a
+`sector_size`, 512 bytes by default and 4096 for a disk of native 4K sectors, its `slot`, the
+address of its device on the bus of PCI, such as `0x10`, so the disk keeps the place a firmware
+names in its entries across boots that attach other disks beside it, as a disk of a real machine
+does, its `boot_index`, the place of the disk in the order in which the firmware tries the
+devices, so the firmware starts it before the network, and its `image`, a
 raw image the disk starts with in place of emptiness, such as a disk of data that an install must
 keep. The first boot takes the
 `probe_bound_seconds` of the gate. The gate reports the time of every boot, such as `nani: boot 2 ready after 9.4s (limit 20s),

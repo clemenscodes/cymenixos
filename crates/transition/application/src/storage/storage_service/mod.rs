@@ -380,7 +380,7 @@ impl<C: StorageComposition> StorageService<C> {
             Phase::Creation,
         );
         let installation_result = self.try_install_steps(&mut walk, &declaration, request);
-        walk.try_finish(installation_result)?;
+        walk.try_finish_installation(installation_result)?;
         Ok(walk.plan())
     }
 
@@ -390,6 +390,7 @@ impl<C: StorageComposition> StorageService<C> {
         declaration: &Declaration,
         request: &InstallationRequest,
     ) -> Result<(), Error> {
+        walk.try_release_layers()?;
         walk.try_walk_layers()?;
         walk.try_mount_file_systems()?;
         walk.try_settle_root_layers()?;
@@ -410,10 +411,7 @@ impl<C: StorageComposition> StorageService<C> {
             .try_bind_system_trees(INSTALLATION_ROOT)
             .map_err(|error| storage_error("mount table", &error))?;
         self.transition.try_boot(&request.generation)?;
-        walk.try_install_boot_code(INSTALLATION_ROOT)?;
-        self.mount_table
-            .try_unmount_tree(INSTALLATION_ROOT)
-            .map_err(|error| storage_error("mount table", &error))
+        walk.try_install_boot_code(INSTALLATION_ROOT)
     }
 
     fn try_migrate(&self, request: MigrationRequest) -> Result<StoragePlan, Error> {
