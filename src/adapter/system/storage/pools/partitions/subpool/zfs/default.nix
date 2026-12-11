@@ -270,10 +270,13 @@ adapter {
         };
         volumes = dependencies.volumes.entries;
         container_drivers = if device == null then null else device.firmware_drivers;
+        container_boot_device =
+          if device == null then null else device.boot_device or null;
         volume_device = volume: _: {
           path = "${node.name}/${volume}";
           step = step_name;
           firmware_drivers = container_drivers;
+          boot_device = container_boot_device;
         };
         installation = installation_programs {
           pool_name = node.name;
@@ -285,6 +288,7 @@ adapter {
         interface = {
           devices = mapAttrs volume_device volumes;
           volume_kind = "dataset";
+          label = node.name;
           inherit (settings) compatibility;
           inherit installation;
         };

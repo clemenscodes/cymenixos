@@ -119,7 +119,10 @@ let
         name = "system";
         volumes.root = {
           size = "1G";
-          filesystem.adapter = "ext4";
+          filesystem = {
+            adapter = "ext4";
+            adapters.ext4.uuid = "3f8e1c2a-5b7d-4e9f-8a1b-2c3d4e5f6a7b";
+          };
         };
       };
     };

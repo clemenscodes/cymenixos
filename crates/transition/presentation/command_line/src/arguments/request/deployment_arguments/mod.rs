@@ -24,4 +24,6 @@ pub struct DeploymentArguments {
     pub passphrase_file: Option<String>,
     #[arg(long = "secret", value_name = "SOURCE:TARGET")]
     pub secrets: Vec<SecretPlacement>,
+    #[arg(long)]
+    pub partial_cards: bool,
 }

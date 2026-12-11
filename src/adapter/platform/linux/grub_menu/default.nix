@@ -44,6 +44,18 @@ let
   firmware_driver = import ./firmware_driver {
     inherit packages process load_option;
   };
+  identity_error =
+    mount_point:
+    cymenixos.error.mismatch.type {
+      path = [
+        "files"
+        "mount_point"
+      ];
+      expectation =
+        "a file system of the boot files that declares its identity, the uuid of ext4 or btrfs,"
+        + " the volume_identifier of vfat or the pool of ZFS, by which GRUB finds it";
+      finding = "the file system at ${mount_point} without an identity";
+    };
   firmware_entry_error =
     flavor:
     cymenixos.error.mismatch.type {
@@ -129,8 +141,9 @@ let
     { file_systems, mount_point }:
     let
       boot_presence = file_system: file_system.mount_point == mount_point;
+      boot_file_systems = filter boot_presence file_systems;
       boot_file_system = head (
-        filter boot_presence file_systems
+        boot_file_systems
         ++ [
           {
             root = "";
@@ -142,6 +155,9 @@ let
     in
     {
       inherit (boot_file_system) root;
+      boot_device = boot_file_system.boot_device or null;
+      identity = boot_file_system.identity or null;
+      declaration_presence = boot_file_systems != [ ];
       mount_plan = boot_file_system.mount_plan or "start";
       inherit reading;
       images = if reading then unique boot_file_system.firmware_drivers else [ ];
@@ -431,6 +447,11 @@ let
     {
       errors = firmware_entry_errors ++ firmware_collision_errors;
       menu_search_path = menu_location menu_path;
+      menu_search_hint = boot_reading.boot_device;
+      menu_search_identity = boot_reading.identity;
+      menu_search_errors = optional (
+        boot_reading.declaration_presence && boot_reading.identity == null
+      ) (identity_error files.mount_point);
       interface = {
         menu = {
           path = menu_path;

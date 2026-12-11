@@ -2,7 +2,10 @@ pub mod parts;
 
 use cryptoki::context::CInitializeArgs;
 use cryptoki::context::CInitializeFlags;
+use cryptoki::context::Function;
 use cryptoki::context::Pkcs11;
+use cryptoki::error::Error as TokenError;
+use cryptoki::error::RvError;
 use cryptoki::mechanism::Mechanism;
 use cryptoki::mechanism::elliptic_curve::EcKdf;
 use cryptoki::mechanism::elliptic_curve::Ecdh1DeriveParams;
@@ -27,6 +30,7 @@ use parts::TokenSessionParts;
 
 const UNCOMPRESSED_BYTES: usize = 65;
 const WRAPPED_POINT_BYTES: usize = 67;
+const TOUCH_RETRIES: u32 = 3;
 
 pub struct TokenSession<'source, P: PassphraseSource> {
     context: Pkcs11,
@@ -34,6 +38,13 @@ pub struct TokenSession<'source, P: PassphraseSource> {
     place: &'source TokenPlace,
     encrypted_file: &'source str,
     passphrase_source: &'source P,
+}
+
+const fn touch_absence(error: &TokenError) -> bool {
+    matches!(
+        error,
+        TokenError::Pkcs11(RvError::FunctionFailed, Function::DeriveKey)
+    )
 }
 
 fn token_error(place: &TokenPlace, description: &impl ToString) -> Error {
@@ -184,15 +195,27 @@ impl<P: PassphraseSource> KeyAgreement for TokenSession<'_, P> {
         let session = self.try_open_session(card_key.token())?;
         self.try_log_in(&session)?;
         let private_key = self.try_find_private_key(&session, card_key)?;
-        eprintln!(
-            "cymenixos: PIV of {}: touch for {}",
-            self.place, self.encrypted_file
-        );
         let parameters = Ecdh1DeriveParams::new(EcKdf::null(), ephemeral_point);
         let mechanism = Mechanism::Ecdh1Derive(parameters);
-        let secret = session
-            .derive_key(&mechanism, private_key, &[])
-            .map_err(|error| token_error(self.place, &error))?;
+        let mut retry_count = 0;
+        let secret = loop {
+            eprintln!(
+                "cymenixos: PIV of {}: touch for {}",
+                self.place, self.encrypted_file
+            );
+            match session.derive_key(&mechanism, private_key, &[]) {
+                Ok(secret) => break secret,
+                Err(error) if touch_absence(&error) && retry_count < TOUCH_RETRIES => {
+                    retry_count += 1;
+                    eprintln!(
+                        "cymenixos: PIV of {}: no touch in time, asks again, \
+                         {retry_count} of {TOUCH_RETRIES}",
+                        self.place
+                    );
+                }
+                Err(error) => return Err(token_error(self.place, &error)),
+            }
+        };
         let attribute_types = [AttributeType::Value];
         let attributes = session
             .get_attributes(secret, &attribute_types)
@@ -203,5 +226,32 @@ impl<P: PassphraseSource> KeyAgreement for TokenSession<'_, P> {
             }
         }
         Err(token_error(self.place, &"derived secret without value"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_derivation_that_failed_after_the_prompt_for_the_touch_lacks_the_touch() {
+        let error = TokenError::Pkcs11(RvError::FunctionFailed, Function::DeriveKey);
+
+        let presence = touch_absence(&error);
+
+        assert!(presence);
+    }
+
+    #[test]
+    fn a_refused_pin_or_another_failed_function_is_no_absence_of_the_touch() {
+        let errors = [
+            TokenError::Pkcs11(RvError::PinIncorrect, Function::Login),
+            TokenError::Pkcs11(RvError::FunctionFailed, Function::Login),
+            TokenError::Pkcs11(RvError::DeviceRemoved, Function::DeriveKey),
+        ];
+
+        let presences: Vec<bool> = errors.iter().map(touch_absence).collect();
+
+        assert_eq!(presences, vec![false, false, false]);
     }
 }

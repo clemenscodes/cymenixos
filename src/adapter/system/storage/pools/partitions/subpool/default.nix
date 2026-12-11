@@ -54,6 +54,7 @@ port {
       "dataset"
     ]) { };
     compatibility = structure.field (type.option type.text) { default = null; };
+    label = structure.field (type.option type.text) { default = null; };
     writer = structure.field (type.option writer) { default = null; };
     installation = structure.field (type.option installation) {
       default = null;

@@ -142,6 +142,10 @@ impl RemoteHost for RemoteHostFixture {
         self.try_record("restart", format!("restart {}", address_text(address)))
     }
 
+    fn try_power_off(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
+        self.try_record("power off", format!("power off {}", address_text(address)))
+    }
+
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error> {
         self.try_record("challenge", format!("challenge {}", address_text(address)))?;
         Ok(self.challenge.borrow().clone())

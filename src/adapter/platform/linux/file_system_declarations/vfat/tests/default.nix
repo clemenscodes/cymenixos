@@ -1,6 +1,12 @@
 { cymenixos }:
 let
-  inherit (builtins) elemAt head match;
+  inherit (builtins)
+    elemAt
+    filter
+    head
+    match
+    ;
+  presence = pattern: text: match pattern text != null;
   ports = {
     flavors = {
       startup.initramfs.key = "flavors.(flavor).startup.initramfs";
@@ -33,19 +39,29 @@ let
     step = null;
     firmware_drivers = null;
   };
-  outcome =
-    mount_point:
+  identified_outcome =
+    volume_identifier: mount_point:
     declaration.implementation {
       node = {
         inherit mount_point;
         options = [ "umask=0077" ];
         owner = null;
       };
+      settings = { inherit volume_identifier; };
       inherit device;
       entries.partition = "efi_system";
       entry_path = [ ];
     };
+  outcome = identified_outcome null;
   system_partition = outcome "/efi";
+  identified_partition = identified_outcome "1A2B-3C4D" "/efi";
+  bootloader_value =
+    result:
+    (head (
+      filter (
+        contribution: contribution.receiver.key == "system.startup.bootloader"
+      ) result.contributions
+    )).value;
   step_record = step: {
     inherit (step) name predecessors;
     inherit (step.invocation) program;
@@ -53,6 +69,58 @@ let
   };
 in
 [
+  {
+    name =
+      "a vfat of a declared volume identifier is created and written with it, migrated to it"
+      + " where it has another, and found by it";
+    outcome = {
+      creation = presence ".*mkfs.vfat -F 32 -n \"EFI_SYSTEM\" -i 1A2B3C4D .*" (
+        toString identified_partition.interface.installation.creation
+      );
+      writer = presence ".*mkfs.vfat -F 32 -n \"EFI_SYSTEM\" -i 1A2B3C4D .*" (
+        toString identified_partition.interface.writer
+      );
+      probe = presence ".*signature-probe \"[$]1\" vfat 1A2B-3C4D\n.*" (
+        toString identified_partition.interface.installation.probe
+      );
+      migration = presence ".*mlabel -i \"[$]device\" -N 1A2B3C4D .*::EFI_SYSTEM.*" (
+        toString identified_partition.interface.installation.migration
+      );
+      inherit (head (bootloader_value identified_partition).file_systems) identity;
+    };
+    expectation = {
+      creation = true;
+      writer = true;
+      probe = true;
+      migration = true;
+      identity = {
+        kind = "uuid";
+        value = "1A2B-3C4D";
+      };
+    };
+  }
+  {
+    name = "a vfat without a volume identifier has no migration and no identity";
+    outcome = {
+      inherit (system_partition.interface.installation) migration;
+      inherit (head (bootloader_value system_partition).file_systems) identity;
+    };
+    expectation = {
+      migration = null;
+      identity = null;
+    };
+  }
+  {
+    name = "a volume identifier of the wrong form is an error at its setting";
+    outcome = map cymenixos.error.description (identified_outcome "1a2b3c4d" "/efi")
+    .errors;
+    expectation = [
+      (
+        "adapters.vfat.volume_identifier: expected a volume identifier of vfat in uppercase,"
+        + " such as 1A2B-3C4D, found 1a2b3c4d"
+      )
+    ];
+  }
   {
     name = "a vfat states its format, device and mount point";
     outcome = {

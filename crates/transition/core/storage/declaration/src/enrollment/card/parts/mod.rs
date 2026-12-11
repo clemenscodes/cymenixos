@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use domain_driven_design_core::layer::DomainLayer;
 use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::value_object::ValueObject;
@@ -6,6 +8,7 @@ use domain_driven_design_core::value_object::ValueObject;
 pub struct CardParts {
     pub relying_party: String,
     pub salt: String,
+    pub fingerprints: BTreeMap<String, String>,
 }
 
 impl Layer for CardParts {

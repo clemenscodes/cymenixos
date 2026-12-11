@@ -3,6 +3,7 @@
   authorized_keys,
   terminals,
   status,
+  network_interfaces ? { },
   extension ? { },
 }:
 let
@@ -52,6 +53,7 @@ in
   system = {
     users.adapter = "account_database";
     hardware = {
+      inherit network_interfaces;
       disks.memory.serial = "cymenixos-memory";
       firmware.platform.adapter = "bios";
       processor.adapter = processor;

@@ -308,6 +308,7 @@ adapter {
           path = "/dev/mapper/${mapper_text node.name}-${mapper_text volume}";
           step = step_name;
           firmware_drivers = volume_drivers;
+          boot_device = "lvm/${mapper_text node.name}-${mapper_text volume}";
         };
         volumes = dependencies.volumes.entries;
         volume_check =

@@ -20,7 +20,10 @@ let
   ext4_root = {
     position = 1;
     type = data_type;
-    filesystem.adapter = "ext4";
+    filesystem = {
+      adapter = "ext4";
+      adapters.ext4.uuid = "3f8e1c2a-5b7d-4e9f-8a1b-2c3d4e5f6a7b";
+    };
   };
   system_partition = {
     position = 0;
@@ -173,6 +176,7 @@ let
                     filesystem = {
                       adapter = "vfat";
                       mount_point = "/boot";
+                      adapters.vfat.volume_identifier = "1A2B-3C4D";
                     };
                   };
                   vault = {
@@ -271,6 +275,7 @@ in
         path = "/dev/mapper/system-disk-vault";
         step = "unlocking system-disk-vault";
         firmware_drivers = null;
+        boot_device = null;
       }
     ];
   }

@@ -11,7 +11,8 @@ hardware needs:
   `grub_bios` with a BIOS boot partition of 1 MiB before its root where it has `bios`, each
   declared with its type and named by the bootloader, and `grub_libreboot` where it has
   `libreboot`, whose GRUB in the flash reads the
-  `grub.cfg` of the stick. It keeps the hardware of the machine but its disks, so its processor
+  `grub.cfg` of the stick. Its root of ext4 declares the UUID by which GRUB finds the boot files
+  of the stick, and none of the target. It keeps the hardware of the machine but its disks, so its processor
   and the adapter of its model, and has one disk, `stick`, with the given serial. Its flavor is the
   flavor of the machine with `agetty` on `tty2` and a program that links `/run/installation` and
   logs root in on `tty1` without a password;

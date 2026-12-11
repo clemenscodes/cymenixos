@@ -44,7 +44,7 @@ adapter {
       errors = optional (start != "boot_sector") (start_error start);
       menu_outcome = menu.outcome { inherit node settings contributions; };
       installation_code = grub_installation {
-        inherit (menu_outcome) menu_search_path;
+        inherit (menu_outcome) menu_search_path menu_search_hint menu_search_identity;
       };
       installation = {
         disk = {
@@ -62,11 +62,11 @@ adapter {
         inherit (menu_outcome) contributions;
       };
     in
-    if errors ++ menu_outcome.errors == [ ] then
+    if errors ++ menu_outcome.errors ++ menu_outcome.menu_search_errors == [ ] then
       outcome
     else
       {
         inherit (outcome) interface;
-        errors = errors ++ menu_outcome.errors;
+        errors = errors ++ menu_outcome.errors ++ menu_outcome.menu_search_errors;
       };
 }

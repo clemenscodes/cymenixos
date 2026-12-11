@@ -26,7 +26,10 @@ machine whose card keeps no such key ends without a prompt. Only then it asks fo
 through the port `PassphraseSource` with `CARD_AGENT_SOCKET` set to the agent of GnuPG of the
 machine of the card, `$XDG_RUNTIME_DIR/gnupg/S.gpg-agent` for the card here and
 `$XDG_RUNTIME_DIR/gnupg-remote/<machine>/S.gpg-agent` for a forwarded one, so the prompt appears on
-the screen next to the card, logs in, and lets the card derive, which asks for its touch. The first
+the screen next to the card, logs in, and lets the card derive, which asks for its touch. A card
+that times out waiting for its touch fails the derivation with `CKR_FUNCTION_FAILED` after the
+prompt; its worker prompts again and asks the same card up to three more times before the card
+fails, so a touch that came too late does not end the race of that card. The first
 worker that prints the secret wins; every other worker runs in a process group of its own, which
 then receives `SIGTERM`, so its request for the PIN ends and the agent closes its prompt. Where no
 worker decrypts, the error names every place that raced.

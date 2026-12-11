@@ -87,12 +87,12 @@ in
     ];
   }
   {
-    name = "btrfs and zfs alone state settings beside their receivers and their implementation";
+    name = "every declaration states settings beside its receivers and its implementation";
     outcome = mapAttrs declaration_fields declarations;
     expectation = {
       btrfs = plain_fields ++ [ "settings" ];
-      ext4 = plain_fields;
-      vfat = plain_fields;
+      ext4 = plain_fields ++ [ "settings" ];
+      vfat = plain_fields ++ [ "settings" ];
       zfs = plain_fields ++ [ "settings" ];
     };
   }

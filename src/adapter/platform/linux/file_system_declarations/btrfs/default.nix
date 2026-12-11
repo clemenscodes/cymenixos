@@ -2,6 +2,7 @@
 let
   mount_ownership = import ../ownership { inherit cymenixos; };
   boot_file_system = import ../boot_file_system { inherit cymenixos; };
+  identity = import ../identity { inherit cymenixos; };
   inherit (builtins)
     attrNames
     catAttrs
@@ -20,7 +21,14 @@ let
     util-linux
     writeShellApplication
     ;
-  inherit (lib) concatStrings optional optionals;
+  inherit (lib)
+    concatStrings
+    optional
+    optionalString
+    optionals
+    ;
+  uuid_option = uuid: optionalString (uuid != null) "--uuid ${uuid} ";
+  uuid_argument = uuid: optionalString (uuid != null) " ${uuid}";
   inherit (cymenixos)
     contribution
     cost
@@ -77,6 +85,7 @@ let
   installation_programs =
     {
       label,
+      uuid,
       subvolumes,
       mount_options,
     }:
@@ -94,7 +103,7 @@ let
         ];
         text = ''
           device="$1"
-          if signature-probe "$device" btrfs; then
+          if signature-probe "$device" btrfs${uuid_argument uuid}; then
             probe_status=0
           else
             probe_status=$?
@@ -146,7 +155,7 @@ let
             probe_status=$?
           fi
           if [ "$probe_status" -eq ${toString status.absence} ]; then
-            mkfs.btrfs --quiet --label "${label}" "$device"
+            mkfs.btrfs --quiet --label "${label}" ${uuid_option uuid}"$device"
           elif [ "$probe_status" -ne ${toString status.presence} ]; then
             echo "error: btrfs-creation: $device is not empty, refused" >&2
             exit 1
@@ -214,6 +223,16 @@ let
           ${top_mount_text}btrfs --quiet filesystem resize "$target_bytes" "$top"
           ${top_unmount_text}'';
       };
+      identity_text = optionalString (uuid != null) ''
+        found_format=$(blkid --probe --match-tag TYPE --output value "$device")
+        if [ "$found_format" = btrfs ]; then
+          if ! identity_text=$(btrfstune -f -U ${uuid} "$device" 2>&1); then
+            echo "error: btrfs-conversion: $identity_text" >&2
+            exit 1
+          fi
+          exit 0
+        fi
+      '';
       conversion = writeShellApplication {
         name = "btrfs-conversion";
         runtimeInputs = [
@@ -224,7 +243,7 @@ let
         ];
         text = ''
           device="$1"
-          if check_text=$(e2fsck -f -p "$device" 2>&1); then
+          ${identity_text}if check_text=$(e2fsck -f -p "$device" 2>&1); then
             check_status=0
           else
             check_status=$?
@@ -233,7 +252,8 @@ let
             echo "error: btrfs-conversion: e2fsck status $check_status on $device: $check_text" >&2
             exit 1
           fi
-          if ! conversion_text=$(btrfs-convert --label "${label}" "$device" 2>&1); then
+          if ! conversion_text=$(btrfs-convert --label "${label}" ${uuid_option uuid}\
+            "$device" 2>&1); then
             echo "error: btrfs-conversion: $conversion_text" >&2
             exit 1
           fi
@@ -258,6 +278,10 @@ in
     cymenixos.ports.system.startup.bootloader
   ];
   settings = structure "btrfs" {
+    uuid = field (type.option type.text) {
+      default = null;
+      cost = cost.installation;
+    };
     subvolumes = field (type.map subvolume) {
       default = { };
       cost = cost.installation;
@@ -342,7 +366,8 @@ in
           fi
           rm --force "$clone_probe"
           ${placements}env --unset=LD_PRELOAD --unset=FAKEROOTKEY \
-            unshare --map-root-user mkfs.btrfs --quiet "''${clone_arguments[@]}" \
+            unshare --map-root-user mkfs.btrfs --quiet ${uuid_option settings.uuid}\
+            "''${clone_arguments[@]}" \
             --label "${label}" --rootdir "$directory" ${subvolume_arguments} "$file"
         '';
       };
@@ -478,13 +503,19 @@ in
       };
       installation = installation_programs {
         inherit label;
-        inherit (settings) subvolumes;
+        inherit (settings) uuid subvolumes;
         mount_options =
           top_level_mounts ++ map subvolume_installation_mount subvolume_names;
       };
     in
     {
-      errors = subvolume_errors;
+      errors =
+        subvolume_errors
+        ++ identity.errors {
+          adapter_name = "btrfs";
+          name = "uuid";
+          value = settings.uuid;
+        };
       interface = {
         format = "btrfs";
         device = device.path;
@@ -504,6 +535,7 @@ in
       ++ boot_file_system {
         image_name = firmware_driver;
         inherit device entries;
+        identity = identity.boot_identity settings.uuid;
         mounts = boot_mounts;
       };
     };

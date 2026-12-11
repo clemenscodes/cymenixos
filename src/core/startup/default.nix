@@ -27,6 +27,13 @@ let
     prepended_archives = list_field type.text;
     firmware = list_field type.text;
   };
+  file_system_identity = structure "file system identity" {
+    kind = field (type.enumeration [
+      "uuid"
+      "label"
+    ]) { };
+    value = field type.text { };
+  };
   boot_file_system = structure "boot file system" {
     mount_point = field type.text { };
     root = field type.text { default = ""; };
@@ -38,6 +45,8 @@ let
       default = null;
     };
     entries = field (type.map type.text) { default = { }; };
+    boot_device = field (type.option type.text) { default = null; };
+    identity = field (type.option file_system_identity) { default = null; };
   };
   boot_work = structure "boot work" {
     early_files = list_field early_file;

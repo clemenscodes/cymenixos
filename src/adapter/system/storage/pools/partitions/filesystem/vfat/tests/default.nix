@@ -42,7 +42,7 @@ let
         options = [ ];
         subvolumes = { };
       };
-      settings = { };
+      settings.volume_identifier = null;
       entries = {
         pool = "system";
         partition = "boot";

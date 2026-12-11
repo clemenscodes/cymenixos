@@ -60,7 +60,10 @@ let
           root = {
             position = 1;
             type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
-            filesystem.adapter = "ext4";
+            filesystem = {
+              adapter = "ext4";
+              adapters.ext4.uuid = "8c1d4f6a-2b3e-4a5c-9d7f-0e1b2c3d4e5f";
+            };
           };
         };
       };

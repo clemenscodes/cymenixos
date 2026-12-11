@@ -3,6 +3,7 @@ let
   inherit (builtins)
     concatMap
     elemAt
+    filter
     head
     match
     ;
@@ -49,9 +50,11 @@ let
       options ? [ ],
       owner ? null,
       device ? plain_device,
+      uuid ? null,
     }:
     declaration.implementation {
       node = { inherit mount_point options owner; };
+      settings = { inherit uuid; };
       inherit device;
       entries.partition = "data";
       entry_path = [ ];
@@ -74,8 +77,75 @@ let
     concatMap (
       contribution: contribution.value.steps.transition or [ ]
     ) result.contributions;
+  identified_uuid = "3f8e1c2a-5b7d-4e9f-8a1b-2c3d4e5f6a7b";
+  identified_interface =
+    (import ../. {
+      cymenixos = cymenixos // {
+        inherit ports;
+        packages = {
+          inherit lib;
+          util-linux = "/util-linux";
+          coreutils = "/coreutils";
+          e2fsprogs = "/e2fsprogs";
+          writeShellApplication = application: { outPath = application.text; };
+        };
+      };
+    }).implementation
+      {
+        node = {
+          mount_point = "/data";
+          options = [ ];
+        };
+        settings.uuid = identified_uuid;
+        device = plain_device;
+        entries.partition = "data";
+        entry_path = [ ];
+      };
+  installation = identified_interface.interface.installation;
+  presence = pattern: text: match pattern text != null;
+  creation_pattern =
+    ".*mke2fs -q -t ext4 -b 4096 -L \"data\" -U ${identified_uuid}"
+    + " \"[$]device\".*";
+  migration_pattern = ".*e2fsck -f -p .*tune2fs -U ${identified_uuid} \"[$]device\".*";
+  identified = outcome {
+    mount_point = "/boot";
+    uuid = identified_uuid;
+  };
+  bootloader_identity =
+    result:
+    let
+      bootloader_presence =
+        contribution: contribution.receiver.key == "system.startup.bootloader";
+    in
+    (head (head (filter bootloader_presence result.contributions))
+      .value.file_systems).identity;
 in
 [
+  {
+    name =
+      "an ext4 of a declared UUID is created and written with it, migrated to it where it"
+      + " has another, and found by it";
+    outcome = {
+      writer = presence (
+        ".*mke2fs -q -t ext4 -b 4096 -d \"[$]directory\" -L \"data\" -U ${identified_uuid}"
+        + " \"[$]file\".*"
+      ) identified_interface.interface.writer;
+      creation = presence creation_pattern installation.creation;
+      probe = presence ".*signature-probe \"[$]1\" ext4 ${identified_uuid}\n.*" installation.probe;
+      migration = presence migration_pattern installation.migration;
+      identity = bootloader_identity identified;
+    };
+    expectation = {
+      writer = true;
+      creation = true;
+      probe = true;
+      migration = true;
+      identity = {
+        kind = "uuid";
+        value = identified_uuid;
+      };
+    };
+  }
   {
     name = "a file system with an owner gives its mount point to that owner at every activation";
     outcome = {
@@ -117,6 +187,7 @@ in
       writer = "/ext4-writer/bin/ext4-writer";
       installation = {
         probe = "/ext4-probe/bin/ext4-probe";
+        migration = null;
         creation = "/ext4-creation/bin/ext4-creation";
         mount = "/ext4-mount/bin/ext4-mount";
         growth = "/ext4-growth/bin/ext4-growth";
@@ -146,6 +217,7 @@ in
               mount_point = "/data";
               options = [ ];
             };
+            settings.uuid = null;
             device = plain_device;
             entries.partition = "data";
             entry_path = [ ];
@@ -286,6 +358,7 @@ in
               mount_point = "/data";
               options = [ "noatime" ];
             };
+            settings.uuid = null;
             device = plain_device;
             entries.partition = "data";
             entry_path = [ ];

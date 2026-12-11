@@ -172,6 +172,10 @@ in
         image_name = firmware_driver;
         inherit device entries;
         mount_plan = "initramfs";
+        identity = {
+          kind = "label";
+          value = dependencies.subpool.label;
+        };
         mounts = [
           {
             inherit mount_point;

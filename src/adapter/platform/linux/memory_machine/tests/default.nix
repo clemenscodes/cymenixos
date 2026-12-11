@@ -11,8 +11,32 @@ let
     extension.virtualization.hardware.adapter = [ "qemu" ];
   };
   console = configuration.flavors.console;
+  wired = {
+    hardware_address = "2c:f0:5d:cd:37:1e";
+    wake = [ "magic_packet" ];
+  };
+  waking_configuration = import ../. {
+    processor = "intel";
+    authorized_keys = [ ];
+    terminals = [ "tty1" ];
+    status.invocation = _: _: { };
+    network_interfaces = { inherit wired; };
+  };
 in
 [
+  {
+    name =
+      "the system in memory keeps the interfaces of the machine with their wake, and none"
+      + " where the machine states none";
+    outcome = {
+      waking = waking_configuration.system.hardware.network_interfaces;
+      plain = configuration.system.hardware.network_interfaces;
+    };
+    expectation = {
+      waking = { inherit wired; };
+      plain = { };
+    };
+  }
   {
     name = "the memory machine admits root by its keys alone, shows its status, lives in memory";
     outcome = {

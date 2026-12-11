@@ -17,6 +17,7 @@ let
   enrollment_card = structure "unlocking enrollment card" {
     relying_party = structure.field type.text { };
     salt = structure.field type.text { };
+    card_fingerprints = structure.field (type.map type.text) { default = { }; };
   };
   enrollment = structure "unlocking enrollment" {
     cards = structure.field (type.list enrollment_card) { };

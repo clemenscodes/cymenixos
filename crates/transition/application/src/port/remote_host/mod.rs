@@ -67,6 +67,8 @@ pub trait RemoteHost {
 
     fn try_restart(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
 
+    fn try_power_off(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
+
     fn try_admit_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error>;
 
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error>;

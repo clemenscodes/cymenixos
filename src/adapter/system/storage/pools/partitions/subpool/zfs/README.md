@@ -50,4 +50,6 @@ pool keeps that file at the same place, so `zpool` reads the property there: the
 the compression zstd. Its interface states the compatibility, and boot files on a dataset of a pool
 without it are an error of the check of the boot files, since neither GRUB nor the firmware reads a
 pool with features beyond it. A pool keeps the compatibility of its creation, so a change of the
-setting costs an installation.
+setting costs an installation. Its interface states as well its `label`, the name of the pool, which
+GRUB reads as the label of every member of the pool, so GRUB finds boot files on a dataset of the
+pool by the name the machine declares.

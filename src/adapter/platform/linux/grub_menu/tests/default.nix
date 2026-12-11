@@ -149,8 +149,70 @@ let
   } driver_contributions;
   bios_driver_steps =
     (builtins.head bios_driver_outcome.contributions).value.steps.signature;
+  identified_file_systems = [
+    (
+      builtins.head dataset_file_systems
+      // {
+        identity = {
+          kind = "label";
+          value = "boot";
+        };
+      }
+    )
+  ];
+  identified_outcome = grub_menu.outcome {
+    inherit node;
+    contributions = [ { file_systems = identified_file_systems; } ];
+    settings = fill { };
+  };
 in
 [
+  {
+    name =
+      "the menu hands the core image the identity of the file system of the boot files, and a"
+      + " declared file system of the boot files without one is an error, unlike boot files"
+      + " outside every declared file system";
+    outcome = {
+      identity = identified_outcome.menu_search_identity;
+      identified_errors = identified_outcome.menu_search_errors;
+      anonymous_errors = map cymenixos.error.description dataset_outcome.menu_search_errors;
+      undeclared_errors = plain_outcome.menu_search_errors;
+    };
+    expectation = {
+      identity = {
+        kind = "label";
+        value = "boot";
+      };
+      identified_errors = [ ];
+      anonymous_errors = [
+        (
+          "files.mount_point: expected a file system of the boot files that declares its"
+          + " identity, the uuid of ext4 or btrfs, the volume_identifier of vfat or the pool of"
+          + " ZFS, by which GRUB finds it, found the file system at /boot/ without an identity"
+        )
+      ];
+      undeclared_errors = [ ];
+    };
+  }
+  {
+    name =
+      "the menu searches its boot files first on the device the file system of the boot files"
+      + " names, such as the volume of LVM beneath a pool of ZFS";
+    outcome =
+      (grub_menu.file_reading {
+        file_systems = [
+          {
+            mount_point = "/boot";
+            root = "/boot@";
+            mount_plan = "initramfs";
+            firmware_drivers = [ ];
+            boot_device = "lvm/system-files";
+          }
+        ];
+        mount_point = "/boot";
+      }).boot_device;
+    expectation = "lvm/system-files";
+  }
   {
     name =
       "a set of drivers the owner never confirmed on this firmware is neither placed nor "
@@ -494,6 +556,9 @@ in
       root = "";
       mount_plan = "start";
       reading = true;
+      boot_device = null;
+      identity = null;
+      declaration_presence = true;
       images = [
         "/volume/volume_driver_x64.efi"
         "/efifs/ext2_x64.efi"
@@ -513,6 +578,9 @@ in
       root = "";
       mount_plan = "start";
       reading = true;
+      boot_device = null;
+      identity = null;
+      declaration_presence = true;
       images = [ ];
     };
   }
@@ -535,12 +603,18 @@ in
         root = "/boot";
         mount_plan = "start";
         reading = false;
+        boot_device = null;
+        identity = null;
+        declaration_presence = true;
         images = [ ];
       }
       {
         root = "";
         mount_plan = "start";
         reading = false;
+        boot_device = null;
+        identity = null;
+        declaration_presence = false;
         images = [ ];
       }
     ];

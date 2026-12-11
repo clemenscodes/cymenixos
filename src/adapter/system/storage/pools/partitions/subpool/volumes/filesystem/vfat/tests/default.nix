@@ -14,6 +14,7 @@ let
         options = [ ];
         owner = null;
       };
+      settings.volume_identifier = null;
       entries = {
         pool = "system";
         partition = "disk";

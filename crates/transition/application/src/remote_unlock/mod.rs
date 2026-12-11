@@ -1,7 +1,11 @@
 pub mod digest;
 pub mod parts;
 
+use std::collections::BTreeMap;
+
 use crate::Error;
+use crate::card_roll::CardCoverage;
+use crate::card_roll::try_call_roll;
 use crate::composition::Composition;
 use crate::port::card_reader::CardChallenge;
 use crate::port::card_reader::CardGathering;
@@ -80,6 +84,12 @@ fn try_derive_keys<K: CardReader>(
     Ok(keys)
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct EnrollmentOutcome {
+    pub keys: Vec<String>,
+    pub notes: Vec<String>,
+}
+
 pub struct UnlockPorts<'ports, R, K, P> {
     pub remote_host: &'ports R,
     pub card_reader: &'ports K,
@@ -134,7 +144,9 @@ impl<C: Composition> RemoteUnlock<C> {
         &self,
         challenge: &CardChallenge,
         encrypted_passphrase: Option<&str>,
-    ) -> Result<Vec<String>, Error> {
+        card_fingerprints: &BTreeMap<String, String>,
+        coverage: CardCoverage,
+    ) -> Result<EnrollmentOutcome, Error> {
         let passphrase = match encrypted_passphrase {
             Some(encrypted_file) => self
                 .secret_decryption
@@ -145,22 +157,30 @@ impl<C: Composition> RemoteUnlock<C> {
                 .try_read_new_passphrase("Passphrase: ")
                 .map_err(|error| unlock_error(&error))?,
         };
-        let challenges = core::slice::from_ref(challenge);
-        let absence = CredentialAbsence::Creation;
-        let gathering = CardGathering::Collection;
-        try_derive_keys(
-            &self.card_reader,
-            &passphrase,
-            challenges,
-            absence,
-            gathering,
-        )
+        let secrets = self
+            .card_reader
+            .try_read_secrets(
+                challenge,
+                CredentialAbsence::Creation,
+                CardGathering::Collection,
+            )
+            .map_err(|error| unlock_error(&error))?;
+        let notes = try_call_roll(card_fingerprints, &secrets, coverage)?;
+        if secrets.is_empty() {
+            return Err(unlock_error(&"no card answers the challenge"));
+        }
+        let keys = secrets
+            .iter()
+            .map(|secret| derived_key(&passphrase, secret))
+            .collect();
+        Ok(EnrollmentOutcome { keys, notes })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::card_roll::card_fingerprint;
     use crate::fixture::card_reader::CardReaderFixture;
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::passphrase_source::PassphraseSourceFixture;
@@ -234,13 +254,18 @@ mod tests {
             salt: SALT.to_owned(),
         };
 
-        let outcome = unlock.try_enroll(&challenge, Some("/nix/store/a-passphrase.age"));
+        let outcome = unlock.try_enroll(
+            &challenge,
+            Some("/nix/store/a-passphrase.age"),
+            &BTreeMap::new(),
+            CardCoverage::Every,
+        );
 
-        let expectation = vec![
+        let keys = vec![
             derived_key("sealed-passphrase", "first"),
             derived_key("sealed-passphrase", "second"),
         ];
-        assert_eq!(outcome, Ok(expectation));
+        assert_eq!(outcome.map(|enrollment| enrollment.keys), Ok(keys));
         assert_eq!(
             unlock.secret_decryption.files(),
             vec!["/nix/store/a-passphrase.age".to_owned()]
@@ -255,9 +280,10 @@ mod tests {
             salt: SALT.to_owned(),
         };
 
-        let outcome = unlock.try_enroll(&challenge, None);
+        let outcome = unlock.try_enroll(&challenge, None, &BTreeMap::new(), CardCoverage::Every);
 
-        assert_eq!(outcome, Ok(vec![derived_key("test-passphrase", "first")]));
+        let keys = vec![derived_key("test-passphrase", "first")];
+        assert_eq!(outcome.map(|enrollment| enrollment.keys), Ok(keys));
         assert_eq!(
             unlock.card_reader.credentials(),
             vec!["cymenixos where absent".to_owned()]
@@ -266,5 +292,29 @@ mod tests {
             unlock.card_reader.gatherings(),
             vec![CardGathering::Collection]
         );
+    }
+
+    #[test]
+    fn an_enrollment_with_named_cards_fails_where_a_named_card_does_not_answer() {
+        let unlock = unlock_factory("", &["first"]);
+        let challenge = CardChallenge {
+            relying_party: "oro".to_owned(),
+            salt: SALT.to_owned(),
+        };
+        let card_fingerprints = BTreeMap::from([
+            ("matcha".to_owned(), card_fingerprint("first")),
+            ("sequwitie".to_owned(), card_fingerprint("absent")),
+        ]);
+
+        let every = unlock.try_enroll(&challenge, None, &card_fingerprints, CardCoverage::Every);
+        let partial =
+            unlock.try_enroll(&challenge, None, &card_fingerprints, CardCoverage::Partial);
+
+        assert!(every.is_err());
+        let notes = vec![
+            "the card matcha answered".to_owned(),
+            "the named cards sequwitie did not answer and stay without a key".to_owned(),
+        ];
+        assert_eq!(partial.map(|enrollment| enrollment.notes), Ok(notes));
     }
 }

@@ -66,6 +66,12 @@ pub struct StorageFakeParts {
     pub journal: Rc<RefCell<StorageJournal>>,
 }
 
+impl StorageFake {
+    pub fn journal_lines(&self) -> Vec<String> {
+        self.journal.borrow().lines.clone()
+    }
+}
+
 impl From<StorageFakeParts> for StorageFake {
     fn from(parts: StorageFakeParts) -> Self {
         let StorageFakeParts {

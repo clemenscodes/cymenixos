@@ -67,31 +67,38 @@ fn magic_packet(address: &[u8]) -> Vec<u8> {
     packet
 }
 
+pub fn try_send_wake(
+    wake_sender: &impl WakeSender,
+    broadcast_source: &impl BroadcastSource,
+    request: &WakeRequest,
+) -> Result<Vec<String>, Error> {
+    let hardware_address = &request.hardware_address;
+    let address = try_parse_address(hardware_address)?;
+    let packet = magic_packet(&address);
+    let broadcasts = match &request.broadcast {
+        Some(broadcast) => vec![broadcast.clone()],
+        None => broadcast_source
+            .try_read_broadcasts()
+            .map_err(|error| wake_error(hardware_address, &error))?,
+    };
+    if broadcasts.is_empty() {
+        return Err(wake_error(
+            hardware_address,
+            &"no network with a broadcast address is attached",
+        ));
+    }
+    for broadcast in &broadcasts {
+        let target = format!("{broadcast}:{WAKE_PORT}");
+        wake_sender
+            .try_send_packet(&packet, &target)
+            .map_err(|error| wake_error(hardware_address, &error))?;
+    }
+    Ok(broadcasts)
+}
+
 impl<C: Composition> NetworkWake<C> {
     pub fn try_wake(&self, request: &WakeRequest) -> Result<Vec<String>, Error> {
-        let hardware_address = &request.hardware_address;
-        let address = try_parse_address(hardware_address)?;
-        let packet = magic_packet(&address);
-        let broadcasts = match &request.broadcast {
-            Some(broadcast) => vec![broadcast.clone()],
-            None => self
-                .broadcast_source
-                .try_read_broadcasts()
-                .map_err(|error| wake_error(hardware_address, &error))?,
-        };
-        if broadcasts.is_empty() {
-            return Err(wake_error(
-                hardware_address,
-                &"no network with a broadcast address is attached",
-            ));
-        }
-        for broadcast in &broadcasts {
-            let target = format!("{broadcast}:{WAKE_PORT}");
-            self.wake_sender
-                .try_send_packet(&packet, &target)
-                .map_err(|error| wake_error(hardware_address, &error))?;
-        }
-        Ok(broadcasts)
+        try_send_wake(&self.wake_sender, &self.broadcast_source, request)
     }
 }
 

@@ -577,7 +577,10 @@ adapter {
             }
           );
       errors = factor_errors ++ realization_errors ++ identifier_errors;
-      enrollment_card = card: { inherit (card) relying_party salt; };
+      enrollment_card = card: {
+        inherit (card) relying_party salt;
+        card_fingerprints = card.card_fingerprints or { };
+      };
       enrollment =
         if conjunction_records == [ ] then
           null

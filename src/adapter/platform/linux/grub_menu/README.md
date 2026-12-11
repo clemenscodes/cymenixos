@@ -85,7 +85,12 @@ It receives the `file_systems` of the file systems, and `file_reading` takes the
 point of the boot files: its `root`, the path of that mount point in the syntax of GRUB, such as
 `/boot` for a subvolume of btrfs or `/boot@` for a dataset of ZFS, starts every path of the menu,
 the kernel and the initramfs of every entry through the template, the menu that the core image
-searches, the environment block and the files of the appearance, so GRUB reads its boot files on
+searches, which the outcome names as `menu_search_path` beside `menu_search_hint`, the name GRUB
+gives the device of that file system, and `menu_search_identity`, the identity the file system
+declares, by which the core image finds it. A file system of the boot files that declares no
+identity is an error of `menu_search_errors`, which `grub_bios` and `grub_efi` refuse, since GRUB
+would take the first menu on any disk; boot files outside every declared file system, as on an
+optical disc, are no error. Its root also starts the paths of the environment block and the files of the appearance, so GRUB reads its boot files on
 every file system it reads, ext4, btrfs, vfat, squashfs and zfs. Where it has an EFI system
 partition, it runs its part `firmware_driver` in the plan `signature`: the drivers of that file
 system go to `EFI/cymenixos/drivers` before the signature, which

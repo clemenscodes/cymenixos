@@ -24,6 +24,7 @@ let
     {
       encryption ? "plaintext",
       setting_values ? { },
+      container_device ? plain_device,
     }:
     zfs.implementation {
       node.name = "system";
@@ -37,7 +38,7 @@ let
         (path_step "partition" "vault")
       ];
       dependencies = {
-        pool.devices.vault = plain_device;
+        pool.devices.vault = container_device;
         partitions.entries.vault = { inherit encryption; };
         volumes.entries.boot = {
           size = null;
@@ -66,6 +67,29 @@ in
       + "of that partition, none";
     outcome = plain.interface.devices.boot.firmware_drivers;
     expectation = [ ];
+  }
+  {
+    name =
+      "a dataset of a pool on a volume of LVM keeps the name GRUB gives that volume, so GRUB"
+      + " searches its menu there first";
+    outcome = {
+      volume =
+        (outcome {
+          container_device = plain_device // {
+            boot_device = "lvm/system-files";
+          };
+        }).interface.devices.boot.boot_device;
+      partition = plain.interface.devices.boot.boot_device;
+    };
+    expectation = {
+      volume = "lvm/system-files";
+      partition = null;
+    };
+  }
+  {
+    name = "a pool of ZFS states its name as the label GRUB reads on every member";
+    outcome = plain.interface.label;
+    expectation = "system";
   }
   {
     name = "a dataset of a pool on a ciphertext partition is seen by no firmware";

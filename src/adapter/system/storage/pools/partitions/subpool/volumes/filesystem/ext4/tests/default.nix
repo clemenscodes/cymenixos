@@ -40,7 +40,7 @@ let
         options = [ ];
         subvolumes = { };
       };
-      settings.subvolumes = { };
+      settings.uuid = null;
       entries = {
         pool = "system";
         partition = "vault";

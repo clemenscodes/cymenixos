@@ -119,7 +119,10 @@ let
           root = {
             position = 1;
             type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
-            filesystem.adapter = "ext4";
+            filesystem = {
+              adapter = "ext4";
+              adapters.ext4.uuid = "2d6b9e4f-7a1c-4e3b-a5d8-6f0c9b2e1d47";
+            };
           };
         };
       };

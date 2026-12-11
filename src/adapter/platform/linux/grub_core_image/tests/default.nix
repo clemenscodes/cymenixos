@@ -1,8 +1,8 @@
 _:
 let
   inherit (builtins) match;
-  core_image =
-    format: platform_modules:
+  hinted_image =
+    menu_search_identity: menu_search_hint: format: platform_modules:
     import ../. {
       grub = "/grub2";
       stdenvNoCC.mkDerivation = attributes: attributes;
@@ -11,8 +11,24 @@ let
         inherit text;
       };
       menu_search_path = "/grub/grub.cfg";
-      inherit format platform_modules;
+      inherit
+        menu_search_identity
+        menu_search_hint
+        format
+        platform_modules
+        ;
     };
+  core_image = hinted_image null null;
+  pool_identity = {
+    kind = "label";
+    value = "boot";
+  };
+  partition_identity = {
+    kind = "uuid";
+    value = "1A2B-3C4D";
+  };
+  volume_image = hinted_image pool_identity "lvm/system-files" "x86_64-efi" [ ];
+  partition_image = hinted_image partition_identity null "x86_64-efi" [ ];
   disk_image = core_image "i386-pc" [ "biosdisk" ];
   disc_image = core_image "i386-pc-eltorito" [ "biosdisk" ];
   system_image = core_image "x86_64-efi" [ ];
@@ -22,6 +38,34 @@ let
     + ".* linux .*";
 in
 [
+  {
+    name =
+      "the embedded configuration finds the file system of the boot files by its identity,"
+      + " tries the device of the boot files first and searches every device only where that"
+      + " device lacks it, and searches for the menu itself where no file system declares it";
+    outcome = {
+      hinted = volume_image.passthru.configuration.text;
+      partition = partition_image.passthru.configuration.text;
+      plain = disk_image.passthru.configuration.text;
+    };
+    expectation = {
+      hinted = ''
+        echo "grub: menu at /grub/grub.cfg in the file system of label boot on lvm/system-files"
+        search --no-floppy --set=root --hint=lvm/system-files --label boot
+        configfile /grub/grub.cfg
+      '';
+      partition = ''
+        echo "grub: menu at /grub/grub.cfg in the file system of uuid 1A2B-3C4D on every device"
+        search --no-floppy --set=root --fs-uuid 1A2B-3C4D
+        configfile /grub/grub.cfg
+      '';
+      plain = ''
+        echo "grub: menu at /grub/grub.cfg on every device"
+        search --no-floppy --set=root --file /grub/grub.cfg
+        configfile /grub/grub.cfg
+      '';
+    };
+  }
   {
     name = "the core image is named for its format and built by grub-mkimage";
     outcome = {

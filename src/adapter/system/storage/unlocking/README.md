@@ -36,7 +36,8 @@ partition or a volume, as the chain of growth of a volume runs it,
 with a key file where it receives one, or none where the format cannot grow, and the `migration`,
 which encrypts a device that contains a plaintext file system in place, once that file system gave
 up the `overhead` of the writer at its end, and its `enrollment`, none unless a policy joins a
-passphrase with cards: the `cards`, each its `relying_party` and its `salt`, the
+passphrase with cards: the `cards`, each its `relying_party`, its `salt` and its `card_fingerprints`,
+the names of the cards that answer it with their fingerprints, the
 `passphrase_source`, the file of age the factor of the passphrase names, and the `addition`, a
 program that reads keys from its standard input, one per line, and gives every open volume a slot
 for each key that does not open it yet, once one of the keys opens it, so `cymenixos deploy`

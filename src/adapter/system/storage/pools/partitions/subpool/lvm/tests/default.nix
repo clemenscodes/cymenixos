@@ -148,11 +148,13 @@ in
     expectation = {
       root = {
         path = "/dev/mapper/vault-root";
+        boot_device = "lvm/vault-root";
         step = "subpool system.vault";
         firmware_drivers = [ volume_driver_image ];
       };
       home = {
         path = "/dev/mapper/vault-home";
+        boot_device = "lvm/vault-home";
         step = "subpool system.vault";
         firmware_drivers = [ volume_driver_image ];
       };
@@ -266,6 +268,7 @@ in
             {
               device = {
                 path = "/dev/mapper/vault-root";
+                boot_device = "lvm/vault-root";
                 step = "subpool system.vault";
                 firmware_drivers = [ volume_driver_image ];
               };

@@ -64,6 +64,7 @@ mod tests {
         let card = Card::from(CardParts {
             relying_party: "oro".to_owned(),
             salt: "c2FsdA==".to_owned(),
+            fingerprints: std::collections::BTreeMap::new(),
         });
         let parts = EnrollmentParts {
             cards: vec![card.clone()],

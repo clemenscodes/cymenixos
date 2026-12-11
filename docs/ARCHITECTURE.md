@@ -1053,7 +1053,12 @@ and no request accepts an unknown host key instead.
 one request, as the owner decided on 2026-12-04. It builds the generation, its closure and its
 system in memory, starts that system through kexec from the running machine, or continues in it
 where a stick of `memory_stick` or an earlier deployment started it, sends the closure, installs,
-and restarts. Where the unlocking of the generation enrolls cards, it decrypts the passphrase from
+and restarts. A machine with an interface of `system.hardware.network_interfaces` that wakes by
+`magic_packet` starts the installed system from a cold start instead: the system in memory, which
+arms the wake of the interfaces of the machine, powers off, and the deployment waits until it stops
+answering and sends the magic packet to the hardware address of each such interface, as
+`cymenixos wake` does, since a warm restart after a system that kexec started may leave a device
+that no longer answers. Where the unlocking of the generation enrolls cards, it decrypts the passphrase from
 the file of age the factor of the passphrase names with the PIV of a card of the person, which
 `cymenixos seal` wrote once for the recipients of the cards, enrolls the relying party of the
 machine on every plugged card, installs with the key of each card as a slot of its own, waits for
@@ -1069,7 +1074,12 @@ card. For a decryption and an unlock the first card that answers wins, since any
 them. The enrollment of `deploy`, `enroll` and `admit` waits for every card on every machine,
 asking the cards of one machine all at once, and takes the key of each, so every card that answers
 opens the disks; a card that already keeps the credential of the relying party keeps it, so a
-deployment that runs again derives the same keys.
+deployment that runs again derives the same keys. The enrollment compares the cards that answer with
+the cards the factor `fido2` names by their fingerprints, the first 16 hexadecimal digits of the
+SHA-256 of the hmac-secret of a card in base64: a named card that does not answer is named and
+fails the request unless `--partial-cards` admits its absence, and a card that answers without a
+name is printed with its fingerprint. `enroll` takes the named cards as `--card
+<name>=<fingerprint>`.
 
 The installation consents to overwrite every disk the declaration names; a layer that agrees with
 the declaration stays, and an encryption no key of the installation opens is a contradiction it

@@ -3,6 +3,8 @@
   writeText,
   grub,
   menu_search_path,
+  menu_search_hint ? null,
+  menu_search_identity ? null,
   format,
   platform_modules,
   public_keys ? [ ],
@@ -19,8 +21,27 @@ let
       ''
     else
       "";
+  hint_option =
+    if menu_search_hint == null then "" else "--hint=${menu_search_hint} ";
+  hint_place =
+    if menu_search_hint == null then "every device" else menu_search_hint;
+  search_options = {
+    uuid = "--fs-uuid";
+    label = "--label";
+  };
+  search_key =
+    if menu_search_identity == null then
+      "--file ${menu_search_path}"
+    else
+      "${search_options.${menu_search_identity.kind}} ${menu_search_identity.value}";
+  identity_place =
+    if menu_search_identity == null then
+      ""
+    else
+      " in the file system of ${menu_search_identity.kind} ${menu_search_identity.value}";
   embedded_configuration = writeText "embedded.cfg" ''
-    ${verification_text}search --no-floppy --set=root --file ${menu_search_path}
+    ${verification_text}echo "grub: menu at ${menu_search_path}${identity_place} on ${hint_place}"
+    search --no-floppy --set=root ${hint_option}${search_key}
     configfile ${menu_search_path}
   '';
   verification_modules =
@@ -57,6 +78,8 @@ let
       "iso9660"
       "search"
       "search_fs_file"
+      "search_fs_uuid"
+      "search_label"
       "configfile"
       "loadenv"
       "normal"
@@ -90,4 +113,5 @@ stdenvNoCC.mkDerivation {
     grub-mkimage ${image_options} ${concatStringsSep " " modules}
   '';
   dontInstall = true;
+  passthru.configuration = embedded_configuration;
 }

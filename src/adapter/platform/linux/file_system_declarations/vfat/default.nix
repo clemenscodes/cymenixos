@@ -2,7 +2,8 @@
 let
   mount_ownership = import ../ownership { inherit cymenixos; };
   boot_file_system = import ../boot_file_system { inherit cymenixos; };
-  inherit (builtins) concatStringsSep substring;
+  identity = import ../identity { inherit cymenixos; };
+  inherit (builtins) concatStringsSep replaceStrings substring;
   inherit (cymenixos.packages)
     coreutils
     dosfstools
@@ -18,7 +19,15 @@ let
     optionals
     toUpper
     ;
-  inherit (cymenixos) contribution error process;
+  inherit (cymenixos)
+    contribution
+    cost
+    error
+    process
+    structure
+    type
+    ;
+  inherit (structure) field;
   retry = cymenixos.storage.device_retry;
   mount = "${util-linux}/bin/mount";
   modules = [
@@ -29,15 +38,44 @@ let
   signature_probe = cymenixos.linux.signature_probe { inherit cymenixos; };
   creation_guard = cymenixos.linux.creation_guard { inherit cymenixos; };
   file_system_label = name: substring 0 11 (toUpper name);
-  probe_program = writeShellApplication {
-    name = "vfat-probe";
-    runtimeInputs = [ signature_probe ];
-    text = ''
-      signature-probe "$1" vfat
-    '';
-  };
+  identifier_digits =
+    volume_identifier: replaceStrings [ "-" ] [ "" ] volume_identifier;
+  identifier_option =
+    volume_identifier:
+    optionalString (
+      volume_identifier != null
+    ) "-i ${identifier_digits volume_identifier} ";
+  format_arguments =
+    { label, volume_identifier }:
+    "-F 32 -n \"${label}\" ${identifier_option volume_identifier}";
+  identifier_argument =
+    volume_identifier:
+    optionalString (volume_identifier != null) " ${volume_identifier}";
+  probe_program =
+    volume_identifier:
+    writeShellApplication {
+      name = "vfat-probe";
+      runtimeInputs = [ signature_probe ];
+      text = ''
+        signature-probe "$1" vfat${identifier_argument volume_identifier}
+      '';
+    };
+  identity_program =
+    { label, volume_identifier }:
+    writeShellApplication {
+      name = "vfat-identity";
+      runtimeInputs = [ mtools ];
+      text = ''
+        device="$1"
+        if ! identity_text=$(mlabel -i "$device" -N ${identifier_digits volume_identifier} \
+          "::${label}" 2>&1); then
+          echo "error: vfat-identity: $identity_text" >&2
+          exit 1
+        fi
+      '';
+    };
   creation_program =
-    label:
+    naming:
     writeShellApplication {
       name = "vfat-creation";
       runtimeInputs = [
@@ -51,7 +89,7 @@ let
             program_name = "vfat-creation";
             format = "vfat";
           }
-        }if ! creation_text=$(mkfs.vfat -F 32 -n "${label}" "$device" 2>&1); then
+        }if ! creation_text=$(mkfs.vfat ${format_arguments naming}"$device" 2>&1); then
           echo "error: vfat-creation: $creation_text" >&2
           exit 1
         fi
@@ -101,7 +139,7 @@ let
       '';
     };
   writer_program =
-    label:
+    naming:
     writeShellApplication {
       name = "vfat-writer";
       runtimeInputs = [
@@ -112,7 +150,7 @@ let
       text = ''
         directory="$1"
         file="$2"
-        if ! creation_text=$(mkfs.vfat -F 32 -n "${label}" "$file" 2>&1); then
+        if ! creation_text=$(mkfs.vfat ${format_arguments naming}"$file" 2>&1); then
           echo "error: vfat-writer: $creation_text" >&2
           exit 1
         fi
@@ -135,9 +173,16 @@ in
     cymenixos.ports.flavors.base.hierarchy
     cymenixos.ports.system.startup.bootloader
   ];
+  settings = structure "vfat" {
+    volume_identifier = field (type.option type.text) {
+      default = null;
+      cost = cost.installation;
+    };
+  };
   implementation =
     {
       node,
+      settings,
       device,
       entries,
       entry_path,
@@ -148,7 +193,15 @@ in
       label = file_system_label (
         cymenixos.storage.file_system_label { inherit entries entry_path; }
       );
-      writer = writer_program label;
+      inherit (settings) volume_identifier;
+      identity_presence = volume_identifier != null;
+      naming = { inherit label volume_identifier; };
+      writer = writer_program naming;
+      identity_errors = identity.errors {
+        adapter_name = "vfat";
+        name = "volume_identifier";
+        value = volume_identifier;
+      };
       option_arguments = optionals (options != [ ]) [
         "--options"
         (concatStringsSep "," options)
@@ -185,10 +238,15 @@ in
           subvolumes = { };
           writer = "${writer}/bin/vfat-writer";
           installation = {
-            probe = "${probe_program}/bin/vfat-probe";
-            creation = "${creation_program label}/bin/vfat-creation";
+            probe = "${probe_program volume_identifier}/bin/vfat-probe";
+            creation = "${creation_program naming}/bin/vfat-creation";
             mount = "${mount_program options}/bin/vfat-mount";
             growth = "${growth_program}/bin/vfat-growth";
+            migration =
+              if identity_presence then
+                "${identity_program naming}/bin/vfat-identity"
+              else
+                null;
           };
         };
         contributions =
@@ -198,6 +256,7 @@ in
           ++ boot_file_system {
             image_name = firmware_driver;
             inherit device entries;
+            identity = identity.boot_identity volume_identifier;
             mounts = [
               {
                 inherit mount_point;
@@ -207,10 +266,10 @@ in
           };
       };
     in
-    if root_presence then
+    if root_presence || identity_errors != [ ] then
       outcome
       // {
-        errors = [ root_error ];
+        errors = optional root_presence root_error ++ identity_errors;
         contributions = [ ];
       }
     else

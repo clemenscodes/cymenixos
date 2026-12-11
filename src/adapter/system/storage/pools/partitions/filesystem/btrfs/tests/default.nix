@@ -45,7 +45,10 @@ let
         options = [ ];
         subvolumes = { };
       };
-      settings.subvolumes = { };
+      settings = {
+        subvolumes = { };
+        uuid = null;
+      };
       entries = {
         pool = "system";
         partition = "root";

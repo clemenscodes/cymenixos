@@ -13,3 +13,12 @@ resident credential of a relying party with one and the same user, so a second e
 same relying party on a card replaces the credential of the first, and the machine that enrolled
 first loses the hmac-secret its key derives from. Only the first machine of a card may keep the
 default `cymenixos`.
+
+Its setting `cards` names every card that opens the disks, each by its `fingerprint`, the first 16
+hexadecimal digits in lowercase of the SHA-256 of the hmac-secret of that card for the relying
+party and the salt, in base64 as the card reader returns it, as the owner decided on 2026-12-11. The secret differs on every card and
+stays the same, and its digest reveals nothing of it. Its interface states them as
+`card_fingerprints` of the key, so `cymenixos deploy` and `admit` name a card that does not answer
+their collection and fail without `--partial-cards`, and print a card that answers without a name
+with its fingerprint. Without named cards nothing is compared, and every card that answers is
+printed with its fingerprint. A fingerprint of another form is an error at its field.

@@ -1,5 +1,6 @@
 pub mod card_request;
 pub mod deployment_arguments;
+pub mod enrollment_arguments;
 pub mod explanation_arguments;
 pub mod generation_source;
 pub mod home_request;
@@ -9,6 +10,7 @@ use clap::Subcommand;
 
 use card_request::CardRequest;
 use deployment_arguments::DeploymentArguments;
+use enrollment_arguments::EnrollmentArguments;
 use explanation_arguments::ExplanationArguments;
 use generation_source::GenerationSource;
 use home_request::HomeRequest;
@@ -56,16 +58,7 @@ pub enum Request {
         #[arg(long, default_value_t = 22)]
         port: u16,
     },
-    Enroll {
-        #[arg(long)]
-        salt: String,
-        #[arg(long, default_value = "cymenixos")]
-        relying_party: String,
-        #[arg(long)]
-        output: String,
-        #[arg(long)]
-        encrypted_passphrase: Option<String>,
-    },
+    Enroll(EnrollmentArguments),
     Admit {
         host: String,
         #[arg(long)]
@@ -74,6 +67,8 @@ pub enum Request {
         port: u16,
         #[arg(long, default_value = "root")]
         account: String,
+        #[arg(long)]
+        partial_cards: bool,
     },
     Accept,
     Card {

@@ -370,6 +370,15 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   with position, size, file system and mount point, and every partition states its type of the
   partition table, never a kind derived from a name or a mount point: "nix kind. keine
   assumptions.", "alles explizit". The bootloader names the pool and the partition it fills.
+- (owner, 2026-12-11) Every card of FIDO2 that opens the disks of a machine is named in its
+  declaration: "ja benannte karten". The factor `fido2` declares `cards.<name>.fingerprint`, the
+  first 16 hexadecimal digits of the SHA-256 of the hmac-secret of that card for the relying party
+  and the salt of the factor. `cymenixos deploy`, `enroll` and `admit` compare the cards that answer
+  their collection with the named cards: a named card that does not answer is named and fails the
+  request unless `--partial-cards` admits it, and a card that answers without a name is printed
+  with its fingerprint. `enroll`, which reads no declaration, takes the named cards as
+  `--card <name>=<fingerprint>`. Without named cards nothing is compared, and every card that
+  answers is printed with its fingerprint, so the first enrollment names the cards.
 
 ## Open
 

@@ -17,6 +17,7 @@ let
     source = structure.field (type.option type.text) { default = null; };
     relying_party = structure.field (type.option type.text) { default = null; };
     salt = structure.field (type.option type.text) { default = null; };
+    card_fingerprints = structure.field (type.map type.text) { default = { }; };
   };
 in
 port {

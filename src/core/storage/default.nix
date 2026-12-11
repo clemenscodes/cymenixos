@@ -212,6 +212,7 @@ let
     firmware_drivers = field (type.option (type.list type.text)) {
       default = [ ];
     };
+    boot_device = field (type.option type.text) { default = null; };
   };
   partition_reference = type.enumeration [
     "identifier"

@@ -32,6 +32,7 @@ use socket_forwarding::SocketForwarding;
 const ADMISSION_COMMAND: &str = "cymenixos accept";
 const DEPLOYMENT_DIRECTORY: &str = "/run/cymenixos/deployment";
 const DEPARTURE_BOUND: Duration = Duration::from_secs(120);
+const POWER_OFF_PAUSE: Duration = Duration::from_secs(15);
 const ARRIVAL_BOUND: Duration = Duration::from_secs(600);
 const ENDPOINT_BOUND: Duration = Duration::from_mins(15);
 const SYSTEM_BOUND: Duration = Duration::from_mins(5);
@@ -1151,6 +1152,25 @@ impl remote_host::RemoteHost for RemoteHost {
     fn try_restart(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
         let remote_command = "nohup sh -c 'sleep 1; reboot' < /dev/null > /dev/console 2>&1 &";
         self.try_run(address, HostKind::Image, remote_command, Stdio::null())
+    }
+
+    fn try_power_off(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
+        let remote_command = "nohup sh -c 'sleep 1; poweroff' < /dev/null > /dev/console 2>&1 &";
+        self.try_run(address, HostKind::Image, remote_command, Stdio::null())?;
+        let departure_start = Instant::now();
+        while Self::host_keys(address).is_some() {
+            if departure_start.elapsed() > DEPARTURE_BOUND {
+                return Err(command_error(
+                    "power off",
+                    &"the system in memory never stopped answering",
+                ));
+            }
+            thread::sleep(ATTEMPT_PAUSE);
+        }
+        report("system in memory stopped", departure_start);
+        thread::sleep(POWER_OFF_PAUSE);
+        report("machine powered off", departure_start);
+        Ok(())
     }
 }
 

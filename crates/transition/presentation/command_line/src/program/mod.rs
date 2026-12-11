@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::io::Write as _;
@@ -8,8 +9,11 @@ use std::process::ExitCode;
 use domain_driven_design_core::command::SynchronousCommandHandler;
 use domain_driven_design_core::query::SynchronousQueryHandler;
 use transition_application::Error;
+
 use transition_application::card_access::CardAccess;
 use transition_application::card_access::parts::CardAccessParts;
+use transition_application::card_roll::CardCoverage;
+use transition_application::card_roll::NamedCard;
 use transition_application::explanation::Explanation;
 use transition_application::explanation::explanation_request::ExplanationRequest;
 use transition_application::explanation::parts::ExplanationParts;
@@ -41,6 +45,7 @@ use transition_application::remote_deployment::DeploymentRequest;
 use transition_application::remote_deployment::RemoteDeployment;
 use transition_application::remote_deployment::deployment_machine::DeploymentMachine;
 use transition_application::remote_deployment::parts::RemoteDeploymentParts;
+use transition_application::remote_unlock::EnrollmentOutcome;
 use transition_application::remote_unlock::RemoteUnlock;
 use transition_application::remote_unlock::parts::RemoteUnlockParts;
 use transition_application::rights::Rights;
@@ -70,6 +75,7 @@ use transition_core_storage_plan::storage_plan::StoragePlan;
 use crate::arguments::request::Request;
 use crate::arguments::request::card_request::CardRequest;
 use crate::arguments::request::deployment_arguments::DeploymentArguments;
+use crate::arguments::request::enrollment_arguments::EnrollmentArguments;
 use crate::arguments::request::explanation_arguments::ExplanationArguments;
 use crate::arguments::request::generation_source::GenerationSource;
 use crate::arguments::request::home_request::HomeRequest;
@@ -120,7 +126,7 @@ impl From<Request> for Program {
             | Request::Explain(_)
             | Request::Wake { .. }
             | Request::Unlock { .. }
-            | Request::Enroll { .. }
+            | Request::Enroll(_)
             | Request::Admit { .. }
             | Request::Accept
             | Request::Card { .. }
@@ -223,6 +229,21 @@ fn running_transition() -> Transition<Composition> {
     Transition::from(parts)
 }
 
+fn named_fingerprints(cards: &[NamedCard]) -> BTreeMap<String, String> {
+    cards
+        .iter()
+        .map(|card| (card.name.clone(), card.fingerprint.clone()))
+        .collect()
+}
+
+const fn card_coverage(partial_cards: bool) -> CardCoverage {
+    if partial_cards {
+        CardCoverage::Partial
+    } else {
+        CardCoverage::Every
+    }
+}
+
 fn flake_work_copies(location: &str) -> Vec<String> {
     let directory = location.split_once('#').map_or(location, |(path, _)| path);
     let Ok(work_tree) = fs::canonicalize(directory) else {
@@ -260,7 +281,7 @@ fn card_reader(request: &Request) -> CardReader<PassphraseSource> {
         | Request::Explain(_)
         | Request::Wake { .. }
         | Request::Unlock { .. }
-        | Request::Enroll { .. }
+        | Request::Enroll(_)
         | Request::Admit { .. }
         | Request::Accept
         | Request::Seal { .. }
@@ -296,7 +317,7 @@ fn secret_decryption(request: &Request) -> SecretDecryption<PassphraseSource> {
         | Request::Explain(_)
         | Request::Wake { .. }
         | Request::Unlock { .. }
-        | Request::Enroll { .. }
+        | Request::Enroll(_)
         | Request::Admit { .. }
         | Request::Accept
         | Request::Seal { .. }
@@ -337,6 +358,10 @@ fn remote_deployment(request: &Request) -> RemoteDeployment<Composition> {
         card_reader: card_reader(request),
         passphrase_source: ().into(),
         secret_decryption: secret_decryption(request),
+        reference_source: ().into(),
+        wake_sender: ().into(),
+        broadcast_source: ().into(),
+        report_sink: ().into(),
     })
 }
 
@@ -443,7 +468,7 @@ fn deployment_account(request: &Request) -> String {
         | Request::Explain(_)
         | Request::Wake { .. }
         | Request::Unlock { .. }
-        | Request::Enroll { .. }
+        | Request::Enroll(_)
         | Request::Accept
         | Request::Card { .. }
         | Request::Seal { .. }
@@ -522,15 +547,14 @@ impl Program {
             Request::Deploy(arguments) => self.try_deploy(arguments),
             Request::Explain(arguments) => self.try_explain(arguments),
             Request::Unlock { host, port, .. } => self.try_unlock(host, *port),
-            Request::Enroll {
-                salt,
-                relying_party,
-                output,
-                encrypted_passphrase,
-            } => self.try_enroll(salt, relying_party, output, encrypted_passphrase.as_deref()),
+            Request::Enroll(arguments) => self.try_enroll(arguments),
             Request::Admit {
-                host, flake, port, ..
-            } => self.try_admit(host, flake, *port),
+                host,
+                flake,
+                port,
+                partial_cards,
+                ..
+            } => self.try_admit(host, flake, *port, card_coverage(*partial_cards)),
             Request::Card { request } => return self.card_exit_code(request),
             Request::Accept => self
                 .key_admission
@@ -819,7 +843,13 @@ impl Program {
         }
     }
 
-    fn try_admit(&self, host: &str, flake: &str, port: u16) -> Result<Vec<String>, Error> {
+    fn try_admit(
+        &self,
+        host: &str,
+        flake: &str,
+        port: u16,
+        card_coverage: CardCoverage,
+    ) -> Result<Vec<String>, Error> {
         let request = AdmissionRequest {
             address: RemoteAddress {
                 host: host.to_owned(),
@@ -827,6 +857,7 @@ impl Program {
             },
             location: flake.to_owned(),
             build_arguments: Vec::new(),
+            card_coverage,
         };
         self.remote_deployment
             .try_admit(&request)
@@ -909,20 +940,25 @@ impl Program {
             .map(|()| vec![format!("unlock sent to {host}")])
     }
 
-    fn try_enroll(
-        &self,
-        salt: &str,
-        relying_party: &str,
-        output: &str,
-        encrypted_passphrase: Option<&str>,
-    ) -> Result<Vec<String>, Error> {
+    fn try_enroll(&self, arguments: &EnrollmentArguments) -> Result<Vec<String>, Error> {
+        let EnrollmentArguments {
+            salt,
+            relying_party,
+            output,
+            encrypted_passphrase,
+            cards,
+            partial_cards,
+        } = arguments;
         let challenge = CardChallenge {
-            relying_party: relying_party.to_owned(),
-            salt: salt.to_owned(),
+            relying_party: relying_party.clone(),
+            salt: salt.clone(),
         };
-        let keys = self
-            .remote_unlock
-            .try_enroll(&challenge, encrypted_passphrase)?;
+        let EnrollmentOutcome { keys, notes } = self.remote_unlock.try_enroll(
+            &challenge,
+            encrypted_passphrase.as_deref(),
+            &named_fingerprints(cards),
+            card_coverage(*partial_cards),
+        )?;
         let key_count = keys.len();
         let key_text = keys.join("\n");
         let mut file = fs::OpenOptions::new()
@@ -937,9 +973,11 @@ impl Program {
             .map_err(|error| Error::Unlock {
                 description: format!("{output}: {error}"),
             })?;
-        Ok(vec![format!(
+        let mut lines = notes;
+        lines.push(format!(
             "keys of {key_count} cards written to {output}, one per line"
-        )])
+        ));
+        Ok(lines)
     }
 
     fn try_explain(&self, arguments: &ExplanationArguments) -> Result<Vec<String>, Error> {
@@ -969,6 +1007,7 @@ impl Program {
             key_file,
             passphrase_file,
             secrets,
+            partial_cards,
             ..
         } = arguments;
         let machine = if let Some(location) = flake {
@@ -1008,6 +1047,7 @@ impl Program {
             passphrase_file: passphrase_file.clone(),
             secrets: secrets.clone(),
             copies: flake.as_deref().map(flake_work_copies).unwrap_or_default(),
+            card_coverage: card_coverage(*partial_cards),
         };
         self.remote_deployment
             .try_deploy(&request)

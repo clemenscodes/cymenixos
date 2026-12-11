@@ -56,7 +56,10 @@ let
   };
   ext4_root = {
     position = 1;
-    filesystem.adapter = "ext4";
+    filesystem = {
+      adapter = "ext4";
+      adapters.ext4.uuid = "3f8e1c2a-5b7d-4e9f-8a1b-2c3d4e5f6a7b";
+    };
   };
   machine =
     {
@@ -114,7 +117,10 @@ let
       position = 1;
       filesystem = {
         adapter = "btrfs";
-        adapters.btrfs = { inherit subvolumes; };
+        adapters.btrfs = {
+          inherit subvolumes;
+          uuid = "3f8e1c2a-5b7d-4e9f-8a1b-2c3d4e5f6a7b";
+        };
       };
     };
   };
@@ -166,6 +172,7 @@ let
         filesystem = {
           adapter = "vfat";
           mount_point = "/boot";
+          adapters.vfat.volume_identifier = "1A2B-3C4D";
         };
       };
       root = ext4_root // {
@@ -183,7 +190,10 @@ let
         name = "system";
         volumes.root = {
           size = "1G";
-          filesystem.adapter = "ext4";
+          filesystem = {
+            adapter = "ext4";
+            adapters.ext4.uuid = "3f8e1c2a-5b7d-4e9f-8a1b-2c3d4e5f6a7b";
+          };
         };
       };
     };

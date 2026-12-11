@@ -16,7 +16,9 @@ step after which it exists, and its `volume_kind`, `block_device` where every vo
 device that a file system, an encryption or a subpool can take, or `dataset`, such as a dataset of
 ZFS, which takes none of them and no rule of growth, and its `compatibility`, none by default, the
 set of features its pool keeps to, such as `grub` for a pool of ZFS that GRUB and the firmware
-read. A subpool of block devices states for every
+read, and its `label`, none by default, the label a reader of GRUB finds on every volume of the
+subpool, such as the name of a pool of ZFS, by which GRUB finds the file system of its boot files.
+A subpool of block devices states for every
 volume a step `volume <place>`, after which the device of the volume exists, opened where the
 volume is `ciphertext`, so a subpool below that volume waits for it. Its interface also states
 `volume_settings`, the settings of its volumes, which the core adds, so the storage, which depends

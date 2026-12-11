@@ -5,6 +5,7 @@ let
   inherit (structures) work;
   inherit (core.module_system) filling;
   early_fields = work.early.fields;
+  file_system_fields = work.boot.fields.file_systems.type.element.fields;
 in
 [
   {
@@ -113,14 +114,27 @@ in
     name =
       "a file system of the boot files states its mount point, its root in the syntax of the "
       + "readers, the plan that mounts it, the drivers through which the firmware reads it and"
-      + " the entries of its place, its pool and its partition";
+      + " the entries of its place, its pool and its partition, the name a bootloader gives"
+      + " its device and the identity by which a bootloader finds it";
     outcome = attrNames work.boot.fields.file_systems.type.element.fields;
     expectation = [
+      "boot_device"
       "entries"
       "firmware_drivers"
+      "identity"
       "mount_plan"
       "mount_point"
       "root"
+    ];
+  }
+  {
+    name = "the identity of a file system is a UUID or a label, with its value";
+    outcome = {
+      fields = attrNames file_system_fields.identity.type.element.fields;
+    };
+    expectation.fields = [
+      "kind"
+      "value"
     ];
   }
   {

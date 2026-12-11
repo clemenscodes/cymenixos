@@ -404,6 +404,7 @@ let
         processor = configuration.system.hardware.processor.adapter;
         authorized_keys = endpoint.authorized_keys or [ ];
         terminals = [ "tty1" ];
+        network_interfaces = configuration.system.hardware.network_interfaces or { };
       };
       memory_machine = machine_value (
         import ./memory_machine (memory_settings // { status = memory_status; })

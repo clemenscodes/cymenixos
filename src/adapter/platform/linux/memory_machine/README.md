@@ -18,6 +18,10 @@ keeps the framebuffer of the firmware.
 
 A machine states its `processor`, the adapter of its microcode such as `intel`, the `terminals` of
 its console, such as `tty1` for a machine without a serial port, and the `authorized_keys`, such as
-the keys of the endpoint of its unlocking, the cards of the owner. Its `extension` adds ports to the
+the keys of the endpoint of its unlocking, the cards of the owner, and its `network_interfaces`, the
+interfaces of the machine with their wake, so the system in memory arms the wake of every such
+interface at its shutdown, as the machine does, and `cymenixos deploy` starts the installed system
+of a machine that wakes by `magic_packet` from a cold start: the system in memory powers off and the
+deployment wakes it. Its `extension` adds ports to the
 flavor, such as the guest drivers of a virtual machine. `platform.machine` assembles the
 configuration, and `disk_image` of the platform writes its image.

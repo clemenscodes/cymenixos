@@ -19,6 +19,7 @@ let
     optional = condition: element: if condition then [ element ] else [ ];
     optionals = condition: elements: if condition then elements else [ ];
     concatStrings = builtins.concatStringsSep "";
+    optionalString = condition: text: if condition then text else "";
   };
   declaration = import ../. {
     cymenixos = cymenixos // {
@@ -50,6 +51,7 @@ let
       mount_point ? null,
       options ? [ ],
       subvolumes ? { },
+      uuid ? null,
     }:
     declaration.implementation {
       node = {
@@ -58,7 +60,7 @@ let
       };
       settings = filling {
         type = declaration.settings;
-        value = { inherit subvolumes; };
+        value = { inherit subvolumes uuid; };
       };
       inherit device;
       entries.partition = "system";
@@ -96,8 +98,83 @@ let
         logs.mount_point = "/var/log";
       };
     }).interface;
+  identified_uuid = "3f8e1c2a-5b7d-4e9f-8a1b-2c3d4e5f6a7b";
+  identified = outcome {
+    mount_point = "/boot";
+    uuid = identified_uuid;
+  };
+  identified_installation = identified.interface.installation;
+  presence = pattern: text: match pattern text != null;
+  creation_pattern =
+    ".*mkfs.btrfs --quiet --label \"system\" --uuid ${identified_uuid}"
+    + " \"[$]device\".*";
+  bootloader_presence =
+    contribution: contribution.receiver.key == "system.startup.bootloader";
+  bootloader_identity =
+    result:
+    (head (head (filter bootloader_presence result.contributions))
+      .value.file_systems).identity;
 in
 [
+  {
+    name =
+      "a btrfs of a declared UUID is created, written and converted with it, migrated to it"
+      + " where it has another, and found by it";
+    outcome = {
+      creation = presence creation_pattern identified_installation.creation;
+      writer = presence ".*mkfs.btrfs --quiet --uuid ${identified_uuid} .*" (
+        toString identified.interface.writer
+      );
+      probe = presence ".*signature-probe \"[$]device\" btrfs ${identified_uuid}; then.*" (
+        toString identified_installation.probe
+      );
+      migration = presence (
+        ".*btrfstune -f -U ${identified_uuid} \"[$]device\".*"
+        + "btrfs-convert --label \"system\" --uuid ${identified_uuid} .*"
+      ) identified_installation.migration;
+      identity = bootloader_identity identified;
+    };
+    expectation = {
+      creation = true;
+      writer = true;
+      probe = true;
+      migration = true;
+      identity = {
+        kind = "uuid";
+        value = identified_uuid;
+      };
+    };
+  }
+  {
+    name = "a btrfs without a UUID converts without retagging and declares no identity";
+    outcome = {
+      migration =
+        presence ".*btrfstune.*"
+          (outcome { mount_point = "/boot"; }).interface.installation.migration;
+      identity = bootloader_identity (outcome {
+        mount_point = "/boot";
+      });
+    };
+    expectation = {
+      migration = false;
+      identity = null;
+    };
+  }
+  {
+    name = "a UUID of the wrong form is an error at its setting";
+    outcome =
+      map cymenixos.error.description
+        (outcome {
+          mount_point = "/boot";
+          uuid = "3F8E1C2A";
+        }).errors;
+    expectation = [
+      (
+        "adapters.btrfs.uuid: expected a UUID in lowercase, such as"
+        + " 3f8e1c2a-5b7d-4e9f-8a1b-2c3d4e5f6a7b, found 3F8E1C2A"
+      )
+    ];
+  }
   {
     name = "the declaration of btrfs reaches the initramfs, the hierarchy and the bootloader";
     outcome = map (receiver: receiver.key) declaration.receivers;
@@ -108,12 +185,15 @@ in
     ];
   }
   {
-    name = "a btrfs has no subvolume unless it states one";
+    name = "a btrfs has no subvolume and no UUID unless it states them";
     outcome = filling {
       type = declaration.settings;
       value = { };
     };
-    expectation.subvolumes = { };
+    expectation = {
+      subvolumes = { };
+      uuid = null;
+    };
   }
   {
     name = "a subvolume keeps its options empty and lives for the installation";

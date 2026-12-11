@@ -49,4 +49,10 @@ for a dataset of ZFS, its `mount_plan`, `start` where a step of the start mounts
 `firmware_drivers`, the images of the drivers of UEFI through which
 the firmware reads it, in the order it loads them, the drivers of the device below the file system
 first, none where the firmware reads it on its own, as vfat on a partition, and nothing at all
-where the firmware cannot read it, as on a volume of LUKS.
+where the firmware cannot read it, as on a volume of LUKS. Its `boot_device` is the name GRUB gives
+the device below the file system, such as `lvm/<group>-<volume>` for a volume of LVM, which GRUB
+reads first, and null where GRUB numbers the device by the order of the disks. Its `identity` is
+the `file_system_identity` by which GRUB finds it on any disk: the `kind` `uuid` with the UUID the
+file system declares and its installation creates, such as the UUID of ext4 and btrfs or the volume
+identifier of vfat, or the `kind` `label` with the name of the pool of ZFS, which GRUB reads as its
+label, and null where the file system declares none.

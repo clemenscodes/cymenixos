@@ -11,6 +11,7 @@ in
   entries,
   mounts,
   mount_plan ? "start",
+  identity ? null,
 }:
 let
   device_drivers = device.firmware_drivers or [ ];
@@ -21,7 +22,13 @@ let
   stated_mounts = filter mount_presence mounts;
   file_system = mount: {
     inherit (mount) mount_point root;
-    inherit firmware_drivers mount_plan entries;
+    inherit
+      firmware_drivers
+      mount_plan
+      entries
+      identity
+      ;
+    boot_device = device.boot_device or null;
   };
 in
 optional (stated_mounts != [ ]) (
