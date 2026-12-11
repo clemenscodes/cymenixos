@@ -9,15 +9,22 @@ the bootloader, and names it, with the information of its closure, beside the ar
 `nix-store --export` and `--import` first, so a machine whose own generation is older still runs
 it.
 
-It first appends the seed to the initramfs, as the start always did. Where the machine has EFI
+It first appends the seed to the initramfs, as the start always did. Where the firmware offers EFI
+variables but the running system never mounted them, as every generation before the activation
+step `firmware_variables` did, it loads `efivarfs` and mounts it itself, so an older system starts
+the system in memory through the firmware as well and not through kexec. Where the machine has EFI
 variables, it starts the system in memory without kexec, through the firmware, which resets every
 device on its way: kexec beside the running system left the graphics of AMD of oro in a state that
 only removing the standby power cleared, while every reboot through the firmware works.
 
-- It finds the EFI system partition, the first file system of vfat with a directory `EFI` at
-  `/efi`, `/boot/efi` or `/boot`, and places the kernel and the initramfs below
-  `EFI/cymenixos/memory` there, `kernel.efi` and `initrd.img`, where they fit with 4 MiB to spare.
-- Else it places them below `/boot` where the firmware reads it: a block device that
+- It takes the EFI system partition at the mount point the bootloader of the generation declares,
+  `efi_system.mount_point` of its installation, which the platform hands it when it builds it, and
+  searches no other place; where that mount point is no mount point on the running system, or the
+  generation declares no EFI system partition, it has none. It places the kernel and the
+  initramfs below `EFI/cymenixos/memory` there, `kernel.efi` and `initrd.img`, where they fit with
+  4 MiB to spare.
+- Else it places them below the mount point of the boot files the bootloader declares, its
+  `files.mount_point`, where the firmware reads it: a block device that
   `firmware-device-path` names, of vfat, or of ext4 or btrfs whose driver of EfiFs, and on a volume
   of LVM also the volume driver, is in `EFI/cymenixos/drivers` of the EFI system partition, where
   the part `firmware_driver` of the menu of GRUB places the drivers the firmware loads.

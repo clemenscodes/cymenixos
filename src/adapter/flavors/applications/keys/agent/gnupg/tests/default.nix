@@ -15,7 +15,12 @@ let
     readFile
     replaceStrings
     ;
-  inherit (packages) lib writeText;
+  inherit (packages)
+    card_pinentry
+    lib
+    writeShellApplication
+    writeText
+    ;
   inherit (lib) getExe;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
@@ -95,7 +100,14 @@ let
   agent_file =
     prompt:
     let
-      prompt_program = getExe prompt;
+      agent_prompt = writeShellApplication {
+        name = "agent-pinentry";
+        text = ''
+          export CARD_LOCAL_PINENTRY=${getExe prompt}
+          exec ${getExe card_pinentry}
+        '';
+      };
+      prompt_program = getExe agent_prompt;
       agent_text = replaceStrings [ "@pinentry@" ] [ prompt_program ] agent_template;
     in
     "${writeText "gpg-agent.conf" agent_text}";
@@ -204,7 +216,9 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the prompt for the passphrase is the pinentry program of the agent";
+    name =
+      "the agent asks the prompt for the passphrase through card-pinentry, "
+      + "beside every forwarded agent";
     outcome = {
       sources = map agent_source [
         contributions

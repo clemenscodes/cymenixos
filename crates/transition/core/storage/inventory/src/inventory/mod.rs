@@ -66,7 +66,7 @@ mod tests {
     use super::*;
     use transition_core_storage_disk::extent::Extent;
     use transition_core_storage_disk::extent::parts::ExtentParts;
-    use transition_core_storage_table::type_code::TypeCode;
+    use transition_core_storage_partition::type_code::TypeCode;
 
     use crate::entry::parts::EntryParts;
     use crate::node::Node;

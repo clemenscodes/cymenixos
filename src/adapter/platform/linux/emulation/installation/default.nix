@@ -39,21 +39,39 @@ let
   stick_firmwares = {
     uefi = {
       bootloader = "grub_efi";
-      pool = {
-        firmware.adapter = "uefi";
+      partitions.efi = {
+        position = 0;
+        size = "300M";
+        type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
+        filesystem = {
+          adapter = "vfat";
+          mount_point = "/efi";
+          options = [ "umask=0077" ];
+        };
+      };
+      settings.efi_system = {
+        pool = "stick";
+        partition = "efi";
       };
       boot_source = "uefi";
     };
     bios = {
       bootloader = "grub_bios";
-      pool = {
-        firmware.adapter = "bios";
+      partitions.bios_boot = {
+        position = 0;
+        size = "1M";
+        type = "21686148-6449-6e6f-744e-656564454649";
+      };
+      settings.bios_boot = {
+        pool = "stick";
+        partition = "bios_boot";
       };
       boot_source = "disk";
     };
     libreboot = {
       bootloader = "grub_libreboot";
-      pool = { };
+      partitions = { };
+      settings = { };
       boot_source = "payload";
     };
   };
@@ -86,6 +104,7 @@ let
     startup.bootloader = {
       adapter = stick_firmware.bootloader;
       menu.timeout = 0;
+      adapters.${stick_firmware.bootloader} = stick_firmware.settings;
     };
     storage = {
       adapter = "linux";
@@ -96,12 +115,14 @@ let
       pools.stick = {
         adapter = "gpt";
         disks = [ "stick" ];
-        partitions.root = {
-          position = 1;
-          filesystem.adapter = "ext4";
+        partitions = stick_firmware.partitions // {
+          root = {
+            position = 1;
+            type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
+            filesystem.adapter = "ext4";
+          };
         };
-      }
-      // stick_firmware.pool;
+      };
       disks.adapter = "image";
     };
   };

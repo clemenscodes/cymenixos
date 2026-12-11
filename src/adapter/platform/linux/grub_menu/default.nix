@@ -1,4 +1,8 @@
-{ boot_menu, early_archive }:
+{
+  boot_menu,
+  early_archive,
+  firmware_attempt,
+}:
 { cymenixos }:
 let
   inherit (builtins)
@@ -33,6 +37,7 @@ let
   enrollment = import ./enrollment { inherit packages process; };
   load_option = import ./load_option { inherit packages; };
   measurement = import ./measurement { inherit packages load_option; };
+  verification = import ./verification { inherit packages; };
   firmware_entry = import ./firmware_entry {
     inherit packages process load_option;
   };
@@ -120,13 +125,6 @@ let
     in
     firmware_block_start + block;
   firmware_list_path = "/boot/grub/firmware-entries";
-  attempt_variable_name = "CymenixOSBootNext";
-  attempt_variable_guid = "6c2f5d1e-8a3b-4c7d-9e2f-1a5b7c9d3e4f";
-  attempt_variable_directory = "/sys/firmware/efi/efivars";
-  attempt_variable_file = concatStringsSep "-" [
-    "${attempt_variable_directory}/${attempt_variable_name}"
-    attempt_variable_guid
-  ];
   file_reading =
     { file_systems, mount_point }:
     let
@@ -192,6 +190,21 @@ let
         ]) { };
       measured_steps = map measured_step measured_programs;
       measured_names = map (step: step.name) measured_steps;
+      verification_part = verification {
+        inherit measurement_path;
+        record_directory = "${files.mount_point}${dirOf menu_path}";
+        menu_file = "${files.mount_point}${menu_path}";
+      };
+      verification_presence = measured_programs != [ ];
+      verification_start_steps = optional verification_presence (
+        process.program_step "boot_verification" verification_part.start_program [ ]
+          environment_predecessors
+      );
+      verification_check_steps = optional verification_presence (
+        process.program_step "boot verification check" verification_part.check_program
+          [ ]
+          measured_names
+      );
       firmware_entries = contribution.values [ "firmware_entries" ] contributions;
       firmware_entry_location = {
         inherit (files) mount_point;
@@ -356,13 +369,14 @@ let
         ++ driver_placement_steps
         ++ signature_part.steps
         ++ firmware_entry_steps
-        ++ driver_registration_steps;
+        ++ driver_registration_steps
+        ++ verification_check_steps;
       hierarchy_contribution = contribution cymenixos.ports.flavors.base.hierarchy {
         steps = {
           transition = transition_steps;
           boot = boot_steps;
           signature = signature_steps;
-          start = [ environment_step ] ++ attempt_steps;
+          start = [ environment_step ] ++ attempt_steps ++ verification_start_steps;
         };
       };
       environment_path = "${dirOf menu_path}/grubenv";
@@ -393,13 +407,13 @@ let
           packages.e2fsprogs
         ];
         text = ''
-          attempt_file="${attempt_variable_file}"
+          attempt_file="${firmware_attempt.file}"
           if [ ! -e "$attempt_file" ]; then
             exit 0
           fi
           chattr -i "$attempt_file"
           rm "$attempt_file"
-          echo "firmware-attempt: ${attempt_variable_name} removed"
+          echo "firmware-attempt: ${firmware_attempt.name} removed"
         '';
       };
       attempt_steps = optional (firmware_entry_parts != { }) (

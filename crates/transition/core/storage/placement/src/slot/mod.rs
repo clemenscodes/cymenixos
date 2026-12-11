@@ -2,7 +2,7 @@ use domain_driven_design_core::layer::DomainLayer;
 use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::value_object::ValueObject;
 use transition_core_storage_disk::extent::Extent;
-use transition_core_storage_table::type_code::TypeCode;
+use transition_core_storage_partition::type_code::TypeCode;
 
 use crate::placement::Placement;
 

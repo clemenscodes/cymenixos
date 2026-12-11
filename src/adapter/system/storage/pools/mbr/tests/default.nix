@@ -1,7 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins) genList listToAttrs;
-  inherit (cymenixos.storage) identifiers firmware_partitions;
+  inherit (cymenixos.storage) identifiers;
   ports = {
     system = {
       hardware.disks.key = "system.hardware.disks.(disk)";
@@ -70,20 +70,17 @@ let
       size = "1G";
       encryption = "plaintext";
       preservation = null;
+      type = "83";
     };
   };
   outcome =
-    {
-      firmware ? null,
-      partitions,
-    }:
+    { partitions }:
     mbr.implementation {
       node.disks = [ "system" ];
       entries.pool = "system";
       dependencies = {
         disks.entries.system.serial = serial;
         partitions.entries = partitions;
-        inherit firmware;
       };
     };
   six_partitions = listToAttrs (genList (index: partition (index + 1)) 6);
@@ -126,24 +123,30 @@ in
     expectation = [ "${signature}-01" ];
   }
   {
-    name = "a mbr leaves out the BIOS boot partition and keeps the EFI system partition";
+    name = "a mbr states the type byte every partition declares and adds no partition";
     outcome =
-      map record_number
+      map (record: record_number record // { inherit (record) type; })
         (outcome {
-          firmware.partitions = [
-            firmware_partitions.bios_boot
-            firmware_partitions.efi_system
-          ];
-          partitions = listToAttrs [ (partition 1) ];
+          partitions = listToAttrs [ (partition 1) ] // {
+            efi = {
+              position = 0;
+              size = "300M";
+              encryption = "plaintext";
+              preservation = null;
+              type = "ef";
+            };
+          };
         }).interface.partitions;
     expectation = [
       {
-        name = "efi_system";
+        name = "efi";
         number = 1;
+        type = "ef";
       }
       {
         name = "part1";
         number = 2;
+        type = "83";
       }
     ];
   }
@@ -171,10 +174,8 @@ in
             position = 1;
             size = "100%";
             encryption = "plaintext";
-            preservation = {
-              identifier = "${signature}-01";
-              kind = "data";
-            };
+            type = "83";
+            preservation.identifier = "${signature}-01";
           };
         }).errors;
     expectation = [ "type_mismatch" ];

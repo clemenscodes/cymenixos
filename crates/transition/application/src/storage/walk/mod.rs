@@ -14,14 +14,17 @@ pub(crate) mod unlocked;
 use std::collections::BTreeMap;
 
 use domain_driven_design_core::factory::Factory;
+use transition_core_storage_declaration::boot_code::disk_code::DiskCode;
 use transition_core_storage_declaration::container::Container;
 use transition_core_storage_declaration::declaration::Declaration;
 use transition_core_storage_declaration::device_path::DevicePath;
 use transition_core_storage_declaration::file_system::FileSystem;
+use transition_core_storage_declaration::layer_name::LayerName;
 use transition_core_storage_declaration::opening::Opening;
 use transition_core_storage_declaration::partition_layer::PartitionLayer;
 use transition_core_storage_declaration::partition_number::PartitionNumber;
 use transition_core_storage_declaration::pool::Pool;
+use transition_core_storage_declaration::pool_name::PoolName;
 use transition_core_storage_declaration::replication::Replication;
 use transition_core_storage_declaration::role::Role;
 use transition_core_storage_declaration::role_table::RoleTable;
@@ -44,7 +47,6 @@ use transition_core_storage_layer::report::change::Change;
 use transition_core_storage_layer::settlement_rule::SettlementRule;
 use transition_core_storage_layer::settlement_rule::approach::Approach;
 use transition_core_storage_layer::settlement_rule::finding_parts::FindingParts;
-use transition_core_storage_partition::kind::Kind;
 use transition_core_storage_partition::name::Name;
 use transition_core_storage_placement::comparison::Comparison;
 use transition_core_storage_placement::layout::parts::LayoutParts;
@@ -1350,58 +1352,96 @@ impl<C: StorageComposition> Walk<'_, C> {
         Ok(())
     }
 
-    pub(crate) fn try_find_root_disks(&mut self) -> Result<(), Error> {
-        let declaration = self.declaration;
-        let Some(root_pool) = declaration.maybe_root_pool() else {
-            return Ok(());
-        };
-        for role in root_pool.roles() {
-            let disk = declaration.maybe_disk(role).ok_or_else(|| {
-                let description = format!("no disk states the role {role}");
+    fn boot_pool_names(&self) -> Vec<PoolName> {
+        let boot_code = self.declaration.boot_code();
+        let mut names = Vec::new();
+        if let Some(disk_code) = boot_code.maybe_disk() {
+            names.push(disk_code.pool().clone());
+        }
+        if let Some(system_code) = boot_code.maybe_efi_system()
+            && !names.contains(system_code.pool())
+        {
+            names.push(system_code.pool().clone());
+        }
+        names
+    }
+
+    fn try_boot_pool<'declaration>(
+        declaration: &'declaration Declaration,
+        name: &PoolName,
+    ) -> Result<&'declaration Pool, Error> {
+        declaration.maybe_pool(name).ok_or_else(|| {
+            let description = format!("the boot code names the pool {name}, no pool has that name");
+            Error::StorageDeclaration { description }
+        })
+    }
+
+    fn try_boot_partition_number(pool: &Pool, name: &LayerName) -> Result<PartitionNumber, Error> {
+        pool.partitions()
+            .iter()
+            .find(|partition| partition.name() == name)
+            .map(PartitionLayer::number)
+            .ok_or_else(|| {
+                let description = format!(
+                    "the boot code names the partition {name} of the pool {}, which has none",
+                    pool.name()
+                );
                 Error::StorageDeclaration { description }
-            })?;
-            let device = self
-                .service
-                .disk_finder()
-                .try_find_disk(disk)
-                .map_err(|error| storage_error("disk finder", &error))?;
-            let place = DiskPlace {
-                pool: root_pool.name().clone(),
-                role: role.clone(),
-            };
-            self.disks.insert(place, device);
+            })
+    }
+
+    pub(crate) fn try_find_boot_disks(&mut self) -> Result<(), Error> {
+        let declaration = self.declaration;
+        for pool_name in self.boot_pool_names() {
+            let pool = Self::try_boot_pool(declaration, &pool_name)?;
+            for role in pool.roles() {
+                let disk = declaration.maybe_disk(role).ok_or_else(|| {
+                    let description = format!("no disk states the role {role}");
+                    Error::StorageDeclaration { description }
+                })?;
+                let device = self
+                    .service
+                    .disk_finder()
+                    .try_find_disk(disk)
+                    .map_err(|error| storage_error("disk finder", &error))?;
+                let place = DiskPlace {
+                    pool: pool.name().clone(),
+                    role: role.clone(),
+                };
+                self.disks.insert(place, device);
+            }
         }
         Ok(())
     }
 
     pub(crate) fn try_install_boot_code(&self, root: &str) -> Result<(), Error> {
-        let declaration = self.declaration;
-        let Some(root_pool) = declaration.maybe_root_pool() else {
-            return Ok(());
-        };
-        let boot_code = declaration.boot_code();
-        for role in root_pool.roles() {
-            let place = DiskPlace {
-                pool: root_pool.name().clone(),
-                role: role.clone(),
-            };
-            let Some(disk) = self.disks.get(&place) else {
-                continue;
-            };
-            let table = Self::try_role_table(root_pool, role)?;
-            if let Some(disk_tool) = boot_code.maybe_disk() {
-                self.try_write_disk_code(root_pool, disk, table, disk_tool)?;
+        let boot_code = self.declaration.boot_code();
+        if let Some(disk_code) = boot_code.maybe_disk() {
+            let pool = Self::try_boot_pool(self.declaration, disk_code.pool())?;
+            for role in pool.roles() {
+                let place = DiskPlace {
+                    pool: pool.name().clone(),
+                    role: role.clone(),
+                };
+                let Some(disk) = self.disks.get(&place) else {
+                    continue;
+                };
+                let table = Self::try_role_table(pool, role)?;
+                self.try_write_disk_code(pool, disk, table, disk_code)?;
             }
-            if let Some(tree) = boot_code.maybe_efi_system() {
-                for partition in table.partitions() {
-                    if partition.kind() != Kind::EfiSystem {
-                        continue;
-                    }
-                    let Some(number) = Self::partition_number(root_pool, partition.name()) else {
-                        continue;
-                    };
-                    self.try_fill_system_partition(disk, number, tree.text())?;
-                }
+        }
+        if let Some(system_code) = boot_code.maybe_efi_system() {
+            let pool = Self::try_boot_pool(self.declaration, system_code.pool())?;
+            let number = Self::try_boot_partition_number(pool, system_code.partition())?;
+            for role in pool.roles() {
+                let place = DiskPlace {
+                    pool: pool.name().clone(),
+                    role: role.clone(),
+                };
+                let Some(disk) = self.disks.get(&place) else {
+                    continue;
+                };
+                self.try_fill_system_partition(disk, number, system_code.tree().text())?;
             }
         }
         if let Some(tree) = boot_code.maybe_boot_tree() {
@@ -1414,30 +1454,17 @@ impl<C: StorageComposition> Walk<'_, C> {
         Ok(())
     }
 
-    fn partition_number(pool: &Pool, name: &Name) -> Option<PartitionNumber> {
-        pool.partitions()
-            .iter()
-            .find(|partition| partition.name().text() == name.to_string())
-            .map(PartitionLayer::number)
-    }
-
     fn try_write_disk_code(
         &self,
         pool: &Pool,
         disk: &DevicePath,
         table: &Table,
-        disk_tool: &Tool,
+        disk_code: &DiskCode,
     ) -> Result<(), Error> {
         let partition_table = self.service.partition_table();
-        let bios_partition = table
-            .partitions()
-            .iter()
-            .find(|partition| partition.kind() == Kind::BiosBoot);
-        let arguments = match bios_partition {
-            Some(partition) => {
-                let Some(number) = Self::partition_number(pool, partition.name()) else {
-                    return Ok(());
-                };
+        let arguments = match disk_code.maybe_partition() {
+            Some(partition_name) => {
+                let number = Self::try_boot_partition_number(pool, partition_name)?;
                 let extent = partition_table
                     .try_read_extent(disk, number)
                     .map_err(|error| storage_error("partition table", &error))?;
@@ -1465,7 +1492,7 @@ impl<C: StorageComposition> Walk<'_, C> {
                 Slots::Unbounded => return Ok(()),
             },
         };
-        self.try_run(disk_tool, &arguments)
+        self.try_run(disk_code.tool(), &arguments)
     }
 
     fn try_fill_system_partition(

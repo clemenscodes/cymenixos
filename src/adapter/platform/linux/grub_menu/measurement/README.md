@@ -44,6 +44,14 @@ and ext4 through EfiFs, or from vfat on its own, adds the same event to PCR 4 as
 system partition, and the replay of the events of PCR 4 before the first application leaves the
 events of PCR 2 out.
 
+With the argument `start` it prints one line alone, the prediction of the start that runs now:
+`firmware` or `grub`, as `/proc/cmdline` names `BOOT_IMAGE` or not, followed by its PCR 4, its PCR 9
+and its kernel, or by `unpredicted`. It finds that start by the parameter `init=` of its command
+line, which names the generation and the flavor: a start of the firmware among every line of the
+list of firmware generations, also an older generation, and a start of GRUB among the entries of
+the menu whose kernel is `BOOT_IMAGE`. The part `verification` compares that line with the PCRs of
+the start.
+
 Every path of the menu starts with the `root` of the file system of the boot files, such as `/boot@`
 for a dataset of ZFS, since GRUB reads the files there; the measurement strips that root to find a
 file below the mount point, and measures the command line with the path as GRUB hands it on in

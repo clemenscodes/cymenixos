@@ -9,12 +9,13 @@ the root partition contains the root, so the adapter knows no tool of a format: 
 between the partition and the root states its writer in its interface, and the image runs them
 from the inside out.
 
-Every other partition of the pool whose file system has a mount point and a writer, the EFI system
-partition its firmware adds and a plain partition of the owner such as a `/boot` of vfat, receives
-the tree below its mount point, the deepest mount point first, which leaves the mount point empty
-in the root. Before that, the tree of the EFI system partition of the bootloader lands below the
-mount point of every EFI system partition, and the tree of its boot files below the mount point of
-its boot files.
+Every other partition of the pool whose file system has a mount point and a writer, such as an EFI
+system partition or a `/boot` of vfat, receives the tree below its mount point, the deepest mount
+point first, which leaves the mount point empty in the root. Before that, the tree of the EFI
+system partition of the bootloader lands below the mount point of the partition its `efi_system`
+names, and the tree of its boot files below the mount point of its boot files. The code for the
+BIOS goes into the BIOS boot partition its `disk` names, or into the gap before the first partition
+of a table `mbr` where it names none.
 
 The file system of the root is written under `fakeroot` by the `writer` of the interface of that
 file system: ext4 and btrfs state one, and btrfs fills every subvolume with the content of its

@@ -16,9 +16,25 @@ let
       name = "cymenixos";
     };
   };
+  data_type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
   ext4_root = {
     position = 1;
+    type = data_type;
     filesystem.adapter = "ext4";
+  };
+  system_partition = {
+    position = 0;
+    size = "300M";
+    type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
+    filesystem = {
+      adapter = "vfat";
+      mount_point = "/efi";
+      options = [ "umask=0077" ];
+    };
+  };
+  system_settings.efi_system = {
+    pool = "system";
+    partition = "efi";
   };
   machine =
     {
@@ -28,7 +44,7 @@ let
       roles ? [ "first" ],
       firmware ? "libreboot",
       bootloader ? "grub_libreboot",
-      pool_firmware ? { },
+      bootloader_settings ? { },
       unlocking ? { },
     }:
     platform.machine {
@@ -42,7 +58,10 @@ let
           firmware.platform.adapter = firmware;
           processor.adapter = "amd";
         };
-        startup.bootloader.adapter = bootloader;
+        startup.bootloader = {
+          adapter = bootloader;
+          adapters.${bootloader} = bootloader_settings;
+        };
         storage = {
           adapter = "linux";
           root = {
@@ -53,8 +72,7 @@ let
             adapter = "gpt";
             disks = roles;
             inherit partitions;
-          }
-          // pool_firmware;
+          };
           disks.adapter = "device";
         }
         // unlocking;
@@ -72,7 +90,11 @@ let
     (machine {
       firmware = "uefi";
       bootloader = "grub_efi";
-      pool_firmware.firmware.adapter = "uefi";
+      bootloader_settings = system_settings;
+      partitions = {
+        efi = system_partition;
+        root = ext4_root;
+      };
     }).outcome.interfaces."system.storage.disks".storage;
   uefi_storage = builtins.fromJSON (
     builtins.unsafeDiscardStringContext uefi_document.text
@@ -97,6 +119,7 @@ let
     };
     vault = {
       position = 1;
+      type = data_type;
       encryption = "ciphertext";
       filesystem = {
         adapter = "ext4";
@@ -121,6 +144,7 @@ let
         startup.bootloader = {
           adapter = "grub_efi";
           files.mount_point = "/boot";
+          adapters.grub_efi = system_settings;
         };
         storage = {
           adapter = "linux";
@@ -132,9 +156,10 @@ let
           pools.system = {
             adapter = "gpt";
             disks = [ "first" ];
-            firmware.adapter = "uefi";
+            partitions.efi = system_partition;
             partitions.disk = {
               position = 1;
+              type = data_type;
               subpool = {
                 adapter = "lvm";
                 name = "system";
@@ -312,25 +337,30 @@ in
     expectation = null;
   }
   {
-    name = "a pool of several disks with a file system on a partition is an error";
-    outcome = descriptions {
-      roles = [
-        "first"
-        "second"
-      ];
-    };
-    expectation = [
-      (
-        "system.storage.disks.adapter: expected a pool of several disks whose "
-        + "partitions contain subpools alone, found the partitions root of the pool system"
-      )
-    ];
+    name =
+      "a file system of a partition on a pool of several disks is written on every copy, as an"
+      + " EFI system partition needs it";
+    outcome =
+      let
+        document =
+          (machine {
+            roles = [
+              "first"
+              "second"
+            ];
+          }).outcome.interfaces."system.storage.disks".storage;
+        storage = builtins.fromJSON (builtins.unsafeDiscardStringContext document.text);
+      in
+      (builtins.head (builtins.head storage.pools).partitions)
+      .file_system.replication;
+    expectation = "every";
   }
   {
     name = "a file system no adapter installs on a device is an error";
     outcome = descriptions {
       partitions.root = {
         position = 1;
+        type = data_type;
         filesystem.adapter = "squashfs";
       };
     };
@@ -360,20 +390,25 @@ in
     };
   }
   {
-    name = "the EFI system partition has vfat on every copy and grub_efi fills it";
+    name =
+      "the EFI system partition the machine declares has its vfat, and grub_efi names it for its"
+      + " tree";
     outcome = {
       inherit (uefi_system_partition) name number;
       inherit (uefi_system_partition.file_system) replication mount_points;
       creation = builtins.match ".*/bin/vfat-creation" uefi_creation;
-      tree = builtins.match ".*-grub-efi-system-tree" uefi_storage.boot_code.efi_system;
+      tree = builtins.match ".*-grub-efi-system-tree" uefi_storage.boot_code.efi_system.tree;
+      inherit (uefi_storage.boot_code.efi_system) pool partition;
     };
     expectation = {
-      name = "efi_system";
+      name = "efi";
       number = 1;
-      replication = "every";
+      replication = "first";
       mount_points = [ "/efi" ];
       creation = [ ];
       tree = [ ];
+      pool = "system";
+      partition = "efi";
     };
   }
 ]

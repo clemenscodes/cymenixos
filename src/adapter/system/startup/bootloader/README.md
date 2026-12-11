@@ -22,8 +22,10 @@ with the number of the generation as its argument, which the boot record of the 
 or none where the firmware starts the bootloader otherwise, as Libreboot starts its payload. The
 image of a disk and the installation onto a real disk run it with the disk, the first sector and the
 sectors of its BIOS boot partition and the number of that partition, or with the gap before the
-first partition of a disk of MBR and no number. `installation.efi_system` is the tree that belongs
-on every EFI system partition of the pool of the root, such as `EFI/BOOT/BOOTX64.EFI`, and
+first partition of a disk of MBR and no number; it states its `tool`, the `pool` and the
+`partition` it fills, none for that gap. `installation.efi_system` is the `tree` that belongs on
+the EFI system partition the bootloader names, such as `EFI/BOOT/BOOTX64.EFI`, with its `pool`,
+its `partition` and the `mount_point` of its file system, on every disk of that pool, and
 `installation.boot_tree` the tree that belongs below the mount point of the boot files, each none
 where the bootloader needs none. `installation.optical_disc` is the image of the code of the
 bootloader that the firmware loads from an optical disc through El Torito without emulation, or none

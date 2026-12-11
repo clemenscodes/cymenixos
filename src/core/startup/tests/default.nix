@@ -112,9 +112,11 @@ in
   {
     name =
       "a file system of the boot files states its mount point, its root in the syntax of the "
-      + "readers, the plan that mounts it and the drivers through which the firmware reads it";
+      + "readers, the plan that mounts it, the drivers through which the firmware reads it and"
+      + " the entries of its place, its pool and its partition";
     outcome = attrNames work.boot.fields.file_systems.type.element.fields;
     expectation = [
+      "entries"
       "firmware_drivers"
       "mount_plan"
       "mount_point"

@@ -296,20 +296,23 @@ let
     inherit name size;
     ownership = "system";
   };
-  kind_record = kind: { inherit kind; };
+  system_type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
+  bios_type = "21686148-6449-6e6f-744e-656564454649";
+  data_type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
+  type_record = name: type: { inherit name type; };
   boot_arguments =
     {
-      kinds,
+      partitions,
       installation,
       formats ? [ ],
       boot_format ? "ext4",
+      table ? "gpt",
     }:
     {
-      pool = {
-        table = "gpt";
-        partitions = map kind_record kinds;
+      pools.system = {
+        inherit table;
+        partitions = builtins.attrValues (builtins.mapAttrs type_record partitions);
       };
-      pool_name = "system";
       bootloader = {
         installation = {
           disk = null;
@@ -1080,35 +1083,26 @@ in
     expectation = true;
   }
   {
-    name = "the firmware of a pool adds a BIOS boot partition of 1M and an ESP of 300M at /efi";
-    outcome = {
-      bios_boot = storage.firmware_partitions.bios_boot.size;
-      efi_system = {
-        inherit (storage.firmware_partitions.efi_system) size file_system;
-      };
-    };
-    expectation = {
-      bios_boot = "1M";
-      efi_system = {
-        size = "300M";
-        file_system = {
-          format = "vfat";
-          mount_point = "/efi";
-        };
-      };
-    };
-  }
-  {
-    name = "a bootloader that fills every boot partition of its pool and reads its files passes";
+    name =
+      "a bootloader that fills the BIOS boot partition and the EFI system partition it names,"
+      + " each of the type of its table, passes";
     outcome = storage.boot_errors (boot_arguments {
-      kinds = [
-        "bios_boot"
-        "efi_system"
-        "data"
-      ];
+      partitions = {
+        bios_boot = bios_type;
+        efi = system_type;
+        root = data_type;
+      };
       installation = {
-        disk = "/limine-bios-installation";
-        efi_system = "/trees/efi_system";
+        disk = {
+          tool = "/limine-bios-installation";
+          pool = "system";
+          partition = "bios_boot";
+        };
+        efi_system = {
+          tree = "/trees/efi_system";
+          pool = "system";
+          partition = "efi";
+        };
       };
       formats = [ "vfat" ];
       boot_format = "vfat";
@@ -1116,52 +1110,89 @@ in
     expectation = [ ];
   }
   {
-    name = "a bootloader for the BIOS on a pool without a BIOS boot partition misses it";
+    name = "a bootloader that names a partition the pool does not declare misses it";
     outcome = map error_description (
       storage.boot_errors (boot_arguments {
-        kinds = [ "data" ];
-        installation.disk = "/grub-bios-installation";
+        partitions.root = data_type;
+        installation.disk = {
+          tool = "/grub-bios-installation";
+          pool = "system";
+          partition = "bios_boot";
+        };
       })
     );
     expectation = [
-      "the configuration: root pool system has no partition of kind bios_boot for the bootloader"
+      (
+        "the configuration: the bootloader names the partition bios_boot of the pool system,"
+        + " which is not declared"
+      )
     ];
   }
   {
-    name = "a disk of MBR keeps the code of a bootloader for the BIOS in its gap";
-    outcome = storage.boot_errors (
-      boot_arguments {
-        kinds = [ "data" ];
-        installation.disk = "/grub-bios-installation";
-      }
-      // {
-        pool = {
-          table = "mbr";
-          partitions = [ { kind = "data"; } ];
-        };
-      }
-    );
-    expectation = [ ];
-  }
-  {
-    name = "a BIOS boot partition that the bootloader cannot fill is a mismatch";
+    name = "an EFI system partition that states the type of data is a mismatch at its type";
     outcome = map error_variant (
       storage.boot_errors (boot_arguments {
-        kinds = [
-          "bios_boot"
-          "efi_system"
-        ];
-        installation.efi_system = "/grub-efi-system-tree";
+        partitions.efi = data_type;
+        installation.efi_system = {
+          tree = "/grub-efi-system-tree";
+          pool = "system";
+          partition = "efi";
+        };
       })
     );
     expectation = [ "type_mismatch" ];
   }
   {
+    name = "a disk of MBR keeps the code of a bootloader for the BIOS in its gap";
+    outcome = storage.boot_errors (boot_arguments {
+      partitions.root = "83";
+      table = "mbr";
+      installation.disk = {
+        tool = "/grub-bios-installation";
+        pool = "system";
+        partition = null;
+      };
+    });
+    expectation = [ ];
+  }
+  {
+    name = "a bootloader for the BIOS on a gpt without a BIOS boot partition is a mismatch";
+    outcome = map error_variant (
+      storage.boot_errors (boot_arguments {
+        partitions.root = data_type;
+        installation.disk = {
+          tool = "/grub-bios-installation";
+          pool = "system";
+          partition = null;
+        };
+      })
+    );
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a bootloader that names a pool the machine does not declare misses it";
+    outcome = map error_variant (
+      storage.boot_errors (boot_arguments {
+        partitions.root = data_type;
+        installation.efi_system = {
+          tree = "/trees/efi_system";
+          pool = "data";
+          partition = "efi";
+        };
+      })
+    );
+    expectation = [ "boot_partition_absence" ];
+  }
+  {
     name = "boot files on a format the bootloader cannot read are a mismatch";
     outcome = map error_description (
       storage.boot_errors (boot_arguments {
-        kinds = [ "efi_system" ];
-        installation.efi_system = "/trees/efi_system";
+        partitions.efi = system_type;
+        installation.efi_system = {
+          tree = "/trees/efi_system";
+          pool = "system";
+          partition = "efi";
+        };
         formats = [ "vfat" ];
         boot_format = "ext4";
       })
@@ -1182,8 +1213,12 @@ in
         zfs_arguments =
           compatibility:
           boot_arguments {
-            kinds = [ "efi_system" ];
-            installation.efi_system = "/trees/efi_system";
+            partitions.efi = system_type;
+            installation.efi_system = {
+              tree = "/trees/efi_system";
+              pool = "system";
+              partition = "efi";
+            };
             boot_format = "zfs";
           }
           // {

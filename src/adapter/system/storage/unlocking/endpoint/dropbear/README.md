@@ -39,8 +39,18 @@ authorization policy `tpm2 nvreadpublic` states for every index, and reads only 
 policy matches, with its size and a policy session of the same PCRs, so no read fails and no error
 of the TPM reaches the console. It runs `tpm2` of tpm2-tools, which the initramfs contains as
 `/bin/tpm2` with the TCTI of tpm2-tss for `/dev/tpmrm0`, writes the key it reads as the host key of
-dropbear and starts `tcpsvd`; where the machine has no TPM or no index releases a key, it reports so
-on the console and starts no endpoint, and the unlock waits for the console.
+dropbear and starts `tcpsvd`; where the machine has no TPM or no index releases a key for a start
+of GRUB, whose command line names `BOOT_IMAGE`, it reports so on the console and starts no
+endpoint, and the unlock waits for the console.
+
+Where no index releases a key for a start the firmware made itself, so that the machine never
+ends unreachable, the step loads efivarfs, which the
+initramfs contains on demand, mounts it, writes the number of `BootCurrent` into the variable
+`CymenixOSBootNext` of `platform.firmware_attempt`, prints that it restarts through GRUB and
+restarts the machine at once. GRUB then finds the entry it handed to the firmware noted as an
+attempt that did not start and starts the same generation itself, whose own slot releases the key,
+as the README of the menu of GRUB states. A start of GRUB never restarts, so the machine restarts
+once at most, and neither an unsealed key nor a key of its own reaches the endpoint.
 
 A session hands a typed key to the unlock with `/bin/unlock`, which reads one line, without its
 echo on a terminal, and writes it into the `pipe` of the unlocking, as the console does, so the

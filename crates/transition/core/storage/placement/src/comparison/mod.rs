@@ -39,7 +39,6 @@ impl TryFrom<LayoutParts<'_>> for Comparison {
             Err(Error::ForeignAbsence { .. }) => Self::absence_observations(table, inventory),
             Err(
                 error @ (Error::Capacity { .. }
-                | Error::KindRefusal { .. }
                 | Error::Overflow { .. }
                 | Error::Overlap { .. }
                 | Error::Space { .. }
@@ -264,10 +263,9 @@ mod tests {
     use transition_core_storage_disk::extent::Extent;
     use transition_core_storage_disk::extent::parts::ExtentParts;
     use transition_core_storage_inventory::entry::parts::EntryParts;
-    use transition_core_storage_partition::kind::Kind;
     use transition_core_storage_partition::partition::Partition;
+    use transition_core_storage_partition::type_code::TypeCode;
     use transition_core_storage_table::designation::Designation;
-    use transition_core_storage_table::type_code::TypeCode;
 
     use crate::fixture;
     use crate::fixture::GIBIBYTE;
@@ -276,9 +274,9 @@ mod tests {
 
     fn system_table() -> Table {
         let partitions = vec![
-            fixture::creation_factory("efi_system", Kind::EfiSystem, fixture::amount(100)),
-            fixture::creation_factory("root", Kind::Data, fixture::share(50, 1)),
-            fixture::creation_factory("home", Kind::Data, fixture::whole()),
+            fixture::creation_factory("efi_system", "efi-code", fixture::amount(100)),
+            fixture::creation_factory("root", "data-code", fixture::share(50, 1)),
+            fixture::creation_factory("home", "data-code", fixture::whole()),
         ];
         let scheme = fixture::unbounded_scheme();
         fixture::table_factory(scheme, partitions)
@@ -559,7 +557,7 @@ mod tests {
     fn a_missing_foreign_partition_is_a_contradiction() -> Outcome {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let partitions: Vec<Partition> = vec![
-            fixture::creation_factory("efi_system", Kind::EfiSystem, fixture::amount(100)),
+            fixture::creation_factory("efi_system", "efi-code", fixture::amount(100)),
             fixture::foreign_factory("windows", "windows-guid"),
         ];
         let scheme = fixture::unbounded_scheme();
@@ -577,7 +575,7 @@ mod tests {
     fn a_present_foreign_partition_beside_absent_created_ones_is_an_absence() -> Outcome {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let partitions: Vec<Partition> = vec![
-            fixture::creation_factory("efi_system", Kind::EfiSystem, fixture::amount(100)),
+            fixture::creation_factory("efi_system", "efi-code", fixture::amount(100)),
             fixture::foreign_factory("windows", "windows-guid"),
         ];
         let scheme = fixture::unbounded_scheme();
@@ -597,11 +595,11 @@ mod tests {
     fn an_extension_that_matches_the_layout_is_no_contradiction() -> Outcome {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let partitions = vec![
-            fixture::creation_factory("first", Kind::EfiSystem, fixture::amount(100)),
-            fixture::creation_factory("second", Kind::Data, fixture::amount(100)),
-            fixture::creation_factory("third", Kind::Data, fixture::amount(100)),
-            fixture::creation_factory("fourth", Kind::Data, fixture::amount(100)),
-            fixture::creation_factory("fifth", Kind::Data, fixture::whole()),
+            fixture::creation_factory("first", "efi-code", fixture::amount(100)),
+            fixture::creation_factory("second", "data-code", fixture::amount(100)),
+            fixture::creation_factory("third", "data-code", fixture::amount(100)),
+            fixture::creation_factory("fourth", "data-code", fixture::amount(100)),
+            fixture::creation_factory("fifth", "data-code", fixture::whole()),
         ];
         let scheme = fixture::slotted_scheme();
         let table = fixture::table_factory(scheme, partitions);
@@ -621,7 +619,7 @@ mod tests {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let partitions = vec![fixture::creation_factory(
             "root",
-            Kind::Data,
+            "data-code",
             fixture::amount(2048),
         )];
         let scheme = fixture::unbounded_scheme();

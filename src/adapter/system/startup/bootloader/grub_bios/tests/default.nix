@@ -6,7 +6,10 @@ let
     cymenixos.tree.nodes."system/startup/bootloader".adapters.grub_libreboot;
   settings = cymenixos.filling {
     type = grub_bios.settings;
-    value = { };
+    value.bios_boot = {
+      pool = "system";
+      partition = "bios_boot";
+    };
   };
   outcome =
     start:
@@ -31,14 +34,29 @@ in
     expectation = "system.hardware.firmware.platform";
   }
   {
-    name = "grub_bios shares the settings of the menu with grub_libreboot";
+    name =
+      "grub_bios shares the settings of the menu with grub_libreboot and names its BIOS boot"
+      + " partition";
     outcome = attrNames grub_bios.settings.fields;
-    expectation = attrNames grub_libreboot.settings.fields;
+    expectation = builtins.sort builtins.lessThan (
+      attrNames grub_libreboot.settings.fields ++ [ "bios_boot" ]
+    );
   }
   {
-    name = "grub_bios states the program that installs its boot code";
-    outcome = baseNameOf (outcome "boot_sector").interface.installation.disk;
-    expectation = "grub-bios-installation";
+    name = "grub_bios states the program that installs its boot code and the partition it fills";
+    outcome =
+      let
+        inherit ((outcome "boot_sector").interface.installation) disk;
+      in
+      {
+        tool = baseNameOf disk.tool;
+        inherit (disk) pool partition;
+      };
+    expectation = {
+      tool = "grub-bios-installation";
+      pool = "system";
+      partition = "bios_boot";
+    };
   }
   {
     name = "grub_bios states the image of El Torito that an optical disc starts";

@@ -46,10 +46,21 @@ let
     path = field type.text { };
     writer = field type.text { };
   };
+  disk_code = structure "bootloader disk code" {
+    tool = field type.text { };
+    pool = field type.text { };
+    partition = field (type.option type.text) { default = null; };
+  };
+  system_code = structure "bootloader system code" {
+    tree = field type.text { };
+    pool = field type.text { };
+    partition = field type.text { };
+    mount_point = field type.text { };
+  };
   installation_interface = structure "bootloader installation" {
-    disk = field (type.option type.text) { default = null; };
+    disk = field (type.option disk_code) { default = null; };
     optical_disc = field (type.option type.text) { default = null; };
-    efi_system = field (type.option type.text) { default = null; };
+    efi_system = field (type.option system_code) { default = null; };
     boot_tree = field (type.option type.text) { default = null; };
   };
 in

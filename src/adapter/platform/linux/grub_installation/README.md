@@ -2,9 +2,9 @@
 
 What every GRUB that a firmware starts from a disk shares, `grub_bios` and `grub_efi`, as
 `platform.grub_installation`, a function of the core and the packages of the adapter that calls it,
-and of the path at which GRUB finds its menu. It yields the `installation` of the interface of the
-bootloader for every boot partition, so either GRUB fills a disk of the pool firmware `hybrid`
-completely and the disk starts through the BIOS and through UEFI: `disk`, the program of its part
+and of the path at which GRUB finds its menu. It yields the code of GRUB for every kind of start,
+which each GRUB places where its settings name it, so a GRUB that names both a BIOS boot partition
+and an EFI system partition starts its disk through the BIOS and through UEFI: `disk`, the program of its part
 `boot_sector`, which writes `boot.img` and the core image of `platform.grub_core_image` for the BIOS
 into the BIOS boot partition or the gap of a disk of MBR; `optical_disc`, the core image in the
 format of El Torito; and `efi_system`, the tree of its part `system_tree`, the core image for

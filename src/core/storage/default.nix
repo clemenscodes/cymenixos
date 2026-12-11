@@ -16,6 +16,7 @@ let
     isString
     length
     match
+    replaceStrings
     split
     stringLength
     substring
@@ -29,11 +30,6 @@ let
     type
     ;
   inherit (structure) field;
-  partition_kind = type.enumeration [
-    "data"
-    "bios_boot"
-    "efi_system"
-  ];
   partition_ownership = type.enumeration [
     "system"
     "foreign"
@@ -51,24 +47,87 @@ let
     position = field type.integer { };
     number = field type.integer { default = 1; };
     size = field type.text { default = "100%"; };
-    kind = field partition_kind { default = "data"; };
+    type = field (type.option type.text) { default = null; };
     ownership = field partition_ownership { default = "system"; };
-  };
-  firmware_file_system = structure "firmware file system" {
-    format = field type.text { };
-    mount_point = field type.text { };
-  };
-  firmware_partition = structure "firmware partition" {
-    name = field type.text { };
-    kind = field partition_kind { };
-    size = field type.text { };
-    file_system = field (type.option firmware_file_system) { default = null; };
   };
   preservation = structure "preservation" {
     identifier = field type.text { cost = cost.installation; };
-    kind = field partition_kind {
-      default = "data";
+  };
+  partition_place = structure "partition place" {
+    pool = field type.text { cost = cost.installation; };
+    partition = field type.text { cost = cost.installation; };
+  };
+  disk_place = structure "disk place" {
+    pool = field type.text { cost = cost.installation; };
+    partition = field (type.option type.text) {
+      default = null;
       cost = cost.installation;
+    };
+  };
+  upper_letters = [
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+  ];
+  lower_letters = [
+    "a"
+    "b"
+    "c"
+    "d"
+    "e"
+    "f"
+    "g"
+    "h"
+    "i"
+    "j"
+    "k"
+    "l"
+    "m"
+    "n"
+    "o"
+    "p"
+    "q"
+    "r"
+    "s"
+    "t"
+    "u"
+    "v"
+    "w"
+    "x"
+    "y"
+    "z"
+  ];
+  lower_text = replaceStrings upper_letters lower_letters;
+  partition_types = {
+    gpt = {
+      efi_system = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
+      bios_boot = "21686148-6449-6e6f-744e-656564454649";
+    };
+    mbr = {
+      efi_system = "ef";
     };
   };
   identifier_digest =
@@ -759,11 +818,11 @@ in
 {
   structures = {
     inherit
-      partition_kind
       partition_ownership
       partition_table
       partition_record
-      firmware_partition
+      partition_place
+      disk_place
       preservation
       partition_reference
       block_device
@@ -790,35 +849,82 @@ in
   };
   boot_errors =
     {
-      pool,
-      pool_name,
+      pools,
       bootloader,
       file_systems,
     }:
     let
       inherit (bootloader) installation formats files;
-      kind_presence = kind: any (record: record.kind == kind) pool.partitions;
-      sector_presence = kind_presence "bios_boot" || pool.table == "mbr";
-      system_presence = kind_presence "efi_system";
-      installation_presence =
-        installation.disk != null || installation.efi_system != null;
-      fillable_presence =
-        (installation.disk != null && sector_presence)
-        || (installation.efi_system != null && system_presence);
-      absence_error =
-        kind_name:
-        error.absence.boot_code {
-          path = [ ];
-          inherit pool_name kind_name;
-        };
-      unfilled_error =
-        kind:
-        error.mismatch.type {
-          path = [ ];
-          expectation = "a bootloader that fills the partition ${kind} of the pool ${pool_name}";
-          finding = "a bootloader without an installation for it";
-        };
-      required_kind = if installation.disk != null then "bios_boot" else "efi_system";
+      place_errors =
+        {
+          place,
+          type_name,
+          gap_admission,
+        }:
+        let
+          pool_name = place.pool;
+          pool = pools.${pool_name} or null;
+          partition_name = place.partition;
+          stated_records =
+            if pool == null || partition_name == null then
+              [ ]
+            else
+              filter (record: record.name == partition_name) pool.partitions;
+          record = head (stated_records ++ [ null ]);
+          expected_type = partition_types.${pool.table}.${type_name} or null;
+          stated_type = if record == null then null else record.type;
+          type_presence =
+            stated_type != null
+            && expected_type != null
+            && lower_text stated_type == expected_type;
+          absence_error = error.absence.boot_partition {
+            path = [ ];
+            inherit pool_name;
+            partition_name = if partition_name == null then "none" else partition_name;
+          };
+          type_error = error.mismatch.type {
+            path = [ ];
+            expectation =
+              "the partition ${partition_name} of the pool ${pool_name} "
+              + "stating the type of an ${type_name} partition of its table";
+            finding = if stated_type == null then "no type" else "the type ${stated_type}";
+          };
+          gap_error = error.mismatch.type {
+            path = [ ];
+            expectation =
+              "a BIOS boot partition of the pool ${pool_name}, "
+              + "since only a table mbr keeps the boot code in its gap";
+            finding = "no partition";
+          };
+        in
+        if pool == null then
+          [ absence_error ]
+        else if partition_name == null then
+          (if gap_admission && pool.table == "mbr" then [ ] else [ gap_error ])
+        else if record == null then
+          [ absence_error ]
+        else if type_presence then
+          [ ]
+        else
+          [ type_error ];
+      system_errors =
+        if installation.efi_system == null then
+          [ ]
+        else
+          place_errors {
+            place = installation.efi_system;
+            type_name = "efi_system";
+            gap_admission = false;
+          };
+      disk_errors =
+        if installation.disk == null then
+          [ ]
+        else
+          place_errors {
+            place = installation.disk;
+            type_name = "bios_boot";
+            gap_admission = true;
+          };
       mount_presence = mount: mount.mount_point == files.mount_point;
       boot_mount_presence =
         file_system:
@@ -855,43 +961,25 @@ in
       };
       format_presence = formats == [ ] || elem boot_format formats;
     in
-    (
-      if installation_presence && !fillable_presence then
-        [ (absence_error required_kind) ]
-      else
-        [ ]
-    )
-    ++ (
-      if kind_presence "bios_boot" && installation.disk == null then
-        [ (unfilled_error "bios_boot") ]
-      else
-        [ ]
-    )
-    ++ (
-      if system_presence && installation.efi_system == null then
-        [ (unfilled_error "efi_system") ]
-      else
-        [ ]
-    )
+    system_errors
+    ++ disk_errors
     ++ (if format_presence then [ ] else [ format_error ])
     ++ (if compatibility_presence then [ ] else [ compatibility_error ]);
-  firmware_partitions = {
-    bios_boot = {
-      name = "bios_boot";
-      kind = "bios_boot";
-      size = "1M";
-      file_system = null;
-    };
-    efi_system = {
-      name = "efi_system";
-      kind = "efi_system";
-      size = "300M";
-      file_system = {
-        format = "vfat";
-        mount_point = "/efi";
-      };
-    };
-  };
+  inherit partition_types;
+  place_mount_point =
+    { place, file_systems }:
+    let
+      place_presence =
+        file_system:
+        (file_system.entries.pool or null) == place.pool
+        && (file_system.entries.partition or null) == place.partition
+        && !(file_system.entries ? volume);
+      place_file_systems = filter place_presence file_systems;
+    in
+    if place_file_systems == [ ] then
+      null
+    else
+      (head place_file_systems).mount_point;
   identifiers = {
     partition = partition_identifier;
     disk = disk_identifier;

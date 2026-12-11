@@ -18,6 +18,7 @@ let
     replaceStrings
     ;
   inherit (packages)
+    card_pinentry
     coreutils
     gnupg
     lib
@@ -98,8 +99,15 @@ adapter {
           arguments = batch_arguments ++ options;
         in
         process.invocation program arguments;
-      prompt_program = getExe settings.passphrase.prompt;
-      prompt_programs = [ prompt_program ];
+      local_prompt_program = getExe settings.passphrase.prompt;
+      agent_prompt = writeShellApplication {
+        name = "agent-pinentry";
+        text = ''
+          export CARD_LOCAL_PINENTRY=${local_prompt_program}
+          exec ${getExe card_pinentry}
+        '';
+      };
+      prompt_programs = [ (getExe agent_prompt) ];
       agent_text = replaceStrings prompt_placeholders prompt_programs agent_template;
       agent_configuration = writeText "gpg-agent.conf" agent_text;
       card_text = concatMapStrings option_line settings.smart_card.options;

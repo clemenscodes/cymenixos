@@ -75,6 +75,12 @@ the number of the generation modulo 256, and two flavors in one block are an err
 `firmware_entries`. A GRUB without that partition, as `grub_bios` and `grub_libreboot`, refuses
 every firmware entry with an error at `firmware_entries.<flavor>`.
 
+Where it receives `measured_programs`, its part `verification` adds the step `boot_verification`
+to every start, which compares the PCRs of the start with their prediction and records the
+result beside the menu, and the step `boot verification check` to the plan `signature` after every
+measured program, which fails a transition whose next default start is of a kind whose prediction
+failed on this machine with the same measurement, as the README of that part states.
+
 It receives the `file_systems` of the file systems, and `file_reading` takes the one at the mount
 point of the boot files: its `root`, the path of that mount point in the syntax of GRUB, such as
 `/boot` for a subvolume of btrfs or `/boot@` for a dataset of ZFS, starts every path of the menu,

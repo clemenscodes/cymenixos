@@ -21,10 +21,14 @@ let
   };
   contribution_records =
     contribution: map file_system_record contribution.value.file_systems;
+  boot_entries = {
+    pool = "system";
+    partition = "boot";
+  };
   file_systems =
     arguments:
     let
-      contributions = boot_file_system arguments;
+      contributions = boot_file_system (arguments // { entries = boot_entries; });
     in
     {
       receivers = map (contribution: contribution.receiver.key) contributions;
@@ -53,6 +57,25 @@ let
   ];
 in
 [
+  {
+    name =
+      "a file system hands the bootloader the entries of its place, so a bootloader finds the"
+      + " file system of the partition it names";
+    outcome =
+      let
+        contributions = boot_file_system {
+          image_name = null;
+          device = plain_device;
+          entries = boot_entries;
+          mounts = [ (mount "/efi") ];
+        };
+      in
+      map (
+        contribution:
+        map (file_system: file_system.entries) contribution.value.file_systems
+      ) contributions;
+    expectation = [ [ boot_entries ] ];
+  }
   {
     name = "the file systems share the declarations of ext4, btrfs, vfat and zfs";
     outcome = attrNames declarations;

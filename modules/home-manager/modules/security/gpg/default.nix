@@ -4,6 +4,17 @@
   ...
 }: {config, ...}: let
   cfg = config.modules.security;
+  # The card of the person may sit at any machine, so the PIN of every card
+  # request is asked on this machine and on every machine whose agent is
+  # forwarded below /run/user/<id>/gnupg-remote at once, the first answer wins.
+  cardPinentry = import ../../../../../src/adapter/platform/linux/card_pinentry {packages = pkgs;};
+  agentPinentry = pkgs.writeShellApplication {
+    name = "agent-pinentry";
+    text = ''
+      export CARD_LOCAL_PINENTRY=${lib.getExe pkgs.pinentry-gnome3}
+      exec ${lib.getExe cardPinentry}
+    '';
+  };
 in {
   options = {
     modules = {
@@ -42,7 +53,7 @@ in {
         enableSshSupport = cfg.gpg.enableSshSupport;
         enableZshIntegration = config.modules.shell.zsh.enable;
         pinentry = {
-          package = pkgs.pinentry-gnome3;
+          package = agentPinentry;
         };
         maxCacheTtl = 120;
         defaultCacheTtl = 60;

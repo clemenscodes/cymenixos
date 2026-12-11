@@ -4,16 +4,16 @@ use domain_driven_design_core::layer::Layer;
 pub mod parts;
 
 use crate::identifier::Identifier;
-use crate::kind::Kind;
 use crate::name::Name;
 use crate::preservation::Preservation;
+use crate::type_code::TypeCode;
 use parts::PartitionParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Partition {
     name: Name,
     identifier: Identifier,
-    kind: Kind,
+    type_code: TypeCode,
     preservation: Preservation,
 }
 
@@ -22,13 +22,13 @@ impl From<PartitionParts> for Partition {
         let PartitionParts {
             name,
             identifier,
-            kind,
+            type_code,
             preservation,
         } = parts;
         Self {
             name,
             identifier,
-            kind,
+            type_code,
             preservation,
         }
     }
@@ -46,8 +46,8 @@ impl Partition {
     }
 
     #[must_use]
-    pub fn kind(&self) -> Kind {
-        self.kind
+    pub fn type_code(&self) -> &TypeCode {
+        &self.type_code
     }
 
     #[must_use]
@@ -77,7 +77,7 @@ mod tests {
         let parts = PartitionParts {
             name: Name::from("windows"),
             identifier: Identifier::from("ABC"),
-            kind: Kind::Data,
+            type_code: TypeCode::from("0FC63DAF-8483-4772-8E79-3D69D8477DE4"),
             preservation: Preservation::Foreign,
         };
 
@@ -85,7 +85,10 @@ mod tests {
 
         assert_eq!(partition.name(), &Name::from("windows"));
         assert_eq!(partition.identifier(), &Identifier::from("abc"));
-        assert_eq!(partition.kind(), Kind::Data);
+        assert_eq!(
+            partition.type_code(),
+            &TypeCode::from("0fc63daf-8483-4772-8e79-3d69d8477de4")
+        );
         assert_eq!(partition.preservation(), Preservation::Foreign);
     }
 }

@@ -4,6 +4,7 @@ let
     coreutils
     e2fsprogs
     gawk
+    kmod
     util-linux
     writeShellApplication
     ;
@@ -12,13 +13,18 @@ let
   boot_number = "BF00";
   label = "CymenixOS memory";
 in
-{ signature }:
+{
+  signature,
+  system_directory,
+  boot_directory,
+}:
 writeShellApplication {
   name = "memory-start";
   runtimeInputs = [
     coreutils
     e2fsprogs
     gawk
+    kmod
     load_option.device_path
     util-linux
   ];
@@ -39,6 +45,12 @@ writeShellApplication {
       initrd="$deployment/initrd-seeded"
     fi
     parameters=$(head --lines=1 "$deployment/parameters")
+    if [ -d /sys/firmware/efi ] && ! mountpoint --quiet "$variable_directory"; then
+      modprobe efivarfs || true
+      if mount --types efivarfs efivarfs "$variable_directory"; then
+        log_event "EFI variables mounted"
+      fi
+    fi
     restart() {
       sync
       nohup sh -c 'sleep 2; reboot' < /dev/null > /dev/console 2>&1 &
@@ -49,17 +61,12 @@ writeShellApplication {
       local driver_name="$2"
       [ -f "$system_directory/EFI/cymenixos/drivers/$driver_name" ]
     }
-    system_directory=""
-    for candidate in /efi /boot/efi /boot; do
-      if ! candidate_format=$(findmnt --noheadings --first-only --output FSTYPE \
-        --mountpoint "$candidate"); then
-        continue
-      fi
-      if [ "$candidate_format" = vfat ] && [ -d "$candidate/EFI" ]; then
-        system_directory="$candidate"
-        break
-      fi
-    done
+    system_directory="${if system_directory == null then "" else system_directory}"
+    boot_directory="${boot_directory}"
+    if [ -n "$system_directory" ] && ! mountpoint --quiet "$system_directory"; then
+      log_event "no EFI system partition at $system_directory"
+      system_directory=""
+    fi
     kernel_bytes=$(stat --format=%s "$deployment/kernel")
     initrd_bytes=$(stat --format=%s "$initrd")
     needed_bytes=$((kernel_bytes + initrd_bytes + 4194304))
@@ -68,10 +75,11 @@ writeShellApplication {
       system_bytes=$(df --output=avail --block-size=1 "$system_directory" | tail -1)
       if [ "$system_bytes" -gt "$needed_bytes" ]; then
         target_directory="$system_directory"
-      elif findmnt --noheadings --mountpoint /boot > /dev/null; then
-        boot_format=$(findmnt --noheadings --first-only --output FSTYPE --mountpoint /boot)
+      elif findmnt --noheadings --mountpoint "$boot_directory" > /dev/null; then
+        boot_format=$(findmnt --noheadings --first-only --output FSTYPE \
+          --mountpoint "$boot_directory")
         boot_source=$(findmnt --noheadings --first-only --nofsroot --output SOURCE \
-          --mountpoint /boot)
+          --mountpoint "$boot_directory")
         boot_driver=""
         case "$boot_format" in
         ext2 | ext3 | ext4) boot_driver=ext2_x64.efi ;;
@@ -79,7 +87,7 @@ writeShellApplication {
         vfat) boot_driver="" ;;
         *) boot_driver=absent ;;
         esac
-        boot_bytes=$(df --output=avail --block-size=1 /boot | tail -1)
+        boot_bytes=$(df --output=avail --block-size=1 "$boot_directory" | tail -1)
         boot_reading=yes
         if [ "$boot_driver" = absent ] || [ ! -b "$boot_source" ]; then
           boot_reading=""
@@ -92,7 +100,7 @@ writeShellApplication {
           boot_reading=""
         fi
         if [ -n "$boot_reading" ] && [ "$boot_bytes" -gt "$needed_bytes" ]; then
-          target_directory=/boot
+          target_directory="$boot_directory"
         fi
       fi
     fi

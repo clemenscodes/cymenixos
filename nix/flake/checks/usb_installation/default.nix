@@ -37,6 +37,10 @@ let
     startup.bootloader = {
       adapter = "grub_efi";
       menu.timeout = 0;
+      adapters.grub_efi.efi_system = {
+        pool = "system";
+        partition = "efi";
+      };
     };
     storage = {
       adapter = "linux";
@@ -47,10 +51,22 @@ let
       pools.system = {
         adapter = "gpt";
         disks = [ "target" ];
-        firmware.adapter = "uefi";
-        partitions.root = {
-          position = 1;
-          filesystem.adapter = "ext4";
+        partitions = {
+          efi = {
+            position = 0;
+            size = "300M";
+            type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
+            filesystem = {
+              adapter = "vfat";
+              mount_point = "/efi";
+              options = [ "umask=0077" ];
+            };
+          };
+          root = {
+            position = 1;
+            type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
+            filesystem.adapter = "ext4";
+          };
         };
       };
       disks.adapter = "device";

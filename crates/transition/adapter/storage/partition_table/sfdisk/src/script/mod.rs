@@ -99,11 +99,11 @@ mod tests {
     use transition_core_storage_disk::sector_size::SectorSize;
     use transition_core_storage_inventory::inventory::Inventory;
     use transition_core_storage_partition::identifier::Identifier;
-    use transition_core_storage_partition::kind::Kind;
     use transition_core_storage_partition::name::Name;
     use transition_core_storage_partition::partition::Partition;
     use transition_core_storage_partition::partition::parts::PartitionParts;
     use transition_core_storage_partition::preservation::Preservation;
+    use transition_core_storage_partition::type_code::TypeCode;
     use transition_core_storage_placement::layout::parts::LayoutParts;
     use transition_core_storage_size::quantity::Quantity;
     use transition_core_storage_size::size::Size;
@@ -114,20 +114,12 @@ mod tests {
     use transition_core_storage_table::scheme::parts::SchemeParts;
     use transition_core_storage_table::scheme::reserve::Reserve;
     use transition_core_storage_table::scheme::slots::Slots;
-    use transition_core_storage_table::scheme::type_codes::TypeCodes;
-    use transition_core_storage_table::scheme::type_codes::parts::TypeCodesParts;
     use transition_core_storage_table::table::Table;
     use transition_core_storage_table::table::parts::TableParts;
-    use transition_core_storage_table::type_code::TypeCode;
 
     type Outcome = Result<(), Box<dyn core::error::Error>>;
 
     fn scheme_factory(designation: &str, identity: Identity, slots: Slots) -> Scheme {
-        let type_codes_parts = TypeCodesParts {
-            data: TypeCode::from("DATA"),
-            efi_system: TypeCode::from("ef"),
-            bios_boot: Some(TypeCode::from("boot")),
-        };
         let parts = SchemeParts {
             designation: Designation::from(designation),
             identity,
@@ -137,14 +129,13 @@ mod tests {
             },
             slots,
             limit: Limit::Unbounded,
-            type_codes: TypeCodes::from(type_codes_parts),
         };
         Scheme::from(parts)
     }
 
     fn partition_factory(
         name: &str,
-        kind: Kind,
+        type_code: &str,
         size_text: &str,
     ) -> Result<Partition, Box<dyn core::error::Error>> {
         let size = Size::try_from(size_text)?;
@@ -152,7 +143,7 @@ mod tests {
         let parts = PartitionParts {
             name: Name::from(name),
             identifier: Identifier::from(identifier_text),
-            kind,
+            type_code: TypeCode::from(type_code),
             preservation: Preservation::Creation { size },
         };
         Ok(Partition::from(parts))
@@ -188,9 +179,9 @@ mod tests {
     fn a_table_with_identities_states_the_uuid_and_the_name_of_every_partition() -> Outcome {
         let scheme = scheme_factory("gpt", Identity::Stored, Slots::Unbounded);
         let partitions = vec![
-            partition_factory("bios_boot", Kind::BiosBoot, "1M")?,
-            partition_factory("efi_system", Kind::EfiSystem, "100M")?,
-            partition_factory("data of mine", Kind::Data, "100%")?,
+            partition_factory("bios_boot", "boot", "1M")?,
+            partition_factory("efi_system", "ef", "100M")?,
+            partition_factory("data of mine", "DATA", "100%")?,
         ];
         let layout = layout_factory(scheme, partitions)?;
 
@@ -217,11 +208,11 @@ start=208896, size=1888223, type=data, uuid=data of mine-uuid, name=\"data of mi
         };
         let scheme = scheme_factory("mbr", Identity::Positional, slots);
         let partitions = vec![
-            partition_factory("first", Kind::EfiSystem, "100M")?,
-            partition_factory("second", Kind::Data, "100M")?,
-            partition_factory("third", Kind::Data, "100M")?,
-            partition_factory("fourth", Kind::Data, "100M")?,
-            partition_factory("fifth", Kind::Data, "100%")?,
+            partition_factory("first", "ef", "100M")?,
+            partition_factory("second", "DATA", "100M")?,
+            partition_factory("third", "DATA", "100M")?,
+            partition_factory("fourth", "DATA", "100M")?,
+            partition_factory("fifth", "DATA", "100%")?,
         ];
         let layout = layout_factory(scheme, partitions)?;
 
@@ -246,7 +237,7 @@ start=825344, size=1271775, type=data
     #[test]
     fn a_designation_without_a_label_is_an_error() -> Outcome {
         let scheme = scheme_factory("sun", Identity::Positional, Slots::Unbounded);
-        let partitions = vec![partition_factory("root", Kind::Data, "100%")?];
+        let partitions = vec![partition_factory("root", "DATA", "100%")?];
         let layout = layout_factory(scheme, partitions)?;
 
         let script = Script::try_from(&layout);

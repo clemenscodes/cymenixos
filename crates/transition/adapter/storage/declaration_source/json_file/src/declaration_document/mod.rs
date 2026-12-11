@@ -85,8 +85,8 @@ mod tests {
         "name": "system",
         "roles": ["target"],
         "tables": [{"role": "target", "table": {"table": "gpt", "identifier": "A", "partitions": [
-          {"name": "efi_system", "identifier": "B", "kind": "efi_system", "size": "100M", "preservation": "creation"},
-          {"name": "vault", "identifier": "C", "kind": "data", "size": "100%", "preservation": "creation"}
+          {"name": "efi_system", "identifier": "B", "type": "C12A7328-F81F-11D2-BA4B-00A0C93EC93B", "size": "100M", "preservation": "creation"},
+          {"name": "vault", "identifier": "C", "type": "0FC63DAF-8483-4772-8E79-3D69D8477DE4", "size": "100%", "preservation": "creation"}
         ]}}],
         "partitions": [
           {"name": "efi_system", "number": 1, "openings": [], "subpool": null,
@@ -103,7 +103,7 @@ mod tests {
       }],
       "unlocking": {"tools": {}, "key_source": "/var/lib/unlocking/key", "overhead": 33554432},
       "root_layers": [{"name": "swap", "tools": {"probe": null}}],
-      "boot_code": {"disk": null, "efi_system": "/nix/store/a-grub-efi-system-tree", "boot_tree": null, "boot_mount_point": "/"}
+      "boot_code": {"disk": null, "efi_system": {"tree": "/nix/store/a-grub-efi-system-tree", "pool": "system", "partition": "efi_system"}, "boot_tree": null, "boot_mount_point": "/"}
     }"#;
 
     #[test]
@@ -152,6 +152,11 @@ mod tests {
         assert_eq!(volume_count, 1);
         assert_eq!(overhead, Some(32 * 1024 * 1024));
         assert_eq!(declaration.boot_code().boot_mount_point().text(), "/");
+        let system_partition = declaration
+            .boot_code()
+            .maybe_efi_system()
+            .map(|system_code| system_code.partition().text());
+        assert_eq!(system_partition, Some("efi_system"));
         Ok(())
     }
 

@@ -44,13 +44,11 @@ in
     expectation = null;
   }
   {
-    name = "a foreign partition conforms with its identifier and the kind efi_system";
+    name = "a foreign partition conforms with its identifier and the type of its table";
     outcome = errors {
       position = 1;
-      preservation = {
-        identifier = "6f1e2a7c-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
-        kind = "efi_system";
-      };
+      type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
+      preservation.identifier = "6f1e2a7c-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
     };
     expectation = [ ];
   }
@@ -58,12 +56,12 @@ in
     name = "a preservation without the identifier of the foreign partition misses a field";
     outcome = errors {
       position = 1;
-      preservation.kind = "data";
+      preservation = { };
     };
     expectation = [ "field_absence" ];
   }
   {
-    name = "a purpose is no setting of a partition, since its firmware adds the boot partitions";
+    name = "a purpose is no setting of a partition, since its type states what it is";
     outcome = errors {
       position = 1;
       purpose = "boot_code";

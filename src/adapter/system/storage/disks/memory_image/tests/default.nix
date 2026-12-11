@@ -35,7 +35,13 @@ let
           firmware.platform.adapter = "bios";
           processor.adapter = "amd";
         };
-        startup.bootloader.adapter = "grub_bios";
+        startup.bootloader = {
+          adapter = "grub_bios";
+          adapters.grub_bios.bios_boot = {
+            pool = "system";
+            partition = null;
+          };
+        };
         storage = {
           adapter = "linux";
           root = {

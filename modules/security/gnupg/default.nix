@@ -6,6 +6,17 @@
 }: {config, ...}: let
   cfg = config.modules.security;
   inherit (config.modules.users) user;
+  # Every request of a PIN of the agent, such as the signature of a commit,
+  # appears on this machine and on every machine whose agent is forwarded
+  # below /run/user/<id>/gnupg-remote at once; the first answer wins.
+  cardPinentry = import ../../../src/adapter/platform/linux/card_pinentry {packages = pkgs;};
+  agentPinentry = pkgs.writeShellApplication {
+    name = "agent-pinentry";
+    text = ''
+      export CARD_LOCAL_PINENTRY=${lib.getExe pkgs.pinentry-gnome3}
+      exec ${lib.getExe cardPinentry}
+    '';
+  };
 in {
   options = {
     modules = {
@@ -44,6 +55,7 @@ in {
         };
         agent = {
           inherit (cfg.gnupg) enable;
+          pinentryPackage = agentPinentry;
         };
       };
     };

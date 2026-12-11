@@ -11,6 +11,16 @@ command is accepted. A program that asks a pinentry for the PIN of a card, such 
 the YubiKey through `PINENTRY_PROGRAM`, or the signature of the boot, uses it, so no PIN of a card
 is ever read from a terminal.
 
+Where `CARD_LOCAL_PINENTRY` names a pinentry, the program is the pinentry of the agent of GnuPG
+itself, as the adapter `gnupg` and the old tree of amaru set it: it asks that pinentry on this
+machine directly, with the `OPTION`, `SETDESC` and `SETPROMPT` the agent sent, instead of the
+agent of this machine, which waits for this very pinentry, and the forwarded agents beside it, so
+every request of a PIN of the agent, such as the signature of a commit, reaches the person at
+whatever machine the person works. It asks every forwarded agent with the cache
+`cymenixos-card-race`, which that agent hands its pinentry as `SETKEYINFO u/cymenixos-card-race`,
+and clears that cache first, so a pinentry that receives it asks its own machine alone and a
+request never travels on from machine to machine.
+
 Where `CARD_AGENT_SOCKET` names a socket, it asks that agent alone, so a request for the PIN of the
 card of one machine, such as a worker of the decryption of `cymenixos` for a card forwarded from
 that machine, appears only on the screen next to that card.

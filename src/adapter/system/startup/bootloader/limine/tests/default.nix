@@ -12,8 +12,32 @@ let
         };
         menu.timeout = 0;
       };
-      settings = { };
-      contributions = [ ];
+      settings = {
+        efi_system = {
+          pool = "system";
+          partition = "boot";
+        };
+        bios_boot = {
+          pool = "system";
+          partition = "bios_boot";
+        };
+      };
+      contributions = [
+        {
+          file_systems = [
+            {
+              inherit mount_point;
+              root = "";
+              mount_plan = "start";
+              firmware_drivers = [ ];
+              entries = {
+                pool = "system";
+                partition = "boot";
+              };
+            }
+          ];
+        }
+      ];
       dependencies.firmware = { inherit start; };
     };
   efi_outcome = outcome "efi_application" "/boot";
@@ -66,16 +90,22 @@ in
     '';
   }
   {
-    name = "limine fills the BIOS boot partition, the EFI system partition and the boot files";
+    name =
+      "limine fills the BIOS boot partition and the EFI system partition it names and the boot"
+      + " files";
     outcome = {
-      disk = baseNameOf installation.disk;
-      efi_system = match ".*-limine-trees/efi_system" installation.efi_system;
+      disk = baseNameOf installation.disk.tool;
+      disk_partition = installation.disk.partition;
+      efi_system = match ".*-limine-trees/efi_system" installation.efi_system.tree;
+      inherit (installation.efi_system) mount_point;
       boot_tree = match ".*-limine-trees/boot" installation.boot_tree;
       inherit (installation) optical_disc;
     };
     expectation = {
       disk = "limine-bios-installation";
+      disk_partition = "bios_boot";
       efi_system = [ ];
+      mount_point = "/boot";
       boot_tree = [ ];
       optical_disc = null;
     };

@@ -28,5 +28,9 @@ port {
       default = null;
       cost = cost.installation;
     };
+    type = field (type.option type.text) {
+      default = null;
+      cost = cost.installation;
+    };
   };
 }

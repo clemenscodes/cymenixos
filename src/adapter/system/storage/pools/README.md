@@ -10,8 +10,8 @@ its identifier, its size and its position, from which a platform writes the disk
 device of every partition by its name, which a file system or a subpool of a plain partition
 reads.
 
-Its interface states its `table`, `gpt`, `mbr`, `iso9660` or `memory`, the `file_systems` of the partitions
-its firmware adds by their names, and its `tables`, the description of the partition table of
-every role of its disks as JSON, which the command line `cymenixos` places, compares and writes
-onto a real disk or the file of an image. It depends on its `firmware`, whose partitions come
-before those of the owner.
+Its interface states its `table`, `gpt`, `mbr`, `iso9660` or `memory`, and its `tables`, the
+description of the partition table of every role of its disks as JSON, which the command line
+`cymenixos` places, compares and writes onto a real disk or the file of an image. It has no
+firmware and adds no partition: an EFI system partition and a BIOS boot partition are partitions
+the machine declares, as the README of the partitions states.

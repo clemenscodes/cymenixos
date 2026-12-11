@@ -49,14 +49,28 @@ let
           firmware.platform.adapter = firmware;
           processor.adapter = "amd";
         };
-        startup.bootloader.adapter = bootloader;
+        startup.bootloader = {
+          adapter = bootloader;
+          adapters.${bootloader} =
+            if bootloader == "grub_bios" then
+              {
+                bios_boot = {
+                  pool = "system";
+                  partition = null;
+                };
+              }
+            else
+              { };
+        };
         storage = {
           adapter = "linux";
           inherit root;
           pools.system = {
             adapter = pool;
             disks = roles;
-            inherit partitions;
+            partitions = builtins.mapAttrs (
+              _: partition: { type = "0fc63daf-8483-4772-8e79-3d69d8477de4"; } // partition
+            ) partitions;
           };
           disks.adapter = "optical_image";
         };

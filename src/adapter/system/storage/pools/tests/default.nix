@@ -43,11 +43,12 @@ in
     };
   }
   {
-    name = "a pool depends on the disks of the machine, its partitions and its firmware";
+    name =
+      "a pool depends on the disks of the machine and its partitions, and no firmware adds a"
+      + " partition";
     outcome = attrNames pools.dependencies;
     expectation = [
       "disks"
-      "firmware"
       "partitions"
     ];
   }

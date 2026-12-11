@@ -2,7 +2,9 @@
 
 The rehearsal of `emulation.installation` for a machine of UEFI: the stick boots in QEMU through
 OVMF from a USB stick behind a controller of xHCI, and the disk of the target hangs on a controller
-of NVMe. The stick and the target bring the adapter `usb_board` of `system.hardware.model` in
+of NVMe. The pool of the target declares its EFI system partition of 300 MiB at `/efi` with its
+type, which `grub_efi` names. The stick and the target bring the adapter `usb_board` of
+`system.hardware.model` in
 their own `src`, as a real machine brings the adapter of its model with the modules its storage
 and its keyboard need early, and the flavor is the flavor of real hardware, with `linux_pam` as
 its stack of authentication, since `login` needs the service of the login. The gate types

@@ -1,8 +1,8 @@
 # GPT
 
 The adapter `gpt` of the port `system.storage.pools.(pool)`: a GUID partition table on every disk
-of the pool, through `platform.pool_layout`. The partitions the firmware of the pool adds come
-first, then every partition of the pool in the order of its position. The identifier of every
+of the pool, through `platform.pool_layout`, with every partition of the pool in the order of its
+position and its type GUID, which every partition states. The identifier of every
 copy of a partition is its unique GUID, which the kernel states as `PARTUUID`, a digest of the
 serial of its disk, the name of its pool and the name of the partition, so it never changes and no
 two disks share one, not even an installer and the disk it installs that both name their pool
@@ -21,10 +21,8 @@ nothing. Every partition whose `encryption` is `ciphertext` is contributed to
 `system.storage.unlocking` as its place, the names of its pool and of the partition, with the
 device of its copy on every disk by the reference of the pool,
 `/dev/disk/by-partuuid/<identifier>` or `/dev/disk/by-partlabel/<partition>`, so the unlocking
-opens it. The EFI system partition has the file system
-of its firmware, whose mount at `/efi` the pool contributes to the initramfs and the hierarchy, and
-whose reading by the firmware, with no driver, to the bootloader. Every partition is a device the
-firmware sees with no driver.
+opens it. An EFI system partition has the file system the machine declares for it, such as vfat at
+`/efi`, as every partition does. Every partition is a device the firmware sees with no driver.
 
 Its interface states the table of every disk, which the command line `cymenixos` places, compares
 and writes, as `platform.pool_layout` states.

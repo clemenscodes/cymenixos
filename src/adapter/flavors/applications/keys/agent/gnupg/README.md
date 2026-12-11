@@ -3,8 +3,12 @@
 The adapter `gnupg` of the port `flavors.(flavor).applications.keys.agent`: GnuPG among the
 programs of the user, its agent as a service of the user, and its
 directory `.gnupg`, which the user alone reads and the machine keeps across starts.
-`.gnupg/gpg-agent.conf`, from `foreign_code/gpg-agent.conf`, names the program of the setting
-`passphrase.prompt`, `pinentry-curses` by default, which requests the passphrase of a key, and
+`.gnupg/gpg-agent.conf`, from `foreign_code/gpg-agent.conf`, names `agent-pinentry`, which runs
+the `card-pinentry` of the platform with `CARD_LOCAL_PINENTRY` set to the program of the setting
+`passphrase.prompt`, `pinentry-curses` by default: every request of a PIN or a passphrase shows
+that prompt on this machine and, at the same time, on every machine whose agent is forwarded here,
+and the first answer wins, so the PIN of a card that a commit signs with reaches the person at any
+machine. And
 `.gnupg/scdaemon.conf` states the options of the setting `smart_card.options`, `disable-ccid` and
 `pcsc-shared` by default, so the daemon of the smart cards reaches a card through pcscd and shares
 it with other programs. Every interactive zsh of the user runs `foreign_code/initialization.zsh`,

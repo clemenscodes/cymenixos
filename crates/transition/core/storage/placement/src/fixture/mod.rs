@@ -8,11 +8,11 @@ use transition_core_storage_inventory::entry::parts::EntryParts;
 use transition_core_storage_inventory::inventory::Inventory;
 use transition_core_storage_inventory::node::Node;
 use transition_core_storage_partition::identifier::Identifier;
-use transition_core_storage_partition::kind::Kind;
 use transition_core_storage_partition::name::Name;
 use transition_core_storage_partition::partition::Partition;
 use transition_core_storage_partition::partition::parts::PartitionParts;
 use transition_core_storage_partition::preservation::Preservation;
+use transition_core_storage_partition::type_code::TypeCode;
 use transition_core_storage_size::quantity::Quantity;
 use transition_core_storage_size::share::Share;
 use transition_core_storage_size::size::Size;
@@ -24,11 +24,8 @@ use transition_core_storage_table::scheme::limit::Limit;
 use transition_core_storage_table::scheme::parts::SchemeParts;
 use transition_core_storage_table::scheme::reserve::Reserve;
 use transition_core_storage_table::scheme::slots::Slots;
-use transition_core_storage_table::scheme::type_codes::TypeCodes;
-use transition_core_storage_table::scheme::type_codes::parts::TypeCodesParts;
 use transition_core_storage_table::table::Table;
 use transition_core_storage_table::table::parts::TableParts;
-use transition_core_storage_table::type_code::TypeCode;
 
 use crate::layout::Layout;
 use crate::slot::Slot;
@@ -37,11 +34,6 @@ pub const MEBIBYTE: u64 = 1024 * 1024;
 pub const GIBIBYTE: u64 = 1024 * MEBIBYTE;
 
 pub fn unbounded_scheme() -> Scheme {
-    let type_codes_parts = TypeCodesParts {
-        data: TypeCode::from("data-code"),
-        efi_system: TypeCode::from("efi-code"),
-        bios_boot: Some(TypeCode::from("boot-code")),
-    };
     let parts = SchemeParts {
         designation: Designation::from("unbounded"),
         identity: Identity::Stored,
@@ -51,17 +43,11 @@ pub fn unbounded_scheme() -> Scheme {
         },
         slots: Slots::Unbounded,
         limit: Limit::Unbounded,
-        type_codes: TypeCodes::from(type_codes_parts),
     };
     Scheme::from(parts)
 }
 
 pub fn slotted_scheme() -> Scheme {
-    let type_codes_parts = TypeCodesParts {
-        data: TypeCode::from("data-code"),
-        efi_system: TypeCode::from("efi-code"),
-        bios_boot: None,
-    };
     let parts = SchemeParts {
         designation: Designation::from("slotted"),
         identity: Identity::Positional,
@@ -74,7 +60,6 @@ pub fn slotted_scheme() -> Scheme {
             sector_count: 1 << 32,
             alternative: Designation::from("unbounded"),
         },
-        type_codes: TypeCodes::from(type_codes_parts),
     };
     Scheme::from(parts)
 }
@@ -110,12 +95,12 @@ pub fn whole() -> Size {
     Size::Share { share }
 }
 
-pub fn creation_factory(name: &str, kind: Kind, size: Size) -> Partition {
+pub fn creation_factory(name: &str, type_code: &str, size: Size) -> Partition {
     let identifier_text = format!("{name}-identifier");
     let parts = PartitionParts {
         name: Name::from(name),
         identifier: Identifier::from(identifier_text),
-        kind,
+        type_code: TypeCode::from(type_code),
         preservation: Preservation::Creation { size },
     };
     Partition::from(parts)
@@ -125,7 +110,7 @@ pub fn foreign_factory(name: &str, identifier: &str) -> Partition {
     let parts = PartitionParts {
         name: Name::from(name),
         identifier: Identifier::from(identifier),
-        kind: Kind::Data,
+        type_code: TypeCode::from("data-code"),
         preservation: Preservation::Foreign,
     };
     Partition::from(parts)

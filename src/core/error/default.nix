@@ -110,10 +110,10 @@ let
       + "has no file system";
     disk_absence =
       error: "${path_text error.path}: root pool ${error.pool_name} has no disk";
-    boot_code_absence =
+    boot_partition_absence =
       error:
-      "${path_text error.path}: root pool ${error.pool_name} "
-      + "has no partition of kind ${error.kind_name} for the bootloader";
+      "${path_text error.path}: the bootloader names the partition "
+      + "${error.partition_name} of the pool ${error.pool_name}, which is not declared";
     installation_absence =
       error:
       "${path_text error.path}: bootloader has no installation "
@@ -203,10 +203,10 @@ system_error
       "path"
       "pool_name"
     ];
-    boot_code = error_value "boot_code_absence" [
+    boot_partition = error_value "boot_partition_absence" [
       "path"
       "pool_name"
-      "kind_name"
+      "partition_name"
     ];
     installation = error_value "installation_absence" [
       "path"

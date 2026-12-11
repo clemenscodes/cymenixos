@@ -448,6 +448,7 @@ let
           disks = [ "system" ];
           partitions.root = {
             position = 1;
+            type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
             filesystem.adapter = "ext4";
           };
         };

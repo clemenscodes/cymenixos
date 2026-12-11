@@ -39,8 +39,8 @@ files, and the one place of the order of the flavors, of the activation paramete
 of the location of a boot file below the mount point of the boot files, which the platform, the
 menu of GRUB and the writers of the disks read. The seventh, `pool_layout`, is a function of the
 core and the packages of the adapter that calls it: the outcome of a pool of a partition table,
-which `gpt` and `mbr` share, with the partitions its firmware adds, the identifier of every copy of a
-partition, the file system of the EFI system partition and the table of every disk, which the
+which `gpt` and `mbr` share, with the partitions the machine declares and their types, the
+identifier of every copy of a partition and the table of every disk, which the
 command line `cymenixos` writes. The eighth, `signature_probe`, is a function of
 the core and the packages of the adapter that calls it: the program that finds what a device
 contains, which the installation of every layer of the storage shares. `applications` is what several adapters of the

@@ -22,5 +22,8 @@ format.
 
 The `Unlocking` states the `KeySource`, the path of the key file of its factor in the root, and its
 `Overhead`, the bytes its header takes at the end of a partition it encrypts in place. The
-`BootCode` names the program that writes the code of the bootloader for the BIOS, the tree of the
-EFI system partition, the tree of the boot files and the mount point of the boot files.
+`BootCode` names its `DiskCode`, the program that writes the code of the bootloader for the BIOS
+with the pool and the BIOS boot partition it fills, none where the code lives in the gap of a
+table of MBR, its `SystemCode`, the tree of the EFI system partition with the pool and the partition
+it fills, the tree of the boot files and the mount point of the boot files. The installation fills
+exactly the partitions they name, on every disk of their pool, and knows no partition by a kind.

@@ -11,9 +11,10 @@ with the reason and the pool `gpt` as the way out.
 The signature of every disk is a digest of its serial and the name of its pool, and the identifier
 of a partition is that signature and its number, `SSSSSSSS-NN`, which the kernel states as
 `PARTUUID`. Since a new table brings its own signature and renames every partition, a foreign
-partition on a pool `mbr` is an error. The firmware `bios` needs no partition here: GRUB keeps its
-core in the gap before the first partition, so the pool leaves the BIOS boot partition out, and the
-firmware `uefi` adds the EFI system partition of the type `ef`.
+partition on a pool `mbr` is an error. Every partition states its type byte, such as `83` for the
+data of Linux or `ef` for an EFI system partition. A GRUB for the BIOS needs no partition here: it
+keeps its core in the gap before the first partition, so `grub_bios` names the pool alone, without
+a partition.
 
 Its interface states the table of every disk, as `gpt` does. The entries of the firmware name no
 partition of MBR, since `firmware-device-path` of the menu of GRUB refuses a partition without GPT,

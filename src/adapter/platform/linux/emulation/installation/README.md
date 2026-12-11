@@ -6,9 +6,11 @@ with the adapters of the machine, such as `platform.extension [ ./src/adapter ]`
 hardware needs:
 
 - `target`, the machine with the flavor as it is;
-- `stick`, an installer for a USB stick that boots the way the machine boots: `grub_efi` with the
-  firmware `uefi` of its pool where the machine has `uefi`, `grub_bios` with `bios` where it has
-  `bios`, and `grub_libreboot` where it has `libreboot`, whose GRUB in the flash reads the
+- `stick`, an installer for a USB stick that boots the way the machine boots: `grub_efi` with an
+  EFI system partition of 300 MiB at `/efi` before its root where the machine has `uefi`,
+  `grub_bios` with a BIOS boot partition of 1 MiB before its root where it has `bios`, each
+  declared with its type and named by the bootloader, and `grub_libreboot` where it has
+  `libreboot`, whose GRUB in the flash reads the
   `grub.cfg` of the stick. It keeps the hardware of the machine but its disks, so its processor
   and the adapter of its model, and has one disk, `stick`, with the given serial. Its flavor is the
   flavor of the machine with `agetty` on `tty2` and a program that links `/run/installation` and

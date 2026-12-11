@@ -22,14 +22,16 @@ let
       };
     };
   };
+  data_type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
   partition = position: {
     inherit position;
     size = "1G";
     encryption = "plaintext";
     preservation = null;
+    type = data_type;
   };
-  outcome =
-    extra_errors:
+  layout_outcome =
+    extra_errors: partitions:
     layout.outcome
       {
         table = "gpt";
@@ -51,13 +53,14 @@ let
             first.serial = "one";
             second.serial = "two";
           };
-          partitions.entries = {
-            root = partition 2;
-            swap = partition 1;
-          };
-          firmware = null;
+          partitions.entries = partitions;
         };
       };
+  stated_partitions = {
+    root = partition 2;
+    swap = partition 1;
+  };
+  outcome = extra_errors: layout_outcome extra_errors stated_partitions;
   plain = outcome (_: [ ]);
 in
 [
@@ -108,6 +111,49 @@ in
         "two-root"
       ];
     };
+  }
+  {
+    name =
+      "the table of every disk states the type every partition declares, and the layout adds no"
+      + " partition of its own";
+    outcome = map (partition: {
+      inherit (partition) name type;
+    }) (builtins.fromJSON plain.interface.tables.first).partitions;
+    expectation = [
+      {
+        name = "swap";
+        type = data_type;
+      }
+      {
+        name = "root";
+        type = data_type;
+      }
+    ];
+  }
+  {
+    name = "a partition without a type, or with one of another shape, is an error at its type";
+    outcome =
+      map (error: error.path)
+        (layout_outcome (_: [ ]) {
+          root = partition 2 // {
+            type = null;
+          };
+          swap = partition 1 // {
+            type = "83";
+          };
+        }).errors;
+    expectation = [
+      [
+        "partitions"
+        "root"
+        "type"
+      ]
+      [
+        "partitions"
+        "swap"
+        "type"
+      ]
+    ];
   }
   {
     name = "the layout adds the extra errors of its adapter";

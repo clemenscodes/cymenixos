@@ -2,6 +2,7 @@
 let
   inherit (cymenixos)
     adapter
+    contribution
     error
     linux
     ports
@@ -9,6 +10,7 @@ let
     type
     ;
   inherit (cymenixos.packages.lib) optional;
+  inherit (cymenixos.storage.structures) disk_place partition_place;
   menu = linux.grub_menu { inherit cymenixos; };
   grub_installation = linux.grub_installation { inherit cymenixos; };
   start_error =
@@ -17,6 +19,15 @@ let
       path = [ "adapter" ];
       expectation = "a firmware that starts the efi_application, as UEFI";
       finding = "a firmware that starts the ${start}";
+    };
+  mount_error =
+    place:
+    error.mismatch.type {
+      path = [ "efi_system" ];
+      expectation =
+        "a file system with a mount point on the partition ${place.partition} "
+        + "of the pool ${place.pool}";
+      finding = "none";
     };
 in
 adapter {
@@ -31,6 +42,8 @@ adapter {
     menu.settings_fields
     // {
       firmware = structure.field menu.firmware_settings { default = { }; };
+      efi_system = structure.field partition_place { };
+      bios_boot = structure.field (type.option disk_place) { default = null; };
     }
   );
   implementation =
@@ -43,27 +56,54 @@ adapter {
     }:
     let
       inherit (dependencies.firmware) start;
-      errors = optional (start != "efi_application") (start_error start);
+      system_place = settings.efi_system;
+      file_systems = contribution.values [ "file_systems" ] contributions;
+      stated_mount_point = cymenixos.storage.place_mount_point {
+        place = system_place;
+        inherit file_systems;
+      };
+      system_mount_point =
+        if stated_mount_point == null then "" else stated_mount_point;
+      errors =
+        optional (start != "efi_application") (start_error start)
+        ++ optional (stated_mount_point == null) (mount_error system_place);
       startup_signature = dependencies.signature or null;
       menu_outcome = menu.outcome {
         inherit node settings contributions;
-        efi_loader = "${installation.efi_system}/EFI/BOOT/BOOTX64.EFI";
+        efi_loader = "${installation_code.efi_system}/EFI/BOOT/BOOTX64.EFI";
         firmware_setup = true;
         inherit (settings.firmware) confirmed_drivers;
         efi_signer =
           if startup_signature == null then null else startup_signature.signer;
         efi_certificates =
           if startup_signature == null then [ ] else startup_signature.certificates;
-        efi_system_directory =
-          cymenixos.storage.firmware_partitions.efi_system.file_system.mount_point;
+        efi_system_directory = system_mount_point;
         efi_enrollment = startup_signature;
       };
       menu_signature = settings.signature or null;
-      installation = grub_installation {
+      installation_code = grub_installation {
         inherit (menu_outcome) menu_search_path;
         public_keys =
           if menu_signature == null then [ ] else menu_signature.public_keys;
         signature = startup_signature;
+      };
+      disk_code =
+        if settings.bios_boot == null then
+          null
+        else
+          {
+            tool = installation_code.disk;
+            inherit (settings.bios_boot) pool partition;
+          };
+      installation = {
+        disk = disk_code;
+        inherit (installation_code) optical_disc;
+        efi_system = {
+          tree = installation_code.efi_system;
+          inherit (system_place) pool partition;
+          mount_point = system_mount_point;
+        };
+        boot_tree = null;
       };
       outcome = {
         interface = menu_outcome.interface // {

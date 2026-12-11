@@ -3,17 +3,37 @@ let
   inherit (builtins)
     attrNames
     baseNameOf
+    elem
     filter
     match
     ;
+  own_settings = [
+    "bios_boot"
+    "efi_system"
+    "firmware"
+  ];
   bootloaders = cymenixos.tree.nodes."system/startup/bootloader".adapters;
   inherit (bootloaders) grub_efi grub_bios;
-  settings = cymenixos.filling {
-    type = grub_efi.settings;
-    value = { };
+  system_place = {
+    pool = "system";
+    partition = "efi";
   };
-  outcome =
-    start:
+  settings_for =
+    value:
+    cymenixos.filling {
+      type = grub_efi.settings;
+      inherit value;
+    };
+  settings = settings_for { efi_system = system_place; };
+  system_file_system = {
+    mount_point = "/efi";
+    root = "";
+    mount_plan = "start";
+    firmware_drivers = [ ];
+    entries = system_place;
+  };
+  outcome_for =
+    stated_settings: file_systems: start:
     grub_efi.implementation {
       node = {
         files = {
@@ -22,10 +42,11 @@ let
         };
         menu.timeout = 0;
       };
-      inherit settings;
-      contributions = [ ];
+      settings = stated_settings;
+      contributions = [ { inherit file_systems; } ];
       dependencies.firmware = { inherit start; };
     };
+  outcome = outcome_for settings [ system_file_system ];
   inherit ((outcome "efi_application").interface) installation;
 in
 [
@@ -39,12 +60,18 @@ in
       "grub_efi shares the settings of the menu with grub_bios and adds the drivers of the "
       + "firmware the owner confirmed";
     outcome = {
-      shared = filter (name: name != "firmware") (attrNames grub_efi.settings.fields);
-      own = filter (name: name == "firmware") (attrNames grub_efi.settings.fields);
+      shared = filter (name: !(elem name own_settings)) (
+        attrNames grub_efi.settings.fields
+      );
+      own = filter (name: elem name own_settings) (
+        attrNames grub_efi.settings.fields
+      );
     };
     expectation = {
-      shared = attrNames grub_bios.settings.fields;
-      own = [ "firmware" ];
+      shared = filter (name: name != "bios_boot") (
+        attrNames grub_bios.settings.fields
+      );
+      own = own_settings;
     };
   }
   {
@@ -53,17 +80,53 @@ in
     expectation = [ ];
   }
   {
-    name = "grub_efi fills the EFI system partition and a BIOS boot partition of a hybrid disk";
+    name =
+      "grub_efi fills the EFI system partition it names, mounted where its file system states,"
+      + " and no BIOS boot partition unless it names one";
     outcome = {
-      tree = match ".*-grub-efi-system-tree" installation.efi_system;
-      disk = baseNameOf installation.disk;
-      inherit (installation) boot_tree;
+      tree = match ".*-grub-efi-system-tree" installation.efi_system.tree;
+      inherit (installation.efi_system) pool partition mount_point;
+      inherit (installation) disk boot_tree;
     };
     expectation = {
       tree = [ ];
-      disk = "grub-bios-installation";
+      pool = "system";
+      partition = "efi";
+      mount_point = "/efi";
+      disk = null;
       boot_tree = null;
     };
+  }
+  {
+    name = "grub_efi fills the BIOS boot partition of a hybrid disk where it names one";
+    outcome =
+      let
+        hybrid_settings = settings_for {
+          efi_system = system_place;
+          bios_boot = {
+            pool = "system";
+            partition = "bios_boot";
+          };
+        };
+        hybrid_installation =
+          (outcome_for hybrid_settings [ system_file_system ] "efi_application")
+          .interface.installation;
+      in
+      {
+        tool = baseNameOf hybrid_installation.disk.tool;
+        inherit (hybrid_installation.disk) partition;
+      };
+    expectation = {
+      tool = "grub-bios-installation";
+      partition = "bios_boot";
+    };
+  }
+  {
+    name = "an EFI system partition without a mounted file system is an error at efi_system";
+    outcome =
+      map (error: error.path)
+        (outcome_for settings [ ] "efi_application").errors;
+    expectation = [ [ "efi_system" ] ];
   }
   {
     name = "grub_efi reads the menu of the root as every GRUB does";

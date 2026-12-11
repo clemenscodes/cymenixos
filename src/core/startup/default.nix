@@ -37,6 +37,7 @@ let
     firmware_drivers = field (type.option (type.list type.text)) {
       default = null;
     };
+    entries = field (type.map type.text) { default = { }; };
   };
   boot_work = structure "boot work" {
     early_files = list_field early_file;

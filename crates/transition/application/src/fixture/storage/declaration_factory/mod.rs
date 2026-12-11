@@ -37,11 +37,11 @@ use transition_core_storage_declaration::unlocking::parts::UnlockingParts;
 use transition_core_storage_declaration::volume::Volume;
 use transition_core_storage_declaration::volume::parts::VolumeParts;
 use transition_core_storage_partition::identifier::Identifier;
-use transition_core_storage_partition::kind::Kind;
 use transition_core_storage_partition::name::Name;
 use transition_core_storage_partition::partition::Partition;
 use transition_core_storage_partition::partition::parts::PartitionParts;
 use transition_core_storage_partition::preservation::Preservation;
+use transition_core_storage_partition::type_code::TypeCode;
 use transition_core_storage_size::share::Share;
 use transition_core_storage_size::size::Size;
 use transition_core_storage_table::designation::Designation;
@@ -52,11 +52,8 @@ use transition_core_storage_table::scheme::limit::Limit;
 use transition_core_storage_table::scheme::parts::SchemeParts;
 use transition_core_storage_table::scheme::reserve::Reserve;
 use transition_core_storage_table::scheme::slots::Slots;
-use transition_core_storage_table::scheme::type_codes::TypeCodes;
-use transition_core_storage_table::scheme::type_codes::parts::TypeCodesParts;
 use transition_core_storage_table::table::Table;
 use transition_core_storage_table::table::parts::TableParts;
-use transition_core_storage_table::type_code::TypeCode;
 
 pub const STORAGE_SERIAL: &str = "S6B0NL0W000001";
 
@@ -65,11 +62,6 @@ fn tool(name: &str) -> Tool {
 }
 
 pub fn table_factory() -> Table {
-    let type_codes_parts = TypeCodesParts {
-        data: TypeCode::from("data-code"),
-        efi_system: TypeCode::from("efi-code"),
-        bios_boot: Some(TypeCode::from("boot-code")),
-    };
     let scheme_parts = SchemeParts {
         designation: Designation::from("gpt"),
         identity: Identity::Stored,
@@ -79,12 +71,11 @@ pub fn table_factory() -> Table {
         },
         slots: Slots::Unbounded,
         limit: Limit::Unbounded,
-        type_codes: TypeCodes::from(type_codes_parts),
     };
     let partition_parts = PartitionParts {
         name: Name::from("root"),
         identifier: Identifier::from("root-identifier"),
-        kind: Kind::Data,
+        type_code: TypeCode::from("data-code"),
         preservation: Preservation::Creation {
             size: Size::Share {
                 share: Share::Whole,

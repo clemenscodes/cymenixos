@@ -1,11 +1,12 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    elemAt
     fromJSON
     head
     ;
-  inherit (cymenixos.storage) identifiers firmware_partitions;
+  inherit (cymenixos.storage) identifiers;
+  data_type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
+  system_type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
   ports = {
     system = {
       hardware.disks.key = "system.hardware.disks.(disk)";
@@ -62,18 +63,26 @@ let
     size = "100%";
     encryption = "plaintext";
     preservation = null;
+    type = data_type;
   };
   ciphertext = {
     position = 2;
     size = "100G";
     encryption = "ciphertext";
     preservation = null;
+    type = data_type;
+  };
+  system_partition = {
+    position = 1;
+    size = "300M";
+    encryption = "plaintext";
+    preservation = null;
+    type = system_type;
   };
   outcome =
     {
       partition_reference ? "identifier",
       roles ? [ "system" ],
-      firmware ? null,
       partitions,
     }:
     gpt.implementation {
@@ -86,7 +95,6 @@ let
           data.serial = second_serial;
         };
         partitions.entries = partitions;
-        inherit firmware;
       };
     };
   encrypted_pair = outcome {
@@ -99,27 +107,18 @@ let
       };
     };
   };
-  record_name = record: record.name;
-  uefi_firmware.partitions = [ firmware_partitions.efi_system ];
-  hybrid_firmware.partitions = [
-    firmware_partitions.bios_boot
-    firmware_partitions.efi_system
-  ];
-  uefi_pool = outcome {
-    firmware = uefi_firmware;
-    partitions.root = plaintext;
-  };
-  foreign_system = {
-    position = 1;
-    size = "100%";
-    encryption = "plaintext";
-    preservation = {
-      identifier = "6f1e2a7c-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
-      kind = "efi_system";
+  system_pool = outcome {
+    partitions = {
+      efi = system_partition;
+      root = plaintext // {
+        position = 2;
+      };
     };
   };
+  foreign_system = system_partition // {
+    preservation.identifier = "6f1e2a7c-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
+  };
   shared_pool = outcome {
-    firmware = uefi_firmware;
     partitions = {
       windows = foreign_system;
       root = plaintext // {
@@ -167,14 +166,14 @@ in
     ];
   }
   {
-    name = "a partition record states its kind, size, ownership and the identifier of every copy";
+    name = "a partition record states its type, size, ownership and the identifier of every copy";
     outcome = head (outcome { partitions.root = plaintext; }).interface.partitions;
     expectation = {
       name = "root";
       position = 1;
       number = 1;
       size = "100%";
-      kind = "data";
+      type = data_type;
       ownership = "system";
       identifiers.system = identifier first_serial "root";
       identifier = identifier first_serial "root";
@@ -229,63 +228,31 @@ in
     };
   }
   {
-    name = "the firmware uefi puts the EFI system partition before every partition of the owner";
+    name =
+      "an EFI system partition is a partition the machine declares with its type, and the pool"
+      + " adds no partition of a firmware";
     outcome = map (record: {
       inherit (record)
         name
-        kind
+        type
         size
         number
         ;
-    }) uefi_pool.interface.partitions;
+    }) system_pool.interface.partitions;
     expectation = [
       {
-        name = "efi_system";
-        kind = "efi_system";
+        name = "efi";
+        type = system_type;
         size = "300M";
         number = 1;
       }
       {
         name = "root";
-        kind = "data";
+        type = data_type;
         size = "100%";
         number = 2;
       }
     ];
-  }
-  {
-    name = "the firmware hybrid adds the BIOS boot partition and then the EFI system partition";
-    outcome =
-      map record_name
-        (outcome {
-          firmware = hybrid_firmware;
-          partitions.root = plaintext;
-        }).interface.partitions;
-    expectation = [
-      "bios_boot"
-      "efi_system"
-      "root"
-    ];
-  }
-  {
-    name = "the EFI system partition has vfat at /efi, which the activation mounts";
-    outcome =
-      let
-        file_system = uefi_pool.interface.file_systems.efi_system;
-        mount_contribution = elemAt uefi_pool.contributions 1;
-      in
-      {
-        inherit (file_system) format mount_point device;
-        receiver = mount_contribution.receiver.key;
-        step = (head mount_contribution.value.steps.start).name;
-      };
-    expectation = {
-      format = "vfat";
-      mount_point = "/efi";
-      device = "PARTUUID=${identifier first_serial "efi_system"}";
-      receiver = "flavors.(flavor).base.hierarchy";
-      step = "mount /efi";
-    };
   }
   {
     name = "a role of the pool that no disk of the machine states is an error";
@@ -301,7 +268,6 @@ in
           dependencies = {
             disks.entries.system.serial = first_serial;
             partitions.entries.root = plaintext;
-            firmware = null;
           };
         };
       in
@@ -320,7 +286,7 @@ in
     };
   }
   {
-    name = "a pool of plaintext partitions without a firmware contributes nothing";
+    name = "a pool of plaintext partitions contributes nothing";
     outcome = (outcome { partitions.root = plaintext; }).contributions;
     expectation = [ ];
   }
@@ -439,43 +405,29 @@ in
     expectation = [ ];
   }
   {
-    name = "a partition named as one its firmware adds is a type mismatch";
-    outcome = error_variants (outcome {
-      firmware = uefi_firmware;
-      partitions.efi_system = plaintext;
-    });
-    expectation = [ "type_mismatch" ];
-  }
-  {
-    name = "a foreign EFI system partition keeps its identifier and replaces the firmware one";
-    outcome = {
-      partitions = map (record: {
-        inherit (record)
-          name
-          kind
-          ownership
-          identifier
-          ;
-      }) shared_pool.interface.partitions;
-      mount_point = shared_pool.interface.file_systems.windows.mount_point;
-    };
-    expectation = {
-      partitions = [
-        {
-          name = "windows";
-          kind = "efi_system";
-          ownership = "foreign";
-          identifier = "6f1e2a7c-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
-        }
-        {
-          name = "root";
-          kind = "data";
-          ownership = "system";
-          identifier = identifier first_serial "root";
-        }
-      ];
-      mount_point = "/efi";
-    };
+    name = "a foreign EFI system partition keeps its identifier and its type";
+    outcome = map (record: {
+      inherit (record)
+        name
+        type
+        ownership
+        identifier
+        ;
+    }) shared_pool.interface.partitions;
+    expectation = [
+      {
+        name = "windows";
+        type = system_type;
+        ownership = "foreign";
+        identifier = "6f1e2a7c-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
+      }
+      {
+        name = "root";
+        type = data_type;
+        ownership = "system";
+        identifier = identifier first_serial "root";
+      }
+    ];
   }
   {
     name = "a foreign partition on a pool of several disks is a type mismatch";
@@ -497,7 +449,7 @@ in
       {
         inherit (description) table reference;
         partitions = map (partition: {
-          inherit (partition) name kind preservation;
+          inherit (partition) name type preservation;
         }) description.partitions;
       };
     expectation = {
@@ -506,12 +458,12 @@ in
       partitions = [
         {
           name = "windows";
-          kind = "efi_system";
+          type = system_type;
           preservation = "foreign";
         }
         {
           name = "root";
-          kind = "data";
+          type = data_type;
           preservation = "creation";
         }
       ];

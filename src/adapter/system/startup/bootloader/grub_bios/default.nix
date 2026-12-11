@@ -9,6 +9,7 @@ let
     type
     ;
   inherit (cymenixos.packages.lib) optional;
+  inherit (cymenixos.storage.structures) disk_place;
   menu = linux.grub_menu { inherit cymenixos; };
   grub_installation = linux.grub_installation { inherit cymenixos; };
   start_error =
@@ -24,7 +25,12 @@ adapter {
   name = "grub_bios";
   receivers = [ ports.flavors.base.hierarchy ];
   dependencies.firmware = type.adapter ports.system.hardware.firmware.platform;
-  settings = structure "grub_bios" menu.settings_fields;
+  settings = structure "grub_bios" (
+    menu.settings_fields
+    // {
+      bios_boot = structure.field disk_place { };
+    }
+  );
   implementation =
     {
       node,
@@ -37,7 +43,18 @@ adapter {
       inherit (dependencies.firmware) start;
       errors = optional (start != "boot_sector") (start_error start);
       menu_outcome = menu.outcome { inherit node settings contributions; };
-      installation = grub_installation { inherit (menu_outcome) menu_search_path; };
+      installation_code = grub_installation {
+        inherit (menu_outcome) menu_search_path;
+      };
+      installation = {
+        disk = {
+          tool = installation_code.disk;
+          inherit (settings.bios_boot) pool partition;
+        };
+        inherit (installation_code) optical_disc;
+        efi_system = null;
+        boot_tree = null;
+      };
       outcome = {
         interface = menu_outcome.interface // {
           inherit installation;

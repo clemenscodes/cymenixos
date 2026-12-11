@@ -339,6 +339,54 @@ in
   }
   {
     name =
+      "a menu whose starts something seals for verifies every start against its prediction and"
+      + " checks the prediction of the next default start after the sealing";
+    outcome =
+      let
+        sealed_outcome = grub_menu.outcome {
+          inherit node;
+          contributions = [
+            {
+              firmware_entries = [ "eac" ];
+              measured_programs = [ "/nix/store/a-sealing/bin/endpoint-sealing" ];
+            }
+          ];
+          settings = fill { };
+          efi_system_directory = "/efi";
+        };
+        sealed_steps = (builtins.head sealed_outcome.contributions).value.steps;
+        step_summary = step: {
+          inherit (step) name predecessors;
+        };
+        check_steps = builtins.filter (
+          step: step.name == "boot verification check"
+        ) sealed_steps.signature;
+      in
+      {
+        start = map (step: step.name) sealed_steps.start;
+        check = map step_summary check_steps;
+        unsealed = map (step: step.name) efi_entry_steps.start;
+      };
+    expectation = {
+      start = [
+        "boot_environment"
+        "firmware_attempt"
+        "boot_verification"
+      ];
+      check = [
+        {
+          name = "boot verification check";
+          predecessors = [ "measured endpoint-sealing" ];
+        }
+      ];
+      unsealed = [
+        "boot_environment"
+        "firmware_attempt"
+      ];
+    };
+  }
+  {
+    name =
       "a start of a machine with a firmware flavor removes the attempt of bootnext once efivarfs is"
       + " mounted, so GRUB starts the entry of the firmware again at the next start";
     outcome = map (step: {

@@ -22,12 +22,13 @@ last row back to the first, so every volume is complete before its subpool takes
 The partition table of a role is the same description the module system writes for a table, and
 the adapter also reads such a description alone from a file of its own: its
 `table`, `gpt` or `mbr`, its `identifier`, its `reference`, `identifier` where it is absent or
-`label`, and its `partitions` in the order of the disk, each with its `name`, `identifier`, `kind`,
-`size` and `preservation`. The adapter turns `gpt` and `mbr` into their schemes: a GUID partition
-table reserves its backup header and 16 KiB of entries at the end of the disk, stores the
-identifier and the name of every partition, and accepts every kind; a master boot record has four
-slots, an extension of type `5`, partitions identified by their position, no BIOS boot partition,
-and no partition that ends beyond sector 2^32.
+`label`, and its `partitions` in the order of the disk, each with its `name`, `identifier`, `type`,
+the type the table records for it as the machine declares it, `size` and `preservation`. The
+adapter turns `gpt` and `mbr` into their schemes: a GUID partition table reserves its backup header
+and 16 KiB of entries at the end of the disk and stores the identifier and the name of every
+partition; a master boot record has four slots, an extension of type `5`, partitions identified by
+their position and no partition that ends beyond sector 2^32. Every partition keeps the type it
+states, and no scheme derives a type.
 
 A file that cannot be read, an unknown field anywhere in the document, an unknown reference or
 replication, and a size that is neither an amount nor a share are errors that name the file or

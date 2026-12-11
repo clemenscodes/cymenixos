@@ -12,8 +12,9 @@ tree, as the writer of an image composes the writers: every disk by its role and
 with the table of every role, the description its pool states; the layer of every partition by its
 name and number, with the layer of a container: its `openings` where the unlocking opens it, one
 for the copy on every disk of the pool, its `subpool` with its tools and its volumes, or its
-`file_system`, `first` where only the first disk of the pool has it and `every` for the EFI system
-partition that the firmware of the pool adds to every disk, and the `shrinkage` of its file
+`file_system`, `first` on a pool of one disk and `every` on a pool of several, whose every copy
+gains the file system and whose first copy the machine mounts, as an EFI system partition on every
+disk needs it, and the `shrinkage` of its file
 system, which an encryption in place needs. Every volume of a subpool states its name, its device,
 the tools its subpool states for it and the same layer of a container: its `openings`, the one
 opening of an encrypted volume by the key of its place in the unlocking, the `subpool` below it,
@@ -21,14 +22,14 @@ whose volumes nest the same way to any depth, its `file_system` and its `shrinka
 nests the subpools by reading them from one table of every subpool by its place, so no function
 recurses; the unlocking
 with its tools, the source of its key and the overhead of its header; the swap and the persistence
-as the layers below the root; and the code of the bootloader with the mount point of its boot files.
+as the layers below the root; and the code of the bootloader with the mount point of its boot files:
+its `disk`, the program with the pool and the BIOS boot partition it fills, and its `efi_system`,
+the tree with the pool and the EFI system partition it fills, each the place the bootloader names.
 
 An evaluation refuses a pool whose adapter states no table, a file system, a subpool or an unlocking
-whose adapter states no installation, a pool of several disks whose partition of the owner
-contains a file system, since only a subpool spans the partition of that name on every
-disk, and the errors of `boot_errors` of `src/core/storage`: a bootloader that cannot fill a boot
-partition of the pool of the root, a pool without one it can fill, and boot files on a format it
-cannot read. The README of the port `system.storage.disks` states how the concepts that follow
+whose adapter states no installation, and the errors of `boot_errors` of `src/core/storage`: a
+bootloader that names a partition the machine does not declare or one without the type of its
+kind, and boot files on a format it cannot read. The README of the port `system.storage.disks` states how the concepts that follow
 this adapter plug into it.
 
 A machine whose unlocking reads the key of a disk from a file, and whose bootloader packs that

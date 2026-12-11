@@ -10,11 +10,13 @@ paths `boot():` on the partition of the menu.
 
 Its interface states its `installation`: `disk` is the program of its part `installation`, which
 writes the boot sector and the second stage of limine with `limine bios-install` into the BIOS
-boot partition whose number it receives, or into the gap of a disk of MBR where it receives none;
-`efi_system` is the tree of its part `trees` that belongs on every EFI system partition, limine at
-`EFI/BOOT/BOOTX64.EFI`; and `boot_tree` is the tree that belongs below the mount point of the boot
-files, `limine/limine-bios.sys`, the stage that limine started from a BIOS reads from FAT. So a disk
-of the pool firmware `hybrid` starts through either firmware.
+boot partition its setting `bios_boot` names, or into the gap of a disk of MBR where it names none;
+`efi_system` is the tree of its part `trees` that belongs on the EFI system partition its setting
+`efi_system` names, limine at `EFI/BOOT/BOOTX64.EFI`, with the mount point of the file system of
+that partition; and `boot_tree` is the tree that belongs below the mount point of the boot files,
+`limine/limine-bios.sys`, the stage that limine started from a BIOS reads from FAT. Each setting is
+optional, and a machine that names both starts through either firmware. A partition `efi_system`
+names without a mounted file system is an error at `efi_system`.
 
 Its menu reads the archive of the early files that `platform.early_archive` writes, whose writer it
 contributes to the hierarchy as a step of every transition and of the boot.

@@ -37,6 +37,10 @@ let
     startup.bootloader = {
       adapter = "grub_bios";
       menu.timeout = 0;
+      adapters.grub_bios.bios_boot = {
+        pool = "system";
+        partition = "bios_boot";
+      };
     };
     storage = {
       adapter = "linux";
@@ -47,10 +51,17 @@ let
       pools.system = {
         adapter = "gpt";
         disks = [ "target" ];
-        firmware.adapter = "bios";
-        partitions.root = {
-          position = 1;
-          filesystem.adapter = "ext4";
+        partitions = {
+          bios_boot = {
+            position = 0;
+            size = "1M";
+            type = "21686148-6449-6e6f-744e-656564454649";
+          };
+          root = {
+            position = 1;
+            type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
+            filesystem.adapter = "ext4";
+          };
         };
       };
       disks.adapter = "device";

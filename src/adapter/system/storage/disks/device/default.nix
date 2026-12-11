@@ -134,12 +134,10 @@ let
         let
           place = partition_place pool_name record;
           owner_file_system = partition_file_systems.${place} or null;
-          firmware_file_system = pool.file_systems.${record.name} or null;
+          replication = if length pool.disks > 1 then "every" else "first";
           file_system =
             if installed_file_system owner_file_system then
-              file_system_document "first" owner_file_system
-            else if installed_file_system firmware_file_system then
-              file_system_document "every" firmware_file_system
+              file_system_document replication owner_file_system
             else
               null;
         in
@@ -194,7 +192,12 @@ let
         unlocking = unlocking_document;
         inherit root_layers;
         boot_code = {
-          inherit (bootloader.installation) disk efi_system boot_tree;
+          inherit (bootloader.installation) disk boot_tree;
+          efi_system =
+            if bootloader.installation.efi_system == null then
+              null
+            else
+              { inherit (bootloader.installation.efi_system) tree pool partition; };
           boot_mount_point = bootloader.files.mount_point;
         };
       };
@@ -202,18 +205,6 @@ let
         pool_name:
         let
           pool = pools.${pool_name};
-          file_system_member =
-            record: hasAttr (partition_place pool_name record) partition_file_systems;
-          spanning_partition =
-            record: record.ownership == "system" && file_system_member record;
-          spanning_partitions = filter spanning_partition pool.partitions;
-          spanning_names = concatStringsSep ", " (
-            map (record: record.name) spanning_partitions
-          );
-          span_presence = length pool.disks > 1 && spanning_partitions != [ ];
-          span_expectation = "a pool of several disks whose partitions contain subpools alone";
-          span_finding = "the partitions ${spanning_names} of the pool ${pool_name}";
-          span_error = installation_error span_expectation span_finding;
           disk_absence = error.absence.disk {
             path = [ ];
             inherit pool_name;
@@ -222,7 +213,6 @@ let
           table_absence = installation_error table_expectation "the pool ${pool_name}";
         in
         optional (pool.tables == { }) table_absence
-        ++ optional span_presence span_error
         ++ optional (pool.disks == [ ]) disk_absence;
       file_system_errors =
         file_systems:
@@ -238,13 +228,9 @@ let
       );
       boot_errors = optionals (root_pool != null) (
         cymenixos.storage.boot_errors {
-          pool = root_pool;
-          pool_name = root_pool_name;
-          inherit bootloader;
+          inherit pools bootloader;
           file_systems =
-            attrValues partition_file_systems
-            ++ attrValues volume_file_systems
-            ++ attrValues root_pool.file_systems;
+            attrValues partition_file_systems ++ attrValues volume_file_systems;
         }
       );
       boot_mount = bootloader.files.mount_point;

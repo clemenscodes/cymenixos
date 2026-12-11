@@ -119,12 +119,41 @@ in
     };
   }
   {
-    name = "an interface with the program of its installation conforms";
+    name =
+      "an interface with the program of its installation and the pool and partition it fills"
+      + " conforms";
+    outcome = errors bootloader.interface {
+      inherit menu files;
+      installation.disk = {
+        tool = "/grub/bin/grub-bios-installation";
+        pool = "system";
+        partition = "bios_boot";
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name =
+      "an interface with the tree of its EFI system partition names its pool, its partition"
+      + " and its mount point";
+    outcome = errors bootloader.interface {
+      inherit menu files;
+      installation.efi_system = {
+        tree = "/grub/efi_system";
+        pool = "system";
+        partition = "efi";
+        mount_point = "/efi";
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a program of the installation without the place it fills is a type mismatch";
     outcome = errors bootloader.interface {
       inherit menu files;
       installation.disk = "/grub/bin/grub-bios-installation";
     };
-    expectation = [ ];
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "an interface with the image of its optical disc conforms";

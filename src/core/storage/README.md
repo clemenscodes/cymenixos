@@ -4,15 +4,20 @@ The structures and the decisions that the ports of `system.storage` share.
 
 - `partition_record` is a partition as its pool states it: its name, the identifier of its copy
   on the first disk and the `identifiers` of the copy on every disk by its role, its position, its
-  `number` in the table, its size, its `kind`, a `partition_kind`, and its `ownership`, `system`
-  or `foreign` for a partition of another system the pool keeps. The kinds are `data`,
-  `bios_boot`, the partition in which a bootloader for the BIOS keeps its code, and `efi_system`,
-  the EFI system partition. `partition_table` names the tables a pool writes, `gpt`, `mbr` and
-  `iso9660`.
-- `firmware_partition` is a partition the firmware of a pool adds: its name, kind, size and the
-  file system it has, if any. `firmware_partitions` contains the two of the domain: `bios_boot`
-  of 1M without a file system, and `efi_system` of 300M with vfat at `/efi`.
-- `preservation` is what a foreign partition states: its identifier on the disk and its kind.
+  `number` in the table, its size, its `type`, the type the partition table records for it as the
+  machine declares it, and its `ownership`, `system` or `foreign` for a partition of another system
+  the pool keeps. `partition_table` names the tables a pool writes, `gpt`, `mbr` and `iso9660`, and
+  `partition_types` the types of the tables the storage checks where a bootloader names a
+  partition: on `gpt` the type GUID of an EFI system partition and of a BIOS boot partition, on
+  `mbr` the type byte of an EFI system partition. No pool adds a partition of a firmware: every
+  partition, an EFI system partition and a BIOS boot partition among them, is one the machine
+  declares.
+- `preservation` is what a foreign partition states: its identifier on the disk.
+- `partition_place` is a partition a bootloader names, its `pool` and its `partition`, and
+  `disk_place` the place of the code of a bootloader for the BIOS, its `pool` and its `partition`,
+  none where the code lives in the gap of a table `mbr`. `place_mount_point` finds the mount point
+  of the file system of a partition place among the file systems a bootloader receives, by the
+  entries of their places.
 - `block_device` is the device beneath a file system or a subpool: its path and the early step
   after which it exists, or none where the device is there once the devices are settled, and its
   `firmware_drivers`, the images of the drivers of UEFI through which the firmware sees the device,
@@ -56,11 +61,14 @@ name of a partition, so they never change and no two disks share one: `partition
 version 4, `disk`, the GUID of a table, and `signature`, the eight hexadecimal digits of a disk of
 MBR. `size_errors` checks the sizes of the partitions of a pool: an amount in powers of 1024, such
 as `256M`, or a share above 0 and at most 100 percent, such as `33.3%`, and no partition of the
-system after one that takes the rest. `boot_errors` checks a bootloader against the pool of the
-root: it fills every boot partition the pool has, the pool has one it can fill, a disk of MBR
-keeping the code for the BIOS in its gap, and the file system at the mount point of its boot files
-is of a format it reads, and of a pool whose `pool_compatibility` is stated where it is a dataset
-of ZFS, since GRUB and the firmware read no pool whose features go beyond it.
+system after one that takes the rest. `boot_errors` checks a bootloader against the pools of the
+machine: the pool and the partition its `efi_system` and its `disk` name are declared, each
+partition states the type of its kind of the table of its pool, an EFI system partition or a BIOS
+boot partition, a `disk` without a partition names a pool `mbr`, which keeps the code for the BIOS
+in its gap, and the file system at the mount point of its boot files is of a format it reads, and
+of a pool whose `pool_compatibility` is stated where it is a dataset of ZFS, since GRUB and the
+firmware read no pool whose features go beyond it. It knows no partition by its name or its mount
+point, only by the place the bootloader names.
 
 `installation_status` is the status with which the `probe` of every layer of the storage ends, so
 the program that installs the storage knows no tool: 0, the `presence` of the layer as the

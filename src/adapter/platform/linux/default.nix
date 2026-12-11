@@ -80,7 +80,10 @@ let
   };
   boot_menu = import ./boot_menu;
   early_archive = import ./early_archive;
-  grub_menu = import ./grub_menu { inherit boot_menu early_archive; };
+  firmware_attempt = import ./firmware_attempt;
+  grub_menu = import ./grub_menu {
+    inherit boot_menu early_archive firmware_attempt;
+  };
   grub_core_image = ./grub_core_image;
   grub_installation = import ./grub_installation;
   image_writer = import ./image_writer { inherit boot_menu; };
@@ -135,6 +138,7 @@ let
       structures
       session_environment
       paths
+      firmware_attempt
       grub_menu
       grub_core_image
       grub_installation
@@ -406,8 +410,12 @@ let
       );
       memory_archive = disk_image.image memory_machine;
       bootloader_interface = single_interface outcome ports.system.startup.bootloader;
+      system_code = bootloader_interface.installation.efi_system or null;
       memory_start_program = memory_start {
         signature = bootloader_interface.efi_signature or null;
+        system_directory =
+          if system_code == null then null else system_code.mount_point;
+        boot_directory = bootloader_interface.files.mount_point;
       };
       memory_start_file = writeText "memory-start" "${memory_start_program}/bin/memory-start";
       memory_image = linkFarm "memory-image" [

@@ -6,14 +6,41 @@ let
       writeShellApplication = program: program.text;
     };
   };
-  signed = memory_start {
-    signature = "/nix/store/a-signature/bin/efi-signature";
+  directories = {
+    system_directory = "/efi";
+    boot_directory = "/boot";
   };
-  unsigned = memory_start { signature = null; };
+  signed = memory_start (
+    directories
+    // {
+      signature = "/nix/store/a-signature/bin/efi-signature";
+    }
+  );
+  unsigned = memory_start (directories // { signature = null; });
+  undeclared = memory_start {
+    signature = null;
+    system_directory = null;
+    boot_directory = "/";
+  };
   presence = pattern: text: match ".*${pattern}.*" text != null;
   signature_pattern = "/nix/store/a-signature/bin/efi-signature \"[$]memory_directory/kernel.efi\"";
 in
 [
+  {
+    name =
+      "the start places the system in memory on the EFI system partition the bootloader of the"
+      + " machine declares, and searches no other place";
+    outcome = {
+      declared = presence "system_directory=\"/efi\"" signed;
+      undeclared = presence "system_directory=\"\"" undeclared;
+      search = presence "/boot/efi" signed;
+    };
+    expectation = {
+      declared = true;
+      undeclared = true;
+      search = false;
+    };
+  }
   {
     name =
       "with EFI variables the system in memory starts once through BootNext from the EFI "
@@ -29,6 +56,19 @@ in
       true
       true
       true
+      true
+      true
+    ];
+  }
+  {
+    name =
+      "on a machine whose own start mounts no EFI variables, the start mounts them first, so "
+      + "an older running system still starts the system in memory through the firmware";
+    outcome = map (pattern: presence pattern signed) [
+      "modprobe efivarfs"
+      "mount --types efivarfs efivarfs \"[$]variable_directory\""
+    ];
+    expectation = [
       true
       true
     ];

@@ -5,7 +5,7 @@ use transition_core_storage_inventory::entry::parts::EntryParts;
 use transition_core_storage_inventory::node::Node;
 use transition_core_storage_partition::identifier::Identifier;
 use transition_core_storage_partition::name::Name;
-use transition_core_storage_table::type_code::TypeCode;
+use transition_core_storage_partition::type_code::TypeCode;
 
 use crate::Error;
 

@@ -1,17 +1,15 @@
-mod kind;
 mod preservation;
 
 use serde::Deserialize;
 use transition_core_storage_partition::identifier::Identifier;
-use transition_core_storage_partition::kind::Kind;
 use transition_core_storage_partition::name::Name;
 use transition_core_storage_partition::partition::Partition;
 use transition_core_storage_partition::partition::parts::PartitionParts;
 use transition_core_storage_partition::preservation::Preservation;
+use transition_core_storage_partition::type_code::TypeCode;
 use transition_core_storage_size::size::Size;
 
 use crate::Error;
-use kind::KindDocument;
 use preservation::PreservationDocument;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
@@ -19,7 +17,8 @@ use preservation::PreservationDocument;
 pub struct PartitionDocument {
     name: String,
     identifier: String,
-    kind: KindDocument,
+    #[serde(rename = "type")]
+    type_code: String,
     size: String,
     preservation: PreservationDocument,
 }
@@ -31,7 +30,7 @@ impl TryFrom<PartitionDocument> for Partition {
         let PartitionDocument {
             name,
             identifier,
-            kind,
+            type_code,
             size,
             preservation,
         } = document;
@@ -51,7 +50,7 @@ impl TryFrom<PartitionDocument> for Partition {
         let parts = PartitionParts {
             name: Name::from(name),
             identifier: Identifier::from(identifier),
-            kind: Kind::from(kind),
+            type_code: TypeCode::from(type_code.as_str()),
             preservation: partition_preservation,
         };
         Ok(Self::from(parts))
@@ -64,7 +63,7 @@ mod tests {
 
     #[test]
     fn the_size_of_a_foreign_partition_is_ignored() -> Result<(), Box<dyn core::error::Error>> {
-        let text = r#"{"name": "windows", "identifier": "B", "kind": "data", "size": "anything", "preservation": "foreign"}"#;
+        let text = r#"{"name": "windows", "identifier": "B", "type": "0FC63DAF-8483-4772-8E79-3D69D8477DE4", "size": "anything", "preservation": "foreign"}"#;
         let document: PartitionDocument = serde_json::from_str(text)?;
 
         let partition = Partition::try_from(document)?;

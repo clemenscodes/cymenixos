@@ -5,7 +5,7 @@ use transition_core_storage_disk::extent::Extent;
 use transition_core_storage_partition::identifier::Identifier;
 use transition_core_storage_partition::name::Name;
 use transition_core_storage_partition::preservation::Preservation;
-use transition_core_storage_table::type_code::TypeCode;
+use transition_core_storage_partition::type_code::TypeCode;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PlacementParts {

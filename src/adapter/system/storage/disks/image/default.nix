@@ -30,7 +30,8 @@ let
   disk_file = "disk.raw";
   early_archive_file = "early_files.cpio";
   adapter_path = [ "adapter" ];
-  kind_records = pool: kind: filter (record: record.kind == kind) pool.partitions;
+  named_records =
+    pool: name: filter (record: record.name == name) pool.partitions;
   partition_selection =
     record: "--noheadings --nr ${toString record.number} ${disk_file}";
   format_error =
@@ -152,10 +153,6 @@ let
     let
       inherit (stated_root) pool pool_name;
       inherit (dependencies) partition_file_systems subpools unlocking;
-      firmware_extra = name: {
-        record = head (filter (record: record.name == name) pool.partitions);
-        inherit (pool.file_systems.${name}) mount_point writer;
-      };
       owner_place = record: "${pool_name}.${record.name}";
       encrypted_presence =
         record: unlocking != null && hasAttr (owner_place record) unlocking.devices;
@@ -175,26 +172,33 @@ let
         inherit record;
         inherit (partition_file_systems.${owner_place record}) mount_point writer;
       };
-      firmware_extras = map firmware_extra (attrNames pool.file_systems);
       owner_extras = map owner_extra (filter owner_presence pool.partitions);
     in
-    sort mount_depth_order (firmware_extras ++ owner_extras);
+    sort mount_depth_order owner_extras;
   boot_code_text =
-    { pool, installation }:
+    {
+      pool,
+      pool_name,
+      installation,
+    }:
     let
-      bios_records = kind_records pool "bios_boot";
+      bios_records =
+        if installation == null || installation.partition == null then
+          [ ]
+        else
+          named_records pool installation.partition;
       record = head bios_records;
       partition_commands = ''
         core_start=$(partx --show --output START ${partition_selection record})
         core_sectors=$(partx --show --output SECTORS ${partition_selection record})
-        ${installation} ${disk_file} "$core_start" "$core_sectors" ${toString record.number}
+        ${installation.tool} ${disk_file} "$core_start" "$core_sectors" ${toString record.number}
       '';
       gap_commands = ''
         first_start=$(partx --show --output START --noheadings --nr 1 ${disk_file})
-        ${installation} ${disk_file} 1 "$((first_start - 1))" ""
+        ${installation.tool} ${disk_file} 1 "$((first_start - 1))" ""
       '';
     in
-    if installation == null then
+    if installation == null || installation.pool != pool_name then
       ""
     else if bios_records != [ ] then
       partition_commands
@@ -215,15 +219,10 @@ let
       encryption_writer = if encryption == null then null else encryption.writer;
       overhead = if encryption_writer == null then 0 else encryption_writer.overhead;
       root_selection = partition_selection stated_root.partition;
-      system_records = kind_records pool "efi_system";
-      system_mount = record: pool.file_systems.${record.name}.mount_point;
-      system_tree_text =
-        record: tree_text installation.efi_system (system_mount record);
-      system_tree_texts = optionalString (installation.efi_system != null) (
-        concatMapStrings system_tree_text (
-          filter (record: hasAttr record.name pool.file_systems) system_records
-        )
-      );
+      system_code = installation.efi_system;
+      system_tree_texts = optionalString (
+        system_code != null && system_code.pool == stated_root.pool_name
+      ) (tree_text system_code.tree system_code.mount_point);
       boot_tree_text = optionalString (installation.boot_tree != null) (
         tree_text installation.boot_tree files.mount_point
       );
@@ -258,6 +257,7 @@ let
       ${
         boot_code_text {
           inherit pool;
+          inherit (stated_root) pool_name;
           installation = installation.disk;
         }
       }rm content.raw
@@ -285,19 +285,13 @@ let
         format_error file_system
       );
       file_systems =
-        attrValues partition_file_systems
-        ++ attrValues volume_file_systems
-        ++ attrValues pool.file_systems;
+        attrValues partition_file_systems ++ attrValues volume_file_systems;
       errors = image_writer.errors {
         inherit stated_root format_errors;
         container_errors = container_errors stated_root;
         medium_errors = cymenixos.storage.boot_errors {
-          inherit
-            pool
-            pool_name
-            bootloader
-            file_systems
-            ;
+          pools.${pool_name} = pool;
+          inherit bootloader file_systems;
         };
       };
       disk = image_writer.disk {

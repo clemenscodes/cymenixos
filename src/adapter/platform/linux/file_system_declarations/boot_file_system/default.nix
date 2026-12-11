@@ -8,6 +8,7 @@ in
 {
   image_name,
   device,
+  entries,
   mounts,
   mount_plan ? "start",
 }:
@@ -20,7 +21,7 @@ let
   stated_mounts = filter mount_presence mounts;
   file_system = mount: {
     inherit (mount) mount_point root;
-    inherit firmware_drivers mount_plan;
+    inherit firmware_drivers mount_plan entries;
   };
 in
 optional (stated_mounts != [ ]) (

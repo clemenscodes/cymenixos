@@ -27,14 +27,13 @@ mod tests {
     use super::*;
     use crate::fixture;
     use transition_core_storage_inventory::inventory::Inventory;
-    use transition_core_storage_partition::kind::Kind;
 
     #[test]
     fn the_factory_creates_the_layout_its_blueprint_yields()
     -> Result<(), transition_core_storage_disk::Error> {
         let disk = fixture::disk_factory(fixture::GIBIBYTE, 512)?;
         let scheme = fixture::unbounded_scheme();
-        let partition = fixture::creation_factory("root", Kind::Data, fixture::whole());
+        let partition = fixture::creation_factory("root", "data-code", fixture::whole());
         let partitions = vec![partition];
         let table = fixture::table_factory(scheme, partitions);
         let inventory = Inventory::Absence;

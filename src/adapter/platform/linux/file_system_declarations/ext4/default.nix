@@ -194,7 +194,7 @@ in
         ++ mount_ownership node
         ++ boot_file_system {
           image_name = firmware_driver;
-          inherit device;
+          inherit device entries;
           mounts = [
             {
               inherit mount_point;

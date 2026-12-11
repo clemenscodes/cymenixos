@@ -52,6 +52,11 @@ writeShellApplication {
     }
     description="PIN+of+the+card"
     prompt="PIN"
+    local_description="PIN of the card"
+    local_prompt="PIN"
+    local_options=()
+    race_cache=cymenixos-card-race
+    race_request=""
     card_pin() {
       release
       declare -A reply_files=()
@@ -61,13 +66,32 @@ writeShellApplication {
         "/run/user/$person_identifier"/gnupg-remote/*/S.gpg-agent)
       if [ -n "''${CARD_AGENT_SOCKET-}" ]; then
         agent_sockets=("$CARD_AGENT_SOCKET")
+      elif [ -n "''${CARD_LOCAL_PINENTRY-}" ]; then
+        agent_sockets=("/run/user/$person_identifier"/gnupg-remote/*/S.gpg-agent)
+        if [ -n "$race_request" ]; then
+          agent_sockets=()
+        fi
+        reply_number=$((reply_number + 1))
+        reply_file="$reply_directory/reply.$reply_number"
+        {
+          for local_option in "''${local_options[@]}"; do
+            echo "$local_option"
+          done
+          echo "SETDESC $local_description"
+          echo "SETPROMPT $local_prompt"
+          echo GETPIN
+          echo BYE
+        } | "$CARD_LOCAL_PINENTRY" > "$reply_file" &
+        agent_pids+=("$!")
+        reply_files[$!]="$reply_file"
+        agent_sockets_of_pid[$!]="the pinentry of this machine"
       fi
       for agent_socket in "''${agent_sockets[@]}"; do
         if [ -S "$agent_socket" ]; then
           reply_number=$((reply_number + 1))
           reply_file="$reply_directory/reply.$reply_number"
           gpg-connect-agent --no-autostart --raw-socket "$agent_socket" \
-            "GET_PASSPHRASE --data X X $prompt $description" /bye \
+            "GET_PASSPHRASE --data --clear $race_cache X $prompt $description" /bye \
             < /dev/null > "$reply_file" &
           agent_pids+=("$!")
           reply_files[$!]="$reply_file"
@@ -120,17 +144,29 @@ writeShellApplication {
     while IFS= read -r request_line; do
       case "$request_line" in
         SETDESC\ *)
+          local_description="''${request_line#SETDESC }"
           description="''${request_line#SETDESC }"
           description="''${description// /+}"
           echo OK
           ;;
         SETPROMPT\ *)
+          local_prompt="''${request_line#SETPROMPT }"
           prompt="''${request_line#SETPROMPT }"
           prompt="''${prompt// /+}"
           echo OK
           ;;
         GETPIN)
           card_pin
+          ;;
+        SETKEYINFO\ *)
+          if [ "''${request_line##*/}" = "$race_cache" ]; then
+            race_request=yes
+          fi
+          echo OK
+          ;;
+        OPTION\ *)
+          local_options+=("$request_line")
+          echo OK
           ;;
         BYE)
           echo "OK closing connection"

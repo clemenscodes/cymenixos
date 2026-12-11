@@ -257,7 +257,7 @@ impl Layout {
                         start,
                         sector_count,
                     };
-                    Self::try_place_creation(scheme, partition, extent_parts, position)?
+                    Self::place_creation(partition, extent_parts, position)
                 }
             };
             boundary = placement.extent().end();
@@ -292,23 +292,13 @@ impl Layout {
         Ok(Placement::from(parts))
     }
 
-    fn try_place_creation(
-        scheme: &Scheme,
+    fn place_creation(
         partition: &Partition,
         extent_parts: ExtentParts,
         position: usize,
-    ) -> Result<Placement, Error> {
-        let kind = partition.kind();
+    ) -> Placement {
         let partition_name = partition.name().clone();
-        let type_code = scheme
-            .type_codes()
-            .maybe_type_code(kind)
-            .cloned()
-            .ok_or_else(|| Error::KindRefusal {
-                partition_name: partition_name.clone(),
-                kind,
-                designation: scheme.designation().clone(),
-            })?;
+        let type_code = partition.type_code().clone();
         let identifier = partition.identifier().clone();
         let extent = Extent::from(extent_parts);
         let table_name = Some(partition_name.clone());
@@ -322,7 +312,7 @@ impl Layout {
             table_name,
             preservation,
         };
-        Ok(Placement::from(parts))
+        Placement::from(parts)
     }
 
     fn try_count_sectors(
@@ -412,7 +402,6 @@ impl ValueObject for Layout {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use transition_core_storage_partition::kind::Kind;
     use transition_core_storage_table::designation::Designation;
 
     use crate::fixture;
@@ -437,10 +426,10 @@ mod tests {
 
     fn system_partitions() -> Vec<Partition> {
         vec![
-            fixture::creation_factory("bios_boot", Kind::BiosBoot, fixture::amount(1)),
-            fixture::creation_factory("efi_system", Kind::EfiSystem, fixture::amount(300)),
-            fixture::creation_factory("root", Kind::Data, fixture::share(50, 1)),
-            fixture::creation_factory("home", Kind::Data, fixture::whole()),
+            fixture::creation_factory("bios_boot", "boot-code", fixture::amount(1)),
+            fixture::creation_factory("efi_system", "efi-code", fixture::amount(300)),
+            fixture::creation_factory("root", "data-code", fixture::share(50, 1)),
+            fixture::creation_factory("home", "data-code", fixture::whole()),
         ]
     }
 
@@ -488,7 +477,7 @@ mod tests {
         let scheme = fixture::unbounded_scheme();
         let partitions = vec![fixture::creation_factory(
             "root",
-            Kind::Data,
+            "data-code",
             fixture::share(333, 10),
         )];
 
@@ -504,10 +493,10 @@ mod tests {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let scheme = fixture::slotted_scheme();
         let partitions = vec![
-            fixture::creation_factory("first", Kind::EfiSystem, fixture::amount(100)),
-            fixture::creation_factory("second", Kind::Data, fixture::amount(100)),
-            fixture::creation_factory("third", Kind::Data, fixture::amount(100)),
-            fixture::creation_factory("fourth", Kind::Data, fixture::whole()),
+            fixture::creation_factory("first", "efi-code", fixture::amount(100)),
+            fixture::creation_factory("second", "data-code", fixture::amount(100)),
+            fixture::creation_factory("third", "data-code", fixture::amount(100)),
+            fixture::creation_factory("fourth", "data-code", fixture::whole()),
         ];
 
         let layout = layout_factory(scheme, partitions, disk, &Inventory::Absence);
@@ -529,11 +518,11 @@ mod tests {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let scheme = fixture::slotted_scheme();
         let partitions = vec![
-            fixture::creation_factory("first", Kind::EfiSystem, fixture::amount(100)),
-            fixture::creation_factory("second", Kind::Data, fixture::amount(100)),
-            fixture::creation_factory("third", Kind::Data, fixture::amount(100)),
-            fixture::creation_factory("fourth", Kind::Data, fixture::amount(100)),
-            fixture::creation_factory("fifth", Kind::Data, fixture::whole()),
+            fixture::creation_factory("first", "efi-code", fixture::amount(100)),
+            fixture::creation_factory("second", "data-code", fixture::amount(100)),
+            fixture::creation_factory("third", "data-code", fixture::amount(100)),
+            fixture::creation_factory("fourth", "data-code", fixture::amount(100)),
+            fixture::creation_factory("fifth", "data-code", fixture::whole()),
         ];
 
         let layout = layout_factory(scheme, partitions, disk, &Inventory::Absence);
@@ -564,9 +553,9 @@ mod tests {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let scheme = fixture::unbounded_scheme();
         let partitions = vec![
-            fixture::creation_factory("efi_system", Kind::EfiSystem, fixture::amount(100)),
+            fixture::creation_factory("efi_system", "efi-code", fixture::amount(100)),
             fixture::foreign_factory("windows", "WINDOWS-GUID"),
-            fixture::creation_factory("root", Kind::Data, fixture::whole()),
+            fixture::creation_factory("root", "data-code", fixture::whole()),
         ];
         let windows = fixture::entry_factory(2, 206_848, 409_600, "windows-guid");
         let inventory = fixture::inventory_factory("unbounded", vec![windows]);
@@ -597,9 +586,9 @@ mod tests {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let scheme = fixture::unbounded_scheme();
         let partitions = vec![
-            fixture::creation_factory("data", Kind::Data, fixture::whole()),
+            fixture::creation_factory("data", "data-code", fixture::whole()),
             fixture::foreign_factory("windows", "windows-guid"),
-            fixture::creation_factory("home", Kind::Data, fixture::whole()),
+            fixture::creation_factory("home", "data-code", fixture::whole()),
         ];
         let windows = fixture::entry_factory(2, 1_048_576, 204_800, "windows-guid");
         let inventory = fixture::inventory_factory("unbounded", vec![windows]);
@@ -621,7 +610,7 @@ mod tests {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let scheme = fixture::slotted_scheme();
         let partitions = vec![
-            fixture::creation_factory("efi_system", Kind::EfiSystem, fixture::amount(100)),
+            fixture::creation_factory("efi_system", "efi-code", fixture::amount(100)),
             fixture::foreign_factory("windows", "8f3c0d2e-02"),
         ];
         let windows = fixture::entry_factory(2, 206_848, 409_600, "0badf00d-02");
@@ -639,7 +628,7 @@ mod tests {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let scheme = fixture::unbounded_scheme();
         let partitions = vec![
-            fixture::creation_factory("efi_system", Kind::EfiSystem, fixture::amount(100)),
+            fixture::creation_factory("efi_system", "efi-code", fixture::amount(100)),
             fixture::foreign_factory("foreign name", "description-guid"),
         ];
         let table = fixture::reference_table_factory(scheme, partitions, Reference::Label);
@@ -696,8 +685,8 @@ mod tests {
         let disk = fixture::disk_factory(32 * GIBIBYTE, 512)?;
         let scheme = fixture::unbounded_scheme();
         let partitions = vec![
-            fixture::creation_factory("root", Kind::Data, fixture::amount(20 * 1024)),
-            fixture::creation_factory("home", Kind::Data, fixture::amount(20 * 1024)),
+            fixture::creation_factory("root", "data-code", fixture::amount(20 * 1024)),
+            fixture::creation_factory("home", "data-code", fixture::amount(20 * 1024)),
         ];
 
         let layout = layout_factory(scheme, partitions, disk, &Inventory::Absence);
@@ -715,7 +704,7 @@ mod tests {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let scheme = fixture::unbounded_scheme();
         let partitions = vec![
-            fixture::creation_factory("efi_system", Kind::EfiSystem, fixture::amount(300)),
+            fixture::creation_factory("efi_system", "efi-code", fixture::amount(300)),
             fixture::foreign_factory("windows", "windows-guid"),
         ];
         let windows = fixture::entry_factory(2, 206_848, 409_600, "windows-guid");
@@ -737,7 +726,7 @@ mod tests {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let scheme = fixture::unbounded_scheme();
         let partitions = vec![
-            fixture::creation_factory("data", Kind::Data, fixture::share(50, 1)),
+            fixture::creation_factory("data", "data-code", fixture::share(50, 1)),
             fixture::foreign_factory("windows", "windows-guid"),
         ];
         let windows = fixture::entry_factory(2, 4096, 2048, "windows-guid");
@@ -762,8 +751,8 @@ mod tests {
         let disk = fixture::disk_factory(GIBIBYTE, 512)?;
         let scheme = fixture::unbounded_scheme();
         let partitions = vec![
-            fixture::creation_factory("root", Kind::Data, fixture::whole()),
-            fixture::creation_factory("home", Kind::Data, fixture::amount(1)),
+            fixture::creation_factory("root", "data-code", fixture::whole()),
+            fixture::creation_factory("home", "data-code", fixture::amount(1)),
         ];
 
         let layout = layout_factory(scheme, partitions, disk, &Inventory::Absence);
@@ -777,33 +766,12 @@ mod tests {
     }
 
     #[test]
-    fn a_kind_the_scheme_lacks_a_type_code_for_is_an_error() -> Outcome {
-        let disk = fixture::disk_factory(GIBIBYTE, 512)?;
-        let scheme = fixture::slotted_scheme();
-        let partitions = vec![fixture::creation_factory(
-            "bios_boot",
-            Kind::BiosBoot,
-            fixture::amount(1),
-        )];
-
-        let layout = layout_factory(scheme, partitions, disk, &Inventory::Absence);
-
-        let error = Err(Error::KindRefusal {
-            partition_name: Name::from("bios_boot"),
-            kind: Kind::BiosBoot,
-            designation: Designation::from("slotted"),
-        });
-        assert_eq!(layout, error);
-        Ok(())
-    }
-
-    #[test]
     fn a_partition_ending_beyond_the_limit_of_the_scheme_is_an_error() -> Outcome {
         let disk = fixture::disk_factory(3 * 1024 * GIBIBYTE, 512)?;
         let scheme = fixture::slotted_scheme();
         let partitions = vec![fixture::creation_factory(
             "root",
-            Kind::Data,
+            "data-code",
             fixture::whole(),
         )];
 

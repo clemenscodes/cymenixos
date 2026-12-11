@@ -4,7 +4,6 @@ use domain_driven_design_core::layer::Layer;
 
 use transition_core_storage_disk::sector_size::SectorSize;
 use transition_core_storage_partition::identifier::Identifier;
-use transition_core_storage_partition::kind::Kind;
 use transition_core_storage_partition::name::Name;
 use transition_core_storage_size::quantity::Quantity;
 use transition_core_storage_size::share::Share;
@@ -14,11 +13,6 @@ use transition_core_storage_table::designation::Designation;
 pub enum Error {
     Capacity {
         capacity: Quantity,
-    },
-    KindRefusal {
-        partition_name: Name,
-        kind: Kind,
-        designation: Designation,
     },
     ForeignAbsence {
         partition_name: Name,
@@ -60,14 +54,6 @@ impl fmt::Display for Error {
             Self::Capacity { capacity } => {
                 write!(formatter, "disk has {capacity}, too small for a table")
             }
-            Self::KindRefusal {
-                partition_name,
-                kind,
-                designation,
-            } => write!(
-                formatter,
-                "partition {partition_name}: {kind} partition on an {designation} table"
-            ),
             Self::ForeignAbsence {
                 partition_name,
                 identifier,

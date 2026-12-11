@@ -8,6 +8,7 @@ let
     ports
     process
     ;
+  inherit (cymenixos.linux) firmware_attempt;
   inherit (packages)
     busybox
     coreutils
@@ -27,6 +28,29 @@ let
   machine_key_path = "/etc/dropbear/machine_host_key";
   sealing_slots = 8;
   device_transmission = "${tpm2-tss}/lib/libtss2-tcti-device.so.0:/dev/tpmrm0";
+  global_variable_guid = "8be4df61-93ca-11d0-aa0d-00e098032b8c";
+  current_entry_file = "${firmware_attempt.directory}/BootCurrent-${global_variable_guid}";
+  restart_text = ''
+    variable_directory=${firmware_attempt.directory}
+    if [ ! -d "$variable_directory" ]; then
+      echo "endpoint: the TPM releases no host key for this start, so no endpoint starts"
+      exit 0
+    fi
+    if ! grep -q efivarfs /proc/filesystems; then
+      /sbin/modprobe efivarfs
+    fi
+    if ! mountpoint -q "$variable_directory"; then
+      mount -t efivarfs efivarfs "$variable_directory"
+    fi
+    {
+      printf '\007\000\000\000'
+      tail -c 2 ${current_entry_file}
+    } > /run/firmware_attempt
+    cat /run/firmware_attempt > ${firmware_attempt.file}
+    echo "endpoint: no host key for this start of the firmware, restart through GRUB"
+    sync
+    reboot -f
+  '';
   sealed_key_text = sealing_index: ''
     exec 3>&1 4>&2 > /dev/console 2>&1
     export TPM2TOOLS_TCTI=${device_transmission}
@@ -66,8 +90,11 @@ let
       rm -f /run/sealing.session
     done
     if [ ! -e ${host_key_path} ]; then
-      echo "endpoint: the TPM releases no host key for this start, so no endpoint starts"
-      exit 0
+      if grep -q "BOOT_IMAGE=" /proc/cmdline; then
+        echo "endpoint: the TPM releases no host key for this start, so no endpoint starts"
+        exit 0
+      fi
+      ${restart_text}
     fi
     exec 1>&3 2>&4 3>&- 4>&-
   '';
@@ -284,7 +311,10 @@ adapter {
       outcome = {
         contributions = [
           (contribution ports.flavors.startup.initramfs {
-            modules.start = [ "af_packet" ];
+            modules = {
+              start = [ "af_packet" ];
+              demand = optional sealing_presence "efivarfs";
+            };
             steps = {
               console = [
                 network_step

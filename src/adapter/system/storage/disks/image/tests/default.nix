@@ -4,8 +4,31 @@ let
   inherit (cymenixos) authentication;
   unlocking_node =
     unlocking: if unlocking == null then { } else { inherit unlocking; };
-  firmware_node =
-    adapter: if adapter == null then { } else { firmware = { inherit adapter; }; };
+  data_type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
+  typed_partition = _: partition: { type = data_type; } // partition;
+  bios_partition = {
+    position = 0;
+    size = "1M";
+    type = "21686148-6449-6e6f-744e-656564454649";
+  };
+  system_partition = {
+    position = 0;
+    size = "300M";
+    type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
+    filesystem = {
+      adapter = "vfat";
+      mount_point = "/efi";
+      options = [ "umask=0077" ];
+    };
+  };
+  bios_place = {
+    pool = "system";
+    partition = "bios_boot";
+  };
+  system_place = {
+    pool = "system";
+    partition = "efi";
+  };
   flavor = {
     startup = {
       kernel.adapter = "linux";
@@ -44,7 +67,7 @@ let
       roles ? [ "system" ],
       firmware ? "libreboot",
       bootloader ? "grub_libreboot",
-      pool_firmware ? null,
+      bootloader_settings ? { },
       boot_files ? { },
       unlocking ? null,
     }:
@@ -58,6 +81,7 @@ let
         };
         startup.bootloader = {
           adapter = bootloader;
+          adapters.${bootloader} = bootloader_settings;
         }
         // boot_files;
         storage = {
@@ -66,9 +90,8 @@ let
           pools.system = {
             adapter = "gpt";
             disks = roles;
-            inherit partitions;
-          }
-          // firmware_node pool_firmware;
+            partitions = builtins.mapAttrs typed_partition partitions;
+          };
           disks.adapter = "image";
         }
         // unlocking_node unlocking;
@@ -105,25 +128,40 @@ let
   bios_arguments = {
     firmware = "bios";
     bootloader = "grub_bios";
-    pool_firmware = "bios";
+    bootloader_settings.bios_boot = bios_place;
+    partitions = {
+      bios_boot = bios_partition;
+      root = ext4_root;
+    };
   };
   bios_text = writer_text bios_arguments;
   uefi_text = writer_text {
     firmware = "uefi";
     bootloader = "grub_efi";
-    pool_firmware = "uefi";
+    bootloader_settings.efi_system = system_place;
+    partitions = {
+      efi = system_partition;
+      root = ext4_root;
+    };
   };
   limine_arguments = {
     firmware = "bios";
     bootloader = "limine";
-    pool_firmware = "hybrid";
+    bootloader_settings = {
+      efi_system = system_place;
+      bios_boot = bios_place;
+    };
     boot_files.files = {
       directory = "/boot/cymenixos";
       mount_point = "/boot";
     };
     partitions = {
-      boot = {
+      bios_boot = bios_partition;
+      efi = system_partition // {
         position = 1;
+      };
+      boot = {
+        position = 2;
         size = "160M";
         filesystem = {
           adapter = "vfat";
@@ -131,7 +169,7 @@ let
         };
       };
       root = ext4_root // {
-        position = 2;
+        position = 3;
       };
     };
   };
@@ -444,12 +482,12 @@ in
     };
   }
   {
-    name = "a bootloader for the BIOS needs the BIOS boot partition of its pool";
-    outcome = descriptions (bios_arguments // { pool_firmware = null; });
+    name = "a bootloader for the BIOS needs the BIOS boot partition it names";
+    outcome = descriptions (bios_arguments // { partitions.root = ext4_root; });
     expectation = [
       (
-        "system.storage.disks: root pool system has no partition of kind "
-        + "bios_boot for the bootloader"
+        "system.storage.disks: the bootloader names the partition bios_boot of the pool"
+        + " system, which is not declared"
       )
     ];
   }
@@ -482,19 +520,10 @@ in
     };
   }
   {
-    name = "grub_libreboot on a pool of the firmware bios cannot fill its BIOS boot partition";
-    outcome =
-      map (entry: entry.variant)
-        (machine { pool_firmware = "bios"; }).errors;
-    expectation = [ "type_mismatch" ];
-  }
-  {
     name = "boot files of limine on ext4 are a mismatch, since limine reads FAT alone";
     outcome =
       map (entry: entry.variant)
-        (machine (
-          limine_arguments // { partitions.root = ext4_root; } // { boot_files = { }; }
-        )).errors;
+        (machine (limine_arguments // { boot_files = { }; })).errors;
     expectation = [ "type_mismatch" ];
   }
 ]

@@ -635,14 +635,19 @@ requires `bios`, `grub_libreboot` requires `libreboot`, `grub_efi` requires `uef
 takes `bios` and `uefi`. A bootloader that does not fit the firmware is an error of the evaluation.
 
 Which firmware can start a disk is a property of the disk, since only what is on the disk decides
-it, so it is the `firmware` of the pool that owns the disk, never of the machine: `bios` adds the
-BIOS boot partition of 1 MiB, `uefi` the EFI system partition of 300 MiB, FAT32 mounted at `/efi`,
-and `hybrid` both, so a disk moved to another machine still starts. The owner states no such
-partition, and the bootloader fills every one its pool has: the code of the BIOS into the BIOS
-boot partition, or into the gap of a disk of MBR, its tree onto every EFI system partition, and a
-tree of its own below its boot files where it needs one. A boot partition the bootloader cannot
-fill, a pool of the root without one it can fill, and boot files on a format it cannot read are
-errors of the evaluation.
+it, and every machine decides itself whether its disk has an EFI system partition, as the owner
+decided on 2026-12-11: no pool and no firmware adds a partition. A machine declares its EFI system
+partition and its BIOS boot partition as ordinary partitions of a pool, with their position, size,
+type of the partition table and, for the EFI system partition, its file system and mount point,
+and the bootloader names the pool and the partition it fills: `grub_efi` its EFI system partition
+and, for a disk that also starts through a BIOS, its BIOS boot partition, `grub_bios` its BIOS boot
+partition, or its pool alone where its code lives in the gap of a disk of MBR, and `limine` either.
+The bootloader writes the code of the BIOS into the partition it names, its tree onto the EFI
+system partition it names on every disk of its pool, and a tree of its own below its boot files
+where it needs one; every consumer of the EFI system partition, from the entries of the firmware to
+the start of the system in memory, takes its mount point from that declaration. A partition the
+bootloader names that the machine does not declare, one without the type of its kind, and boot
+files on a format the bootloader cannot read are errors of the evaluation.
 
 ### The bootloader
 
@@ -832,8 +837,9 @@ finds them. A partition of a pool has a size and a position, and either a file s
 mount point or a subpool, a pool inside the partition with volumes of its own, such as LVM or ZFS.
 A pool with several disks gives every disk the same partitions, and the subpool of one partition
 spans the partition of that name on every disk, so a raidz of ZFS across three disks is the
-subpool of one partition. The EFI system partition is a contribution of the firmware of the pool
-and exists on every disk, and the bootloader writes the same content to each copy.
+subpool of one partition. A file system of a partition of such a pool, such as the EFI system
+partition, is written on every copy and mounted from the first, and the bootloader writes the same
+content to each copy.
 
 The adapter of a pool is its partition table: `gpt`, or `mbr` for a firmware that cannot start a
 disk of GPT, which permits what MBR expresses, logical partitions from the fifth on and at most

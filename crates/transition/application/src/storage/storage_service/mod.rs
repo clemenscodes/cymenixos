@@ -473,7 +473,7 @@ impl<C: StorageComposition> SynchronousCommandHandler<BootCodeRequest> for Stora
         let declaration = self.try_read_declaration(&request.generation)?;
         let key_choice = KeyChoice::default();
         let mut walk = self.walk(&declaration, &key_choice, &[], Phase::Migration);
-        walk.try_find_root_disks()?;
+        walk.try_find_boot_disks()?;
         walk.try_install_boot_code(RUNNING_ROOT)
     }
 }

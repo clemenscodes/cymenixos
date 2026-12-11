@@ -359,6 +359,17 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   input of its flake, and the adapter states it in a setting a configuration overrides: "input
   lieber nicht, lieber normale derivation und option im adapter die overridavle is". The crate of
   that library admits `unsafe` at its boundary to C, and no other crate does.
+- (owner, 2026-12-11) A machine never again ends unreachable after a start, as oro did when its
+  sealed host key did not open on the start of `eac` through the firmware: "ich weiß was nicht
+  passieren soll nämlich die scheiße wie gerade". Every installation reaches its default flavor
+  without a hand on the machine: "den deklarativen robusten fix der jedes neu installierte system
+  direkt sauber korrekt ohne irgendwelche handgriffe installiert".
+- (owner, 2026-12-11) Storage assumes no firmware partition. Every machine decides itself whether it
+  has an EFI system partition: "obs ne esp gibt entscheidet jede maschine selbst". A machine
+  declares its EFI system partition and its BIOS boot partition as ordinary partitions of a pool,
+  with position, size, file system and mount point, and every partition states its type of the
+  partition table, never a kind derived from a name or a mount point: "nix kind. keine
+  assumptions.", "alles explizit". The bootloader names the pool and the partition it fills.
 
 ## Open
 

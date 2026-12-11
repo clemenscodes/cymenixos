@@ -53,15 +53,15 @@ impl TryFrom<TableDocument> for Table {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use transition_core_storage_partition::kind::Kind;
     use transition_core_storage_partition::preservation::Preservation;
+    use transition_core_storage_partition::type_code::TypeCode;
     use transition_core_storage_size::share::Share;
     use transition_core_storage_size::size::Size;
     use transition_core_storage_table::designation::Designation;
 
     #[test]
     fn a_description_decodes_into_its_table() -> Result<(), Box<dyn core::error::Error>> {
-        let text = r#"{"table": "gpt", "identifier": "8F3C0D2E-0000-4000-8000-000000000000", "partitions": [{"name": "bios_boot", "identifier": "A", "kind": "bios_boot", "size": "1M", "preservation": "creation"}, {"name": "windows", "identifier": "B", "kind": "data", "size": "100%", "preservation": "foreign"}, {"name": "home", "identifier": "C", "kind": "data", "size": "100%", "preservation": "creation"}]}"#;
+        let text = r#"{"table": "gpt", "identifier": "8F3C0D2E-0000-4000-8000-000000000000", "partitions": [{"name": "bios_boot", "identifier": "A", "type": "21686148-6449-6E6F-744E-656564454649", "size": "1M", "preservation": "creation"}, {"name": "windows", "identifier": "B", "type": "0FC63DAF-8483-4772-8E79-3D69D8477DE4", "size": "100%", "preservation": "foreign"}, {"name": "home", "identifier": "C", "type": "0FC63DAF-8483-4772-8E79-3D69D8477DE4", "size": "100%", "preservation": "creation"}]}"#;
         let document: TableDocument = serde_json::from_str(text)?;
         let amount = Size::try_from("1M")?;
         let share = Share::Whole;
@@ -74,7 +74,13 @@ mod tests {
             .iter()
             .map(Partition::preservation)
             .collect();
-        let kinds: Vec<Kind> = table.partitions().iter().map(Partition::kind).collect();
+        let type_codes: Vec<&TypeCode> = table
+            .partitions()
+            .iter()
+            .map(Partition::type_code)
+            .collect();
+        let bios_boot = TypeCode::from("21686148-6449-6e6f-744e-656564454649");
+        let data = TypeCode::from("0fc63daf-8483-4772-8e79-3d69d8477de4");
         let expectation = vec![
             Preservation::Creation { size: amount },
             Preservation::Foreign,
@@ -85,7 +91,7 @@ mod tests {
         assert_eq!(designation, &Designation::from("gpt"));
         assert_eq!(table.reference(), Reference::Identifier);
         assert_eq!(preservations, expectation);
-        assert_eq!(kinds, vec![Kind::BiosBoot, Kind::Data, Kind::Data]);
+        assert_eq!(type_codes, vec![&bios_boot, &data, &data]);
         Ok(())
     }
 
@@ -122,7 +128,7 @@ mod tests {
     #[test]
     fn a_size_that_is_neither_an_amount_nor_a_share_names_the_partition_and_the_text()
     -> Result<(), serde_json::Error> {
-        let text = r#"{"table": "mbr", "identifier": "0x8f3c0d2e", "partitions": [{"name": "root", "identifier": "8f3c0d2e-01", "kind": "data", "size": "12X", "preservation": "creation"}]}"#;
+        let text = r#"{"table": "mbr", "identifier": "0x8f3c0d2e", "partitions": [{"name": "root", "identifier": "8f3c0d2e-01", "type": "0FC63DAF-8483-4772-8E79-3D69D8477DE4", "size": "12X", "preservation": "creation"}]}"#;
         let document: TableDocument = serde_json::from_str(text)?;
 
         let table = Table::try_from(document);

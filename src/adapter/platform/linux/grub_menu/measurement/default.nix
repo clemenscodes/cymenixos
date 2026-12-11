@@ -42,6 +42,33 @@ writeShellApplication {
   ];
   text = load_option.text + ''
     menu="${mount_point}${menu_path}"
+    start_mode=""
+    start_kind=""
+    start_image=""
+    start_init=""
+    start_prediction=""
+    if [ "''${1-}" = start ]; then
+      start_mode=start
+      start_kind=firmware
+      read -r -a start_words < /proc/cmdline
+      for start_word in "''${start_words[@]}"; do
+        case "$start_word" in
+        BOOT_IMAGE=*)
+          start_kind=grub
+          start_image="''${start_word#BOOT_IMAGE=}"
+          ;;
+        init=*)
+          start_init="$start_word"
+          ;;
+        esac
+      done
+    fi
+    init_presence() {
+      if [ -z "$start_init" ]; then
+        return 1
+      fi
+      grep --quiet --word-regexp --fixed-strings -- "$start_init" <<< "$1"
+    }
     log=/sys/kernel/security/tpm0/binary_bios_measurements
     if ! mountpoint --quiet /sys/kernel/security; then
       mount -t securityfs securityfs /sys/kernel/security
@@ -101,8 +128,14 @@ writeShellApplication {
         fi
       fi
       while read -r _ list_flavor _ list_kernel list_image list_parameters; do
-        if [ -z "''${firmware_flavors["$list_flavor"]-}" ] ||
-          [ -n "''${measured_flavors["$list_flavor"]-}" ]; then
+        if [ -z "''${firmware_flavors["$list_flavor"]-}" ]; then
+          continue
+        fi
+        if [ -n "$start_mode" ]; then
+          if [ "$start_kind" != firmware ] || ! init_presence "$list_parameters"; then
+            continue
+          fi
+        elif [ -n "''${measured_flavors["$list_flavor"]-}" ]; then
           continue
         fi
         measured_flavors["$list_flavor"]=1
@@ -121,6 +154,9 @@ writeShellApplication {
         firmware_pcr4=$(extend "$firmware_pcr" "$(authenticode "$list_kernel_file")")
         firmware_pcr9=$(extend "$(extend "$zero" "$firmware_options")" "$list_image_digest")
         firmware_lines+="$firmware_pcr4 $firmware_pcr9 $list_kernel"$'\n'
+        if [ -n "$start_mode" ]; then
+          start_prediction="$firmware_pcr4 $firmware_pcr9 $list_kernel"
+        fi
       done < "$firmware_list"
     fi
     group_stack=()
@@ -170,6 +206,10 @@ writeShellApplication {
         pcr9=$(extend "$(extend "$zero" "$options")" "$image")
         kernel_name="$kernel"
         kernel=""
+        if [ "$start_kind" = grub ] && [ "$kernel_name" = "$start_image" ] &&
+          init_presence "$parameters"; then
+          start_prediction="$pcr4 $pcr9 $kernel_name"
+        fi
         if [ -n "''${seen_starts["$pcr4 $pcr9"]-}" ]; then
           continue
         fi
@@ -188,6 +228,10 @@ writeShellApplication {
         ;;
       esac
     done < "$menu"
+    if [ -n "$start_mode" ]; then
+      printf '%s %s\n' "$start_kind" "''${start_prediction:-unpredicted}"
+      exit 0
+    fi
     printf '%s' "$firmware_lines"
     if [ -n "''${group_starts[top]-}" ]; then
       printf '%s' "''${group_starts[top]}"
