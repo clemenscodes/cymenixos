@@ -75,6 +75,19 @@ in
   }
   {
     name =
+      "an init without the step kexec_start does not restart into itself: "
+      + "the start runs the loaded kernel itself";
+    outcome = map (pattern: presence pattern signed) [
+      "grep --quiet kexec_start /etc/runit/3"
+      "kexec[\\]\" --exec"
+    ];
+    expectation = [
+      true
+      true
+    ];
+  }
+  {
+    name =
       "under Secure Boot the signer of the bootloader signs the kernel of the system in memory, "
       + "and without one the start refuses";
     outcome = {

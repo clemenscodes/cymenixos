@@ -477,6 +477,36 @@ impl RemoteHost {
         self.known_hosts_directory.join(name)
     }
 
+    fn expected_generation_file(&self, address: &RemoteAddress) -> PathBuf {
+        let name = format!("{}-{}-expected-generation", address.host, address.port);
+        self.known_hosts_directory.join(name)
+    }
+
+    fn try_check_started_generation(&self, address: &RemoteAddress) -> Result<(), Error> {
+        let expected_file = self.expected_generation_file(address);
+        let expected_generation = fs::read_to_string(&expected_file)
+            .map_err(|error| command_error(&expected_file.display().to_string(), &error))?;
+        let output = self
+            .session(address, HostKind::Image)
+            .arg(format!("readlink {GENERATION_LINK}"))
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|error| command_error("ssh", &error))?;
+        let running_generation = String::from_utf8_lossy(&output.stdout);
+        if image_presence(&running_generation, &expected_generation) == ImagePresence::Presence {
+            return Ok(());
+        }
+        Err(command_error(
+            "start",
+            &format!(
+                "the machine started {} instead of the system in memory {}, so its running \
+                 system restarted into itself; nothing was installed",
+                running_generation.trim(),
+                expected_generation.trim()
+            ),
+        ))
+    }
+
     fn try_scan_keys(address: &RemoteAddress) -> Result<String, Error> {
         let output = Command::new("ssh-keyscan")
             .arg("-p")
@@ -705,6 +735,12 @@ impl remote_host::RemoteHost for RemoteHost {
         let image_directory = Path::new(image)
             .parent()
             .ok_or_else(|| command_error(image, &"no directory"))?;
+        let generation_file = image_directory.join(GENERATION_FILE);
+        let expected_generation = fs::read_to_string(&generation_file)
+            .map_err(|error| command_error(&generation_file.display().to_string(), &error))?;
+        let expected_file = self.expected_generation_file(address);
+        fs::write(&expected_file, expected_generation)
+            .map_err(|error| command_error(&expected_file.display().to_string(), &error))?;
         let start_file = image_directory.join(START_FILE);
         let start_program = fs::read_to_string(&start_file)
             .map_err(|error| command_error(&start_file.display().to_string(), &error))?;
@@ -792,6 +828,7 @@ impl remote_host::RemoteHost for RemoteHost {
             thread::sleep(ATTEMPT_PAUSE);
         }
         self.try_run(address, HostKind::Image, "true", Stdio::null())?;
+        self.try_check_started_generation(address)?;
         report("system in memory answers", arrival_start);
         Ok(())
     }

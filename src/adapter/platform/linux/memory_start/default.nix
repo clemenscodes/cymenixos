@@ -4,6 +4,7 @@ let
     coreutils
     e2fsprogs
     gawk
+    gnugrep
     kmod
     util-linux
     writeShellApplication
@@ -24,6 +25,7 @@ writeShellApplication {
     coreutils
     e2fsprogs
     gawk
+    gnugrep
     kmod
     load_option.device_path
     util-linux
@@ -107,8 +109,14 @@ writeShellApplication {
     if [ -z "$target_directory" ]; then
       "$deployment/kexec" --load "$deployment/kernel" --initrd="$initrd" \
         --command-line="$parameters"
-      log_event "kernel of the system in memory loaded, the init restarts into it"
-      restart "restart through the init"
+      if grep --quiet kexec_start /etc/runit/3 2> /dev/null; then
+        log_event "kernel of the system in memory loaded, the init restarts into it"
+        restart "restart through the init"
+        exit 0
+      fi
+      log_event "kernel of the system in memory loaded; this init cannot start it, the start does"
+      sync
+      nohup sh -c "sleep 2; sync; \"$deployment/kexec\" --exec" < /dev/null > /dev/console 2>&1 &
       exit 0
     fi
     memory_directory="$target_directory/${memory_location}"

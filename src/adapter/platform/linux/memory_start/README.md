@@ -44,8 +44,11 @@ only removing the standby power cleared, while every reboot through the firmware
 Without EFI variables, or where neither partition takes the copies, it loads the kernel with the
 `kexec` of the archive and restarts through the init as well, whose stage 3, the step `kexec_start`
 of the part `shutdown` of `runit`, starts the loaded kernel once the services are stopped and the
-file systems are released. A machine whose init lacks that step restarts into its own system, and
-the deployment ends with the error that the running system never stopped.
+file systems are released. An init lacks that step where `/etc/runit/3` does not name `kexec_start`, as the system in memory
+on the stick of a generation before it, which restarted into itself: then the start runs the
+loaded kernel itself with `kexec --exec` two seconds later, after `sync`. The deployment checks in
+every case that the machine that answers runs the expected generation of the system in memory and
+ends with an error otherwise, so it never installs from another system.
 
 Every line it prints is a log line with the seconds since its start. The step
 `firmware entry removal` of the menu of GRUB of the installed system removes the entry, whose label
