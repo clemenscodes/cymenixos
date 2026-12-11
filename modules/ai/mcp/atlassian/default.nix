@@ -7,7 +7,7 @@
   config = lib.mkIf (config.modules.ai.enable && config.modules.ai.mcp.enable && config.modules.ai.mcp.atlassian.enable) {
     modules.ai.mcp.servers.atlassian = {
       type = "http";
-      url = "https://mcp.atlassian.com/v1/mcp";
+      url = "https://mcp.atlassian.com/v2/mcp";
     };
   };
 }
