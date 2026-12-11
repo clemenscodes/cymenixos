@@ -66,7 +66,12 @@ writeShellApplication {
       /EventType:/ { type = $2 }
       pcr == 4 && type == "EV_EFI_BOOT_SERVICES_APPLICATION" { done = 1 }
       /AlgorithmId: sha256/ { sha = 1; next }
-      sha && /Digest:/ { if (pcr == 4 && !done) { gsub(/"/, "", $2); print $2 }; sha = 0 }
+      sha && /Digest:/ {
+        attempt = separated && type == "EV_EFI_ACTION"
+        if (pcr == 4 && !done && !attempt) { gsub(/"/, "", $2); print $2 }
+        if (pcr == 4 && type == "EV_SEPARATOR") { separated = 1 }
+        sha = 0
+      }
     ')
     firmware_pcr=$zero
     for digest in $firmware_digests; do
@@ -107,7 +112,7 @@ writeShellApplication {
         if [ -n "$boot_location" ]; then
           list_location=$(efi_path "$file_system_root" "$list_image")
         else
-          list_location="\EFI\cymenixos\$list_flavor\''${list_image_digest:0:16}.img"
+          list_location="\\EFI\\cymenixos\\$list_flavor\\''${list_image_digest:0:16}.img"
         fi
         firmware_options=$(
           printf '%s initrd=%s' "$list_parameters" "$list_location" |

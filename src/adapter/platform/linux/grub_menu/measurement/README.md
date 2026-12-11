@@ -12,8 +12,13 @@ lines alone covers every flavor and its newest generations. PCR 4 replays the ev
 before its first application from the event log of the current start, which it reads from
 securityfs, mounting it where it is absent, or else from
 `/run/cymenixos/deployment/firmware_measurements`, the log a deployment read on the running machine
-before its kexec, since a start through kexec may lose the log of the firmware, and extends the
-Authenticode hash of GRUB and of the kernel from `pesign`. PCR 9 extends the SHA-256 of the command
+before its kexec, since a start through kexec may lose the log of the firmware. After the first
+separator of PCR 4 it leaves out every action of the firmware, the `Returning from EFI Application
+from Boot Option` and the `Calling EFI Application from Boot Option` again that a boot option adds
+when it fails before the one that starts, such as a network card or an empty disk tried first, so
+the prediction is that of a start whose first option starts, as a start through `BootNext` always
+is, whatever the start it reads failed on first. It then extends the Authenticode hash of GRUB and
+of the kernel from `pesign`. PCR 9 extends the SHA-256 of the command
 line `BOOT_IMAGE=<kernel> <parameters>` in UTF-16LE with its terminating zero, and the SHA-256 of
 the initramfs, as the stub of the kernel measures both. Without an event log, for a GRUB that is no
 application of EFI, and for an entry that loads several initramfs files, it fails. It receives as
