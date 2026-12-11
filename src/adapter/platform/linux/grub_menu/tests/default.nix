@@ -91,10 +91,27 @@ let
     inherit node;
     contributions = driver_contributions;
     settings = fill { signature.public_keys = [ "/keys/card.gpg" ]; };
+    confirmed_drivers = [
+      "volume_driver_x64.efi"
+      "ext2_x64.efi"
+    ];
     efi_system_directory = "/efi";
   };
   driver_steps =
     (builtins.head driver_outcome.contributions).value.steps.signature;
+  unconfirmed_outcome =
+    confirmed_drivers:
+    grub_menu.outcome {
+      inherit node;
+      contributions = driver_contributions;
+      settings = fill { signature.public_keys = [ "/keys/card.gpg" ]; };
+      inherit confirmed_drivers;
+      efi_system_directory = "/efi";
+    };
+  unconfirmed_steps =
+    confirmed_drivers:
+    step_names (builtins.head (unconfirmed_outcome confirmed_drivers).contributions)
+      .value.steps.signature;
   named_step =
     steps: name: builtins.head (builtins.filter (step: step.name == name) steps);
   load_option = import ../load_option { inherit (cymenixos) packages; };
@@ -134,6 +151,36 @@ let
     (builtins.head bios_driver_outcome.contributions).value.steps.signature;
 in
 [
+  {
+    name =
+      "a set of drivers the owner never confirmed on this firmware is neither placed nor "
+      + "registered, and the registration removes every driver of earlier generations";
+    outcome = map unconfirmed_steps [
+      [ ]
+      [ "ext2_x64.efi" ]
+      [
+        "ext2_x64.efi"
+        "volume_driver_x64.efi"
+      ]
+    ];
+    expectation = [
+      [
+        "boot_signature"
+        "firmware entry removal"
+        "firmware driver registration"
+      ]
+      [
+        "boot_signature"
+        "firmware entry removal"
+        "firmware driver registration"
+      ]
+      [
+        "boot_signature"
+        "firmware entry removal"
+        "firmware driver registration"
+      ]
+    ];
+  }
   {
     name =
       "with a signature only the boot packs the archive of the early files, "

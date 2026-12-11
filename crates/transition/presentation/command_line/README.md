@@ -70,7 +70,9 @@ generation whose change costs a migration or an installation on a running machin
 the storage does not agree with the generation.
 
 `cymenixos deploy <host> <generation> --image <image> --closure <closure>` sends the image of a
-system in memory to the running machine over SSH, kexecs into it, installs the generation, and
+system in memory to the running machine over SSH, restarts into it, through a one-shot entry of the
+firmware where the machine has EFI variables and through kexec after the stop of the init
+elsewhere, installs the generation, and
 restarts the machine. Where the deployment enrolled the cards of the machine, it then waits for the
 endpoint of the unlocking of the restarted machine, asks for the passphrase at the terminal and
 for a touch of the card, and unlocks it as `cymenixos unlock` does, then waits up to five minutes

@@ -4,7 +4,7 @@
   load_option,
 }:
 let
-  inherit (packages.lib) concatMapStrings;
+  inherit (packages.lib) concatMapStrings optionalString;
   inherit (packages)
     coreutils
     e2fsprogs
@@ -216,6 +216,7 @@ let
       efi_system_directory,
       flavors,
       driver_directory_name,
+      boot_mount_point,
     }:
     writeShellApplication {
       name = "firmware-entry-removal";
@@ -229,7 +230,17 @@ let
         + firmware_listing_text
         + ''
           entry_directory="${efi_system_directory}/EFI/cymenixos"
-          declare -A kept_flavors=(${concatMapStrings (flavor: "[${flavor}]=1 ") flavors})
+          ${
+            optionalString (boot_mount_point != efi_system_directory) ''
+              boot_memory_directory="${boot_mount_point}/${load_option.memory_location}"
+              if [ -d "$boot_memory_directory" ]; then
+                rm --recursive "$boot_memory_directory"
+                echo "firmware-entry-removal: system in memory removed from ${boot_mount_point}"
+              fi
+            ''
+          }          declare -A kept_flavors=(${
+            concatMapStrings (flavor: "[${flavor}]=1 ") flavors
+          })
           shopt -s nullglob
           for flavor_directory in "$entry_directory"/*/; do
             flavor=$(basename "$flavor_directory")

@@ -55,6 +55,7 @@ writeShellApplication {
     card_pin() {
       release
       declare -A reply_files=()
+      declare -A agent_sockets_of_pid=()
       reply_number=0
       agent_sockets=("/run/user/$person_identifier/gnupg/S.gpg-agent"
         "/run/user/$person_identifier"/gnupg-remote/*/S.gpg-agent)
@@ -70,6 +71,9 @@ writeShellApplication {
             < /dev/null > "$reply_file" &
           agent_pids+=("$!")
           reply_files[$!]="$reply_file"
+          agent_sockets_of_pid[$!]="$agent_socket"
+        else
+          echo "card-pinentry: no agent at $agent_socket" >&2
         fi
       done
       watch_caller &
@@ -96,6 +100,11 @@ writeShellApplication {
           if ! pin_line=$(grep --max-count 1 '^D ' "$reply_file"); then
             pin_line=""
           fi
+        fi
+        if [ -z "$pin_line" ]; then
+          finished_socket="''${agent_sockets_of_pid[$finished_pid]}"
+          echo "card-pinentry: agent at $finished_socket gave no PIN:" \
+            "$(tr '\n' ' ' < "$reply_file")" >&2
         fi
       done
       release

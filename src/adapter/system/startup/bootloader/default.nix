@@ -71,5 +71,6 @@ port {
       default = null;
     };
     firmware_selections = field (type.map type.text) { default = { }; };
+    efi_signature = field (type.option type.text) { default = null; };
   };
 }

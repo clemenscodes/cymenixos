@@ -1,0 +1,148 @@
+{ packages }:
+let
+  inherit (packages)
+    coreutils
+    e2fsprogs
+    gawk
+    util-linux
+    writeShellApplication
+    ;
+  load_option = import ../grub_menu/load_option { inherit packages; };
+  inherit (load_option) memory_location;
+  boot_number = "BF00";
+  label = "CymenixOS memory";
+in
+{ signature }:
+writeShellApplication {
+  name = "memory-start";
+  runtimeInputs = [
+    coreutils
+    e2fsprogs
+    gawk
+    load_option.device_path
+    util-linux
+  ];
+  text = load_option.text + ''
+    deployment="$1"
+    start_time=$(date +%s)
+    log_event() {
+      echo "memory-start: $1 ($(($(date +%s) - start_time))s)"
+    }
+    initrd="$deployment/initrd"
+    if [ -f "$deployment/seed" ]; then
+      size=$(stat --format=%s "$initrd")
+      {
+        cat "$initrd"
+        head --bytes=$(((4 - size % 4) % 4)) /dev/zero
+        cat "$deployment/seed"
+      } > "$deployment/initrd-seeded"
+      initrd="$deployment/initrd-seeded"
+    fi
+    parameters=$(head --lines=1 "$deployment/parameters")
+    restart() {
+      sync
+      nohup sh -c 'sleep 2; reboot' < /dev/null > /dev/console 2>&1 &
+      log_event "$1"
+    }
+    driver_presence() {
+      local system_directory="$1"
+      local driver_name="$2"
+      [ -f "$system_directory/EFI/cymenixos/drivers/$driver_name" ]
+    }
+    system_directory=""
+    for candidate in /efi /boot/efi /boot; do
+      if ! candidate_format=$(findmnt --noheadings --first-only --output FSTYPE \
+        --mountpoint "$candidate"); then
+        continue
+      fi
+      if [ "$candidate_format" = vfat ] && [ -d "$candidate/EFI" ]; then
+        system_directory="$candidate"
+        break
+      fi
+    done
+    kernel_bytes=$(stat --format=%s "$deployment/kernel")
+    initrd_bytes=$(stat --format=%s "$initrd")
+    needed_bytes=$((kernel_bytes + initrd_bytes + 4194304))
+    target_directory=""
+    if variable_presence && [ -n "$system_directory" ]; then
+      system_bytes=$(df --output=avail --block-size=1 "$system_directory" | tail -1)
+      if [ "$system_bytes" -gt "$needed_bytes" ]; then
+        target_directory="$system_directory"
+      elif findmnt --noheadings --mountpoint /boot > /dev/null; then
+        boot_format=$(findmnt --noheadings --first-only --output FSTYPE --mountpoint /boot)
+        boot_source=$(findmnt --noheadings --first-only --nofsroot --output SOURCE \
+          --mountpoint /boot)
+        boot_driver=""
+        case "$boot_format" in
+        ext2 | ext3 | ext4) boot_driver=ext2_x64.efi ;;
+        btrfs) boot_driver=btrfs_x64.efi ;;
+        vfat) boot_driver="" ;;
+        *) boot_driver=absent ;;
+        esac
+        boot_bytes=$(df --output=avail --block-size=1 /boot | tail -1)
+        boot_reading=yes
+        if [ "$boot_driver" = absent ] || [ ! -b "$boot_source" ]; then
+          boot_reading=""
+        elif [ -n "$boot_driver" ] && ! driver_presence "$system_directory" "$boot_driver"; then
+          boot_reading=""
+        fi
+        boot_name=$(basename "$(readlink --canonicalize "$boot_source")")
+        if [ -f "/sys/class/block/$boot_name/dm/uuid" ] &&
+          ! driver_presence "$system_directory" volume_driver_x64.efi; then
+          boot_reading=""
+        fi
+        if [ -n "$boot_reading" ] && [ "$boot_bytes" -gt "$needed_bytes" ]; then
+          target_directory=/boot
+        fi
+      fi
+    fi
+    if [ -z "$target_directory" ]; then
+      "$deployment/kexec" --load "$deployment/kernel" --initrd="$initrd" \
+        --command-line="$parameters"
+      log_event "kernel of the system in memory loaded, the init restarts into it"
+      restart "restart through the init"
+      exit 0
+    fi
+    memory_directory="$target_directory/${memory_location}"
+    rm --recursive --force "$memory_directory"
+    mkdir --parents "$memory_directory"
+    cp "$deployment/kernel" "$memory_directory/kernel.efi"
+    cp "$initrd" "$memory_directory/initrd.img"
+    sync
+    log_event "system in memory placed in $memory_directory"
+    secure_boot=$(variable_bytes SecureBoot)
+    if [ "''${secure_boot: -2}" = 01 ]; then
+      ${
+        if signature == null then
+          ''
+            echo "error: memory-start: Secure Boot is on and no signer signs the kernel" >&2
+            exit 1
+          ''
+        else
+          ''
+            ${signature} "$memory_directory/kernel.efi"
+            log_event "kernel of the system in memory signed"
+          ''
+      }fi
+    target_source=$(findmnt --noheadings --first-only --nofsroot --output SOURCE \
+      --mountpoint "$target_directory")
+    target_root=$(findmnt --noheadings --first-only --output FSROOT \
+      --mountpoint "$target_directory")
+    target_name=$(basename "$(readlink --canonicalize "$target_source")")
+    device_path=$(firmware-device-path "/sys/class/block/$target_name")
+    kernel_path=$(efi_path "$target_root" "/${memory_location}/kernel.efi")
+    initrd_path=$(efi_path "$target_root" "/${memory_location}/initrd.img")
+    option=$(load_option 1 "${label}" "$device_path$(file_node "$kernel_path")7FFF0400" \
+      "$parameters initrd=$initrd_path")
+    if ! write_variable Boot${boot_number} "$option"; then
+      echo "error: memory-start: the firmware refused Boot${boot_number}" >&2
+      exit 1
+    fi
+    if ! write_variable BootNext "$(little_endian $((16#${boot_number})) 2)"; then
+      echo "error: memory-start: the firmware refused BootNext" >&2
+      exit 1
+    fi
+    log_event "Boot${boot_number} starts the system in memory once"
+    restart "restart through the init into the firmware"
+  '';
+}

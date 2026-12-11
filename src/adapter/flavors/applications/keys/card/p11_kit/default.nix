@@ -17,7 +17,7 @@ let
     yubico-piv-tool
     ;
   inherit (lib) getExe optional;
-  inherit (structure) list_field;
+  inherit (builtins) attrValues catAttrs concatLists;
   inherit (ports) preferences;
   card_token = "pkcs11:model=YubiKey%20YK5";
   card_server = writeShellApplication {
@@ -50,13 +50,15 @@ adapter {
   port = ports.flavors.applications.keys.card;
   name = "p11_kit";
   receivers = [ preferences ];
-  settings = structure "p11_kit" {
-    forwarded_cards = list_field type.text;
+  dependencies = {
+    remote_shells = type.map (type.adapter ports.flavors.applications.remote.shell);
   };
+  settings = structure "p11_kit" { };
   implementation =
-    { settings, ... }:
+    { dependencies, ... }:
     let
-      inherit (settings) forwarded_cards;
+      remote_shells = attrValues dependencies.remote_shells;
+      forwarded_cards = concatLists (catAttrs "aliases" remote_shells);
       server_service = {
         name = "card_server";
         invocation = process.invocation (getExe card_server) [ ];

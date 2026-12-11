@@ -419,6 +419,7 @@ let
   unit_free_device_mapper = unit_absence lvm2;
   kernel_patch_names = [
     "acpi-dsm-without-handle"
+    "amdgpu-kexec-reset"
     "aspm-disable-without-control"
     "ata-quirk-information"
     "blacklist-duplicate-hash"

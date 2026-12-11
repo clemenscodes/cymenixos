@@ -47,7 +47,7 @@ pub trait RemoteHost {
         secrets: &[SecretPlacement],
     ) -> Result<(), Self::Error>;
 
-    fn try_start_image(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
+    fn try_start_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error>;
 
     fn try_await_image(&self, address: &RemoteAddress) -> Result<(), Self::Error>;
 

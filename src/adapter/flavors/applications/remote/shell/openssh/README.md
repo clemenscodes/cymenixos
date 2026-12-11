@@ -15,3 +15,6 @@ The agent of OpenSSH is a service of the user at `$XDG_RUNTIME_DIR/ssh-agent`, w
 `SSH_AUTH_SOCK` names for every session of the user as `${XDG_RUNTIME_DIR}/ssh-agent`, the form
 pam_env expands; the service removes a socket a previous agent left before the agent starts, so
 the service manager can start it again.
+
+Its interface offers `aliases`, the name of every host it states, so the agent of the keys and the
+card reach the machines of the person without a list of their own.

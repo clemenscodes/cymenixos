@@ -35,4 +35,11 @@ in
       virtualization = [ "qemu" ];
     };
   }
+  {
+    name =
+      "the kernel of the system in memory leaves the graphics to the framebuffer of the firmware, "
+      + "so it never probes a GPU a kexec handed over without its firmware";
+    outcome = console.startup.kernel.parameters;
+    expectation = [ "nomodeset" ];
+  }
 ]

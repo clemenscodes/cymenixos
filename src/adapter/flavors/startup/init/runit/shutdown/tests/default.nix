@@ -4,6 +4,7 @@ let
   shutdown = import ../. {
     busybox = "/busybox";
     coreutils = "/coreutils";
+    kexec-tools = "/kexec-tools";
     inherit (cymenixos) process;
     util-linux = "/util-linux";
   };
@@ -26,6 +27,7 @@ let
   shell_names = [
     "process_termination"
     "root_protection"
+    "kexec_start"
   ];
   any_record =
     step:
@@ -35,7 +37,7 @@ in
   {
     name =
       "stage 3 ends every remaining process, releases the swap, syncs the disks, "
-      + "then releases every file system but the overlays";
+      + "then releases every file system but the overlays, and starts a loaded kernel last";
     outcome = map any_record shutdown.steps;
     expectation = [
       {
@@ -74,6 +76,13 @@ in
       {
         name = "root_protection";
         predecessors = [ "file_system_release" ];
+        program = "/busybox/bin/busybox";
+        arguments = [ "sh" ];
+        environment = { };
+      }
+      {
+        name = "kexec_start";
+        predecessors = [ "root_protection" ];
         program = "/busybox/bin/busybox";
         arguments = [ "sh" ];
         environment = { };

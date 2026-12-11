@@ -7,7 +7,7 @@ let
     structure
     type
     ;
-  inherit (structure) field option_field;
+  inherit (structure) field list_field option_field;
   offerings = type.enumeration [
     "inclusion"
     "exclusivity"
@@ -42,5 +42,8 @@ port {
   markers = [ cymenixos.authority.account_marker ];
   settings = structure "remote shell" {
     hosts = field (type.map host) { default = { }; };
+  };
+  interface = structure "remote shell interface" {
+    aliases = list_field type.text;
   };
 }

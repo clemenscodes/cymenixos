@@ -4,7 +4,8 @@ The adapter `ssh_client` of the port `RemoteHost` of `transition_application`: t
 SSH through the programs `ssh` and `tar` of the person who deploys, without a password, and every
 session ends once nothing answers for half a minute. It reaches the running system as its
 `source_account`, `root` by default, and as any other account it runs every command that needs root
-there, the unpacking of the image, the seed and the kexec, through `sudo -n`, so a machine whose
+there, the unpacking of the image, the seed, the import of the start program and the start,
+through `sudo -n`, so a machine whose
 SSH admits no root, such as one of CymenixOS, is deployed through its person. The system in memory
 and the endpoint of the unlocking admit root alone, and every session there is root.
 
@@ -21,21 +22,29 @@ and the endpoint of the unlocking admit root alone, and every session there is r
   directory with its numeric owners, unpacked below `/run/cymenixos/deployment/copies` of the system
   in memory, and the installation receives it with `--copy <that directory>:<its path on the
   client>`.
-- Before the kexec, the deployment reads the event log of the firmware of the running system from
+- Before the start, the deployment reads the event log of the firmware of the running system from
   securityfs, where it has a TPM, and the installation sends it to
   `/run/cymenixos/deployment/firmware_measurements`, so the measurement of the bootloader predicts
-  the start of the machine even where the kexec lost that log.
+  the start of the machine even where a start through kexec lost that log.
 - The image arrives as the archive `memory.tar`, unpacked below `/run/cymenixos/deployment` on the
   running system, whose host key the known hosts of the person verify.
-- The start loads the kernel, the initrd and the parameters of the image with its `kexec`, linked
-  statically, and starts it a second later in the background, so the session returns first, its
-  output on the console of the machine. It removes the file of the known hosts of the system in
-  memory before, since every start of that system creates a host key of its own.
+- The start runs the program `memory-start` that the file `start` beside `memory.tar` names. It
+  first sends the closure of that program, which `start-closure` beside it describes, with
+  `nix-store --export` on the client and `nix-store --import` as root on the running system, so a
+  machine whose own generation is older runs it all the same. It forwards the socket of pcscd and
+  the agent of GnuPG of the person below `/tmp/cymenixos-deployment-<port>` of the running system
+  and names them in `PCSCLITE_CSOCK_NAME` and `CARD_AGENT_SOCKET`, so the card of the person signs
+  the kernel of the system in memory under Secure Boot, in a session with a terminal. The program
+  places the system in memory where the firmware starts it once through `BootNext` and restarts the
+  machine through its init, or, without EFI variables, loads it with `kexec` and restarts through
+  the init as well, whose stop starts the loaded kernel, as the README of the part `memory_start`
+  of the platform states. It removes the file of the known hosts of the system in memory before,
+  since every start of that system creates a host key of its own.
 - The wait asks `ssh-keyscan` alone for the host key of ed25519, which needs no login and so no
   touch of a card, over one connection, since dropbear limits connections without a login. Before
   the start it keeps the host key of the running system, after up to three attempts, in a file
   below `cymenixos/deployment`. It waits until the host shows another key or none, at most two
-  minutes, or else reports that the kexec took no effect, and then until the host shows a key
+  minutes, or else reports that the running system never stopped, and then until the host shows a key
   again, at most ten minutes. One session
   then logs into the system in memory, whose host key lands in a file of its own below
   `cymenixos/deployment` in the temporary directory of the person, named by the host and the port,

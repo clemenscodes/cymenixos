@@ -1,6 +1,11 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) attrNames baseNameOf match;
+  inherit (builtins)
+    attrNames
+    baseNameOf
+    filter
+    match
+    ;
   bootloaders = cymenixos.tree.nodes."system/startup/bootloader".adapters;
   inherit (bootloaders) grub_efi grub_bios;
   settings = cymenixos.filling {
@@ -30,9 +35,22 @@ in
     expectation = "system.hardware.firmware.platform";
   }
   {
-    name = "grub_efi shares the settings of the menu with grub_bios";
-    outcome = attrNames grub_efi.settings.fields;
-    expectation = attrNames grub_bios.settings.fields;
+    name =
+      "grub_efi shares the settings of the menu with grub_bios and adds the drivers of the "
+      + "firmware the owner confirmed";
+    outcome = {
+      shared = filter (name: name != "firmware") (attrNames grub_efi.settings.fields);
+      own = filter (name: name == "firmware") (attrNames grub_efi.settings.fields);
+    };
+    expectation = {
+      shared = attrNames grub_bios.settings.fields;
+      own = [ "firmware" ];
+    };
+  }
+  {
+    name = "grub_efi confirms no driver of the firmware unless the owner names it";
+    outcome = settings.firmware.confirmed_drivers;
+    expectation = [ ];
   }
   {
     name = "grub_efi fills the EFI system partition and a BIOS boot partition of a hybrid disk";

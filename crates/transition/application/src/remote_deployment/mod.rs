@@ -261,7 +261,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             host.try_send_image_secrets(address, &request.image_secrets)
                 .map_err(|error| remote_error("image secrets", &error))?;
         }
-        host.try_start_image(address)
+        host.try_start_image(address, image)
             .map_err(|error| remote_error("image start", &error))
     }
 
@@ -455,7 +455,7 @@ mod tests {
         assert_eq!(outcome, Ok(()));
         let expectation = vec![
             "image /nix/store/a-image/memory.tar to 192.0.2.1:22",
-            "start 192.0.2.1:22",
+            "start /nix/store/a-image/memory.tar on 192.0.2.1:22",
             "session 192.0.2.1:22",
             "closure /nix/store/a-closure to 192.0.2.1:22",
             "installation /nix/store/a-generation over S6B0NL0W000001 on 192.0.2.1:22",
@@ -692,7 +692,10 @@ mod tests {
             steps.get(1).map(String::as_str),
             Some("image secrets /etc/ssh/ssh_host_ed25519_key to 192.0.2.1:22")
         );
-        assert_eq!(steps.get(2).map(String::as_str), Some("start 192.0.2.1:22"));
+        assert_eq!(
+            steps.get(2).map(String::as_str),
+            Some("start /nix/store/a-image/memory.tar on 192.0.2.1:22")
+        );
     }
 
     #[test]

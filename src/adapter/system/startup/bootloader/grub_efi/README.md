@@ -12,3 +12,9 @@ the tree of the EFI system partition with GRUB at `EFI/BOOT/BOOTX64.EFI`, which 
 image and the installation onto a disk copy onto every EFI system partition of the pool of the
 root, and the code for the BIOS, which fills the BIOS boot partition of a disk of the pool firmware
 `hybrid`, so such a disk also starts through a BIOS.
+
+Its setting `firmware.confirmed_drivers` names the drivers of UEFI, by their file names and in their
+order, that the owner confirmed on the firmware of the machine after a start with them succeeded.
+Only for exactly that set does the menu place and register the drivers that read the boot files, as
+the part `firmware_driver` of the menu states; by default it names none, and the firmware then
+loads no driver of CymenixOS.

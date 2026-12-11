@@ -1,0 +1,46 @@
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+@@ -22,6 +22,7 @@
+  * OTHER DEALINGS IN THE SOFTWARE.
+  */
+ 
++#include <linux/kexec.h>
+ #include <drm/amdgpu_drm.h>
+ #include <drm/clients/drm_client_setup.h>
+ #include <drm/drm_drv.h>
+@@ -2566,6 +2567,25 @@
+ 	if (adev->in_s4 && adev->in_suspend)
+ 		return;
+ 
++	/*
++	 * A kexec skips the reset with which the firmware hits every PCI
++	 * device at a reboot, so the next kernel and, after it, the firmware
++	 * would find the GPU as this driver unloaded it, which on a discrete
++	 * GPU such as Navi 31 may refuse to POST until the power is cut.
++	 * Leave the GPU as a reset leaves it instead, the state in which the
++	 * firmware and every driver find it after a reboot: suspend the IP
++	 * blocks, then reset the ASIC with its default method, mode 1 on
++	 * SMU 13.0.0, as a reset on init does.
++	 */
++	if (kexec_in_progress && !amdgpu_passthrough(adev) &&
++	    !(adev->flags & AMD_IS_APU)) {
++		amdgpu_device_ip_suspend(adev);
++		dev_info(adev->dev, "reset before kexec\n");
++		if (amdgpu_asic_reset(adev))
++			dev_warn(adev->dev, "reset before kexec failed\n");
++		return;
++	}
++
+ 	/* if we are running in a VM, make sure the device
+ 	 * torn down properly on reboot/shutdown.
+ 	 * unfortunately we can't detect certain
+--- a/kernel/kexec_core.c
++++ b/kernel/kexec_core.c
+@@ -52,6 +52,7 @@
+ 
+ /* Flag to indicate we are going to kexec a new kernel */
+ bool kexec_in_progress = false;
++EXPORT_SYMBOL_GPL(kexec_in_progress);
+ 
+ bool kexec_file_dbg_print;
+ 

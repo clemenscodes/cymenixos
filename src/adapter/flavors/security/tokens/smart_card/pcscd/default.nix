@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (cymenixos.packages) ccid;
+  inherit (cymenixos.packages) ccid writeText;
   pcsclite = cymenixos.packages.pcscliteWithPolkit;
   inherit (cymenixos)
     adapter
@@ -12,6 +12,10 @@ let
   daemon_invocation = process.invocation "${pcsclite}/bin/pcscd" [
     "--foreground"
   ];
+  card_daemon_configuration = writeText "scdaemon.conf" ''
+    disable-ccid
+    pcsc-shared
+  '';
 in
 adapter {
   port = ports.flavors.security.tokens.smart_card;
@@ -43,6 +47,12 @@ adapter {
           ccid
         ];
         directories = [ { path = "/run/pcscd"; } ];
+        configuration_files = [
+          {
+            path = "/etc/gnupg/scdaemon.conf";
+            source = "${card_daemon_configuration}";
+          }
+        ];
       })
     ];
   };

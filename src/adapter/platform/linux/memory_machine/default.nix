@@ -10,7 +10,10 @@ let
   status_invocation = status.invocation host_key terminals;
   memory_flavor = {
     startup = {
-      kernel.adapter = "linux";
+      kernel = {
+        adapter = "linux";
+        parameters = [ "nomodeset" ];
+      };
       initramfs.adapter = "cpio";
       init.adapter = "runit";
     };

@@ -13,6 +13,20 @@ whose drivers are none, as on a volume of LUKS, or no record at all leaves the p
 drivers, and the firmware then does not read the boot files. It yields two steps of the plan
 `signature`.
 
+A firmware may hang at every start while it loads a driver, as the AMI firmware of oro did with the
+volume driver and EfiFs, and only the hands of the owner bring it back. So no variable `Driver####`
+is ever written for a set of drivers that nobody tried on that firmware: the menu uses the drivers
+only where the setting `firmware.confirmed_drivers` of the bootloader names exactly their file
+names in their order, such as `[ "lvm_x64.efi" "ext2_x64.efi" ]`, which the owner states for a
+machine once a start with that set succeeded there, after a manual test such as loading them from
+the shell of UEFI. By default it names none, so a machine whose boot files need drivers places
+none, its registration removes every `Driver####` of CymenixOS, `DriverOrder` and every copy, and
+the firmware reads no boot files, so every entry of a flavor of the firmware starts from its copies
+on the EFI system partition, as the part `firmware_entry` states. A set that changes, a driver
+added, removed or reordered, is no longer the confirmed one and is removed the same way until the
+owner confirms it again. A machine whose boot files need no driver, such as vfat on a partition,
+needs no confirmation.
+
 `firmware driver placement`, the program `firmware-driver-placement`, runs before the step
 `boot_signature` and copies every image to `EFI/cymenixos/drivers/<name>` on the EFI system
 partition, beside a file `<name>.origin` that keeps the path of the image in the store, so a driver

@@ -73,8 +73,22 @@ let
     Host server
       HostName 192.0.2.1
   '';
+  alias_instance = shell_instance {
+    shell.hosts = {
+      amaru.address = "192.0.2.1";
+      nani.address = "192.0.2.2";
+    };
+  };
 in
 [
+  {
+    name = "openssh offers the alias of every host to the ports that reach the machines";
+    outcome = alias_instance.interface.aliases;
+    expectation = [
+      "amaru"
+      "nani"
+    ];
+  }
   {
     name = "a machine whose remote shell is openssh assembles";
     outcome = map cymenixos.error.description default_instance.errors;

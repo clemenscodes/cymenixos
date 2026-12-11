@@ -31,6 +31,7 @@ let
   crate_families = import ../../../../crates { inherit callPackage lib; };
   disk_image = callPackage ./disk_image { };
   memory_stick = callPackage ./memory_stick { };
+  memory_start = import ./memory_start { inherit packages; };
   memory_status = import ./memory_machine/status {
     inherit packages;
     inherit (core) process;
@@ -403,7 +404,30 @@ let
       memory_machine = machine_value (
         import ./memory_machine (memory_settings // { status = memory_status; })
       );
-      memory_image = disk_image.image memory_machine;
+      memory_archive = disk_image.image memory_machine;
+      bootloader_interface = single_interface outcome ports.system.startup.bootloader;
+      memory_start_program = memory_start {
+        signature = bootloader_interface.efi_signature or null;
+      };
+      memory_start_file = writeText "memory-start" "${memory_start_program}/bin/memory-start";
+      memory_image = linkFarm "memory-image" [
+        {
+          name = "memory.tar";
+          path = "${memory_archive}/memory.tar";
+        }
+        {
+          name = "generation";
+          path = "${memory_archive}/generation";
+        }
+        {
+          name = "start";
+          path = memory_start_file;
+        }
+        {
+          name = "start-closure";
+          path = closureInfo { rootPaths = [ memory_start_program ]; };
+        }
+      ];
       generation = store_generation // {
         closure = closureInfo { rootPaths = [ store_generation ]; };
         inherit memory_image;

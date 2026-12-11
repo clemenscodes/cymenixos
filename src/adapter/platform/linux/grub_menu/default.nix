@@ -66,6 +66,9 @@ let
     public_keys = list_field type.text;
     signer = field (type.option type.text) { default = null; };
   };
+  firmware_settings = structure "grub firmware" {
+    confirmed_drivers = list_field type.text;
+  };
   appearance_settings = structure "grub appearance" {
     graphics_modes = list_field type.text;
     font = field (type.option type.text) { default = null; };
@@ -155,6 +158,7 @@ let
       efi_enrollment ? null,
       efi_loader ? null,
       firmware_setup ? false,
+      confirmed_drivers ? [ ],
     }:
     let
       inherit (node) files menu;
@@ -163,8 +167,11 @@ let
         inherit (files) mount_point;
       };
       file_root = boot_reading.root;
-      firmware_reading = boot_reading.reading;
-      firmware_images = boot_reading.images;
+      driver_names = map baseNameOf boot_reading.images;
+      driver_confirmation_presence = driver_names == confirmed_drivers;
+      firmware_reading = boot_reading.reading && driver_confirmation_presence;
+      firmware_images =
+        if driver_confirmation_presence then boot_reading.images else [ ];
       mount_location = boot_menu.location files.mount_point;
       menu_location = path: file_root + mount_location path;
       early_files = contribution.values [ "early_files" ] contributions;
@@ -227,6 +234,7 @@ let
           inherit efi_system_directory;
           flavors = firmware_entries;
           driver_directory_name = firmware_driver.directory_name;
+          boot_mount_point = files.mount_point;
         }
       );
       drivers =
@@ -417,6 +425,7 @@ let
         files = files // {
           growths = contribution.values [ "growths" ] contributions;
         };
+        efi_signature = signature_part.file_program;
         firmware_selections = mapAttrs (
           _: firmware_entry_selection
         ) firmware_entry_parts;
@@ -443,5 +452,6 @@ in
     entry_commands = list_field type.text;
     signature = field (type.option signature_settings) { default = null; };
   };
+  inherit firmware_settings;
   inherit outcome file_reading;
 }

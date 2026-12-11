@@ -47,6 +47,11 @@ const CARD_SOCKET_DEFAULT: &str = "/run/pcscd/pcscd.comm";
 const CARD_SOCKET: &str = "/run/cymenixos/deployment/card.socket";
 const ROOT_ACCOUNT: &str = "root";
 const GENERATION_FILE: &str = "generation";
+const START_FILE: &str = "start";
+const START_CLOSURE_DIRECTORY: &str = "start-closure";
+const START_CARD_SOCKET: &str = "card.socket";
+const START_AGENT_SOCKET: &str = "agent.socket";
+const AGENT_SOCKET_VARIABLE: &str = "CARD_AGENT_SOCKET";
 const FIRMWARE_MEASUREMENTS: &str = "/sys/kernel/security/tpm0/binary_bios_measurements";
 const GENERATION_LINK: &str = "/run/cymenixos/generation";
 const RUNTIME_VARIABLE: &str = "XDG_RUNTIME_DIR";
@@ -298,23 +303,55 @@ fn image_presence(running_generation: &str, expected_generation: &str) -> ImageP
     ImagePresence::Staleness
 }
 
-fn start_command() -> String {
-    let directory = DEPLOYMENT_DIRECTORY;
-    format!(
-        "initrd=\"{directory}/initrd\" && \
-         if [ -f \"{directory}/seed\" ]; then \
-         size=$(stat -c %s \"$initrd\") && \
-         {{ cat \"$initrd\" && head -c $(( (4 - size % 4) % 4 )) /dev/zero && \
-         cat \"{directory}/seed\"; }} > \"{directory}/initrd-seeded\" && \
-         initrd=\"{directory}/initrd-seeded\"; fi && \
-         \"{directory}/kexec\" --load \"{directory}/kernel\" --initrd=\"$initrd\" \
-         --command-line=\"$(cat \"{directory}/parameters\")\" && \
-         nohup sh -c 'sleep 1; \"{directory}/kexec\" --exec' \
-         < /dev/null > /dev/console 2>&1 &"
-    )
+fn start_command(start_program: &str, card_sockets: &[(&str, String)]) -> String {
+    let mut words: Vec<String> = card_sockets
+        .iter()
+        .map(|(variable, path)| format!("{variable}={}", quoted_word(path)))
+        .collect();
+    words.push(quoted_word(start_program));
+    words.push(DEPLOYMENT_DIRECTORY.to_owned());
+    words.join(" ")
 }
 
 impl RemoteHost {
+    fn try_send_source_closure(&self, address: &RemoteAddress, closure: &str) -> Result<(), Error> {
+        let start = Instant::now();
+        let store_paths_file = format!("{closure}/store-paths");
+        let store_paths_text = fs::read_to_string(&store_paths_file)
+            .map_err(|error| command_error(&store_paths_file, &error))?;
+        let mut export = Command::new("nix-store")
+            .arg("--export")
+            .args(store_paths_text.lines())
+            .stdout(Stdio::piped())
+            .spawn()
+            .map_err(|error| command_error("nix-store", &error))?;
+        let export_output = export
+            .stdout
+            .take()
+            .ok_or_else(|| command_error("nix-store", &"no output"))?;
+        let import_command = self.source_command("nix-store --import > /dev/null");
+        let import_status = self
+            .session(address, HostKind::Source)
+            .arg(&import_command)
+            .stdin(Stdio::from(export_output))
+            .status()
+            .map_err(|error| command_error("ssh", &error))?;
+        let export_status = export
+            .wait()
+            .map_err(|error| command_error("nix-store", &error))?;
+        if !export_status.success() {
+            return Err(command_error("nix-store", &export_status));
+        }
+        if !import_status.success() {
+            return Err(command_error(
+                "ssh",
+                &format!("{import_command}: {import_status}"),
+            ));
+        }
+        report("start program sent", start);
+        Ok(())
+    }
+
     fn try_create_control_directory(&self) -> Result<(), Error> {
         fs::create_dir_all(&self.known_hosts_directory).map_err(|error| {
             command_error(&self.known_hosts_directory.display().to_string(), &error)
@@ -645,7 +682,7 @@ impl remote_host::RemoteHost for RemoteHost {
         Ok(())
     }
 
-    fn try_start_image(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
+    fn try_start_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error> {
         let known_hosts = self.known_hosts_file(address);
         self.try_create_control_directory()?;
         if known_hosts.exists() {
@@ -665,12 +702,68 @@ impl remote_host::RemoteHost for RemoteHost {
         fs::write(&source_keys_file, source_keys)
             .map_err(|error| command_error(&source_keys_file.display().to_string(), &error))?;
         self.try_keep_firmware_measurements(address)?;
-        let start_text = start_command();
+        let image_directory = Path::new(image)
+            .parent()
+            .ok_or_else(|| command_error(image, &"no directory"))?;
+        let start_file = image_directory.join(START_FILE);
+        let start_program = fs::read_to_string(&start_file)
+            .map_err(|error| command_error(&start_file.display().to_string(), &error))?;
+        let start_closure = image_directory.join(START_CLOSURE_DIRECTORY);
+        let start_closure_text = fs::canonicalize(&start_closure)
+            .map_err(|error| command_error(&start_closure.display().to_string(), &error))?
+            .display()
+            .to_string();
+        self.try_send_source_closure(address, &start_closure_text)?;
+        let forwarding_directory = format!("/tmp/cymenixos-deployment-{}", address.port);
+        let mut session = self.session(address, HostKind::Source);
+        let mut card_sockets = Vec::new();
+        let runtime_directory = env::var_os(RUNTIME_VARIABLE).map(PathBuf::from);
+        let agent_socket = runtime_directory
+            .as_ref()
+            .map(|directory| directory.join(AGENT_SOCKET));
+        let mut local_sockets = Vec::new();
+        if self.card_socket.exists() {
+            local_sockets.push((
+                CARD_SOCKET_VARIABLE,
+                START_CARD_SOCKET,
+                self.card_socket.clone(),
+            ));
+        }
+        if let Some(socket) = agent_socket
+            && socket_presence(&socket)?
+        {
+            local_sockets.push((AGENT_SOCKET_VARIABLE, START_AGENT_SOCKET, socket));
+        }
+        let preparation = format!(
+            "install --directory --mode 0700 {forwarding_directory} && \
+             rm --force {forwarding_directory}/{START_CARD_SOCKET} \
+             {forwarding_directory}/{START_AGENT_SOCKET}"
+        );
+        self.try_run(address, HostKind::Source, &preparation, Stdio::null())?;
+        for (variable, name, local) in &local_sockets {
+            let remote = format!("{forwarding_directory}/{name}");
+            session
+                .args(["-o", "ExitOnForwardFailure=yes", "-R"])
+                .arg(format!("{remote}:{}", local.display()));
+            card_sockets.push((*variable, remote));
+        }
+        let start_text = start_command(start_program.trim(), &card_sockets);
         let elevated_command = self.source_command(&start_text);
-        self.try_run(address, HostKind::Source, &elevated_command, Stdio::null())?;
+        let status = session
+            .arg("-t")
+            .arg(&elevated_command)
+            .stdin(Stdio::inherit())
+            .status()
+            .map_err(|source| command_error("ssh", &source))?;
+        if !status.success() {
+            return Err(command_error(
+                "ssh",
+                &format!("{elevated_command}: {status}"),
+            ));
+        }
         writeln!(
             std::io::stderr(),
-            "cymenixos: deployment: image loaded, kexec follows"
+            "cymenixos: deployment: system in memory starts at the restart"
         )
         .ok();
         Ok(())
@@ -684,8 +777,8 @@ impl remote_host::RemoteHost for RemoteHost {
         while Self::host_keys(address).as_deref() == Some(source_keys.as_str()) {
             if departure_start.elapsed() > DEPARTURE_BOUND {
                 return Err(command_error(
-                    "kexec",
-                    &"the running system never stopped, so the kexec took no effect",
+                    "start",
+                    &"the running system never stopped, so the system in memory did not start",
                 ));
             }
             thread::sleep(ATTEMPT_PAUSE);
@@ -1095,6 +1188,29 @@ mod tests {
         let command = remote_host.source_command("tar -x -C /run");
 
         assert_eq!(command, "tar -x -C /run");
+    }
+
+    #[test]
+    fn the_start_program_receives_the_forwarded_card_and_agent_and_the_deployment() {
+        let card_sockets = [
+            (
+                "PCSCLITE_CSOCK_NAME",
+                "/tmp/cymenixos-deployment-22/card.socket".to_owned(),
+            ),
+            (
+                "CARD_AGENT_SOCKET",
+                "/tmp/cymenixos-deployment-22/agent.socket".to_owned(),
+            ),
+        ];
+
+        let command = start_command("/nix/store/a-memory-start/bin/memory-start", &card_sockets);
+
+        assert_eq!(
+            command,
+            "PCSCLITE_CSOCK_NAME='/tmp/cymenixos-deployment-22/card.socket' \
+             CARD_AGENT_SOCKET='/tmp/cymenixos-deployment-22/agent.socket' \
+             '/nix/store/a-memory-start/bin/memory-start' /run/cymenixos/deployment"
+        );
     }
 
     #[test]

@@ -25,3 +25,7 @@ request runs `gpg-connect-agent` itself in the background and is stopped by its 
 The program stops every request it started once one answers, once it receives `SIGTERM`, `SIGINT`
 or `SIGHUP`, and once its caller ends, which it checks every second, so a race whose client lost or
 gave up closes the pinentry of every machine.
+
+Every request that ends without a PIN, and every agent socket that is
+absent, it names on standard error with the reply of the agent, such as `ERR 67108949 No
+pinentry`, so a prompt that never appeared leaves its cause in the log of the request.

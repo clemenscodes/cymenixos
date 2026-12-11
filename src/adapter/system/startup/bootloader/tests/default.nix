@@ -115,6 +115,7 @@ in
       formats = [ ];
       early_archive = null;
       firmware_selections = { };
+      efi_signature = null;
     };
   }
   {

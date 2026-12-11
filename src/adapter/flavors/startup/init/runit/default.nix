@@ -20,6 +20,7 @@ let
     busybox
     coreutils
     execline
+    kexec-tools
     lib
     linkFarm
     runit
@@ -33,6 +34,7 @@ let
     inherit
       busybox
       coreutils
+      kexec-tools
       process
       util-linux
       ;

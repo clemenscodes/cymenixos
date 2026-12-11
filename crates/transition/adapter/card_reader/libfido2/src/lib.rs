@@ -200,10 +200,8 @@ fn try_read_machines(runtime_directory: &Path) -> Result<Vec<String>, Error> {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
             Err(error) => {
-                return Err(program_error(
-                    "ssh",
-                    &format!("{}: {error}", directory.display()),
-                ));
+                let description = format!("{}: {error}", directory.display());
+                return Err(program_error("ssh", &description));
             }
         };
         for entry in entries {
@@ -213,10 +211,8 @@ fn try_read_machines(runtime_directory: &Path) -> Result<Vec<String>, Error> {
                 Ok(metadata) => metadata,
                 Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
                 Err(error) => {
-                    return Err(program_error(
-                        "ssh",
-                        &format!("{}: {error}", socket.display()),
-                    ));
+                    let description = format!("{}: {error}", socket.display());
+                    return Err(program_error("ssh", &description));
                 }
             };
             let name = entry.file_name().to_string_lossy().into_owned();

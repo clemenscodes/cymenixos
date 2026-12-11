@@ -68,6 +68,19 @@ in
     expectation = [ { path = "/run/pcscd"; } ];
   }
   {
+    name = "pcscd makes every scdaemon of gnupg share the card through it";
+    outcome = map (file: {
+      inherit (file) path;
+      name = store_name file.source;
+    }) hierarchy.configuration_files;
+    expectation = [
+      {
+        path = "/etc/gnupg/scdaemon.conf";
+        name = "scdaemon.conf";
+      }
+    ];
+  }
+  {
     name = "pcscd hands the hierarchy the packages pcsclite and ccid";
     outcome = map package_name hierarchy.programs;
     expectation = [

@@ -33,14 +33,17 @@ let
   agent_instance =
     {
       agent ? { },
+      applications ? { },
       alice ? { },
       user ? "alice",
     }:
     fixture.instance {
-      applications.keys.agent = {
-        adapter = "gnupg";
-      }
-      // agent;
+      applications = applications // {
+        keys.agent = {
+          adapter = "gnupg";
+        }
+        // agent;
+      };
       key = "keys.agent";
       inherit alice user;
     };
@@ -102,10 +105,13 @@ let
     agent.adapters.gnupg.passphrase.prompt = packages.pinentry-tty;
   };
   forwarded_instance = agent_instance {
-    agent.adapters.gnupg.forwarded_agents = [
-      "amaru"
-      "laptop"
-    ];
+    applications.remote.shell = {
+      adapter = [ "openssh" ];
+      hosts = {
+        amaru.address = "192.0.2.1";
+        laptop.address = "192.0.2.2";
+      };
+    };
   };
   forwarded_signing_pattern = "/nix/store/[a-z0-9]{32}-gpg-signature/bin/gpg-signature";
   directory_arguments =
@@ -296,7 +302,7 @@ in
     expectation = [ ];
   }
   {
-    name = "gnupg with forwarded agents prepares the directory of every one at each login";
+    name = "gnupg prepares the directory of the agent of every alias of SSH at each login";
     outcome = {
       services = service_names forwarded_instance;
       arguments = directory_arguments;

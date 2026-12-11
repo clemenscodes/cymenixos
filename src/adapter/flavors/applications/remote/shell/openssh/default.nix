@@ -7,7 +7,7 @@ let
     ports
     process
     ;
-  inherit (builtins) concatStringsSep filter;
+  inherit (builtins) attrNames concatStringsSep filter;
   inherit (packages)
     coreutils
     lib
@@ -92,6 +92,7 @@ adapter {
       configuration = writeText "ssh-config" configuration_text;
     in
     {
+      interface.aliases = attrNames node.hosts;
       contributions = [
         (contribution ports.preferences {
           programs = [ openssh ];

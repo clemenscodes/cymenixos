@@ -1,7 +1,8 @@
 # Memory image
 
 The adapter `memory_image` of the port `system.storage.disks`: the image of a system that lives in
-memory and starts through kexec, the archive `memory.tar`, which its writer writes in the current
+memory and starts through a one-shot entry of the firmware or through kexec, the archive
+`memory.tar`, which its writer writes in the current
 directory and which its interface names with the role and the serial of the first disk of the
 pool of the root as a memory archive. A system of installation that a deployment over SSH starts
 on a running machine is a machine whose disks have this adapter.
@@ -22,4 +23,6 @@ The root contains the generation of the machine as the first generation of the p
 file of paths of the store as the third argument, every path of it in `/nix/store`. The writer takes
 the generation as its first argument and the capacity of the archive, such as `2G`, as its second,
 and an archive larger than it is an error. The writer writes the boot files of the bootloader into
-a tree it removes, since a system started through kexec reads none of them.
+a tree it removes, since the system in memory reads none of them. The generation of a machine names
+its archive beside the program that starts it, as the README of the part `memory_start` of the
+platform states.

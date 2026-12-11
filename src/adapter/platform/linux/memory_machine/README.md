@@ -10,7 +10,11 @@ login there and shows the addresses and the host key, dbus, polkit and Nix, asks
 udhcpc, and admits root through dropbear with the `authorized_keys` it receives alone, with the
 `remote_forwarding` `admission`, so `cymenixos deploy` forwards the socket of pcscd of the person
 and the install decrypts the keys of the machine with the card of that person. Its host name
-is `cymenixos-memory`.
+is `cymenixos-memory`. Its kernel starts with `nomodeset`, so no driver of a GPU, amdgpu among
+them, probes the GPU, whose firmware the system in memory does not contain: amdgpu reads the table
+of the IP blocks from VRAM and requests the firmware of the PSP before it would reset a GPU that a
+kexec handed over, so a probe without that firmware would leave the GPU half touched. The screen
+keeps the framebuffer of the firmware.
 
 A machine states its `processor`, the adapter of its microcode such as `intel`, the `terminals` of
 its console, such as `tty1` for a machine without a serial port, and the `authorized_keys`, such as

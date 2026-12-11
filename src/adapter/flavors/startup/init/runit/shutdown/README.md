@@ -12,3 +12,10 @@ Both leave every overlay alone, the root among them: an overlay keeps no data of
 upper layer is a file system of its own that the release unmounts or remounts read only, and the
 kernel refuses to remount an overlay read only while its layers are in use, such as the root of a
 system in memory, whose upper layer is a tmpfs.
+
+Its last step, `kexec_start`, starts the kernel that kexec loaded, where one is loaded, with
+`kexec --exec` once every file system is released, after it mounts sysfs again, which the release
+of the file systems unmounted, to read whether a kernel is loaded, so a deployment that loads the system in memory
+on a machine without EFI variables restarts into it through the same stop of the services and
+release of the file systems as every reboot, instead of a kexec beside a running system. Where no
+kernel is loaded, the step does nothing and runit restarts or halts the machine.

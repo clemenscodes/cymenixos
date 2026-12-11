@@ -10,7 +10,13 @@ let
     structure
     type
     ;
-  inherit (builtins) readFile replaceStrings;
+  inherit (builtins)
+    attrValues
+    catAttrs
+    concatLists
+    readFile
+    replaceStrings
+    ;
   inherit (packages)
     coreutils
     gnupg
@@ -28,7 +34,7 @@ let
     optionals
     toLower
     ;
-  inherit (structure) field list_field;
+  inherit (structure) field;
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
   passphrase = structure "gnupg passphrase" {
@@ -58,17 +64,20 @@ adapter {
     shell
     preferences
   ];
+  dependencies = {
+    remote_shells = type.map (type.adapter ports.flavors.applications.remote.shell);
+  };
   settings = structure "gnupg" {
     package = field type.derivation { default = gnupg; };
     passphrase = field passphrase { default = { }; };
     smart_card = field smart_card { default = { }; };
-    forwarded_agents = list_field type.text;
   };
   implementation =
     {
       node,
       settings,
       entries,
+      dependencies,
       ...
     }:
     let
@@ -229,7 +238,8 @@ adapter {
         name = "gpg_card_learning";
         invocation = process.invocation (getExe card_learning) [ ];
       };
-      inherit (settings) forwarded_agents;
+      remote_shells = attrValues dependencies.remote_shells;
+      forwarded_agents = concatLists (catAttrs "aliases" remote_shells);
       forwarding_presence = forwarded_agents != [ ];
       shell_array =
         name: words: "${name}=(${concatMapStringsSep " " escapeShellArg words})\n";

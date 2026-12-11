@@ -87,8 +87,11 @@ impl RemoteHost for RemoteHostFixture {
         self.try_record("image secrets", description)
     }
 
-    fn try_start_image(&self, address: &RemoteAddress) -> Result<(), Self::Error> {
-        self.try_record("start", format!("start {}", address_text(address)))
+    fn try_start_image(&self, address: &RemoteAddress, image: &str) -> Result<(), Self::Error> {
+        self.try_record(
+            "start",
+            format!("start {image} on {}", address_text(address)),
+        )
     }
 
     fn try_await_image(&self, address: &RemoteAddress) -> Result<(), Self::Error> {

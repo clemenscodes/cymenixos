@@ -1,6 +1,7 @@
 {
   busybox,
   coreutils,
+  kexec-tools,
   process,
   util-linux,
 }:
@@ -11,6 +12,16 @@ let
     ${busybox}/bin/busybox sleep 2
     ${busybox}/bin/busybox killall5 -9
     exit 0
+  '';
+  kexec_text = ''
+    kexec_state=/sys/kernel/kexec_loaded
+    if [ ! -e "$kexec_state" ]; then
+      ${busybox}/bin/busybox mount -t sysfs sysfs /sys
+    fi
+    if [ -r "$kexec_state" ] && [ "$(${busybox}/bin/busybox cat "$kexec_state")" = 1 ]; then
+      echo "runit: kexec into the loaded kernel"
+      exec ${kexec-tools}/bin/kexec --exec
+    fi
   '';
   protection_text = ''
     root_record=$(${util-linux}/bin/findmnt --noheadings --types nooverlay --mountpoint /)
@@ -57,6 +68,14 @@ in
         protection_text
       ]
       [ "file_system_release" ]
+    )
+    (program_step "kexec_start" "${busybox}/bin/busybox"
+      [
+        "sh"
+        "-c"
+        kexec_text
+      ]
+      [ "root_protection" ]
     )
   ];
 }

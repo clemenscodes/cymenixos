@@ -8,6 +8,7 @@ let
     match
     ;
   patched = import ../. { packages = nixpkgs; };
+  kernel_patch_names = map (patch: patch.name) patched.linux.kernelPatches;
   video_driver_directories = [
     "/usr/lib/dri"
     "/usr/lib/dri"
@@ -281,6 +282,13 @@ in
       repo = "volume-driver";
       local = "/volume-driver";
     };
+  }
+  {
+    name =
+      "the kernel resets a discrete AMD GPU before a kexec, "
+      + "as the firmware resets it at a reboot";
+    outcome = builtins.elem "amdgpu-kexec-reset" kernel_patch_names;
+    expectation = true;
   }
   {
     name = "EfiFs is the release 1.13";

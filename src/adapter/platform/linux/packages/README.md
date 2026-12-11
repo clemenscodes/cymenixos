@@ -36,7 +36,15 @@ requested state on, since r8169 asks for it on every board whose FADT denies the
 as the MSI B460M of oro, whose firmware left ASPM off, and still receives `-EPERM`, so the driver
 never takes over ASPM it does not control; and `blacklist-duplicate-hash` reports at the level debug
 a hash the list of forbidden signatures of the firmware names twice, since the kernel forbids it
-once all the same. `discord` runs without the environment of bubblewrap that nixpkgs wraps around
+once all the same; and `amdgpu-kexec-reset` resets a discrete GPU of AMD at a kexec. At a reboot the
+firmware hits every PCI device with a reset, and at a kexec only the driver prepares the device, as
+`pci_device_shutdown` states, which for amdgpu means `amdgpu_pci_shutdown`: it suspends the IP
+blocks and asks the firmware of the SMU to prepare for its unload, `PP_MP1_STATE_UNLOAD`, which
+expects that reset. oro, with a Radeon RX 7900 XTX, Navi 31 with SMU 13.0.0, ran the system in
+memory after such a kexec and then refused to POST at every reset until its power was cut. The
+patch exports `kexec_in_progress` and lets `amdgpu_pci_shutdown` suspend the IP blocks and reset
+the ASIC with its default method during a kexec instead, mode 1 on SMU 13.0.0, as the reset on init
+of the driver does, so the next kernel and the firmware find the GPU as a reset leaves it. `discord` runs without the environment of bubblewrap that nixpkgs wraps around
 it, whose paths are those of NixOS, and its wrapper names the drivers of Vulkan below
 `/usr/share/vulkan/icd.d`, where the graphics of the hierarchy places them, and leaves the libraries
 of the drivers to the `LD_LIBRARY_PATH` of the session, which names them in the store.

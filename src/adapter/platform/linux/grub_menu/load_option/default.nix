@@ -419,6 +419,7 @@ let
 in
 {
   inherit text;
+  memory_location = "EFI/cymenixos/memory";
   device_path = checked_program;
   file_system = file_system_program;
 }

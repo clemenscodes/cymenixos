@@ -97,15 +97,20 @@ let
       find "$driver_directory" -type f -name '*.efi' -print0
     fi
   '';
-  pending_text = ''
+  boot_file_text = ''
+    find "$root${boot_directory}" -type f ! -name '*.sig' -print0
+    ${loader_text}${driver_text}'';
+  argument_text = ''
+    printf '%s\0' "$@"
+  '';
+  pending_text = source_text: ''
     efi_directory=${home}/efi
     rm --recursive --force "$efi_directory"
     install --directory --mode 0700 "$efi_directory"
     efi_pending="$efi_directory/pending"
     : > "$efi_pending"
     {
-      find "$root${boot_directory}" -type f ! -name '*.sig' -print0
-      ${loader_text}${driver_text}
+      ${source_text}
     } |
       while IFS= read -r -d "" file; do
         if [ "$(head --bytes 2 "$file")" != MZ ]; then
@@ -183,7 +188,8 @@ let
       worker_pids=()
       worker_machines=()
       if ${card_presence local_module}; then
-        card_worker "$HOSTNAME" ${local_module} "$runtime_directory/gnupg/S.gpg-agent" "" &
+        local_agent="''${CARD_AGENT_SOCKET:-$runtime_directory/gnupg/S.gpg-agent}"
+        card_worker "$HOSTNAME" ${local_module} "$local_agent" "" &
         worker_pids+=("$!")
         worker_machines+=("$HOSTNAME")
       fi
@@ -251,9 +257,10 @@ let
     done < "$efi_pending"
     rm --recursive --force "$efi_directory"
   '';
+  signing_text =
+    if card_signer_presence then card_race_text else file_signing_text;
   efi_text = optionalString (efi_signer != null) (
-    pending_text
-    + (if card_signer_presence then card_race_text else file_signing_text)
+    pending_text boot_file_text + signing_text
   );
   menu_text = optionalString (settings != null) ''
     home=${home}
@@ -498,20 +505,26 @@ let
     done < "$pending"
     echo "boot-signature: signed by the card $winner" >&2
   '';
+  runtime_inputs = [
+    coreutils
+    findutils
+    gnused
+    gnugrep
+    gnupg
+    opensc
+    openssl
+    osslsigncode
+    sbsigntool
+    util-linux
+  ];
+  file_signature_program = writeShellApplication {
+    name = "efi-signature";
+    runtimeInputs = runtime_inputs;
+    text = pending_text argument_text + signing_text;
+  };
   signature_program = writeShellApplication {
     name = "boot-signature";
-    runtimeInputs = [
-      coreutils
-      findutils
-      gnused
-      gnugrep
-      gnupg
-      opensc
-      openssl
-      osslsigncode
-      sbsigntool
-      util-linux
-    ];
+    runtimeInputs = runtime_inputs;
     text = ''
       root="$1"
       ${efi_text}${menu_text}'';
@@ -519,6 +532,11 @@ let
 in
 {
   program = signature_program;
+  file_program =
+    if efi_signer == null then
+      null
+    else
+      "${file_signature_program}/bin/efi-signature";
   steps = optionals (settings != null || efi_signer != null) [
     (program_step "boot_signature" "${signature_program}/bin/boot-signature" [
       ""
