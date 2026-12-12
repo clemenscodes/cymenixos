@@ -7,6 +7,23 @@ let
     ports
     process
     ;
+  storage_action = name: "org.freedesktop.udisks2.${name}";
+  storage_realization = action_name: identities: {
+    resource_name = "removable_storage";
+    actions = [ action_name ];
+    action_identities = map storage_action identities;
+  };
+  storage_realizations = [
+    (storage_realization "mount" [
+      "filesystem-mount"
+      "encrypted-unlock"
+    ])
+    (storage_realization "unmount" [
+      "filesystem-unmount-others"
+      "eject-media"
+    ])
+    (storage_realization "format" [ "modify-device" ])
+  ];
   service = {
     name = "udisks";
     log.name = "udisks";
@@ -35,6 +52,7 @@ adapter {
       })
       (contribution ports.flavors.security.authorization {
         providers = [ udisks2 ];
+        realizations = storage_realizations;
       })
       (contribution ports.flavors.base.hierarchy {
         programs = [ udisks2 ];

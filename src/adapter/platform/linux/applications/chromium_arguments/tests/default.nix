@@ -45,4 +45,16 @@ in
       "--disable-features=OutdatedBuildDetector"
     ];
   }
+  {
+    name = "a feature of the display that the program turns off stays off";
+    outcome = chromium_arguments {
+      desktop = wayland_desktop;
+      deactivations = [ "WaylandWindowDecorations" ];
+    };
+    expectation = [
+      "--ozone-platform=wayland"
+      "--enable-wayland-ime"
+      "--disable-features=WaylandWindowDecorations"
+    ];
+  }
 ]

@@ -35,6 +35,9 @@ let
     invocation = field invocation { };
     files = field (type.list merge_files) { };
   };
+  position = structure "editor position" {
+    invocation = field invocation { };
+  };
   comparison = structure "editor comparison" {
     difference = field (type.option difference) { default = null; };
     merge = field (type.option merge) { default = null; };
@@ -50,15 +53,21 @@ port {
       monospace = type.option (type.adapter appearance.fonts.monospace);
       text = type.option (type.adapter appearance.fonts.text);
     };
+    region = type.option (type.adapter ports.flavors.region);
+    keyboard = type.option (type.adapter ports.flavors.input.keyboard);
+    selection = type.map (type.adapter ports.flavors.session.shell.selection);
   };
   settings = structure "editors" {
     default_editor = field (type.option type.selection) { default = null; };
+    input = field cymenixos.input.structures.exception { default = { }; };
     appearance = field exception { default = { }; };
+    region = field cymenixos.region.structures.exception { default = { }; };
   };
   interface = structure "editor interface" {
     application = field application { };
     surface = field surfaces { };
     comparison = field comparison { default = { }; };
+    position = field (type.option position) { default = null; };
     default = field type.boolean { default = false; };
   };
 }

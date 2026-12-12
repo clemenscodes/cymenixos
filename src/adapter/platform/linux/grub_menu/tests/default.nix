@@ -17,10 +17,15 @@ let
     };
     menu.timeout = 3;
   };
+  dependencies = {
+    flavors.settings.default_flavor = "desktop";
+    themes = { };
+    fonts.monospace = { };
+  };
   outcome =
     value: contributions:
     grub_menu.outcome {
-      inherit node contributions;
+      inherit node contributions dependencies;
       settings = fill value;
     };
   plain_outcome = outcome { } [ ];
@@ -33,12 +38,14 @@ let
       }
     ];
   } [ ];
-  firmware_setup_outcome = grub_menu.outcome {
-    inherit node;
-    contributions = [ ];
-    settings = fill { };
-    firmware_setup = true;
-  };
+  firmware_setup_header =
+    value:
+    (grub_menu.outcome {
+      inherit node dependencies;
+      contributions = [ ];
+      settings = fill value;
+      firmware_setup = true;
+    }).interface.menu.header;
   early_file = {
     path = "/etc/secret.key";
     source = "/secret.key";
@@ -51,7 +58,7 @@ let
   step_names = steps: map (step: step.name) steps;
   entry_contributions = [ { firmware_entries = [ "eac" ]; } ];
   efi_entry_outcome = grub_menu.outcome {
-    inherit node;
+    inherit node dependencies;
     contributions = entry_contributions;
     settings = fill { };
     efi_system_directory = "/efi";
@@ -59,14 +66,14 @@ let
   efi_entry_steps = (builtins.head efi_entry_outcome.contributions).value.steps;
   bare_entry_outcome = outcome { } entry_contributions;
   early_entry_outcome = grub_menu.outcome {
-    inherit node;
+    inherit node dependencies;
     contributions = entry_contributions ++ [ { early_files = [ early_file ]; } ];
     settings = fill { };
     efi_system_directory = "/efi";
   };
   firmware_menu = efi_entry_outcome.interface.menu.firmware;
   entryless_outcome = grub_menu.outcome {
-    inherit node;
+    inherit node dependencies;
     contributions = [ ];
     settings = fill { };
     efi_system_directory = "/efi";
@@ -94,7 +101,7 @@ let
   ];
   driver_contributions = [ { file_systems = driver_file_systems; } ];
   driver_outcome = grub_menu.outcome {
-    inherit node;
+    inherit node dependencies;
     contributions = driver_contributions;
     settings = fill { signature.public_keys = [ "/keys/card.gpg" ]; };
     confirmed_drivers = [
@@ -108,7 +115,7 @@ let
   unconfirmed_outcome =
     confirmed_drivers:
     grub_menu.outcome {
-      inherit node;
+      inherit node dependencies;
       contributions = driver_contributions;
       settings = fill { signature.public_keys = [ "/keys/card.gpg" ]; };
       inherit confirmed_drivers;
@@ -145,7 +152,7 @@ let
   ];
   dataset_template = dataset_outcome.interface.menu.entry_template;
   dataset_outcome = grub_menu.outcome {
-    inherit node;
+    inherit node dependencies;
     contributions = [ { file_systems = dataset_file_systems; } ];
     settings = fill { };
     efi_system_directory = "/efi";
@@ -167,11 +174,12 @@ let
     )
   ];
   identified_outcome = grub_menu.outcome {
-    inherit node;
+    inherit node dependencies;
     contributions = [ { file_systems = identified_file_systems; } ];
     settings = fill { };
   };
   root_files_outcome = grub_menu.outcome {
+    inherit dependencies;
     node = node // {
       files = node.files // {
         mount_point = "/";
@@ -219,9 +227,8 @@ in
       identified_errors = [ ];
       anonymous_errors = [
         (
-          "files.mount_point: expected a file system of the boot files that declares its"
-          + " identity, the uuid of ext4 or btrfs, the volume_identifier of vfat or the pool of"
-          + " ZFS, by which GRUB finds it, found the file system at /boot/ without an identity"
+          "files.mount_point: expected a file system of the boot files that states the identity"
+          + " by which GRUB finds it, found the file system at /boot/ without an identity"
         )
       ];
       undeclared_errors = [ ];
@@ -296,15 +303,21 @@ in
   }
   {
     name =
-      "the menu of GRUB states its submenus, its appearance, its entry commands "
+      "the menu of GRUB states its submenus, its menu, its appearance, its entry commands "
       + "and its signature";
     outcome = attrNames grub_menu.settings_fields;
     expectation = [
       "appearance"
       "entry_commands"
+      "menu"
       "signature"
       "submenus"
     ];
+  }
+  {
+    name = "GRUB reads the boot files from a pool of ZFS only of the compatibility grub";
+    outcome = plain_outcome.interface.pool_compatibilities;
+    expectation.zfs = "grub";
   }
   {
     name = "the menu lives at the path of GRUB and the boot files keep their node and growths";
@@ -340,7 +353,7 @@ in
   }
   {
     name = "a menu of UEFI opens the firmware setup and the first entry after it is the default";
-    outcome = firmware_setup_outcome.interface.menu.header;
+    outcome = firmware_setup_header { };
     expectation = ''
       set timeout=3
       set fallback="3 4 5 6 7 8 9 10 11 1"
@@ -349,13 +362,94 @@ in
         if [ "$grub_platform" = "efi" ]; then
           fwsetup
         fi
-        echo "The firmware offers no setup that GRUB can open."
+        echo "grub: no firmware setup"
         sleep 5
       }
       menuentry "Restart" --id restart {
         reboot
       }
     '';
+  }
+  {
+    name =
+      "the menu falls back through nine later entries and keeps the firmware setup and"
+      + " Restart by default";
+    outcome = (fill { }).menu;
+    expectation = {
+      fallback.depth = 9;
+      entries = {
+        firmware_setup = {
+          presence = "inclusion";
+          title = "Firmware setup";
+        };
+        restart = {
+          presence = "inclusion";
+          title = "Restart";
+        };
+      };
+    };
+  }
+  {
+    name = "a declared depth of the fallback reaches the header";
+    outcome = (outcome { menu.fallback.depth = 2; } [ ]).interface.menu.header;
+    expectation = ''
+      set timeout=3
+      set fallback="2 3 0"
+      set default=1
+      menuentry "Restart" --id restart {
+        reboot
+      }
+    '';
+  }
+  {
+    name =
+      "a menu without the firmware setup and Restart starts its first entry and falls back"
+      + " to the later entries alone";
+    outcome = firmware_setup_header {
+      menu.entries = {
+        firmware_setup.presence = "omission";
+        restart.presence = "omission";
+      };
+    };
+    expectation = ''
+      set timeout=3
+      set fallback="1 2 3 4 5 6 7 8 9"
+    '';
+  }
+  {
+    name = "a menu without a fallback states none";
+    outcome =
+      (outcome {
+        menu = {
+          fallback.depth = 0;
+          entries.restart.presence = "omission";
+        };
+      } [ ]).interface.menu.header;
+    expectation = ''
+      set timeout=3
+    '';
+  }
+  {
+    name = "a declared title names the firmware setup and Restart";
+    outcome =
+      match ".*menuentry \"Setup\" \\{.*menuentry \"Reboot\" --id restart.*"
+        (firmware_setup_header {
+          menu.entries = {
+            firmware_setup.title = "Setup";
+            restart.title = "Reboot";
+          };
+        });
+    expectation = [ ];
+  }
+  {
+    name = "a presence beside inclusion and omission is a type mismatch";
+    outcome = map (entry: entry.variant) (
+      cymenixos.type.errors {
+        type = settings_structure;
+        value.menu.entries.restart.presence = "hidden";
+      }
+    );
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a submenu loads its menu and the first entry after the submenus is the default";
@@ -470,7 +564,7 @@ in
     outcome =
       let
         sealed_outcome = grub_menu.outcome {
-          inherit node;
+          inherit node dependencies;
           contributions = [
             {
               firmware_entries = [ "eac" ];

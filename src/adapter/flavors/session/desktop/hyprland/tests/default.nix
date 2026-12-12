@@ -7,6 +7,7 @@ let
     mapAttrs
     match
     removeAttrs
+    replaceStrings
     ;
   inherit (cymenixos)
     contribution
@@ -18,7 +19,7 @@ let
   hyprland = cymenixos.tree.nodes."flavors/session/desktop".adapters.hyprland;
   desktop_node = node_settings: { adapter = "hyprland"; } // node_settings;
   default_node = desktop_node { };
-  rule_node = rule: desktop_node { adapters.hyprland.window_rules = [ rule ]; };
+  rule_node = rule: desktop_node { window_rules = [ rule ]; };
   desktop_instance =
     {
       desktop,
@@ -65,6 +66,9 @@ let
       desktop,
       extension ? { },
       alice ? { },
+      received ? [ ],
+      terminals ? { },
+      adapter_settings ? desktop.adapters.hyprland or { },
     }:
     let
       assembly = fixture.machine {
@@ -83,12 +87,15 @@ let
       };
       settings = filling {
         type = hyprland.settings;
-        value = desktop.adapters.hyprland or { };
+        value = adapter_settings;
       };
       outcome = text_hyprland.implementation {
         inherit node settings;
-        dependencies = mapAttrs dependency dependency_keys;
-        contributions = [ ];
+        dependencies = mapAttrs dependency dependency_keys // {
+          fonts.text = dependency null "appearance.fonts.text";
+          inherit terminals;
+        };
+        contributions = received;
         entries = {
           user = "alice";
           flavor = "console";
@@ -176,18 +183,26 @@ let
         inherit value;
       }
     );
-  filled_settings = filling {
-    type = hyprland.settings;
+  port_settings_errors =
+    value:
+    map error_variant (
+      type.errors {
+        type = hyprland.port.settings;
+        inherit value;
+      }
+    );
+  filled_port_settings = filling {
+    type = hyprland.port.settings;
     value = { };
   };
   window_rule = {
     class = "kitty";
   };
   filled_rule = filling {
-    type = hyprland.settings.fields.window_rules.type.element;
+    type = hyprland.port.settings.fields.window_rules.type.element;
     value = window_rule;
   };
-  rule_errors = rule: settings_errors { window_rules = [ rule ]; };
+  rule_errors = rule: port_settings_errors { window_rules = [ rule ]; };
   keyboard = keyboard_settings: {
     input.keyboard = {
       adapter = "xkb";
@@ -217,7 +232,10 @@ let
     in
     (head (filter name_presence programs)).text;
   wallpaper_text = program_text "random-wallpaper";
-  rotation_text = program_text "wallpaper" default_node { };
+  rotation_node = desktop_node {
+    wallpapers.rotation.interval.milliseconds = 3600000;
+  };
+  rotation_text = program_text "wallpaper" rotation_node { };
   wallpaper_presence =
     pattern: match pattern (wallpaper_text default_node { }) != null;
   wallpaper_directory =
@@ -226,7 +244,7 @@ let
       wallpaper_text default_node extension
     );
   collection_node = desktop_node {
-    wallpapers = {
+    wallpapers.collection = {
       type = "derivation";
       outPath = "/walls";
     };
@@ -278,7 +296,7 @@ let
   };
   floating_rule_node = rule_node floating_rule;
   monitor_node = desktop_node {
-    adapters.hyprland.monitors = [
+    adapters.hyprland.monitors.rules = [
       {
         output = "desc:ASUSTek COMPUTER INC PG32UCDP";
         mode = "3840x2160@240";
@@ -290,7 +308,6 @@ let
       }
       {
         output = "DP-1";
-        mode = "1920x1080@60";
       }
     ];
   };
@@ -309,7 +326,7 @@ let
   ];
   plain_monitor_pattern = concatStringsSep ", " [
     "hl.monitor[(][{] output = \"DP-1\""
-    "mode = \"1920x1080@60\""
+    "mode = \"preferred\""
     "position = \"auto\""
     "scale = 1 [}][)]"
   ];
@@ -319,6 +336,181 @@ let
     ", float = true [}][)]"
   ];
   start_node = desktop_node { start_commands = [ "true" ]; };
+  literal_presence = line: text: line_presence (lib.escapeRegex line) text;
+  chord = modifiers: key: { inherit modifiers key; };
+  repeated_chord =
+    modifiers: key:
+    chord modifiers key
+    // {
+      repetition = "repeated_activation";
+    };
+  chord_node = desktop_node {
+    chords = {
+      window = {
+        closure = chord [ "SUPER" ] "Q";
+        resizing.right = repeated_chord [
+          "SUPER"
+          "SHIFT"
+        ] "L";
+      };
+      focus.left = repeated_chord [ "SUPER" ] "H";
+      workspace.focus = [
+        (chord [ "SUPER" ] "1")
+        (chord [ "SUPER" ] "2")
+      ];
+      workspace.neighbours.wheel.next = chord [ "SUPER" ] "mouse_down";
+      pointer.dragging = chord [ "ALT" ] "mouse:272";
+      passthrough = chord [
+        "SUPER"
+        "SHIFT"
+      ] "Q";
+    };
+    window.resizing.step = 10;
+  };
+  chord_text = desktop_text chord_node;
+  stepless_node = desktop_node {
+    chords.window.resizing.left = chord [ "SUPER" ] "H";
+  };
+  colliding_node = desktop_node {
+    chords.window.closure = chord [ "SUPER" ] "Q";
+    key_bindings = [
+      {
+        chord = chord [ "SUPER" ] "q";
+        command = "true";
+      }
+    ];
+  };
+  layout_node = desktop_node {
+    layout = {
+      arrangement = "master_arrangement";
+      gaps = {
+        inner = 6;
+        outer = 12;
+      };
+    };
+    decoration = {
+      border.size = 2;
+      rounding = 4;
+    };
+    focus.pointer = "pointer_independence";
+    display.wake_events = [
+      "key_press"
+      "pointer_motion"
+    ];
+  };
+  layout_text = desktop_text layout_node;
+  hyprland_node = desktop_node {
+    adapters.hyprland = {
+      decoration = {
+        blur = {
+          presence = "presence";
+          passes = 2;
+          size = 4;
+          noise = "0.02";
+          contrast = "0.9";
+          brightness = "0.9";
+          vibrancy = {
+            level = "0.2";
+            darkness = "0.1";
+          };
+          special_workspaces = "absence";
+        };
+        border.gradient.angle = 45;
+      };
+      branding = {
+        logo = "absence";
+        splash = "absence";
+      };
+      ecosystem.news = "absence";
+      workspaces.cycling = "presence";
+      swallowing.class = "^(kitty)$";
+      monitors.fallback = {
+        mode = "highrr";
+        position = "auto";
+        scale = "1";
+      };
+    };
+  };
+  hyprland_arguments = {
+    desktop = hyprland_node;
+    extension = theme;
+  };
+  hyprland_text = configuration_text hyprland_arguments;
+  restoration_node = desktop_node {
+    lid.display = "eDP-1";
+    adapters.hyprland.lid.restoration = {
+      mode = "preferred";
+      position = "0x0";
+      scale = "1";
+    };
+  };
+  programs_node = desktop_node {
+    adapters.hyprland.programs = [ cymenixos.packages.brightnessctl ];
+  };
+  restoration_rule =
+    desktop:
+    match ".*(hl[.]monitor[(][{] output = \"eDP-1\", mode[^}]*[}]).*" (
+      program_text "lidhandle" desktop { }
+    );
+  compositor_pattern = "hl.config[(][{] (general|decoration|input|misc|binds|ecosystem) = .*";
+  compositor_presence = line_presence compositor_pattern;
+  received_rule = {
+    class = "org.example.agent";
+    arrangement = "floating_window";
+    position = "free_position";
+    opacity = null;
+  };
+  received_text = configuration_text {
+    desktop = rule_node window_rule;
+    received = [ { window_rules = [ received_rule ]; } ];
+  };
+  received_rule_pattern = concatStringsSep "" [
+    "hl.window_rule[(][{] match = [{] class = \"org.example.agent\" [}]"
+    ", float = true [}][)]\n"
+    "hl.window_rule[(][{] match = [{] class = \"kitty\" [}] [}][)]"
+  ];
+  terminal_interface = window_class: {
+    application = {
+      command = "kitty";
+      desktop_entry = null;
+      inherit window_class;
+      media_types = [ ];
+    };
+    default = true;
+  };
+  swallowing_text =
+    swallowing: window_class:
+    configuration_text {
+      desktop = default_node;
+      adapter_settings = { inherit swallowing; };
+      terminals.kitty = terminal_interface window_class;
+    };
+  swallow_pattern =
+    class: "hl.config[(][{] misc = [{] swallow_regex = \"${class}\" [}] [}][)]";
+  swallowing_errors =
+    swallowing:
+    error_variants {
+      desktop = desktop_node { adapters.hyprland = { inherit swallowing; }; };
+    };
+  shadow_node = desktop_node { appearance.theme.palette.shadow = "#1a1a1aee"; };
+  fonts.appearance.fonts = {
+    adapter = "fontconfig";
+    text.adapter = "iosevka_nerd_font";
+  };
+  font_text =
+    desktop:
+    configuration_text {
+      inherit desktop;
+      extension = fonts;
+    };
+  font_pattern = "hl.config[(][{] misc = [{] font_family = \"([^\"]*)\" [}] [}][)]";
+  font_family =
+    text: fixture.second_capture (match "(.*\n)?${font_pattern}\n.*" text);
+  input_text =
+    input:
+    desktop_text (desktop_node {
+      inherit input;
+    });
   alice_keyboard_arguments = {
     desktop = default_node;
     alice.input.keyboard.layout = "us";
@@ -331,6 +523,9 @@ let
       floating_rule_node
       binding_node
       start_node
+      chord_node
+      layout_node
+      rotation_node
     ]
     ++ map extension_arguments [
       layout_keyboard
@@ -346,7 +541,12 @@ let
       large_cursor_arguments
       translucent_arguments
       alice_keyboard_arguments
-    ];
+      hyprland_arguments
+    ]
+    ++ map (extension: {
+      desktop = default_node;
+      inherit extension;
+    }) [ fonts ];
 in
 [
   {
@@ -361,18 +561,15 @@ in
   }
   {
     name =
-      "hyprland installs hyprctl and the programs of its wallpapers, its light and its"
-      + " clipboard";
+      "hyprland installs hyprctl, its night light, the program of its wallpapers and the bus"
+      + " of accessibility, and no rotation of the wallpapers by default";
     outcome = map program_name (desktop_values default_node [ "programs" ]);
     expectation = [
       "hyprland"
-      "brightnessctl"
       "hyprsunset"
       "awww"
-      "wl-clipboard"
       "at-spi2-core"
       "random-wallpaper"
-      "wallpaper"
     ];
   }
   {
@@ -391,6 +588,18 @@ in
       media_types = [ ];
       display_protocol = "wayland";
     };
+  }
+  {
+    name = "hyprland switches every display off and on through the power management of hyprctl";
+    outcome = default_instance.interface.display.power;
+    expectation =
+      let
+        hyprctl = "${cymenixos.packages.hyprland}/bin/hyprctl";
+      in
+      {
+        deactivation = "${hyprctl} dispatch 'hl.dsp.dpms({ action = \"off\" })'";
+        activation = "${hyprctl} dispatch 'hl.dsp.dpms({ action = \"on\" })'";
+      };
   }
   {
     name =
@@ -442,8 +651,8 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "hyprland has no window rule by default";
-    outcome = filled_settings.window_rules;
+    name = "a desktop has no window rule by default";
+    outcome = filled_port_settings.window_rules;
     expectation = [ ];
   }
   {
@@ -477,13 +686,10 @@ in
     outcome = map program_name (desktop_values lid_node [ "programs" ]);
     expectation = [
       "hyprland"
-      "brightnessctl"
       "hyprsunset"
       "awww"
-      "wl-clipboard"
       "at-spi2-core"
       "random-wallpaper"
-      "wallpaper"
       "lidhandle"
     ];
   }
@@ -720,6 +926,155 @@ in
     expectation = true;
   }
   {
+    name = "the programs of hyprland follow every program its settings state";
+    outcome = map program_name (desktop_values programs_node [ "programs" ]);
+    expectation = [
+      "hyprland"
+      "hyprsunset"
+      "awww"
+      "at-spi2-core"
+      "random-wallpaper"
+      "brightnessctl"
+    ];
+  }
+  {
+    name = "a desktop that states no chord binds no key of the compositor";
+    outcome = map (pattern: line_presence pattern default_text) [
+      "hl[.]bind.*"
+      "hl[.]define_submap.*"
+    ];
+    expectation = [
+      false
+      false
+    ];
+  }
+  {
+    name = "every chord of the compositor binds its action with its repetition";
+    outcome = map (line: literal_presence line chord_text) [
+      "hl.bind(\"SUPER + Q\", hl.dsp.window.close())"
+      "hl.bind(\"SUPER + H\", hl.dsp.focus({ direction = \"left\" }), { repeating = true })"
+      "hl.bind(\"SUPER + 1\", hl.dsp.focus({ workspace = 1 }))"
+      "hl.bind(\"SUPER + 2\", hl.dsp.focus({ workspace = 2 }))"
+      "hl.bind(\"SUPER + mouse_down\", hl.dsp.focus({ workspace = \"e+1\" }))"
+      "hl.bind(\"ALT + mouse:272\", hl.dsp.window.drag(), { mouse = true })"
+      (
+        "hl.bind(\"SUPER + SHIFT + L\", hl.dsp.window.resize({ x = 10, y = 0, relative = true }),"
+        + " { repeating = true })"
+      )
+      "hl.bind(\"SUPER + SHIFT + Q\", hl.dsp.submap(\"passthru\"))"
+      "hl.define_submap(\"passthru\", \"reset\", function()"
+      "  hl.bind(\"SUPER + SHIFT + Q\", hl.dsp.submap(\"reset\"))"
+    ];
+    expectation = map (_: true) (lib.range 1 10);
+  }
+  {
+    name = "a chord of the resizing without a step of the resizing is an error";
+    outcome = error_variants { desktop = stepless_node; };
+    expectation = [
+      "type_mismatch"
+      "type_mismatch"
+    ];
+  }
+  {
+    name = "a key binding of the chord of a compositor action is a collision";
+    outcome = error_variants { desktop = colliding_node; };
+    expectation = [
+      "type_mismatch"
+      "type_mismatch"
+    ];
+  }
+  {
+    name = "a desktop that states no layout leaves every value to hyprland";
+    outcome = compositor_presence default_text;
+    expectation = false;
+  }
+  {
+    name = "the layout, the decoration, the focus and the wake of the display reach hyprland";
+    outcome = map (line: literal_presence line layout_text) [
+      "hl.config({ general = { layout = \"master\" } })"
+      "hl.config({ general = { gaps_in = 6 } })"
+      "hl.config({ general = { gaps_out = 12 } })"
+      "hl.config({ general = { border_size = 2 } })"
+      "hl.config({ decoration = { rounding = 4 } })"
+      "hl.config({ input = { follow_mouse = 0 } })"
+      "hl.config({ misc = { key_press_enables_dpms = true } })"
+      "hl.config({ misc = { mouse_move_enables_dpms = true } })"
+    ];
+    expectation = map (_: true) (lib.range 1 8);
+  }
+  {
+    name = "the blur, the branding, the news, the cycles and the swallowing reach hyprland";
+    outcome = map (line: literal_presence line hyprland_text) [
+      "hl.config({ decoration = { blur = { enabled = true } } })"
+      "hl.config({ decoration = { blur = { passes = 2 } } })"
+      "hl.config({ decoration = { blur = { size = 4 } } })"
+      "hl.config({ decoration = { blur = { noise = 0.02 } } })"
+      "hl.config({ decoration = { blur = { contrast = 0.9 } } })"
+      "hl.config({ decoration = { blur = { brightness = 0.9 } } })"
+      "hl.config({ decoration = { blur = { vibrancy = 0.2 } } })"
+      "hl.config({ decoration = { blur = { vibrancy_darkness = 0.1 } } })"
+      "hl.config({ decoration = { blur = { special = false } } })"
+      "hl.config({ misc = { disable_hyprland_logo = true } })"
+      "hl.config({ misc = { disable_splash_rendering = true } })"
+      "hl.config({ ecosystem = { no_update_news = true } })"
+      "hl.config({ binds = { allow_workspace_cycles = true } })"
+      "hl.config({ misc = { enable_swallow = true } })"
+      "hl.config({ misc = { swallow_regex = \"^(kitty)$\" } })"
+      "hl.monitor({ output = \"\", mode = \"highrr\", position = \"auto\", scale = 1 })"
+    ];
+    expectation = map (_: true) (lib.range 1 16);
+  }
+  {
+    name = "the gradient of the active border turns by its angle, none by default";
+    outcome = {
+      stated = line_presence ".*active_border.*angle = 45 [}].*" hyprland_text;
+      default = line_presence ".*active_border.*angle = 0 [}].*" (
+        extension_text theme
+      );
+    };
+    expectation = {
+      stated = true;
+      default = true;
+    };
+  }
+  {
+    name = "hyprland states no rule for every other output by default";
+    outcome = line_presence "hl[.]monitor.*" default_text;
+    expectation = false;
+  }
+  {
+    name =
+      "opening the lid restores its display in the placement of the lid, or in its"
+      + " preferred mode";
+    outcome = map restoration_rule [
+      lid_node
+      restoration_node
+    ];
+    expectation = [
+      [
+        "hl.monitor({ output = \"eDP-1\", mode = \"preferred\", position = \"auto\" }"
+      ]
+      [
+        "hl.monitor({ output = \"eDP-1\", mode = \"preferred\", position = \"0x0\", scale = 1 }"
+      ]
+    ];
+  }
+  {
+    name = "the wallpapers rotate in the interval of their rotation, and show once without one";
+    outcome = {
+      rotation = line_presence "  hl[.]exec_cmd[(]\"wallpaper\"[)]" (
+        desktop_text rotation_node
+      );
+      single = line_presence "  hl[.]exec_cmd[(]\"random-wallpaper\"[)]" default_text;
+      interval = match ".*sleep 3600[.]000\n.*" rotation_text != null;
+    };
+    expectation = {
+      rotation = true;
+      single = true;
+      interval = true;
+    };
+  }
+  {
     name = "a desktop needs no sound of its person";
     outcome = error_variants {
       desktop = default_node;
@@ -775,6 +1130,207 @@ in
       "delivery_absence"
       "delivery_absence"
     ];
+  }
+  {
+    name = "a window rule a role contributes comes before the window rules of the node";
+    outcome = line_presence received_rule_pattern received_text;
+    expectation = true;
+  }
+  {
+    name = "a desktop whose roles contribute no window rule states the rules of its node alone";
+    outcome = match ".*org[.]example.*" (desktop_text (rule_node window_rule));
+    expectation = null;
+  }
+  {
+    name =
+      "the swallowing names the class of the window of the default terminal, a stated class"
+      + " wins over it, and its absence swallows nothing";
+    outcome = {
+      terminal = line_presence (swallow_pattern "\\^[(]kitty[)]\\$") (
+        swallowing_text { presence = "presence"; } "kitty"
+      );
+      stated = line_presence (swallow_pattern "\\^[(]foot[)]\\$") (
+        swallowing_text {
+          presence = "presence";
+          class = "^(foot)$";
+        } "kitty"
+      );
+      absence = line_presence ".*swallow.*" (
+        swallowing_text {
+          presence = "absence";
+          class = "^(foot)$";
+        } "kitty"
+      );
+      default = line_presence ".*swallow.*" (swallowing_text { } "kitty");
+    };
+    expectation = {
+      terminal = true;
+      stated = true;
+      absence = false;
+      default = false;
+    };
+  }
+  {
+    name = "a swallowing without a class and without a terminal that names its window is an error";
+    outcome = swallowing_errors { presence = "presence"; };
+    expectation = [
+      "type_mismatch"
+      "type_mismatch"
+    ];
+  }
+  {
+    name =
+      "the palette colors the shadow, the background and the groups, and an exception of the"
+      + " node replaces its shadow";
+    outcome = {
+      shadow = line_presence ".*[[]\"color\"[]] = rgb[(]\"#181926\"[)]" (
+        extension_text theme
+      );
+      background = line_presence ".*background_color.*rgb[(]\"#24273a\"[)]" (
+        extension_text theme
+      );
+      group_text = line_presence ".*text_color.*rgb[(]\"#cad3f5\"[)].*" (
+        extension_text theme
+      );
+      exception =
+        line_presence ".*[[]\"color\"[]] = rgb[(]\"#1a1a1aee\"[)]"
+          (configuration_text {
+            desktop = shadow_node;
+            extension = theme;
+          });
+      themeless = line_presence ".*background_color.*" default_text;
+    };
+    expectation = {
+      shadow = true;
+      background = true;
+      group_text = true;
+      exception = true;
+      themeless = false;
+    };
+  }
+  {
+    name =
+      "the text font names the font of hyprland and of its group bar, an exception wins over"
+      + " it, and its absence or no font leaves the font of hyprland";
+    outcome = {
+      font = font_family (font_text default_node);
+      size = line_presence ".*groupbar = [{] font_size = 12 [}].*" (
+        font_text default_node
+      );
+      exception = font_family (
+        font_text (desktop_node {
+          appearance.fonts.text.family = "Sans";
+        })
+      );
+      absence = font_family (
+        font_text (desktop_node {
+          appearance.fonts.text.presence = "absence";
+        })
+      );
+      fontless = font_family default_text;
+    };
+    expectation = {
+      font = "Iosevka Nerd Font";
+      size = true;
+      exception = "Sans";
+      absence = null;
+      fontless = null;
+    };
+  }
+  {
+    name = "an exception of the text font without a text font is a concern absence";
+    outcome = error_variants {
+      desktop = desktop_node { appearance.fonts.text.family = "Sans"; };
+    };
+    expectation = [
+      "concern_absence"
+      "concern_absence"
+    ];
+  }
+  {
+    name =
+      "an exception of the keyboard wins over the keyboard, and its absence leaves the keyboard"
+      + " to hyprland";
+    outcome = {
+      layout = line_presence "    [[]\"kb_layout\"[]] = \"us\"," (input_text {
+        keyboard.layout = "us";
+      });
+      absence = line_presence ".*kb_layout.*" (input_text {
+        keyboard.presence = "absence";
+      });
+    };
+    expectation = {
+      layout = true;
+      absence = false;
+    };
+  }
+  {
+    name =
+      "the absence of the theme, the cursor or the pointer in the exception of the node leaves"
+      + " each to hyprland";
+    outcome = {
+      theme = line_presence ".*active_border.*" (configuration_text {
+        desktop = desktop_node { appearance.theme.presence = "absence"; };
+        extension = theme;
+      });
+      cursor = line_presence ".*setcursor.*" (configuration_text {
+        desktop = desktop_node { appearance.cursor.presence = "absence"; };
+        extension = cursor;
+      });
+      pointer =
+        line_presence ".*(natural_scroll|accel_profile).*"
+          (configuration_text {
+            desktop = desktop_node { input.pointer.presence = "absence"; };
+            extension = pointer {
+              acceleration = "flat_profile";
+              scrolling = "natural_scrolling";
+            };
+          });
+    };
+    expectation = {
+      theme = false;
+      cursor = false;
+      pointer = false;
+    };
+  }
+  {
+    name = "an exception of the pointer without a pointer is a concern absence";
+    outcome = error_variants {
+      desktop = desktop_node { input.pointer.scrolling = "natural_scrolling"; };
+    };
+    expectation = [
+      "concern_absence"
+      "concern_absence"
+    ];
+  }
+  {
+    name =
+      "the interface of hyprland names the commands that switch the displays off and on, and the"
+      + " lid switches the display off through it without a lock screen";
+    outcome =
+      let
+        inherit (default_instance.interface) display;
+        lid_text = program_text "lidhandle" lid_node { };
+        command_presence =
+          command: replaceStrings [ command ] [ "" ] lid_text != lid_text;
+      in
+      {
+        power =
+          map
+            (match ".*/bin/hyprctl dispatch 'hl[.]dsp[.]dpms[(][{] action = \"(on|off)\" [}][)]'")
+            [
+              display.power.deactivation
+              display.power.activation
+            ];
+        lid = command_presence display.power.deactivation;
+      };
+    expectation = {
+      power = [
+        [ "off" ]
+        [ "on" ]
+      ];
+      lid = true;
+    };
   }
   {
     name = "a desktop without a keyboard is an error of its need";

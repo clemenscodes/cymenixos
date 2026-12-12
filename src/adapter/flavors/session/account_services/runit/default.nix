@@ -14,6 +14,7 @@ let
     getent
     lib
     linkFarm
+    pam_rundir
     runit
     util-linux
     writeShellApplication
@@ -327,6 +328,7 @@ adapter {
       directory_participants = optional runtime_directory_omission {
         kind = "runtime_directory";
         kinds.runtime_directory = { };
+        module = "${pam_rundir}/lib/security/pam_rundir.so";
       };
       environment_participants = optional (message_bus != null) {
         kind = "session_environment";

@@ -34,6 +34,18 @@ let
     };
   };
   empty_exception = role_exception { };
+  declined_exception = role_exception {
+    theme = {
+      presence = "absence";
+      palette.accent = "#ffffff";
+    };
+  };
+  affirmed_exception = role_exception {
+    theme = {
+      presence = "presence";
+      palette.accent = "#ffffff";
+    };
+  };
   monospace_port.key = "flavors.(flavor).appearance.fonts.monospace";
   theme_port.key = "flavors.(flavor).appearance.theme";
   theme_path = [
@@ -118,5 +130,26 @@ in
     name = "an exception of a concern the flavor states is no error";
     outcome = (theme_concern theme stated_exception.theme).errors;
     expectation = [ ];
+  }
+  {
+    name = "an exception that states the absence of its concern declines it";
+    outcome = (theme_concern theme declined_exception.theme).value;
+    expectation = null;
+  }
+  {
+    name = "a declined concern the flavor lacks is no error";
+    outcome =
+      (theme_concern null (role_exception { theme.presence = "absence"; }).theme)
+      .errors;
+    expectation = [ ];
+  }
+  {
+    name = "an exception that states the presence lays its values over the concern";
+    outcome = (theme_concern theme affirmed_exception.theme).value;
+    expectation = theme // {
+      palette = theme.palette // {
+        accent = "#ffffff";
+      };
+    };
   }
 ]

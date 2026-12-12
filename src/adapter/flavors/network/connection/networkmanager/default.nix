@@ -6,7 +6,66 @@ let
     packages
     ports
     process
+    structure
+    type
     ;
+  inherit (structure) field;
+  inherit (cymenixos.process.structures) duration;
+  address_kind = type.enumeration (attrNames address_values);
+  address_values = {
+    preservation = "preserve";
+    permanence = "permanent";
+    randomization = "random";
+    stability = "stable";
+  };
+  hardware_address = structure "networkmanager hardware address" {
+    ethernet = field address_kind { default = "preservation"; };
+    wifi = field address_kind { default = "preservation"; };
+    scan = field (type.enumeration [
+      "randomization"
+      "permanence"
+    ]) { default = "randomization"; };
+  };
+  scan_intervals = structure "networkmanager background scan intervals" {
+    weak_signal = field duration { };
+    strong_signal = field duration { };
+  };
+  background_scan = structure "networkmanager background scan" {
+    threshold = field type.integer { };
+    intervals = field scan_intervals { };
+  };
+  supplicant = structure "networkmanager supplicant" {
+    frame_protection =
+      field (type.enumeration (attrNames frame_protection_values))
+        {
+          default = "absence";
+        };
+    background_scan = field (type.option background_scan) { default = null; };
+  };
+  frame_protection_values = {
+    absence = "0";
+    option = "1";
+    requirement = "2";
+  };
+  key_management_values = {
+    pre_shared_key = "wpa-psk";
+    simultaneous_authentication_of_equals = "sae";
+  };
+  concealment_attributes = {
+    broadcast = { };
+    concealment.hidden = true;
+  };
+  interval_seconds = interval: toString (interval.milliseconds / 1000);
+  background_scan_lines =
+    scan:
+    let
+      weak_signal = interval_seconds scan.intervals.weak_signal;
+      strong_signal = interval_seconds scan.intervals.strong_signal;
+      threshold = toString scan.threshold;
+    in
+    optional (
+      scan != null
+    ) "bgscan=\"simple:${weak_signal}:${threshold}:${strong_signal}\"";
   addressing_methods = {
     automatic = "auto";
     link_local = "link-local";
@@ -52,15 +111,15 @@ let
   device_exception = type: "except:type:${type}";
   supplicant_configuration_path = "/etc/wpa_supplicant/wpa_supplicant.conf";
   supplicant_capabilities = "+net_admin,+net_raw";
-  supplicant_lines = [
-    "ctrl_interface=/run/wpa_supplicant/control"
-    "ctrl_interface_group=wpa_supplicant"
-    "update_config=1"
-    "pmf=1"
-    "bgscan=\"simple:30:-70:3600\""
-  ];
-  supplicant_text = concatStringsSep "\n" supplicant_lines;
-  supplicant_configuration = writeText "wpa_supplicant.conf" supplicant_text;
+  supplicant_lines =
+    stated_supplicant:
+    [
+      "ctrl_interface=/run/wpa_supplicant/control"
+      "ctrl_interface_group=wpa_supplicant"
+      "update_config=1"
+      "pmf=${frame_protection_values.${stated_supplicant.frame_protection}}"
+    ]
+    ++ background_scan_lines stated_supplicant.background_scan;
   install_program = "${coreutils}/bin/install";
   mkdir_program = "${coreutils}/bin/mkdir";
   module_loader = "${kmod}/bin/modprobe";
@@ -123,6 +182,21 @@ let
     "--debug"
   ];
   authorization_port = ports.flavors.security.authorization;
+  network_action = name: "org.freedesktop.NetworkManager.${name}";
+  connection_realization = action_name: identities: {
+    resource_name = "network_connections";
+    actions = [ action_name ];
+    action_identities = map network_action identities;
+  };
+  connection_realizations = [
+    (connection_realization "connect" [ "network-control" ])
+    (connection_realization "configure" [
+      "settings.modify.system"
+      "settings.modify.own"
+      "enable-disable-network"
+      "enable-disable-wifi"
+    ])
+  ];
   bus_port = ports.flavors.services.message_bus;
   entry_placeholder = name: "(${name})";
   manifest_path = manifest_entry: concatStringsSep "." manifest_entry.path;
@@ -199,15 +273,16 @@ let
       connection = {
         id = profile_name;
         type = "wifi";
-        autoconnect = true;
+        autoconnect = network.start == "automatic";
         autoconnect-priority = network.priority;
       };
       wifi = {
         ssid = network.name;
         mode = "infrastructure";
-      };
+      }
+      // concealment_attributes.${network.visibility};
       wifi-security = {
-        key-mgmt = "wpa-psk";
+        key-mgmt = key_management_values.${network.key_management};
         psk = passphrase_text network.passphrase;
       };
       ipv4 = version_4_addressing network.addressing;
@@ -220,7 +295,7 @@ let
       connection = {
         id = profile_name;
         type = "ethernet";
-        autoconnect = true;
+        autoconnect = network.start == "automatic";
         autoconnect-priority = network.priority;
       };
       ipv4 = version_4_addressing network.addressing;
@@ -256,9 +331,14 @@ adapter {
     ports.flavors.base.hierarchy
     ports.system.storage.persistence
   ];
+  settings = structure "networkmanager" {
+    hardware_address = field hardware_address { default = { }; };
+    supplicant = field supplicant { default = { }; };
+  };
   implementation =
     {
       node,
+      settings,
       dependencies,
       entries,
       manifest,
@@ -266,6 +346,9 @@ adapter {
     }:
     let
       inherit (node) managed_device_kinds wifi ethernet;
+      address = settings.hardware_address;
+      supplicant_text = concatStringsSep "\n" (supplicant_lines settings.supplicant);
+      supplicant_configuration = writeText "wpa_supplicant.conf" supplicant_text;
       wake = cymenixos.linux.network_wake dependencies.network_interfaces;
       device_exceptions = map device_exception (
         concatMap (kind: device_types.${kind}) managed_device_kinds
@@ -289,11 +372,11 @@ adapter {
           level = "WARN";
         };
         connection = {
-          "ethernet.cloned-mac-address" = "preserve";
-          "wifi.cloned-mac-address" = "preserve";
+          "ethernet.cloned-mac-address" = address_values.${address.ethernet};
+          "wifi.cloned-mac-address" = address_values.${address.wifi};
         };
         device = {
-          "wifi.scan-rand-mac-address" = true;
+          "wifi.scan-rand-mac-address" = address.scan == "randomization";
           "wifi.backend" = "wpa_supplicant";
         };
       };
@@ -378,6 +461,7 @@ adapter {
             networkmanager
           ]
           ++ modem_packages;
+          realizations = connection_realizations;
         })
         (contribution ports.flavors.base.hierarchy {
           programs = [

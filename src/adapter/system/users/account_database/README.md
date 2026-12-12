@@ -4,8 +4,9 @@ The adapter `account_database` of the port `system.users`: the users of the syst
 database of Linux, which the hierarchy of every flavor receives as account records, each through a
 contribution addressed to its flavor. Root is always an account, with the identifier 0, the home
 `/root` and its password locked, and every account the setting `accounts` states follows with the
-home `/home/<name>`. The login shell of an account in a flavor is the `login_path` of the role
-`flavors.(flavor).session.shell` of that user in that flavor where the user has one, whose
+home `/home/<name>` and the `identifier` it declares, or where it declares none, the one the
+transition allocates and keeps. The login shell of an account in a flavor is the `login_path` of
+the role `flavors.(flavor).session.shell` of that user in that flavor where the user has one, whose
 package becomes a program of the hierarchy, else `/usr/bin/<program>` of the shell its login
 states, whose package becomes a program of the hierarchy as well, else the `login.default_path` that
 `base.userland` of that flavor states, such as `/bin/bash`. Every login shell is a path of the

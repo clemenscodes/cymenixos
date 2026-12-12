@@ -10,4 +10,4 @@ if [ -n "$wallpapers" ]; then
 fi
 configuration="$XDG_RUNTIME_DIR/hyprlock.conf"
 sed --expression "s|@wallpaper@|$wallpaper|" "@configuration@" > "$configuration"
-exec hyprlock --config "$configuration"
+exec hyprlock --config "$configuration" --grace @grace@

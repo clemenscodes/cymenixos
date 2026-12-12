@@ -5,9 +5,11 @@ let
     coreutils
     eudev
     lib
+    writeText
     writeTextDir
     ;
-  inherit (lib) unique;
+  inherit (builtins) attrValues mapAttrs;
+  inherit (lib) optional unique;
   inherit (cymenixos)
     adapter
     contribution
@@ -44,7 +46,22 @@ let
   administration_invocation =
     arguments: process.invocation "${eudev}/bin/udevadm" arguments;
   device_mapper_attribute = "dm/name";
-  start_steps = [
+  settlement_arguments =
+    settlement:
+    let
+      inherit (settlement) time_bound;
+      seconds = time_bound.milliseconds / 1000;
+    in
+    [ "settle" ] ++ optional (time_bound != null) "--timeout=${toString seconds}";
+  settlement_step =
+    settlement: predecessor:
+    process.step "device_settlement"
+      (administration_invocation (settlement_arguments settlement))
+      {
+        predecessors = [ predecessor ];
+      };
+  rule_file = name: text: writeText "${name}.rules" text;
+  start_steps = settlement: [
     (process.step "device_daemon" (process.invocation "${eudev}/bin/udevd" [
       "--daemon"
     ]) { })
@@ -58,12 +75,10 @@ let
       "--action=change"
       "--attr-match=${device_mapper_attribute}"
     ]) { predecessors = [ "device_trigger" ]; })
-    (process.step "device_settlement" (administration_invocation [ "settle" ]) {
-      predecessors = [ "device_mapper_trigger" ];
-    })
+    (settlement_step settlement "device_mapper_trigger")
   ];
   early_rules = "${eudev}/var/lib/udev/rules.d";
-  early_steps = {
+  early_steps = settlement: {
     devices = [
       (process.program_step "device_rule_directory" "${coreutils}/bin/mkdir"
         [
@@ -107,9 +122,7 @@ let
           ];
         }
       )
-      (process.step "device_settlement" (administration_invocation [ "settle" ]) {
-        predecessors = [ "device_trigger" ];
-      })
+      (settlement_step settlement "device_trigger")
     ];
     completion = [
       (process.step "device_daemon_exit" (administration_invocation [
@@ -128,9 +141,12 @@ adapter {
     ports.flavors.base.hierarchy
   ];
   implementation =
-    { contributions, ... }:
+    { node, contributions, ... }:
     let
-      rule_files = unique (contribution.values [ "rules" "files" ] contributions);
+      contributed_files = contribution.values [ "rules" "files" ] contributions;
+      machine_files = attrValues (mapAttrs rule_file node.rules);
+      rule_files = unique (contributed_files ++ machine_files);
+      inherit (node) settlement;
       rule_derivations = unique (
         contribution.values [
           "rules"
@@ -162,9 +178,11 @@ adapter {
             }
           ];
         })
-        (contribution ports.flavors.startup.init { inherit start_steps; })
+        (contribution ports.flavors.startup.init {
+          start_steps = start_steps settlement;
+        })
         (contribution ports.flavors.startup.initramfs {
-          steps = early_steps;
+          steps = early_steps settlement;
           contents = [ "${eudev}" ];
         })
       ];

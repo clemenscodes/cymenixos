@@ -22,4 +22,11 @@ condition `authentication` of a grant names and that is no entry of them, every 
 flavor that states none, and every condition the mechanism it selects cannot enforce.
 
 Its interface states `grants`, every effective grant of the flavor with the description of its
-condition and the mechanisms that realize it, which the manifest records.
+condition and the mechanisms that realize it, which the manifest records, and its `mechanism`,
+the mechanism a service asks before it admits a message on its bus or its socket, with its `name`,
+such as `polkit`, and the conditions it enforces, so a service such as libvirt hands the check of
+its clients to the authorization without knowing its adapter.
+
+A realization it receives may also name the `action_identities` of a resource, the actions of the
+authority that the service of that resource asks, so the adapter of the service states the
+actions of its own tool, and the adapter of the authorization knows no service.

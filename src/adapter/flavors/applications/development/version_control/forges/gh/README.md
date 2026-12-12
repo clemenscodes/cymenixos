@@ -4,7 +4,9 @@ The adapter `gh` of the port
 `flavors.(flavor).applications.development.version_control.forges`: the command line of
 GitHub with its extension gh-dash, the dashboard of pull requests and issues, both among the
 programs of the person, from the `packages` of its settings, `command_line` and `dashboard`. Its
-file `.config/gh/config.yml`, `foreign_code/config.yml`, reaches the repositories over ssh. gh
+file `.config/gh/config.yml`, `foreign_code/config.yml`, reaches the repositories through the
+`protocol` of the port, `ssh` or `https`, or through the protocol gh chooses by itself, where the
+port states none. gh
 starts the editor and the browser of the session, which the roles of the editor and the browser
 name. gh finds gh-dash through the link `.local/share/gh/extensions/gh-dash` to the programs of its
 package, which stays a link, since gh treats a linked extension as a local one, which it never

@@ -10,6 +10,11 @@ let
         inherit value;
       }
     );
+  filled_keyboard =
+    (cymenixos.filling {
+      type = console.settings;
+      value = { };
+    }).keyboard;
 in
 [
   {
@@ -23,19 +28,38 @@ in
     expectation = "activation";
   }
   {
-    name = "a keyboard with a layout conforms";
-    outcome = errors { keyboard.layout = "de"; };
+    name = "the console reads the keyboard of every user of the flavor";
+    outcome = console.dependencies.keyboard.variant;
+    expectation = "map";
+  }
+  {
+    name = "a console states no exception of the keyboard by default";
+    outcome = errors { };
     expectation = [ ];
   }
   {
-    name = "a console without its keyboard misses a field";
-    outcome = errors { };
-    expectation = [ "field_absence" ];
+    name = "a keyboard of the console states nothing by default, so it follows the keyboard";
+    outcome = {
+      inherit (filled_keyboard)
+        presence
+        model
+        layout
+        variant
+        options
+        ;
+    };
+    expectation = {
+      presence = null;
+      model = null;
+      layout = null;
+      variant = null;
+      options = null;
+    };
   }
   {
-    name = "a keyboard without its layout misses a field";
-    outcome = errors { keyboard = { }; };
-    expectation = [ "field_absence" ];
+    name = "a layout of the console alone conforms";
+    outcome = errors { keyboard.layout = "de"; };
+    expectation = [ ];
   }
   {
     name = "a layout that is a number is no text";
@@ -47,9 +71,26 @@ in
     outcome = errors {
       keyboard = {
         layout = "de";
-        variant = "nodeadkeys";
+        size = 300;
       };
     };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "a model, a variant and options of the keyboard conform";
+    outcome = errors {
+      keyboard = {
+        model = "pc105";
+        layout = "de";
+        variant = "nodeadkeys";
+        options = [ "ctrl:nocaps" ];
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a console declines the keyboard of the flavor by its absence";
+    outcome = errors { keyboard.presence = "absence"; };
+    expectation = [ ];
   }
 ]

@@ -40,10 +40,15 @@ in
     expectation = null;
   }
   {
-    name = "the catalog offers the stable releases by default";
+    name = "the catalog offers the stable releases and refreshes every hour by default";
     outcome = (filled_settings { }).catalog;
     expectation = {
       stage = "stable_release";
+      refresh = {
+        hour = null;
+        minute = 0;
+        delay_bound.milliseconds = 3600000;
+      };
     };
   }
   {

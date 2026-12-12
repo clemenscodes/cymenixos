@@ -21,6 +21,11 @@ let
     system = "x86_64-linux";
     builder = "/bin/sh";
   };
+  file = "/fonts/Iosevka-Regular.ttf";
+  features = {
+    ligatures = "presence";
+    icons = "presence";
+  };
 in
 [
   {
@@ -49,11 +54,11 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the monospaced font offers its family, its size and its files";
+    name = "the monospaced font offers its family, its size, its files and its features";
     outcome = errors font.interface {
       family = "Iosevka";
       size = 12;
-      inherit package;
+      inherit package file features;
     };
     expectation = [ ];
   }
@@ -61,7 +66,7 @@ in
     name = "the monospaced font without its family misses a field";
     outcome = errors font.interface {
       size = 12;
-      inherit package;
+      inherit package file features;
     };
     expectation = [ "field_absence" ];
   }
@@ -71,6 +76,7 @@ in
       family = "Iosevka";
       size = 12;
       package = "iosevka";
+      inherit file features;
     };
     expectation = [ "type_mismatch" ];
   }

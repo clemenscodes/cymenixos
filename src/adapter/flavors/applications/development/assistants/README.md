@@ -7,9 +7,14 @@ list of adapters side by side: its node selects them by their names in `adapter`
 selects is an instance of its own at `adapters.<name>`.
 
 Every assistant reads the theme of the appearance of its user, `flavors.(flavor).appearance.theme`,
-where the flavor has one. The setting `appearance` is the exception of the appearance for the
+where the flavor has one, and the notifications of its session,
+`flavors.(flavor).session.desktop.notifications`, where the flavor serves them through that port, so
+an assistant announces its events on the desktop only where a center of notifications shows them.
+The setting `appearance` is the exception of the appearance for the
 assistants: every field of the theme, the cursor and the fonts it states replaces that of the flavor
-for them alone, and none is stated by default. The setting `instructions` is the text every
+for them alone, and none is stated by default. The setting `notifications`, `presence` or
+`absence`, states whether the assistants announce their events on the desktop; it is none by
+default, so they follow the port. The setting `instructions` is the text every
 assistant of the person reads as the instructions of its user, such as `CLAUDE.md` or `AGENTS.md`,
 or none, the default.
 

@@ -2,18 +2,21 @@
 let
   inherit (cymenixos)
     cost
+    filling
     presence
     type
     ;
   port = cymenixos.tree.ports.flavors.session.shell.selection;
-  setting_errors =
-    value:
+  type_errors =
+    structure_type: value:
     map (stated_error: stated_error.variant) (
       type.errors {
-        type = port.settings;
+        type = structure_type;
         inherit value;
       }
     );
+  setting_errors = type_errors port.settings;
+  interface_errors = type_errors port.interface;
 in
 [
   {
@@ -48,14 +51,32 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "a tool of selection of the shell receives and offers nothing";
-    outcome = {
-      inherit (port) reception;
-      inherit (port.interface) fields;
+    name = "a flavor names no default tool of selection by default";
+    outcome =
+      (filling {
+        type = port.settings;
+        value = { };
+      }).default_selector;
+    expectation = null;
+  }
+  {
+    name = "a tool of selection of the shell receives nothing";
+    outcome = port.reception;
+    expectation = null;
+  }
+  {
+    name = "a tool of selection offers its pickers of files and of lines";
+    outcome = interface_errors {
+      pickers = {
+        files = "/bin/fzf-files";
+        lines = "/bin/fzf-lines";
+      };
     };
-    expectation = {
-      reception = null;
-      fields = { };
-    };
+    expectation = [ ];
+  }
+  {
+    name = "a tool of selection without its picker of lines misses a field";
+    outcome = interface_errors { pickers.files = "/bin/fzf-files"; };
+    expectation = [ "field_absence" ];
   }
 ]

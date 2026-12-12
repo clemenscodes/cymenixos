@@ -1,14 +1,22 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) concatStringsSep;
+  inherit (builtins)
+    concatStringsSep
+    filter
+    foldl'
+    listToAttrs
+    ;
   inherit (packages)
     lib
     writeText
     xdg-desktop-portal
-    xdg-desktop-portal-gtk
-    xdg-desktop-portal-hyprland
     ;
-  inherit (lib) concatStrings mapAttrsToList optional;
+  inherit (lib)
+    concatStrings
+    mapAttrsToList
+    optional
+    unique
+    ;
   inherit (cymenixos)
     adapter
     contribution
@@ -17,50 +25,39 @@ let
     structure
     type
     ;
+  inherit (ports.flavors.display) portals;
+  inherit (portals.reception.structure.fields) backends;
   inherit (structure) field;
-  backend_settings = structure "portal preference backends" {
-    defaults = field (type.list type.text) { };
-    interfaces = field (type.map (type.list type.text)) { default = { }; };
-  };
-  preference = structure "portal preference" {
-    desktop = field (type.option type.text) { default = null; };
-    backends = field backend_settings { };
-  };
-  default_preferences = [
-    {
-      desktop = "hyprland";
-      backends = {
-        defaults = [
-          "hyprland"
-          "gtk"
-        ];
-        interfaces = { };
-      };
-    }
-  ];
   backend_line =
     interface: backend_names:
     "${interface}=${concatStringsSep ";" backend_names}\n";
-  preference_file =
-    portal_preference:
+  backend_name = backend: backend.name;
+  default_presence = backend: backend.interfaces == [ ];
+  interface_backends =
+    table: backend:
     let
-      inherit (portal_preference) desktop backends;
-      file_name =
-        if desktop == null then "portals.conf" else "${desktop}-portals.conf";
-      default_line = backend_line "default" backends.defaults;
-      interface_lines = mapAttrsToList backend_line backends.interfaces;
-      text = concatStrings (
-        [
-          "[preferred]\n"
-          default_line
-        ]
-        ++ interface_lines
-      );
+      interface_entry = interface: {
+        name = interface;
+        value = (table.${interface} or [ ]) ++ [ backend.name ];
+      };
+      entries = map interface_entry backend.interfaces;
     in
-    {
-      path = "/etc/xdg/xdg-desktop-portal/${file_name}";
-      source = "${writeText file_name text}";
-    };
+    table // listToAttrs entries;
+  preference_text =
+    file_backends:
+    let
+      default_names = map backend_name (filter default_presence file_backends);
+      interfaces = foldl' interface_backends { } file_backends;
+      default_lines = optional (default_names != [ ]) (
+        backend_line "default" default_names
+      );
+      interface_lines = mapAttrsToList backend_line interfaces;
+    in
+    concatStrings ([ "[preferred]\n" ] ++ default_lines ++ interface_lines);
+  preference_file = file_name: file_backends: {
+    path = "/etc/xdg/xdg-desktop-portal/${file_name}";
+    source = "${writeText file_name (preference_text file_backends)}";
+  };
   openings = type.enumeration [
     "application"
     "portal"
@@ -71,32 +68,44 @@ let
   };
 in
 adapter {
-  port = ports.flavors.display.portals;
+  port = portals;
   name = "xdg_desktop_portal";
   receivers = [ ports.flavors.base.hierarchy ];
   settings = structure "xdg_desktop_portal" {
     frontend = field type.derivation { default = xdg-desktop-portal; };
-    backends = field (type.list type.derivation) {
-      default = [
-        xdg-desktop-portal-hyprland
-        xdg-desktop-portal-gtk
-      ];
-    };
-    preferences = field (type.list preference) {
-      default = default_preferences;
-    };
+    inherit backends;
     opening = field openings { default = "application"; };
   };
   implementation =
-    { settings, ... }:
+    { settings, contributions, ... }:
     let
       portal_opening = settings.opening == "portal";
+      received_backends = contribution.values [ "backends" ] contributions;
+      all_backends = unique (settings.backends ++ received_backends);
+      desktop_backend = backend: backend.desktop != null;
+      generic_backend = backend: backend.desktop == null;
+      generic_backends = filter generic_backend all_backends;
+      desktop_name = backend: backend.desktop;
+      desktops = unique (map desktop_name (filter desktop_backend all_backends));
+      desktop_file =
+        desktop:
+        let
+          own_backend = backend: backend.desktop == desktop;
+          own_backends = filter own_backend all_backends;
+        in
+        preference_file "${desktop}-portals.conf" (own_backends ++ generic_backends);
+      generic_files = optional (generic_backends != [ ]) (
+        preference_file "portals.conf" generic_backends
+      );
+      configuration_files = map desktop_file desktops ++ generic_files;
+      backend_package = backend: backend.package;
+      backend_packages = unique (map backend_package all_backends);
     in
     {
       contributions = [
         (contribution ports.flavors.base.hierarchy {
-          programs = [ settings.frontend ] ++ settings.backends;
-          configuration_files = map preference_file settings.preferences;
+          programs = [ settings.frontend ] ++ backend_packages;
+          inherit configuration_files;
           session_variables = optional portal_opening opening_variable;
         })
       ];

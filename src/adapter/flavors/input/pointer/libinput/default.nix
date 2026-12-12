@@ -11,6 +11,16 @@ adapter {
   implementation =
     { node, ... }:
     {
-      interface = { inherit (node) acceleration scrolling; };
+      interface = {
+        inherit (node)
+          acceleration
+          scrolling
+          tapping
+          handedness
+          typing
+          middle_button
+          click
+          ;
+      };
     };
 }

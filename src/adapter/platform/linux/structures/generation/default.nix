@@ -50,6 +50,7 @@ let
   activation_work = structure "activation work" {
     accounts = list_field account_record;
     programs = list_field type.derivation;
+    program_caches = list_field type.text;
     package_outputs = list_field type.text;
     links = list_field concepts.managed_link;
     graphical_session_programs = list_field type.text;

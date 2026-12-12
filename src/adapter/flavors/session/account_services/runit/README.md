@@ -12,7 +12,7 @@ elogind first makes the directory as root and then mounts a file system of its o
 belongs to the account, and a service started in between would run in the directory the mount
 then hides. Where the interface of the login states that it creates no runtime directory, as
 agetty does, or the flavor has no login, the stack of authentication receives a participant of the
-kind `runtime_directory`, `pam_rundir`, which creates the directory at the first session of an
+kind `runtime_directory` with the module `pam_rundir` of its package, which creates the directory at the first session of an
 account, names it in `XDG_RUNTIME_DIR` and removes it at its last session. The supervision then
 runs the program `account-session` as the account through `setpriv`, with its runtime directory,
 the variables of `/etc/environment`, of `/etc/profile` and of `$HOME/.profile`, the programs of its

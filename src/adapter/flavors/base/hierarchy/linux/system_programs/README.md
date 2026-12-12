@@ -10,4 +10,6 @@ hierarchy receives as `cymenixos.linux.paths.font_cache`, so a program finds wha
 expects below `/usr/share` and fontconfig reads no font file to list them. `fc-cache` builds that
 cache under a root of its own whose `usr` is the environment, after every directory below
 `share/fonts` has the time of change of the store, so fontconfig finds the cache valid for
-`/usr/share/fonts` on the machine. Its configuration for that run is `foreign_code/fonts.conf`.
+`/usr/share/fonts` on the machine. Its configuration for that run is `foreign_code/fonts.conf`. Every program of the
+`program_caches` the hierarchy receives runs last, with the path of the environment as its
+argument, so a port that brings the tool of a cache builds it into the environment.

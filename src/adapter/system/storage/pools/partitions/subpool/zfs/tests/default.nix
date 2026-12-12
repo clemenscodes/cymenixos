@@ -51,6 +51,17 @@ let
   plain = outcome { };
   grub = outcome { setting_values.compatibility = "grub"; };
   grub_creation = grub.interface.installation.creation;
+  plain_creation = plain.interface.installation.creation;
+  property_creation =
+    (outcome {
+      setting_values.properties = {
+        pool.ashift = "12";
+        file_system = {
+          compression = "zstd";
+          xattr = "sa";
+        };
+      };
+    }).interface.installation.creation;
   hierarchy_value =
     result:
     let
@@ -104,7 +115,7 @@ in
       + "whose file every machine of the pool keeps";
     outcome = {
       inherit (grub.interface) compatibility;
-      creation = presence ".*zpool create -o ashift=12 .*-o compatibility=grub .*" grub_creation;
+      creation = presence ".*zpool create .*-o compatibility=grub .*" grub_creation;
       file = presence ".*install -D --mode=0644 .*/etc/zfs/compatibility.d/grub.*" grub_creation;
       configuration =
         map (file: file.path)
@@ -115,6 +126,30 @@ in
       creation = true;
       file = true;
       configuration = [ "/etc/zfs/compatibility.d/grub" ];
+    };
+  }
+  {
+    name = "a pool without properties is created with the properties ZFS chooses itself";
+    outcome = {
+      pool = presence ".*ashift.*" plain_creation;
+      file_system = presence ".*(compression|acltype|xattr|atime).*" plain_creation;
+      mount = presence ".*-O mountpoint=none -O canmount=off .*" plain_creation;
+    };
+    expectation = {
+      pool = false;
+      file_system = false;
+      mount = true;
+    };
+  }
+  {
+    name = "the properties a machine declares reach the creation of its pool";
+    outcome = {
+      pool = presence ".*zpool create .*-o 'ashift=12' .*" property_creation;
+      file_system = presence ".*-O 'compression=zstd' -O 'xattr=sa' .*" property_creation;
+    };
+    expectation = {
+      pool = true;
+      file_system = true;
     };
   }
   {

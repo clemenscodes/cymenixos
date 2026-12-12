@@ -7,14 +7,9 @@
   "debug.terminal.clearBeforeReusing": true,
   "dioxus.formatOnSave": "followFormatOnSave",
   "editor.cursorBlinking": "solid",
-  "editor.fontLigatures": true,
-  "editor.formatOnSave": true,
   "editor.inlayHints.enabled": "off",
   "editor.letterSpacing": -0.5,
   "editor.linkedEditing": true,
-  "editor.minimap.enabled": false,
-  "editor.scrollbar.horizontal": "hidden",
-  "editor.scrollbar.vertical": "hidden",
   "editor.semanticTokenColorCustomizations": {
     "rules": {
       "enum:haskell": {
@@ -100,9 +95,6 @@
     "asvetliakov.vscode-neovim": 1
   },
   "extensions.ignoreRecommendations": true,
-  "files.autoSave": "off",
-  "files.autoSaveDelay": 300,
-  "files.eol": "\n",
   "git.ignoreLimitWarning": true,
   "git.ignoreMissingGitWarning": true,
   "git.openRepositoryInParentFolders": "never",
@@ -111,19 +103,13 @@
   "nixEnvSelector.suggestion": false,
   "nixEnvSelector.useFlakes": true,
   "redhat.telemetry.enabled": false,
-  "security.workspace.trust.banner": "never",
-  "security.workspace.trust.untrustedFiles": "open",
   "terminal.explorerKind": "external",
   "terminal.integrated.allowMnemonics": true,
   "terminal.integrated.altClickMovesCursor": false,
-  "terminal.integrated.copyOnSelection": true,
   "terminal.integrated.cursorBlinking": true,
   "terminal.integrated.enableMultiLinePasteWarning": "never",
   "terminal.integrated.env.linux": {},
-  "terminal.integrated.fontLigatures.enabled": true,
   "terminal.integrated.macOptionIsMeta": true,
-  "terminal.integrated.persistentSessionScrollback": 10000,
-  "terminal.integrated.scrollback": 50000,
   "terminal.integrated.shellIntegration.history": 1000,
   "terminal.integrated.smoothScrolling": true,
   "testing.alwaysRevealTestOnStateChange": true,
@@ -140,7 +126,5 @@
   "vscode-neovim.neovimClean": false,
   "vsicons.dontShowNewVersionMessage": true,
   "whichkey.sortOrder": "alphabetically",
-  "workbench.colorTheme": "One Dark Darker",
-  "workbench.iconTheme": "vscode-icons",
   "workbench.startupEditor": "none"
 }

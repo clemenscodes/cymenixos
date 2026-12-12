@@ -1,9 +1,10 @@
 { cymenixos }:
 let
-  inherit (builtins) mapAttrs;
+  inherit (builtins) attrNames mapAttrs;
   inherit (cymenixos.tree.ports.flavors.applications.network)
     virtual_private_network
     ;
+  inherit (cymenixos) filling;
   marker_name = marker: marker.name;
   dependency_key = _: dependency: dependency.port.key;
 in
@@ -25,9 +26,38 @@ in
   }
   {
     name = "the program of a person controls the virtual private network of the machine";
-    outcome = mapAttrs dependency_key virtual_private_network.dependencies;
+    outcome = {
+      inherit (mapAttrs dependency_key virtual_private_network.dependencies)
+        virtual_private_network
+        ;
+    };
     expectation = {
       virtual_private_network = "flavors.(flavor).network.virtual_private_network";
+    };
+  }
+  {
+    name = "the program of the network reads the region, the notifications and the panels";
+    outcome = attrNames virtual_private_network.dependencies;
+    expectation = [
+      "notifications"
+      "panels"
+      "region"
+      "virtual_private_network"
+    ];
+  }
+  {
+    name = "the program of the network keeps its startup and notifications by default";
+    outcome = filling {
+      type = virtual_private_network.settings;
+      value = { };
+    };
+    expectation = {
+      startup.minimization = null;
+      notifications = null;
+      region = filling {
+        type = cymenixos.region.structures.exception;
+        value = { };
+      };
     };
   }
 ]

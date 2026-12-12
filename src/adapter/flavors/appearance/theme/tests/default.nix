@@ -44,15 +44,24 @@ let
     foreground = "#ffffff";
     accent = "#ff0000";
     selection = "#111111";
+    surface = "#121212";
+    overlay = "#00000080";
     border = "#222222";
     shadow = "#333333";
     subtext = "#444444";
+    hint = "#4a4a4a";
     highlight = "#555555";
     inherit states terminal;
   };
   interface = {
     name = "Night";
+    identity = {
+      family = "night";
+      variant = "dark";
+      accent = "red";
+    };
     mode = "dark_mode";
+    shape.corner_radius = null;
     inherit palette;
   };
   partial_states = removeAttrs states [ "warning" ];
@@ -80,7 +89,7 @@ in
     expectation = null;
   }
   {
-    name = "a theme states its name, its mode and its palette";
+    name = "a theme states its name, its identity, its mode, its palette and its shape";
     outcome = errors interface;
     expectation = [ ];
   }
@@ -122,5 +131,29 @@ in
       interface // { palette = removeAttrs palette [ "terminal" ]; }
     );
     expectation = [ "field_absence" ];
+  }
+  {
+    name = "a theme without its identity misses a field";
+    outcome = errors (removeAttrs interface [ "identity" ]);
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "the theme states no corner radius by default";
+    outcome =
+      (cymenixos.filling {
+        type = theme.settings;
+        value = { };
+      }).shape.corner_radius;
+    expectation = null;
+  }
+  {
+    name = "the corner radius of a theme is a number, never a text";
+    outcome = map error_variant (
+      type.errors {
+        type = theme.settings;
+        value.shape.corner_radius = "round";
+      }
+    );
+    expectation = [ "type_mismatch" ];
   }
 ]

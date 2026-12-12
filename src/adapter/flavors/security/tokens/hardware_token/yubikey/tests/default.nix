@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    baseNameOf
     filter
     head
     match
@@ -8,24 +9,80 @@ let
     ;
   yubikey =
     cymenixos.tree.nodes."flavors/security/tokens/hardware_token".adapters.yubikey;
-  yielded = yubikey.implementation {
-    node = { };
-    settings = { };
-    contributions = [ ];
+  served =
+    dependencies: notifications:
+    yubikey.implementation {
+      node = { inherit notifications; };
+      settings = { };
+      inherit dependencies;
+      contributions = [ ];
+    };
+  silence = {
+    notifications = { };
+    panels = { };
   };
+  service.sender = "/bin/notify-send";
+  center = silence // {
+    notifications.alice = service;
+  };
+  panel_center = silence // {
+    panels."alice.panel".notifications = service;
+  };
+  declared = served silence;
   receiver_key = contribution: contribution.receiver.key;
   receiving = key: contribution: receiver_key contribution == key;
-  value_for = key: (head (filter (receiving key) yielded.contributions)).value;
+  value_in =
+    yielded: key: (head (filter (receiving key) yielded.contributions)).value;
+  yielded = declared null;
+  value_for = value_in yielded;
   devices = value_for "flavors.(flavor).hardware.devices";
-  account_services = value_for "flavors.(flavor).session.account_services";
   hierarchy = value_for "flavors.(flavor).base.hierarchy";
   store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
   package_name = package: (parseDrvName (store_name "${package}")).name;
-  detector = head account_services.services.graphical_session;
+  detector_in =
+    stated_yield:
+    head (value_in stated_yield "flavors.(flavor).session.account_services")
+      .services.graphical_session;
+  detector = detector_in yielded;
+  presence_detector = detector_in (declared "presence");
+  center_detector = detector_in (served center null);
+  panel_detector = detector_in (served panel_center null);
+  absence_detector = detector_in (served center "absence");
 in
 [
   {
-    name = "a yubikey declares no setting and runs nothing as root on its arrival";
+    name = "a yubikey offers libykcs11 of yubico-piv-tool as its module of pkcs11";
+    outcome = baseNameOf yielded.interface.pkcs11_module;
+    expectation = "libykcs11.so";
+  }
+  {
+    name = "a yubikey shows no notification of a touch where no user has notifications";
+    outcome = detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_NOTIFY;
+    expectation = "";
+  }
+  {
+    name = "a yubikey shows a notification of a touch where a user has a center of notifications";
+    outcome = center_detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_NOTIFY;
+    expectation = "1";
+  }
+  {
+    name = "a yubikey shows a notification of a touch where a panel serves the notifications";
+    outcome = panel_detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_NOTIFY;
+    expectation = "1";
+  }
+  {
+    name = "a stated absence of notifications keeps a center of a user away from the detector";
+    outcome = absence_detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_NOTIFY;
+    expectation = "";
+  }
+  {
+    name = "a stated presence of notifications reaches the touch detector";
+    outcome =
+      presence_detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_NOTIFY;
+    expectation = "1";
+  }
+  {
+    name = "a yubikey declares no settings of its own";
     outcome = yubikey.settings.fields;
     expectation = { };
   }
@@ -39,11 +96,11 @@ in
     ];
   }
   {
-    name = "a yubikey hands the devices the rules of personalization and scdaemon";
+    name = "a yubikey hands the devices the rules of personalization and of the token readers";
     outcome = map package_name devices.rules.derivations;
     expectation = [
       "yubikey-personalization"
-      "scdaemon-udev-rules"
+      "token-reader-udev-rules"
     ];
   }
   {
@@ -52,9 +109,9 @@ in
     expectation = "yubikey_touch_detector";
   }
   {
-    name = "the touch detector notifies through the library of notifications";
-    outcome = detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_LIBNOTIFY;
-    expectation = "1";
+    name = "the touch detector never uses the switch of libnotify, which it deprecates";
+    outcome = detector.invocation.environment ? YUBIKEY_TOUCH_DETECTOR_LIBNOTIFY;
+    expectation = false;
   }
   {
     name =
@@ -64,7 +121,7 @@ in
     expectation = "1";
   }
   {
-    name = "a yubikey hands the hierarchy the tools of the keys";
+    name = "a yubikey hands the hierarchy the tools of the keys and leaves gnupg to the key agent";
     outcome = map package_name hierarchy.programs;
     expectation = [
       "python3.14-yubikey-manager"
@@ -72,7 +129,6 @@ in
       "yubikey-touch-detector"
       "yubioath-flutter"
       "yubico-piv-tool"
-      "gnupg"
     ];
   }
 ]

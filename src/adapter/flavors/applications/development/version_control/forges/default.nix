@@ -8,7 +8,7 @@ let
     structure
     type
     ;
-  inherit (structure) field list_field;
+  inherit (structure) field list_field option_field;
   inherit (cymenixos.process) structures;
   credential = structure "credential" {
     address = field type.text { };
@@ -22,6 +22,12 @@ port {
   dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
   settings = structure "forge" {
     appearance = field cymenixos.appearance.structures.exception { default = { }; };
+    protocol = option_field (
+      type.enumeration [
+        "ssh"
+        "https"
+      ]
+    );
   };
   interface = structure "forge interface" {
     credentials = list_field credential;

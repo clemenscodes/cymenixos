@@ -1,21 +1,57 @@
 {
   "palette": {
-    "background": "#4A3C63",
-    "foreground": "#ffffff",
-    "accent": "#D8C1C4",
-    "selection": "#58505E",
-    "border": "#6272a4",
-    "shadow": "#58505E",
-    "subtext": "#6272a4",
-    "highlight": "#D8C1C4",
+    "background": "#202020",
+    "foreground": "#e0e0e0",
+    "accent": "#808080",
+    "selection": "#404040",
+    "surface": "#2c2c2c",
+    "border": "#808080",
+    "shadow": "#101010",
+    "subtext": "#a0a0a0",
+    "highlight": "#505050",
+    "overlay": "#00000080",
     "states": {
-      "error": "#ff5555",
-      "success": "#50fa7b",
-      "warning": "#f1fa8c"
+      "error": "#d04040",
+      "success": "#40a040",
+      "warning": "#d0a040"
+    },
+    "terminal": {
+      "regular_colors": {
+        "black": "#202020",
+        "red": "#d04040",
+        "green": "#40a040",
+        "yellow": "#d0a040",
+        "blue": "#4070d0",
+        "magenta": "#a040a0",
+        "cyan": "#40a0a0",
+        "white": "#e0e0e0"
+      },
+      "bright_colors": {
+        "black": "#606060",
+        "red": "#e06060",
+        "green": "#60c060",
+        "yellow": "#e0c060",
+        "blue": "#6090e0",
+        "magenta": "#c060c0",
+        "cyan": "#60c0c0",
+        "white": "#ffffff"
+      },
+      "borders": {
+        "focus": "#808080",
+        "rest": "#404040"
+      },
+      "tabs": {
+        "focus": "#808080",
+        "rest": "#404040"
+      },
+      "marks": []
     }
   },
   "font": {
     "family": "monospace",
-    "size": 16
+    "size": 12
+  },
+  "shape": {
+    "corner_radius": 12
   }
 }

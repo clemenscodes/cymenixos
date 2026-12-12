@@ -17,7 +17,7 @@ let
     start:
     error.mismatch.type {
       path = [ "adapter" ];
-      expectation = "a firmware that starts the efi_application, as UEFI";
+      expectation = "a firmware that starts the efi_application";
       finding = "a firmware that starts the ${start}";
     };
   mount_error =
@@ -69,7 +69,12 @@ adapter {
         ++ optional (stated_mount_point == null) (mount_error system_place);
       startup_signature = dependencies.signature or null;
       menu_outcome = menu.outcome {
-        inherit node settings contributions;
+        inherit
+          node
+          settings
+          contributions
+          dependencies
+          ;
         efi_loader = "${installation_code.efi_system}/EFI/BOOT/BOOTX64.EFI";
         firmware_setup = true;
         inherit (settings.firmware) confirmed_drivers;

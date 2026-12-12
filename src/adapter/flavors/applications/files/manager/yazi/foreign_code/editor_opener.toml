@@ -1,0 +1,5 @@
+
+[[opener.edit]]
+desc = "Edit with the editor"
+@surface@
+run = "@editor@ %s"

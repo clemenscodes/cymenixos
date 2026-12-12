@@ -21,6 +21,6 @@ creates the state of the daemon below `/var/lib/fwupd` and its cache below `/var
 where they are absent.
 
 The task scheduler of the flavor, `flavors.(flavor).services.task_scheduler`, receives the task
-`firmware-catalog`, which refreshes the catalog through `fwupdmgr refresh` every hour, within an
-hour after its full hour at random. A person refreshes it at any time with `fwupdmgr refresh`, which
+`firmware-catalog`, which refreshes the catalog through `fwupdmgr refresh` at the `refresh` of the
+catalog of the port. A person refreshes it at any time with `fwupdmgr refresh`, which
 every active session may do, and `fwupdmgr update` installs the firmware it offers.

@@ -15,6 +15,16 @@ let
     optionalString
     ;
   grub = callPackage ./grub { };
+  rescue_names = [
+    "font.pf2"
+    "font.pf2.sig"
+    "grub.cfg"
+    "grub.cfg.sig"
+    "kernel"
+    "kernel.sig"
+    "initramfs"
+    "initramfs.sig"
+  ];
   kernel = callPackage ./rescue_kernel { };
   grub_modules = [
     "ahci"
@@ -150,16 +160,7 @@ let
         + sign "$work/grub.cfg"
         + sign "$work/kernel"
         + sign "$work/initramfs";
-      rescue_files = [
-        "font.pf2"
-        "font.pf2.sig"
-        "grub.cfg"
-        "grub.cfg.sig"
-        "kernel"
-        "kernel.sig"
-        "initramfs"
-        "initramfs.sig"
-      ];
+      rescue_files = rescue_names;
       file_addition = name: ''
         cbfstool "$output" add -f "$work/${name}" -n rescue/${name} -t raw
       '';
@@ -203,16 +204,55 @@ let
       cbfstool "$output" add-payload -f "$work/grub.elf" -n ${payload} -c lzma
       ${concatStringsSep "" (map file_addition rescue_files)}echo "flash-writer: $output written"
     '';
+  kernel_writer_text =
+    node: stated_payload:
+    let
+      payload = node.payload_name;
+    in
+    ''
+      source_image="$1"
+      output="$2"
+      install --mode 0600 "$source_image" "$output"
+      ${protection_text (node.protection or null)}      for name in ${payload} ${
+        concatStringsSep " " (map (name: "rescue/${name}") rescue_names)
+      }; do
+        if cbfstool "$output" print | grep --quiet "^$name "; then
+          cbfstool "$output" remove -n "$name"
+        fi
+      done
+      cbfstool "$output" add-payload -f ${stated_payload.kernel} \
+        -I ${stated_payload.initramfs} -C ${escapeShellArg stated_payload.command_line} \
+        -n ${payload}
+      echo "flash-writer: $output written"
+    '';
+  menu_error = error.mismatch.type {
+    path = [ "menu" ];
+    expectation = "the menu of the GRUB in the flash, with its password hash";
+    finding = "no menu";
+  };
 in
 adapter {
   port = ports.system.hardware.firmware.flash;
   name = "coreboot";
   implementation =
-    { node, ... }:
-    {
-      errors = optional (
-        (node.protection or null) != null && node.payload_name != "fallback/payload"
-      ) payload_error;
-      interface.writer = callPackage ./writer { text = writer_text node; };
-    };
+    { node, dependencies, ... }:
+    let
+      stated_payload = (dependencies.bootloader or { }).payload or null;
+      text =
+        if stated_payload == null then
+          writer_text node
+        else
+          kernel_writer_text node stated_payload;
+      errors =
+        optional (
+          (node.protection or null) != null && node.payload_name != "fallback/payload"
+        ) payload_error
+        ++ optional (stated_payload == null && node.menu == null) menu_error;
+    in
+    if errors != [ ] then
+      { inherit errors; }
+    else
+      {
+        interface.writer = callPackage ./writer { inherit text; };
+      };
 }

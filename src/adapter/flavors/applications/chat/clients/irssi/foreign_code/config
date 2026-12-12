@@ -2,29 +2,16 @@ settings = {
   core = {
     settings_autosave = "no";
   };
-};
+@interface_settings@};
 
 aliases = {
 };
 
 chatnets = {
-  liberachat = {
-    type = "IRC";
-    nick = "@nick@";
-    autosendcmd = "";
-  };
-};
+@chatnets@};
 
 servers = (
-  {
-    chatnet = "liberachat";
-    address = "irc.libera.chat";
-    port = "6697";
-    use_ssl = "yes";
-    ssl_verify = "yes";
-    autoconnect = "yes";
-  }
-);
+@servers@);
 
 channels = (
-);
+@channels@);

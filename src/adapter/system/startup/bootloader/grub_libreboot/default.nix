@@ -15,7 +15,7 @@ let
     start:
     error.mismatch.type {
       path = [ "adapter" ];
-      expectation = "a firmware that starts the grub_configuration, as Libreboot";
+      expectation = "a firmware that starts the grub_configuration";
       finding = "a firmware that starts the ${start}";
     };
 in
@@ -36,7 +36,14 @@ adapter {
     let
       inherit (dependencies.firmware) start;
       errors = optional (start != "grub_configuration") (start_error start);
-      menu_outcome = menu.outcome { inherit node settings contributions; };
+      menu_outcome = menu.outcome {
+        inherit
+          node
+          settings
+          contributions
+          dependencies
+          ;
+      };
       outcome = {
         interface = menu_outcome.interface // {
           installation = {

@@ -1,11 +1,11 @@
-
-[theme]
-name = "@theme_name@"
-
 [theme.custom]
 accent = "@accent@"
 active_row_bg = "@selection@"
+blue = "@regular_blue@"
 green = "@success@"
+mauve = "@tab_focus@"
+overlay0 = "@border_rest@"
+overlay1 = "@hint@"
 panel_bg = "@background@"
 red = "@error@"
 selection_bg = "@selection@"
@@ -13,5 +13,7 @@ sidebar_bg = "@shadow@"
 subtext0 = "@subtext@"
 surface0 = "@selection@"
 surface1 = "@border@"
+surface_dim = "@surface@"
+teal = "@regular_cyan@"
 text = "@foreground@"
 yellow = "@warning@"

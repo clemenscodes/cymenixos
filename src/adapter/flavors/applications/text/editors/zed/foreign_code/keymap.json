@@ -42,7 +42,7 @@
       "space g g": [
         "task::Spawn",
         {
-          "task_name": "lazygit"
+          "task_name": "version control"
         }
       ],
       "space i": "workspace::Save",

@@ -15,11 +15,21 @@ let
     concatStringsSep
     foldl'
     listToAttrs
+    readFile
+    replaceStrings
     ;
-  inherit (packages) lib writeText;
+  inherit (packages)
+    lib
+    poppler-utils
+    writeShellApplication
+    writeText
+    ;
   inherit (lib)
     escapeShellArgs
+    filterAttrs
+    getExe
     mapNullable
+    optional
     optionalAttrs
     recursiveUpdate
     ;
@@ -27,6 +37,8 @@ let
   inherit (structure) field;
   inherit (ports) preferences;
   inherit (ports.flavors.applications) keys mail text;
+  inherit (ports.flavors.security) keyring;
+  inherit (structure) list_field option_field;
   git_packages = structure "git packages" {
     version_control = field type.derivation { default = packages.gitFull; };
     branching = field type.derivation { default = packages.gitflow; };
@@ -42,6 +54,21 @@ let
       (escapeShellArgs argument_texts)
     ];
   forge_credentials = forge: forge.credentials;
+  keyring_helpers.secret_service = "libsecret";
+  keyring_helper =
+    stated_keyring:
+    if stated_keyring == null then
+      null
+    else
+      keyring_helpers.${stated_keyring.protocol} or null;
+  credential_helper =
+    store: stated_keyring:
+    if store == "none" then
+      null
+    else if store != null then
+      store
+    else
+      keyring_helper stated_keyring;
   comparison_tool = "editor";
   editor_comparison = interface: interface.comparison;
   file_variables = {
@@ -87,29 +114,65 @@ let
       sendmailCmd = submission_program;
     };
   };
-  prompt_sections = {
-    prompt = false;
-    guiDefault = false;
+  value_presence = _: value: value != null;
+  present_entries = filterAttrs value_presence;
+  section_presence = _: section: section != { };
+  present_sections = filterAttrs section_presence;
+  pulling_entries = {
+    merge.rebase = false;
+    rebase.rebase = true;
+    fast_forward.ff = "only";
   };
-  base_sections = {
-    core = {
-      whitespace = "trailing-space,space-before-tab";
-      autocrlf = "input";
-    };
-    init.defaultBranch = "main";
-    pull.rebase = false;
-    push = {
-      autoSetupRemote = true;
-      default = "current";
-    };
-    difftool = prompt_sections;
-    mergetool = prompt_sections // {
-      keepBackup = false;
-    };
+  push_targets = {
+    current = "current";
+    upstream = "upstream";
+    simple = "simple";
+    matching = "matching";
+    nothing = "nothing";
   };
-  attributes_entry = {
-    path = ".config/git/attributes";
-    source = "${./foreign_code/attributes}";
+  upstream_setups = {
+    automatic = true;
+    manual = false;
+  };
+  line_ending_conversions = {
+    input = "input";
+    input_and_output = true;
+    none = false;
+  };
+  whitespace_error = replaceStrings [ "_" ] [ "-" ];
+  whitespace_text =
+    errors:
+    if errors == [ ] then
+      null
+    else
+      concatStringsSep "," (map whitespace_error errors);
+  enumerated_value = values: name: if name == null then null else values.${name};
+  signing_section = subject: {
+    name = subject;
+    value.gpgSign = true;
+  };
+  pdf_text = writeShellApplication {
+    name = "pdf-text";
+    runtimeInputs = [ poppler-utils ];
+    text = readFile ./pdf_text.sh;
+  };
+  conversion_drivers.pdf = {
+    pattern = "*.pdf";
+    program = getExe pdf_text;
+  };
+  conversion_line =
+    conversion: "${conversion_drivers.${conversion}.pattern} diff=${conversion}";
+  conversion_section = conversion: {
+    name = conversion;
+    value.textconv = conversion_drivers.${conversion}.program;
+  };
+  conversions = structure "git conversions" {
+    documents = list_field (type.enumeration [ "pdf" ]);
+  };
+  comparison = structure "git comparison" {
+    prompt = option_field type.boolean;
+    backup = option_field type.boolean;
+    conversions = field conversions { default = { }; };
   };
 in
 adapter {
@@ -121,9 +184,11 @@ adapter {
     accounts = type.option (type.collection mail.accounts);
     synchronizers = type.map (type.adapter mail.synchronization);
     editors = type.map (type.adapter text.editors);
+    keyring = type.option (type.adapter keyring);
   };
   settings = structure "git" {
     packages = field git_packages { default = { }; };
+    comparison = field comparison { default = { }; };
   };
   implementation =
     {
@@ -133,7 +198,14 @@ adapter {
       ...
     }:
     let
-      inherit (node) author signature;
+      inherit (node)
+        author
+        signature
+        branches
+        pulling
+        pushing
+        text
+        ;
       inherit (dependencies)
         key_agent
         accounts
@@ -154,20 +226,26 @@ adapter {
       user_sections = optionalAttrs (user_entries != { }) {
         user = user_entries;
       };
-      signing_sections = optionalAttrs signing_presence {
-        commit.gpgSign = true;
-        tag.gpgSign = true;
-        gpg = {
-          format = "openpgp";
-          openpgp.program = key_agent.signing_program;
-        };
-      };
+      subject_sections = listToAttrs (map signing_section signature.subjects);
+      signing_sections = optionalAttrs signing_presence (
+        subject_sections
+        // {
+          gpg = {
+            format = "openpgp";
+            openpgp.program = key_agent.programs.signature;
+          };
+        }
+      );
+      credential_store = credential_helper node.credentials.store dependencies.keyring;
       credentials = concatMap forge_credentials (attrValues forges);
       address_sections = listToAttrs (map credential_section credentials);
-      credential_sections.credential = {
-        helper = "libsecret";
-      }
-      // address_sections;
+      store_entries = optionalAttrs (credential_store != null) {
+        helper = credential_store;
+      };
+      credential_entries = store_entries // address_sections;
+      credential_sections = optionalAttrs (credential_entries != { }) {
+        credential = credential_entries;
+      };
       synchronizer = selection.default_interface synchronizers;
       mail_presence = accounts != null && synchronizer != null;
       mail_accounts = attrValues accounts.entries;
@@ -184,7 +262,33 @@ adapter {
         difference_sections difference
       );
       merge_entries = optionalAttrs (merge != null) (merge_sections merge);
-      sections = foldl' recursiveUpdate base_sections [
+      prompt_entries = present_entries { prompt = settings.comparison.prompt; };
+      backup_entries = present_entries {
+        keepBackup = settings.comparison.backup;
+      };
+      core_entries = present_entries {
+        whitespace = whitespace_text text.whitespace.errors;
+        autocrlf = enumerated_value line_ending_conversions text.line_ending.conversion;
+      };
+      push_entries = present_entries {
+        default = enumerated_value push_targets pushing.target;
+        autoSetupRemote = enumerated_value upstream_setups pushing.upstream;
+      };
+      pull_entries =
+        if pulling.strategy == null then { } else pulling_entries.${pulling.strategy};
+      init_entries = present_entries { defaultBranch = branches.default; };
+      documents = settings.comparison.conversions.documents;
+      conversion_entries = listToAttrs (map conversion_section documents);
+      behaviour_sections = present_sections {
+        core = core_entries;
+        init = init_entries;
+        pull = pull_entries;
+        push = push_entries;
+        difftool = prompt_entries;
+        mergetool = prompt_entries // backup_entries;
+        diff = conversion_entries;
+      };
+      sections = foldl' recursiveUpdate behaviour_sections [
         credential_sections
         user_sections
         signing_sections
@@ -197,6 +301,13 @@ adapter {
         path = ".config/git/config";
         source = "${configuration}";
       };
+      attributes = writeText "attributes" (
+        concatStringsSep "\n" (map conversion_line documents) + "\n"
+      );
+      attributes_entries = optional (documents != [ ]) {
+        path = ".config/git/attributes";
+        source = "${attributes}";
+      };
     in
     {
       contributions = [
@@ -205,10 +316,7 @@ adapter {
             version_control
             branching
           ];
-          files = [
-            configuration_entry
-            attributes_entry
-          ];
+          files = [ configuration_entry ] ++ attributes_entries;
         })
       ];
     };

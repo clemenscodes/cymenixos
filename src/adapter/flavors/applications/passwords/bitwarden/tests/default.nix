@@ -1,6 +1,6 @@
 { cymenixos, platform }:
 let
-  inherit (cymenixos) contribution;
+  inherit (cymenixos) contribution filling;
   inherit (builtins) head match;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) implementation_values instance program_names;
@@ -10,9 +10,21 @@ let
     applications.passwords.adapter = [ "bitwarden" ];
     key = "passwords.adapters.bitwarden";
   };
+  declared_console = instance {
+    applications.passwords = {
+      adapter = [ "bitwarden" ];
+      adapters.bitwarden.packages.command_line = cymenixos.packages.hello;
+    };
+    key = "passwords.adapters.bitwarden";
+  };
+  settings = filling {
+    type = bitwarden.settings;
+    value = { };
+  };
   desktop_outcome =
     display_protocol:
     bitwarden.implementation {
+      inherit settings;
       dependencies.desktop = { inherit display_protocol; };
     };
   graphical = desktop_outcome "wayland";
@@ -38,6 +50,11 @@ in
     name = "a person without a desktop has the client of the command line";
     outcome = program_names console.contributions;
     expectation = [ "bitwarden-cli" ];
+  }
+  {
+    name = "the declared package of the command line reaches the person";
+    outcome = program_names declared_console.contributions;
+    expectation = [ "hello" ];
   }
   {
     name = "a person with a desktop has the desktop client";

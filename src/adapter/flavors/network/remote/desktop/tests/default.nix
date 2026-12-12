@@ -14,9 +14,14 @@ let
 in
 [
   {
-    name = "a remote desktop states no setting";
-    outcome = desktop.settings.fields;
-    expectation = { };
+    name = "a remote desktop states the exception of the region alone";
+    outcome = attrNames desktop.settings.fields;
+    expectation = [ "region" ];
+  }
+  {
+    name = "a remote desktop may decline the region of its users";
+    outcome = errors { region.presence = "absence"; };
+    expectation = [ ];
   }
   {
     name = "an empty remote desktop conforms";
@@ -39,11 +44,15 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "a remote desktop reads the login and the sound of every user of its flavor";
+    name =
+      "a remote desktop reads the login, the graphics of its flavor, and the sound and the"
+      + " region of every user of its flavor";
     outcome = attrNames desktop.dependencies;
     expectation = [
       "audio"
+      "graphics"
       "login"
+      "region"
     ];
   }
   {

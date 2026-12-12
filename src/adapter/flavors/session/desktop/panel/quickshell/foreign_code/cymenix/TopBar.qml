@@ -129,7 +129,7 @@ PanelWindow {
             tooltipHost: barTooltip
             tooltipHostWindow: bar
             command: ["qs-mail"]
-            intervalMs: 5000
+            intervalMs: Settings.panel.intervals.mail.milliseconds
             tooltipText: {
                 const m = mailPill.text.match(/(\d+)/)
                 const count = m ? parseInt(m[1]) : 0
@@ -139,10 +139,12 @@ PanelWindow {
                 } else {
                     s = count + " unread message" + (count === 1 ? "" : "s") + " in INBOX"
                 }
-                s += "\n\nLeft-click: open Thunderbird"
+                if (Settings.panel.mail.client) s += "\n\nLeft-click: " + Settings.panel.mail.client
                 return s
             }
-            onLeftClick: () => Quickshell.execDetached(["thunderbird"])
+            onLeftClick: () => {
+                if (Settings.panel.mail.client) Quickshell.execDetached(["sh", "-c", Settings.panel.mail.client])
+            }
         }
 
         Pill {
@@ -181,7 +183,9 @@ PanelWindow {
             tooltipText: SysStats.tempTooltip
             Text {
                 text: `${String(SysStats.tempC).padStart(3, " ")}°C 🌡️`
-                color: SysStats.tempC >= 80 ? Theme.criticalColor : Theme.textColor
+                color: Settings.panel.temperature.danger !== null && SysStats.tempC >= Settings.panel.temperature.danger
+                    ? Theme.criticalColor
+                    : Theme.textColor
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize
                 font.bold: true
@@ -221,9 +225,11 @@ PanelWindow {
             Layout.alignment: Qt.AlignVCenter
             tooltipHost: barTooltip
             tooltipHostWindow: bar
-            command: Widgets.graphicsLoad ? ["qs-nvidia"] : []
-            intervalMs: 5000
-            onLeftClick: () => Quickshell.execDetached(["sh", "-c", "kitty -1 --title=kitty nvtop"])
+            command: Widgets.graphicsLoad ? ["sh", "-c", Settings.panel.graphics_load.load] : []
+            intervalMs: Settings.panel.intervals.graphics_load.milliseconds
+            onLeftClick: () => {
+                if (Settings.panel.graphics_load.monitor) Quickshell.execDetached(["sh", "-c", Settings.panel.graphics_load.monitor])
+            }
         }
 
         Pill {
@@ -233,10 +239,10 @@ PanelWindow {
             tooltipHost: barTooltip
             tooltipHostWindow: bar
 
-            // Reads /sys/class/power_supply/BAT0 directly (like Brightness reads
-            // brightnessctl) — no upower daemon needed. On desktops BAT0 does not
-            // exist, the poll yields nothing, and the pill stays hidden. This is
-            // the runtime equivalent of waybar's `mkIf isLaptop "battery"`.
+            // Reads /sys/class/power_supply/<device> of the settings directly (like
+            // Brightness reads brightnessctl), no upower daemon needed. Without a
+            // device in the settings, or where it does not exist, the poll yields
+            // nothing and the pill stays hidden.
             property bool available: false
             property int pct: 0
             property string status: ""
@@ -273,12 +279,15 @@ PanelWindow {
 
             readonly property string timeText: _fmtHours(hoursRemaining)
 
-            // waybar states: good=60, warning=30, critical=15 -> 💀/🪫/🔋
+            readonly property var levels: Settings.panel.battery.levels
+            readonly property bool critical: levels.danger !== null && pct <= levels.danger
+            readonly property bool low: levels.warning !== null && pct <= levels.warning
+
             readonly property string levelIcon: {
                 if (charging) return "⚡"
                 if (plugged) return "🔌"
-                if (pct <= 15) return "💀"
-                if (pct <= 30) return "🪫"
+                if (critical) return "💀"
+                if (low) return "🪫"
                 return "🔋"
             }
 
@@ -298,8 +307,8 @@ PanelWindow {
             }
 
             Timer {
-                interval: 10000
-                running: true
+                interval: Settings.panel.intervals.battery.milliseconds
+                running: Settings.panel.battery.device !== null
                 repeat: true
                 triggeredOnStart: true
                 onTriggered: batProc.running = true
@@ -308,11 +317,12 @@ PanelWindow {
             Process {
                 id: batProc
                 command: ["sh", "-c",
-                    "b=/sys/class/power_supply/BAT0; [ -d \"$b\" ] || exit 0; " +
+                    "b=\"/sys/class/power_supply/$1\"; [ -d \"$b\" ] || exit 0; " +
                     "cat \"$b/capacity\"; cat \"$b/status\"; " +
                     "cat \"$b/energy_now\" 2>/dev/null || cat \"$b/charge_now\" 2>/dev/null || echo 0; " +
                     "cat \"$b/energy_full\" 2>/dev/null || cat \"$b/charge_full\" 2>/dev/null || echo 0; " +
-                    "cat \"$b/power_now\" 2>/dev/null || cat \"$b/current_now\" 2>/dev/null || echo 0"]
+                    "cat \"$b/power_now\" 2>/dev/null || cat \"$b/current_now\" 2>/dev/null || echo 0",
+                    "battery", Settings.panel.battery.device || ""]
                 stdout: StdioCollector {
                     onStreamFinished: {
                         const lines = this.text.split("\n").map(l => l.trim()).filter(l => l.length > 0)
@@ -337,9 +347,10 @@ PanelWindow {
                         : String(batteryPill.pct).padStart(3, " ") + "%")
                     + " " + batteryPill.levelIcon
                 color: {
-                    if (batteryPill.charging || batteryPill.plugged) return Theme.textColor
-                    if (batteryPill.pct <= 15) return Theme.criticalColor
-                    if (batteryPill.pct <= 30) return Theme.warningColor
+                    if (batteryPill.charging) return Theme.successColor
+                    if (batteryPill.plugged) return Theme.textColor
+                    if (batteryPill.critical) return Theme.criticalColor
+                    if (batteryPill.low) return Theme.warningColor
                     return Theme.textColor
                 }
                 font.family: Theme.fontFamily
@@ -355,12 +366,13 @@ PanelWindow {
             interactive: true
             tooltipHost: barTooltip
             tooltipHostWindow: bar
-            tooltipText: "Power menu (SUPER+Backspace)\nLeft-click: open lock / suspend / reboot / shutdown / logout"
+            tooltipText: "Power menu" + (Settings.panel.chords.power_menu ? " (" + Settings.panel.chords.power_menu + ")" : "")
+                + "\nLeft-click: open lock / suspend / reboot / shutdown / logout"
             onLeftClicked: bar.powerMenu.toggle(bar)
 
             Text {
                 text: "⏻"
-                color: "white"
+                color: Theme.textColor
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize + 4
                 font.bold: true

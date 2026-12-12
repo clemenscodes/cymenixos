@@ -117,7 +117,7 @@ PanelWindow {
         height: picker.cardHeight
         color: Theme.defaultBg
         radius: Theme.pillRadius
-        border.color: Theme.activeBg
+        border.color: Theme.borderColor
         border.width: 1
 
         MouseArea {
@@ -240,7 +240,8 @@ PanelWindow {
                         Text {
                             anchors.centerIn: parent
                             text: cell.modelData ? cell.modelData.e : ""
-                            font.pixelSize: 26
+                            font.family: Theme.symbolFamily
+                            font.pixelSize: Math.round(Theme.fontSize * 1.625)
                         }
 
                         MouseArea {

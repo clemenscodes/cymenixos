@@ -1,10 +1,10 @@
-text/plain; $EDITOR %s ;
-text/html; @document_viewer@ %s ; nametemplate=%s.html
-text/html; @lynx@ -assume_charset=%{charset} -display_charset=utf-8 -dump -width=1024 %s; nametemplate=%s.html; copiousoutput;
-image/*; @document_viewer@ %s ;
+text/plain; @editor@ %s ;
+text/html; @xdg_open@ %s ; nametemplate=%s.html
+text/html; @lynx@ -assume_charset=%{charset} -display_charset=utf-8 -dump@lynx_width@ %s; nametemplate=%s.html; copiousoutput;
+image/*; @image_viewer@ %s ;
 video/*; @setsid@ @media_player@ %s &; copiousoutput
 audio/*; @media_player@ %s ;
 application/pdf; @document_viewer@ %s ;
 application/pgp-encrypted; @gpg@ -d '%s'; copiousoutput;
 application/pgp-keys; @gpg@ --import '%s'; copiousoutput;
-application/x-subrip; $EDITOR %s ;
+application/x-subrip; @editor@ %s ;

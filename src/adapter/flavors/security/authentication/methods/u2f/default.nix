@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) concatStringsSep;
+  inherit (builtins) concatStringsSep removeAttrs;
   inherit (cymenixos.packages) libfido2 pam_u2f writeText;
   inherit (cymenixos)
     adapter
@@ -9,6 +9,7 @@ let
     structure
     type
     ;
+  inherit (cymenixos.security.structures.authentication.kinds.factor) u2f;
   authentication_file = "/etc/u2f_keys";
   registration_structure = structure "u2f registration" {
     account = structure.field type.text { };
@@ -17,6 +18,10 @@ let
   registration_line =
     registration:
     concatStringsSep ":" ([ registration.account ] ++ registration.mappings);
+  factor_fields = removeAttrs u2f.fields [ "key_file" ];
+  registration_fields = {
+    registrations = structure.field (type.list registration_structure) { };
+  };
 in
 adapter {
   port = ports.flavors.security.authentication.methods;
@@ -26,9 +31,7 @@ adapter {
     ports.flavors.hardware.devices
     ports.flavors.base.hierarchy
   ];
-  settings = structure "u2f" {
-    registrations = structure.field (type.list registration_structure) { };
-  };
+  settings = structure "u2f" (factor_fields // registration_fields);
   implementation =
     {
       node,
@@ -39,6 +42,7 @@ adapter {
       authentication_keys = writeText "u2f_keys" ''
         ${concatStringsSep "\n" (map registration_line settings.registrations)}
       '';
+      factor_settings = removeAttrs settings [ "registrations" ];
     in
     {
       contributions = [
@@ -46,7 +50,10 @@ adapter {
           factors = [
             {
               kind = "u2f";
-              kinds.u2f.key_file = authentication_file;
+              module = "${pam_u2f}/lib/security/pam_u2f.so";
+              kinds.u2f = factor_settings // {
+                key_file = authentication_file;
+              };
               inherit (node) services position;
             }
           ];

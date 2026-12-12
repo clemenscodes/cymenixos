@@ -2,25 +2,33 @@
 
 The adapter `herdr` of the port `flavors.(flavor).session.shell.multiplexer`: herdr,
 and the program `herdr-ls` of `foreign_code/session_list.sh`, which the alias `tls` runs and which
-lists every session with the workspace, the agent and the directory of every pane. Every file below
-`foreign_code` is a text of the person, with its comments.
+lists every session with the workspace, the agent and the directory of every pane.
 
-Its file `.config/herdr/config.toml` is `foreign_code/config.toml`, which skips the onboarding,
-never checks for an update, hides the sidebar until `alt+b` shows it, closes a pane without asking, puts the workspace before
-the machine in every row of an agent, and binds most actions both to a key after the prefix and to
-a key with `alt`. Where its user has a theme, `flavors.(flavor).appearance.theme`, the adapter adds
-the section `theme`: the built in theme of herdr of the mode of that theme, `catppuccin` for dark
-and `catppuccin-latte` for light, with every color of the palette laid over it in `theme.custom`,
-the background, the shadow behind the sidebar, the selection, the border, the foreground, the
-subtext, the accent and the colors of an error, a success and a warning. Without a theme herdr
-keeps its own.
+Its file `.config/herdr/config.toml` is its setting `configuration`, a text in the format of
+herdr, empty by default, so herdr keeps every default of its own. Where its user has a theme,
+`flavors.(flavor).appearance.theme`, the adapter lays the `appearance` of the port over it through
+`core.concern` and adds the section `theme.custom` of `foreign_code/theme.toml` after the
+configuration, which fills every color herdr draws from the color of the palette of the same
+meaning: the background as `panel_bg`, the shadow behind the sidebar, the surface as `surface_dim`,
+the selection, the border, the rest of a border of the terminal as `overlay0`, the hint as
+`overlay1`, the faint text of an inactive tab and of a label, the foreground, the subtext as
+`subtext0`, the accent, the colors of an error, a success and a warning, the blue and the cyan of
+the terminal as `blue` and `teal`, and the focus of a tab of the terminal as `mauve`, the color of
+focus herdr gives the resizing and the selected row of its sidebar. So no color of a built in theme
+of herdr shows, and the adapter names none. Only `peach` stays herdr's own: herdr 0.9.5 draws
+nothing in it, and no role of the palette means orange. A configuration therefore states no
+section `theme`. Without a theme, or where the exception states the `absence` of the
+theme, herdr keeps its own, and an exception without a theme of its user is an error of its
+concern.
 
 Every interactive zsh runs `foreign_code/closing_initialization.zsh` as the conclusion of its
 initialization, after every other part of its start. It defines `tma`, which attaches a session by
 its name or the default one. A shell inside a pane of herdr whose server has no display takes the
 display whose socket is there and forgets the variables of the ssh session the server came from.
-A shell outside herdr in a graphical session starts herdr in its place, which attaches the running
-session as it is or starts the server.
+Where the `attachment` of the port is `automatic_attachment`, `foreign_code/attachment.zsh` follows
+it: a shell outside herdr in a graphical session starts herdr in its place, which attaches the
+running session as it is or starts the server. With `manual_attachment`, the default, a person
+starts herdr.
 
 The directories `.config/herdr`, where herdr keeps the layout of its sessions, and
 `.local/state/herdr`, where it keeps its machines, persist across a boot. Its settings name the

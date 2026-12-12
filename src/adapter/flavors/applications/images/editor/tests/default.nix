@@ -66,4 +66,20 @@ in
       media_types = [ ];
     };
   }
+  {
+    name = "every editor of images reads the theme where the flavor has one";
+    outcome =
+      cymenixos.tree.ports.flavors.applications.images.editor.dependencies.theme
+      == type.option (type.adapter cymenixos.tree.ports.flavors.appearance.theme);
+    expectation = true;
+  }
+  {
+    name = "the editors of images state no exception of the appearance by default";
+    outcome =
+      (filling {
+        type = editor.settings;
+        value = { };
+      }).appearance.theme.presence;
+    expectation = null;
+  }
 ]

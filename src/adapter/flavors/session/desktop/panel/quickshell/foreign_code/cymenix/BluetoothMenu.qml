@@ -106,7 +106,7 @@ PanelWindow {
         height: Math.min(menu.cardMaxHeight, Math.max(240, cardColumn.implicitHeight + 28))
         color: Theme.defaultBg
         radius: Theme.pillRadius
-        border.color: Theme.activeBg
+        border.color: Theme.borderColor
         border.width: 1
 
         MouseArea {

@@ -19,7 +19,7 @@ let
     mullvad
     writeShellApplication
     ;
-  inherit (lib) optional;
+  inherit (lib) optional optionals;
   inherit (structure) field list_field;
   inherit (process) program_step;
   account_filter = "sed --quiet '/account:/s/.* //p'";
@@ -67,7 +67,12 @@ let
       ""
     else
       ''
-        if [ -r "${device_file}" ] && ! grep -qs logged_in ${device_directory}/device.json; then
+        device_state=${device_directory}/device.json
+        login_state=absence
+        if [ -e "$device_state" ] && grep -q logged_in "$device_state"; then
+          login_state=presence
+        fi
+        if [ -r "${device_file}" ] && [ "$login_state" = absence ]; then
           install -D --mode 0600 "${device_file}" ${device_directory}/device.json
           touch ${device_marker}
           echo "mullvad: the declared device was placed"
@@ -96,6 +101,114 @@ let
     device_file:
     process.invocation "${daemon_start device_file}/bin/mullvad-daemon-start" [ ];
   configuration_retry.seconds = 5;
+  reconnection_error = cymenixos.error.mismatch.type {
+    path = [
+      "adapters"
+      "mullvad"
+      "reconnection"
+    ];
+    expectation = "a reconnection beside an automatic start, the only start that connects";
+    finding = "a reconnection beside a manual start, which never connects";
+  };
+  location = structure "mullvad relay location" {
+    country = field type.text { };
+    city = field (type.option type.text) { default = null; };
+    host = field (type.option type.text) { default = null; };
+  };
+  multihop = structure "mullvad multihop" {
+    entry = field location { };
+  };
+  relay = structure "mullvad relay" {
+    location = field (type.option location) { default = null; };
+    providers = field (type.option (type.list type.text)) { default = null; };
+    ownership =
+      field (type.option (type.enumeration (attrNames ownership_values)))
+        {
+          default = null;
+        };
+    multihop = field (type.option multihop) { default = null; };
+  };
+  ownership_values = {
+    possession = "owned";
+    rental = "rented";
+  };
+  obfuscation_values = {
+    automation = "auto";
+    absence = "off";
+    wireguard_port = "wireguard-port";
+    transmission_control_encapsulation = "udp2tcp";
+    shadowsocks = "shadowsocks";
+    quic = "quic";
+    lightweight_wireguard_obfuscation = "lwo";
+  };
+  tunnel = structure "mullvad tunnel" {
+    internet_protocol_version_6 = field type.boolean { default = true; };
+    quantum_resistance = field (type.option type.boolean) { default = null; };
+    traffic_analysis_defense = field (type.option type.boolean) {
+      default = null;
+    };
+    obfuscation =
+      field (type.option (type.enumeration (attrNames obfuscation_values)))
+        {
+          default = null;
+        };
+  };
+  reconnection = structure "mullvad reconnection" {
+    pause = field duration { default.milliseconds = 100; };
+  };
+  inherit (cymenixos.process.structures) duration;
+  switch_state = state: if state then "on" else "off";
+  location_text =
+    stated_location:
+    concatStringsSep " " (
+      [ stated_location.country ]
+      ++ optional (stated_location.city != null) stated_location.city
+      ++ optional (stated_location.host != null) stated_location.host
+    );
+  optional_line = value: line: optional (value != null) line;
+  relay_lines =
+    stated_relay:
+    let
+      inherit (stated_relay) ownership providers;
+      stated_location = stated_relay.location;
+      stated_multihop = stated_relay.multihop;
+      provider_text = concatStringsSep " " providers;
+      ownership_value = ownership_values.${ownership};
+      entry_text = location_text stated_multihop.entry;
+    in
+    optional_line stated_location "mullvad relay set location ${location_text stated_location}"
+    ++ optional_line providers "mullvad relay set provider ${provider_text}"
+    ++ optional_line ownership "mullvad relay set ownership ${ownership_value}"
+    ++ optional_line stated_multihop "mullvad relay set multihop on"
+    ++ optional_line stated_multihop "mullvad relay set entry location ${entry_text}";
+  tunnel_lines =
+    stated_tunnel:
+    let
+      inherit (stated_tunnel) obfuscation quantum_resistance;
+      defense = stated_tunnel.traffic_analysis_defense;
+      obfuscation_value = obfuscation_values.${obfuscation};
+      version_6_state = switch_state stated_tunnel.internet_protocol_version_6;
+      resistance_state = switch_state quantum_resistance;
+      defense_state = switch_state defense;
+      tunnel_setting = "mullvad tunnel set";
+    in
+    [ "${tunnel_setting} ipv6 ${version_6_state}" ]
+    ++ optional_line quantum_resistance "${tunnel_setting} quantum-resistant ${resistance_state}"
+    ++ optional_line defense "${tunnel_setting} daita ${defense_state}"
+    ++ optional_line obfuscation "mullvad anti-censorship set mode ${obfuscation_value}";
+  pause_text = cymenixos.process.seconds_text;
+  connection_lines =
+    start: stated_reconnection:
+    let
+      reconnection_lines = [
+        "mullvad disconnect"
+        "sleep ${pause_text stated_reconnection.pause}"
+      ];
+      connect_lines = optionals (stated_reconnection != null) reconnection_lines ++ [
+        "mullvad connect"
+      ];
+    in
+    if start == "automatic" then connect_lines else [ ];
 in
 adapter {
   port = ports.flavors.network.virtual_private_network;
@@ -108,7 +221,9 @@ adapter {
   settings = structure "mullvad" {
     blocked_content = list_field content_kind;
     lockdown = field type.boolean { default = false; };
-    tunnel_ipv6 = field type.boolean { default = true; };
+    relay = field relay { default = { }; };
+    tunnel = field tunnel { default = { }; };
+    reconnection = field (type.option reconnection) { default = null; };
     device_file = field (type.option type.text) { default = null; };
   };
   implementation =
@@ -121,8 +236,17 @@ adapter {
     let
       inherit (dependencies) name_resolution;
       local_network_line = local_network_lines.${node.local_network};
-      lockdown_state = if settings.lockdown then "on" else "off";
-      tunnel_ipv6_state = if settings.tunnel_ipv6 then "on" else "off";
+      lockdown_state = switch_state settings.lockdown;
+      automatic_start = node.connection.start == "automatic";
+      setting_lines = concatStringsSep "\n" (
+        relay_lines settings.relay
+        ++ tunnel_lines settings.tunnel
+        ++ [
+          local_network_line
+          "mullvad dns set default ${blocking_options}"
+        ]
+        ++ connection_lines node.connection.start settings.reconnection
+      );
       early_firewall_step = program_step "mullvad_early_firewall" daemon_program [
         "--initialize-early-boot-firewall"
       ] activation_predecessors;
@@ -153,14 +277,9 @@ adapter {
             mullvad tunnel set rotate-key
             rm ${device_marker}
           fi
-          mullvad auto-connect set on
+          mullvad auto-connect set ${switch_state automatic_start}
           mullvad lockdown-mode set ${lockdown_state}
-          mullvad tunnel set ipv6 ${tunnel_ipv6_state}
-          ${local_network_line}
-          mullvad dns set default ${blocking_options}
-          mullvad disconnect
-          sleep 0.1
-          mullvad connect
+          ${setting_lines}
         '';
       };
       configuration_program = "${configuration_script}/bin/mullvad-configuration";
@@ -181,8 +300,12 @@ adapter {
           exec sleep infinity
         '';
       };
+      reconnection_absence = settings.reconnection == null;
     in
     {
+      errors = optional (
+        !(automatic_start || reconnection_absence)
+      ) reconnection_error;
       contributions = [
         (contribution ports.flavors.startup.init {
           services = [

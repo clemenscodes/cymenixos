@@ -2,8 +2,12 @@
 let
   inherit (builtins)
     any
+    attrValues
+    concatLists
     concatStringsSep
+    elem
     filter
+    genList
     groupBy
     lessThan
     sort
@@ -14,23 +18,27 @@ let
   inherit (packages)
     at-spi2-core
     awww
-    brightnessctl
     coreutils
     findutils
     gnugrep
     hyprsunset
     lib
-    wl-clipboard
     writeShellApplication
     writeText
     ;
   inherit (lib)
     attrNames
     defaultTo
+    elemAt
+    fixedWidthNumber
+    foldr
+    init
+    last
     length
     optional
     optionals
     optionalString
+    toUpper
     ;
   inherit (cymenixos)
     adapter
@@ -41,7 +49,7 @@ let
     structure
     type
     ;
-  inherit (structure) field list_field;
+  inherit (structure) field list_field option_field;
   inherit (ports.flavors.session) desktop;
   graphics_need =
     account_name:
@@ -58,19 +66,59 @@ let
     adaptive_profile = "adaptive";
   };
   colors_template = readFile ./foreign_code/colors.lua;
-  arrangements = type.enumeration [
-    "tiled_window"
-    "floating_window"
+  inherit (cymenixos.selection) default_interface;
+  presences = type.enumeration [
+    "presence"
+    "absence"
   ];
-  positions = type.enumeration [
-    "free_position"
-    "centered_position"
-  ];
-  window_rule = structure "hyprland window rule" {
-    class = field type.text { };
-    arrangement = field arrangements { default = "tiled_window"; };
-    position = field positions { default = "free_position"; };
-    opacity = field (type.option type.text) { default = null; };
+  presence_option = option_field presences;
+  text_option = option_field type.text;
+  integer_option = option_field type.integer;
+  vibrancy = structure "hyprland blur vibrancy" {
+    level = text_option;
+    darkness = text_option;
+  };
+  blur = structure "hyprland blur" {
+    presence = presence_option;
+    passes = integer_option;
+    size = integer_option;
+    noise = text_option;
+    contrast = text_option;
+    brightness = text_option;
+    vibrancy = field vibrancy { default = { }; };
+    special_workspaces = presence_option;
+  };
+  gradient = structure "hyprland border gradient" {
+    angle = field type.integer { default = 0; };
+  };
+  border = structure "hyprland border" {
+    gradient = field gradient { default = { }; };
+  };
+  decoration = structure "hyprland decoration" {
+    blur = field blur { default = { }; };
+    border = field border { default = { }; };
+  };
+  branding = structure "hyprland branding" {
+    logo = presence_option;
+    splash = presence_option;
+  };
+  ecosystem = structure "hyprland ecosystem" {
+    news = presence_option;
+  };
+  workspaces = structure "hyprland workspaces" {
+    cycling = presence_option;
+  };
+  swallowing = structure "hyprland swallowing" {
+    presence = presence_option;
+    class = text_option;
+  };
+  placement = structure "hyprland monitor placement" {
+    mode = field type.text { };
+    position = field type.text { };
+    scale = field type.text { };
+  };
+  lid = structure "hyprland lid" {
+    restoration = option_field placement;
   };
   image_extensions = [
     "bmp"
@@ -127,8 +175,16 @@ let
         fi
       '';
     };
+  seconds_text =
+    stated_duration:
+    let
+      inherit (stated_duration) milliseconds;
+      seconds = milliseconds / 1000;
+      remainder = milliseconds - seconds * 1000;
+    in
+    "${toString seconds}.${fixedWidthNumber 3 remainder}";
   rotation_program =
-    random_wallpaper:
+    random_wallpaper: rotation:
     writeShellApplication {
       name = "wallpaper";
       runtimeInputs = [
@@ -140,7 +196,7 @@ let
           if ! random-wallpaper; then
             echo "error: wallpaper: random-wallpaper exited with an error" >&2
           fi
-          sleep 3600
+          sleep ${seconds_text rotation.interval}
         done
       '';
     };
@@ -162,10 +218,14 @@ let
   };
   monitor = structure "hyprland monitor" {
     output = field type.text { };
-    mode = field type.text { default = "highrr"; };
+    mode = field type.text { default = "preferred"; };
     position = field type.text { default = "auto"; };
     scale = field type.text { default = "1"; };
     high_range = field (type.option high_range) { default = null; };
+  };
+  monitors = structure "hyprland monitors" {
+    rules = list_field monitor;
+    fallback = option_field placement;
   };
   high_range_properties =
     range:
@@ -177,18 +237,28 @@ let
       "sdr_max_luminance = ${toString range.standard_maximal_luminance}"
       "sdrsaturation = ${range.standard_saturation}"
     ];
+  placement_properties = stated: [
+    "output = ${lua_text stated.output}"
+    "mode = ${lua_text stated.mode}"
+    "position = ${lua_text stated.position}"
+    "scale = ${stated.scale}"
+  ];
+  monitor_rule =
+    properties: "hl.monitor({ ${concatStringsSep ", " properties} })";
   monitor_line =
     stated:
-    let
-      properties = [
-        "output = ${lua_text stated.output}"
-        "mode = ${lua_text stated.mode}"
-        "position = ${lua_text stated.position}"
-        "scale = ${stated.scale}"
-      ]
-      ++ high_range_properties stated.high_range;
-    in
-    "hl.monitor({ ${concatStringsSep ", " properties} })";
+    monitor_rule (
+      placement_properties stated ++ high_range_properties stated.high_range
+    );
+  fallback_line =
+    fallback:
+    monitor_line (
+      fallback
+      // {
+        output = "";
+        high_range = null;
+      }
+    );
   high_range_presence = stated: stated.high_range != null;
   high_range_rendering = concatStringsSep ", " [
     "direct_scanout = 0"
@@ -197,12 +267,16 @@ let
     "cm_sdr_eotf = \"gamma22force\""
   ];
   monitor_text =
-    monitors:
+    stated_monitors:
     let
+      inherit (stated_monitors) rules fallback;
       rendering_line = "hl.config({ render = { ${high_range_rendering} } })";
-      rendering_lines = optional (any high_range_presence monitors) rendering_line;
+      rendering_lines = optional (any high_range_presence rules) rendering_line;
+      fallback_lines = optional (fallback != null) (fallback_line fallback);
     in
-    concatStringsSep "\n" (rendering_lines ++ map monitor_line monitors);
+    concatStringsSep "\n" (
+      rendering_lines ++ map monitor_line rules ++ fallback_lines
+    );
   rule_properties =
     rule:
     optional (rule.arrangement == "floating_window") ", float = true"
@@ -216,12 +290,11 @@ let
     in
     "hl.window_rule({ ${match}${properties} })";
   chord_text =
-    binding:
+    chord:
     let
-      inherit (binding) chord;
       modifiers = sort lessThan chord.modifiers;
     in
-    concatStringsSep " + " (modifiers ++ [ (lib.toUpper chord.key) ]);
+    concatStringsSep " + " (modifiers ++ [ (toUpper chord.key) ]);
   collision_error =
     chord:
     cymenixos.error.mismatch.type {
@@ -230,9 +303,9 @@ let
       finding = "several bindings of ${chord}";
     };
   collision_errors =
-    bindings:
+    chords:
     let
-      chord_groups = groupBy chord_text bindings;
+      chord_groups = groupBy chord_text chords;
       collision_presence = chord: length chord_groups.${chord} > 1;
     in
     map collision_error (filter collision_presence (attrNames chord_groups));
@@ -240,43 +313,165 @@ let
     binding:
     optional (binding.repetition == "repeated_activation") "repeating = true"
     ++ optional (binding.validity == "lock_inclusion") "locked = true";
+  flag_text =
+    flags: optionalString (flags != [ ]) ", { ${concatStringsSep ", " flags} }";
+  keys_text =
+    chord: lua_text (concatStringsSep " + " (chord.modifiers ++ [ chord.key ]));
   binding_line =
     binding:
     let
-      key_names = binding.chord.modifiers ++ [ binding.chord.key ];
-      keys = concatStringsSep " + " key_names;
-      flags = binding_flags binding;
-      flag_text = optionalString (
-        flags != [ ]
-      ) ", { ${concatStringsSep ", " flags} }";
-      command = "hl.dsp.exec_cmd(${lua_text binding.command})";
+      command = command_dispatcher binding.command;
+      flags = flag_text (binding_flags binding);
     in
-    "hl.bind(${lua_text keys}, ${command}${flag_text})";
+    "hl.bind(${keys_text binding.chord}, ${command}${flags})";
+  chord_flags =
+    chord: optional (chord.repetition == "repeated_activation") "repeating = true";
+  chord_line =
+    flags: chord: dispatcher:
+    "hl.bind(${keys_text chord}, ${dispatcher}${
+      flag_text (flags ++ chord_flags chord)
+    })";
+  chord_entry = chord: dispatcher: { inherit chord dispatcher; };
+  chord_presence = chord: chord != null;
+  entry_presence = entry: chord_presence entry.chord;
+  command_dispatcher = command: "hl.dsp.exec_cmd(${lua_text command})";
   start_line = command: "  hl.exec_cmd(${lua_text command})";
-  default_start_commands = [
-    "${awww}/bin/awww-daemon"
-    "wallpaper"
+  direction_names = [
+    "left"
+    "right"
+    "up"
+    "down"
   ];
+  direction_entries =
+    directions: dispatcher:
+    let
+      direction_entry =
+        direction: chord_entry directions.${direction} (dispatcher direction);
+    in
+    map direction_entry direction_names;
+  direction_dispatcher =
+    dispatcher: direction: "${dispatcher}({ direction = ${lua_text direction} })";
+  resizing_offsets = step: {
+    left = "x = ${toString (0 - step)}, y = 0";
+    right = "x = ${toString step}, y = 0";
+    up = "x = 0, y = ${toString (0 - step)}";
+    down = "x = 0, y = ${toString step}";
+  };
+  resizing_dispatcher =
+    step: direction:
+    "hl.dsp.window.resize({ ${
+      (resizing_offsets step).${direction}
+    }, relative = true })";
+  neighbour_entries = neighbours: dispatcher: [
+    (chord_entry neighbours.previous "${dispatcher}({ workspace = \"e-1\" })")
+    (chord_entry neighbours.next "${dispatcher}({ workspace = \"e+1\" })")
+  ];
+  workspace_entries =
+    chords: dispatcher:
+    let
+      workspace_entry =
+        index:
+        chord_entry (elemAt chords index) "${dispatcher}({ workspace = ${toString (index + 1)} })";
+    in
+    genList workspace_entry (length chords);
+  scratchpad_dispatcher = concatStringsSep "\n" [
+    "function()"
+    "  hl.dispatch(hl.dsp.workspace.toggle_special(\"magic\"))"
+    "  hl.dispatch(hl.dsp.window.move({ workspace = \"+0\" }))"
+    "  hl.dispatch(hl.dsp.workspace.toggle_special(\"magic\"))"
+    "  hl.dispatch(hl.dsp.window.move({ workspace = \"special:magic\" }))"
+    "  hl.dispatch(hl.dsp.workspace.toggle_special(\"magic\"))"
+    "end"
+  ];
+  passthrough_lines =
+    chord:
+    optionals (chord != null) [
+      "hl.define_submap(\"passthru\", \"reset\", function()"
+      "  ${chord_line [ ] chord "hl.dsp.submap(\"reset\")"}"
+      "end)"
+    ];
+  config_line =
+    entry:
+    let
+      leaf = "${last entry.path} = ${entry.value}";
+      nesting = name: inner: "${name} = { ${inner} }";
+      nested = foldr nesting leaf (init entry.path);
+    in
+    "hl.config({ ${nested} })";
+  config_entry = path: value: { inherit path value; };
+  config_presence = entry: entry.value != null;
+  option_value =
+    conversion: value: if value == null then null else conversion value;
+  number_value = option_value toString;
+  text_value = option_value lua_text;
+  presence_text = value: lua_text (value == "presence");
+  absence_text = value: lua_text (value == "absence");
+  presence_value = option_value presence_text;
+  absence_value = option_value absence_text;
+  arrangement_names = {
+    master_arrangement = "master";
+    dwindle_arrangement = "dwindle";
+  };
+  pointer_focus_values = {
+    pointer_independence = "0";
+    pointer_following = "1";
+  };
+  enumeration_value = names: option_value (value: names.${value});
+  wake_value = events: event: if elem event events then lua_text true else null;
+  swallowing_entries =
+    class:
+    optionals (class != null) [
+      (config_entry [ "misc" "enable_swallow" ] (lua_text true))
+      (config_entry [ "misc" "swallow_regex" ] (lua_text class))
+    ];
+  font_entries =
+    font:
+    optionals (font != null) [
+      (config_entry [ "misc" "font_family" ] (lua_text font.family))
+      (config_entry [ "group" "groupbar" "font_family" ] (lua_text font.family))
+      (config_entry [ "group" "groupbar" "font_size" ] (toString font.size))
+    ];
+  class_expression = class: "^(${lib.escapeRegex class})$";
+  terminal_absence = cymenixos.error.mismatch.type {
+    path = [
+      "adapters"
+      "hyprland"
+      "swallowing"
+      "class"
+    ];
+    expectation =
+      "a class of the swallowing, or a default terminal that names the class"
+      + " of its window";
+    finding = "nothing";
+  };
   template = readFile ./foreign_code/hyprland.lua;
   placeholders = [
     "@graphical_session_program@"
-    "@keyboard_layout@"
-    "@keyboard_options@"
-    "@keyboard_variant@"
+    "@keyboard@"
     "@pointer_acceleration@"
     "@keyboard_repetition@"
     "@pointer_scrolling@"
     "@touchpad_scrolling@"
+    "@configuration@"
     "@colors@"
     "@start_commands@"
     "@window_rules@"
     "@monitors@"
-    "@random_wallpaper@"
+    "@chords@"
     "@key_bindings@"
   ];
   hypr_file = name: source: {
     path = ".config/hypr/${name}";
     inherit source;
+  };
+  step_error = cymenixos.error.mismatch.type {
+    path = [
+      "window"
+      "resizing"
+      "step"
+    ];
+    expectation = "a step of the resizing, since a chord of the resizing is stated";
+    finding = "nothing";
   };
 in
 adapter {
@@ -288,8 +483,14 @@ adapter {
   ];
   settings = structure "hyprland" {
     package = field type.derivation { default = packages.hyprland; };
-    window_rules = list_field window_rule;
-    monitors = list_field monitor;
+    monitors = field monitors { default = { }; };
+    decoration = field decoration { default = { }; };
+    branding = field branding { default = { }; };
+    ecosystem = field ecosystem { default = { }; };
+    workspaces = field workspaces { default = { }; };
+    swallowing = field swallowing { default = { }; };
+    lid = field lid { default = { }; };
+    programs = list_field type.derivation;
   };
   implementation =
     {
@@ -303,12 +504,7 @@ adapter {
     let
       inherit (settings) package;
       account_need = graphics_need entries.user;
-      inherit (dependencies)
-        lock
-        directories
-        keyboard
-        pointer
-        ;
+      inherit (dependencies) lock directories;
       cursor_concern = cymenixos.concern {
         port = ports.flavors.appearance.cursor;
         interface = dependencies.cursor;
@@ -329,12 +525,65 @@ adapter {
         ];
       };
       theme = theme_concern.value;
+      font_concern = cymenixos.concern {
+        port = ports.flavors.appearance.fonts.text;
+        interface = dependencies.fonts.text;
+        exception = node.appearance.fonts.text;
+        path = [
+          "appearance"
+          "fonts"
+          "text"
+        ];
+      };
+      font = font_concern.value;
+      keyboard_concern = cymenixos.concern {
+        port = ports.flavors.input.keyboard;
+        interface = dependencies.keyboard;
+        exception = node.input.keyboard;
+        path = [
+          "input"
+          "keyboard"
+        ];
+      };
+      keyboard = keyboard_concern.value;
+      pointer_concern = cymenixos.concern {
+        port = ports.flavors.input.pointer;
+        interface = dependencies.pointer;
+        exception = node.input.pointer;
+        path = [
+          "input"
+          "pointer"
+        ];
+      };
+      pointer = pointer_concern.value;
+      keyboard_presence = keyboard != null;
+      terminal = default_interface dependencies.terminals;
+      terminal_class = terminal.application.window_class or null;
+      swallowing_presence = settings.swallowing.presence == "presence";
+      terminal_swallowing = swallowing_presence && settings.swallowing.class == null;
+      terminal_errors = optional (
+        terminal_swallowing && terminal_class == null
+      ) terminal_absence;
+      swallowing_class =
+        if settings.swallowing.presence == "absence" then
+          null
+        else if settings.swallowing.class != null then
+          settings.swallowing.class
+        else if terminal_swallowing && terminal_class != null then
+          class_expression terminal_class
+        else
+          null;
+      angle_text = toString settings.decoration.border.gradient.angle;
+      angled_colors = replaceStrings [ "@angle@" ] [ angle_text ] colors_template;
       colors = optionalString (theme != null) (
-        cymenixos.appearance.palette_text theme.palette colors_template
+        cymenixos.appearance.palette_text theme.palette angled_colors
       );
-      keyboard_options = concatStringsSep "," keyboard.options;
-      keyboard_variant = defaultTo "" keyboard.variant;
-      inherit (keyboard) repetition;
+      keyboard_layout = optionalString keyboard_presence (
+        input_line "kb_layout" (lua_text keyboard.layout)
+        + input_line "kb_options" (lua_text (concatStringsSep "," keyboard.options))
+        + input_line "kb_variant" (lua_text (defaultTo "" keyboard.variant))
+      );
+      repetition = keyboard.repetition or null;
       keyboard_repetition = optionalString (repetition != null) (
         input_line "repeat_delay" (toString repetition.delay)
         + input_line "repeat_rate" (toString repetition.rate)
@@ -353,6 +602,62 @@ adapter {
       touchpad_scrolling = optionalString scrolling_presence (
         "  " + input_line "natural_scroll" natural_scrolling
       );
+      inherit (settings.decoration) blur;
+      inherit (node.display) wake_events;
+      configuration_entries = [
+        (config_entry [ "general" "layout" ] (
+          text_value (enumeration_value arrangement_names node.layout.arrangement)
+        ))
+        (config_entry [ "general" "gaps_in" ] (number_value node.layout.gaps.inner))
+        (config_entry [ "general" "gaps_out" ] (number_value node.layout.gaps.outer))
+        (config_entry [ "general" "border_size" ] (
+          number_value node.decoration.border.size
+        ))
+        (config_entry [ "decoration" "rounding" ] (
+          number_value node.decoration.rounding
+        ))
+        (config_entry [ "input" "follow_mouse" ] (
+          enumeration_value pointer_focus_values node.focus.pointer
+        ))
+        (config_entry [ "misc" "key_press_enables_dpms" ] (
+          wake_value wake_events "key_press"
+        ))
+        (config_entry [ "misc" "mouse_move_enables_dpms" ] (
+          wake_value wake_events "pointer_motion"
+        ))
+        (config_entry [ "decoration" "blur" "enabled" ] (presence_value blur.presence))
+        (config_entry [ "decoration" "blur" "passes" ] (number_value blur.passes))
+        (config_entry [ "decoration" "blur" "size" ] (number_value blur.size))
+        (config_entry [ "decoration" "blur" "noise" ] blur.noise)
+        (config_entry [ "decoration" "blur" "contrast" ] blur.contrast)
+        (config_entry [ "decoration" "blur" "brightness" ] blur.brightness)
+        (config_entry [ "decoration" "blur" "vibrancy" ] blur.vibrancy.level)
+        (config_entry [
+          "decoration"
+          "blur"
+          "vibrancy_darkness"
+        ] blur.vibrancy.darkness)
+        (config_entry [ "decoration" "blur" "special" ] (
+          presence_value blur.special_workspaces
+        ))
+        (config_entry [ "misc" "disable_hyprland_logo" ] (
+          absence_value settings.branding.logo
+        ))
+        (config_entry [ "misc" "disable_splash_rendering" ] (
+          absence_value settings.branding.splash
+        ))
+        (config_entry [ "ecosystem" "no_update_news" ] (
+          absence_value settings.ecosystem.news
+        ))
+        (config_entry [ "binds" "allow_workspace_cycles" ] (
+          presence_value settings.workspaces.cycling
+        ))
+      ]
+      ++ swallowing_entries swallowing_class
+      ++ font_entries font;
+      configuration_lines = concatStringsSep "\n" (
+        map config_line (filter config_presence configuration_entries)
+      );
       cursor_commands = optional (cursor != null) (
         concatStringsSep " " [
           hyprctl
@@ -363,26 +668,41 @@ adapter {
       );
       lid_monitor = node.lid.display;
       wallpaper_directory = directories.paths.wallpapers;
-      wallpaper_collection =
-        if node.wallpapers == null then "" else "${node.wallpapers}";
+      inherit (node.wallpapers) collection rotation;
+      wallpaper_collection = if collection == null then "" else "${collection}";
       random_wallpaper = wallpaper_program wallpaper_directory wallpaper_collection;
-      wallpaper_rotation = rotation_program random_wallpaper;
+      wallpaper_rotations = optional (rotation != null) (
+        rotation_program random_wallpaper rotation
+      );
+      wallpaper_command =
+        if rotation == null then "random-wallpaper" else "wallpaper";
       hyprctl = "${package}/bin/hyprctl";
-      display_off = "${hyprctl} dispatch 'hl.dsp.dpms({ action = \"off\" })'";
+      display_power =
+        state: "${hyprctl} dispatch 'hl.dsp.dpms({ action = \"${state}\" })'";
+      display_off = display_power "off";
       lock_command = lock.command or display_off;
+      inherit (settings.lid) restoration;
+      restoration_properties =
+        if restoration == null then
+          [
+            "mode = \"preferred\""
+            "position = \"auto\""
+          ]
+        else
+          [
+            "mode = ${lua_text restoration.mode}"
+            "position = ${lua_text restoration.position}"
+            "scale = ${restoration.scale}"
+          ];
       lid_program =
         monitor:
         let
+          output = "output = \"${monitor}\"";
           inactive_monitor = concatStringsSep ", " [
-            "output = \"${monitor}\""
+            output
             "disabled = true"
           ];
-          active_monitor = concatStringsSep ", " [
-            "output = \"${monitor}\""
-            "mode = \"preferred\""
-            "position = \"0x0\""
-            "scale = 1"
-          ];
+          active_monitor = concatStringsSep ", " ([ output ] ++ restoration_properties);
         in
         writeShellApplication {
           name = "lidhandle";
@@ -410,30 +730,87 @@ adapter {
       contributed_start_commands = contribution.values [
         "start_commands"
       ] contributions;
-      start_commands =
-        default_start_commands
-        ++ cursor_commands
-        ++ contributed_start_commands
-        ++ node.start_commands;
+      start_commands = [
+        "${awww}/bin/awww-daemon"
+        wallpaper_command
+      ]
+      ++ cursor_commands
+      ++ contributed_start_commands
+      ++ node.start_commands;
       start_lines = concatStringsSep "\n" (map start_line start_commands);
-      rule_lines = concatStringsSep "\n" (map rule_line settings.window_rules);
+      contributed_window_rules = contribution.values [
+        "window_rules"
+      ] contributions;
+      window_rules = contributed_window_rules ++ node.window_rules;
+      rule_lines = concatStringsSep "\n" (map rule_line window_rules);
+      inherit (node) chords;
+      inherit (node.window.resizing) step;
+      resizing_chords = attrValues chords.window.resizing;
+      resizing_presence = any chord_presence resizing_chords;
+      step_errors = optional (resizing_presence && step == null) step_error;
+      resizing_entries = optionals (step != null) (
+        direction_entries chords.window.resizing (resizing_dispatcher step)
+      );
+      reload_dispatcher = command_dispatcher "${hyprctl} reload";
+      wallpaper_dispatcher = command_dispatcher "${random_wallpaper}/bin/random-wallpaper";
+      key_entries = [
+        (chord_entry chords.window.fullscreen "hl.dsp.window.fullscreen()")
+        (chord_entry chords.window.closure "hl.dsp.window.close()")
+        (chord_entry chords.session.reload reload_dispatcher)
+        (chord_entry chords.session.exit "hl.dsp.exit()")
+        (chord_entry chords.window.floating "hl.dsp.window.float({ action = \"toggle\" })")
+        (chord_entry chords.wallpaper wallpaper_dispatcher)
+        (chord_entry chords.passthrough "hl.dsp.submap(\"passthru\")")
+        (chord_entry chords.window.promotion "hl.dsp.layout(\"swapwithmaster\")")
+      ]
+      ++ workspace_entries chords.workspace.focus "hl.dsp.focus"
+      ++ workspace_entries chords.workspace.movement "hl.dsp.window.move"
+      ++ neighbour_entries chords.workspace.neighbours.movement "hl.dsp.window.move"
+      ++ neighbour_entries chords.workspace.neighbours.focus "hl.dsp.focus"
+      ++ neighbour_entries chords.workspace.neighbours.wheel "hl.dsp.focus"
+      ++ direction_entries chords.focus (direction_dispatcher "hl.dsp.focus")
+      ++ direction_entries chords.window.movement (
+        direction_dispatcher "hl.dsp.window.move"
+      )
+      ++ resizing_entries
+      ++ [ (chord_entry chords.scratchpad scratchpad_dispatcher) ];
+      pointer_entries = [
+        (chord_entry chords.pointer.dragging "hl.dsp.window.drag()")
+        (chord_entry chords.pointer.resizing "hl.dsp.window.resize()")
+      ];
+      stated_key_entries = filter entry_presence key_entries;
+      stated_pointer_entries = filter entry_presence pointer_entries;
+      key_line = entry: chord_line [ ] entry.chord entry.dispatcher;
+      pointer_line =
+        entry: chord_line [ "mouse = true" ] entry.chord entry.dispatcher;
+      chord_lines = concatStringsSep "\n" (
+        passthrough_lines chords.passthrough
+        ++ map key_line stated_key_entries
+        ++ map pointer_line stated_pointer_entries
+      );
+      entry_chord = entry: entry.chord;
+      binding_chord = binding: binding.chord;
       contributed_bindings = contribution.values [ "key_bindings" ] contributions;
       bindings = lid_bindings ++ contributed_bindings ++ node.key_bindings;
       binding_lines = concatStringsSep "\n" (map binding_line bindings);
+      stated_chords = concatLists [
+        (map entry_chord stated_key_entries)
+        (map entry_chord stated_pointer_entries)
+        (map binding_chord bindings)
+      ];
       replacements = [
         cymenixos.linux.paths.graphical_session_program
-        (lua_text keyboard.layout)
-        (lua_text keyboard_options)
-        (lua_text keyboard_variant)
+        keyboard_layout
         pointer_acceleration
         keyboard_repetition
         pointer_scrolling
         touchpad_scrolling
+        configuration_lines
         colors
         start_lines
         rule_lines
         (monitor_text settings.monitors)
-        "${random_wallpaper}/bin/random-wallpaper"
+        chord_lines
         binding_lines
       ];
       configuration = writeText "hyprland.lua" (
@@ -445,14 +822,13 @@ adapter {
       });
       programs = [
         package
-        brightnessctl
         hyprsunset
         awww
-        wl-clipboard
         at-spi2-core
         random_wallpaper
-        wallpaper_rotation
       ]
+      ++ wallpaper_rotations
+      ++ settings.programs
       ++ lid_programs;
       files = [
         (hypr_file "hyprland.lua" "${configuration}")
@@ -461,7 +837,14 @@ adapter {
     in
     {
       errors =
-        cursor_concern.errors ++ theme_concern.errors ++ collision_errors bindings;
+        cursor_concern.errors
+        ++ theme_concern.errors
+        ++ font_concern.errors
+        ++ keyboard_concern.errors
+        ++ pointer_concern.errors
+        ++ terminal_errors
+        ++ step_errors
+        ++ collision_errors stated_chords;
       interface = {
         application = {
           command = "${package}/bin/Hyprland";
@@ -469,6 +852,10 @@ adapter {
           media_types = [ ];
         };
         display_protocol = "wayland";
+        display.power = {
+          deactivation = display_off;
+          activation = display_power "on";
+        };
       };
       contributions = [
         (contribution ports.preferences { inherit programs files; })

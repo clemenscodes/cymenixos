@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) removeAttrs;
+  inherit (builtins) mapAttrs removeAttrs;
   inherit (cymenixos)
     filling
     type
@@ -20,12 +20,23 @@ let
     type = region.settings;
     value.language = "en_US.UTF-8";
   };
+  clock = {
+    hour_cycle = "twelve_hour_cycle";
+    patterns = {
+      date = "%m/%d/%Y";
+      time = "%I:%M %p";
+    };
+  };
   formats = {
     time = "de_DE.UTF-8";
     numerals = "de_DE.UTF-8";
     currency = "de_DE.UTF-8";
     measurement = "de_DE.UTF-8";
     paper = "de_DE.UTF-8";
+    collation = "de_DE.UTF-8";
+    address = "de_DE.UTF-8";
+    telephone = "de_DE.UTF-8";
+    names = "de_DE.UTF-8";
   };
 in
 [
@@ -45,9 +56,9 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "a region states no format and no time zone by default";
+    name = "a region states no format, no fallback language and no time zone by default";
     outcome = {
-      inherit (filled_settings) formats time_zone;
+      inherit (filled_settings) formats fallback_languages time_zone;
     };
     expectation = {
       formats = {
@@ -56,14 +67,47 @@ in
         currency = null;
         measurement = null;
         paper = null;
+        collation = null;
+        address = null;
+        telephone = null;
+        names = null;
       };
+      fallback_languages = [ ];
       time_zone = null;
     };
   }
   {
-    name = "a region without its language misses a field";
-    outcome = errors region.settings { time_zone = "Europe/Berlin"; };
-    expectation = [ "field_absence" ];
+    name = "a region states no language by default, so it follows the locale of the machine";
+    outcome =
+      (filling {
+        type = region.settings;
+        value = { };
+      }).language;
+    expectation = null;
+  }
+  {
+    name = "a region states no clock by default";
+    outcome = filled_settings.clock;
+    expectation = {
+      hour_cycle = null;
+      patterns = {
+        date = null;
+        time = null;
+      };
+    };
+  }
+  {
+    name = "the cycle of the hours of a region is a cycle, never a number";
+    outcome = errors region.settings { clock.hour_cycle = 24; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the region depends on the locale and the time zone of the machine, both optional";
+    outcome = mapAttrs (_: dependency: dependency.variant) region.dependencies;
+    expectation = {
+      locale = "option";
+      time_zone = "option";
+    };
   }
   {
     name = "a format of a region is the tag of a locale";
@@ -87,8 +131,10 @@ in
       language = {
         locale = "en_US.UTF-8";
         tag = "en-US";
+        code = "en";
       };
-      inherit formats;
+      inherit formats clock;
+      fallback_languages = [ ];
       time_zone = null;
     };
     expectation = [ ];
@@ -99,8 +145,11 @@ in
       language = {
         locale = "en_US.UTF-8";
         tag = "en-US";
+        code = "en";
       };
       formats = removeAttrs formats [ "paper" ];
+      inherit clock;
+      fallback_languages = [ ];
       time_zone = "Europe/Berlin";
     };
     expectation = [ "field_absence" ];

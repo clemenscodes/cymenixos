@@ -17,9 +17,11 @@ without an authorization is an error as well. It names no dependency on the auth
 the bus of the system, `flavors.(flavor).services.message_bus`, since the authorization reaches
 the bus before the desktop reaches the authorization: the bus loses no contribution either, so the
 authorization and the login of the desktop require it through what they hand it. It reads the
-interface of its lock screen, `lock.screen`, the pointer of its user, and the theme and the cursor
-of the appearance, `flavors.(flavor).appearance.theme` and `flavors.(flavor).appearance.cursor`,
-each where the flavor has one. It names no dependency on
+interface of its lock screen, `lock.screen`, the pointer of its user, the theme, the cursor and the
+text font of the appearance, `flavors.(flavor).appearance.theme`,
+`flavors.(flavor).appearance.cursor` and `flavors.(flavor).appearance.fonts.text`, each where the
+flavor has one, and the terminals of its user, `flavors.(flavor).applications.terminal`, whose
+default terminal names the class of the window a compositor swallows. It names no dependency on
 `flavors.(flavor).session.account_services`, which reads the homes of every user and would form a
 cycle with it: the services of its roles reach that port through the home of their user.
 
@@ -29,15 +31,47 @@ Its settings state what a person decides about the session, whatever program fil
 `validity`, `lock_exclusion` or `lock_inclusion`, where `lock_inclusion` keeps it active while the
 screen is locked; the `start_commands`, which run once the session has started; the `lid`,
 whose `display` names the connector of the display in the lid of a laptop, such as `eDP-1`, or
-none; and the `wallpapers`, a collection of pictures, such as a package of them, that the desktop
-shows beside the directory `wallpapers` of the directories of the person, or none.
+none; and the `wallpapers`, whose `collection` is a collection of pictures, such as a package of
+them, that the desktop shows beside the directory `wallpapers` of the directories of the person, or
+none, and whose `rotation` states the `interval`, a `duration` of
+`cymenixos.process.structures`, after which the next wallpaper replaces the shown one, or none, so
+the desktop shows one wallpaper at its start and keeps it. Its `window_rules`, none by default,
+each state the `class` of the windows they match, their `arrangement`, `tiled_window` by default or
+`floating_window`, their `position`, `free_position` by default or `centered_position`, and their
+`opacity`, none by default.
 
-It receives `key_bindings` and `start_commands` of the same form from its roles, so the
-screenshots, the panel and the recording bind their keys through the port alone, and a role whose
-program must run inside the session itself, such as the authentication agent, which polkit admits
-only from a process of the session it registers for, starts it through the port alone. Its setting `appearance` is the exception of the
-appearance of `src/core/appearance`, which wins over the theme and the cursor of the appearance of
-its user.
+The `chords` bind the actions of the compositor itself, which every compositor renders: each is a
+chord with its `modifiers`, its `key` and its `repetition`, `single_activation` by default or
+`repeated_activation` while the key is down, and none is bound by default. The `window` has its
+`fullscreen`, its `closure`, its `floating`, which toggles whether it floats, its `promotion` to
+the main place of the layout, and its `movement` and `resizing`, each to the `left`, the `right`,
+`up` and `down`; the `focus` moves in the same four directions; the `workspace` has a list of chords
+for its `focus` and its `movement`, the first chord for the first workspace and so on, and its
+`neighbours`, whose `focus`, `movement` and `wheel`, the wheel of the pointer that focuses, each
+name the `previous` and the `next` workspace; the `pointer` has the chords that drag and resize a
+window, `dragging` and `resizing`, while the pointer moves; the `session` has its `reload`
+and its `exit`; the `passthrough` enters and leaves the mode that hands every other chord to the
+window with the focus, such as a virtual machine; the `scratchpad` moves the window with the focus
+into a hidden workspace and back; and the `wallpaper` shows the next wallpaper.
+
+The `layout` states its `arrangement`, the `master_arrangement` or the `dwindle_arrangement`, and
+the `inner` and `outer` `gaps` between the windows, and the `decoration` the `size` of the
+`border` and the `rounding` of the corners. The `focus` states whether it follows the `pointer`,
+`pointer_independence` or `pointer_following`; the `display` lists the `wake_events` that wake it
+from its sleep, `key_press` and `pointer_motion`; and the `window` states the `step` of its
+`resizing`, which a chord of the resizing needs. Each of these values is none by default, which
+leaves it to the compositor itself.
+
+It receives `key_bindings`, `start_commands` and `window_rules` of the same form from its roles,
+so the screenshots, the panel and the recording bind their keys through the port alone, a role
+whose program must run inside the session itself, such as the authentication agent, which polkit
+admits only from a process of the session it registers for, starts it through the port alone, and
+a program states the rule of its own window, such as an agent whose window floats. The rules its
+roles contribute come before the rules of the node. Its setting `appearance` is the exception of
+the appearance of `src/core/appearance`, which wins over the theme, the cursor and the text font of
+the appearance of its user, and its setting `input` is the exception of the input of
+`src/core/input`, which wins over the keyboard and the pointer of its user; each states the
+`presence` `absence` to leave its concern to the compositor.
 
 The desktop is a role of an account, and so is every port below it: its node in a flavor is the
 value of the machine for every user, and `preferences.(user).session.desktop` states the choice of
@@ -49,4 +83,8 @@ Its interface states the `application` of `src/core/applications`, so a port of 
 lists the desktops of every user, such as a greeter, reads the `command` that starts the session
 of a user and its `desktop_entry`, and the `display_protocol` of the session, `wayland` or `x11`,
 which the toolkits and the browsers of its user read to choose the protocol their programs draw
-with.
+with. The `power` of its `display` states the commands that switch every display off, its
+`deactivation`, and on again, its `activation`, or none, so an idle timer switches the displays of
+the session through the port alone. A panel reads no interface of the desktop, since it contributes
+its key bindings to the desktop, and a role that contributes to the desktop and depends on it is a
+cycle of the assembly.

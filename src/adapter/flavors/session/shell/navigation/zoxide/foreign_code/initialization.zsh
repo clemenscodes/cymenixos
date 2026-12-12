@@ -1,1 +1,1 @@
-eval "$(@zoxide@/bin/zoxide init zsh )"
+eval "$(@zoxide@/bin/zoxide init zsh@arguments@)"

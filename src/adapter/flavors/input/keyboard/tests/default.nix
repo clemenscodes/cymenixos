@@ -37,15 +37,42 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "a keyboard states no variant, option or repetition by default";
+    name = "a keyboard states no model, variant, option or repetition by default";
     outcome = {
-      inherit (filled_settings) variant options repetition;
+      inherit (filled_settings)
+        model
+        variant
+        options
+        repetition
+        ;
     };
     expectation = {
+      model = null;
       variant = null;
       options = [ ];
       repetition = null;
     };
+  }
+  {
+    name = "a keyboard states no style of key bindings by default";
+    outcome = filled_settings.bindings.style;
+    expectation = null;
+  }
+  {
+    name = "a keyboard states the style of the key bindings of vim";
+    outcome = errors keyboard.settings {
+      layout = "us";
+      bindings.style = "vim_style";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a style of key bindings the keyboard does not know is refused";
+    outcome = errors keyboard.settings {
+      layout = "us";
+      bindings.style = "vim";
+    };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a keyboard without its layout misses a field";
@@ -85,11 +112,27 @@ in
   {
     name = "the interface of a keyboard states every value";
     outcome = errors keyboard.interface {
+      model = "pc105";
       layout = "de";
       variant = "nodeadkeys";
       options = [ ];
       repetition = null;
+      bindings.style = null;
+      registry.directory = "/usr/share/X11/xkb";
     };
     expectation = [ ];
+  }
+  {
+    name = "the interface of a keyboard without the directory of its registry misses a field";
+    outcome = errors keyboard.interface {
+      model = null;
+      layout = "de";
+      variant = null;
+      options = [ ];
+      repetition = null;
+      bindings.style = null;
+      registry = { };
+    };
+    expectation = [ "field_absence" ];
   }
 ]

@@ -4,7 +4,6 @@ let
     adapter
     contribution
     error
-    filling
     packages
     ports
     structure
@@ -13,11 +12,13 @@ let
   inherit (builtins)
     attrNames
     attrValues
+    concatStringsSep
     hasAttr
     mapAttrs
     readFile
     removeAttrs
     replaceStrings
+    toJSON
     ;
   inherit (packages)
     eza
@@ -48,13 +49,17 @@ let
     filterAttrs
     getExe
     optional
+    optionalString
     optionals
     ;
   inherit (cymenixos.selection) default_interface;
+  inherit (structure) field list_field option_field;
+  inherit (cymenixos.process.structures) duration;
   inherit (ports) preferences;
-  inherit (ports.flavors.session) shell;
+  inherit (ports.flavors.session) desktop shell;
   inherit (ports.flavors.applications)
     development
+    documents
     images
     media
     terminal
@@ -63,11 +68,63 @@ let
   inherit (development.version_control) clients;
   default_application =
     interfaces: (default_interface interfaces).application or null;
-  manager_settings = filling {
-    type = ports.flavors.applications.files.manager.settings;
-    value = { };
+  binding = structure "yazi binding" {
+    keys = field (type.list type.text) { };
+    commands = field (type.list type.text) { };
+    description = option_field type.text;
   };
-  default_shortcuts = manager_settings.shortcuts;
+  image_size = structure "yazi image size" {
+    width = field type.integer { default = 600; };
+    height = field type.integer { default = 900; };
+  };
+  image_preview = structure "yazi image preview" {
+    delay = field duration { default.milliseconds = 30; };
+    size = field image_size { default = { }; };
+  };
+  presences = type.enumeration [
+    "presence"
+    "absence"
+  ];
+  preview = structure "yazi preview" {
+    image = field image_preview { default = { }; };
+    table = field presences { default = "presence"; };
+  };
+  openers = structure "yazi openers" {
+    editor = field presences { default = "presence"; };
+    documents = field presences { default = "presence"; };
+    videos = field presences { default = "presence"; };
+    images = field presences { default = "presence"; };
+  };
+  plugins = structure "yazi plugins" {
+    version_control = field presences { default = "presence"; };
+    prompt = field presences { default = "presence"; };
+  };
+  visibility_values = {
+    display = "true";
+    concealment = "false";
+  };
+  glow_styles = {
+    dark_mode = "dark";
+    light_mode = "light";
+  };
+  erasure_binding = {
+    keys = [ "d" ];
+    commands = [ "shell --confirm 'rm -rf %s'" ];
+    description = "Remove files instantly";
+  };
+  toml_list = values: "[${concatStringsSep ", " (map toJSON values)}]";
+  binding_text =
+    stated_binding:
+    let
+      inherit (stated_binding) description;
+      description_line = optionalString (
+        description != null
+      ) "desc = ${toJSON description}\n";
+    in
+    "[[mgr.prepend_keymap]]\n"
+    + description_line
+    + "on = ${toml_list stated_binding.keys}\n"
+    + "run = ${toml_list stated_binding.commands}\n\n";
   configuration_directory = ".config/yazi";
   command = "y";
   plugin_names = [
@@ -79,6 +136,16 @@ let
     "smart-enter"
     "toggle-pane"
   ];
+  editor_surfaces = {
+    terminal = "block = true";
+    window = "orphan = true";
+  };
+  document_rule = media_type: ''
+
+    [[open.prepend_rules]]
+    mime = ${toJSON media_type}
+    use = "document"
+  '';
   helper_programs = [
     file
     ffmpegthumbnailer
@@ -89,7 +156,6 @@ let
     ripgrep
     fzf
     zoxide
-    wl-clipboard
     exiftool
     mediainfo
     glow
@@ -122,6 +188,25 @@ let
   role_fragments =
     name: placeholder: application:
     optional (application != null) (role_text name placeholder application);
+  editor_text =
+    editor:
+    replaceStrings
+      [
+        "@editor@"
+        "@surface@"
+      ]
+      [
+        editor.application.command
+        editor_surfaces.${editor.surface}
+      ]
+      (foreign_text "editor_opener.toml");
+  editor_fragments = editor: optional (editor != null) (editor_text editor);
+  document_text =
+    application:
+    concatStrings (map document_rule application.media_types)
+    + role_text "document_opener.toml" "@viewer@" application;
+  document_fragments =
+    application: optional (application != null) (document_text application);
   client_plugin = {
     name = "version-control";
     plugin = yaziPlugins.lazygit;
@@ -192,11 +277,19 @@ adapter {
     viewers = type.map (type.adapter images.viewer);
     highlighters = type.map (type.adapter text.viewer);
     terminals = type.map (type.adapter terminal);
+    editors = type.map (type.adapter text.editors);
+    document_viewers = type.map (type.adapter documents.viewer);
+    desktop = type.option (type.adapter desktop);
     prompt = type.option (type.adapter shell.prompt);
     clients = type.map (type.adapter clients);
   };
   settings = structure "yazi" {
-    package = structure.field type.derivation { default = packages.yazi; };
+    package = field type.derivation { default = packages.yazi; };
+    bindings = list_field binding;
+    preview = field preview { default = { }; };
+    openers = field openers { default = { }; };
+    plugins = field plugins { default = { }; };
+    file_chooser = field presences { default = "presence"; };
   };
   implementation =
     {
@@ -207,13 +300,32 @@ adapter {
       ...
     }:
     let
-      inherit (settings) package;
-      inherit (dependencies) prompt;
-      player = default_application dependencies.players;
-      viewer = default_application dependencies.viewers;
-      highlighter = default_application dependencies.highlighters;
-      terminal = default_application dependencies.terminals;
-      client = default_application dependencies.clients;
+      inherit (settings) package openers plugins;
+      accepted_role = presence: value: if presence == "presence" then value else null;
+      prompt = accepted_role plugins.prompt dependencies.prompt;
+      player = accepted_role openers.videos (
+        default_application dependencies.players
+      );
+      viewer = accepted_role openers.images (
+        default_application dependencies.viewers
+      );
+      highlighter = accepted_role settings.preview.table (
+        default_application dependencies.highlighters
+      );
+      terminal = accepted_role settings.file_chooser (
+        default_application dependencies.terminals
+      );
+      client = accepted_role plugins.version_control (
+        default_application dependencies.clients
+      );
+      editor = accepted_role openers.editor (default_interface dependencies.editors);
+      document_viewer = accepted_role openers.documents (
+        default_application dependencies.document_viewers
+      );
+      clipboard_presence =
+        dependencies.desktop == null
+        || dependencies.desktop.display_protocol == "wayland";
+      clipboard_programs = optional clipboard_presence wl-clipboard;
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
@@ -232,11 +344,7 @@ adapter {
         _: directory_name: "${command} \"$HOME/${directory_paths.${directory_name}}\"";
       known_shortcuts = filterAttrs shortcut_presence shortcuts;
       aliases = mapAttrs shortcut_alias known_shortcuts;
-      stated_shortcut_presence =
-        alias: directory_name: default_shortcuts.${alias} or null != directory_name;
-      unknown_shortcuts = filterAttrs stated_shortcut_presence (
-        removeAttrs shortcuts (attrNames known_shortcuts)
-      );
+      unknown_shortcuts = removeAttrs shortcuts (attrNames known_shortcuts);
       shortcut_error =
         alias: directory_name:
         error.mismatch.type {
@@ -256,18 +364,55 @@ adapter {
       fragments =
         role_fragments "video_opener.toml" "@player@" player
         ++ role_fragments "image_opener.toml" "@viewer@" viewer
-        ++ role_fragments "table_previewer.toml" "@highlighter@" highlighter;
-      configuration_texts = [ (foreign_text "yazi.toml") ] ++ fragments;
-      configuration = writeText "yazi.toml" (concatStrings configuration_texts);
-      binding_texts = [
-        (foreign_text "keymap.toml")
+        ++ document_fragments document_viewer
+        ++ role_fragments "table_previewer.toml" "@highlighter@" highlighter
+        ++ editor_fragments editor;
+      inherit (node) listing;
+      inherit (settings.preview) image;
+      glow_style = if theme == null then "auto" else glow_styles.${theme.mode};
+      foreign_configuration = replaceStrings [ "@glow_style@" ] [ glow_style ] (
+        foreign_text "yazi.toml"
+      );
+      setting_text = ''
+        [mgr]
+        show_hidden = ${visibility_values.${listing.hidden_files}}
+        show_symlink = ${visibility_values.${listing.link_targets}}
+
+        [preview]
+        image_delay = ${toString image.delay.milliseconds}
+        max_height = ${toString image.size.height}
+        max_width = ${toString image.size.width}
+
+      '';
+      configuration_texts = [
+        setting_text
+        foreign_configuration
       ]
-      ++ role_fragments "client_binding.toml" "@client@" client;
+      ++ fragments;
+      configuration = writeText "yazi.toml" (concatStrings configuration_texts);
+      erasure_bindings = optional (node.deletion == "erasure") erasure_binding;
+      stated_bindings = settings.bindings ++ erasure_bindings;
+      binding_texts =
+        map binding_text stated_bindings
+        ++ role_fragments "client_binding.toml" "@client@" client;
+      shell_binding = node.shell.binding;
+      shell_binding_text = optionalString (
+        shell_binding != null
+      ) "bindkey -s '${shell_binding}' '${command}\\n'\n";
+      shell_initialization = foreign_text "initialization.zsh" + shell_binding_text;
       bindings = writeText "keymap.toml" (concatStrings binding_texts);
       prompt_presence = prompt != null;
       prompt_setup = foreign_text "prompt_setup.lua";
       prompt_setups = optional prompt_presence prompt_setup;
-      initialization_texts = [ (foreign_text "init.lua") ] ++ prompt_setups;
+      status_color =
+        if theme == null then
+          "magenta"
+        else
+          theme.palette.terminal.regular_colors.magenta;
+      status_text = replaceStrings [ "@regular_magenta@" ] [ status_color ] (
+        foreign_text "init.lua"
+      );
+      initialization_texts = [ status_text ] ++ prompt_setups;
       initialization_text = concatStrings initialization_texts;
       initialization = writeText "init.lua" initialization_text;
       role_plugins =
@@ -285,7 +430,7 @@ adapter {
       interface.application = {
         inherit command;
         desktop_entry = "yazi.desktop";
-        media_types = [ ];
+        media_types = [ "inode/directory" ];
       };
       contributions = [
         (contribution preferences {
@@ -294,6 +439,7 @@ adapter {
             explorer_program
           ]
           ++ helper_programs
+          ++ clipboard_programs
           ++ file_chooser_programs;
           files = [
             (configuration_file "yazi.toml" "${configuration}")
@@ -307,7 +453,7 @@ adapter {
         })
         (contribution shell {
           inherit aliases;
-          initialization.body.zsh = foreign_text "initialization.zsh";
+          initialization.body.zsh = shell_initialization;
         })
       ];
     };

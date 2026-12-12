@@ -1,10 +1,21 @@
 { cymenixos, platform, ... }:
 let
   inherit (builtins) attrNames parseDrvName;
-  inherit (cymenixos) error;
+  inherit (cymenixos) error filling;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   adapter = cymenixos.tree.nodes."flavors/audio/server".adapters.pipewire;
-  outcome = adapter.implementation { };
+  filled_settings =
+    value:
+    filling {
+      type = adapter.settings;
+      inherit value;
+    };
+  implementation =
+    value: adapter.implementation { settings = filled_settings value; };
+  outcome = implementation { };
+  foreign_package = cymenixos.packages.emptyDirectory;
+  foreign_outcome = implementation { package = foreign_package; };
+  foreign_devices = fixture.receiver_work devices_key foreign_outcome.contributions;
   devices_key = "flavors.(flavor).hardware.devices";
   hierarchy_key = "flavors.(flavor).base.hierarchy";
   devices = fixture.receiver_work devices_key outcome.contributions;
@@ -30,9 +41,35 @@ let
 in
 [
   {
-    name = "pipewire declares no settings of its own";
-    outcome = adapter.settings.fields;
-    expectation = { };
+    name = "pipewire serves the package of nixpkgs by default";
+    outcome = package_name (filled_settings { }).package;
+    expectation = "pipewire";
+  }
+  {
+    name = "pipewire offers its package to the sound server of every person";
+    outcome = package_name outcome.interface.package;
+    expectation = "pipewire";
+  }
+  {
+    name = "pipewire serves the protocols of pipewire, pulseaudio, alsa and jack";
+    outcome = outcome.interface.protocols;
+    expectation = [
+      "pipewire"
+      "pulseaudio"
+      "alsa"
+      "jack"
+    ];
+  }
+  {
+    name = "a package of the server reaches the interface and the rules of the devices";
+    outcome = {
+      inherit (foreign_outcome.interface) package;
+      inherit (foreign_devices.rules) derivations;
+    };
+    expectation = {
+      package = foreign_package;
+      derivations = [ foreign_package ];
+    };
   }
   {
     name = "pipewire needs the realtime priority of its flavor";

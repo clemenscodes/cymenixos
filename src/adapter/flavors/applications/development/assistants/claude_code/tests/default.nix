@@ -2,11 +2,18 @@
 let
   inherit (cymenixos) contribution filling type;
   inherit (builtins)
+    baseNameOf
+    concatStringsSep
     elem
+    elemAt
     filter
+    fromJSON
+    head
     length
     match
     readFile
+    replaceStrings
+    toJSON
     ;
   inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
@@ -55,6 +62,11 @@ let
   multiplexer_key = "flavors.(flavor).session.shell.multiplexer";
   label_work = fixture.receiver_work multiplexer_key labelled_instance.records;
   label_name = stated_label: stated_label.name;
+  label_names = [
+    "claude-account-label"
+    "claude-usage-label"
+  ];
+  label_program_presence = name: elem name label_names;
   stated_contributions = settings: (assistant_instance settings).contributions;
   stated_programs = settings: program_names (stated_contributions settings);
   stated_paths =
@@ -96,6 +108,74 @@ let
   };
   text_adapter = import ../. { cymenixos = text_cymenixos; };
   settings_path = ".config/claude/settings.json";
+  no_dependencies = {
+    theme = null;
+    notifications = null;
+  };
+  dependency_outcome =
+    {
+      value ? { },
+      node_value ? { },
+      dependencies,
+    }:
+    fixture.implementation_values (
+      text_adapter.implementation {
+        node = filling {
+          type = port_node.port.settings;
+          value = node_value;
+        };
+        settings = filling {
+          type = adapter.settings;
+          inherit value;
+        };
+        inherit dependencies;
+      }
+    );
+  dark_theme = {
+    name = "dark";
+    mode = "dark_mode";
+  };
+  theme_dependencies = no_dependencies // {
+    theme = dark_theme;
+  };
+  theme_step_presence = step: step.name == "claude_code_theme";
+  theme_steps =
+    contributions:
+    filter theme_step_presence (
+      contribution.values [
+        "activation"
+        "steps"
+      ] contributions
+    );
+  step_script =
+    step:
+    let
+      inherit (step.invocation) arguments;
+    in
+    (elemAt arguments (length arguments - 1)).text;
+  theme_script =
+    arguments: step_script (head (theme_steps (dependency_outcome arguments)));
+  theme_template = readFile ../foreign_code/claude-theme.sh;
+  theme_text =
+    theme: account_name:
+    replaceStrings
+      [ "@account@" "@jq@" "@coreutils@" "@theme@" ]
+      [
+        account_name
+        "${cymenixos.packages.jq}/bin/jq"
+        "${cymenixos.packages.coreutils}/bin"
+        (cymenixos.packages.lib.escapeShellArg theme)
+      ]
+      theme_template;
+  announcement_path = ".config/claude/hooks/peon-ping/config.json";
+  desktop_notifications =
+    arguments:
+    (fromJSON (
+      fixture.file_source announcement_path (dependency_outcome arguments)
+    )).desktop_notifications;
+  notification_dependencies = no_dependencies // {
+    notifications.sender = "/bin/notify-send";
+  };
   settings_text =
     value:
     let
@@ -108,11 +188,70 @@ let
           type = adapter.settings;
           inherit value;
         };
+        dependencies = no_dependencies;
       };
     in
     fixture.file_source settings_path (fixture.implementation_values outcome);
   settings_value =
     pattern: settings: match ".*${pattern}.*" (settings_text settings);
+  stub_application = application: {
+    inherit (application) name text;
+    outPath = "/stub/${application.name}";
+    type = "derivation";
+    meta.mainProgram = application.name;
+  };
+  program_packages = text_packages // {
+    writeShellApplication = stub_application;
+  };
+  program_adapter = import ../. {
+    cymenixos = text_cymenixos // {
+      packages = program_packages;
+    };
+  };
+  program_contributions =
+    value:
+    fixture.implementation_values (
+      program_adapter.implementation {
+        node = filling {
+          type = port_node.port.settings;
+          value = { };
+        };
+        settings = filling {
+          type = adapter.settings;
+          inherit value;
+        };
+        dependencies = no_dependencies;
+      }
+    );
+  base_program_text =
+    value:
+    let
+      contributions = program_contributions value;
+      programs = contribution.values [ "programs" ] contributions;
+      base_presence = program: program.name == "claude";
+    in
+    (head (filter base_presence programs)).text;
+  invocation_line =
+    value: match ".*\n(exec [^\n]*)\n.*" (base_program_text value + "\n");
+  packages_claude = "${cymenixos.packages.claude-code}";
+  server_path = toJSON { mcpServers = { }; };
+  behaviour_document = settings: {
+    model = settings_value ''"model":"([^"]*)"'' settings;
+    effort = settings_value ''"effortLevel":"([^"]*)"'' settings;
+    environment = settings_value ''"env":[{]([^}]*)[}]'' settings;
+  };
+  guard_hook = hook: baseNameOf hook.command;
+  guard_group = group: {
+    inherit (group) matcher;
+    hooks = map guard_hook group.hooks;
+  };
+  guard_groups =
+    settings:
+    let
+      contributions = program_contributions settings;
+      document = fromJSON (fixture.file_source settings_path contributions);
+    in
+    map guard_group (document.hooks.PreToolUse or [ ]);
   prompt_pattern = ''"skipDangerousModePermissionPrompt":(true|false)'';
   mode_pattern = ''"defaultMode":"([^"]*)"'';
   permission_document = settings: {
@@ -283,16 +422,13 @@ in
     name = "the multiplexer offers the person the commands of both labels";
     outcome = {
       inherit (multiplexer_instance) errors;
-      programs = program_names multiplexer_instance.contributions;
+      programs = filter label_program_presence (
+        program_names multiplexer_instance.contributions
+      );
     };
     expectation = {
       errors = [ ];
-      programs = [
-        "herdr"
-        "herdr-ls"
-        "claude-account-label"
-        "claude-usage-label"
-      ];
+      programs = label_names;
     };
   }
   {
@@ -320,6 +456,101 @@ in
       skipDangerousModePermissionPrompt = [ "true" ];
       defaultMode = [ "bypassPermissions" ];
     };
+  }
+  {
+    name = "claude_code leaves the model, the effort and the environment to Claude Code";
+    outcome = behaviour_document { };
+    expectation = {
+      model = null;
+      effort = null;
+      environment = null;
+    };
+  }
+  {
+    name = "a declared model, effort and environment reach the settings of claude_code";
+    outcome = behaviour_document {
+      model = "opus";
+      effort = "high";
+      environment.CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1";
+    };
+    expectation = {
+      model = [ "opus" ];
+      effort = [ "high" ];
+      environment = [ ''"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS":"1"'' ];
+    };
+  }
+  {
+    name = "claude_code runs no guard before a tool by default";
+    outcome = guard_groups { };
+    expectation = [ ];
+  }
+  {
+    name = "the declared guards run before the tools they watch";
+    outcome = guard_groups {
+      guards = [
+        "azure_devops_write"
+        "shell_hazard"
+        "commit_attribution"
+        "unsigned_commit"
+      ];
+    };
+    expectation = [
+      {
+        matcher = "Bash";
+        hooks = [
+          "block-unsigned-commit"
+          "block-commit-attribution"
+          "block-shell-footgun"
+        ];
+      }
+      {
+        matcher = "mcp__azure-devops__";
+        hooks = [ "block-azure-devops-write" ];
+      }
+      {
+        matcher = "mcp__.*";
+        hooks = [ "block-commit-attribution" ];
+      }
+    ];
+  }
+  {
+    name = "a guard of the shell alone watches only Bash";
+    outcome = guard_groups { guards = [ "shell_hazard" ]; };
+    expectation = [
+      {
+        matcher = "Bash";
+        hooks = [ "block-shell-footgun" ];
+      }
+    ];
+  }
+  {
+    name = "a guard is one claude_code knows";
+    outcome = settings_errors { guards = [ "everything" ]; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the effort is a level Claude Code knows";
+    outcome = settings_errors { effort = "highest"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the program of an account passes no argument of its own by default";
+    outcome = invocation_line { };
+    expectation = [
+      "exec \"${packages_claude}/bin/claude\" --mcp-config=${server_path} \"$@\""
+    ];
+  }
+  {
+    name = "the declared arguments precede the flags of every account";
+    outcome = invocation_line {
+      arguments = [ "--dangerously-skip-permissions" ];
+    };
+    expectation = [
+      (
+        "exec \"${packages_claude}/bin/claude\" --dangerously-skip-permissions"
+        + " --mcp-config=${server_path} \"$@\""
+      )
+    ];
   }
   {
     name = "the mode of permissions is a mode Claude Code knows";
@@ -378,5 +609,74 @@ in
     name = "the handler of claude links reads the account only where its file exists";
     outcome = match handler_pattern handler_text != null;
     expectation = true;
+  }
+  {
+    name = "without a theme claude_code leaves the theme of Claude Code alone";
+    outcome = theme_steps (dependency_outcome {
+      dependencies = no_dependencies;
+    });
+    expectation = [ ];
+  }
+  {
+    name = "the mode of the theme reaches the state of the base account and every further account";
+    outcome = theme_script {
+      value.accounts = work_accounts;
+      dependencies = theme_dependencies;
+    };
+    expectation = concatStringsSep "" [
+      (theme_text "dark-ansi" "")
+      (theme_text "dark-ansi" "work")
+    ];
+  }
+  {
+    name = "the mode of the exception of the appearance wins over the theme";
+    outcome = theme_script {
+      node_value.appearance.theme.mode = "light_mode";
+      dependencies = theme_dependencies;
+    };
+    expectation = theme_text "light-ansi" "";
+  }
+  {
+    name = "an exception that declines the theme leaves the theme of Claude Code alone";
+    outcome = theme_steps (dependency_outcome {
+      node_value.appearance.theme.presence = "absence";
+      dependencies = theme_dependencies;
+    });
+    expectation = [ ];
+  }
+  {
+    name = "peon-ping notifies on the desktop where the flavor serves notifications";
+    outcome = desktop_notifications {
+      value = { inherit announcement; };
+      dependencies = notification_dependencies;
+    };
+    expectation = true;
+  }
+  {
+    name = "assistants that decline notifications keep peon-ping off the desktop";
+    outcome = desktop_notifications {
+      value = { inherit announcement; };
+      node_value.notifications = "absence";
+      dependencies = notification_dependencies;
+    };
+    expectation = false;
+  }
+  {
+    name = "without notifications peon-ping stays off the desktop whatever it states";
+    outcome = map desktop_notifications [
+      {
+        value = { inherit announcement; };
+        dependencies = no_dependencies;
+      }
+      {
+        value = { inherit announcement; };
+        node_value.notifications = "presence";
+        dependencies = no_dependencies;
+      }
+    ];
+    expectation = [
+      false
+      false
+    ];
   }
 ]

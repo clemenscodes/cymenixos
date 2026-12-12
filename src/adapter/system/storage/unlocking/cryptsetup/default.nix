@@ -98,11 +98,12 @@ let
   retry = cymenixos.storage.device_retry;
   unlocking_pipe = "/run/cymenixos/unlocking";
   unlocking_key = "/run/cymenixos/unlocking.key";
+  volume_directory = "/run/cymenixos/volume";
+  volume_key = "/run/cymenixos/volume.key";
   key_keeping = ''
     (umask 0277; printf '%s' "$phrase" > ${unlocking_key})
   '';
   unlocking_challenge = "/run/cymenixos/unlocking.challenge";
-  client_data_hash = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
   card_modules = [
     "usbhid"
     "hid_generic"
@@ -732,69 +733,18 @@ adapter {
             card_phrase =
               stated_key:
               let
-                card_line = card: "${card.relying_party} ${card.salt}\n";
-                challenge_text = concatMapStrings card_line stated_key.cards;
+                challenge_text = cymenixos.linux.card_key.challenge_text stated_key.cards;
                 firmware = stated_key.firmware or null;
-                firmware_text = optionalString (firmware != null) ''
-                  firmware_digest=""
-                  if firmware_image=$(sha256sum < ${escapeShellArg firmware.source}); then
-                    firmware_digest=''${firmware_image%% *}
-                  else
-                    printf 'The firmware %s is unreadable.\n' ${escapeShellArg firmware.source} \
-                      > /dev/console
-                  fi
-                '';
-                key_text =
-                  if firmware == null then
-                    ''printf '%s\n%s' "$1" "$secret"''
-                  else
-                    ''printf '%s\n%s\n%s' "$1" "$secret" "$firmware_digest"'';
                 card_preparation = ''
                   export PATH=${busybox}/bin:${lib.getBin libfido2}/bin
                   mkdir -p "$(dirname ${unlocking_challenge})"
                   printf '%s' ${escapeShellArg challenge_text} > ${unlocking_challenge}
                 ''
-                + firmware_text
-                + ''
-                  fido_devices() {
-                    for card_path in /sys/class/hidraw/*; do
-                      descriptor="$card_path/device/report_descriptor"
-                      if [ -r "$descriptor" ] &&
-                        [ "$(od -An -tx1 -N3 "$descriptor" | tr -d ' ')" = 06d0f1 ]; then
-                        echo "/dev/$(basename "$card_path")"
-                      fi
-                    done
-                  }
-                  card_devices() {
-                    card_wait=0
-                    while [ "$card_wait" -lt 120 ]; do
-                      card_list=$(fido_devices)
-                      if [ -n "$card_list" ]; then
-                        printf '%s\n' "$card_list"
-                        return 0
-                      fi
-                      if [ "$card_wait" -eq 0 ]; then
-                        printf 'Plug a card into the machine.\n' > /dev/console
-                      fi
-                      card_wait=$((card_wait + 1))
-                      sleep 0.5
-                    done
-                    printf 'No card is plugged into the machine.\n' > /dev/console
-                    return 1
-                  }
-                  card_keys() {
-                    card_devices | while read -r card_device; do
-                      while read -r relying_party salt; do
-                        printf 'Touch the card for %s.\n' ${escapeShellArg base_name} > /dev/console
-                        answer=$(printf '%s\n' ${client_data_hash} "$relying_party" "$salt" \
-                          | fido2-assert -G -r -h "$card_device") || continue
-                        printf '%s\n' "$answer" | awk 'NR % 6 == 0' | while read -r secret; do
-                          ${key_text} | sha256sum | cut -d " " -f 1
-                        done
-                      done < ${unlocking_challenge}
-                    done
-                  }
-                '';
+                + cymenixos.linux.card_key.text {
+                  challenge_file = unlocking_challenge;
+                  firmware_image = if firmware == null then null else firmware.source;
+                  subject = base_name;
+                };
                 card_choice = ''
                   case "$phrase" in
                   key:*)
@@ -830,6 +780,22 @@ adapter {
                   presence_test = "[ -e /dev/mapper/${copy.name} ]";
                 in
                 "  ${presence_test} || printf '%s' \"$phrase\" | ${returning_opening}";
+              volume_text =
+                copy:
+                let
+                  opening = open_text [ "--volume-key-file=${volume_key}" ] copy;
+                  returning_opening = replaceStrings [ "|| exit 1" ] [ "|| return 1" ] opening;
+                in
+                ''
+                  if [ ! -e /dev/mapper/${copy.name} ]; then
+                    identifier=$(${cryptsetup_program} luksUUID ${escapeShellArg copy.device}) ||
+                      return 1
+                    [ -r "${volume_directory}/$identifier.key" ] || return 1
+                    cp "${volume_directory}/$identifier.key" ${volume_key}
+                    ${returning_opening}
+                    rm -f ${volume_key}
+                  fi
+                '';
             in
             ''
               export PATH=${busybox}/bin
@@ -841,11 +807,20 @@ adapter {
               if [ ! -p "$pipe" ]; then
                 mkfifo "$pipe"
               fi
+              volume_copies() {
+            ''
+            + concatMapStrings volume_text copies
+            + ''
+              }
               open_copies() {
             ''
             + concatMapStrings piped_text copies
             + ''
               }
+              if volume_copies; then
+                rm -rf ${volume_directory}
+                exit 0
+              fi
               if [ -r ${unlocking_key} ]; then
                 phrase=$(cat ${unlocking_key})
                 if open_copies; then

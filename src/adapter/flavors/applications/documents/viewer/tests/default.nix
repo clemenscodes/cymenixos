@@ -23,6 +23,8 @@ let
     in
     map variant stated_errors;
   marker_name = marker: marker.name;
+  inherit (cymenixos.tree.ports.flavors) appearance;
+  inherit (cymenixos.tree.ports.flavors.applications.text) editors;
 in
 [
   {
@@ -53,8 +55,44 @@ in
       names = [
         "appearance"
         "default_viewer"
+        "selection"
       ];
     };
+  }
+  {
+    name = "the viewers of documents read the theme, the monospace font and the editors";
+    outcome = {
+      theme =
+        viewer.dependencies.theme == type.option (type.adapter appearance.theme);
+      monospace =
+        viewer.dependencies.fonts.monospace
+        == type.option (type.adapter appearance.fonts.monospace);
+      editors = viewer.dependencies.editors == type.map (type.adapter editors);
+    };
+    expectation = {
+      theme = true;
+      monospace = true;
+      editors = true;
+    };
+  }
+  {
+    name = "a selection goes to the primary selection by default";
+    outcome =
+      (filling {
+        type = viewer.settings;
+        value = { };
+      }).selection.target;
+    expectation = "primary";
+  }
+  {
+    name = "the target of a selection is a target the port knows";
+    outcome = map variant (
+      type.errors {
+        type = viewer.settings;
+        value.selection.target = "secondary";
+      }
+    );
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "the viewers of documents name no default viewer by default";
@@ -73,6 +111,7 @@ in
       command = "tool";
       desktop_entry = null;
       media_types = [ ];
+      window_class = null;
     };
   }
   {

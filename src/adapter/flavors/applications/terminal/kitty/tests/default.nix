@@ -113,6 +113,15 @@ let
       replaceStrings [ "@marks@" ] [ (mark_lines palette.terminal.marks) ]
         colors_template
     );
+  remote_control_lines =
+    socket:
+    if socket == null then
+      ""
+    else
+      ''
+        allow_remote_control socket-only
+        listen_on ${socket}
+      '';
   font_lines = font: ''
     font_family ${font.family}
     font_size ${toString font.size}
@@ -123,16 +132,84 @@ let
       font ? null,
       palette ? null,
       socket ? "unix:/tmp/kitty",
+      options ? "",
     }:
     replaceStrings
-      [ "@fonts@" "@theme@" "@socket@" "@shell@" ]
+      [ "@fonts@" "@theme@" "@remote_control@" "@options@" "@shell@" ]
       [
         (if font == null then "" else font_lines font)
         (if palette == null then "" else colors_text palette)
-        socket
+        (remote_control_lines socket)
+        options
         "."
       ]
       template;
+  symbols_source =
+    node_value:
+    fixture.file_source ".config/kitty/kitty.conf" (
+      fixture.implementation_values (
+        kitty.implementation {
+          node = filling {
+            type = kitty.port.settings;
+            value = node_value;
+          };
+          settings = filling {
+            type = kitty.settings;
+            value = { };
+          };
+          entries.adapter = "kitty";
+          dependencies = {
+            theme = null;
+            fonts = {
+              monospace = null;
+              symbols.family = "Noto Color Emoji";
+            };
+          };
+        }
+      )
+    );
+  symbols_text =
+    fonts:
+    replaceStrings
+      [ "@fonts@" "@theme@" "@remote_control@" "@options@" "@shell@" ]
+      [
+        fonts
+        ""
+        (remote_control_lines null)
+        ""
+        "."
+      ]
+      template;
+  symbols_file = fonts: "${writeText "kitty.conf" (symbols_text fonts)}";
+  declared_machine = fixture.machine {
+    applications.terminal = {
+      adapter = [ "kitty" ];
+      bell.audio = "absence";
+      confirmation.closing = "absence";
+      scrollback.lines = 10000;
+      adapters.kitty = {
+        configuration.reload = "absence";
+        background.opacity.adjustment = "presence";
+        aliases.kssh = "kitten ssh";
+      };
+    };
+  };
+  plain_machine = fixture.machine {
+    applications.terminal.adapter = [ "kitty" ];
+  };
+  declared_text = configuration_text {
+    socket = null;
+    options = ''
+      auto_reload_config -1
+      confirm_os_window_close 0
+      dynamic_background_opacity yes
+      enable_audio_bell no
+      scrollback_lines 10000
+    '';
+  };
+  declared_shell_work = head (
+    filter alias_presence (terminal_contributions declared_machine)
+  );
   catppuccin =
     cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
   catppuccin_settings = filling {
@@ -140,8 +217,10 @@ let
     value = { };
   };
   catppuccin_palette =
-    (catppuccin.implementation { settings = catppuccin_settings; })
-    .interface.palette;
+    (catppuccin.implementation {
+      node.shape.corner_radius = null;
+      settings = catppuccin_settings;
+    }).interface.palette;
   theme_text = configuration_text { palette = catppuccin_palette; };
   monospace_font = size: {
     family = "Iosevka Nerd Font Mono";
@@ -214,6 +293,7 @@ in
     expectation.application = {
       command = "kitty";
       desktop_entry = "kitty.desktop";
+      window_class = "kitty";
       media_types = [ ];
     };
   }
@@ -233,26 +313,40 @@ in
     expectation = [ "kitty" ];
   }
   {
-    name = "kitty gives her shell the alias kssh and its zsh integration";
+    name = "kitty gives her shell its zsh integration and no alias by default";
     outcome = {
       inherit (shell_work) aliases;
       shells = attrNames shell_work.initialization.body;
     };
     expectation = {
-      aliases.kssh = "kitten ssh";
+      aliases = { };
       shells = [ "zsh" ];
     };
   }
   {
-    name =
-      "kitty listens on a socket of the temporary directory "
-      + "and starts the login shell by default";
+    name = "kitty gives her shell every declared alias";
+    outcome = declared_shell_work.aliases;
+    expectation.kssh = "kitten ssh";
+  }
+  {
+    name = "kitty writes no line of remote control or of the options of the node by default";
+    outcome = configuration_source plain_machine;
+    expectation = "${writeText "kitty.conf" (configuration_text {
+      socket = null;
+    })}";
+  }
+  {
+    name = "kitty writes the declared bell, confirmation, scrollback, reload and opacity";
+    outcome = configuration_source declared_machine;
+    expectation = "${writeText "kitty.conf" declared_text}";
+  }
+  {
+    name = "kitty allows no remote control and starts the login shell by default";
     outcome = {
-      inherit (filled_settings.remote_control) socket;
-      inherit (filled_settings) shell;
+      inherit (filled_settings) remote_control shell;
     };
     expectation = {
-      socket = "unix:/tmp/kitty";
+      remote_control = null;
       shell = ".";
     };
   }
@@ -387,5 +481,18 @@ in
       }
     ) larger_font_text;
     expectation = expected_values larger_font_text [ "14" ];
+  }
+  {
+    name = "the symbols font of the appearance draws the pictographs of kitty";
+    outcome = symbols_source { };
+    expectation = symbols_file ''
+      symbol_map U+1F300-U+1FAFF Noto Color Emoji
+
+    '';
+  }
+  {
+    name = "kitty keeps the pictographs of its font where the node declines the symbols font";
+    outcome = symbols_source { appearance.fonts.symbols.presence = "absence"; };
+    expectation = symbols_file "";
   }
 ]

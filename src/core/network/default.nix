@@ -1,6 +1,7 @@
 { module_system }:
 let
   inherit (builtins)
+    all
     filter
     length
     match
@@ -22,14 +23,69 @@ let
       };
     in
     if conformity then [ ] else [ interface_error ];
+  trusted_errors =
+    { value, path, ... }:
+    let
+      trusted = value.trusted or [ ];
+      interface_conformity = interface: match interface_pattern interface != null;
+      trusted_error = error.mismatch.type {
+        path = path ++ [ "trusted" ];
+        expectation = "names of interfaces, such as wg0 or podman*";
+        finding = "the texts ${toString trusted}";
+      };
+    in
+    if all interface_conformity trusted then [ ] else [ trusted_error ];
+  firewall_interfaces = structure.specification (structure "firewall interfaces" {
+    trusted = list_field type.text;
+  }) { errors = trusted_errors; };
+  source_pattern = "([0-9.]+|[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*)(/[0-9]{1,3})?";
+  source_conformity = source: match source_pattern source != null;
+  port_errors =
+    { value, path, ... }:
+    let
+      port = value.port or null;
+      range = value.range or null;
+      port_presence = port != null;
+      range_presence = range != null;
+      sources = value.sources or [ ];
+      port_error = error.mismatch.type {
+        inherit path;
+        expectation = "exactly one of a port and a range of ports";
+        finding =
+          if port_presence then "a port and a range" else "neither a port nor a range";
+      };
+      range_error = error.mismatch.type {
+        path = path ++ [ "range" ];
+        expectation = "a first port no greater than the last port";
+        finding = "the range ${toString range.first} to ${toString range.last}";
+      };
+      source_error = error.mismatch.type {
+        path = path ++ [ "sources" ];
+        expectation = "addresses or networks of version 4 or 6, such as 192.168.1.0/24";
+        finding = "the texts ${toString sources}";
+      };
+      port_conformity = port_presence != range_presence;
+      range_conformity = !range_presence || range.first <= range.last;
+      source_list_conformity = all source_conformity sources;
+    in
+    (if port_conformity then [ ] else [ port_error ])
+    ++ (if range_conformity then [ ] else [ range_error ])
+    ++ (if source_list_conformity then [ ] else [ source_error ]);
+  opening_errors = arguments: interface_errors arguments ++ port_errors arguments;
+  port_range = structure "port range" {
+    first = field type.integer { };
+    last = field type.integer { };
+  };
   firewall_opening = structure.specification (structure "firewall opening" {
     protocol = field (type.enumeration [
       "transmission_control_protocol"
       "user_datagram_protocol"
     ]) { };
-    port = field type.integer { };
+    port = field (type.option type.integer) { default = null; };
+    range = field (type.option port_range) { default = null; };
     interface = field (type.option type.text) { default = null; };
-  }) { errors = interface_errors; };
+    sources = list_field type.text;
+  }) { errors = opening_errors; };
   firewall_work = structure "firewall work" {
     bridges = list_field type.text;
     openings = list_field firewall_opening;
@@ -87,9 +143,22 @@ let
     file = field (type.option type.text) { default = null; };
     variable = field (type.option type.text) { default = null; };
   }) { errors = passphrase_errors; };
+  network_start = type.enumeration [
+    "automatic"
+    "manual"
+  ];
   wifi_network = structure "wifi network" {
     name = field type.text { };
     passphrase = field wifi_passphrase { };
+    key_management = field (type.enumeration [
+      "pre_shared_key"
+      "simultaneous_authentication_of_equals"
+    ]) { default = "pre_shared_key"; };
+    visibility = field (type.enumeration [
+      "broadcast"
+      "concealment"
+    ]) { default = "broadcast"; };
+    start = field network_start { default = "automatic"; };
     priority = field type.integer { default = 0; };
     addressing = field addressing { default = { }; };
   };
@@ -98,6 +167,7 @@ let
     secret_file = field (type.option type.text) { default = null; };
   };
   ethernet_network = structure "ethernet network" {
+    start = field network_start { default = "automatic"; };
     priority = field type.integer { default = 0; };
     addressing = field addressing { default = { }; };
   };
@@ -113,6 +183,8 @@ in
   structures = {
     firewall = {
       opening = firewall_opening;
+      inherit port_range;
+      interfaces = firewall_interfaces;
       work = firewall_work;
     };
     inherit addressing;

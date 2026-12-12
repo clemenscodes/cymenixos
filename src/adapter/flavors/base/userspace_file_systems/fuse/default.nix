@@ -6,9 +6,10 @@ let
     account = "#user_allow_other";
     machine = "user_allow_other";
   };
+  mount_program = "/usr/bin/fusermount3";
   privileged_programs = [
     {
-      path = "/usr/bin/fusermount3";
+      path = mount_program;
       source = "${fuse3.bin}/bin/fusermount3";
     }
   ];
@@ -30,6 +31,7 @@ adapter {
       '';
     in
     {
+      interface.commands.unmounting = "${mount_program} --unmount";
       contributions = [
         (contribution ports.flavors.base.hierarchy {
           programs = [ fuse3 ];

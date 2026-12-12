@@ -5,7 +5,9 @@ let
     concatStringsSep
     filter
     head
+    isString
     match
+    split
     ;
   inherit (cymenixos) filling type;
   node_path = "flavors/network/tunnels";
@@ -22,7 +24,7 @@ let
         (
           peer
           // {
-            keepalive_seconds = 25;
+            keepalive.interval.milliseconds = 25000;
             endpoint = {
               name = "vpn.example.org";
               port = 51820;
@@ -48,10 +50,59 @@ let
         inherit value;
       }
     );
+  text_packages = cymenixos.packages // {
+    writeText = _: text: text;
+  };
+  wg_quick_text = import ../. {
+    cymenixos = cymenixos // {
+      packages = text_packages;
+    };
+  };
+  text_outcome =
+    node_settings: adapter_settings: name_resolution:
+    wg_quick_text.implementation {
+      node =
+        filling {
+          type = cymenixos.tree.nodes.${node_path}.port.settings;
+          value = {
+            interface_name = "wg0";
+            addresses = [ "10.0.0.2/32" ];
+          };
+        }
+        // node_settings;
+      settings = filling {
+        type = wg_quick.settings;
+        value = minimal_settings // adapter_settings;
+      };
+      dependencies = { inherit name_resolution; };
+      contributions = [ ];
+      collection = { };
+      entries = { };
+      manifest = { };
+      context = { };
+    };
+  interface_lines =
+    node_settings: adapter_settings:
+    let
+      outcome = text_outcome node_settings adapter_settings {
+        record_program = "/nix/store/hash-openresolv/bin/resolvconf";
+      };
+      outcome_hierarchy =
+        (head (filter hierarchy_presence outcome.contributions)).value;
+      inherit (head outcome_hierarchy.configuration_files) source;
+      lines = filter isString (split "\n" source);
+      key_pattern = "(MTU|ListenPort|FwMark|DNS|PersistentKeepalive) = .*";
+      key_presence = line: match key_pattern line != null;
+    in
+    filter key_presence lines;
+  hierarchy_presence =
+    contribution: receiver_name contribution == "flavors.base.hierarchy";
   implementation = wg_quick.implementation {
     node = {
       interface_name = "wg0";
       addresses = [ "10.0.0.2/32" ];
+      transmission_unit.maximum = null;
+      name_servers = [ ];
       routes = [
         {
           destination = "10.1.0.0/16";
@@ -60,7 +111,7 @@ let
       ];
     };
     settings = filled_settings;
-    dependencies = { };
+    dependencies.name_resolution = null;
     contributions = [ ];
     collection = { };
     entries = { };
@@ -132,10 +183,10 @@ in
   {
     name = "a peer keeps no alive packet, no preshared key and no endpoint by default";
     outcome = {
-      inherit (filled_peer) keepalive_seconds endpoint preshared_key_file;
+      inherit (filled_peer) keepalive endpoint preshared_key_file;
     };
     expectation = {
-      keepalive_seconds = 0;
+      keepalive.interval = null;
       endpoint = null;
       preshared_key_file = null;
     };
@@ -144,8 +195,8 @@ in
     name = "an endpoint refreshes its address every 180 seconds by default";
     outcome = (head filled_settings.peers).endpoint.intervals;
     expectation = {
-      refresh = 180;
-      retry = 20;
+      refresh.milliseconds = 180000;
+      retry.milliseconds = 20000;
     };
   }
   {
@@ -165,5 +216,74 @@ in
       }
     );
     expectation = [ "field_absence" ];
+  }
+  {
+    name = "a wg_quick states no MTU, no port, no mark and no name server by default";
+    outcome = interface_lines { } { };
+    expectation = [ ];
+  }
+  {
+    name = "a declared MTU, port, mark and name servers reach the configuration";
+    outcome =
+      interface_lines
+        {
+          transmission_unit.maximum = 1380;
+          name_servers = [
+            "10.0.0.1"
+            "fd00::1"
+          ];
+        }
+        {
+          listen.port = 51820;
+          firewall_mark = 51820;
+        };
+    expectation = [
+      "MTU = 1380"
+      "ListenPort = 51820"
+      "FwMark = 51820"
+      "DNS = 10.0.0.1, fd00::1"
+    ];
+  }
+  {
+    name = "a peer keeps no alive packet by default and sends one at its declared interval";
+    outcome = map (stated_peer: interface_lines { } { peers = [ stated_peer ]; }) [
+      peer
+      (peer // { keepalive.interval.milliseconds = 25000; })
+    ];
+    expectation = [
+      [ ]
+      [ "PersistentKeepalive = 25" ]
+    ];
+  }
+  {
+    name = "a port to listen on opens the firewall for UDP";
+    outcome = map (contribution: contribution.value) (
+      filter (
+        contribution:
+        receiver_name contribution == "flavors.network.protection.firewall"
+      ) (text_outcome { } { listen.port = 51820; } null).contributions
+    );
+    expectation = [
+      {
+        openings = [
+          {
+            protocol = "user_datagram_protocol";
+            port = 51820;
+          }
+        ];
+      }
+    ];
+  }
+  {
+    name = "name servers without a resolution of names are an error";
+    outcome =
+      map cymenixos.error.description
+        (text_outcome { name_servers = [ "10.0.0.1" ]; } { } null).errors;
+    expectation = [
+      (
+        "name_servers: expected a resolution of names of the flavor, to which wg-quick "
+        + "hands them, found name servers without a resolution of names"
+      )
+    ];
   }
 ]

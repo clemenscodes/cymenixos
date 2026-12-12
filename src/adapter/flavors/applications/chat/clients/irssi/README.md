@@ -1,9 +1,20 @@
 # Irssi
 
-The adapter `irssi` of the port `flavors.(flavor).applications.chat.clients`: Irssi, the
-client of IRC in the terminal, in the home of its user, as the old tree configured it. Its file
-`.irssi/config` is `foreign_code/config` with the `nick` of its settings, required: it connects at
-its start to the network Libera.Chat at `irc.libera.chat`, port 6697, over TLS with a verified
-certificate, joins no channel, and never writes its settings back into the file. It keeps no
-directory across the starts of a machine whose root is erased. Its interface names `irssi`, which
-has no desktop entry.
+The adapter `irssi` of the port `flavors.(flavor).applications.chat.clients`: the `package` of its
+settings, Irssi, the client of IRC in the terminal, by default, in the home of its user. Its file
+`.irssi/config` is `foreign_code/config` with the `networks` of its settings, none by default, and
+the `nick` of its settings, required, as the nick of every network. Every network names its
+`servers`, each with its `address`, its `port`, 6697 unless it states another, and its
+`autoconnection`, off unless it states it, which Irssi reaches over TLS with a verified certificate,
+and its `channels`, which Irssi joins as it connects. Irssi never writes its settings back into the
+file. It keeps no directory across the starts of a machine whose root is erased. Its interface
+names `irssi`, which has no desktop entry.
+
+Where its user has a theme of the appearance, `flavors.(flavor).appearance.theme`, with the
+exception `appearance` of the node of the clients laid over it, `.irssi/cymenixos.theme` is
+`foreign_code/cymenixos.theme` with the colors of its palette as colors of 24 bits, and the
+configuration names that theme and turns on the colors of 24 bits in `fe-common/core`. Where its
+user has a region, `flavors.(flavor).region`, with the exception `region` of the node laid over it,
+and its clock names a pattern of the time or a cycle of the hours, the configuration states it as
+the format of the timestamps. An exception whose `presence` is `absence` declines its concern, so
+Irssi keeps its own colors and timestamps.

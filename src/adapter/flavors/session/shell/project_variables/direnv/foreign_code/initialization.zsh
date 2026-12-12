@@ -1,5 +1,3 @@
-eval "$(direnv hook zsh)"
-
 # When direnv loads a devshell (adds nix store paths to XDG_DATA_DIRS),
 # pick up any zsh completions those packages installed via installShellFiles.
 autoload -Uz add-zsh-hook

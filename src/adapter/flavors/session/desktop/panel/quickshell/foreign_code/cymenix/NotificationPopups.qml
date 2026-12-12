@@ -1,6 +1,6 @@
 // On-screen toast stack for incoming notifications. Renders Notifs.popups
-// in the top-right corner. Each toast auto-dismisses after its timeout
-// (paused while hovered); critical notifications stay until dismissed.
+// at the position of Settings.panel.notifications. Each toast auto-dismisses after
+// the expiry of its urgency (paused while hovered); an urgency without one stays.
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
@@ -9,12 +9,17 @@ import Quickshell.Services.Notifications
 PanelWindow {
     id: popups
 
+    readonly property var placement: Settings.panel.notifications.position
+    readonly property int transitionMs: Settings.panel.notifications.transition.milliseconds
+
     anchors {
-        top: true
-        right: true
+        top: placement.vertical === "top"
+        bottom: placement.vertical === "bottom"
+        left: placement.horizontal === "left"
+        right: placement.horizontal === "right"
     }
 
-    readonly property int toastWidth: 400
+    readonly property int toastWidth: Settings.panel.notifications.popup.width
 
     implicitWidth: toastWidth + 24
     implicitHeight: Math.max(1, column.implicitHeight + 16)
@@ -27,9 +32,14 @@ PanelWindow {
 
     Column {
         id: column
-        anchors.top: parent.top
-        anchors.right: parent.right
+        anchors.top: popups.placement.vertical === "bottom" ? undefined : parent.top
+        anchors.bottom: popups.placement.vertical === "bottom" ? parent.bottom : undefined
+        anchors.left: popups.placement.horizontal === "left" ? parent.left : undefined
+        anchors.right: popups.placement.horizontal === "right" ? parent.right : undefined
+        anchors.horizontalCenter: popups.placement.horizontal === "center" ? parent.horizontalCenter : undefined
         anchors.topMargin: 8
+        anchors.bottomMargin: 8
+        anchors.leftMargin: 12
         anchors.rightMargin: 12
         width: popups.toastWidth
         spacing: 8
@@ -39,18 +49,18 @@ PanelWindow {
                 properties: "opacity"
                 from: 0
                 to: 1
-                duration: Theme.fadeMs
+                duration: popups.transitionMs
             }
             NumberAnimation {
                 property: "x"
-                from: popups.toastWidth
+                from: popups.placement.horizontal === "left" ? -popups.toastWidth : popups.toastWidth
                 to: 0
-                duration: Theme.fadeMs
+                duration: popups.transitionMs
                 easing.type: Easing.OutCubic
             }
         }
         move: Transition {
-            NumberAnimation { properties: "x,y"; duration: Theme.fadeMs; easing.type: Easing.OutCubic }
+            NumberAnimation { properties: "x,y"; duration: popups.transitionMs; easing.type: Easing.OutCubic }
         }
 
         Repeater {
@@ -72,7 +82,7 @@ PanelWindow {
                 radius: Theme.pillRadius
                 color: Theme.defaultBg
                 border.width: 1
-                border.color: toast.critical ? Theme.urgentBg : Theme.activeBg
+                border.color: toast.critical ? Theme.urgentBg : Theme.borderColor
 
                 // Drop the toast (keep in history) when it is closed from
                 // anywhere else (app withdrew it, dismissed in the center…).
@@ -195,8 +205,8 @@ PanelWindow {
                                 visible: text.length > 0
                                 text: toast.modelData ? (toast.modelData.summary || "") : ""
                                 color: Theme.textColor
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSize - 2
+                                font.family: Theme.textFamily
+                                font.pixelSize: Theme.textSize - 2
                                 font.bold: true
                                 wrapMode: Text.WordWrap
                                 maximumLineCount: 2
@@ -208,13 +218,13 @@ PanelWindow {
                                 visible: text.length > 0
                                 text: toast.modelData ? (toast.modelData.body || "") : ""
                                 color: Qt.darker(Theme.textColor, 1.2)
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSize - 3
+                                font.family: Theme.textFamily
+                                font.pixelSize: Theme.textSize - 3
                                 textFormat: Text.StyledText
                                 wrapMode: Text.WordWrap
                                 maximumLineCount: 6
                                 elide: Text.ElideRight
-                                onLinkActivated: (link) => Quickshell.execDetached(["xdg-open", link])
+                                onLinkActivated: (link) => Quickshell.execDetached([Settings.panel.links.program, link])
                             }
                         }
 

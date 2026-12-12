@@ -55,4 +55,9 @@ in
     outcome = configuration_source "account" == configuration_source "machine";
     expectation = false;
   }
+  {
+    name = "fuse unmounts through its privileged program at the path of the hierarchy";
+    outcome = (outcome "account").interface.commands.unmounting;
+    expectation = "/usr/bin/fusermount3 --unmount";
+  }
 ]

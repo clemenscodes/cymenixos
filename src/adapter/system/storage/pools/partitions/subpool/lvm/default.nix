@@ -14,11 +14,15 @@ let
   inherit (cymenixos)
     adapter
     contribution
+    cost
     error
     packages
     ports
     process
+    structure
+    type
     ;
+  inherit (structure) field;
   inherit (packages.lib) concatStrings escapeShellArg hasSuffix;
   inherit (packages)
     coreutils
@@ -37,17 +41,27 @@ let
     config {}
     global/lvresize_fs_helper_executable = ${resize_helper}
   '';
+  mebibyte_bytes = 1048576;
+  extent_size = structure "lvm extent size" {
+    mebibytes = field type.integer { default = 4; };
+  };
+  extent = structure "lvm extent" {
+    size = field extent_size { default.mebibytes = 4; };
+  };
+  extent_bytes = settings: settings.extent.size.mebibytes * mebibyte_bytes;
   writer_program =
-    group_name:
+    { group_name, settings }:
     writeShellApplication {
       name = "lvm-writer";
       runtimeInputs = [
         coreutils
         gzip
       ];
-      text = "group_name=${escapeShellArg group_name}\n" + readFile ./writer.sh;
+      text =
+        "group_name=${escapeShellArg group_name}\n"
+        + "extent_bytes=${toString (extent_bytes settings)}\n"
+        + readFile ./writer.sh;
     };
-  overhead_mebibytes = 5;
   status = cymenixos.storage.installation_status;
   signature_probe = cymenixos.linux.signature_probe { inherit cymenixos; };
   lvm_configuration = escapeShellArg (
@@ -117,7 +131,11 @@ let
       fi
     '';
   installation_programs =
-    { group_name, volumes }:
+    {
+      group_name,
+      settings,
+      volumes,
+    }:
     let
       names = attrNames volumes;
       sized_volume = name: volume_size_presence volumes.${name};
@@ -207,7 +225,8 @@ let
           group_names=$(lvm_listing vgs vg_name)
           if ! grep --quiet --line-regexp --fixed-strings "$group_name" \
             <<< "$group_names"; then
-            lvm vgcreate --quiet --quiet --config "$lvm_configuration" "$group_name" "$@"
+            lvm vgcreate --quiet --quiet --config "$lvm_configuration" \
+              --physicalextentsize ${toString settings.extent.size.mebibytes}m "$group_name" "$@"
           fi
           for device in "$@"; do
             owner=$(lvm_listing pvs vg_name "$device")
@@ -273,6 +292,12 @@ in
 adapter {
   port = ports.system.storage.pools.partitions.subpool;
   name = "lvm";
+  settings = structure "lvm" {
+    extent = field extent {
+      default.size.mebibytes = 4;
+      cost = cost.installation;
+    };
+  };
   receivers = [
     ports.flavors.startup.initramfs
     ports.flavors.hardware.devices
@@ -284,6 +309,7 @@ adapter {
     implementation =
       {
         node,
+        settings,
         dependencies,
         place,
         device,
@@ -387,17 +413,21 @@ adapter {
           else
             [ ];
         errors = remainder_errors ++ growth_errors;
+        writer_arguments = {
+          group_name = node.name;
+          inherit settings;
+        };
         outcome = {
           interface = {
             devices = mapAttrs volume_device volumes;
             volume_kind = "block_device";
             writer = {
-              program = "${writer_program node.name}/bin/lvm-writer";
-              overhead = overhead_mebibytes * 1048576;
+              program = "${writer_program writer_arguments}/bin/lvm-writer";
+              overhead = mebibyte_bytes + extent_bytes settings;
             };
             installation = installation_programs {
               group_name = node.name;
-              inherit volumes;
+              inherit settings volumes;
             };
           };
           contributions = [

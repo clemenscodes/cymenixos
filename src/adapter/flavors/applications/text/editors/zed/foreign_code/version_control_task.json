@@ -3,7 +3,7 @@
   "command": "@client@",
   "cwd": "$ZED_DIRNAME",
   "hide": "always",
-  "label": "lazygit",
+  "label": "version control",
   "reveal": "always",
   "shell": {
     "with_arguments": {

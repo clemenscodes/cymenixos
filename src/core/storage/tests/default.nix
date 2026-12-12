@@ -305,6 +305,7 @@ let
       partitions,
       installation,
       formats ? [ ],
+      pool_compatibilities ? { },
       boot_format ? "ext4",
       table ? "gpt",
     }:
@@ -319,7 +320,7 @@ let
           efi_system = null;
         }
         // installation;
-        inherit formats;
+        inherit formats pool_compatibilities;
         files.mount_point = "/boot";
       };
       file_systems = [
@@ -1325,8 +1326,8 @@ in
   }
   {
     name =
-      "boot files on a dataset of ZFS require a pool of the compatibility grub, "
-      + "which GRUB and the firmware read";
+      "boot files on a format whose pool compatibility the bootloader states require a pool of"
+      + " that compatibility, which the bootloader and the firmware read";
     outcome =
       let
         zfs_arguments =
@@ -1339,6 +1340,7 @@ in
               partition = "efi";
             };
             boot_format = "zfs";
+            pool_compatibilities.zfs = "grub";
           }
           // {
             file_systems = [
@@ -1352,16 +1354,34 @@ in
       in
       {
         absent = map error_description (storage.boot_errors (zfs_arguments null));
+        foreign = map error_description (
+          storage.boot_errors (zfs_arguments "openzfs-2.2")
+        );
         stated = storage.boot_errors (zfs_arguments "grub");
       };
     expectation = {
       absent = [
         (
-          "the configuration: expected boot files at /boot on a pool of ZFS of the compatibility "
-          + "grub, found a pool of ZFS without a compatibility"
+          "the configuration: expected boot files at /boot on a pool of the format zfs of the "
+          + "compatibility grub, found a pool without a compatibility"
+        )
+      ];
+      foreign = [
+        (
+          "the configuration: expected boot files at /boot on a pool of the format zfs of the "
+          + "compatibility grub, found a pool of the compatibility openzfs-2.2"
         )
       ];
       stated = [ ];
     };
+  }
+  {
+    name = "a format whose pool compatibility the bootloader leaves open requires none";
+    outcome = storage.boot_errors (boot_arguments {
+      partitions = { };
+      installation = { };
+      boot_format = "zfs";
+    });
+    expectation = [ ];
   }
 ]

@@ -50,6 +50,7 @@ in
       command = "libreoffice";
       desktop_entry = "startcenter.desktop";
       media_types = [ ];
+      window_class = null;
     };
   }
   {

@@ -9,16 +9,16 @@ if pgrep -x '.obs-wrapped' > /dev/null 2>&1; then
       export OBS_WEBSOCKET_URL="obsws://localhost:$OBS_WEBSOCKET_PORT/$OBS_WEBSOCKET_PASSWORD"
       obs-cmd replay stop 2>/dev/null || true
       obs-cmd recording stop 2>/dev/null || true
-      remaining=30
-      while [ "$remaining" -gt 0 ]; do
-        if ! obs-cmd recording status-active >/dev/null 2>&1; then
+      patience=@patience@
+      waited=0
+      while obs-cmd recording status-active >/dev/null 2>&1; do
+        if [ "$patience" -gt 0 ] && [ "$waited" -ge "$patience" ]; then
           break
         fi
         sleep 1
-        remaining=$((remaining - 1))
+        waited=$((waited + 1))
       done
     fi
   fi
   stop_obs
-  
 fi

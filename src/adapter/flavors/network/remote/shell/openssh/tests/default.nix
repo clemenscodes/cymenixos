@@ -3,16 +3,13 @@ let
   inherit (builtins)
     baseNameOf
     concatStringsSep
+    elem
     filter
     head
     isString
-    match
-    readFile
-    replaceStrings
     split
     ;
   inherit (cymenixos) filling type;
-  inherit (cymenixos.packages) writeText;
   node_path = "flavors/network/remote/shell";
   openssh = cymenixos.tree.nodes.${node_path}.adapters.openssh;
   filled_settings =
@@ -29,70 +26,71 @@ let
         inherit value;
       }
     );
+  text_packages = cymenixos.packages // {
+    writeText = _: text: text;
+  };
+  openssh_text = import ../. {
+    cymenixos = cymenixos // {
+      packages = text_packages;
+    };
+  };
+  outcome_arguments = password: authorized_keys: adapter_settings: {
+    node = {
+      login = { inherit password; };
+      ports = [
+        22
+        2222
+      ];
+      host_key = {
+        file = "/etc/ssh/ssh_host_ed25519_key";
+        comment = null;
+      };
+      inherit authorized_keys;
+    };
+    settings = filled_settings adapter_settings;
+    dependencies = { };
+    contributions = [ ];
+    collection = { };
+    entries = { };
+    manifest = { };
+    context = { };
+  };
   login_outcome =
     password: authorized_keys:
-    openssh.implementation {
-      node = {
-        login = { inherit password; };
-        ports = [
-          22
-          2222
-        ];
-        host_key = {
-          file = "/etc/ssh/ssh_host_ed25519_key";
-          comment = null;
-        };
-        inherit authorized_keys;
-      };
-      settings = filled_settings { };
-      dependencies = { };
-      contributions = [ ];
-      collection = { };
-      entries = { };
-      manifest = { };
-      context = { };
-    };
+    openssh.implementation (outcome_arguments password authorized_keys { });
   key_outcome = login_outcome "refusal";
   implementation = key_outcome { alice = [ "ssh-ed25519 AAAA alice" ]; };
-  configuration_template = readFile ../foreign_code/sshd_config;
-  configuration_text =
-    authentication:
-    replaceStrings
-      [
-        "@password_authentication@"
-        "@port_lines@"
-        "@sftp_server@"
-        "@host_key_file@"
-      ]
-      [
-        authentication
-        "Port 22\nPort 2222"
-        "${cymenixos.packages.openssh}/libexec/sftp-server"
-        "/etc/ssh/ssh_host_ed25519_key"
-      ]
-      configuration_template;
-  password_line =
-    { password, authentication }:
+  configuration_lines =
+    password: adapter_settings:
     let
-      outcome = login_outcome password { };
+      outcome = openssh_text.implementation (
+        outcome_arguments password { } adapter_settings
+      );
       receiver_presence =
         contribution: receiver_name contribution == "flavors.base.hierarchy";
       outcome_hierarchy =
         (head (filter receiver_presence outcome.contributions)).value;
       configuration_file = head outcome_hierarchy.configuration_files;
-      text = configuration_text authentication;
     in
-    {
-      inherit (configuration_file) source;
-      line = match ".*\n(PasswordAuthentication [a-z]+)\n.*" text;
-    };
-  expected_line = authentication: line: {
-    source = "${writeText "sshd_config" (configuration_text authentication)}";
-    inherit line;
-  };
-  configuration_lines = split "\n" configuration_template;
-  root_login_line =
-    line: isString line && match "PermitRootLogin .*" line != null;
+    filter isString (split "\n" configuration_file.source);
+  setting_lines =
+    adapter_settings: keywords:
+    let
+      keyword_presence = line: elem (head (split " " line)) keywords;
+    in
+    filter keyword_presence (configuration_lines "refusal" adapter_settings);
+  forwarding_keywords = [
+    "AllowAgentForwarding"
+    "AllowTcpForwarding"
+    "GatewayPorts"
+    "X11Forwarding"
+    "StreamLocalBindUnlink"
+  ];
+  login_keywords = [
+    "KbdInteractiveAuthentication"
+    "PermitRootLogin"
+    "AuthorizedKeysFile"
+  ];
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
   receiver_contribution =
     receiver:
@@ -111,23 +109,25 @@ in
 [
   {
     name = "an openssh accepts or refuses passwords as the login of the port states";
-    outcome = map password_line [
-      {
-        password = "acceptance";
-        authentication = "yes";
-      }
-      {
-        password = "refusal";
-        authentication = "no";
-      }
-    ];
+    outcome =
+      map
+        (
+          password:
+          filter (line: line == "PasswordAuthentication yes") (
+            configuration_lines password { }
+          )
+        )
+        [
+          "acceptance"
+          "refusal"
+        ];
     expectation = [
-      (expected_line "yes" [ "PasswordAuthentication yes" ])
-      (expected_line "no" [ "PasswordAuthentication no" ])
+      [ "PasswordAuthentication yes" ]
+      [ ]
     ];
   }
   {
-    name = "the login is no setting of openssh but of its port";
+    name = "the password of the login is no setting of openssh but of its port";
     outcome = settings_errors { login.password = "acceptance"; };
     expectation = [ "field_excess" ];
   }
@@ -233,7 +233,7 @@ in
   {
     name = "an openssh lets no one log in as root, and a key of root is refused";
     outcome = {
-      root_login = filter root_login_line configuration_lines;
+      root_login = setting_lines { } [ "PermitRootLogin" ];
       errors = map error_path (key_outcome { root = [ "ssh-ed25519 AAAA" ]; }).errors;
       settings = settings_errors { login.root = "yes"; };
     };
@@ -245,7 +245,76 @@ in
           "root"
         ]
       ];
-      settings = [ "field_excess" ];
+      settings = [ "type_mismatch" ];
     };
+  }
+  {
+    name = "an openssh that admits root by its key accepts the keys of root";
+    outcome = {
+      root_login = setting_lines { login.root = "key"; } [ "PermitRootLogin" ];
+      inherit
+        (openssh.implementation (
+          outcome_arguments "refusal" { root = [ "ssh-ed25519 AAAA" ]; } {
+            login.root = "key";
+          }
+        ))
+        errors
+        ;
+    };
+    expectation = {
+      root_login = [ "PermitRootLogin prohibit-password" ];
+      errors = [ ];
+    };
+  }
+  {
+    name = "an openssh refuses keyboard interaction and reads the keys of a home by default";
+    outcome = setting_lines { } login_keywords;
+    expectation = [
+      "KbdInteractiveAuthentication no"
+      "PermitRootLogin no"
+      "AuthorizedKeysFile %h/.ssh/authorized_keys /etc/ssh/authorized_keys.d/%u"
+    ];
+  }
+  {
+    name = "a declared login and keys of the machine alone reach the configuration";
+    outcome = setting_lines {
+      login.keyboard_interaction = "acceptance";
+      authorized_keys.home_files = "refusal";
+    } login_keywords;
+    expectation = [
+      "KbdInteractiveAuthentication yes"
+      "PermitRootLogin no"
+      "AuthorizedKeysFile /etc/ssh/authorized_keys.d/%u"
+    ];
+  }
+  {
+    name = "an openssh forwards as OpenSSH does by default";
+    outcome = setting_lines { } forwarding_keywords;
+    expectation = [
+      "AllowAgentForwarding yes"
+      "AllowTcpForwarding yes"
+      "GatewayPorts no"
+      "StreamLocalBindUnlink no"
+      "X11Forwarding no"
+    ];
+  }
+  {
+    name = "a declared forwarding reaches the configuration";
+    outcome = setting_lines {
+      forwarding = {
+        local = "refusal";
+        gateway = "admission";
+        agent = "refusal";
+        display = "admission";
+        socket.leftover = "removal";
+      };
+    } forwarding_keywords;
+    expectation = [
+      "AllowAgentForwarding no"
+      "AllowTcpForwarding remote"
+      "GatewayPorts yes"
+      "StreamLocalBindUnlink yes"
+      "X11Forwarding yes"
+    ];
   }
 ]

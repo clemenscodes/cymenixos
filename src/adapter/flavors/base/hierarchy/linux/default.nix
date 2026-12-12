@@ -221,6 +221,7 @@ adapter {
       programs = system_programs {
         paths = stated_programs ++ values [ "programs" ] contributions;
         outputs = unique (values [ "package_outputs" ] contributions);
+        caches = values [ "program_caches" ] contributions;
         directories = standard_hierarchy.program_directories;
       };
       mirror_entry = directory: {

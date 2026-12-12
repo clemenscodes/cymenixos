@@ -9,6 +9,7 @@ let
     type
     ;
   inherit (builtins)
+    attrNames
     concatStringsSep
     fromJSON
     listToAttrs
@@ -56,12 +57,14 @@ let
     ;
   inherit (lib)
     filterAttrs
+    mapNullable
     nameValuePair
     optional
     optionalAttrs
     ;
   inherit (structure) field list_field option_field;
   inherit (cymenixos.process) invocation program_step;
+  inherit (cymenixos.process.structures) duration;
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
   inherit (ports.flavors.security) keyring;
@@ -92,9 +95,16 @@ let
   font_settings =
     font:
     let
+      ligatures = font.features.ligatures == "presence";
       size_settings."editor.fontSize" = font.size;
+      ligature_settings = {
+        "editor.fontLigatures" = ligatures;
+        "terminal.integrated.fontLigatures.enabled" = ligatures;
+      };
     in
-    optionalAttrs (font != null) (family_settings font.family // size_settings);
+    optionalAttrs (font != null) (
+      family_settings font.family // size_settings // ligature_settings
+    );
   theme_names = {
     dark_mode = "One Dark Darker";
     light_mode = "Default Light Modern";
@@ -125,7 +135,10 @@ let
   user_directory = ".config/Code/User";
   extension_directory = ".vscode/extensions";
   command = "code";
-  password_argument = "--password-store=gnome-libsecret";
+  password_stores.secret_service = "gnome-libsecret";
+  password_argument =
+    stated_keyring:
+    "--password-store=${password_stores.${stated_keyring.protocol}}";
   display_arguments = [
     "--ozone-platform-hint=auto"
     "--enable-wayland-ime"
@@ -220,6 +233,133 @@ let
     neovim = field neovim_extension { default = { }; };
     which_key = field which_key_extension { default = { }; };
   };
+  formatting = structure "vscode formatting" {
+    trigger = option_field (
+      type.enumeration [
+        "save"
+        "manual"
+      ]
+    );
+  };
+  saving_triggers = {
+    manual = "off";
+    delay = "afterDelay";
+    focus_change = "onFocusChange";
+    window_change = "onWindowChange";
+  };
+  saving = structure "vscode saving" {
+    trigger = option_field (type.enumeration (attrNames saving_triggers));
+    delay = option_field duration;
+  };
+  line_endings = {
+    lf = "\n";
+    crlf = "\r\n";
+  };
+  editing = structure "vscode editing" {
+    formatting = field formatting { default = { }; };
+    saving = field saving { default = { }; };
+    line_ending = option_field (type.enumeration (attrNames line_endings));
+  };
+  visibilities = type.enumeration [
+    "shown"
+    "hidden"
+  ];
+  layout = structure "vscode layout" {
+    minimap = option_field visibilities;
+    scroll_bars = option_field visibilities;
+  };
+  restoration = structure "vscode scrollback restoration" {
+    lines = option_field type.integer;
+  };
+  scrollback = structure "vscode scrollback" {
+    lines = option_field type.integer;
+    restoration = field restoration { default = { }; };
+  };
+  selection = structure "vscode terminal selection" {
+    copying = option_field (
+      type.enumeration [
+        "automatic"
+        "manual"
+      ]
+    );
+  };
+  terminal_structure = structure "vscode terminal" {
+    scrollback = field scrollback { default = { }; };
+    selection = field selection { default = { }; };
+  };
+  banners = {
+    always = "always";
+    until_dismissal = "untilDismissed";
+    never = "never";
+  };
+  untrusted_files = {
+    prompt = "prompt";
+    opening = "open";
+    new_window = "newWindow";
+  };
+  trust = structure "vscode trust" {
+    banner = option_field (type.enumeration (attrNames banners));
+    untrusted_files = option_field (type.enumeration (attrNames untrusted_files));
+  };
+  shell_settings = structure "vscode shell" {
+    aliases = field (type.map type.text) { default = { }; };
+  };
+  binding = structure "vscode binding" {
+    key = field type.text { };
+    command = field type.text { };
+    condition = option_field type.text;
+    arguments = option_field type.text;
+  };
+  enumerated_value = values: name: if name == null then null else values.${name};
+  minimap_values = {
+    shown = true;
+    hidden = false;
+  };
+  scroll_bar_values = {
+    shown = "auto";
+    hidden = "hidden";
+  };
+  formatting_values = {
+    save = true;
+    manual = false;
+  };
+  copying_values = {
+    automatic = true;
+    manual = false;
+  };
+  milliseconds = stated_duration: stated_duration.milliseconds;
+  behaviour_settings =
+    settings:
+    let
+      inherit (settings) editing layout trust;
+      inherit (settings.terminal) scrollback;
+      scroll_bar = enumerated_value scroll_bar_values layout.scroll_bars;
+    in
+    filterAttrs value_presence {
+      "editor.formatOnSave" =
+        enumerated_value formatting_values editing.formatting.trigger;
+      "files.autoSave" = enumerated_value saving_triggers editing.saving.trigger;
+      "files.autoSaveDelay" = mapNullable milliseconds editing.saving.delay;
+      "files.eol" = enumerated_value line_endings editing.line_ending;
+      "editor.minimap.enabled" = enumerated_value minimap_values layout.minimap;
+      "editor.scrollbar.horizontal" = scroll_bar;
+      "editor.scrollbar.vertical" = scroll_bar;
+      "terminal.integrated.scrollback" = scrollback.lines;
+      "terminal.integrated.persistentSessionScrollback" =
+        scrollback.restoration.lines;
+      "terminal.integrated.copyOnSelection" =
+        enumerated_value copying_values settings.terminal.selection.copying;
+      "security.workspace.trust.banner" = enumerated_value banners trust.banner;
+      "security.workspace.trust.untrustedFiles" =
+        enumerated_value untrusted_files trust.untrusted_files;
+    };
+  binding_entry =
+    stated_binding:
+    filterAttrs value_presence {
+      inherit (stated_binding) key command;
+      when = stated_binding.condition;
+      args = stated_binding.arguments;
+    };
   extension_identifier = extension: extension.vscodeExtUniqueId;
   extension_link =
     extension:
@@ -276,6 +416,13 @@ adapter {
   settings = structure "vscode" {
     package = field type.derivation { default = packages.vscode; };
     extensions = field vscode_extensions { default = { }; };
+    editing = field editing { default = { }; };
+    layout = field layout { default = { }; };
+    terminal = field terminal_structure { default = { }; };
+    trust = field trust { default = { }; };
+    bindings = list_field binding;
+    shell = field shell_settings { default = { }; };
+    icon_theme = option_field type.text;
   };
   implementation =
     {
@@ -290,7 +437,9 @@ adapter {
       inherit (extensions) neovim which_key;
       inherit (extensions.packages) marketplace machine;
       keyring_presence = dependencies.keyring != null;
-      password_arguments = optional keyring_presence password_argument;
+      password_arguments = optional keyring_presence (
+        password_argument dependencies.keyring
+      );
       editor_arguments = chromium_arguments {
         desktop = null;
         arguments = password_arguments ++ display_arguments;
@@ -340,12 +489,23 @@ adapter {
       );
       terminal = default_interface dependencies.terminals;
       terminal_part = terminal_settings terminal;
-      environment_settings = monospace_settings // terminal_part // theme_settings;
+      icon_settings = optionalAttrs (settings.icon_theme != null) {
+        "workbench.iconTheme" = settings.icon_theme;
+      };
+      environment_settings =
+        monospace_settings // terminal_part // theme_settings // icon_settings;
       tool_settings = server_settings // extension_settings;
-      user_settings = foreign_settings // environment_settings // tool_settings;
+      user_settings =
+        foreign_settings
+        // behaviour_settings settings
+        // environment_settings
+        // tool_settings;
       program = "${editor_package}/bin/${command}";
       comparison_invocation = invocation program;
       settings_file = writeText "settings.json" (toJSON user_settings);
+      bindings_file = writeText "keybindings.json" (
+        toJSON (map binding_entry settings.bindings)
+      );
       extension_list = writeText "extensions-immutable.json" (
         vscode-utils.toExtensionJson installed_extensions
       );
@@ -366,6 +526,10 @@ adapter {
           media_types = [ ];
         };
         surface = "window";
+        position.invocation = comparison_invocation [
+          "--goto"
+          "@file@:@line@"
+        ];
         comparison = {
           difference = {
             invocation = comparison_invocation [
@@ -384,13 +548,13 @@ adapter {
         };
       };
       contributions = [
-        (contribution shell { aliases.vsc = "${command} ."; })
+        (contribution shell { inherit (settings.shell) aliases; })
         (contribution preferences {
           programs = [ editor_package ];
           session = { inherit variables; };
           files = [
             (user_file "settings.json" "${settings_file}")
-            (user_file "keybindings.json" "${./foreign_code/keybindings.json}")
+            (user_file "keybindings.json" "${bindings_file}")
           ];
           links = map extension_link installed_extensions;
           activation.steps = [

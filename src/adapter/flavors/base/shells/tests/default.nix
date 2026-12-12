@@ -47,6 +47,28 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
+    name = "a shell reads the prompt of the flavor and keeps it by default";
+    outcome = {
+      dependency = shells.dependencies.prompt.element.port.key;
+      inherit
+        (filling {
+          type = shells.settings;
+          value = { };
+        })
+        prompt
+        ;
+    };
+    expectation = {
+      dependency = "flavors.(flavor).session.shell.prompt";
+      prompt.presence = null;
+    };
+  }
+  {
+    name = "a presence of the prompt beside presence and absence is a type mismatch";
+    outcome = errors { prompt.presence = "omission"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
     name = "a setting the shell does not declare is refused";
     outcome = errors { history = 10; };
     expectation = [ "field_excess" ];

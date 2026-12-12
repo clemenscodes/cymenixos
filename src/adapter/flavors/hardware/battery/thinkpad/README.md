@@ -14,3 +14,5 @@ states it, such as the BIOS of Lenovo, keeps the setting `recognition` at `firmw
 whose `CONFIG_MAINBOARD_VERSION` is not `ThinkPad <model>` states another version, such as `1.0`,
 and there the module refuses to load, so such a machine states `recognition = "assertion"`, which
 loads the module with `force_load=1`.
+
+Its interface states the `device` of the port as its own.

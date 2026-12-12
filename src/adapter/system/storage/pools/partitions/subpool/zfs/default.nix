@@ -15,7 +15,13 @@ let
     structure
     type
     ;
-  inherit (packages.lib) escapeShellArg optional optionalString;
+  inherit (packages.lib)
+    concatStrings
+    escapeShellArg
+    mapAttrsToList
+    optional
+    optionalString
+    ;
   inherit (packages)
     aggregateModules
     coreutils
@@ -27,6 +33,10 @@ let
     zfs
     ;
   inherit (structure) field;
+  zfs_properties = structure "zfs properties" {
+    pool = field (type.map type.text) { default = { }; };
+    file_system = field (type.map type.text) { default = { }; };
+  };
   module_set_name = zfs.kernelModuleAttribute;
   module_tree = aggregateModules [
     linux.modules
@@ -63,11 +73,18 @@ let
   compatibility_words =
     compatibility:
     optionalString (compatibility != null) "-o compatibility=${compatibility} ";
+  property_words =
+    option: values:
+    let
+      property_word = name: value: "${option} ${escapeShellArg "${name}=${value}"} ";
+    in
+    concatStrings (mapAttrsToList property_word values);
   installation_programs =
     {
       pool_name,
       layout,
       compatibility,
+      properties,
       volumes,
     }:
     let
@@ -150,10 +167,10 @@ let
               exit 1
             fi
           done
-          ${compatibility_text compatibility}zpool create -o ashift=12 \
-            ${compatibility_words compatibility}\
-            -O mountpoint=none -O canmount=off -O compression=zstd \
-            -O acltype=posixacl -O xattr=sa -O atime=off "$pool_name" ${layout_words layout}"$@"
+          ${compatibility_text compatibility}zpool create \
+            ${property_words "-o" properties.pool}${compatibility_words compatibility}\
+            ${property_words "-O" properties.file_system}\
+            -O mountpoint=none -O canmount=off "$pool_name" ${layout_words layout}"$@"
         '';
       };
       opening = writeShellApplication {
@@ -267,6 +284,13 @@ adapter {
       default = null;
       cost = cymenixos.cost.installation;
     };
+    properties = field zfs_properties {
+      default = {
+        pool = { };
+        file_system = { };
+      };
+      cost = cymenixos.cost.installation;
+    };
   };
   implementation = cymenixos.storage.implementation.subpool {
     inherit (ports.system.storage) unlocking;
@@ -308,7 +332,7 @@ adapter {
         };
         installation = installation_programs {
           pool_name = node.name;
-          inherit (settings) layout compatibility;
+          inherit (settings) layout compatibility properties;
           inherit volumes;
         };
       in

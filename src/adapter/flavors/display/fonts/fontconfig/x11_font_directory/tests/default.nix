@@ -15,13 +15,21 @@ let
     names:
     let
       outcome = fontconfig.implementation {
-        node = {
-          packages = map font_package names;
-          families = { };
-          replacement = {
-            family = "Iosevka";
-            families = [ ];
+        node = cymenixos.filling {
+          type = fonts.port.settings;
+          value = {
+            packages = map font_package names;
+            replacement = {
+              family = "Iosevka";
+              families = [ ];
+            };
           };
+        };
+        dependencies.fonts = {
+          text = { };
+          monospace = { };
+          symbols = { };
+          serif = { };
         };
       };
       programs = (elemAt outcome.contributions 0).value.programs;

@@ -276,4 +276,149 @@ in
       == configuration_source (outcome { derivations = "retention"; } { });
     expectation = false;
   }
+  {
+    name = "nix runs the daemon of its package";
+    outcome = baseNameOf daemon.invocation.program;
+    expectation = "nix-daemon";
+  }
+  {
+    name =
+      "nix falls back to a build without sandbox, substitutes without "
+      + "a fallback and bounds no free space by default";
+    outcome = {
+      inherit (settings_for { }) substitution free_space;
+      inherit ((settings_for { }).build) sandbox;
+    };
+    expectation = {
+      sandbox.fallback = "permission";
+      substitution = {
+        fallback = "omission";
+        timeout = null;
+      };
+      free_space = {
+        minimum = null;
+        maximum = null;
+      };
+    };
+  }
+  {
+    name = "a sandbox that falls back with a shrug is no permission";
+    outcome = settings_errors { build.sandbox.fallback = "shrug"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a sandbox fallback that nix refuses changes the configuration";
+    outcome =
+      configuration_source plain
+      == configuration_source (outcome { build.sandbox.fallback = "refusal"; } { });
+    expectation = false;
+  }
+  {
+    name = "a substitution timeout changes the configuration";
+    outcome =
+      configuration_source plain == configuration_source (
+        outcome { substitution.timeout.milliseconds = 5000; } { }
+      );
+    expectation = false;
+  }
+  {
+    name = "a minimum of free space changes the configuration";
+    outcome =
+      configuration_source plain == configuration_source (
+        outcome { free_space.minimum.bytes = 1073741824; } { }
+      );
+    expectation = false;
+  }
+  {
+    name = "the defaults of the store equal the values they state";
+    outcome =
+      configuration_source plain == configuration_source (
+        outcome { } {
+          build = {
+            cores = 0;
+            sandbox = "isolation";
+          };
+          signatures = "requirement";
+        }
+      );
+    expectation = true;
+  }
+  {
+    name = "a number of cores changes the configuration";
+    outcome =
+      configuration_source plain
+      == configuration_source (outcome { } { build.cores = 4; });
+    expectation = false;
+  }
+  {
+    name = "a number of jobs changes the configuration";
+    outcome =
+      configuration_source plain
+      == configuration_source (outcome { } { build.jobs = 2; });
+    expectation = false;
+  }
+  {
+    name = "a relaxed sandbox changes the configuration";
+    outcome =
+      configuration_source plain
+      == configuration_source (outcome { } { build.sandbox = "relaxation"; });
+    expectation = false;
+  }
+  {
+    name = "signatures the store omits change the configuration";
+    outcome =
+      configuration_source plain
+      == configuration_source (outcome { } { signatures = "omission"; });
+    expectation = false;
+  }
+  {
+    name = "a build machine changes the configuration";
+    outcome =
+      configuration_source plain == configuration_source (
+        outcome { } {
+          build.machines = [
+            {
+              address = "ssh://builder";
+              systems = [ "x86_64-linux" ];
+            }
+          ];
+        }
+      );
+    expectation = false;
+  }
+  {
+    name = "nix schedules no collection by default";
+    outcome = length plain.contributions;
+    expectation = 3;
+  }
+  {
+    name = "a collection schedules nix-collect-garbage with its age in days";
+    outcome =
+      let
+        result = outcome { } {
+          collection = {
+            time.hour = 4;
+            age.milliseconds = 2592000000;
+          };
+        };
+        task = elemAt (elemAt result.contributions 3).value.tasks 0;
+      in
+      {
+        inherit (task) name time;
+        program = baseNameOf task.invocation.program;
+        arguments = map (argument: argument.text) task.invocation.arguments;
+      };
+    expectation = {
+      name = "package_store_collection";
+      time = {
+        hour = 4;
+        minute = 0;
+      };
+      program = "nix-collect-garbage";
+      arguments = [
+        "--delete-older-than"
+        "30d"
+      ];
+    };
+  }
 ]

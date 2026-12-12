@@ -9,15 +9,19 @@ privileged `newuidmap` and `newgidmap` below `/usr/bin`. The client of an accoun
 daemon once `DOCKER_HOST` names `unix://$XDG_RUNTIME_DIR/docker.sock`.
 
 With the authority of the machine, `dockerd` runs as the service `docker` of the init with the
-real file `/etc/docker/daemon.json`, the text of `foreign_code/daemon.json`: its socket is
-`/run/docker.sock`, owned by the group `docker`, which the adapter adds to the machine, its
-containers keep running while the daemon restarts, so a switch leaves them alone, and they log to
-files below `/var/lib/docker`, the directory of its state with the mode 0710. The daemon finds
-`modprobe` of kmod for the modules of its networks.
+file `/etc/docker/daemon.json`, the text of `foreign_code/daemon.json` with the settings: its socket
+is `/run/docker.sock`, owned by the group `docker`, which the adapter adds to the machine, and its
+containers log to files below `/var/lib/docker`, the directory of its state with the mode 0710.
+Where its `restoration` is an `activation` instead of an `omission`, its default, the containers
+keep running while the daemon restarts, so a switch leaves them alone. Where the engine states
+a subnet in its `network`, the bridge `docker0` takes its gateway and its prefix as its address, and
+a second subnet or a subnet of IPv6 is an error, since `docker0` takes a single address of IPv4. The daemon finds `modprobe` of kmod for the modules of its networks, and the
+adapter hands the bridge `docker0` to the firewall, which forwards the traffic of the containers and
+admits their requests for addresses and names on it.
 
 Where the engine of the machine prunes, the task scheduler receives the task
-`container_pruning_<engine>`, which runs `docker system prune --force` at the time of the
-`pruning` of the port.
+`container_pruning_<engine>`, which runs `docker system prune --force` with the flags of the
+`pruning` of the port, at its time.
 
 ## The escalation
 

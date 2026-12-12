@@ -4,10 +4,13 @@ let
     concatStringsSep
     elemAt
     head
+    listToAttrs
     match
+    readFile
     tail
     ;
   inherit (core) process;
+  inherit (core.appearance) palette_text;
   lib = {
     concatMapStrings =
       function: elements: concatStringsSep "" (map function elements);
@@ -16,24 +19,101 @@ let
     optionals = condition: elements: if condition then elements else [ ];
   };
   appearance = import ../. {
-    inherit process;
+    inherit process palette_text;
     packages = {
       inherit lib;
       coreutils = "/coreutils";
+      callPackage = _: font: "/fonts/${toString font.size}${font.file}.pf2";
+      writeTextDir = name: text: "/themes/generated/${name}\n${text}";
     };
   };
+  color_entry = name: {
+    inherit name;
+    value = "#${name}";
+  };
+  color_set = names: listToAttrs (map color_entry names);
+  terminal_colors = color_set [
+    "black"
+    "red"
+    "green"
+    "yellow"
+    "blue"
+    "magenta"
+    "cyan"
+    "white"
+  ];
+  window_colors = color_set [
+    "focus"
+    "rest"
+  ];
+  palette =
+    color_set [
+      "background"
+      "foreground"
+      "accent"
+      "selection"
+      "surface"
+      "border"
+      "shadow"
+      "subtext"
+      "hint"
+      "highlight"
+      "overlay"
+    ]
+    // {
+      states = color_set [
+        "error"
+        "success"
+        "warning"
+      ];
+      terminal = {
+        regular_colors = terminal_colors;
+        bright_colors = terminal_colors;
+        borders = window_colors;
+        tabs = window_colors;
+        marks = [ ];
+      };
+    };
+  flavor_theme = {
+    inherit palette;
+  };
+  flavor_font = {
+    file = "/iosevka/Iosevka.ttf";
+    size = 16;
+  };
+  theme_text = palette_text palette (readFile ../foreign_code/theme.txt);
   none = {
+    colors = {
+      normal = null;
+      highlight = null;
+      menu = {
+        normal = null;
+        highlight = null;
+      };
+    };
     graphics_modes = [ ];
     font = null;
     background_image = null;
-    theme = null;
+    menu_theme = null;
   };
-  outcome =
-    settings:
+  flavor_outcome =
+    {
+      settings ? { },
+      theme ? null,
+      font ? null,
+    }:
     appearance {
       settings = none // settings;
+      inherit theme font;
       boot_directory = "/boot/cymenixos";
       menu_location = path: path;
+    };
+  outcome = settings: flavor_outcome { inherit settings; };
+  themed_outcome =
+    settings:
+    flavor_outcome {
+      inherit settings;
+      theme = flavor_theme;
     };
   step_record = step: {
     inherit (step) name predecessors;
@@ -51,7 +131,7 @@ let
     background_image = "/images/menu.png";
   };
   theme = {
-    theme = {
+    menu_theme = {
       directory = "/themes/dark";
       fonts = [ "bold.pf2" ];
       image_formats = [
@@ -126,13 +206,23 @@ in
     outcome = (outcome background).text;
     expectation = ''
       insmod png
-      if background_image --mode 'stretch' /boot/cymenixos/grub/background.png; then
-        set color_normal=white/black
-        set color_highlight=black/white
-      else
-        set menu_color_normal=cyan/blue
-        set menu_color_highlight=white/blue
-      fi
+      background_image --mode 'stretch' /boot/cymenixos/grub/background.png
+    '';
+  }
+  {
+    name = "a declared colour sets its variable of GRUB, and an undeclared one keeps that of GRUB";
+    outcome =
+      (outcome {
+        colors = none.colors // {
+          normal = "white/black";
+          menu = none.colors.menu // {
+            highlight = "white/blue";
+          };
+        };
+      }).text;
+    expectation = ''
+      set color_normal=white/black
+      set menu_color_highlight=white/blue
     '';
   }
   {
@@ -186,10 +276,133 @@ in
     ];
   }
   {
+    name = "the palette of the theme of the flavor fills the theme of the menu";
+    outcome =
+      let
+        result = themed_outcome { };
+      in
+      {
+        inherit (result) text;
+        steps = map step_record result.steps;
+      };
+    expectation = {
+      text = ''
+        set theme=/boot/cymenixos/grub/theme/theme.txt
+        export theme
+      '';
+      steps = [
+        {
+          name = "appearance_directory";
+          predecessors = [ "activation" ];
+          program = "/coreutils/bin/install";
+          arguments = [
+            "--directory"
+            "/boot/cymenixos/grub"
+          ];
+        }
+        {
+          name = "appearance_theme";
+          predecessors = [ "appearance_directory" ];
+          program = "/coreutils/bin/cp";
+          arguments = [
+            "--dereference"
+            "--force"
+            "--recursive"
+            "--no-target-directory"
+            "/themes/generated/theme.txt\n${theme_text}"
+            "/boot/cymenixos/grub/theme"
+          ];
+        }
+      ];
+    };
+  }
+  {
+    name = "the theme of the menu colours its background, its entries and its selected entry";
+    outcome = match (
+      "desktop-color: \"#background\"\n.*"
+      + "item_color = \"#foreground\"\n  selected_item_color = \"#accent\"\n.*"
+    ) theme_text;
+    expectation = [ ];
+  }
+  {
+    name = "stated colours of the menu win over the palette of the theme";
+    outcome =
+      (themed_outcome {
+        colors = none.colors // {
+          normal = "white/black";
+        };
+      }).text;
+    expectation = "set color_normal=white/black\n";
+  }
+  {
+    name = "a stated theme of the menu wins over the palette of the theme";
+    outcome = map step_record (tail (themed_outcome theme).steps);
+    expectation = [
+      {
+        name = "appearance_theme";
+        predecessors = [ "appearance_directory" ];
+        program = "/coreutils/bin/cp";
+        arguments = [
+          "--dereference"
+          "--force"
+          "--recursive"
+          "--no-target-directory"
+          "/themes/dark"
+          "/boot/cymenixos/grub/theme"
+        ];
+      }
+    ];
+  }
+  {
+    name = "the monospace font of the flavor becomes the font of the menu";
+    outcome = map step_record (flavor_outcome { font = flavor_font; }).steps;
+    expectation = [
+      {
+        name = "appearance_directory";
+        predecessors = [ "activation" ];
+        program = "/coreutils/bin/install";
+        arguments = [
+          "--directory"
+          "/boot/cymenixos/grub"
+        ];
+      }
+      {
+        name = "appearance_font";
+        predecessors = [ "appearance_directory" ];
+        program = "/coreutils/bin/cp";
+        arguments = [
+          "--dereference"
+          "--force"
+          "/fonts/16/iosevka/Iosevka.ttf.pf2"
+          "/boot/cymenixos/grub/font.pf2"
+        ];
+      }
+    ];
+  }
+  {
+    name = "a stated font wins over the monospace font of the flavor";
+    outcome =
+      (elemAt
+        (flavor_outcome {
+          settings = font;
+          font = flavor_font;
+        }).steps
+        1
+      ).invocation.arguments;
+    expectation = map process.argument.text [
+      "--dereference"
+      "--force"
+      "/fonts/unicode.pf2"
+      "/boot/cymenixos/grub/font.pf2"
+    ];
+  }
+  {
     name = "the menu reads a path relative to the mount point of the boot files";
     outcome =
       (appearance {
         settings = none // font;
+        theme = null;
+        font = null;
         boot_directory = "/boot/cymenixos";
         menu_location = path: "(hd0)${path}";
       }).text;

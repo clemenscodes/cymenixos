@@ -6,11 +6,15 @@ the sessions of the machine takes over while the machine starts.
 
 Its setting `actions`, none by default, states what happens when the lid closes,
 `lid_switch.machine`, `suspension` by default, when it closes while the machine is at a dock,
-`lid_switch.dock`, `inaction` by default, and when the power key is pressed, its `power_key`,
-`power_off` by default, each one of `inaction`, `power_off`, `reboot`, `halt`, `suspension`,
-`hibernation`, `hybrid_sleep`, `suspension_then_hibernation` and `lock`. A login that reacts to the
-lid and the power key realizes them, and with none stated it reacts as their defaults state; a
-login that cannot react to them reports stated actions as an error at `actions`.
+`lid_switch.dock`, `inaction` by default, when one of its `keys` is pressed, the `power` key,
+`power_off` by default, the `suspension` key, `suspension` by default, the `hibernation` key,
+`hibernation` by default, and the `reboot` key, `reboot` by default, and what happens once every
+session has been idle for its `idle.delay`, a duration of 30 minutes by default, its
+`idle.action`, `inaction` by default. Each action is one of `inaction`, `power_off`, `reboot`,
+`halt`, `suspension`, `hibernation`, `hybrid_sleep`, `suspension_then_hibernation` and `lock`, and
+every default is the one of elogind itself. A login that reacts to the lid, the keys and the idle
+state realizes them, and with none stated it reacts as their defaults state; a login that cannot
+react to them reports stated actions as an error at `actions`.
 
 Its interface states the `actions` of a session, or none: `lock`, the program that locks the
 session of its caller, `logout`, the program that ends every session of its caller, and

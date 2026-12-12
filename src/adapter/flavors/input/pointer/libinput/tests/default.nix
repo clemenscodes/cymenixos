@@ -17,6 +17,11 @@ let
   flat_pointer = {
     acceleration = "flat_profile";
     scrolling = "traditional_scrolling";
+    tapping = "presence";
+    handedness = "left_hand";
+    typing.suppression = "absence";
+    middle_button.emulation = "presence";
+    click.method = "finger_count";
   };
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   pointer_flavor.input.pointer.adapter = "libinput";
@@ -50,6 +55,11 @@ in
     expectation = {
       acceleration = null;
       scrolling = null;
+      tapping = null;
+      handedness = null;
+      typing.suppression = null;
+      middle_button.emulation = null;
+      click.method = null;
     };
   }
   {

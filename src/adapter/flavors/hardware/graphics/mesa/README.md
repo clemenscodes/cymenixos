@@ -30,3 +30,7 @@ driver requests from the firmware of the flavor. The console of the start then s
 the passphrase also where no firmware hands a picture to the kernel, as after a kexec, which skips
 the firmware, or where the firmware sends its picture to no connected screen. Without it, the
 driver starts only after the initramfs, and the screen stays black until then.
+
+Its interface states the two variables as its `session_variables` and the `presence` of Vulkan,
+since mesa ships the drivers of Vulkan for every device it drives, and no command of the load,
+since mesa offers no tool that reads it.

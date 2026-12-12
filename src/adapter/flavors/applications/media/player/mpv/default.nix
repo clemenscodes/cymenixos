@@ -8,16 +8,22 @@ let
     structure
     type
     ;
-  inherit (builtins) readFile;
-  inherit (packages)
-    lib
-    mpv
-    mpvScripts
-    writeText
+  inherit (builtins)
+    concatStringsSep
+    head
+    readFile
+    replaceStrings
+    split
     ;
-  inherit (lib) optional;
+  inherit (packages) lib writeText;
+  inherit (lib)
+    concatStrings
+    mapAttrsToList
+    optional
+    optionalString
+    ;
   inherit (ports) preferences;
-  inherit (structure) field;
+  inherit (structure) field list_field;
   media_types = [
     "video/mp4"
     "video/x-matroska"
@@ -36,13 +42,15 @@ let
     "video/x-theora+ogg"
     "video/x-mkv"
   ];
-  player_package = mpv.override { scripts = [ mpvScripts.mpris ]; };
   template = readFile ./foreign_code/mpv.conf;
-  theme_configuration = palette: {
-    path = ".config/mpv/mpv.conf";
-    source = "${writeText "mpv.conf" (
-      cymenixos.appearance.palette_text palette template
-    )}";
+  option_line = name: value: "${name}=${value}\n";
+  quoted_line = name: value: "${name}='${value}'\n";
+  locale_tag =
+    locale: replaceStrings [ "_" ] [ "-" ] (head (split "[.@]" locale));
+  binding_line = key: command: "${key} ${command}\n";
+  mixture_file = {
+    path = ".config/mpv/scripts/merge-audio-tracks.lua";
+    source = "${./foreign_code/merge-audio-tracks.lua}";
   };
 in
 adapter {
@@ -50,7 +58,10 @@ adapter {
   name = "mpv";
   receivers = [ preferences ];
   settings = structure "mpv" {
-    package = field type.derivation { default = player_package; };
+    package = field type.derivation { default = packages.mpv; };
+    scripts = list_field type.derivation;
+    bindings = field (type.map type.text) { default = { }; };
+    options = field (type.map type.text) { default = { }; };
   };
   implementation =
     {
@@ -71,12 +82,67 @@ adapter {
         ];
       };
       theme = theme_concern.value;
-      configuration_files = optional (theme != null) (
-        theme_configuration theme.palette
+      inherit (settings) scripts bindings options;
+      theme_presence = theme != null;
+      theme_text = optionalString theme_presence (
+        cymenixos.appearance.palette_text theme.palette template
       );
+      font_concern = cymenixos.concern {
+        port = ports.flavors.appearance.fonts.text;
+        interface = dependencies.fonts.text;
+        exception = node.appearance.fonts.text;
+        path = [
+          "appearance"
+          "fonts"
+          "text"
+        ];
+      };
+      font = font_concern.value;
+      font_text = optionalString (font != null) (
+        quoted_line "osd-font" font.family + quoted_line "sub-font" font.family
+      );
+      screenshot_path = dependencies.directories.paths.screenshots or null;
+      screenshot_presence =
+        node.screenshots.directory == "collection" && screenshot_path != null;
+      screenshot_text = optionalString screenshot_presence (
+        quoted_line "screenshot-dir" "~/${screenshot_path}"
+      );
+      inherit (dependencies) region;
+      language_presence = node.languages == "region" && region != null;
+      language_tags = [
+        region.language.tag
+      ]
+      ++ map locale_tag region.fallback_languages;
+      language_list = concatStringsSep "," language_tags;
+      language_text = optionalString language_presence (
+        option_line "alang" language_list + option_line "slang" language_list
+      );
+      option_text = concatStrings (mapAttrsToList option_line options);
+      configuration_text = concatStrings [
+        theme_text
+        font_text
+        screenshot_text
+        language_text
+        option_text
+      ];
+      configuration_files = optional (configuration_text != "") {
+        path = ".config/mpv/mpv.conf";
+        source = "${writeText "mpv.conf" configuration_text}";
+      };
+      binding_text = concatStrings (mapAttrsToList binding_line bindings);
+      binding_files = optional (bindings != { }) {
+        path = ".config/mpv/input.conf";
+        source = "${writeText "input.conf" binding_text}";
+      };
+      mixture_files = optional (node.audio.tracks == "mixture") mixture_file;
+      package =
+        if scripts == [ ] then
+          settings.package
+        else
+          settings.package.override { inherit scripts; };
     in
     {
-      inherit (theme_concern) errors;
+      errors = theme_concern.errors ++ font_concern.errors;
       interface.default = node.default_player == entries.adapter;
       interface.application = {
         command = "mpv";
@@ -85,17 +151,8 @@ adapter {
       };
       contributions = [
         (contribution preferences {
-          programs = [ settings.package ];
-          files = configuration_files ++ [
-            {
-              path = ".config/mpv/input.conf";
-              source = "${./foreign_code/input.conf}";
-            }
-            {
-              path = ".config/mpv/scripts/merge-audio-tracks.lua";
-              source = "${./foreign_code/merge-audio-tracks.lua}";
-            }
-          ];
+          programs = [ package ];
+          files = configuration_files ++ binding_files ++ mixture_files;
         })
       ];
     };

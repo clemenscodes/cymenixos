@@ -52,13 +52,39 @@ let
     directory = "/boot/cymenixos";
     mount_point = "/";
   };
+  appearance_exception = filling {
+    type = cymenixos.appearance.structures.exception;
+    value = { };
+  };
   minimal = {
     submenus = [ ];
     appearance = {
       graphics_modes = [ ];
       font = null;
       background_image = null;
-      theme = null;
+      menu_theme = null;
+      inherit (appearance_exception) theme fonts;
+      colors = {
+        normal = null;
+        highlight = null;
+        menu = {
+          normal = null;
+          highlight = null;
+        };
+      };
+    };
+    menu = {
+      fallback.depth = 9;
+      entries = {
+        firmware_setup = {
+          presence = "inclusion";
+          title = "Firmware setup";
+        };
+        restart = {
+          presence = "inclusion";
+          title = "Restart";
+        };
+      };
     };
     entry_commands = [ ];
     signature = null;
@@ -77,7 +103,12 @@ let
       };
       settings = minimal // settings;
       contributions = map (early_file: { early_files = [ early_file ]; }) early_files;
-      dependencies.firmware = { inherit start; };
+      dependencies = {
+        firmware = { inherit start; };
+        flavors.settings.default_flavor = "desktop";
+        themes = { };
+        fonts.monospace = { };
+      };
     };
   early_file = {
     path = "/swap/resumption";
@@ -120,11 +151,11 @@ in
     outcome =
       (filling {
         type = grub_libreboot.settings;
-        value.appearance.theme = {
+        value.appearance.menu_theme = {
           directory = "/themes/dark";
           fonts = [ ];
         };
-      }).appearance.theme.image_formats;
+      }).appearance.menu_theme.image_formats;
     expectation = [ "png" ];
   }
   {
@@ -135,7 +166,7 @@ in
         graphics_modes = [ "auto" ];
         font = "/fonts/unicode.pf2";
         background_image = "/images/menu.png";
-        theme = {
+        menu_theme = {
           directory = "/themes/dark";
           fonts = [ "bold.pf2" ];
           image_formats = [
@@ -156,7 +187,7 @@ in
   {
     name = "an image format beside png and jpeg is a type mismatch";
     outcome = errors {
-      appearance.theme = {
+      appearance.menu_theme = {
         directory = "/themes/dark";
         fonts = [ ];
         image_formats = [ "gif" ];
@@ -166,7 +197,7 @@ in
   }
   {
     name = "a theme without its directory misses a field";
-    outcome = errors { appearance.theme.fonts = [ ]; };
+    outcome = errors { appearance.menu_theme.fonts = [ ]; };
     expectation = [ "field_absence" ];
   }
   {
@@ -435,7 +466,7 @@ in
         (outcome { start = "boot_sector"; }).errors;
     expectation = [
       (
-        "adapter: expected a firmware that starts the grub_configuration, as Libreboot, "
+        "adapter: expected a firmware that starts the grub_configuration, "
         + "found a firmware that starts the boot_sector"
       )
     ];

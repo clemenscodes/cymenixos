@@ -6,7 +6,7 @@ let
 in
 [
   {
-    name = "the platform extends six concepts of the core";
+    name = "the platform extends seven concepts of the core";
     outcome = attrNames structures;
     expectation = [
       "applications"
@@ -14,6 +14,7 @@ in
       "login"
       "permission"
       "secrets"
+      "security"
       "services"
     ];
   }
@@ -23,7 +24,9 @@ in
     expectation = {
       applications = [
         "application"
+        "forwardings"
         "interface"
+        "sockets"
         "tool_interface"
       ];
       generation = [
@@ -45,6 +48,7 @@ in
         "identities"
         "secret"
       ];
+      security = [ "authentication" ];
       services = [
         "bus_access"
         "bus_work"

@@ -83,6 +83,20 @@ in
     expectation = [ "rtkit" ];
   }
   {
+    name = "rtkit realizes the use of realtime scheduling through its actions of polkit";
+    outcome = authorization.realizations;
+    expectation = [
+      {
+        resource_name = "realtime_scheduling";
+        actions = [ "use" ];
+        action_identities = [
+          "org.freedesktop.RealtimeKit1.acquire-real-time"
+          "org.freedesktop.RealtimeKit1.acquire-high-priority"
+        ];
+      }
+    ];
+  }
+  {
     name = "rtkit is a service of the init named rtkit";
     outcome = map service_name init.services;
     expectation = [ "rtkit" ];

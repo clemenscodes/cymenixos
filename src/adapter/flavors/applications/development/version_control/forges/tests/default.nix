@@ -51,6 +51,23 @@ in
     expectation = "list";
   }
   {
+    name = "the forges state no protocol by default and know ssh and https alone";
+    outcome = {
+      inherit
+        (filling {
+          type = forges.settings;
+          value = { };
+        })
+        protocol
+        ;
+      errors = settings_errors { protocol = "git"; };
+    };
+    expectation = {
+      protocol = null;
+      errors = [ "type_mismatch" ];
+    };
+  }
+  {
     name = "a forge offers no credential by default";
     outcome = interface.credentials;
     expectation = [ ];

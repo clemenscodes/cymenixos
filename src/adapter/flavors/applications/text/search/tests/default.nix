@@ -90,4 +90,16 @@ in
     outcome = settings_errors { paths.exclusions = [ 7 ]; };
     expectation = [ "type_mismatch" ];
   }
+  {
+    name = "every tool of the search of text reads the theme where the flavor has one";
+    outcome =
+      cymenixos.tree.ports.flavors.applications.text.search.dependencies.theme
+      == type.option (type.adapter cymenixos.tree.ports.flavors.appearance.theme);
+    expectation = true;
+  }
+  {
+    name = "a search states no exception of the appearance by default";
+    outcome = filled_settings.appearance.theme.presence;
+    expectation = null;
+  }
 ]

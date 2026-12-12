@@ -13,6 +13,11 @@ a field the exception leaves out, `null`, keeps the value of the concern. A conc
 not receive, `null`, stays `null`. It walks with `builtins.genericClosure` and reads the result of
 every set from a table, so no function recurses.
 
+An exception that states its `presence` as `absence` declines the concern: the `value` is `null`
+whatever the interface, as if the role received no concern, so a role keeps the native look of its
+program while the flavor states a theme. A `presence` of `presence`, or none, binds the concern,
+and the `presence` itself is never laid over the interface.
+
 The `errors` contain a `concern_absence` where the role states an exception that sets at least one
 field while the flavor states no node of the concern, with the path of the exception and the key
 of the port, so an exception is never lost in silence.

@@ -45,4 +45,12 @@ in
     };
     expectation = [ "field_excess" ];
   }
+  {
+    name = "the interface of the time zone offers its name";
+    outcome = type.errors {
+      type = time_zone.interface;
+      value.name = "Europe/Berlin";
+    };
+    expectation = [ ];
+  }
 ]

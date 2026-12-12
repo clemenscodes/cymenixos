@@ -42,6 +42,35 @@ let
     };
   player = flavor_player { media.music = music; };
   inherit (player) contributions;
+  declared_player = flavor_player {
+    media.music = music // {
+      player = music.player // {
+        adapters.ncmpcpp = {
+          options = {
+            visualizer_type = "spectrum";
+            startup_screen = "media_library";
+          };
+          bindings = [
+            {
+              key = "l";
+              actions = [ "enter_directory" ];
+            }
+            {
+              key = "l";
+              actions = [
+                "run_action"
+                "play_item"
+              ];
+            }
+          ];
+        };
+      };
+    };
+  };
+  filled_settings = cymenixos.filling {
+    type = ncmpcpp.settings;
+    value = { };
+  };
   lonely_player = flavor_player {
     media.music.player.adapter = [ "ncmpcpp" ];
   };
@@ -80,7 +109,14 @@ let
     let
       library_text = replaceStrings [ "@music_directory@" ] [ directory ] template;
     in
-    editor_text editor library_text + visualizer_text;
+    editor_text editor library_text;
+  visualizer_player = flavor_player {
+    media.music = music // {
+      server = music.server // {
+        adapters.mpd.visualizer = { };
+      };
+    };
+  };
   text_source = text: "${writeText "config" text}";
   configuration_source =
     stated_player: file_source configuration_path stated_player.contributions;
@@ -93,6 +129,14 @@ let
       media.music = music;
       text = { inherit editors; };
     };
+  declined_editor_player = flavor_player {
+    media.music = music // {
+      player = music.player // {
+        adapters.ncmpcpp.editor = "absence";
+      };
+    };
+    text.editors = terminal_editors;
+  };
   editor_settings = text: {
     external = setting_value "external_editor" text;
     console = setting_value "use_console_editor" text;
@@ -169,12 +213,49 @@ in
     ];
   }
   {
-    name = "ncmpcpp places its configuration and its bindings in the home";
+    name = "ncmpcpp without bindings places its configuration alone in the home";
     outcome = entry_paths "files" contributions;
-    expectation = [
-      ".config/ncmpcpp/config"
-      ".config/ncmpcpp/bindings"
-    ];
+    expectation = [ ".config/ncmpcpp/config" ];
+  }
+  {
+    name = "the visualizer of the server is the data source of the visualizer of ncmpcpp";
+    outcome = configuration_source visualizer_player;
+    expectation = text_source (configuration_text { } + visualizer_text);
+  }
+  {
+    name = "ncmpcpp has no options and no bindings by default";
+    outcome = {
+      inherit (filled_settings) options bindings;
+    };
+    expectation = {
+      options = { };
+      bindings = [ ];
+    };
+  }
+  {
+    name = "declared options and bindings reach the files of ncmpcpp";
+    outcome = {
+      paths = entry_paths "files" declared_player.contributions;
+      configuration = configuration_source declared_player;
+      bindings = file_source ".config/ncmpcpp/bindings" declared_player.contributions;
+    };
+    expectation = {
+      paths = [
+        ".config/ncmpcpp/config"
+        ".config/ncmpcpp/bindings"
+      ];
+      configuration = text_source (
+        configuration_text { }
+        + "startup_screen=media_library\nvisualizer_type=spectrum\n"
+      );
+      bindings = "${writeText "bindings" ''
+        def_key "l"
+          enter_directory
+        def_key "l"
+          run_action
+          play_item
+      ''}";
+    };
   }
   {
     name = "ncmpcpp without a server is an error for every user";
@@ -244,6 +325,11 @@ in
         console = null;
       };
     };
+  }
+  {
+    name = "an absence of the editor at ncmpcpp leaves it without an external editor";
+    outcome = configuration_source declined_editor_player;
+    expectation = text_source undecided_text;
   }
   {
     name = "the package of ncmpcpp is a derivation, never a text";

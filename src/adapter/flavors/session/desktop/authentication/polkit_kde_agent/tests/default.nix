@@ -15,6 +15,7 @@ let
     flavor = fixture.desktop_flavor desktop;
   };
   values = path: contribution.values path agent.contributions;
+  prompt_name = agent.interface.passphrase_prompt.pname;
   program_pattern = ".*-polkit-kde-agent-1-.*/libexec/polkit-kde-authentication-agent-1";
   program_presence = command: match program_pattern command != null;
 in
@@ -37,5 +38,10 @@ in
     name = "an instance of the agent of KDE has no errors";
     outcome = agent.errors;
     expectation = [ ];
+  }
+  {
+    name = "the agent of KDE offers the pinentry of Qt as the prompt of a passphrase";
+    outcome = prompt_name;
+    expectation = "pinentry-qt";
   }
 ]

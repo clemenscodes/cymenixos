@@ -6,8 +6,15 @@ let
     packages
     type
     ;
-  inherit (builtins) attrNames readFile;
-  inherit (packages.lib) trim;
+  inherit (builtins)
+    attrNames
+    head
+    match
+    readFile
+    replaceStrings
+    unsafeDiscardStringContext
+    ;
+  inherit (packages.lib) escapeRegex trim;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
@@ -42,7 +49,23 @@ let
     "persistence"
     "directories"
   ] contributions;
-  shell_aliases = (shell_work contributions).aliases;
+  shell_editors = editors // {
+    adapters.neovim.shell = {
+      aliases = [
+        "nvim"
+        "vim"
+        "vi"
+      ];
+      bindings."^n" = "nvim .";
+    };
+  };
+  shell_contributions =
+    (instance {
+      applications.text.editors = shell_editors;
+      inherit key;
+    }).contributions;
+  shell_aliases = (shell_work shell_contributions).aliases;
+  plain_shell = shell_work contributions;
   program = "${filled_settings.package}/bin/nvim";
   argument_text = argument: argument.text;
   merge_layout = trim (readFile ../foreign_code/merge_layout.vim);
@@ -99,6 +122,60 @@ let
         inherit value;
       }
     );
+  theme_machine = fixture.machine {
+    flavor.appearance.theme.adapter = "catppuccin";
+  };
+  theme_path = "preferences.alice.flavors.console.appearance.theme";
+  machine_theme = theme_machine.outcome.interfaces.${theme_path};
+  palette_template = readFile ../foreign_code/palette.lua;
+  palette_text =
+    background:
+    replaceStrings [ "@mode@" ] [ background ] (
+      cymenixos.appearance.palette_text machine_theme.palette palette_template
+    );
+  palette_directory =
+    background:
+    packages.linkFarm "neovim-palette" [
+      {
+        name = "colors/palette.lua";
+        path = packages.writeText "palette.lua" (palette_text background);
+      }
+      {
+        name = "plugin/palette.lua";
+        path = ../foreign_code/activation.lua;
+      }
+    ];
+  runtime_flag =
+    background: "--cmd 'set runtimepath^=${palette_directory background}'";
+  theme_outcome =
+    node_value: theme:
+    adapter.implementation {
+      node = filling {
+        type = adapter.port.settings;
+        value = node_value;
+      };
+      settings = filling {
+        type = adapter.settings;
+        value = { };
+      };
+      entries.adapter = "neovim";
+      dependencies = { inherit theme; };
+    };
+  outcome_program =
+    outcome:
+    (head (
+      contribution.values [ "programs" ] (fixture.implementation_values outcome)
+    ));
+  runtime_pattern =
+    background:
+    unsafeDiscardStringContext ".*${escapeRegex (runtime_flag background)}.*";
+  runtime_presence =
+    background: outcome:
+    let
+      inherit (outcome_program outcome) buildCommand;
+    in
+    match (runtime_pattern background) (unsafeDiscardStringContext buildCommand)
+    != null;
 in
 [
   {
@@ -137,7 +214,18 @@ in
     ];
   }
   {
-    name = "neovim gives the shell the aliases nvim, vim and vi";
+    name = "neovim gives the shell no alias and no key by default";
+    outcome = {
+      inherit (plain_shell) aliases;
+      initialization = plain_shell.initialization.body.zsh or null;
+    };
+    expectation = {
+      aliases = { };
+      initialization = null;
+    };
+  }
+  {
+    name = "neovim gives the shell the aliases it declares, such as nvim, vim and vi";
     outcome = attrNames shell_aliases;
     expectation = [
       "nvim"
@@ -146,8 +234,8 @@ in
     ];
   }
   {
-    name = "control and n open the working directory in neovim in every zsh";
-    outcome = (shell_work contributions).initialization.body.zsh;
+    name = "a declared binding of control and n opens the working directory in every zsh";
+    outcome = (shell_work shell_contributions).initialization.body.zsh;
     expectation = "bindkey -s '^n' 'nvim .\\n'\n";
   }
   {
@@ -170,6 +258,7 @@ in
         "application/octet-stream"
         "application/x-object"
       ];
+      window_class = null;
     };
   }
   {
@@ -285,5 +374,65 @@ in
     name = "the source of the configuration is a text, never a number";
     outcome = settings_errors { configuration_source = 7; };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "neovim opens no position by default";
+    outcome = interface.position;
+    expectation = null;
+  }
+  {
+    name = "neovim offers the position its setting states";
+    outcome =
+      let
+        position_invocation = cymenixos.process.invocation "nvim" [
+          "+@line@"
+          "@file@"
+        ];
+        position_applications.text.editors = editors // {
+          adapters.neovim.position = position_invocation;
+        };
+        position_assembly = instance {
+          applications = position_applications;
+          inherit key;
+        };
+      in
+      map (
+        argument: argument.text
+      ) position_assembly.interface.position.invocation.arguments;
+    expectation = [
+      "+@line@"
+      "@file@"
+    ];
+  }
+  {
+    name = "the palette of the theme of its user is the colorscheme neovim falls back to";
+    outcome = runtime_presence "dark" (theme_outcome { } machine_theme);
+    expectation = true;
+  }
+  {
+    name = "the mode of the exception of the appearance sets the background of neovim";
+    outcome = runtime_presence "light" (
+      theme_outcome { appearance.theme.mode = "light_mode"; } machine_theme
+    );
+    expectation = true;
+  }
+  {
+    name = "without a theme or with a declined one neovim runs its own package unchanged";
+    outcome = map outcome_program [
+      (theme_outcome { } null)
+      (theme_outcome { appearance.theme.presence = "absence"; } machine_theme)
+    ];
+    expectation = [
+      filled_settings.package
+      filled_settings.package
+    ];
+  }
+  {
+    name = "the palette applies only where the configuration of the person names no colorscheme";
+    outcome =
+      match ".*if vim.g.colors_name == nil then.*" (
+        readFile ../foreign_code/activation.lua
+      ) != null;
+    expectation = true;
   }
 ]

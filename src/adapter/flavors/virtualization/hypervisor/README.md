@@ -32,4 +32,13 @@ as its last argument. A hook that names devices runs only for a guest that takes
 a hook that names none runs for every guest. A device beside a bus address and an argument that
 is a parameter of the kernel are refused.
 
+Its setting `networks` names the virtual networks of the hypervisor, each by its name with the
+`bridge` of the machine it creates, the `gateway`, the `address` of the machine on the network and
+its `prefix`, the `leases`, the `first` and the `last` address it hands its guests, none where it
+states none, and its `start`, `automation` by default or `manual_control`. By default it names the
+network `default` of libvirt: the bridge `virbr0`, the gateway `192.168.122.1/24` and the leases
+from `192.168.122.2` to `192.168.122.254`, started with the hypervisor. A declared map replaces it.
+Only the hypervisor of the machine creates them, since the hypervisor of an account reaches no
+bridge of the machine.
+
 Replacing the adapter, or changing a setting, costs an activation.

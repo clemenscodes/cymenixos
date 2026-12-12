@@ -8,6 +8,7 @@ let
     packages
     ports
     process
+    structure
     ;
   inherit (packages)
     busybox
@@ -71,11 +72,13 @@ let
       ''
     );
   client_text =
-    name_resolution:
+    name_resolution: interval:
     path_line
     + ''
       client_end() {
-        kill $(jobs -p) 2> /dev/null
+        for client in $served; do
+          kill "''${client##*=}"
+        done
         exit 0
       }
       trap client_end TERM INT
@@ -83,7 +86,7 @@ let
       while true; do
         living=" "
         for client in $served; do
-          if kill -0 "''${client##*=}" 2> /dev/null; then
+          if [ -d "/proc/''${client##*=}" ]; then
             living="$living$client "
           fi
         done
@@ -100,17 +103,21 @@ let
           udhcpc -f -i "$name" -s ${lease_script name_resolution} &
           served="$served$name=$! "
         done
-        sleep 5 &
-        wait $!
+        sleep ${cymenixos.process.seconds_text interval} &
+        wait "$!"
       done
     '';
   client_invocation =
-    name_resolution:
+    name_resolution: interval:
     process.invocation shell [
       "sh"
       "-c"
-      (client_text name_resolution)
+      (client_text name_resolution interval)
     ];
+  discovery = structure "udhcpc discovery" {
+    interval = structure.field duration { default.milliseconds = 5000; };
+  };
+  inherit (cymenixos.process.structures) duration;
   wifi_error = error.mismatch.type {
     path = [
       "wifi"
@@ -136,15 +143,23 @@ adapter {
     ports.flavors.base.hierarchy
     ports.flavors.hardware.devices
   ];
+  settings = structure "udhcpc" {
+    discovery = structure.field discovery { default = { }; };
+  };
   implementation =
-    { node, dependencies, ... }:
+    {
+      node,
+      settings,
+      dependencies,
+      ...
+    }:
     let
       wake = cymenixos.linux.network_wake dependencies.network_interfaces;
       ethernet_presence = elem "ethernet" node.managed_device_kinds;
       client_service = {
         name = "udhcpc";
         log.name = "udhcpc";
-        invocation = client_invocation dependencies.name_resolution;
+        invocation = client_invocation dependencies.name_resolution settings.discovery.interval;
       };
     in
     {

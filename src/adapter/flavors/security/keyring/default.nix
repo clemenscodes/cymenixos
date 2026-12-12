@@ -15,4 +15,7 @@ port {
   settings = structure "keyring" {
     services = structure.field (type.list type.text) { default = [ "login" ]; };
   };
+  interface = structure "keyring interface" {
+    protocol = structure.field (type.enumeration [ "secret_service" ]) { };
+  };
 }

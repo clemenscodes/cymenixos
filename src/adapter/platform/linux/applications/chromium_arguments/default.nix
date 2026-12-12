@@ -6,7 +6,7 @@
   deactivations ? [ ],
 }:
 let
-  inherit (builtins) concatStringsSep;
+  inherit (builtins) concatStringsSep elem filter;
   inherit (packages.lib) optional unique;
   protocols = {
     wayland = {
@@ -35,7 +35,9 @@ let
     optional (
       feature_names != [ ]
     ) "${switch_name}=${concatStringsSep "," feature_names}";
-  feature_activations = unique (activations ++ protocol.activations);
+  deactivation_absence = feature_name: !(elem feature_name deactivations);
+  protocol_activations = filter deactivation_absence protocol.activations;
+  feature_activations = unique (activations ++ protocol_activations);
   feature_deactivations = unique deactivations;
   activation_switches = feature_switch "--enable-features" feature_activations;
   deactivation_switches = feature_switch "--disable-features" feature_deactivations;

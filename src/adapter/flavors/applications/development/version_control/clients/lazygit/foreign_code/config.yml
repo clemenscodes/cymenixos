@@ -50,14 +50,14 @@ gui:
   language: auto
   mainPanelSplitMode: flexible
   mouseEvents: true
-  nerdFontsVersion: ''
+  nerdFontsVersion: '@nerd_fonts_version@'
   portraitMode: auto
   screenMode: normal
   scrollHeight: 2
   scrollOffBehavior: margin
   scrollOffMargin: 2
   scrollPastBottom: true
-  shortTimeFormat: 3:04PM
+  shortTimeFormat: '@short_time_format@'
   showBottomLine: true
   showBranchCommitHash: false
   showCommandLog: true
@@ -86,7 +86,7 @@ gui:
   switchTabsWithPanelJumpKeys: false
   switchToFilesAfterStashApply: true
   switchToFilesAfterStashPop: true
-  timeFormat: 02 Jan 06
+  timeFormat: '@time_format@'
   wrapLinesInDiffView: true
 keybinding:
   branches:

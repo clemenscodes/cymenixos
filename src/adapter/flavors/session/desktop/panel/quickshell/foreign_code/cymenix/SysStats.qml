@@ -119,7 +119,7 @@ QtObject {
 
     readonly property Timer _tick: Timer {
         running: true
-        interval: 1000
+        interval: Settings.panel.intervals.statistics.kernel.milliseconds
         repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -136,7 +136,7 @@ QtObject {
 
     readonly property Timer _slowTick: Timer {
         running: true
-        interval: 30000
+        interval: Settings.panel.intervals.statistics.discovery.milliseconds
         repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -244,24 +244,30 @@ QtObject {
     }
 
     // The sensors live below directories whose index the kernel picks at boot, so a shell
-    // expands their patterns; the timer above reads the files it finds.
+    // expands their patterns; the timer above reads the files it finds. The first argument
+    // is the device of the sensor of the temperature of the settings, the second the name of
+    // the sensor of the power supply, each empty where the settings name none.
     readonly property Process _sensorProc: Process {
         id: sensorProc
         command: ["sh", "-c",
-            "for f in /sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon*/temp1_input " +
+            "for f in \"/sys/devices/$1\"/hwmon/hwmon*/temp1_input " +
             "/sys/class/hwmon/hwmon*/temp1_input; do " +
             "  if [ -r \"$f\" ]; then echo \"main=$f\"; fi; " +
             "done; " +
-            "for f in /sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon*/temp[0-9]_label; do " +
+            "for f in \"/sys/devices/$1\"/hwmon/hwmon*/temp[0-9]_label; do " +
             "  if [ -r \"$f\" ]; then echo \"core $(cat \"$f\")=${f%_label}_input\"; fi; " +
             "done; " +
+            "[ -n \"$2\" ] || exit 0; " +
             "for d in /sys/class/hwmon/hwmon*; do " +
-            "  [ \"$(cat \"$d/name\" 2>/dev/null)\" = corsairpsu ] || continue; " +
+            "  [ \"$(cat \"$d/name\" 2>/dev/null)\" = \"$2\" ] || continue; " +
             "  for f in \"$d\"/power*_label; do " +
             "    if [ -r \"$f\" ]; then echo \"psu $(cat \"$f\")=${f%_label}_input\"; fi; " +
             "  done; " +
             "  break; " +
-            "done"]
+            "done",
+            "sensors",
+            Settings.panel.temperature.sensor || "",
+            Settings.panel.power_supply.sensor || ""]
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = this.text.split("\n")

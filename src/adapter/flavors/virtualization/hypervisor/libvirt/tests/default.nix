@@ -209,6 +209,32 @@ in
     ];
   }
   {
+    name = "libvirt realizes the use and the administration of the hypervisor by its actions";
+    outcome = {
+      machine = machine_authorization.realizations;
+      account = (received_value { } "security.authorization").realizations;
+    };
+    expectation =
+      let
+        realizations = [
+          {
+            resource_name = "hypervisor";
+            actions = [ "use" ];
+            action_identities = [ "org.libvirt.unix.monitor" ];
+          }
+          {
+            resource_name = "hypervisor";
+            actions = [ "administer" ];
+            action_identities = [ "org.libvirt.unix.manage" ];
+          }
+        ];
+      in
+      {
+        machine = realizations;
+        account = realizations;
+      };
+  }
+  {
     name = "the grants of the authorization alone administer the hypervisor";
     outcome = {
       inherit (machine_hierarchy) groups;
@@ -236,9 +262,8 @@ in
     name = "the daemon of the machine reads its configuration from its state";
     outcome = map (file: file.path) machine_hierarchy.configuration_files;
     expectation = [
-      "/var/lib/libvirt/libvirtd.conf"
       "/var/lib/libvirt/qemu.conf"
-      "/var/lib/libvirt/network.conf"
+      "/var/lib/libvirt/qemu/networks/default.xml"
       "/var/lib/libvirt/hooks/qemu"
     ];
   }
@@ -270,7 +295,7 @@ in
     expectation = true;
   }
   {
-    name = "every activation places the definitions the machine lacks";
+    name = "every activation places the filters of the package the machine lacks";
     outcome = {
       inherit (transition_step) name predecessors;
       package = package_name transition_step.invocation.program;
@@ -348,5 +373,101 @@ in
     name = "a setting that libvirt does not declare is refused";
     outcome = setting_variants { firewall_backend = "nftables"; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "the hypervisor defines the network default of libvirt by default";
+    outcome =
+      (filling {
+        type = node.port.settings;
+        value = { };
+      }).networks;
+    expectation.default = {
+      bridge = "virbr0";
+      start = "automation";
+      gateway = {
+        address = "192.168.122.1";
+        prefix = 24;
+      };
+      leases = {
+        first = "192.168.122.2";
+        last = "192.168.122.254";
+      };
+    };
+  }
+  {
+    name = "a network that starts automatically is linked below autostart";
+    outcome = map (link: link.path) (
+      filter (link: match ".*/autostart/.*" link.path != null) machine_hierarchy.links
+    );
+    expectation = [ "/var/lib/libvirt/qemu/networks/autostart/default.xml" ];
+  }
+  {
+    name = "a network that starts by hand has no link below autostart";
+    outcome =
+      let
+        manual_machine.hypervisor = machine.hypervisor // {
+          networks.guests = {
+            bridge = "guests0";
+            gateway = {
+              address = "10.0.5.1";
+              prefix = 24;
+            };
+            start = "manual_control";
+          };
+        };
+        manual_hierarchy = hierarchy manual_machine;
+      in
+      {
+        links = map (link: link.path) (
+          filter (link: match ".*/autostart/.*" link.path != null) manual_hierarchy.links
+        );
+        inherit (received_value manual_machine "network.protection.firewall") bridges;
+        files = map (file: file.path) manual_hierarchy.configuration_files;
+      };
+    expectation = {
+      links = [ ];
+      bridges = [ "guests0" ];
+      files = [
+        "/var/lib/libvirt/qemu.conf"
+        "/var/lib/libvirt/qemu/networks/guests.xml"
+        "/var/lib/libvirt/hooks/qemu"
+      ];
+    };
+  }
+  {
+    name = "a gateway of a network changes its definition";
+    outcome =
+      let
+        network_source =
+          arguments:
+          let
+            path_match = file: file.path == "/var/lib/libvirt/qemu/networks/default.xml";
+          in
+          (head (filter path_match (hierarchy arguments).configuration_files)).source;
+        moved_machine.hypervisor = machine.hypervisor // {
+          networks.default = {
+            bridge = "virbr0";
+            gateway = {
+              address = "192.168.150.1";
+              prefix = 24;
+            };
+          };
+        };
+      in
+      network_source machine == network_source moved_machine;
+    expectation = false;
+  }
+  {
+    name = "a network without its bridge misses a field";
+    outcome = map (entry: entry.variant) (
+      type.errors {
+        type = node.port.settings;
+        value.networks.default.gateway = {
+          address = "10.0.0.1";
+          prefix = 8;
+        };
+      }
+    );
+    expectation = [ "field_absence" ];
   }
 ]

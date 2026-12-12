@@ -18,6 +18,7 @@ port {
       text = type.option (type.adapter fonts.text);
       monospace = type.option (type.adapter fonts.monospace);
       symbols = type.option (type.adapter fonts.symbols);
+      serif = type.option (type.adapter fonts.serif);
     };
   };
 }

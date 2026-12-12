@@ -20,14 +20,21 @@ account connects to `qemu:///session`, and the flavor runs no service for it.
 
 With the authority of the machine, `libvirtd` and `virtlogd` run as services of the init with
 `/usr/bin` as their path. libvirt reads its configuration below `/var/lib/libvirt`, the directory
-of configuration the package of nixpkgs names, so the real files `libvirtd.conf`, `qemu.conf` and
-`network.conf` live there, the texts of `foreign_code`: polkit decides every connection to the
-socket, the emulator and swtpm run as the service account `qemu-libvirtd` in the group `kvm`, which
-reaches `/dev/kvm`, and libvirt writes the rules of its networks for nftables. The adapter
-hands the firewall its bridge `virbr0`, whose addresses and names the firewall admits for the guests
-on that interface alone. Every activation places the definitions of the networks and filters of the package, such as the network
-`default`, that `/var/lib/libvirt` lacks, through the program of `definitions.sh`, and leaves every
-definition it has alone.
+of configuration the package of nixpkgs names, so the real file `qemu.conf` lives there, the text
+of `foreign_code`: the emulator and swtpm run as the service account `qemu-libvirtd` in the group
+`kvm`, which reaches `/dev/kvm`. The adapter writes no `libvirtd.conf` and no `network.conf`, so
+libvirt keeps its own defaults and names neither the adapter of the authorization nor the adapter
+of the firewall: a daemon of the machine asks polkit for every connection to its socket, and its
+networks take the first backend of the firewall libvirt finds on its own path, nftables before
+iptables. The hypervisor contributes to the authorization and to the firewall, so it depends on
+neither, which would be a cycle. Every network of the
+`networks` of the port is the real file `/var/lib/libvirt/qemu/networks/<network>.xml`, its
+definition with an identity and a hardware address of the bridge that follow from its name alone,
+so every activation replaces it with the same definition, and a network that starts by `automation` is
+linked below `autostart` there. The adapter hands the firewall the bridge of every network, whose
+addresses and names the firewall admits for the guests on that interface alone. Every activation
+places the definitions of the filters of the package that `/var/lib/libvirt/nwfilter` lacks,
+through the program of `definitions.sh`, and leaves every filter it has alone.
 
 ## The hooks
 
@@ -49,9 +56,10 @@ its `authority`.
 
 libvirtd queries polkit for every connection to its socket, so the grants of the resource
 `hypervisor` in `flavors.(flavor).security.authorization` alone decide who reaches the guests of
-the machine: the adapter of the authorization turns a grant of `use` into the action
-`org.libvirt.unix.monitor` and a grant of `administer` into `org.libvirt.unix.manage`, whose
-actions it knows from libvirt, a provider of the authorization. No group administers the
+the machine: the adapter contributes the realizations of the resource to the authorization, the
+action `org.libvirt.unix.monitor` for a grant of `use` and `org.libvirt.unix.manage` for a grant of
+`administer`, whose definitions libvirt brings as a provider of the authorization, so the adapter
+of the authorization knows no action of libvirt itself. No group administers the
 hypervisor. `administer` is an escalation, since a guest receives every disk and every device
 its administrator names, so every grant of it states the acknowledgement `machine_authority`.
 

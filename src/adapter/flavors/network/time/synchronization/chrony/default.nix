@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins) concatStringsSep;
+  inherit (cymenixos.packages.lib) optional;
   inherit (cymenixos)
     adapter
     contribution
@@ -8,7 +9,37 @@ let
     process
     ;
   inherit (cymenixos.packages) chrony coreutils writeText;
-  server_line = server: "pool ${server} iburst";
+  burst_options = {
+    initial = [ "iburst" ];
+    absence = [ ];
+  };
+  authentication_options = {
+    absence = [ ];
+    network_time_security = [ "nts" ];
+  };
+  server_line =
+    server:
+    concatStringsSep " " (
+      [
+        server.kind
+        server.name
+      ]
+      ++ burst_options.${server.burst}
+      ++ authentication_options.${server.authentication}
+    );
+  step_lines =
+    step:
+    let
+      threshold = cymenixos.process.seconds_text step.threshold;
+    in
+    optional (step != null) "makestep ${threshold} ${toString step.limit}";
+  clock_lines = hardware_clock: optional hardware_clock.synchronization "rtcsync";
+  client_line = network: "allow ${network}";
+  client_opening = networks: {
+    protocol = "user_datagram_protocol";
+    port = 123;
+    sources = networks;
+  };
   daemon_arguments = [
     "-d"
     "-u"
@@ -37,17 +68,29 @@ adapter {
   receivers = [
     ports.flavors.startup.init
     ports.flavors.base.hierarchy
+    ports.flavors.network.protection.firewall
   ];
   implementation =
     { node, ... }:
     let
-      configuration = writeText "chrony.conf" ''
-        ${concatStringsSep "\n" (map server_line node.servers)}
-        driftfile /var/lib/chrony/drift
-        ntsdumpdir /var/lib/chrony
-        makestep 1.0 3
-        rtcsync
-      '';
+      client_networks = node.clients.networks;
+      configuration_lines =
+        map server_line node.servers
+        ++ [
+          "driftfile /var/lib/chrony/drift"
+          "ntsdumpdir /var/lib/chrony"
+        ]
+        ++ step_lines node.step
+        ++ clock_lines node.hardware_clock
+        ++ map client_line client_networks;
+      firewall_contributions = optional (client_networks != [ ]) (
+        contribution ports.flavors.network.protection.firewall {
+          openings = [ (client_opening client_networks) ];
+        }
+      );
+      configuration = writeText "chrony.conf" (
+        concatStringsSep "\n" configuration_lines + "\n"
+      );
     in
     {
       contributions = [
@@ -76,6 +119,7 @@ adapter {
           ];
           steps.transition = [ state_step ];
         })
-      ];
+      ]
+      ++ firewall_contributions;
     };
 }

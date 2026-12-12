@@ -13,10 +13,14 @@ let
     type = eudev.settings;
     value = { };
   };
-  outcome =
-    contributions:
+  outcome = devices_outcome { };
+  devices_outcome =
+    devices: contributions:
     eudev.implementation {
-      node = { };
+      node = filling {
+        type = node.port.settings;
+        value = devices;
+      };
       inherit settings contributions;
       dependencies = { };
       collection = { };
@@ -267,5 +271,63 @@ in
     name = "a setting of eudev is refused because it declares none";
     outcome = setting_variants { unknown = true; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "a flavor states no rules and no bound of the settlement by default";
+    outcome = filling {
+      type = node.port.settings;
+      value = { };
+    };
+    expectation = {
+      rules = { };
+      settlement.time_bound = null;
+    };
+  }
+  {
+    name = "a bound of the settlement reaches both settlements in seconds";
+    outcome =
+      let
+        bounded = devices_outcome {
+          settlement.time_bound.milliseconds = 30000;
+        } [ ];
+        received =
+          key:
+          (head (filter (receiver_match "flavors.(flavor).${key}") bounded.contributions))
+          .value;
+        settlement_arguments =
+          steps:
+          map argument_text
+            (head (filter (step: step.name == "device_settlement") steps))
+            .invocation.arguments;
+      in
+      {
+        start = settlement_arguments (received "startup.init").start_steps;
+        early = settlement_arguments (received "startup.initramfs").steps.devices;
+      };
+    expectation = {
+      start = [
+        "settle"
+        "--timeout=30"
+      ];
+      early = [
+        "settle"
+        "--timeout=30"
+      ];
+    };
+  }
+  {
+    name = "a rule of the flavor changes the rules";
+    outcome =
+      let
+        machine_rules = devices_outcome {
+          rules."70-wake" = ''ACTION=="add", ATTR{power/wakeup}="disabled"'';
+        } [ ];
+        hierarchy =
+          (head (
+            filter (receiver_match "flavors.(flavor).base.hierarchy") machine_rules.contributions
+          )).value;
+      in
+      (head hierarchy.configuration_files).source == rules_source [ ];
+    expectation = false;
   }
 ]

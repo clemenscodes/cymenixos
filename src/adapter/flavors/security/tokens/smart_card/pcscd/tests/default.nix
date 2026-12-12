@@ -48,6 +48,11 @@ in
     ];
   }
   {
+    name = "pcscd shares every card among the programs as a daemon";
+    outcome = yielded.interface;
+    expectation.access = "shared_daemon";
+  }
+  {
     name = "pcscd is a service of the init named pcscd";
     outcome = map (service: service.name) init.services;
     expectation = [ "pcscd" ];
@@ -68,15 +73,21 @@ in
     expectation = [ { path = "/run/pcscd"; } ];
   }
   {
-    name = "pcscd makes every scdaemon of gnupg share the card through it";
-    outcome = map (file: {
-      inherit (file) path;
-      name = store_name file.source;
-    }) hierarchy.configuration_files;
+    name = "pcscd leaves the configuration of scdaemon to the key agent";
+    outcome = hierarchy ? configuration_files;
+    expectation = false;
+  }
+  {
+    name = "pcscd realizes the use of a smart card through the actions of pcsc-lite";
+    outcome = (value_for "flavors.(flavor).security.authorization").realizations;
     expectation = [
       {
-        path = "/etc/gnupg/scdaemon.conf";
-        name = "scdaemon.conf";
+        resource_name = "smart_card";
+        actions = [ "use" ];
+        action_identities = [
+          "org.debian.pcsc-lite.access_pcsc"
+          "org.debian.pcsc-lite.access_card"
+        ];
       }
     ];
   }

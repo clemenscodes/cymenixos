@@ -1,27 +1,53 @@
 # Zsh
 
 The adapter `zsh` of the port `flavors.(flavor).session.shell`: zsh for a person, with its files
-below `.config/zsh`, which `ZDOTDIR` names. `.zshenv` in the home reads the one below `.config/zsh`,
-which names oh-my-zsh and its cache; the variables of the session come from `/etc/zshenv`, which
-reads them through `/etc/profile` before. `.zprofile` sets the colors of `less` for every login
-shell. `.zshrc` adds the zsh functions of every directory of `XDG_DATA_DIRS`, loads the suggestions
-from the history, the `plugins` of oh-my-zsh it names (`git`, `git-flow`, `colored-man-pages` and
-`colorize`), keeps a history of `history.size` entries, 10000 by default, in
-`.local/share/zsh/zsh_history`, colors the highlighting of the syntax from the palette of the theme,
-`foreign_code/highlighting.zsh` filled with it, which colors every class of the highlighting as
-catppuccin does for zsh, commands green, strings and options yellow, separators and unclosed quotes
-red, and comments in the color of the border, where the person has a theme, with the exception of
-the appearance of its node laid over it, binds the keys of vi, then runs the `body` of every
-initialization the other adapters contribute in the language `zsh`, its own `initialization`, and
-every alias of the other adapters and of its settings, and loads the highlighting of the syntax and
-the search of the history by its prefix, and then the `conclusion` of every initialization in the
-language `zsh`.
+below `.config/zsh`, which `ZDOTDIR` names. `.zshenv` in the home reads the one below `.config/zsh`;
+the variables of the session come from `/etc/zshenv`, which reads them through `/etc/profile`
+before. Every default is the one of zsh itself, or nothing, so a person who states nothing receives
+zsh as it ships.
+
+`.zshrc` adds the zsh functions of every directory of `XDG_DATA_DIRS` and then, in this order:
+
+- the suggestions from `zsh-autosuggestions`, where its setting `suggestions` states them, with
+  their `strategies`, `history` by default as the plugin has it, `completion` and
+  `previous_command_match`;
+- the completion: where its setting `framework` states one, oh-my-zsh of its `package` with the
+  `plugins` it names, none by default, whose cache `.cache/oh-my-zsh` it creates and which
+  `.config/zsh/.zshenv` names; without one, the completion system of zsh itself, `compinit`;
+- the `history` of the port: its `size`, the entries zsh keeps and saves, the default of zsh
+  where none is stated, and the `file` of its own setting `history`, a path below the home, such
+  as `.local/share/zsh/zsh_history`, none by default, whose directory it creates;
+- the colors of the highlighting of the syntax from the palette of the theme, where it states
+  `highlighting` and the person has a theme, with the exception of the appearance of its node laid
+  over it, `foreign_code/highlighting.zsh` filled with it, which colors every class of the
+  highlighting as catppuccin does for zsh, commands green, strings and options yellow, separators
+  and unclosed quotes red, and comments in the color of the border;
+- the options of the history of the port, every one stated either way, so that no framework sets
+  them in its place: with the `scope` `account` every session of the account shares its history
+  through `SHARE_HISTORY`, with `session` by default it stays in its session, and its
+  `exclusions`, `consecutive_duplicate` and `space_prefix`, none by default, keep a line that
+  repeats the line before or starts with a space out of the history;
+- its `options`, every name an option of zsh it sets, none by default;
+- the `key_map` of the `line_editor` of the port, `emacs` or `vi`, none by default, where zsh
+  chooses for itself;
+- the `opening` of its `initialization`, the `body` of every initialization the other adapters
+  contribute in the language `zsh`, and the `body` of its own `initialization`;
+- every alias of the other adapters and of its settings;
+- the highlighting of the syntax from `zsh-syntax-highlighting`, where its setting `highlighting`
+  states it, with its `highlighters`, `main` by default as the plugin has it;
+- the search of the history by its prefix from `zsh-history-substring-search`, where the `search`
+  of its setting `history` states it, on its `keys`, the `previous_match` on `^[[A` and the
+  `next_match` on `^[[B` by default, the arrow keys up and down as the plugin documents them;
+- the `conclusion` of every initialization in the language `zsh`.
+
+`.zprofile` is the `login` of its `initialization`, empty by default, which every login shell runs.
 
 An alias two adapters contribute with different values is an error at `aliases.<alias>` that names
-both, unless its settings state that alias, which wins over every contributed one. Its settings state its `aliases`,
-by default `hex`, `dec`, `sudo` and `ls` through eza, further `variables` of the session, none by
-default, and the text of its own `initialization`. It knows no program of another role and no path
-of one machine. Its interface offers its program.
+both, unless its settings state that alias, which wins over every contributed one. Its settings
+state its `aliases`, none by default, further `variables` of the session, none by default, and its
+`package`. It knows no program of another role and no path of one machine. Its interface offers its
+program.
 
-Its texts in the formats of their tools are in `foreign_code` beside this file: `highlighting.zsh`,
-`home_zshenv`, `zprofile`, `zshenv` and `zshrc`.
+Its texts in the formats of their tools are in `foreign_code` beside this file: `completion.zsh`,
+`framework.zsh`, `framework_variables.zsh`, `highlighting.zsh`, `highlighting_source.zsh`,
+`history_file.zsh`, `history_search.zsh`, `home_zshenv`, `suggestions.zsh`, `zshenv` and `zshrc`.

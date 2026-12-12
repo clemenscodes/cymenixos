@@ -1,10 +1,10 @@
 IMAPAccount @address@
-AuthMechs LOGIN
+AuthMechs @authentication_mechanisms@
 CertificateFile /etc/ssl/certs/ca-certificates.crt
 Host @retrieval_host@
 PassCmd "@password_command@"
 Port @retrieval_port@
-TLSType IMAPS
+TLSType @retrieval_encryption@
 User @user_name@
 
 IMAPStore @address@-remote
@@ -20,7 +20,7 @@ Create Both
 ExpireUnread no
 Expunge Both
 Far :@address@-remote:
-MaxMessages 10000
+MaxMessages @message_limit@
 Near :@address@-local:
 Patterns *
 Remove None

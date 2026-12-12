@@ -4,11 +4,20 @@ let
     adapter
     contribution
     ports
+    structure
+    type
     ;
   inherit (builtins) concatStringsSep;
   inherit (cymenixos.packages) callPackage lib;
   inherit (contribution) values;
   inherit (lib) optional unique;
+  eac_parameters = [
+    "lockdown=integrity"
+    "iommu.passthrough=0"
+    "lsm=landlock,lockdown,yama,integrity,bpf"
+    "module.sig_enforce=1"
+    "sysctl.kernel.kexec_load_disabled=1"
+  ];
 in
 adapter {
   port = ports.flavors.startup.kernel;
@@ -17,9 +26,13 @@ adapter {
     ports.flavors.base.hierarchy
     ports.system.startup.bootloader
   ];
+  settings = structure "cachyos_eac" {
+    parameters = structure.list_field type.text;
+  };
   implementation =
     {
       node,
+      settings,
       contributions,
       entries,
       ...
@@ -38,13 +51,9 @@ adapter {
         inherit modules;
         parameters = [
           "printk.devkmsg=on"
-          "loglevel=7"
-          "lockdown=integrity"
-          "iommu.passthrough=0"
-          "lsm=landlock,lockdown,yama,integrity,bpf"
-          "module.sig_enforce=1"
-          "sysctl.kernel.kexec_load_disabled=1"
         ]
+        ++ settings.parameters
+        ++ eac_parameters
         ++ node.parameters
         ++ values [ "parameters" ] contributions;
       };

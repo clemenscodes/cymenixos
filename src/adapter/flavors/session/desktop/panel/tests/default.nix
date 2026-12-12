@@ -2,6 +2,7 @@
 let
   inherit (cymenixos)
     dependency
+    filling
     table
     type
     ;
@@ -20,6 +21,18 @@ let
         inherit value;
       }
     );
+  interface_errors =
+    value:
+    map (interface_error: interface_error.variant) (
+      type.errors {
+        type = panel.interface;
+        inherit value;
+      }
+    );
+  neutral_settings = filling {
+    type = panel.settings;
+    value = { };
+  };
 in
 [
   {
@@ -64,29 +77,189 @@ in
     expectation = [ ];
   }
   {
-    name = "every panel reads its appearance, the login and the mail where the flavor has them";
+    name =
+      "every panel reads its appearance, the region, the sound, the hardware"
+      + " and the roles it starts";
     outcome = table place_name option_key (dependency.places panel.dependencies);
     expectation = {
-      theme = {
+      audio = {
         variant = "option";
-        key = "flavors.(flavor).appearance.theme";
+        key = "flavors.(flavor).session.audio";
       };
-      icons = {
+      cursor = {
         variant = "option";
-        key = "flavors.(flavor).appearance.icons";
+        key = "flavors.(flavor).appearance.cursor";
+      };
+      dictation = {
+        variant = "option";
+        key = "flavors.(flavor).applications.dictation";
       };
       "fonts.monospace" = {
         variant = "option";
         key = "flavors.(flavor).appearance.fonts.monospace";
       };
+      "fonts.symbols" = {
+        variant = "option";
+        key = "flavors.(flavor).appearance.fonts.symbols";
+      };
+      "fonts.text" = {
+        variant = "option";
+        key = "flavors.(flavor).appearance.fonts.text";
+      };
+      "hardware.graphics" = {
+        variant = "map";
+        key = "flavors.(flavor).hardware.graphics.(device)";
+      };
+      "hardware.keyboards" = {
+        variant = "map";
+        key = "flavors.(flavor).hardware.peripherals.input.keyboards";
+      };
+      "hardware.lighting" = {
+        variant = "map";
+        key = "flavors.(flavor).hardware.peripherals.lighting";
+      };
+      icons = {
+        variant = "option";
+        key = "flavors.(flavor).appearance.icons";
+      };
       login = {
         variant = "option";
         key = "flavors.(flavor).session.login";
+      };
+      "mail.clients" = {
+        variant = "map";
+        key = "flavors.(flavor).applications.mail.clients";
       };
       "mail.synchronizers" = {
         variant = "map";
         key = "flavors.(flavor).applications.mail.synchronization";
       };
+      region = {
+        variant = "option";
+        key = "flavors.(flavor).region";
+      };
+      theme = {
+        variant = "option";
+        key = "flavors.(flavor).appearance.theme";
+      };
     };
+  }
+  {
+    name = "a panel binds no chord the person did not declare";
+    outcome = {
+      panel = neutral_settings.chords;
+      night_light = neutral_settings.night_light.chords;
+    };
+    expectation = {
+      panel = {
+        launcher = null;
+        power_menu = null;
+        notification_center = null;
+        emoji_picker = null;
+      };
+      night_light = {
+        brightness = {
+          increase = null;
+          decrease = null;
+        };
+        temperature = {
+          increase = null;
+          decrease = null;
+        };
+        warmth = null;
+        display = null;
+        reset = null;
+      };
+    };
+  }
+  {
+    name = "the night light of a panel takes the range and the default of hyprsunset";
+    outcome = {
+      inherit (neutral_settings.night_light) temperature brightness;
+    };
+    expectation = {
+      temperature = {
+        minimum = 1000;
+        maximum = 20000;
+        warmth = 6000;
+        step = 100;
+      };
+      brightness.step = 1;
+    };
+  }
+  {
+    name = "a panel names no hardware, no program and no format by default";
+    outcome = {
+      inherit (neutral_settings)
+        power_menu
+        battery
+        temperature
+        power_supply
+        clock
+        mail
+        audio
+        graphics_load
+        taskbar
+        ;
+    };
+    expectation = {
+      power_menu.lock = null;
+      battery = {
+        device = null;
+        levels = {
+          warning = null;
+          danger = null;
+        };
+      };
+      temperature = {
+        sensor = null;
+        danger = null;
+      };
+      power_supply.sensor = null;
+      clock = {
+        time = null;
+        date = null;
+      };
+      mail.client = null;
+      audio.mixer = null;
+      graphics_load.monitor = null;
+      taskbar.exclusions = [ ];
+    };
+  }
+  {
+    name = "a chord of a panel is a desktop chord";
+    outcome = errors {
+      chords.launcher = {
+        modifiers = [ "SUPER" ];
+        key = "D";
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a chord of a panel is never a text";
+    outcome = errors { night_light.chords.reset = "SUPER+ALT+BACKSPACE"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a panel that serves the notifications states the program that sends them";
+    outcome = interface_errors {
+      notifications.sender = "/bin/notify-send";
+      tray = "presence";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a panel that serves no notifications states no notification service";
+    outcome = interface_errors {
+      notifications = null;
+      tray = "absence";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a panel states whether it hosts the tray";
+    outcome = interface_errors { notifications = null; };
+    expectation = [ "field_absence" ];
   }
 ]

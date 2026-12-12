@@ -7,6 +7,10 @@ port of the file hierarchy of a flavor, `flavors.(flavor).base.hierarchy`, recei
 - `accounts`, the `account_record` of every account, with its name, its home, its shell, its
   identifier, the file of its password and its groups;
 - `programs`, the packages whose programs, libraries and data the machine offers to everyone;
+- `program_caches`, each the path of a program in the store that builds a cache of the programs,
+  such as the cache of the fonts or of the icons: the environment of the programs runs it with
+  its own path as the argument, once every program is in it, so the cache is part of the
+  environment;
 - `package_outputs`, the outputs of every program the machine offers beside its usual ones, such
   as `man` for the manual pages;
 - `configuration_files`, each a `configuration_file`: a path, its source and its mode, `0644`

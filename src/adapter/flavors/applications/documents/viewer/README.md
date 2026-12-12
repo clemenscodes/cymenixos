@@ -12,8 +12,13 @@ role opens a document in, such as the client of the mail. Every adapter states i
 names none, that adapter is the default. A port that needs it reads the port as a map from the name
 of every adapter to its interface and takes the default through `module_system.selection`.
 
-The look of every viewer follows the theme of `flavors.(flavor).appearance`, except for the fields
-its setting `appearance`, the exception of the appearance of `core.appearance`, states. Its
-interface is a tool: the `application` of `core.applications`, with the `command` that starts it,
-its `desktop_entry`, if it has one, and the `media_types` of the documents it opens, and whether it
-is the default.
+The look of every viewer follows the theme and the monospace font of `flavors.(flavor).appearance`,
+except for the fields its setting `appearance`, the exception of the appearance of
+`core.appearance`, states, and its `presence` of `absence` declines a concern. Every viewer reads
+the editors of `flavors.(flavor).applications.text.editors` as a map, so it opens the source of a
+page in the default editor where that editor states its `position`. Its interface is a tool: the
+`application` of `core.applications`, with the `command` that starts it, its `desktop_entry`, if it
+has one, and the `media_types` of the documents it opens, and whether it is the default.
+
+Its setting `selection` states the `target` of text a person selects with the mouse: `primary`, the
+primary selection, by default, or `clipboard`, the clipboard that every program pastes from.

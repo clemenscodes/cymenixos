@@ -17,15 +17,14 @@ let
     concatMapStrings
     concatStrings
     mapAttrsToList
+    optional
     optionalString
     unique
     ;
   inherit (cymenixos.ports) preferences;
-  generic_families = {
-    text = [
-      "sans-serif"
-      "serif"
-    ];
+  generic_families = fonts: {
+    text = [ "sans-serif" ] ++ optional (fonts.serif == null) "serif";
+    serif = [ "serif" ];
     monospace = [ "monospace" ];
     symbols = [ "emoji" ];
   };
@@ -36,10 +35,10 @@ let
     replaceStrings [ "@package@" ] [ "${package}" ] (foreign_text "directory.conf");
   font_presence = font: font != null;
   use_preferences =
-    use_name: font:
+    fonts: use_name: font:
     let
       family_preference = preference font.family;
-      families = generic_families.${use_name};
+      families = (generic_families fonts).${use_name};
     in
     optionalString (font_presence font) (
       concatMapStrings family_preference families
@@ -60,7 +59,7 @@ adapter {
       directories = concatMapStrings font_directory font_packages;
       font_cache = cache packages font_packages;
       cache_line = "<cachedir>${font_cache}</cachedir>";
-      use_texts = mapAttrsToList use_preferences fonts;
+      use_texts = mapAttrsToList (use_preferences fonts) fonts;
       preference_text = concatStrings use_texts;
       configuration = writeText "50-appearance.conf" (
         replaceStrings

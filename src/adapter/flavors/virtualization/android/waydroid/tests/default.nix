@@ -12,6 +12,8 @@ let
     {
       android ? { },
       settings ? { },
+      locale ? null,
+      time_zone ? null,
     }:
     waydroid.implementation {
       node = filling {
@@ -22,7 +24,7 @@ let
         type = waydroid.settings;
         value = settings;
       };
-      dependencies = { };
+      dependencies = { inherit locale time_zone; };
       contributions = [ ];
       collection = { };
       entries = {
@@ -53,11 +55,19 @@ let
   package_file = path: head (match "/nix/store/[a-z0-9]+-[^/]*(.*)" "${path}");
   container_service =
     arguments: head (received_value arguments "startup.init").services;
-  display_arguments =
+  container_arguments =
     arguments:
     map (argument: argument.text)
       (container_service arguments).invocation.arguments;
   hierarchy = received_value { } "base.hierarchy";
+  regional_arguments = {
+    locale = {
+      language_tag = "de_DE.UTF-8";
+      paper = "a4";
+      archive = "/usr/lib/locale/locale-archive";
+    };
+    time_zone.name = "Europe/Berlin";
+  };
   default_settings = filling {
     type = waydroid.settings;
     value = { };
@@ -102,8 +112,10 @@ in
   }
   {
     name = "a display left to android hands the container no property";
-    outcome = display_arguments { };
+    outcome = container_arguments { };
     expectation = [
+      ""
+      ""
       ""
       ""
       ""
@@ -111,7 +123,7 @@ in
   }
   {
     name = "the display of the port reaches the container as its properties";
-    outcome = display_arguments {
+    outcome = container_arguments {
       android.display = {
         density = 320;
         size = {
@@ -124,7 +136,65 @@ in
       "320"
       "3840"
       "2160"
+      ""
+      ""
     ];
+  }
+  {
+    name = "the locale and the time zone of the machine reach the container as its properties";
+    outcome = container_arguments regional_arguments;
+    expectation = [
+      ""
+      ""
+      ""
+      "de-DE"
+      "Europe/Berlin"
+    ];
+  }
+  {
+    name = "an exception replaces the locale and the time zone it states";
+    outcome = container_arguments (
+      regional_arguments
+      // {
+        android.region = {
+          locale.language_tag = "en_GB.UTF-8";
+          time_zone.name = "Europe/London";
+        };
+      }
+    );
+    expectation = [
+      ""
+      ""
+      ""
+      "en-GB"
+      "Europe/London"
+    ];
+  }
+  {
+    name = "an exception that declines the locale and the time zone keeps them to android";
+    outcome = container_arguments (
+      regional_arguments
+      // {
+        android.region = {
+          locale.presence = "absence";
+          time_zone.presence = "absence";
+        };
+      }
+    );
+    expectation = [
+      ""
+      ""
+      ""
+      ""
+      ""
+    ];
+  }
+  {
+    name = "an exception of the time zone without a time zone is an error";
+    outcome =
+      map (concern_error: concern_error.variant)
+        (outcome { android.region.time_zone.name = "Europe/London"; }).errors;
+    expectation = [ "concern_absence" ];
   }
   {
     name = "the bus of the system knows the container of android";

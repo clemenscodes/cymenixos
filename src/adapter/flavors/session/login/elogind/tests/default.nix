@@ -1,7 +1,8 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) elemAt head;
+  inherit (builtins) attrNames elemAt head;
   inherit (cymenixos)
+    filling
     type
     ;
   packages = {
@@ -16,9 +17,21 @@ let
       inherit packages;
     };
   };
+  login = import ../.. { inherit cymenixos; };
+  settings = filling {
+    type = elogind.settings;
+    value = { };
+  };
+  stated_actions =
+    value:
+    (filling {
+      type = login.settings;
+      value.actions = value;
+    }).actions;
   yielded =
     terminals: value:
     elogind.implementation {
+      inherit settings;
       node = {
         inherit terminals;
         actions = null;
@@ -136,12 +149,13 @@ in
     ];
   }
   {
-    name = "elogind registers every login session as a participant of its kind";
+    name = "elogind registers every login session as a participant of its kind with its module";
     outcome = stack.participants;
     expectation = [
       {
         kind = "session_registration";
         kinds.session_registration = { };
+        module = "/elogind/lib/security/pam_elogind.so";
       }
     ];
   }
@@ -200,24 +214,38 @@ in
     expectation = false;
   }
   {
-    name = "elogind without actions suspends on the lid and ignores the lid on a dock";
+    name = "elogind without actions states the actions elogind itself takes";
     outcome = configuration { };
     expectation = ''
       [Login]
       HandleLidSwitch=suspend
       HandleLidSwitchDocked=ignore
       HandlePowerKey=poweroff
+      HandleSuspendKey=suspend
+      HandleHibernateKey=hibernate
+      HandleRebootKey=reboot
+      IdleAction=ignore
+      IdleActionSec=1800000ms
     '';
   }
   {
     name = "the actions of the login reach the file of the configuration of elogind";
     outcome = configuration {
-      actions = {
+      actions = stated_actions {
         lid_switch = {
           machine = "hibernation";
           dock = "lock";
         };
-        power_key = "suspension_then_hibernation";
+        keys = {
+          power = "suspension_then_hibernation";
+          suspension = "inaction";
+          hibernation = "inaction";
+          reboot = "inaction";
+        };
+        idle = {
+          action = "lock";
+          delay.milliseconds = 600000;
+        };
       };
     };
     expectation = ''
@@ -225,6 +253,11 @@ in
       HandleLidSwitch=hibernate
       HandleLidSwitchDocked=lock
       HandlePowerKey=suspend-then-hibernate
+      HandleSuspendKey=ignore
+      HandleHibernateKey=ignore
+      HandleRebootKey=ignore
+      IdleAction=lock
+      IdleActionSec=600000ms
     '';
   }
   {
@@ -243,8 +276,28 @@ in
     expectation = [ "/elogind" ];
   }
   {
-    name = "the actions of the login are no setting of elogind";
-    outcome = elogind.settings.fields;
-    expectation = { };
+    name = "the actions of the login are no setting of elogind, which states its package alone";
+    outcome = attrNames elogind.settings.fields;
+    expectation = [ "package" ];
+  }
+  {
+    name = "elogind runs the package of the platform by default";
+    outcome = settings.package;
+    expectation = "/elogind";
+  }
+  {
+    name = "a stated package of elogind runs its daemon";
+    outcome =
+      let
+        stated = elogind.implementation {
+          settings.package = "/other-elogind";
+          node = {
+            terminals = [ ];
+            actions = null;
+          };
+        };
+      in
+      (head (head stated.contributions).value.services).invocation.program;
+    expectation = "/other-elogind/libexec/elogind";
   }
 ]

@@ -76,7 +76,7 @@ in
     expectation = {
       hour = null;
       minute = 0;
-      delay_bound_seconds = 0;
+      delay_bound.milliseconds = 0;
     };
   }
   {
@@ -84,12 +84,12 @@ in
     outcome = filled_time {
       hour = 4;
       minute = 30;
-      delay_bound_seconds = 60;
+      delay_bound.milliseconds = 60000;
     };
     expectation = {
       hour = 4;
       minute = 30;
-      delay_bound_seconds = 60;
+      delay_bound.milliseconds = 60000;
     };
   }
   {

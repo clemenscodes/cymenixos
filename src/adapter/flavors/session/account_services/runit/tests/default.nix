@@ -17,6 +17,7 @@ let
     inherit (packages) lib;
     coreutils = "/coreutils";
     linkFarm = name: entries: "farm:${name}:${toJSON entries}";
+    pam_rundir = "/pam_rundir";
     runit = "/runit";
     util-linux = "/util-linux";
     getent = "/getent";
@@ -171,6 +172,7 @@ in
       {
         kind = "runtime_directory";
         kinds.runtime_directory = { };
+        module = "/pam_rundir/lib/security/pam_rundir.so";
       }
     ];
   }

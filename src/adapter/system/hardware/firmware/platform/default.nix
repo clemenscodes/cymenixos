@@ -17,6 +17,7 @@ port {
       "boot_sector"
       "grub_configuration"
       "efi_application"
+      "kernel_payload"
     ]) { };
   };
 }

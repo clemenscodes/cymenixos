@@ -1,5 +1,6 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) attrNames;
   inherit (cymenixos) filling type;
   battery = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) battery.markers;
@@ -47,6 +48,16 @@ in
       start = 75;
       stop = 80;
     };
+  }
+  {
+    name = "the battery a flavor reports is the first battery of the kernel by default";
+    outcome = settings.device;
+    expectation = "BAT0";
+  }
+  {
+    name = "the battery offers its device";
+    outcome = attrNames battery.interface.fields;
+    expectation = [ "device" ];
   }
   {
     name = "a charge without its stop misses a field";

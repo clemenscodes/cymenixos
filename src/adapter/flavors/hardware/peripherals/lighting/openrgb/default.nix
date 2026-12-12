@@ -3,7 +3,9 @@ let
   inherit (builtins)
     attrValues
     concatStringsSep
+    mapAttrs
     readFile
+    substring
     toJSON
     ;
   inherit (cymenixos.packages)
@@ -130,9 +132,28 @@ let
     program_step "lighting_bus_module" "${kmod}/bin/modprobe"
       [ "i2c-dev" ]
       [ "activation" ];
-  device_document = device: {
-    inherit (device) controller looks;
+  look_document =
+    color: look:
+    let
+      theme_colors = [ (substring 1 6 color) ];
+      blank_presence = look != null && look.colors == [ ];
+    in
+    if color != null && blank_presence then
+      look // { colors = theme_colors; }
+    else
+      look;
+  device_document = look_colors: device: {
+    inherit (device) controller;
+    looks = mapAttrs (name: look_document look_colors.${name}) device.looks;
     zones = attrValues device.zones;
+  };
+  blank_look_colors = {
+    illumination = null;
+    darkness = null;
+  };
+  palette_look_colors = palette: {
+    illumination = palette.accent;
+    darkness = palette.shadow;
   };
   serial_need = permission.need {
     principal = permission.principal.service_identity service_account;
@@ -173,10 +194,23 @@ adapter {
     {
       node,
       settings,
+      dependencies,
       ...
     }:
     let
       openrgb = settings.package;
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
+        interface = dependencies.theme;
+        exception = node.appearance.theme;
+        path = [
+          "appearance"
+          "theme"
+        ];
+      };
+      theme = theme_concern.value;
+      look_colors =
+        if theme == null then blank_look_colors else palette_look_colors theme.palette;
       inherit (settings.access)
         universal_serial_bus_devices
         inter_integrated_circuit_buses
@@ -259,7 +293,7 @@ adapter {
       devices = attrValues node.devices;
       client_document = {
         servers = [ local_server ] ++ settings.additional_servers;
-        devices = map device_document devices;
+        devices = map (device_document look_colors) devices;
       };
       client_configuration = writeText "lighting.json" (toJSON client_document);
       client = writeShellApplication {
@@ -270,6 +304,7 @@ adapter {
         '';
       };
       client_path = "${client}/bin/lighting";
+      client_command = command: "${client_path} ${command}";
       inherit (node) schedule;
       schedule_task =
         command: name: time:
@@ -293,6 +328,12 @@ adapter {
       scheduled_tasks = illumination_tasks ++ darkness_tasks;
     in
     {
+      inherit (theme_concern) errors;
+      interface.commands = {
+        status = client_command "status";
+        toggle = client_command "toggle";
+        brightness = client_command "brightness";
+      };
       contributions = [
         (contribution ports.flavors.startup.init {
           services = [ server_service ];

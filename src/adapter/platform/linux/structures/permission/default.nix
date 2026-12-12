@@ -10,6 +10,7 @@ let
     "group"
     "messages"
     "elevation"
+    "action_identities"
   ];
   realization_errors =
     { value, path, ... }:
@@ -17,10 +18,12 @@ let
       group = value.group or null;
       messages = value.messages or [ ];
       elevation = value.elevation or null;
+      action_identities = value.action_identities or [ ];
       presences = [
         (group != null)
         (messages != [ ])
         (elevation != null)
+        (action_identities != [ ])
       ];
       presence_count = length (filter (presence: presence) presences);
       alternative_arguments = {
@@ -52,6 +55,7 @@ let
       group = field (type.option type.text) { default = null; };
       messages = list_field message;
       elevation = field (type.option elevation) { default = null; };
+      action_identities = list_field type.text;
     }
   );
   realization = structure.specification plain_realization {

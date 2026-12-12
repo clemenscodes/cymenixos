@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    baseNameOf
     elemAt
     filter
     head
@@ -163,6 +164,25 @@ in
     expectation = true;
   }
   {
+    name =
+      "nvidia offers the variables it gives every session, the presence of Vulkan"
+      + " and the command of the load";
+    outcome =
+      let
+        inherit (outcome { }) interface;
+      in
+      {
+        variables = interface.session_variables == (hierarchy { }).session_variables;
+        inherit (interface) vulkan;
+        load = baseNameOf interface.commands.load;
+      };
+    expectation = {
+      variables = true;
+      vulkan = "presence";
+      load = "graphics-load";
+    };
+  }
+  {
     name = "drivers of 32 bits add one layout of 32 bits and their libraries";
     outcome = {
       layout =
@@ -211,5 +231,24 @@ in
     name = "a setting that nvidia does not declare is refused";
     outcome = setting_variants { open = false; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "a display that omits the modesetting and the framebuffer starts without them";
+    outcome =
+      (kernel {
+        display = {
+          modesetting = "omission";
+          framebuffer = "omission";
+        };
+      }).parameters;
+    expectation = [
+      "nvidia-drm.modeset=0"
+      "nvidia-drm.fbdev=0"
+    ];
+  }
+  {
+    name = "a modesetting that nvidia guesses is no state";
+    outcome = setting_variants { display.modesetting = "guess"; };
+    expectation = [ "type_mismatch" ];
   }
 ]

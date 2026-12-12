@@ -104,7 +104,7 @@ in
     expectation = [ ];
   }
   {
-    name = "brave states no package of its own and installs nine extensions by default";
+    name = "brave states no package of its own and installs no extension by default";
     outcome = {
       inherit (default_settings) package dictionaries;
       extensions = length default_settings.extensions;
@@ -112,7 +112,7 @@ in
     expectation = {
       package = null;
       dictionaries = null;
-      extensions = 9;
+      extensions = 0;
     };
   }
   {
@@ -132,7 +132,7 @@ in
     ];
   }
   {
-    name = "brave joins its own features to those of its settings";
+    name = "brave turns on its own features by default, beside those of the display";
     outcome = browser_command_line (direct_program { } wayland_desktop);
     expectation =
       wayland_arguments
@@ -140,6 +140,18 @@ in
       + ",AcceleratedVideoEncoder,WaylandWindowDecorations"
       + " --disable-features=OutdatedBuildDetector"
       + ",UseChromeOSDirectVideoDecoder";
+  }
+  {
+    name = "declared features of brave replace its own, and the display keeps its features";
+    outcome = browser_command_line (
+      direct_program {
+        command_line.features.deactivations = [ ];
+      } wayland_desktop
+    );
+    expectation =
+      wayland_arguments
+      + " --enable-features=AcceleratedVideoDecodeLinuxGL"
+      + ",AcceleratedVideoEncoder,WaylandWindowDecorations";
   }
   {
     name = "an argument with features is an error of brave at its own path";
@@ -178,12 +190,17 @@ in
     name = "brave names its command, its desktop entry and its default";
     outcome = {
       inherit ((browser brave).interface) default;
-      inherit ((browser brave).interface.application) command desktop_entry;
+      inherit ((browser brave).interface.application)
+        command
+        desktop_entry
+        window_class
+        ;
     };
     expectation = {
       default = true;
       command = "brave";
       desktop_entry = "brave-browser.desktop";
+      window_class = "brave-browser";
     };
   }
 ]

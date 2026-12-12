@@ -27,6 +27,45 @@ let
       inherit program_options;
     })}";
   service_name = service: service.name;
+  udiskie =
+    cymenixos.tree.nodes."flavors/applications/files/removable_storage".adapters.udiskie;
+  absent_dependencies = {
+    removable_storage = { };
+    notifications = null;
+    panels = { };
+    terminals = { };
+  };
+  implementation_options =
+    {
+      settings_value ? { },
+      dependencies ? { },
+    }:
+    let
+      outcome = udiskie.implementation {
+        node = { };
+        settings = cymenixos.filling {
+          type = udiskie.settings;
+          value = settings_value;
+        };
+        dependencies = absent_dependencies // dependencies;
+      };
+      files = contribution.values [ "files" ] (fixture.implementation_values outcome);
+    in
+    (head files).source;
+  service_panel.notifications.sender = "fixture-sender";
+  silent_panel.notifications = null;
+  terminal = {
+    application.command = "fixture-terminal";
+    default = true;
+  };
+  terminal_program = cymenixos.packages.writeShellApplication {
+    name = "udiskie-terminal";
+    text = ''
+      directory="$1"
+      cd "$directory"
+      exec fixture-terminal
+    '';
+  };
 in
 [
   {
@@ -46,11 +85,22 @@ in
     expectation = [ "udiskie" ];
   }
   {
-    name = "udiskie mounts, announces and shows its tray icon only for storage by default";
+    name = "udiskie mounts storage, announces none without a service and shows no tray by default";
     outcome = configuration storage;
     expectation = stated_configuration {
       automount = true;
-      notify = true;
+      notify = false;
+      tray = false;
+    };
+  }
+  {
+    name = "an automatic tray of udiskie shows its icon only for storage";
+    outcome = configuration (storage_instance {
+      tray = "automatic";
+    });
+    expectation = stated_configuration {
+      automount = true;
+      notify = false;
       tray = "auto";
     };
   }
@@ -61,8 +111,67 @@ in
     });
     expectation = stated_configuration {
       automount = true;
-      notify = true;
+      notify = false;
       tray = true;
+    };
+  }
+  {
+    name = "udiskie announces storage through the notifications or a panel that serves them";
+    outcome = {
+      notifications = implementation_options {
+        dependencies.notifications.sender = "fixture-sender";
+      };
+      panel = implementation_options {
+        dependencies.panels.fixture = service_panel;
+      };
+      silent_panel = implementation_options {
+        dependencies.panels.fixture = silent_panel;
+      };
+      declined = implementation_options {
+        settings_value.notification = false;
+        dependencies.panels.fixture = service_panel;
+      };
+    };
+    expectation =
+      let
+        options =
+          notify:
+          stated_configuration {
+            automount = true;
+            inherit notify;
+            tray = false;
+          };
+      in
+      {
+        notifications = options true;
+        panel = options true;
+        silent_panel = options false;
+        declined = options false;
+      };
+  }
+  {
+    name = "the default terminal of the person opens in the directory of a mounted storage";
+    outcome = {
+      terminal = implementation_options {
+        dependencies.terminals.fixture = terminal;
+      };
+      declined = implementation_options {
+        settings_value.terminal = "absence";
+        dependencies.terminals.fixture = terminal;
+      };
+    };
+    expectation = {
+      terminal = stated_configuration {
+        automount = true;
+        notify = false;
+        tray = false;
+        terminal = "${terminal_program}/bin/udiskie-terminal";
+      };
+      declined = stated_configuration {
+        automount = true;
+        notify = false;
+        tray = false;
+      };
     };
   }
   {

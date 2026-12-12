@@ -1,17 +1,22 @@
 # The cases of zsh
 
 Every case assembles the machine of the cases of the roles with the adapter `zsh` in its flavor
-and reads the instance of alice or of bob, or reads the settings of the adapter. It checks the
-files, the program, the directories and the variables of the session zsh contributes to the home
-of its user, its interface with its program alone, the defaults of the history, the plugins, the
-aliases and the variables, which leave the variable of a Wayland desktop to the desktop, the
-refused values and the flat key of the history, and the run commands that the initialization of a
-prompt, the conclusion of a multiplexer, the history and the aliases alice prefers, and the theme
-of the appearance each change, down to the separators, the options and the first word of a command,
-while the run commands of bob stay as the flavor states them.
+and reads the instance of alice or of bob, or reads the settings of the adapter and of its port. It
+checks the files, the program, the directories and the variables of the session zsh contributes to
+the home of its user, its interface with its program alone, the defaults of the history, the key
+map, the framework, the suggestions, the highlighting, the aliases, the options, the initialization
+and the variables, each that of zsh itself or nothing, which leave the variable of a Wayland
+desktop to the desktop, the refused values and the flat keys of the history, and the run commands
+that every stated setting changes: the framework and its plugins, the completion of zsh without
+one, the suggestions, the highlighting, the search and the file of the history, its scope and its
+exclusions, the key map, the options, the opening and the body of the initialization, the
+initialization of a prompt, the conclusion of a multiplexer, the history and the aliases alice
+prefers, and the theme of the appearance, down to the separators, the options and the first word
+of a command, while the run commands of bob stay as the flavor states them. It also checks the
+environment with and without a framework and the profile of the login initialization.
 
 No case reads a file that a build produced, so the cases evaluate without building anything. A
-case states the run commands it expects, built from `foreign_code/zshrc` with the settings, the
-contributions the machine hands to the shell of the user and the palette of the theme, compares
-the path in the store that the adapter names with the path of `writeText` of that text, which is
-the same exactly when the text is the same, and reads its lines from that text.
+case states the run commands it expects, built from `foreign_code/zshrc` and its sections with the
+settings, the contributions the machine hands to the shell of the user and the palette of the
+theme, compares the path in the store that the adapter names with the path of `writeText` of that
+text, which is the same exactly when the text is the same, and reads its lines from that text.

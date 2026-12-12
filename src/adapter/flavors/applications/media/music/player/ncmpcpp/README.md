@@ -13,9 +13,13 @@ name, through `module_system.selection`. It controls the default server among th
 it reads, and a person without one has an error at the place `servers` of ncmpcpp. The placeholder
 `@external_editor@` becomes the command of that editor and `@console_editor@` becomes `yes` for an
 editor in a terminal and `no` for one in a window. Where the flavor and the user name no default
-editor, both lines are left out, so ncmpcpp keeps its own default.
+editor, both lines are left out, so ncmpcpp keeps its own default. Its setting `editor`, `presence`
+by default, or `absence`, declines the default editor the same way.
 
-It keeps lyrics in `.local/share/lyrics`, opens on the media library in columns and shows a
-spectrum. Its file `.config/ncmpcpp/bindings`, the text of `foreign_code/bindings`, adds the keys
-of vi to move, `l` to enter and play, `h` to leave, `u` and `d` to page, `m` for the media library,
-`s` for the search, `t` for the tag editor, `v` for the visualizer and `+` for the clock.
+Everything else keeps the defaults of ncmpcpp until the person states it. Its setting `options` is
+a map from an option of the configuration of ncmpcpp to its value, such as
+`startup_screen = "media_library";`, and each becomes a line `<option>=<value>` after the lines
+above. Its setting `bindings` is a list of bindings, each a `key` and the `actions` it runs one
+after the other, such as `{ key = "j"; actions = [ "scroll_down" ]; }`, and becomes
+`.config/ncmpcpp/bindings`, with a `def_key` for every binding in the order of the list, so a key
+bound twice tries its bindings in that order. Without bindings the file is left out.

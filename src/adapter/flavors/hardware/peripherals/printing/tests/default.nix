@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos) filling type;
+  inherit (cymenixos.ports.flavors.identity) locale;
   printing = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) printing.markers;
   error_places =
@@ -39,6 +40,43 @@ in
     name = "printing belongs to the authority of the machine";
     outcome = marker_names;
     expectation = [ "authority.machine" ];
+  }
+  {
+    name = "a print server reads the locale of the machine";
+    outcome =
+      printing.dependencies == {
+        locale = type.option (type.adapter locale);
+      };
+    expectation = true;
+  }
+  {
+    name = "a print server states no exception of the locale by default";
+    outcome =
+      (filling {
+        type = printing.settings;
+        value = { };
+      }).locale;
+    expectation = {
+      presence = null;
+      language_tag = null;
+      paper = null;
+      formats = {
+        time = null;
+        numerals = null;
+        currency = null;
+        measurement = null;
+        paper = null;
+        collation = null;
+        address = null;
+        telephone = null;
+        names = null;
+      };
+    };
+  }
+  {
+    name = "a print server may decline the locale of the machine";
+    outcome = error_places { locale.presence = "absence"; };
+    expectation = [ ];
   }
   {
     name = "a print server announces and finds shared printers by default";

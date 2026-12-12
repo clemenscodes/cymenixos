@@ -3,10 +3,13 @@ let
   inherit (builtins) concatStringsSep;
   inherit (cymenixos)
     contribution
+    cost
     error
     packages
     ports
     process
+    structure
+    type
     ;
   inherit (packages)
     busybox
@@ -18,33 +21,46 @@ let
     ;
   inherit (lib) optional;
   inherit (process) invocation step;
+  inherit (structure) field;
   retry = cymenixos.storage.device_retry;
   mount = "${util-linux}/bin/mount";
-  writer = writeShellApplication {
-    name = "squashfs-writer";
-    runtimeInputs = [ squashfsTools ];
-    text = ''
-      directory="$1"
-      file="$2"
-      mksquashfs "$directory" "$file" -noappend -comp zstd -all-root -no-progress -quiet
-    '';
+  memory_default = {
+    size = "95%";
+    mode = "0755";
   };
+  memory = structure "squashfs memory" {
+    size = field type.text { default = memory_default.size; };
+    mode = field type.text { default = memory_default.mode; };
+  };
+  squashfs_settings = structure "squashfs" {
+    memory = field memory {
+      default = memory_default;
+      cost = cost.reboot;
+    };
+    compression = field (type.enumeration [
+      "gzip"
+      "lz4"
+      "lzo"
+      "xz"
+      "zstd"
+    ]) { default = "zstd"; };
+  };
+  writer =
+    compression:
+    writeShellApplication {
+      name = "squashfs-writer";
+      runtimeInputs = [ squashfsTools ];
+      text = ''
+        directory="$1"
+        file="$2"
+        mksquashfs "$directory" "$file" -noappend -comp ${compression} -all-root -no-progress \
+          -quiet
+      '';
+    };
   image_directory = "/layers/image";
   memory_directory = "/layers/memory";
   upper_directory = "${memory_directory}/upper";
   work_directory = "${memory_directory}/work";
-  memory_invocation = invocation mount [
-    "--mkdir"
-    "--types"
-    "tmpfs"
-    "--options"
-    "mode=0755,size=95%"
-    "tmpfs"
-    memory_directory
-  ];
-  memory_step = step "root memory" memory_invocation {
-    predecessors = [ "resumption" ];
-  };
   seed_directory = "/layers/seed";
   layer_invocation = invocation "${busybox}/bin/sh" [
     "-c"
@@ -85,9 +101,26 @@ let
       finding = "the mount point ${mount_point}";
     };
   implementation =
-    { node, device, ... }:
+    {
+      node,
+      settings,
+      device,
+      ...
+    }:
     let
       inherit (node) mount_point;
+      memory_invocation = invocation mount [
+        "--mkdir"
+        "--types"
+        "tmpfs"
+        "--options"
+        "mode=${settings.memory.mode},size=${settings.memory.size}"
+        "tmpfs"
+        memory_directory
+      ];
+      memory_step = step "root memory" memory_invocation {
+        predecessors = [ "resumption" ];
+      };
       device_predecessors = optional (device.step != null) device.step;
       image_invocation = invocation mount [
         "--mkdir"
@@ -126,7 +159,7 @@ let
         inherit mount_point;
         mount_plan = "initramfs";
         subvolumes = { };
-        writer = "${writer}/bin/squashfs-writer";
+        writer = "${writer settings.compression}/bin/squashfs-writer";
       };
       contributions = optional root_presence root_contribution;
       inherit errors;
@@ -139,5 +172,6 @@ cymenixos.storage.file_system_adapter.partition {
   declaration = {
     receivers = [ ports.flavors.startup.initramfs ];
     inherit implementation;
+    settings = squashfs_settings;
   };
 }

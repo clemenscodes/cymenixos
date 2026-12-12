@@ -14,9 +14,15 @@ of every adapter to its interface and takes the default through `module_system.s
 
 Every synchronizer keeps a copy of every mailbox below the `mailbox_directory` of the node,
 `.local/share/mail` of the home unless it states another, and synchronizes it at every `interval`,
-ten minutes unless it states another. Its interface offers the mailbox directory, relative to the
-home, the program that submits mail, which the clients of the mail send through, and whether it is
-the default.
+ten minutes unless it states another. The `retention` names the count of `messages` it keeps of
+every mailbox, the newest ones, and without a count it keeps every message. The `push` names the
+`folders` a synchronizer watches on the server, so a message that arrives there is synchronized at
+once instead of at the next interval, none by default, and the `notification` of the desktop at
+such an arrival, its `summary` and its `body`; without a summary the desktop receives no
+notification. Its interface offers the mailbox directory, relative to the home, the program that
+submits mail, which the clients of the mail send through, and whether it is the default. It reads
+no agent of the keys: the agent reads the desktop, which receives the chords of the clients of the
+mail that read the synchronizers, so the dependency would close a cycle.
 
 It is a role, so its node in a flavor is the value for every user, and `preferences.(user)` states
 the synchronizers of one user.

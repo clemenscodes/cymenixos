@@ -34,7 +34,35 @@ in
   }
   {
     name = "a publication that the port does not name is refused";
-    outcome = errors { publications = [ "workstation" ]; };
+    outcome = errors { publications = [ "printers" ]; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a discovery reflects nothing, in the domain local, over both protocols by default";
+    outcome = {
+      inherit (filled)
+        reflection
+        domains
+        protocols
+        interfaces
+        ;
+    };
+    expectation = {
+      reflection = false;
+      domains = {
+        name = "local";
+        browsing = [ ];
+      };
+      protocols = [
+        "internet_protocol_version_4"
+        "internet_protocol_version_6"
+      ];
+      interfaces = [ ];
+    };
+  }
+  {
+    name = "a protocol that the port does not name is refused";
+    outcome = errors { protocols = [ "appletalk" ]; };
     expectation = [ "type_mismatch" ];
   }
   {

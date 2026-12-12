@@ -32,7 +32,7 @@ in
     };
   }
   {
-    name = "the initramfs starts with the microcode and loads kvm_amd";
+    name = "the initramfs starts with the microcode and offers kvm_amd by demand";
     outcome = {
       receiver = early_contribution.receiver.key;
       inherit (early_contribution) value;
@@ -40,7 +40,7 @@ in
     expectation = {
       receiver = "flavors.(flavor).startup.initramfs";
       value = {
-        modules.start = [ "kvm_amd" ];
+        modules.demand = [ "kvm_amd" ];
         prepended_archives = [ "/microcode/amd-ucode.img" ];
       };
     };

@@ -55,8 +55,8 @@ let
       run_command_instance = shell_instance instance_arguments;
     in
     file_source ".config/zsh/.zshrc" run_command_instance.contributions;
-  run_command_template = readFile ../foreign_code/zshrc;
-  highlighting_template = readFile ../foreign_code/highlighting.zsh;
+  foreign_text = name: readFile (../foreign_code + "/${name}");
+  highlighting_template = foreign_text "highlighting.zsh";
   quotation = text: "'${replaceStrings [ "'" ] [ "'\\''" ] text}'";
   language_texts =
     part: stated_work:
@@ -75,11 +75,21 @@ let
     value = { };
   };
   catppuccin_palette =
-    (catppuccin.implementation { settings = catppuccin_settings; })
-    .interface.palette;
+    (catppuccin.implementation {
+      node.shape.corner_radius = null;
+      settings = catppuccin_settings;
+    }).interface.palette;
+  stated_option = name: presence: if presence then name else "NO_${name}";
+  option_line = name: "setopt ${name}";
+  section =
+    presence: name: placeholders: values:
+    optionalString presence (
+      replaceStrings placeholders values (foreign_text name)
+    );
   run_command_text =
     {
       settings ? { },
+      node ? { },
       records ? [ ],
       palette ? null,
     }:
@@ -88,28 +98,99 @@ let
         type = adapter.settings;
         value = settings;
       };
+      stated_node = filling {
+        type = adapter.port.settings;
+        value = node;
+      };
+      inherit (stated_settings)
+        framework
+        suggestions
+        highlighting
+        ;
+      inherit (stated_settings.history) file search;
+      inherit (stated_node) history;
       stated_contributions = map (stated_record: stated_record.value) records;
       aliases = foldr record_aliases { } records // stated_settings.aliases;
       alias_line = name: "alias -- ${name}=${quotation aliases.${name}}";
+      exclusion = name: elem name history.exclusions;
+      history_options = [
+        (stated_option "SHARE_HISTORY" (history.scope == "account"))
+        (stated_option "HIST_IGNORE_DUPS" (exclusion "consecutive_duplicate"))
+        (stated_option "HIST_IGNORE_SPACE" (exclusion "space_prefix"))
+      ];
+      strategy_names = {
+        history = "history";
+        completion = "completion";
+        previous_command_match = "match_prev_cmd";
+      };
+      strategy_name = strategy: strategy_names.${strategy};
+      key_map_lines = {
+        emacs = "bindkey -e";
+        vi = "bindkey -v";
+      };
+      inherit (stated_node.line_editor) key_map;
+      completion_text =
+        if framework == null then
+          foreign_text "completion.zsh"
+        else
+          section true "framework.zsh"
+            [ "@plugins@" ]
+            [
+              (concatStringsSep " " framework.plugins)
+            ];
       replacements = {
         "@zsh@" = "${stated_settings.package}";
-        "@zsh_autosuggestions@" = "${zsh-autosuggestions}";
-        "@plugins@" = concatStringsSep " " stated_settings.plugins;
-        "@history_size@" = toString stated_settings.history.size;
-        "@highlighting_styles@" = optionalString (palette != null) (
-          cymenixos.appearance.palette_text palette highlighting_template
-        );
+        "@suggestions@" =
+          section (suggestions != null) "suggestions.zsh"
+            [ "@zsh_autosuggestions@" "@strategies@" ]
+            [
+              "${zsh-autosuggestions}"
+              (concatStringsSep " " (map strategy_name suggestions.strategies))
+            ];
+        "@completion@" = completion_text;
+        "@history_size@" = optionalString (history.size != null) ''
+          HISTSIZE="${toString history.size}"
+          SAVEHIST="${toString history.size}"'';
+        "@history_file@" =
+          section (file != null) "history_file.zsh"
+            [ "@history_file@" ]
+            [ file ];
+        "@highlighting_styles@" = optionalString (
+          highlighting != null && palette != null
+        ) (cymenixos.appearance.palette_text palette highlighting_template);
+        "@history_options@" = concatStringsSep "\n" (map option_line history_options);
+        "@options@" = concatStringsSep "\n" (map option_line stated_settings.options);
+        "@key_map@" = optionalString (key_map != null) key_map_lines.${key_map};
+        "@opening_initialization@" = stated_settings.initialization.opening;
         "@initializations@" = initialization_text "body" stated_contributions;
+        "@body_initialization@" = stated_settings.initialization.body;
+        "@aliases@" = concatStringsSep "\n" (map alias_line (attrNames aliases));
+        "@highlighting@" =
+          section (highlighting != null) "highlighting_source.zsh"
+            [ "@zsh_syntax_highlighting@" "@highlighters@" ]
+            [
+              "${zsh-syntax-highlighting}"
+              (concatStringsSep " " highlighting.highlighters)
+            ];
+        "@history_search@" =
+          section (search != null) "history_search.zsh"
+            [
+              "@zsh_history_substring_search@"
+              "@previous_match@"
+              "@next_match@"
+            ]
+            [
+              "${zsh-history-substring-search}"
+              search.keys.previous_match
+              search.keys.next_match
+            ];
         "@closing_initializations@" =
           initialization_text "conclusion" stated_contributions;
-        "@initialization@" = stated_settings.initialization;
-        "@aliases@" = concatStringsSep "\n" (map alias_line (attrNames aliases));
-        "@zsh_syntax_highlighting@" = "${zsh-syntax-highlighting}";
-        "@zsh_history_substring_search@" = "${zsh-history-substring-search}";
       };
     in
-    replaceStrings (attrNames replacements) (attrValues replacements)
-      run_command_template;
+    replaceStrings (attrNames replacements) (attrValues replacements) (
+      foreign_text "zshrc"
+    );
   shell_records =
     {
       flavor,
@@ -201,7 +282,7 @@ let
     session_variables contributions
   );
   zsh_preference = settings: { session.shell.adapters.zsh = settings; };
-  history_preference = zsh_preference { history.size = 500; };
+  history_preference.session.shell.history.size = 500;
   alias_preference = zsh_preference { aliases.ll = "ls -l"; };
   prompt_flavor.session.shell = {
     adapter = "zsh";
@@ -211,11 +292,20 @@ let
     adapter = "zsh";
     multiplexer.adapter = [ "herdr" ];
   };
-  theme_flavor = zsh_flavor // {
+  highlighting_settings.highlighting = { };
+  theme_flavor = stated_flavor highlighting_settings { } // {
     appearance.theme.adapter = "catppuccin";
   };
   theme_text = run_command_text {
+    settings = highlighting_settings;
     records = shell_records { flavor = theme_flavor; };
+    palette = catppuccin_palette;
+  };
+  plain_theme_flavor = zsh_flavor // {
+    appearance.theme.adapter = "catppuccin";
+  };
+  plain_theme_text = run_command_text {
+    records = shell_records { flavor = plain_theme_flavor; };
     palette = catppuccin_palette;
   };
   style_presence =
@@ -227,7 +317,7 @@ let
     records = shell_records { flavor = multiplexer_flavor; };
   };
   history_text = run_command_text {
-    settings.history.size = 500;
+    node.history.size = 500;
     records = shell_records {
       flavor = zsh_flavor;
       alice = history_preference;
@@ -248,6 +338,84 @@ let
     };
   };
   program_pattern = "/nix/store/[a-z0-9]+-zsh-[0-9.]+/bin/zsh";
+  stated_flavor = settings: node: {
+    session.shell = {
+      adapter = "zsh";
+      adapters.zsh = settings;
+    }
+    // node;
+  };
+  stated_lines =
+    settings: node: patterns:
+    let
+      flavor = stated_flavor settings node;
+      text = run_command_text {
+        inherit settings node;
+        records = shell_records { inherit flavor; };
+      };
+    in
+    {
+      outcome = {
+        source = run_command_source { inherit flavor; };
+        lines = map (pattern: line_presence pattern text) patterns;
+      };
+      expectation = {
+        source = text_source text;
+        lines = map (_: true) patterns;
+      };
+    };
+  absent_lines =
+    settings: node: patterns:
+    let
+      flavor = stated_flavor settings node;
+      text = run_command_text {
+        inherit settings node;
+        records = shell_records { inherit flavor; };
+      };
+    in
+    {
+      outcome = {
+        source = run_command_source { inherit flavor; };
+        lines = map (pattern: line_presence pattern text) patterns;
+      };
+      expectation = {
+        source = text_source text;
+        lines = map (_: false) patterns;
+      };
+    };
+  framework_settings.framework.plugins = [ "git" ];
+  stated_instance =
+    settings: shell_instance { flavor = stated_flavor settings { }; };
+  stated_contributions = settings: (stated_instance settings).contributions;
+  environment_source =
+    settings: file_source ".config/zsh/.zshenv" (stated_contributions settings);
+  profile_source =
+    settings: file_source ".config/zsh/.zprofile" (stated_contributions settings);
+  environment_text =
+    framework_text:
+    replaceStrings [ "@framework_variables@" ] [ framework_text ] (
+      foreign_text "zshenv"
+    );
+  framework_variables =
+    replaceStrings
+      [ "@oh_my_zsh@" ]
+      [
+        "${cymenixos.packages.oh-my-zsh}"
+      ]
+      (foreign_text "framework_variables.zsh");
+  filled_history = filling {
+    type = adapter.port.settings;
+    value = { };
+  };
+  port_errors =
+    value:
+    map (stated_error: stated_error.variant) (
+      type.errors {
+        type = adapter.port.settings;
+        inherit value;
+      }
+    );
+  stated_case = name: lines: lines // { inherit name; };
 in
 [
   {
@@ -271,8 +439,20 @@ in
     expectation = [ "zsh" ];
   }
   {
-    name = "zsh creates the directories of its cache and its history";
+    name = "zsh creates no directory without a framework and a file of its history";
     outcome = entry_paths "directories" contributions;
+    expectation = [ ];
+  }
+  {
+    name = "zsh creates the directories of its framework and of the file of its history";
+    outcome = entry_paths "directories" (
+      stated_contributions (
+        framework_settings
+        // {
+          history.file = ".local/share/zsh/zsh_history";
+        }
+      )
+    );
     expectation = [
       ".cache/oh-my-zsh"
       ".local/share/zsh"
@@ -315,13 +495,32 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "zsh keeps ten thousand entries of history by default";
-    outcome = filled_settings.history.size;
-    expectation = 10000;
+    name = "the shell keeps the history of zsh itself by default";
+    outcome = filled_history.history;
+    expectation = {
+      size = null;
+      scope = "session";
+      exclusions = [ ];
+    };
+  }
+  {
+    name = "the shell keeps the key map of zsh itself by default";
+    outcome = filled_history.line_editor.key_map;
+    expectation = null;
   }
   {
     name = "the size of the history is a number, never a text";
-    outcome = settings_errors { history.size = "long"; };
+    outcome = port_errors { history.size = "long"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "an exclusion of the history the shell does not know is refused";
+    outcome = port_errors { history.exclusions = [ "everything" ]; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a key map the shell does not know is refused";
+    outcome = port_errors { line_editor.key_map = "nano"; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -330,24 +529,167 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "zsh loads four plugins of oh-my-zsh by default";
-    outcome = filled_settings.plugins;
-    expectation = [
-      "git"
-      "git-flow"
-      "colored-man-pages"
-      "colorize"
-    ];
+    name = "zsh states the size of the history at its port alone";
+    outcome = settings_errors { history.size = 10; };
+    expectation = [ "field_excess" ];
   }
   {
-    name = "zsh brings aliases of its own and none of another role or machine";
-    outcome = attrNames filled_settings.aliases;
-    expectation = [
-      "dec"
-      "hex"
-      "ls"
-      "sudo"
-    ];
+    name = "zsh has no framework, suggestions, highlighting or search of the history by default";
+    outcome = {
+      inherit (filled_settings) framework suggestions highlighting;
+      inherit (filled_settings.history) file search;
+    };
+    expectation = {
+      framework = null;
+      suggestions = null;
+      highlighting = null;
+      file = null;
+      search = null;
+    };
+  }
+  {
+    name = "zsh brings no alias, no option and no initialization of its own";
+    outcome = {
+      inherit (filled_settings) aliases options initialization;
+    };
+    expectation = {
+      aliases = { };
+      options = [ ];
+      initialization = {
+        login = "";
+        opening = "";
+        body = "";
+      };
+    };
+  }
+  {
+    name = "a stated framework loads no plugin by default";
+    outcome =
+      (filling {
+        type = adapter.settings;
+        value.framework = { };
+      }).framework.plugins;
+    expectation = [ ];
+  }
+  {
+    name = "a strategy of the suggestions zsh does not know is refused";
+    outcome = settings_errors { suggestions.strategies = [ "guess" ]; };
+    expectation = [ "type_mismatch" ];
+  }
+  (stated_case "zsh without a framework initializes the completion of zsh itself"
+    (stated_lines { } { } [ "compinit" ])
+  )
+  (stated_case "zsh without a framework neither loads oh-my-zsh nor names it" (
+    absent_lines { } { } [
+      "source [$]ZSH/oh-my-zsh.sh"
+      "plugins=.*"
+    ]
+  ))
+  {
+    name = "zsh without a framework names no framework in its environment";
+    outcome = environment_source { };
+    expectation = "${writeText "zshenv" (environment_text "")}";
+  }
+  {
+    name = "a stated framework reaches the environment of zsh";
+    outcome = environment_source framework_settings;
+    expectation = "${writeText "zshenv" (environment_text framework_variables)}";
+  }
+  (stated_case "the plugins of a stated framework reach the run commands" (
+    stated_lines framework_settings { } [
+      "plugins=[(]git[)]"
+      "source [$]ZSH/oh-my-zsh.sh"
+    ]
+  ))
+  (stated_case "stated suggestions reach the run commands with their strategies" (
+    stated_lines {
+      suggestions.strategies = [
+        "history"
+        "previous_command_match"
+      ];
+    } { } [ "ZSH_AUTOSUGGEST_STRATEGY=[(]history match_prev_cmd[)]" ]
+  ))
+  (stated_case
+    "stated highlighting reaches the run commands with its highlighters"
+    (
+      stated_lines highlighting_settings { } [
+        "ZSH_HIGHLIGHT_HIGHLIGHTERS=[(]main[)]"
+      ]
+    )
+  )
+  (stated_case "a stated search of the history binds its keys" (
+    stated_lines { history.search = { }; } { } [
+      "bindkey \"\\^\\[\\[A\" history-substring-search-up"
+      "bindkey \"\\^\\[\\[B\" history-substring-search-down"
+    ]
+  ))
+  (stated_case "a stated file of the history reaches the run commands" (
+    stated_lines { history.file = ".local/share/zsh/zsh_history"; } { } [
+      "HISTFILE=\"[$]HOME/.local/share/zsh/zsh_history\""
+    ]
+  ))
+  (stated_case
+    "the history of zsh stays in its session and keeps every line by default"
+    (
+      stated_lines { } { } [
+        "setopt NO_SHARE_HISTORY"
+        "setopt NO_HIST_IGNORE_DUPS"
+        "setopt NO_HIST_IGNORE_SPACE"
+      ]
+    )
+  )
+  (stated_case "a history of the account with exclusions reaches the run commands"
+    (
+      stated_lines { }
+        {
+          history = {
+            scope = "account";
+            exclusions = [
+              "consecutive_duplicate"
+              "space_prefix"
+            ];
+          };
+        }
+        [
+          "setopt SHARE_HISTORY"
+          "setopt HIST_IGNORE_DUPS"
+          "setopt HIST_IGNORE_SPACE"
+        ]
+    )
+  )
+  (stated_case "zsh binds no key map of its own by default" (
+    absent_lines { } { } [
+      "bindkey -v"
+      "bindkey -e"
+    ]
+  ))
+  (stated_case "the key map of the line editor reaches the run commands" (
+    stated_lines { } { line_editor.key_map = "vi"; } [ "bindkey -v" ]
+  ))
+  (stated_case "stated options of zsh reach the run commands" (
+    stated_lines { options = [ "autocd" ]; } { } [ "setopt autocd" ]
+  ))
+  (stated_case
+    "the opening and the body of the initialization reach the run commands"
+    (
+      stated_lines
+        {
+          initialization = {
+            opening = "bindkey '^e' edit-command-line";
+            body = "export PAGER=less";
+          };
+        }
+        { }
+        [
+          "bindkey '\\^e' edit-command-line"
+          "export PAGER=less"
+        ]
+    )
+  )
+  {
+    name = "the login initialization of zsh is its profile";
+    outcome = profile_source { initialization.login = "export LESS=-R"; };
+    expectation = "${writeText "zprofile" "export LESS=-R"}";
   }
   {
     name = "zsh runs no program of another role and no path of one machine";
@@ -429,15 +771,18 @@ in
   }
   {
     name = "what alice prefers leaves the run commands of bob as they are";
-    outcome = run_command_line "HISTSIZE=\"10000\"" {
+    outcome = run_command_line "HISTSIZE=.*" {
       flavor = zsh_flavor;
       alice = history_preference;
       user = "bob";
     } bob_text;
-    expectation = expected_line bob_text;
+    expectation = {
+      source = text_source bob_text;
+      line = false;
+    };
   }
   {
-    name = "the palette of the theme colors the highlighting of zsh";
+    name = "the palette of the theme colors the stated highlighting of zsh";
     outcome = run_command_line "ZSH_HIGHLIGHT_STYLES[[]command[]]='fg=#a6da95'" {
       flavor = theme_flavor;
     } theme_text;
@@ -471,6 +816,16 @@ in
     } zsh_text;
     expectation = {
       source = text_source zsh_text;
+      line = false;
+    };
+  }
+  {
+    name = "zsh states no style of the highlighting without stated highlighting";
+    outcome = run_command_line ".*ZSH_HIGHLIGHT_STYLES[[].*" {
+      flavor = plain_theme_flavor;
+    } plain_theme_text;
+    expectation = {
+      source = text_source plain_theme_text;
       line = false;
     };
   }

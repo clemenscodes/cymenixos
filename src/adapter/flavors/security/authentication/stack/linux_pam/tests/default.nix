@@ -15,14 +15,10 @@ let
   stack_port = cymenixos.tree.ports.flavors.security.authentication.stack;
   text_packages = {
     inherit (cymenixos.packages) lib;
-    elogind = "/elogind";
-    gnome-keyring = "/gnome-keyring";
     linux-pam = "/linux-pam";
-    pam_u2f = "/pam_u2f";
-    pam_rundir = "/pam_rundir";
     util-linux.lastlog = "/lastlog";
     writeText = _: text: text;
-    yubico-pam = "/yubico-pam";
+    libpwquality.lib = "/libpwquality";
   };
   text_pam = import ../. {
     cymenixos = cymenixos // {
@@ -58,9 +54,15 @@ let
     name = "login";
     login_record = "retention";
   };
+  keyring_module = "/gnome-keyring/lib/security/pam_gnome_keyring.so";
+  rundir_module = "/pam_rundir/lib/security/pam_rundir.so";
+  registration_module = "/elogind/lib/security/pam_elogind.so";
+  yubico_module = "/yubico-pam/lib/security/pam_yubico.so";
+  u2f_module = "/pam_u2f/lib/security/pam_u2f.so";
   factor = services: {
     kind = "u2f";
     kinds.u2f.key_file = "/etc/u2f_keys";
+    module = u2f_module;
     inherit services;
   };
   contribution_record = contributions: index: {
@@ -71,17 +73,37 @@ let
     contributions:
     genList (contribution_record contributions) (length contributions);
   record_value = record: record.value;
-  implementation_outcome =
+  filled_node =
+    value:
+    filling {
+      type = stack_port.settings;
+      inherit value;
+    };
+  filled_settings =
+    value:
+    filling {
+      type = linux_pam.settings;
+      value = {
+        limits = [ limit ];
+      }
+      // value;
+    };
+  declared_outcome =
+    { node, settings }:
     stack_adapter: contributions:
     let
       records = contribution_records contributions;
     in
     stack_adapter.implementation {
-      node = { };
-      settings.limits = [ limit ];
+      node = filled_node node;
+      settings = filled_settings settings;
       contributions = map record_value records;
       contribution_records = records;
     };
+  implementation_outcome = declared_outcome {
+    node = { };
+    settings = { };
+  };
   lock_service.name = "hyprlock";
   lock_contribution.services = [ lock_service ];
   foreign_lock_contribution.services = [
@@ -106,16 +128,19 @@ let
   keyring_participant = phase: {
     kind = "keyring";
     kinds.keyring = { };
+    module = keyring_module;
     inherit phase;
     services = [ "login" ];
   };
   registration = {
     kind = "session_registration";
     kinds.session_registration = { };
+    module = registration_module;
   };
   runtime_directory = {
     kind = "runtime_directory";
     kinds.runtime_directory = { };
+    module = rundir_module;
   };
   session_work = [
     {
@@ -129,10 +154,11 @@ let
       factors = [
         {
           kind = "yubico_otp";
-          kinds.yubico_otp.identifiers = [
-            "1"
-            "2"
-          ];
+          module = yubico_module;
+          kinds.yubico_otp.client = {
+            identifier = "1";
+            key_file = "/etc/yubikey_mappings";
+          };
           services = [ "login" ];
           position = 2;
         }
@@ -156,11 +182,7 @@ let
   unix_module = pam_module "pam_unix";
   limits_argument = "conf=/etc/security/limits.conf";
   limits_line = "session required ${pam_module "pam_limits"} ${limits_argument}";
-  keyring_module = "/gnome-keyring/lib/security/pam_gnome_keyring.so";
-  rundir_module = "/pam_rundir/lib/security/pam_rundir.so";
-  yubico_module = "/yubico-pam/lib/security/pam_yubico.so";
-  u2f_module = "/pam_u2f/lib/security/pam_u2f.so";
-  u2f_line = "auth sufficient ${u2f_module} authfile=/etc/u2f_keys cue";
+  u2f_line = "auth sufficient ${u2f_module} authfile=/etc/u2f_keys";
   passwd_text = file_text session_work "/etc/pam.d/passwd";
   passage_text = file_text [
     {
@@ -206,6 +228,30 @@ let
     }
   ];
   no_record = [ { services = [ { name = "login"; } ]; } ];
+  declared_text =
+    declaration: contributions: path:
+    let
+      outcome = declared_outcome declaration text_pam contributions;
+      files = (head outcome.contributions).value.configuration_files;
+      path_presence = file: file.path == path;
+    in
+    (head (filter path_presence files)).source;
+  node_text =
+    node:
+    declared_text {
+      inherit node;
+      settings = { };
+    } plain "/etc/pam.d/login";
+  node_lines =
+    node: filter (line: line != "" && line != [ ]) (split "\n" (node_text node));
+  lockout_declaration = {
+    attempts = 5;
+    interval.milliseconds = 60000;
+    duration.milliseconds = 300000;
+  };
+  lockout_arguments = "deny=5 fail_interval=60 unlock_time=300";
+  faillock_module = pam_module "pam_faillock";
+  delay_declaration.delay.milliseconds = 500;
 in
 [
   {
@@ -371,16 +417,16 @@ in
     outcome = login_text;
     expectation = ''
       ${u2f_line}
-      auth sufficient ${yubico_module} mode=client id=1,2
+      auth sufficient ${yubico_module} mode=client id=1 authfile=/etc/yubikey_mappings
       auth required ${unix_module} try_first_pass
       auth optional ${keyring_module}
       account required ${unix_module}
-      password required ${unix_module} nullok yescrypt shadow
+      password required ${unix_module} yescrypt shadow
       password optional ${keyring_module} use_authtok
       session required ${unix_module}
       session required ${pam_module "pam_env"}
       session required ${pam_module "pam_loginuid"}
-      session required /lastlog/lib/security/pam_lastlog2.so silent
+      session required /lastlog/lib/security/pam_lastlog2.so
       ${limits_line}
       session optional /elogind/lib/security/pam_elogind.so
       session optional ${rundir_module}
@@ -393,17 +439,96 @@ in
     expectation = 1;
   }
   {
-    name = "a factor of u2f is pam_u2f with the file of its keys and the cue";
+    name = "a participant joins the stack with the module its contributor names";
+    outcome =
+      let
+        foreign_keyring = keyring_participant "session" // {
+          module = "/foreign_keyring/lib/security/pam_foreign.so";
+        };
+        text = file_text [
+          {
+            services = [ login_service ];
+            participants = [ foreign_keyring ];
+          }
+        ] "/etc/pam.d/login";
+      in
+      length (
+        split "session optional /foreign_keyring/lib/security/pam_foreign.so" text
+      );
+    expectation = 3;
+  }
+  {
+    name = "a session environment joins the stack with pam_env of the stack itself";
+    outcome =
+      let
+        environment = {
+          kind = "session_environment";
+          kinds.session_environment.file = "/etc/bus_environment";
+        };
+        text = file_text [
+          {
+            services = [ login_service ];
+            participants = [ environment ];
+          }
+        ] "/etc/pam.d/login";
+        environment_line =
+          "session optional ${pam_module "pam_env"}"
+          + " conffile=/etc/bus_environment readenv=0";
+      in
+      length (split environment_line text);
+    expectation = 3;
+  }
+  {
+    name = "a factor of u2f is pam_u2f with the file of its keys and no cue by default";
     outcome = first_line (factor_text (factor [ ]));
     expectation = u2f_line;
   }
   {
-    name = "a challenge response of yubico otp passes its mode and no identifier";
+    name = "a declared cue, verification, origin and passage reach pam_u2f";
+    outcome = first_line (factor_text {
+      kind = "u2f";
+      module = u2f_module;
+      kinds.u2f = {
+        key_file = "/etc/u2f_keys";
+        cue = "display";
+        verification = {
+          pin = "requirement";
+          user = "omission";
+        };
+        origin = "pam://machine";
+        unregistered_account = "passage";
+      };
+    });
+    expectation =
+      "auth sufficient ${u2f_module} authfile=/etc/u2f_keys cue pinverification=1"
+      + " userverification=0 origin=pam://machine nouserok";
+  }
+  {
+    name = "a client of yubico otp names its client, its file of keys and its servers";
     outcome = first_line (factor_text {
       kind = "yubico_otp";
+      module = yubico_module;
+      kinds.yubico_otp.client = {
+        identifier = "16";
+        key_file = "/etc/yubikey_mappings";
+        servers = [
+          "https://first.example/verify"
+          "https://second.example/verify"
+        ];
+      };
+    });
+    expectation =
+      "auth sufficient ${yubico_module} mode=client id=16"
+      + " authfile=/etc/yubikey_mappings"
+      + " urllist=https://first.example/verify;https://second.example/verify";
+  }
+  {
+    name = "a challenge response of yubico otp passes its mode and no client";
+    outcome = first_line (factor_text {
+      kind = "yubico_otp";
+      module = yubico_module;
       kinds.yubico_otp = {
         mode = "challenge_response";
-        identifiers = [ "1" ];
       };
     });
     expectation = "auth sufficient ${yubico_module} mode=challenge-response";
@@ -414,7 +539,7 @@ in
     expectation = ''
       auth required ${unix_module} try_first_pass
       account required ${unix_module}
-      password required ${unix_module} nullok yescrypt shadow
+      password required ${unix_module} yescrypt shadow
       session required ${unix_module}
       session required ${pam_module "pam_env"}
       ${limits_line}
@@ -462,7 +587,7 @@ in
         }
       ] "/etc/pam.d/login"
     );
-    expectation = "auth required ${u2f_module} authfile=/etc/u2f_keys cue";
+    expectation = "auth required ${u2f_module} authfile=/etc/u2f_keys";
   }
   {
     name = "a service that requires a factor no factor applies to is a factor absence";
@@ -497,5 +622,146 @@ in
       in
       length (split "pam_rundir.so" text);
     expectation = 1;
+  }
+  {
+    name = "the stack locks no account out by default";
+    outcome = (filled_node { }).lockout;
+    expectation = null;
+  }
+  {
+    name = "the stack states no delay after an error of a password by default";
+    outcome = (filled_node { }).failure.delay;
+    expectation = null;
+  }
+  {
+    name = "the stack hashes a new password with yescrypt by default";
+    outcome = (filled_node { }).password.hash.algorithm;
+    expectation = "yescrypt";
+  }
+  {
+    name = "the stack checks no quality of a new password by default";
+    outcome = (filled_node { }).password.quality;
+    expectation = null;
+  }
+  {
+    name = "a declared quality checks a new password with pam_pwquality before pam_unix";
+    outcome = filter (line: match "password .*" line != null) (node_lines {
+      password.quality = {
+        length.minimum = 12;
+        classes.minimum = 3;
+      };
+    });
+    expectation = [
+      "password requisite /libpwquality/lib/security/pam_pwquality.so minlen=12 minclass=3"
+      "password required ${unix_module} yescrypt shadow use_authtok"
+    ];
+  }
+  {
+    name = "the stack refuses an empty password at its change by default";
+    outcome = (filled_node { }).password.emptiness;
+    expectation = "refusal";
+  }
+  {
+    name = "a declared hash and the acceptance of an empty password reach the change";
+    outcome = elemAt (node_lines {
+      password = {
+        emptiness = "acceptance";
+        hash.algorithm = "sha512";
+      };
+    }) 2;
+    expectation = "password required ${unix_module} nullok sha512 shadow";
+  }
+  {
+    name = "a lockout surrounds the check of the password with pam_faillock";
+    outcome = node_text { lockout = lockout_declaration; };
+    expectation = ''
+      auth required ${faillock_module} preauth ${lockout_arguments}
+      auth [success=1 default=bad] ${unix_module} try_first_pass
+      auth [default=die] ${faillock_module} authfail ${lockout_arguments}
+      account required ${faillock_module}
+      account required ${unix_module}
+      password required ${unix_module} yescrypt shadow
+      session required ${unix_module}
+      session required ${pam_module "pam_env"}
+      session required ${pam_module "pam_loginuid"}
+      session required /lastlog/lib/security/pam_lastlog2.so
+      ${limits_line}
+    '';
+  }
+  {
+    name = "a lockout of a fraction of a second is an error at its duration";
+    outcome =
+      map (stated_error: stated_error.path)
+        (declared_outcome {
+          node.lockout = lockout_declaration // {
+            duration.milliseconds = 1500;
+          };
+          settings = { };
+        } text_pam plain).errors;
+    expectation = [
+      [
+        "lockout"
+        "duration"
+        "milliseconds"
+      ]
+    ];
+  }
+  {
+    name = "a declared delay replaces the delays of pam_unix and pam_faillock";
+    outcome = node_text {
+      failure = delay_declaration;
+      lockout = lockout_declaration;
+    };
+    expectation = ''
+      auth optional ${pam_module "pam_faildelay"} delay=500000
+      auth required ${faillock_module} preauth ${lockout_arguments} nodelay
+      auth [success=1 default=bad] ${unix_module} try_first_pass nodelay
+      auth [default=die] ${faillock_module} authfail ${lockout_arguments} nodelay
+      account required ${faillock_module}
+      account required ${unix_module}
+      password required ${unix_module} yescrypt shadow
+      session required ${unix_module}
+      session required ${pam_module "pam_env"}
+      session required ${pam_module "pam_loginuid"}
+      session required /lastlog/lib/security/pam_lastlog2.so
+      ${limits_line}
+    '';
+  }
+  {
+    name = "linux_pam displays the record of the last login by default";
+    outcome = filled.login_record.display;
+    expectation = "display";
+  }
+  {
+    name = "an omission of the record of the last login silences pam_lastlog2";
+    outcome = elemAt (filter (line: line != "" && line != [ ]) (
+      split "\n" (
+        declared_text {
+          node = { };
+          settings.login_record.display = "omission";
+        } plain "/etc/pam.d/login"
+      )
+    )) 6;
+    expectation = "session required /lastlog/lib/security/pam_lastlog2.so silent";
+  }
+  {
+    name = "the stack counts accounts from identifier 1000 on as ordinary by default";
+    outcome = (filled_node { }).ordinary_account.identifier.minimum;
+    expectation = 1000;
+  }
+  {
+    name = "a declared minimum identifier reaches the condition of a passage";
+    outcome = length (
+      split "uid >= 500 quiet" (
+        declared_text
+          {
+            node.ordinary_account.identifier.minimum = 500;
+            settings = { };
+          }
+          [ { services = [ (login_service // { admission.rule = "passage"; }) ]; } ]
+          "/etc/pam.d/login"
+      )
+    );
+    expectation = 5;
   }
 ]

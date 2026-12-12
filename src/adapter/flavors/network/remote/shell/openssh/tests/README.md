@@ -1,11 +1,11 @@
 # The cases of openssh
 
-Every case fills or checks a value against the settings of the adapter, its login, its known
-hosts and its modulus, or calls its implementation with a node that states two ports and the keys
-of an account, and compares the receivers, the service, the openings, the files and the step of
-its contributions with their expectation.
+Every case fills or checks a value against the settings of the adapter, its login, its authorized
+keys, its forwarding, its known hosts and its modulus, or calls its implementation with a node
+that states two ports and the keys of an account, and compares the receivers, the service, the
+openings, the files and the step of its contributions with their expectation.
 
 No case reads a file that a build produced, so the cases evaluate without building anything. The
-case of the passwords states the configuration it expects, built from `foreign_code/sshd_config`,
-and compares the path in the store that the adapter names with the path of `writeText` of that
-text, which is the same exactly when the text is the same.
+cases of the configuration replace `writeText` by a function that returns the text itself, and
+compare the lines of `sshd_config` for the passwords, the login of root, the keyboard interaction,
+the files of authorized keys and the forwarding, by default and as a declaration states them.

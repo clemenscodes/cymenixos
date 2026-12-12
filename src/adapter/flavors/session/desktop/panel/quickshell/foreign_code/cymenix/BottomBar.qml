@@ -120,7 +120,7 @@ PanelWindow {
 
             IconImage {
                 anchors.fill: parent
-                source: Quickshell.iconPath("nix-snowflake")
+                source: Quickshell.iconPath(Settings.panel.launcher.icon)
                 implicitSize: parent.height
                 smooth: true
                 mipmap: true
@@ -156,9 +156,9 @@ PanelWindow {
                             return appId
                         }
 
-                        // Hide wine helper windows (e.g. explorer.exe) from the taskbar.
+                        // Hides the windows the settings exclude from the taskbar.
                         readonly property bool hiddenFromBar:
-                            ["explorer.exe"].includes((tlButton.modelData.appId || "").toLowerCase())
+                            Settings.panel.taskbar.exclusions.some(e => e.toLowerCase() === (tlButton.modelData.appId || "").toLowerCase())
 
                         visible: !hiddenFromBar
 
@@ -223,7 +223,7 @@ PanelWindow {
             Layout.alignment: Qt.AlignVCenter
             tooltipHost: barTooltip
             tooltipHostWindow: bar
-            command: ["voxtype", "status", "--follow", "--format", "json"]
+            command: Settings.panel.dictation.status !== null ? Settings.panel.dictation.status : []
             streaming: true
             formatIcons: ({
                 "idle": "🟢",
@@ -237,10 +237,10 @@ PanelWindow {
             Layout.alignment: Qt.AlignVCenter
             tooltipHost: barTooltip
             tooltipHostWindow: bar
-            command: Widgets.keyboardSwitch ? ["wootswitch", "list", "--waybar"] : []
-            intervalMs: 1000
-            onLeftClick: () => Quickshell.execDetached(["wootswitch", "switch", "--next"])
-            onRightClick: () => Quickshell.execDetached(["wootswitch", "switch", "--previous"])
+            command: Widgets.keyboardSwitch ? ["sh", "-c", Settings.panel.keyboards.profiles.listing] : []
+            intervalMs: Settings.panel.intervals.keyboard_switch.milliseconds
+            onLeftClick: () => Quickshell.execDetached(["sh", "-c", Settings.panel.keyboards.profiles.forward_switch])
+            onRightClick: () => Quickshell.execDetached(["sh", "-c", Settings.panel.keyboards.profiles.backward_switch])
         }
 
         Pill {
@@ -491,7 +491,7 @@ PanelWindow {
             onLeftClicked: { barTooltip.hide(); brightSlider.hide(); volSlider.hide(); micSlider.hide(); keylightPopup.hide(); nightPopup.toggleFor(nightPill, bar) }
             onRightClicked: NightLight.toggleWarm()
             onMiddleClicked: NightLight.displayOff()
-            onScrolledBy: function(n) { NightLight.setBrightness(NightLight.brightness + n * 5) }
+            onScrolledBy: function(n) { NightLight.setBrightness(NightLight.brightness + n * NightLight.brightnessStep) }
 
             Text {
                 // Fixed-width number like the other pills; icon shows the colour mode.
@@ -615,14 +615,17 @@ PanelWindow {
                     s += "\nVolume: " + Math.round(volPill.audio.volume * 100) + "%"
                         + (volPill.audio.muted ? "  (muted)" : "")
                 }
-                s += "\n\nClick: slider  ·  Scroll: adjust  ·  Middle: mute  ·  Right-click: pavucontrol"
+                s += "\n\nClick: slider  ·  Scroll: adjust  ·  Middle: mute"
+                if (Settings.panel.audio.mixer) s += "  ·  Right-click: " + Settings.panel.audio.mixer
                 return s
             }
 
             tooltipSuppressed: volSlider.visible
             onLeftClicked: { barTooltip.hide(); brightSlider.hide(); micSlider.hide(); nightPopup.hide(); keylightPopup.hide(); volSlider.toggleFor(volPill, bar) }
             onMiddleClicked: { if (volPill.audio) volPill.audio.muted = !volPill.audio.muted }
-            onRightClicked: Quickshell.execDetached(["pavucontrol"])
+            onRightClicked: {
+                if (Settings.panel.audio.mixer) Quickshell.execDetached(["sh", "-c", Settings.panel.audio.mixer])
+            }
             onScrolledBy: function(n) {
                 if (!volPill.audio) return
                 volPill.audio.volume = Math.max(0, Math.min(1.5, volPill.audio.volume + n * 0.03))
@@ -662,14 +665,17 @@ PanelWindow {
                     s += "\nVolume: " + Math.round(micPill.audio.volume * 100) + "%"
                         + (micPill.audio.muted ? "  (muted)" : "")
                 }
-                s += "\n\nClick: slider  ·  Scroll: adjust  ·  Middle: mute  ·  Right-click: pavucontrol"
+                s += "\n\nClick: slider  ·  Scroll: adjust  ·  Middle: mute"
+                if (Settings.panel.audio.mixer) s += "  ·  Right-click: " + Settings.panel.audio.mixer
                 return s
             }
 
             tooltipSuppressed: micSlider.visible
             onLeftClicked: { barTooltip.hide(); brightSlider.hide(); volSlider.hide(); nightPopup.hide(); keylightPopup.hide(); micSlider.toggleFor(micPill, bar) }
             onMiddleClicked: { if (micPill.audio) micPill.audio.muted = !micPill.audio.muted }
-            onRightClicked: Quickshell.execDetached(["pavucontrol"])
+            onRightClicked: {
+                if (Settings.panel.audio.mixer) Quickshell.execDetached(["sh", "-c", Settings.panel.audio.mixer])
+            }
             onScrolledBy: function(n) {
                 if (!micPill.audio) return
                 micPill.audio.volume = Math.max(0, Math.min(1.5, micPill.audio.volume + n * 0.02))
@@ -694,15 +700,20 @@ PanelWindow {
             Layout.alignment: Qt.AlignVCenter
             tooltipHost: barTooltip
             tooltipHostWindow: bar
-            tooltipText: Qt.formatDateTime(clock.now, "dddd, dd MMMM yyyy")
+            tooltipText: Settings.panel.clock.date !== null
+                ? Qt.formatDateTime(clock.now, Settings.panel.clock.date)
+                : clock.now.toLocaleDateString(clock.locale, Locale.LongFormat)
 
             QtObject {
                 id: clock
                 property date now: new Date()
+                readonly property var locale: Settings.panel.clock.locale !== null
+                    ? Qt.locale(Settings.panel.clock.locale)
+                    : Qt.locale()
             }
 
             Timer {
-                interval: 5000
+                interval: Settings.panel.intervals.clock.milliseconds
                 running: true
                 repeat: true
                 triggeredOnStart: true
@@ -710,7 +721,9 @@ PanelWindow {
             }
 
             Text {
-                text: Qt.formatDateTime(clock.now, "HH:mm") + " 🕐"
+                text: (Settings.panel.clock.time !== null
+                    ? Qt.formatDateTime(clock.now, Settings.panel.clock.time)
+                    : clock.now.toLocaleTimeString(clock.locale, Locale.ShortFormat)) + " 🕐"
                 color: Theme.textColor
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize

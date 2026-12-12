@@ -21,15 +21,15 @@ import Quickshell.Io
 QtObject {
     id: root
 
-    readonly property int minTemperature: 2500
-    readonly property int maxTemperature: 6500
+    readonly property int minTemperature: Settings.panel.night_light.temperature.minimum
+    readonly property int maxTemperature: Settings.panel.night_light.temperature.maximum
     readonly property int minBrightness: 0
-    readonly property int brightnessStep: 5
-    readonly property int temperatureStep: 250
+    readonly property int brightnessStep: Settings.panel.night_light.brightness.step
+    readonly property int temperatureStep: Settings.panel.night_light.temperature.step
 
     property bool available: false
     property bool warm: false
-    property int temperature: 3400
+    property int temperature: Settings.panel.night_light.temperature.warmth
     property int brightness: 100
 
     function setWarm(on) {

@@ -12,19 +12,16 @@ let
     sort
     ;
   inherit (cymenixos.packages)
-    elogind
-    gnome-keyring
     lib
+    libpwquality
     linux-pam
-    pam_u2f
-    pam_rundir
     util-linux
     writeText
-    yubico-pam
     ;
   inherit (lib)
     concatMapStrings
     optional
+    optionals
     partition
     unique
     ;
@@ -39,36 +36,59 @@ let
     ;
   module_path = name: "${linux-pam}/lib/security/${name}.so";
   login_record_module = "${util-linux.lastlog}/lib/security/pam_lastlog2.so";
-  factor_modules = {
-    u2f = "${pam_u2f}/lib/security/pam_u2f.so";
-    yubico_otp = "${yubico-pam}/lib/security/pam_yubico.so";
-  };
   yubico_modes = {
     client = "client";
     challenge_response = "challenge-response";
   };
-  u2f_arguments = settings: [
-    "authfile=${settings.key_file}"
-    "cue"
-  ];
+  u2f_cues = {
+    omission = [ ];
+    display = [ "cue" ];
+  };
+  verification_values = {
+    requirement = "1";
+    omission = "0";
+  };
+  verification_arguments =
+    name: verification:
+    optional (verification != null)
+      "${name}=${verification_values.${verification}}";
+  u2f_arguments =
+    settings:
+    let
+      inherit (settings) verification origin;
+      origin_arguments = optional (origin != null) "origin=${origin}";
+      account_passage = settings.unregistered_account == "passage";
+      passage_arguments = optional account_passage "nouserok";
+    in
+    [ "authfile=${settings.key_file}" ]
+    ++ u2f_cues.${settings.cue}
+    ++ verification_arguments "pinverification" verification.pin
+    ++ verification_arguments "userverification" verification.user
+    ++ origin_arguments
+    ++ passage_arguments;
+  yubico_client_arguments =
+    client:
+    let
+      server_list = concatStringsSep ";" client.servers;
+      server_arguments = optional (client.servers != [ ]) "urllist=${server_list}";
+    in
+    [
+      "id=${client.identifier}"
+      "authfile=${client.key_file}"
+    ]
+    ++ server_arguments;
   yubico_otp_arguments =
     settings:
     let
-      client_presence = settings.mode == "client";
-      identifiers = concatStringsSep "," settings.identifiers;
-      identifier_arguments = optional client_presence "id=${identifiers}";
+      inherit (settings) client;
+      client_arguments = optionals (client != null) (yubico_client_arguments client);
     in
-    [ "mode=${yubico_modes.${settings.mode}}" ] ++ identifier_arguments;
+    [ "mode=${yubico_modes.${settings.mode}}" ] ++ client_arguments;
   factor_arguments = {
     u2f = u2f_arguments;
     yubico_otp = yubico_otp_arguments;
   };
-  participant_modules = {
-    keyring = "${gnome-keyring}/lib/security/pam_gnome_keyring.so";
-    runtime_directory = "${pam_rundir}/lib/security/pam_rundir.so";
-    session_environment = module_path "pam_env";
-    session_registration = "${elogind}/lib/security/pam_elogind.so";
-  };
+  stack_modules.session_environment = module_path "pam_env";
   participant_arguments = {
     keyring = {
       authentication = _: [ ];
@@ -134,14 +154,27 @@ let
   login_record = service: (service.login_record or "omission") == "retention";
   rootok_line = "auth sufficient ${module_path "pam_rootok"}";
   loginuid_line = "session required ${module_path "pam_loginuid"}";
-  record_line = "session required ${login_record_module} silent";
+  record_arguments = {
+    display = [ ];
+    omission = [ "silent" ];
+  };
+  login_record_settings = structure "linux_pam login record" {
+    display = structure.field (type.enumeration (attrNames record_arguments)) {
+      default = "display";
+    };
+  };
+  record_line =
+    display:
+    module_line "session" "required" login_record_module
+      record_arguments.${display};
   root_lines = service: optional (root_passage service) rootok_line;
   password_emptiness =
     service: (service.empty_password or "refusal") == "acceptance";
-  empty_password_option =
-    service: if password_emptiness service then " nullok" else "";
+  empty_password_arguments =
+    service: optional (password_emptiness service) "nullok";
   login_lines = service: optional (login_session service) loginuid_line;
-  record_lines = service: optional (login_record service) record_line;
+  record_lines =
+    display: service: optional (login_record service) (record_line display);
   stages = {
     authentication = "auth";
     credential_change = "password";
@@ -167,7 +200,7 @@ let
       inherit (factor) kind;
       arguments = factor_arguments.${kind} factor.kinds.${kind};
     in
-    module_line "auth" control factor_modules.${kind} arguments;
+    module_line "auth" control factor.module arguments;
   participant_phase =
     participant: if participant.phase == null then "session" else participant.phase;
   participant_line =
@@ -176,7 +209,7 @@ let
       inherit (participant) kind;
       phase = participant_phase participant;
       stage = stages.${phase};
-      module = participant_modules.${kind};
+      module = stack_modules.${kind} or participant.module;
     in
     module_line stage "optional" module (
       participant_arguments.${kind}.${phase} (participant.kinds.${kind} or { })
@@ -219,25 +252,123 @@ let
   refusal_stack = concatMapStrings refusal_stage_text refusal_stages;
   condition_module = module_path "pam_succeed_if";
   account_condition =
-    service:
+    minimum: service:
     let
       accounts = admitted_accounts service;
       account_list = concatStringsSep ":" accounts;
     in
     if accounts == null then
-      "${condition_module} uid >= 1000 quiet"
+      "${condition_module} uid >= ${toString minimum} quiet"
     else
       "${condition_module} quiet_success user in ${account_list}";
   unix_module = module_path "pam_unix";
-  password_check_line =
+  lockout_module = module_path "pam_faillock";
+  delay_module = module_path "pam_faildelay";
+  seconds = duration: toString (duration.milliseconds / 1000);
+  delay_arguments = delay: optional (delay != null) "nodelay";
+  lockout_arguments =
+    { lockout, delay }:
+    [
+      "deny=${toString lockout.attempts}"
+      "fail_interval=${seconds lockout.interval}"
+      "unlock_time=${seconds lockout.duration}"
+    ]
+    ++ delay_arguments delay;
+  lockout_line =
+    stage: control: phase: protection:
+    module_line stage control lockout_module (
+      [ phase ] ++ lockout_arguments protection
+    );
+  delay_line =
+    delay:
+    let
+      microseconds = toString (delay.milliseconds * 1000);
+    in
+    module_line "auth" "optional" delay_module [ "delay=${microseconds}" ];
+  early_protection_lines =
+    { lockout, delay }@protection:
+    optional (delay != null) (delay_line delay)
+    ++ optional (lockout != null) (
+      lockout_line "auth" "required" "preauth" protection
+    );
+  password_check_lines =
+    { lockout, delay }@protection:
     service:
     let
-      empty_password = empty_password_option service;
+      lockout_presence = lockout != null;
+      control = if lockout_presence then "[success=1 default=bad]" else "required";
+      unix_arguments = [
+        "try_first_pass"
+      ]
+      ++ empty_password_arguments service
+      ++ delay_arguments delay;
+      unix_line = module_line "auth" control unix_module unix_arguments;
+      failure_line = lockout_line "auth" "[default=die]" "authfail" protection;
     in
-    "auth required ${unix_module} try_first_pass${empty_password}";
-  account_lines = [ "account required ${unix_module}" ];
-  password_line = "password required ${unix_module} nullok yescrypt shadow";
-  password_lines = [ password_line ];
+    [ unix_line ] ++ optional lockout_presence failure_line;
+  account_lines =
+    lockout:
+    optional (lockout != null) "account required ${lockout_module}"
+    ++ [ "account required ${unix_module}" ];
+  emptiness_arguments = {
+    refusal = [ ];
+    acceptance = [ "nullok" ];
+  };
+  quality_module = "${libpwquality.lib}/lib/security/pam_pwquality.so";
+  quality_arguments =
+    quality:
+    let
+      length_minimum = quality.length.minimum;
+      class_minimum = quality.classes.minimum;
+    in
+    optional (length_minimum != null) "minlen=${toString length_minimum}"
+    ++ optional (class_minimum != null) "minclass=${toString class_minimum}";
+  password_lines =
+    password:
+    let
+      inherit (password) emptiness hash quality;
+      quality_presence = quality != null;
+      quality_line = module_line "password" "requisite" quality_module (
+        quality_arguments quality
+      );
+      authentication_token_arguments = optional quality_presence "use_authtok";
+      arguments =
+        emptiness_arguments.${emptiness}
+        ++ [
+          hash.algorithm
+          "shadow"
+        ]
+        ++ authentication_token_arguments;
+      unix_line = module_line "password" "required" unix_module arguments;
+    in
+    optional quality_presence quality_line ++ [ unix_line ];
+  duration_error =
+    name: duration:
+    error.mismatch.type {
+      path = [
+        "lockout"
+        name
+        "milliseconds"
+      ];
+      expectation = "a duration of whole seconds";
+      finding = "a duration of ${toString duration.milliseconds} milliseconds";
+    };
+  lockout_errors =
+    lockout:
+    let
+      fraction_presence =
+        name:
+        let
+          duration = lockout.${name};
+        in
+        duration.milliseconds / 1000 * 1000 != duration.milliseconds;
+      fraction_names = filter fraction_presence [
+        "interval"
+        "duration"
+      ];
+      fraction_error = name: duration_error name lockout.${name};
+    in
+    if lockout == null then [ ] else map fraction_error fraction_names;
   environment_line = "session required ${module_path "pam_env"}";
   session_base_lines = [
     "session required ${unix_module}"
@@ -297,10 +428,12 @@ adapter {
   name = "linux_pam";
   receivers = [ ports.flavors.base.hierarchy ];
   settings = structure "linux_pam" {
+    login_record = structure.field login_record_settings { default = { }; };
     limits = structure.list_field limit_structure;
   };
   implementation =
     {
+      node,
       settings,
       contributions,
       contribution_records,
@@ -343,7 +476,12 @@ adapter {
         };
       unrealized_services = filter factor_requirement authentication_services;
       factor_errors = map factor_error unrealized_services;
-      stack_errors = collision_errors ++ factor_errors;
+      inherit (node) lockout;
+      protection = {
+        inherit lockout;
+        inherit (node.failure) delay;
+      };
+      stack_errors = collision_errors ++ factor_errors ++ lockout_errors lockout;
       participant_lines =
         service: phase:
         let
@@ -361,12 +499,12 @@ adapter {
         service:
         session_base_lines
         ++ login_lines service
-        ++ record_lines service
+        ++ record_lines settings.login_record.display service
         ++ [ limits_line ];
       passage_stack =
         service:
         let
-          condition = account_condition service;
+          condition = account_condition node.ordinary_account.identifier.minimum service;
           ordinary_presence = admitted_accounts service == null;
           nologin_line = "auth requisite ${module_path "pam_nologin"}";
           auth_lines = optional ordinary_presence nologin_line ++ [
@@ -374,7 +512,7 @@ adapter {
             "auth required ${module_path "pam_permit"}"
           ];
           condition_line = "account required ${condition}";
-          passage_account_lines = [ condition_line ] ++ account_lines;
+          passage_account_lines = [ condition_line ] ++ account_lines null;
           deny_lines = [ "password required ${module_path "pam_deny"}" ];
           late_session_lines = [ (participant_lines service "session") ];
           session_stage_lines = session_core_lines service;
@@ -388,8 +526,11 @@ adapter {
       adapter_stack =
         service:
         let
-          check_lines = [ (password_check_line service) ];
-          early_auth_lines = root_lines service ++ [ (factor_lines service) ];
+          check_lines = password_check_lines protection service;
+          early_auth_lines =
+            root_lines service
+            ++ early_protection_lines protection
+            ++ [ (factor_lines service) ];
           late_auth_lines = [ (participant_lines service "authentication") ];
           auth_lines = stage_lines early_auth_lines check_lines late_auth_lines;
           change_lines = participant_lines service "credential_change";
@@ -399,8 +540,8 @@ adapter {
         in
         ''
           ${auth_lines}
-          ${stage_lines [ ] account_lines [ ]}
-          ${stage_lines [ ] password_lines late_password_lines}
+          ${stage_lines [ ] (account_lines lockout) [ ]}
+          ${stage_lines [ ] (password_lines node.password) late_password_lines}
           ${stage_lines [ ] session_stage_lines late_session_lines}
         '';
       stack_texts = {

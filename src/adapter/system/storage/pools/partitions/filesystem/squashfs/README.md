@@ -7,9 +7,8 @@ whose upper layer lives in memory, so the root is writable while the partition s
 written, and every change is gone at the next start.
 
 The initramfs of every flavor mounts the root in four steps once the step `resumption` has run:
-`root memory` mounts a tmpfs at `/layers/memory` that may grow to 95 percent of the memory, so a
-system that lives in memory takes the closure of a whole generation to install, `root layers`
-creates its directories `upper` and `work` and copies the seed of the initramfs, the directory
+`root memory` mounts a tmpfs at `/layers/memory` of the size and the mode of its setting `memory`,
+`root layers` creates its directories `upper` and `work` and copies the seed of the initramfs, the directory
 `/layers/seed` where an archive appended to the initramfs brings one, into `upper`, so a file
 such as a host key reaches the root without the image, `root image` mounts the squashfs through a
 loop device at `/layers/image` once the early step of its device has run, retried while the device
@@ -18,5 +17,11 @@ and `overlay`. A squashfs without a mount point is mounted nowhere, and any moun
 root is an error, since the device of a partition on an optical disc exists only in the initramfs.
 
 Its interface states its `writer`, the program `squashfs-writer`, which writes the tree of a
-directory into a squashfs with zstd and every file owned by root through `mksquashfs`, replacing the
-file it receives, so a writer of a disk knows no tool of the format.
+directory into a squashfs with the algorithm of its setting `compression` and every file owned by
+root through `mksquashfs`, replacing the file it receives, so a writer of a disk knows no tool of
+the format.
+
+Its setting `memory` states the `size` of the layer in memory, `95%` of the memory by default, so a
+system that lives in memory takes the closure of a whole generation to install, and its `mode`,
+`0755` by default. Its setting `compression` is an algorithm of `mksquashfs`, `gzip`, `lz4`, `lzo`,
+`xz` or `zstd`, each of which the kernel reads, `zstd` by default.

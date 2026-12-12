@@ -19,12 +19,39 @@ let
       type = papirus.settings;
       inherit value;
     };
-  outcome =
-    value:
+  themed_outcome =
+    theme: exception: value:
     papirus.implementation {
-      node = { };
+      node.appearance.theme = exception;
+      dependencies = { inherit theme; };
       settings = filled_settings value;
     };
+  outcome = themed_outcome null { };
+  latte_theme = {
+    name = "Catppuccin Latte";
+    identity = {
+      family = "catppuccin";
+      variant = "latte";
+      accent = "mauve";
+    };
+    mode = "light_mode";
+  };
+  foreign_theme = {
+    name = "Night";
+    identity = {
+      family = "night";
+      variant = "deep";
+      accent = "red";
+    };
+    mode = "dark_mode";
+  };
+  latte_outcome = themed_outcome latte_theme { } { };
+  declined_outcome = themed_outcome latte_theme { presence = "absence"; } { };
+  package_path = icons_outcome: icons_outcome.interface.package.outPath;
+  latte_folders.folders = {
+    flavor = "latte";
+    accent = "mauve";
+  };
   contribution =
     value:
     let
@@ -53,17 +80,69 @@ let
 in
 [
   {
-    name = "papirus names the dark theme by default";
-    outcome = (filled_settings { }).name;
+    name = "papirus states no name and no folders of its own by default";
+    outcome = filled_settings { };
+    expectation = {
+      inherit (filled_settings { }) package;
+      name = null;
+      folders = {
+        flavor = null;
+        accent = null;
+      };
+    };
+  }
+  {
+    name = "papirus names the dark theme without a theme";
+    outcome = (outcome { }).interface.name;
     expectation = "Papirus-Dark";
   }
   {
-    name = "the folders of papirus are blue macchiato by default";
-    outcome = (filled_settings { }).folders;
-    expectation = {
-      flavor = "macchiato";
-      accent = "blue";
+    name = "the folders of papirus are blue macchiato without a theme";
+    outcome = package_path (outcome { });
+    expectation = package_path (outcome {
+      folders = {
+        flavor = "macchiato";
+        accent = "blue";
+      };
+    });
+  }
+  {
+    name = "papirus names the light theme for a theme in the light mode";
+    outcome = latte_outcome.interface.name;
+    expectation = "Papirus-Light";
+  }
+  {
+    name = "papirus colors its folders by the flavor and the accent of a catppuccin theme";
+    outcome = package_path latte_outcome;
+    expectation = package_path (outcome latte_folders);
+  }
+  {
+    name = "papirus keeps blue macchiato folders for a theme beyond catppuccin";
+    outcome = package_path (themed_outcome foreign_theme { } { });
+    expectation = package_path (outcome { });
+  }
+  {
+    name = "a name papirus states wins over the mode of the theme";
+    outcome = (themed_outcome latte_theme { } { name = "Papirus"; }).interface.name;
+    expectation = "Papirus";
+  }
+  {
+    name = "an exception that declines the theme keeps the dark theme and its folders";
+    outcome = {
+      inherit (declined_outcome.interface) name;
+      package = package_path declined_outcome;
     };
+    expectation = {
+      name = "Papirus-Dark";
+      package = package_path (outcome { });
+    };
+  }
+  {
+    name = "an exception of the theme without a theme in the flavor is an error";
+    outcome =
+      map error_variant
+        (themed_outcome null { mode = "light_mode"; } { }).errors;
+    expectation = [ "concern_absence" ];
   }
   {
     name = "papirus names only a theme its package contains";
@@ -90,8 +169,13 @@ in
   }
   {
     name = "papirus states the name of its theme";
-    outcome = (outcome { name = "Papirus-Light"; }).interface;
-    expectation.name = "Papirus-Light";
+    outcome = (outcome { name = "Papirus-Light"; }).interface.name;
+    expectation = "Papirus-Light";
+  }
+  {
+    name = "papirus offers its package with the folders of its settings";
+    outcome = (builtins.parseDrvName (outcome { }).interface.package.name).name;
+    expectation = "catppuccin-papirus-folders";
   }
   {
     name = "the interface of papirus conforms to the port of the icons";
@@ -130,12 +214,12 @@ in
   {
     name = "every user of a flavor with papirus reads its theme";
     outcome = {
-      alice = (icons_instance { user = "alice"; }).interface;
-      bob = (icons_instance { user = "bob"; }).interface;
+      alice = (icons_instance { user = "alice"; }).interface.name;
+      bob = (icons_instance { user = "bob"; }).interface.name;
     };
     expectation = {
-      alice.name = "Papirus-Dark";
-      bob.name = "Papirus-Dark";
+      alice = "Papirus-Dark";
+      bob = "Papirus-Dark";
     };
   }
 ]

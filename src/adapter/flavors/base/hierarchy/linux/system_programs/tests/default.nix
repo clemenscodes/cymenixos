@@ -9,8 +9,10 @@ let
       "bin"
       "share"
     ];
+    caches = [ "/nix/store/cache-program/bin/cache" ];
   };
   script = environment.postBuild;
+  cache_pattern = "[^%]*/nix/store/cache-program/bin/cache \"[$]out\"[^%]*";
   font_pattern = "[^%]*fc-cache --sysroot \"\\$font_root\"[^%]*";
   font_cache_pattern = "[^%]*mkdir --parents \"\\$font_root/usr/lib/fontconfig/cache\"[^%]*";
   link_pattern =
@@ -23,6 +25,11 @@ in
   {
     name = "the environment leaves out every unit of systemd the programs bring";
     outcome = match unit_pattern script != null;
+    expectation = true;
+  }
+  {
+    name = "the environment runs every program of the caches with its own path";
+    outcome = match cache_pattern script != null;
     expectation = true;
   }
   {

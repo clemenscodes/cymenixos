@@ -8,6 +8,7 @@ let
     type
     ;
   inherit (structure) field;
+  inherit (cymenixos.process.structures) duration;
   actions = structure "login actions" {
     lock = field type.text { };
     suspension = field type.text { };
@@ -43,9 +44,20 @@ let
     machine = field control_action { default = "suspension"; };
     dock = field control_action { default = "inaction"; };
   };
+  keys = structure "login keys" {
+    power = field control_action { default = "power_off"; };
+    suspension = field control_action { default = "suspension"; };
+    hibernation = field control_action { default = "hibernation"; };
+    reboot = field control_action { default = "reboot"; };
+  };
+  idle = structure "login idle" {
+    action = field control_action { default = "inaction"; };
+    delay = field duration { default.milliseconds = 1800000; };
+  };
   control_actions = structure "login control actions" {
     lid_switch = field lid_switch { default = { }; };
-    power_key = field control_action { default = "power_off"; };
+    keys = field keys { default = { }; };
+    idle = field idle { default = { }; };
   };
 in
 port {

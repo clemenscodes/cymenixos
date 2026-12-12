@@ -1,11 +1,12 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) elem elemAt;
+  inherit (builtins) elem elemAt match;
   shutdown = import ../. {
     busybox = "/busybox";
     coreutils = "/coreutils";
     kexec-tools = "/kexec-tools";
     inherit (cymenixos) process;
+    termination_delay = "2";
     util-linux = "/util-linux";
   };
   argument_text = argument: argument.text;
@@ -88,5 +89,15 @@ in
         environment = { };
       }
     ];
+  }
+  {
+    name = "the termination waits the delay it receives between the signals TERM and KILL";
+    outcome =
+      let
+        termination = elemAt shutdown.steps 0;
+        inherit (elemAt termination.invocation.arguments 2) text;
+      in
+      match ".*killall5 -15\n[^\n]*sleep 2\n[^\n]*killall5 -9\n.*" text;
+    expectation = [ ];
   }
 ]

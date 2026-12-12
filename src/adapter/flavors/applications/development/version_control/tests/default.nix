@@ -54,6 +54,55 @@ in
     };
   }
   {
+    name = "the version control leaves every behaviour to its adapter by default";
+    outcome = {
+      inherit (settings)
+        branches
+        pulling
+        pushing
+        text
+        credentials
+        ;
+    };
+    expectation = {
+      branches.default = null;
+      pulling.strategy = null;
+      pushing = {
+        target = null;
+        upstream = null;
+      };
+      text = {
+        whitespace.errors = [ ];
+        line_ending.conversion = null;
+      };
+      credentials.store = null;
+    };
+  }
+  {
+    name = "a signature signs no subject by default";
+    outcome =
+      (filling {
+        type = version_control.settings;
+        value.signature.key = "ABCD1234";
+      }).signature.subjects;
+    expectation = [ ];
+  }
+  {
+    name = "a signature signs only commits and tags";
+    outcome = errors {
+      signature = {
+        key = "ABCD1234";
+        subjects = [ "push" ];
+      };
+    };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a strategy of pulling is one the version control knows";
+    outcome = errors { pulling.strategy = "squash"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
     name = "an author with a name and a mail address conforms";
     outcome = errors { inherit author; };
     expectation = [ ];

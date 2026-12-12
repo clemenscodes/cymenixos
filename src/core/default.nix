@@ -20,6 +20,9 @@ let
   applications = import ./applications { inherit module_system; };
   secrets = import ./secrets { inherit module_system; };
   appearance = import ./appearance { inherit module_system; };
+  desktop = import ./desktop { inherit module_system process; };
+  region = import ./region { inherit module_system; };
+  input = import ./input { inherit module_system; };
   concern = import ./concern { inherit module_system error; };
 in
 {
@@ -41,6 +44,9 @@ in
     secrets
     applications
     appearance
+    desktop
+    region
+    input
     concern
     ;
 }

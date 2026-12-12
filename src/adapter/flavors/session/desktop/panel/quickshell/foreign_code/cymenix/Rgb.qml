@@ -1,13 +1,13 @@
 pragma Singleton
 
-// RGB lighting through the rgb-* commands of the cymenixos rgb module (OpenRGB SDK servers).
+// Lighting through the commands of the lighting of the machine (Settings.panel.lighting).
 //
-//   Rgb.available  — the rgb-* commands exist on this machine
-//   Rgb.on         — lighting is on (declared modes) or off
-//   Rgb.brightness — global brightness in percent; only devices whose effects have a
-//                    brightness range follow it, the others only switch on and off
+//   Rgb.available: the lighting answered its status command
+//   Rgb.on: lighting is on (declared modes) or off
+//   Rgb.brightness: global brightness in percent; only devices whose effects have a
+//   brightness range follow it, the others only switch on and off
 //
-// The state file of rgb-control is the source of truth, so keybinds, timers and the bar
+// The state of the lighting is the source of truth, so keybinds, timers and the bar
 // agree; it is polled to pick up changes made elsewhere.
 import QtQuick
 import Quickshell.Io
@@ -26,7 +26,7 @@ QtObject {
     function toggle() {
         if (runProc.running) return
         root.on = !root.on
-        root._run(["rgb-toggle"])
+        root._run(["sh", "-c", Settings.panel.lighting.toggle])
     }
 
     function changeBrightness(delta) {
@@ -49,7 +49,7 @@ QtObject {
         if (root._pendingBrightness < 0) return
         const value = root._pendingBrightness
         root._pendingBrightness = -1
-        root._run(["rgb-brightness", String(value)])
+        root._run(["sh", "-c", Settings.panel.lighting.brightness + " " + String(value)])
     }
 
     function _parse(text) {
@@ -76,7 +76,7 @@ QtObject {
 
     readonly property Process _statusProc: Process {
         id: statusProc
-        command: ["rgb-status"]
+        command: Settings.panel.lighting !== null ? ["sh", "-c", Settings.panel.lighting.status] : []
         stdout: StdioCollector {
             onStreamFinished: { if (!root._parse(this.text)) root.available = false }
         }
@@ -84,7 +84,7 @@ QtObject {
 
     readonly property Timer _poll: Timer {
         running: Widgets.lighting
-        interval: 5000
+        interval: Settings.panel.intervals.lighting.milliseconds
         repeat: true
         triggeredOnStart: true
         onTriggered: { if (!runProc.running && !statusProc.running) statusProc.running = true }

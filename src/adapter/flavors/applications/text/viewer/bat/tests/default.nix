@@ -84,6 +84,7 @@ in
     expectation.application = {
       command = "bat --color=always";
       desktop_entry = null;
+      window_class = null;
       media_types = [ "text/plain" ];
     };
   }

@@ -72,6 +72,8 @@ let
     head
       (received_value { } "session.account_services").services.login;
   machine_service = head (received_value machine "startup.init").services;
+  network_source =
+    arguments: file_source arguments "/etc/containers/networks/podman.json";
   file_paths =
     arguments: map (file: file.path) (hierarchy arguments).configuration_files;
   file_source =
@@ -181,14 +183,16 @@ in
     };
   }
   {
-    name = "the containers of the machine resolve the names of each other";
+    name = "podman of the machine states its default network in its own file";
     outcome = {
       paths = file_paths machine;
-      network = file_source machine "/etc/containers/networks/podman.json";
+      network = store_name (
+        file_source machine "/etc/containers/networks/podman.json"
+      );
     };
     expectation = {
       paths = account_files ++ [ "/etc/containers/networks/podman.json" ];
-      network = "${../foreign_code/podman.json}";
+      network = "podman.json";
     };
   }
   {
@@ -293,5 +297,73 @@ in
     name = "a setting that podman does not declare is refused";
     outcome = setting_variants { runtime = "crun"; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "podman names its bridge podman0 and resolves no names by default";
+    outcome =
+      (filling {
+        type = podman.settings;
+        value = { };
+      }).network;
+    expectation = {
+      bridge = "podman0";
+      name_resolution = "omission";
+    };
+  }
+  {
+    name = "podman of the machine hands its bridge to the firewall";
+    outcome =
+      map
+        (arguments: (received_value arguments "network.protection.firewall").bridges)
+        [
+          machine
+          (machine // { settings.network.bridge = "containers0"; })
+        ];
+    expectation = [
+      [ "podman0" ]
+      [ "containers0" ]
+    ];
+  }
+  {
+    name = "a bridge, a resolution of names and a subnet change the network";
+    outcome = map (arguments: network_source arguments == network_source machine) [
+      (machine // { settings.network.bridge = "containers0"; })
+      (machine // { settings.network.name_resolution = "activation"; })
+      {
+        engine = machine.engine // {
+          network.subnets = [
+            {
+              address = "10.89.0.0/16";
+              gateway = "10.89.0.1";
+            }
+          ];
+        };
+      }
+    ];
+    expectation = [
+      false
+      false
+      false
+    ];
+  }
+  {
+    name = "the default subnet of podman equals the subnet it states";
+    outcome =
+      network_source machine == network_source {
+        engine = machine.engine // {
+          network.subnets = [
+            {
+              address = "10.88.0.0/16";
+              gateway = "10.88.0.1";
+            }
+          ];
+        };
+      };
+    expectation = true;
+  }
+  {
+    name = "a resolution of names that guesses is no state";
+    outcome = setting_variants { network.name_resolution = "guess"; };
+    expectation = [ "type_mismatch" ];
   }
 ]

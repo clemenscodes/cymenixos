@@ -3,15 +3,30 @@
 The adapter `mullvad` of the port `flavors.(flavor).network.virtual_private_network`: the
 daemon of Mullvad as the service `mullvad_daemon`, and the service `mullvad_setup`, which waits
 for the daemon, logs in with the account in the file `account_file` names unless the daemon
-already knows that account, switches on auto-connect, switches lockdown mode on where its setting `lockdown` is true and
-off where it is false, the default, sends IPv6 through the tunnel where its setting
-`tunnel_ipv6` is true, the default, since the firewall of Mullvad refuses every connection over
-IPv6 outside the tunnel, so a host that resolves to an address of IPv6 first stays reachable, keeps the local network reachable where
-the `local_network` of the port is `access` and blocks it where it is `isolation`, blocks the kinds
-of content that `blocked_content` names in the DNS of Mullvad, among `advertisements`,
-`trackers`, `malware`, `gambling`, `adult_content` and `social_media`, and reconnects once, as the daemon does
-not reconnect after a suspend by itself. It then rests, so the service manager does not restart
-it. Every step after the wait is the program `mullvad-configuration`, and where it ends with an
+already knows that account, switches auto-connect on where the `connection.start` of the port is
+`automatic` and off where it is `manual`, the default, switches lockdown mode on where its setting
+`lockdown` is true and off where it is false, the default, keeps the local network reachable where
+the `local_network` of the port is `access` and blocks it where it is `isolation`, and blocks the
+kinds of content that `blocked_content` names in the DNS of Mullvad, among `advertisements`,
+`trackers`, `malware`, `gambling`, `adult_content` and `social_media`.
+
+Its setting `tunnel.internet_protocol_version_6` is true by default and sends IPv6 through the
+tunnel, since the firewall of Mullvad refuses every connection over IPv6 outside the tunnel, so a
+host that resolves to an address of IPv6 first stays reachable. Its settings
+`tunnel.quantum_resistance`, `tunnel.traffic_analysis_defense`, which is DAITA, and
+`tunnel.obfuscation`, among `automation`, `absence`, `wireguard_port`,
+`transmission_control_encapsulation`, `shadowsocks`, `quic` and
+`lightweight_wireguard_obfuscation`, and its settings of the `relay`, its `location` by its
+`country`, `city` and `host`, its `providers`, its `ownership`, `possession` for the relays Mullvad
+owns or `rental` for rented ones, and its `multihop` with the location of its `entry`, are none by
+default, so the setup leaves each of them to the state of the daemon, and set it where they are
+stated.
+
+Where `connection.start` is `automatic`, the setup connects. Where its setting `reconnection`
+states a `pause`, 100 milliseconds unless it states another, the setup disconnects first and
+connects again after that pause, since the daemon does not reconnect after a suspend by itself;
+it does not by default, and a reconnection beside a `manual` start is refused, since the setup
+never connects then. It then rests, so the service manager does not restart it. Every step after the wait is the program `mullvad-configuration`, and where it ends with an
 error, as when the daemon cannot reach the API of Mullvad without a network, the setup runs it
 again five seconds later and keeps running meanwhile, so the machine logs in with the account of
 the file as soon as its network comes up, and a setup without a network never restarts every

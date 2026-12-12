@@ -58,6 +58,26 @@ let
   marker_step =
     program: name: predecessors:
     program_step name program [ ] predecessors;
+  fraction_text =
+    remainder: unit:
+    let
+      scale = 1000000;
+      digits = builtins.substring 1 6 (toString (scale + remainder * scale / unit));
+      significant = builtins.match "(.*[^0])0*" digits;
+    in
+    builtins.head significant;
+  quotient_text =
+    milliseconds: unit:
+    let
+      whole = milliseconds / unit;
+      remainder = milliseconds - whole * unit;
+    in
+    if remainder == 0 then
+      toString whole
+    else
+      "${toString whole}.${fraction_text remainder unit}";
+  seconds_text = duration: quotient_text duration.milliseconds 1000;
+  minutes_text = duration: quotient_text duration.milliseconds 60000;
 in
 {
   structures = {
@@ -75,5 +95,7 @@ in
     step
     program_step
     marker_step
+    seconds_text
+    minutes_text
     ;
 }

@@ -23,7 +23,12 @@ let
       };
       inherit settings;
       contributions = [ ];
-      dependencies.firmware = { inherit start; };
+      dependencies = {
+        firmware = { inherit start; };
+        flavors.settings.default_flavor = "desktop";
+        themes = { };
+        fonts.monospace = { };
+      };
     };
   inherit ((outcome "boot_sector").interface.installation) optical_disc;
 in
@@ -73,7 +78,7 @@ in
     outcome = map cymenixos.error.description (outcome "grub_configuration").errors;
     expectation = [
       (
-        "adapter: expected a firmware that starts the boot sector, as BIOS, "
+        "adapter: expected a firmware that starts the boot sector, "
         + "found a firmware that starts the grub_configuration"
       )
     ];

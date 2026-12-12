@@ -1,6 +1,12 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) elem toString;
+  inherit (builtins)
+    elem
+    mapAttrs
+    readFile
+    substring
+    toString
+    ;
   inherit (cymenixos)
     adapter
     contribution
@@ -17,6 +23,22 @@ let
   inherit (packages.lib) optional optionalString;
   inherit (storage.structures) disk_place partition_place;
   archive = linux.early_archive { inherit packages process storage; };
+  opaque_color = color: substring 1 6 color;
+  opaque_colors = mapAttrs (_: opaque_color);
+  opaque_palette =
+    palette:
+    let
+      inherit (palette) terminal;
+    in
+    palette
+    // {
+      background = opaque_color palette.background;
+      foreground = opaque_color palette.foreground;
+      terminal = terminal // {
+        regular_colors = opaque_colors terminal.regular_colors;
+        bright_colors = opaque_colors terminal.bright_colors;
+      };
+    };
   accepted_starts = [
     "boot_sector"
     "efi_application"
@@ -44,7 +66,7 @@ let
         "firmware_entries"
         flavor
       ];
-      expectation = "a bootloader that places an entry of the firmware, as grub_efi";
+      expectation = "a bootloader that places an entry of the firmware";
       finding = "limine, which places none";
     };
   volume_error =
@@ -61,7 +83,7 @@ let
   measurement_error = error.mismatch.type {
     path = [ "measured_programs" ];
     expectation =
-      "a bootloader that predicts the measurements of its start, as grub_efi, so a key sealed"
+      "a bootloader that predicts the measurements of its start, so a key sealed"
       + " to them is released";
     finding = "limine, which predicts none, so nothing would be sealed";
   };
@@ -80,6 +102,9 @@ adapter {
   settings = structure "limine" {
     efi_system = structure.field (type.option partition_place) { default = null; };
     bios_boot = structure.field (type.option disk_place) { default = null; };
+    appearance = structure.field cymenixos.appearance.structures.exception {
+      default = { };
+    };
   };
   implementation =
     {
@@ -92,6 +117,22 @@ adapter {
     let
       inherit (dependencies.firmware) start;
       inherit (node) files menu;
+      default_flavor = dependencies.flavors.settings.default_flavor;
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
+        interface = dependencies.themes.${default_flavor} or null;
+        exception = settings.appearance.theme;
+        path = [
+          "appearance"
+          "theme"
+        ];
+      };
+      theme = theme_concern.value;
+      terminal_text = optionalString (theme != null) (
+        cymenixos.appearance.palette_text (opaque_palette theme.palette) (
+          readFile ./foreign_code/terminal.conf
+        )
+      );
       firmware_entries = contribution.values [ "firmware_entries" ] contributions;
       system_place = settings.efi_system;
       stated_mount_point =
@@ -103,7 +144,8 @@ adapter {
             file_systems = contribution.values [ "file_systems" ] contributions;
           };
       errors =
-        optional (!(elem start accepted_starts)) (start_error start)
+        theme_concern.errors
+        ++ optional (!(elem start accepted_starts)) (start_error start)
         ++ map firmware_entry_error firmware_entries
         ++ optional (
           contribution.values [ "measured_programs" ] contributions != [ ]
@@ -139,7 +181,8 @@ adapter {
             path = menu_path files.mount_point;
             header = ''
               timeout: ${toString menu.timeout}
-            '';
+            ''
+            + terminal_text;
             entry_template = ''
               /@title@
                   protocol: linux

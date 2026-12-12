@@ -1,18 +1,28 @@
 # Theme
 
 The port `flavors.(flavor).appearance.theme`: the theme every program of a flavor shows, defined
-once, so a person who changes it changes it for every program. It has no settings: the theme is
-the adapter, and the adapter states its own variants. Its interface offers what every program
-reads of it:
+once, so a person who changes it changes it for every program. The theme is the adapter, and the
+adapter states its own variants. The port has one setting, its `shape`, the `corner_radius` in
+pixels of every themed surface, none by default, so a program keeps its own rounding. Its
+interface offers what every program reads of it:
 
 - its `name`, such as `Catppuccin Macchiato`;
+- its `identity`, the names a program of icons, a greeter or a toolkit looks its variant up by:
+  the `family`, such as `catppuccin`, the `variant`, such as `macchiato`, and the name of the
+  `accent`, such as `blue`;
 - its `mode`, `dark_mode` or `light_mode`;
 - its `palette`, every color a program reads by its role: the `background` of a window, the
-  `foreground` of its text, the `accent`, the `selection`, a faint `border`, the `shadow`, the
-  darkest color, which inverted text uses, the `subtext`, a faint text, the `highlight`, the
+  `foreground` of its text, the `accent`, the `selection`, the `surface`, the raised background
+  of a toolbar, a tab strip or an input field, a faint `border`, the `shadow`, the darkest color,
+  which inverted text uses, the `subtext`, a faint text, the `hint`, a text fainter still, such
+  as the label of an inactive tab, the `highlight`, the `overlay`, a
+  translucent color in the form `#rrggbbaa` that dims what a surface on top of it covers, the
   `states` `error`, `success` and `warning`, and the colors of a `terminal`: its sixteen colors,
   eight `regular_colors` and eight `bright_colors`, the `borders` and the `tabs` of its windows,
-  the `focus` and the `rest`, and the colors of its `marks`.
+  the `focus` and the `rest`, and the colors of its `marks`; every other color is in the form
+  `#rrggbb`;
+- its `shape`, the corner radius of the port.
 
 The theme knows no program. Every program renders its own format from the palette and the mode,
-or keeps its own default where its format takes no colors.
+or keeps its own default where its format takes no colors. A role that keeps the native look of
+its program states `presence = "absence"` in the theme of its exception `appearance`.

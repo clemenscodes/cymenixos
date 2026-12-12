@@ -6,3 +6,10 @@ selects a list of adapters, side by side, such as the keyboards of Wooting besid
 maker. Each adapter names the devices of the resource kind `keyboard_configuration` to the device
 manager, so an account reaches them through a grant of `keyboard_configuration` with `use`, and
 gives the flavor the tools of its keyboards.
+
+Its interface states the `commands` of the keyboards of an adapter: the `profiles`, with the
+`listing`, a command that prints the profiles as one line of JSON, an object with the `text` of the
+active profile and a `tooltip` that lists every profile, the `forward_switch`, which switches to
+the profile after the active one, and the `backward_switch`, which switches to the one before it,
+so a panel or a binding of the desktop switches the profiles without knowing the tool of the
+keyboards.

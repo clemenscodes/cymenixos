@@ -9,6 +9,9 @@ for every address of the forge, the invocation of the program that hands the cre
 address to the version control, which writes them into its configuration. A forge reads the theme of
 the appearance of its user, `flavors.(flavor).appearance.theme`, where the flavor has one.
 
+The setting `protocol`, `ssh` or `https`, is the protocol through which every forge clones and
+pushes the repositories of the person, left to the client of the forge by default.
+
 The setting `appearance` is the exception of the appearance for the forges: every field of the
 theme, the cursor and the fonts it states replaces that of the flavor for them alone, and none is
 stated by default.

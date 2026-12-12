@@ -4,6 +4,7 @@ let
     cardinality
     cost
     port
+    ports
     structure
     type
     ;
@@ -34,9 +35,11 @@ port {
   adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
+  dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
   settings = structure "search" {
     paths = field paths { default = { }; };
     case = field case_matchings { default = "capital_distinction"; };
     lines = field lines { default = { }; };
+    appearance = field cymenixos.appearance.structures.exception { default = { }; };
   };
 }

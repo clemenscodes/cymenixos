@@ -4,8 +4,8 @@ The adapter `nix` of the port `flavors.(flavor).applications.package_manager`:
 nix as the package manager of one user. It needs the store of packages of its flavor,
 `flavors.(flavor).package_store`, whose daemon builds and keeps what the user installs. Its
 interface names the command `nix`, with no desktop entry and no media types. The shell of the user
-receives the alias `nix-repl-flake`, which evaluates the flake of the working directory in `nix
-repl`.
+receives every alias of the setting `aliases`, a map from the name of an alias to its command, none
+by default.
 
 The setting `machine.flake` names the directory of the flake of the machine, such as
 `/home/clemens/.local/src/nani`. Once the flake is stated, the session of the user receives the
@@ -27,11 +27,13 @@ to the home, which the shortcut `ne` of the manager of files opens. A flake outs
 flake, is no directory of the user.
 
 The home of its user receives `.config/nix/nix.conf`, which nix reads after the configuration of
-the machine. It includes every file of its `included_files` with `!include`, which nix skips while
-the file is absent, such as a secret with the access tokens that let nix fetch private flakes.
-The file `.config/nixpkgs/config.nix`, the only name nixpkgs reads in that directory, is the text
-of `foreign_code/nixpkgs`, which adds NUR at a pinned revision to the packages through
-`packageOverrides`.
+the machine. It states every option of the setting `configuration`, a map from the name of an
+option of nix to its value, such as `max-jobs = "4";`, in the order of their names, and then
+includes every file of its `included_files` with `!include`, which nix skips while the file is
+absent, such as a secret with the access tokens that let nix fetch private flakes. The setting
+`package_set.configuration` is the source of `.config/nixpkgs/config.nix`, the configuration
+nixpkgs reads when the person imports it outside a flake, such as a file that adds NUR to the
+packages through `packageOverrides`; without it the home has no such file.
 
 Every activation of the home removes `.nix-defexpr` and `.nix-profile` once the home is placed,
 the channels and the profile of the old ways of nix, which no home uses. `.cache/nix` survives a

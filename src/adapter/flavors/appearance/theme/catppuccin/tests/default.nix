@@ -20,7 +20,11 @@ let
       inherit value;
     };
   outcome =
-    value: catppuccin.implementation { settings = filled_settings value; };
+    value:
+    catppuccin.implementation {
+      node.shape.corner_radius = null;
+      settings = filled_settings value;
+    };
   interface = value: (outcome value).interface;
   flavor_interface = flavor: interface { inherit flavor; };
   flavor_names = [
@@ -169,13 +173,47 @@ in
     expectation = "#8aadf4";
   }
   {
-    name = "catppuccin offers its name, its mode and its palette alone";
+    name = "catppuccin offers its name, its identity, its mode, its palette and its shape alone";
     outcome = attrNames (interface { });
     expectation = [
+      "identity"
       "mode"
       "name"
       "palette"
+      "shape"
     ];
+  }
+  {
+    name = "the identity of catppuccin names its family, its flavor and its accent";
+    outcome =
+      (interface {
+        flavor = "mocha";
+        accent = "mauve";
+      }).identity;
+    expectation = {
+      family = "catppuccin";
+      variant = "mocha";
+      accent = "mauve";
+    };
+  }
+  {
+    name = "the surface of the palette is the mantle of the flavor";
+    outcome = (flavor_interface "macchiato").palette.surface;
+    expectation = "#1e2030";
+  }
+  {
+    name = "the overlay of the palette is the crust of the flavor at half its opacity";
+    outcome = (flavor_interface "macchiato").palette.overlay;
+    expectation = "#18192680";
+  }
+  {
+    name = "catppuccin keeps the corner radius the port states";
+    outcome =
+      (catppuccin.implementation {
+        node.shape.corner_radius = 8;
+        settings = filled_settings { };
+      }).interface.shape;
+    expectation.corner_radius = 8;
   }
   {
     name = "catppuccin contributes to no port";

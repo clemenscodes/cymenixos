@@ -12,9 +12,9 @@ let
   action_error = error.mismatch.type {
     path = [ "actions" ];
     expectation =
-      "no actions of the lid switch and the power key, "
+      "no actions of the lid switch, the keys and the idle state, "
       + "which agetty cannot realize";
-    finding = "actions of the lid switch and the power key";
+    finding = "actions of the lid switch, the keys and the idle state";
   };
 in
 adapter {

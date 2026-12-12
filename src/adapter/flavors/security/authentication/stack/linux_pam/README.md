@@ -19,31 +19,50 @@ contributes nothing.
 
 A service whose admission is `refusal` refuses every stage with `pam_deny`, after `pam_warn` leaves
 a warning in the log. A service whose admission is `passage` passes the accounts it names through
-`pam_succeed_if`, or every account from identifier 1000 on, behind `pam_nologin`, with `pam_permit`
-in place of a password, checks the account with `pam_unix`, refuses every change of a password and
-opens the session of every other service. Every service whose admission is `password` receives the
-stack of the password: `pam_rootok` first where root passes without its password, the check of the
-password with `pam_unix`, which accepts an empty password only where the service accepts one, and
-in the stage `session` the sessions of `pam_unix`, of `pam_env`, which gives every session the
+`pam_succeed_if`, or every account from the identifier `ordinary_account.identifier.minimum` of
+the port on, behind `pam_nologin`, with `pam_permit` in place of a password, checks the account
+with `pam_unix`, refuses every change of a password and opens the session of every other service.
+Every service whose admission is `password` receives the stack of the password: `pam_rootok` first
+where root passes without its password, the check of the password with `pam_unix`, which accepts
+an empty password only where the service accepts one, the change of a password with `pam_unix`,
+which hashes it with the `password.hash.algorithm` of the port and accepts an empty old password
+where the `password.emptiness` of the port is `acceptance`, after `pam_pwquality` of libpwquality
+checks the new password against the `password.quality` of the port where it states one, and in
+the stage `session` the sessions of `pam_unix`, of `pam_env`, which gives every session the
 variables of `/etc/environment` and of `/etc/security/pam_env.conf`, and of `pam_limits`, which
 applies the `limits` of the settings in `/etc/security/limits.conf`, each a `domain`, the `kind` of
 the limit, `soft_limit`, `hard_limit` or `soft_and_hard_limit`, its `item` and its `value`. A
 service that opens a login session also sets the login identity of the account through
 `pam_loginuid`. A service that keeps the record of the last login writes it with `pam_lastlog2` of
-util-linux into `/var/lib/lastlog`, a directory the activation creates.
+util-linux into `/var/lib/lastlog`, a directory the activation creates, and `pam_lastlog2` shows
+the last login unless the setting `login_record.display` of the adapter is `omission`.
 
-The adapter chooses the module of every kind of a factor and of a participant and its arguments
-itself, each from a package of its own: a factor of the kind `u2f` is `pam_u2f`, which reads the
-`key_file` of its settings and requests a touch, and one of the kind `yubico_otp` is `pam_yubico`
-in the `mode` of its settings, `client` with the `identifiers` it names or `challenge-response`.
-A participant of the kind `keyring` is `pam_gnome_keyring`, which takes the password in the stage
+Where the port states a `lockout`, `pam_faillock` counts the wrong passwords of every service of
+the password in `/var/run/faillock`: it refuses a locked account before the factors, records the
+error where `pam_unix` refuses the password and clears the record once the account passes, with
+its `attempts` as `deny`, its `interval` as `fail_interval` and its `duration` as `unlock_time`,
+in seconds, so a duration that is no whole number of seconds is an error at its path. Where the
+port states a `failure.delay`, `pam_faildelay` waits that long after a wrong password, and
+`pam_unix` and `pam_faillock` wait no delay of their own.
+
+Every factor and every participant names the module of PAM of the tool of its contributor, and
+the adapter loads that module and chooses its arguments from the kind and the settings of the
+kind, so it knows no tool of another adapter: a factor of the kind `u2f`, such as `pam_u2f`, reads the
+`key_file` of its settings as its `authfile` and requests a touch, with `cue` where its `cue` is
+`display`, `pinverification` and `userverification` as its `verification` states them, its
+`origin` where it names one and `nouserok` where its `unregistered_account` is `passage`; one of
+the kind `yubico_otp` is `pam_yubico` in the `mode` of its settings, `challenge-response`, or
+`client` with the `identifier` of its client as `id`, its `key_file` as `authfile` and its
+`servers` as `urllist`.
+A participant of the kind `keyring`, such as `pam_gnome_keyring`, takes the password in the stage
 `auth`, the new password with `use_authtok` in the stage `password` and starts its daemon with
-`auto_start` in the stage `session`; one of the kind `runtime_directory` is `pam_rundir`, which creates `/run/user/<uid>` at the first
-session of an account, names it in `XDG_RUNTIME_DIR` and removes it at its last; one of
-the kind `session_environment` is `pam_env` with the `file` of its settings as its `conffile` and
-no `/etc/environment`, after the registration with the login, so its values may name the variables
-the registration set, such as `XDG_RUNTIME_DIR`; and
-one of the kind `session_registration` is `pam_elogind`.
+`auto_start` in the stage `session`; one of the kind `runtime_directory`, such as `pam_rundir`,
+creates `/run/user/<uid>` at the first session of an account, names it in `XDG_RUNTIME_DIR` and
+removes it at its last; and one of the kind `session_registration`, such as `pam_elogind`,
+registers the session with the login. One of the kind `session_environment` names no module and
+is `pam_env` of Linux-PAM itself, with the `file` of its settings as its `conffile` and no
+`/etc/environment`, after the registration with the login, so its values may name the variables
+the registration set, such as `XDG_RUNTIME_DIR`.
 
 Every factor it receives is a module of the stage `auth` with the control `sufficient` in the
 stack of every service it applies to, in the order of its position, after `pam_rootok` and before

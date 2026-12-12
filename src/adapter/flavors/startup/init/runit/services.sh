@@ -58,7 +58,9 @@ retire_service() {
 }
 restart_service() {
   local service_status
-  service_status=$(sv status "$1" 2>&1) || true
+  if ! service_status=$(sv status "$1" 2>&1); then
+    return 0
+  fi
   case "$service_status" in
     run:*) ;;
     *) return 0 ;;

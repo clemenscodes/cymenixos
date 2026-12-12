@@ -105,7 +105,7 @@ PanelWindow {
         height: menu.cardHeight
         color: Theme.defaultBg
         radius: Theme.pillRadius
-        border.color: Theme.activeBg
+        border.color: Theme.borderColor
         border.width: 1
 
         MouseArea {

@@ -539,7 +539,10 @@ let
         directories.adapter = "xdg_user_dirs";
       };
       media = {
-        player.adapter = [ "mpv" ];
+        player = {
+          adapter = [ "mpv" ];
+          adapters.mpv.bindings.h = "seek -5";
+        };
         music.server.adapter = [ "mpd" ];
       };
       keys.agent.adapter = "gnupg";

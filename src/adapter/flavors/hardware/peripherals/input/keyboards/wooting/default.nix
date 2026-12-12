@@ -65,6 +65,12 @@ let
     name = "keyboard_configuration";
     matches = map vendor_match vendors;
   };
+  switch_program = "${wootswitch}/bin/wootswitch";
+  profile_commands = {
+    listing = "${switch_program} list --waybar";
+    forward_switch = "${switch_program} switch --next";
+    backward_switch = "${switch_program} switch --previous";
+  };
 in
 adapter {
   port = ports.flavors.hardware.peripherals.input.keyboards;
@@ -74,6 +80,7 @@ adapter {
     ports.flavors.base.hierarchy
   ];
   implementation = _: {
+    interface.commands.profiles = profile_commands;
     contributions = [
       (contribution ports.flavors.hardware.devices { kinds = [ keyboard_kind ]; })
       (contribution ports.flavors.base.hierarchy {

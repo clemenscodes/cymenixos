@@ -1,13 +1,18 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) mapAttrs;
   inherit (cymenixos)
+    dependency
     filling
+    table
     type
     ;
   inherit (cymenixos.tree.ports.flavors.session.desktop.lock) idle;
   marker_name = marker: marker.name;
-  dependency_key = _: dependency: dependency.port.key;
+  place_name = place: place.name;
+  place_key = place: {
+    inherit (place.type) variant;
+    inherit ((place.type.element or place.type).port) key;
+  };
   errors =
     value:
     map (settings_error: settings_error.variant) (
@@ -43,26 +48,83 @@ in
     expectation = null;
   }
   {
-    name = "the idle timer locks through the login and its lock screen";
-    outcome = mapAttrs dependency_key idle.dependencies;
+    name =
+      "the idle timer locks through the login and its lock screen, "
+      + "switches the display through the desktop and warns through the notifications";
+    outcome = table place_name place_key (dependency.places idle.dependencies);
     expectation = {
-      login = "flavors.(flavor).session.login";
-      screen = "flavors.(flavor).session.desktop.lock.screen";
+      login = {
+        variant = "adapter";
+        key = "flavors.(flavor).session.login";
+      };
+      screen = {
+        variant = "adapter";
+        key = "flavors.(flavor).session.desktop.lock.screen";
+      };
+      desktop = {
+        variant = "option";
+        key = "flavors.(flavor).session.desktop";
+      };
+      notifications = {
+        variant = "option";
+        key = "flavors.(flavor).session.desktop.notifications";
+      };
+      panels = {
+        variant = "map";
+        key = "flavors.(flavor).session.desktop.panel";
+      };
     };
   }
   {
-    name = "the idle timer waits fifty minutes by default";
-    outcome = filled_settings.timeout.seconds;
-    expectation = 3000;
+    name = "the idle timer states no stage and no lock before sleep by default";
+    outcome = filled_settings;
+    expectation = {
+      stages = {
+        dimming = null;
+        lock = null;
+        display = null;
+        suspension = null;
+      };
+      sleep.lock = "absence";
+    };
   }
   {
-    name = "the timeout of the idle timer counts seconds, never a text";
-    outcome = errors { timeout.seconds = "long"; };
+    name = "a stage of the idle timer waits a duration, never a count of seconds";
+    outcome = errors { stages.lock.delay = 3000; };
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the timeout of the idle timer states nothing beside its seconds";
-    outcome = errors { timeout.minutes = 5; };
+    name = "a stage of the idle timer states its delay";
+    outcome = errors { stages.display = { }; };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "the dimming of the idle timer states its reduction";
+    outcome = errors { stages.dimming.delay.milliseconds = 60000; };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a warning of the idle timer states its delay and its message";
+    outcome = errors {
+      stages.lock = {
+        delay.milliseconds = 60000;
+        warning.delay.milliseconds = 30000;
+      };
+    };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "the suspension of the idle timer ignores a player by default";
+    outcome =
+      (filling {
+        type = idle.settings;
+        value.stages.suspension.delay.milliseconds = 60000;
+      }).stages.suspension.playback_exception;
+    expectation = "absence";
+  }
+  {
+    name = "the idle timer has no timeout beside its stages";
+    outcome = errors { timeout.seconds = 3000; };
     expectation = [ "field_excess" ];
   }
 ]

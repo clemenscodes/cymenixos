@@ -12,9 +12,12 @@ let
   implementation =
     value:
     thinkpad.implementation {
-      node.charge = {
-        start = 75;
-        stop = 80;
+      node = {
+        charge = {
+          start = 75;
+          stop = 80;
+        };
+        device = "BAT1";
       };
       settings = filling {
         type = thinkpad.settings;
@@ -93,5 +96,10 @@ in
     name = "thinkpad refuses a recognition beside firmware and assertion";
     outcome = setting_variants { recognition = "guess"; };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "thinkpad offers the battery of the node as its device";
+    outcome = (implementation { }).interface.device;
+    expectation = "BAT1";
   }
 ]

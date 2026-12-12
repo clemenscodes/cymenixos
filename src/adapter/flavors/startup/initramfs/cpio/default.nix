@@ -69,6 +69,15 @@ let
     inherit (file) source;
     target = file.path;
   };
+  rescue_shell = cymenixos.linux.rescue_shell.program;
+  rescue_invocations = {
+    omission = null;
+    shell = process.invocation rescue_shell [ ];
+  };
+  rescue_contents = {
+    omission = [ ];
+    shell = [ { source = rescue_shell; } ];
+  };
 in
 adapter {
   port = ports.flavors.startup.initramfs;
@@ -167,7 +176,7 @@ adapter {
             (process.argument.kernel_parameter "init")
           ];
         };
-        rescue = process.invocation cymenixos.linux.rescue_shell.program [ ];
+        rescue = rescue_invocations.${node.rescue};
       };
       fixed_contents = [
         {
@@ -179,7 +188,9 @@ adapter {
         { source = util-linux; }
         { source = kmod; }
         { source = busybox; }
-        { source = cymenixos.linux.rescue_shell.program; }
+      ]
+      ++ rescue_contents.${node.rescue}
+      ++ [
         { source = modules_closure; }
         {
           source = "${modules_closure}/lib/modules";

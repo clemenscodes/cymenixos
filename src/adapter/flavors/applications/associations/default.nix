@@ -16,7 +16,9 @@ let
     development
     documents
     files
+    games
     images
+    mail
     media
     text
     ;
@@ -30,10 +32,12 @@ let
       viewer = role documents.viewer;
     };
     files.manager = role files.manager;
+    games.launchers = role games.launchers;
     images = {
       editor = role images.editor;
       viewer = role images.viewer;
     };
+    mail.clients = role mail.clients;
     media.player = role media.player;
     package_manager = role applications.package_manager;
     terminal = role applications.terminal;

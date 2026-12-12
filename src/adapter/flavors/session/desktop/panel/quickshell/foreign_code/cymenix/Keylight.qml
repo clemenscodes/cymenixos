@@ -143,7 +143,7 @@ QtObject {
 
     readonly property Timer _poll: Timer {
         running: Widgets.keyLights
-        interval: 5000
+        interval: Settings.panel.intervals.key_lights.milliseconds
         repeat: true
         triggeredOnStart: true
         onTriggered: { if (!runProc.running && !statusProc.running) statusProc.running = true }

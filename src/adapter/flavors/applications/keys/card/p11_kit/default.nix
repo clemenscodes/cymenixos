@@ -14,12 +14,11 @@ let
     lib
     p11-kit
     writeShellApplication
-    yubico-piv-tool
     ;
-  inherit (lib) getExe optional;
-  inherit (builtins) attrValues catAttrs concatLists;
+  inherit (builtins) attrNames filter head;
+  inherit (lib) getExe optional optionals;
+  inherit (structure) option_field;
   inherit (ports) preferences;
-  card_token = "pkcs11:model=YubiKey%20YK5";
   card_server = writeShellApplication {
     name = "card-server";
     runtimeInputs = [
@@ -31,10 +30,23 @@ let
       install --directory --mode 0700 "$server_directory"
       rm --force "$server_directory/pkcs11"
       exec p11-kit server --foreground \
-        --provider ${yubico-piv-tool}/lib/libykcs11.so \
-        --name "$server_directory/pkcs11" ${card_token}
+        --name "$server_directory/pkcs11" "$@"
     '';
   };
+  provider_arguments =
+    provider:
+    optionals (provider != null) [
+      "--provider"
+      provider
+    ];
+  token_provider =
+    tokens:
+    let
+      token_module = name: tokens.${name}.pkcs11_module;
+      module_presence = module: module != null;
+      modules = filter module_presence (map token_module (attrNames tokens));
+    in
+    if modules == [ ] then null else head modules;
   forwarded_directories = writeShellApplication {
     name = "card-forwarded-directories";
     runtimeInputs = [ coreutils ];
@@ -50,18 +62,27 @@ adapter {
   port = ports.flavors.applications.keys.card;
   name = "p11_kit";
   receivers = [ preferences ];
-  dependencies = {
-    remote_shells = type.map (type.adapter ports.flavors.applications.remote.shell);
+  settings = structure "p11_kit" {
+    provider = option_field type.text;
   };
-  settings = structure "p11_kit" { };
   implementation =
-    { dependencies, ... }:
+    {
+      node,
+      settings,
+      dependencies,
+      ...
+    }:
     let
-      remote_shells = attrValues dependencies.remote_shells;
-      forwarded_cards = concatLists (catAttrs "aliases" remote_shells);
+      provider =
+        if settings.provider == null then
+          token_provider dependencies.hardware_tokens
+        else
+          settings.provider;
+      server_arguments = provider_arguments provider ++ [ node.token ];
+      forwarded_cards = node.forwardings.origins;
       server_service = {
         name = "card_server";
-        invocation = process.invocation (getExe card_server) [ ];
+        invocation = process.invocation (getExe card_server) server_arguments;
       };
       directory_service = {
         name = "card_forwarded_directories";
@@ -69,6 +90,10 @@ adapter {
       };
     in
     {
+      interface.sockets = {
+        local = "p11-kit/pkcs11";
+        forwarding_directory = "p11-kit-remote";
+      };
       contributions = [
         (contribution preferences {
           session.services.login = [

@@ -1,6 +1,11 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) readFile replaceStrings;
+  inherit (builtins)
+    head
+    readFile
+    replaceStrings
+    split
+    ;
   inherit (cymenixos.packages)
     buildEnv
     callPackage
@@ -17,9 +22,13 @@ let
     util-linux
     writeShellApplication
     writeText
-    xdg-utils
     ;
-  inherit (lib) concatMapStrings concatMapStringsSep optional;
+  inherit (lib)
+    concatMapStrings
+    concatMapStringsSep
+    optional
+    optionalString
+    ;
   inherit (cymenixos)
     adapter
     contribution
@@ -41,6 +50,17 @@ let
     network = "Yes";
   };
   listen_line = address: "Listen ${address}\n";
+  locale_lines =
+    locale:
+    let
+      language = head (split "[.@]" locale.language_tag);
+    in
+    ''
+      DefaultLanguage ${language}
+
+      DefaultPaperSize ${locale.paper}
+
+    '';
   allow_line = address: "  Allow ${address}";
   additional_backends = linkFarm "additional-cups-backends" [
     {
@@ -209,6 +229,14 @@ adapter {
     let
       inherit (settings) drivers;
       inherit (node) addresses;
+      locale_concern = cymenixos.concern {
+        port = ports.flavors.identity.locale;
+        interface = dependencies.locale;
+        exception = node.locale;
+        path = [ "locale" ];
+      };
+      locale = locale_concern.value;
+      locale_text = optionalString (locale != null) (locale_lines locale);
       printer_discovery = dependencies.service_discovery != null;
       discovery_packages = optional printer_discovery cups-browsed;
       cups_programs = buildEnv {
@@ -240,7 +268,7 @@ adapter {
 
         Browsing ${browsing_texts.${node.browsing}}
 
-        WebInterface Yes
+        ${locale_text}WebInterface Yes
 
         LogLevel info
 
@@ -312,6 +340,7 @@ adapter {
       ];
     in
     {
+      inherit (locale_concern) errors;
       contributions = [
         (contribution ports.flavors.network.protection.firewall {
           inherit openings;
@@ -348,7 +377,6 @@ adapter {
           programs = [
             cups
             cups_programs
-            xdg-utils
             cups-pk-helper
           ]
           ++ discovery_packages;

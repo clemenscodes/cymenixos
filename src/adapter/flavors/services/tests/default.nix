@@ -48,7 +48,7 @@ in
     expectation = {
       hour = null;
       minute = 0;
-      delay_bound_seconds = 0;
+      delay_bound.milliseconds = 0;
     };
   }
   {
@@ -57,7 +57,7 @@ in
     expectation = {
       hour = 3;
       minute = 0;
-      delay_bound_seconds = 0;
+      delay_bound.milliseconds = 0;
     };
   }
 ]

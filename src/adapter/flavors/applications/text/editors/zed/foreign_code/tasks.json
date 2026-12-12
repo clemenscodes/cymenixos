@@ -1,7 +1,7 @@
 [
   {
     "allow_concurrent_runs": true,
-    "command": "@editor@ \"$(@television@ files)\"",
+    "command": "@editor@ \"$(@files@)\"",
     "cwd": "$ZED_WORKTREE_ROOT",
     "hide": "always",
     "label": "file_finder",
@@ -20,7 +20,7 @@
   },
   {
     "allow_concurrent_runs": true,
-    "command": "@editor@ \"$(@television@ text)\"",
+    "command": "@editor@ \"$(@lines@)\"",
     "cwd": "$ZED_WORKTREE_ROOT",
     "hide": "always",
     "label": "fulltext_search",
@@ -39,7 +39,7 @@
   },
   {
     "allow_concurrent_runs": true,
-    "command": "@editor@ \"$(@television@ text -i \"$ZED_SELECTED_TEXT\")\"",
+    "command": "@editor@ \"$(@lines@ \"$ZED_SELECTED_TEXT\")\"",
     "cwd": "$ZED_WORKTREE_ROOT",
     "hide": "always",
     "label": "find_selected_text",

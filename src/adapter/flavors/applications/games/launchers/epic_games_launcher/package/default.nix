@@ -44,9 +44,12 @@
   vulkan_loader,
   wayland,
   web_engine,
-  xkeyboard-config,
+  keyboard_registry ? null,
 }:
 let
+  registry_argument = lib.optionalString (
+    keyboard_registry != null
+  ) " \\\n  --set-default XKB_CONFIG_ROOT ${keyboard_registry}";
   installer_host = "https://launcher-public-service-prod06.ol.epicgames.com";
   installer_location = "${installer_host}/launcher/api/installer/download";
   wine_libraries = [
@@ -120,8 +123,7 @@ stdenv.mkDerivation {
       } \
       --prefix GIO_EXTRA_MODULES : ${glib-networking}/lib/gio/modules \
       --prefix XDG_DATA_DIRS : ${schemas} \
-      --prefix PATH : ${lib.makeBinPath [ python3 ]} \
-      --set-default XKB_CONFIG_ROOT ${xkeyboard-config}/share/X11/xkb
+      --prefix PATH : ${lib.makeBinPath [ python3 ]}${registry_argument}
   '';
   meta = {
     description = "The Epic Games Launcher of Epic Games for Linux";

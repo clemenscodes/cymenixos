@@ -1,20 +1,69 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) concatMap concatStringsSep;
-  inherit (cymenixos.packages) sudo writeText;
-  inherit (cymenixos) adapter contribution ports;
+  inherit (builtins) attrNames concatMap concatStringsSep;
+  inherit (cymenixos.packages) lib sudo writeText;
+  inherit (lib) optional;
+  inherit (cymenixos)
+    adapter
+    contribution
+    ports
+    structure
+    type
+    ;
+  inherit (structure) field;
+  inherit (cymenixos.process.structures) duration;
   inherit (cymenixos.permission.resources) machine_authority;
-  elevation_groups = {
-    confirmation = "wheel";
-    conjunction = "sudo_conjunction";
-    passage = "sudo_passage";
+  groups = structure "sudo groups" {
+    confirmation = field type.text { default = "wheel"; };
+    conjunction = field type.text { default = "sudo_conjunction"; };
+    passage = field type.text { default = "sudo_passage"; };
   };
+  lecture_values = {
+    omission = "never";
+    first_elevation = "once";
+    every_elevation = "always";
+  };
+  lecture = type.enumeration (attrNames lecture_values);
+  timestamp_scopes = {
+    terminal = "tty";
+    parent_process = "ppid";
+    account = "global";
+    kernel = "kernel";
+  };
+  prompt = structure "sudo prompt" {
+    timeout = field (type.option duration) { default = null; };
+  };
+  timestamp = structure "sudo timestamp" {
+    scope = field (type.option (type.enumeration (attrNames timestamp_scopes))) {
+      default = null;
+    };
+  };
+  logging = structure "sudo logging" {
+    file = field (type.option type.text) { default = null; };
+  };
+  setting_lines =
+    { settings, node }:
+    let
+      inherit (settings.prompt) timeout;
+      inherit (settings.timestamp) scope;
+      inherit (settings.logging) file;
+      directories = node.search_directories;
+      directory_path = concatStringsSep ":" directories;
+      timeout_line = "Defaults passwd_timeout = ${minutes timeout}";
+      scope_line = "Defaults timestamp_type = ${timestamp_scopes.${scope}}";
+      file_line = "Defaults logfile = \"${file}\"";
+      directory_line = "Defaults secure_path = \"${directory_path}\"";
+    in
+    optional (timeout != null) timeout_line
+    ++ optional (scope != null) scope_line
+    ++ optional (file != null) file_line
+    ++ optional (directories != null) directory_line;
   conjunction_service = "sudo-conjunction";
   elevation_mechanism = cymenixos.permission.mechanism {
     name = "sudo";
     requirements = [ "authentication" ];
   };
-  authority_realization = {
+  authority_realization = elevation_groups: {
     resource_name = machine_authority.name;
     actions = [ "act" ];
     elevation = {
@@ -22,15 +71,36 @@ let
       groups = elevation_groups;
     };
   };
-  inherit (elevation_groups) confirmation conjunction passage;
-  elevated_principals = "root,%${confirmation},%${conjunction},%${passage}";
-  defaults_lines = [
-    "Defaults lecture = never"
-    "Defaults:%${conjunction} pam_service=${conjunction_service}"
-    "Defaults:${elevated_principals} env_keep+=TERMINFO_DIRS"
-    "Defaults:${elevated_principals} env_keep+=TERMINFO"
-  ];
-  default_rules = [
+  minutes = cymenixos.process.minutes_text;
+  confirmation_lines =
+    confirmation:
+    let
+      inherit (confirmation) retention attempts;
+      retention_line = "Defaults timestamp_timeout = ${minutes retention}";
+      attempt_line = "Defaults passwd_tries = ${toString attempts}";
+    in
+    optional (retention != null) retention_line
+    ++ optional (attempts != null) attempt_line;
+  defaults_lines =
+    {
+      elevation_groups,
+      settings,
+      node,
+    }:
+    let
+      inherit (elevation_groups) confirmation conjunction passage;
+      elevated_principals = "root,%${confirmation},%${conjunction},%${passage}";
+      lecture_value = lecture_values.${settings.lecture};
+    in
+    [
+      "Defaults lecture = ${lecture_value}"
+      "Defaults:%${conjunction} pam_service=${conjunction_service}"
+      "Defaults:${elevated_principals} env_keep+=TERMINFO_DIRS"
+      "Defaults:${elevated_principals} env_keep+=TERMINFO"
+    ]
+    ++ confirmation_lines node.confirmation
+    ++ setting_lines { inherit settings node; };
+  elevation_rules = elevation_groups: [
     {
       accounts = [ "root" ];
       groups = [ ];
@@ -39,19 +109,19 @@ let
     }
     {
       accounts = [ ];
-      groups = [ confirmation ];
+      groups = [ elevation_groups.confirmation ];
       commands = [ "ALL" ];
       options = [ "SETENV" ];
     }
     {
       accounts = [ ];
-      groups = [ conjunction ];
+      groups = [ elevation_groups.conjunction ];
       commands = [ "ALL" ];
       options = [ "SETENV" ];
     }
     {
       accounts = [ ];
-      groups = [ passage ];
+      groups = [ elevation_groups.passage ];
       commands = [ "ALL" ];
       options = [
         "NOPASSWD"
@@ -88,19 +158,31 @@ adapter {
     ports.flavors.security.authentication.stack
     ports.flavors.base.hierarchy
   ];
+  settings = structure "sudo" {
+    groups = field groups { default = { }; };
+    lecture = field lecture { default = "first_elevation"; };
+    prompt = field prompt { default = { }; };
+    timestamp = field timestamp { default = { }; };
+    logging = field logging { default = { }; };
+  };
   implementation =
-    _:
+    { node, settings, ... }:
     let
+      elevation_groups = settings.groups;
+      rules = elevation_rules elevation_groups;
+      defaults = defaults_lines {
+        inherit elevation_groups settings node;
+      };
       sudoers = writeText "sudoers" ''
-        ${concatStringsSep "\n" (concatMap rule_lines default_rules)}
+        ${concatStringsSep "\n" (concatMap rule_lines rules)}
 
-        ${concatStringsSep "\n" defaults_lines}
+        ${concatStringsSep "\n" defaults}
       '';
     in
     {
       contributions = [
         (contribution ports.flavors.security.authorization {
-          realizations = [ authority_realization ];
+          realizations = [ (authority_realization elevation_groups) ];
         })
         (contribution ports.flavors.security.authentication.stack {
           services = [
@@ -117,9 +199,9 @@ adapter {
         })
         (contribution ports.flavors.base.hierarchy {
           groups = [
-            confirmation
-            conjunction
-            passage
+            elevation_groups.confirmation
+            elevation_groups.conjunction
+            elevation_groups.passage
           ];
           privileged_programs = [
             {

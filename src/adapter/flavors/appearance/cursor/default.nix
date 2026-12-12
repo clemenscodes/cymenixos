@@ -20,5 +20,6 @@ port {
   interface = structure "cursor interface" {
     name = field type.text { };
     size = field type.integer { };
+    package = field type.derivation { };
   };
 }

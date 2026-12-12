@@ -22,6 +22,10 @@ let
     }:
     polkit.implementation {
       node = { inherit accounts service_identities; };
+      settings = cymenixos.filling {
+        type = polkit.settings;
+        value = { };
+      };
       dependencies = { inherit factors login; };
       inherit contributions;
     };
@@ -56,6 +60,7 @@ let
     (outcome {
       accounts.clemens.grants = [ guarded_administration ];
       factors = { inherit entries; };
+      contributions = [ { realizations = [ administration_realization ]; } ];
     }).errors;
   authority_grant = permission.grant resources.machine_authority [ "act" ] {
     inherit acknowledgement;
@@ -87,6 +92,7 @@ let
     actions = [ "act" ];
     group = null;
     messages = [ ];
+    action_identities = [ ];
     elevation = {
       mechanism = permission.mechanism {
         name = "sudo";
@@ -133,11 +139,80 @@ let
   bluetooth_realization = {
     group = null;
     elevation = null;
+    action_identities = [ ];
     resource_name = "bluetooth";
     actions = [ "use" ];
     messages = [ connection_message ];
   };
   bluetooth_contributions = [ { realizations = [ bluetooth_realization ]; } ];
+  hypervisor_realization = {
+    group = null;
+    messages = [ ];
+    elevation = null;
+    resource_name = "hypervisor";
+    actions = [ "use" ];
+    action_identities = [ "org.example.hypervisor.connect" ];
+  };
+  administration_realization = hypervisor_realization // {
+    actions = [ "administer" ];
+    action_identities = [ "org.example.hypervisor.manage" ];
+  };
+  hypervisor_use = permission.grant resources.hypervisor [ "use" ] { };
+  identity_arguments = {
+    accounts.alice.grants = [ hypervisor_use ];
+    contributions = [ { realizations = [ hypervisor_realization ]; } ];
+  };
+  identity_outcome = outcome identity_arguments;
+  text_polkit = import ../. {
+    cymenixos = cymenixos // {
+      inherit (cymenixos.tree) ports;
+      packages = cymenixos.packages // {
+        writeText = _: text: text;
+      };
+    };
+  };
+  identity_text_outcome = text_polkit.implementation {
+    node = {
+      inherit (identity_arguments) accounts;
+      service_identities = { };
+    };
+    settings.confirmation.retention = "omission";
+    dependencies = {
+      factors = null;
+      login = session_login;
+    };
+    inherit (identity_arguments) contributions;
+  };
+  scheduling_realization = {
+    group = null;
+    messages = [ ];
+    elevation = null;
+    resource_name = "realtime_scheduling";
+    actions = [ "use" ];
+    action_identities = [ "org.freedesktop.RealtimeKit1.acquire-real-time" ];
+  };
+  scheduling_arguments = {
+    accounts.alice.grants = [
+      (permission.grant resources.realtime_scheduling [ "use" ] { })
+    ];
+    contributions = [ { realizations = [ scheduling_realization ]; } ];
+  };
+  scheduling_outcome = text_polkit.implementation {
+    node = {
+      inherit (scheduling_arguments) accounts;
+      service_identities = { };
+    };
+    settings.confirmation.retention = "omission";
+    dependencies = {
+      factors = null;
+      login = session_login;
+    };
+    inherit (scheduling_arguments) contributions;
+  };
+  scheduling_hierarchy = received_value scheduling_outcome "flavors.(flavor).base.hierarchy";
+  scheduling_rules = (head scheduling_hierarchy.configuration_files).source;
+  identity_hierarchy = received_value identity_text_outcome "flavors.(flavor).base.hierarchy";
+  identity_rules = (head identity_hierarchy.configuration_files).source;
   bus_value = result: {
     mechanisms = map record_mechanisms result.interface.grants;
     inherit (received_value result "flavors.(flavor).services.message_bus") access;
@@ -145,6 +220,7 @@ let
   docker_realization = {
     messages = [ ];
     elevation = null;
+    action_identities = [ ];
     resource_name = "container_engine";
     actions = [ "administer" ];
     group = "docker";
@@ -163,13 +239,20 @@ let
     resource = resources.hypervisor;
     actions = [ "administer" ];
   };
-  need_contribution.needs = [ sunshine_need ];
+  need_contribution = {
+    needs = [ sunshine_need ];
+    realizations = [ administration_realization ];
+  };
 in
 [
   {
-    name = "polkit declares no settings of its own";
-    outcome = polkit.settings.fields;
-    expectation = { };
+    name = "polkit requests a confirmation for every action by default";
+    outcome =
+      (cymenixos.filling {
+        type = polkit.settings;
+        value = { };
+      }).confirmation.retention;
+    expectation = "omission";
   }
   {
     name = "polkit contributes to the init, the bus, the stack, the devices and the hierarchy";
@@ -437,14 +520,22 @@ in
   }
   {
     name = "a grant of the realtime scheduling is a rule of polkit in any session";
-    outcome =
-      map record_mechanisms
-        (outcome {
-          accounts.alice.grants = [
-            (permission.grant resources.realtime_scheduling [ "use" ] { })
-          ];
-        }).interface.grants;
+    outcome = map record_mechanisms (outcome scheduling_arguments).interface.grants;
     expectation = [ [ "polkit_rule" ] ];
+  }
+  {
+    name = "a contributed realization of the realtime scheduling reaches the rules of polkit";
+    outcome = match ".*acquire-real-time.*" scheduling_rules != null;
+    expectation = true;
+  }
+  {
+    name = "a grant of the realtime scheduling that no adapter realizes is an absence";
+    outcome =
+      map error_variant
+        (outcome {
+          inherit (scheduling_arguments) accounts;
+        }).errors;
+    expectation = [ "mechanism_absence" ];
   }
   {
     name = "a device grant without a condition is a group of the device manager";
@@ -616,5 +707,26 @@ in
       token = { };
     });
     expectation = [ "entry_absence" ];
+  }
+  {
+    name = "the authorization states polkit as the mechanism a service asks";
+    outcome = {
+      inherit (yielded.interface.mechanism) name requirements;
+    };
+    expectation = {
+      name = "polkit";
+      requirements = [ "authentication" ];
+    };
+  }
+  {
+    name = "a grant a realization of action identities covers is a rule of polkit";
+    outcome = map record_mechanisms identity_outcome.interface.grants;
+    expectation = [ [ "polkit_rule" ] ];
+  }
+  {
+    name = "the rules admit the account to the contributed action identities";
+    outcome =
+      match ".*alice.*org.example.hypervisor.connect.*" identity_rules != null;
+    expectation = true;
   }
 ]

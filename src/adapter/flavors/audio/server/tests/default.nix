@@ -1,5 +1,6 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) attrNames;
   server = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
 in
@@ -23,5 +24,13 @@ in
     name = "the clock of a sound server is no setting of the machine";
     outcome = server.settings.fields;
     expectation = { };
+  }
+  {
+    name = "the audio of the machine offers the package and the protocols of its server";
+    outcome = attrNames server.interface.fields;
+    expectation = [
+      "package"
+      "protocols"
+    ];
   }
 ]

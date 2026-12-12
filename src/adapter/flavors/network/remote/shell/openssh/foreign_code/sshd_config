@@ -1,21 +1,23 @@
 AuthorizedPrincipalsFile none
 Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
-GatewayPorts no
-KbdInteractiveAuthentication no
+AllowAgentForwarding @agent_forwarding@
+AllowTcpForwarding @port_forwarding@
+GatewayPorts @gateway_ports@
+KbdInteractiveAuthentication @keyboard_interaction@
 KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group-exchange-sha256
 LogLevel INFO
 Macs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com
 ModuliFile /etc/ssh/moduli
 PasswordAuthentication @password_authentication@
-PermitRootLogin no
+PermitRootLogin @root_login@
 PrintMotd no
 StrictModes yes
-StreamLocalBindUnlink yes
+StreamLocalBindUnlink @socket_unlink@
 UseDns no
 UsePAM yes
-X11Forwarding no
+X11Forwarding @display_forwarding@
 AddressFamily any
 @port_lines@
 Subsystem sftp @sftp_server@
-AuthorizedKeysFile %h/.ssh/authorized_keys /etc/ssh/authorized_keys.d/%u
+AuthorizedKeysFile @authorized_keys_files@
 HostKey @host_key_file@

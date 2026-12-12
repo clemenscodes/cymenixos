@@ -141,8 +141,9 @@ in
     expectation = {
       name = "firmware-catalog";
       time = {
+        hour = null;
         minute = 0;
-        delay_bound_seconds = 3600;
+        delay_bound.milliseconds = 3600000;
       };
       package = "fwupd";
       file = "/bin/fwupdmgr";
@@ -305,5 +306,41 @@ in
     name = "a setting that fwupd does not declare is refused";
     outcome = setting_variants { unknown = true; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "a refresh of the catalog reaches the time of its task";
+    outcome =
+      let
+        refresh = {
+          hour = 4;
+          minute = 30;
+          delay_bound.milliseconds = 0;
+        };
+        result = fwupd.implementation {
+          node = filling {
+            type = node.port.settings;
+            value.catalog = { inherit refresh; };
+          };
+          settings = filling {
+            type = fwupd.settings;
+            value = { };
+          };
+          contributions = [ ];
+          dependencies = { };
+          collection = { };
+          entries = { };
+          manifest = { };
+          context = { };
+        };
+        scheduler = head (
+          filter (receiver_match (port_key "services.task_scheduler")) result.contributions
+        );
+      in
+      (head scheduler.value.tasks).time;
+    expectation = {
+      hour = 4;
+      minute = 30;
+      delay_bound.milliseconds = 0;
+    };
   }
 ]

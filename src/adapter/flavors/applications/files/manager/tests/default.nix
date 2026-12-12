@@ -88,20 +88,28 @@ in
     ];
   }
   {
-    name = "the manager opens ten directories of the person by shortcuts by default";
+    name = "the manager has no shortcuts by default";
     outcome = settings.shortcuts;
-    expectation = {
-      D = "downloads";
-      I = "pictures";
-      M = "music";
-      S = "screenshots";
-      V = "videos";
-      docs = "documents";
-      isos = "disk_images";
-      ne = "machine_configuration";
-      notes = "notes";
-      rr = "sources";
+    expectation = { };
+  }
+  {
+    name = "the manager keeps the listing, the deletion and the shell of a manager by default";
+    outcome = {
+      inherit (settings) listing deletion shell;
     };
+    expectation = {
+      listing = {
+        hidden_files = "concealment";
+        link_targets = "display";
+      };
+      deletion = "trash";
+      shell.binding = null;
+    };
+  }
+  {
+    name = "a deletion is a deletion the port knows";
+    outcome = settings_errors { deletion = "shredding"; };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a shortcut names its directory by a text, never a number";

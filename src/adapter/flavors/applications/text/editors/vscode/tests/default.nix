@@ -69,6 +69,70 @@ let
     file_source ".config/Code/User/settings.json" (
       implementation_values (settings_outcome settings plain_node { })
     );
+  bindings_source =
+    settings:
+    file_source ".config/Code/User/keybindings.json" (
+      implementation_values (settings_outcome settings plain_node { })
+    );
+  behaviour_keys = [
+    "editor.formatOnSave"
+    "files.autoSave"
+    "files.autoSaveDelay"
+    "files.eol"
+    "editor.minimap.enabled"
+    "editor.scrollbar.horizontal"
+    "editor.scrollbar.vertical"
+    "terminal.integrated.scrollback"
+    "terminal.integrated.persistentSessionScrollback"
+    "terminal.integrated.copyOnSelection"
+    "security.workspace.trust.banner"
+    "security.workspace.trust.untrustedFiles"
+  ];
+  behaviour_value = document: key: document.${key} or null;
+  behaviour_values =
+    settings:
+    let
+      document = source_document (settings_source settings);
+    in
+    map (behaviour_value document) behaviour_keys;
+  behaviour = {
+    editing = {
+      formatting.trigger = "save";
+      saving = {
+        trigger = "delay";
+        delay.milliseconds = 300;
+      };
+      line_ending = "lf";
+    };
+    layout = {
+      minimap = "hidden";
+      scroll_bars = "hidden";
+    };
+    terminal = {
+      scrollback = {
+        lines = 50000;
+        restoration.lines = 10000;
+      };
+      selection.copying = "automatic";
+    };
+    trust = {
+      banner = "never";
+      untrusted_files = "opening";
+    };
+  };
+  null_values = map (_: null) behaviour_keys;
+  stated_bindings = [
+    {
+      key = "ctrl+e";
+      command = "workbench.view.explorer";
+    }
+    {
+      key = "ctrl+g";
+      command = "vscode-neovim.send";
+      condition = "editorTextFocus";
+      arguments = "<C-/>";
+    }
+  ];
   shell_aliases = (shell_work contributions).aliases;
   filled_settings = filling {
     type = adapter.settings;
@@ -130,12 +194,15 @@ let
     };
   direct_outcome = settings_outcome { };
   plain_outcome = direct_outcome plain_node { };
-  keyring_outcome = direct_outcome plain_node { keyring = { }; };
+  keyring_outcome = direct_outcome plain_node {
+    keyring.protocol = "secret_service";
+  };
   wayland_pattern =
     ".*--password-store=gnome-libsecret --ozone-platform-hint=auto "
     + "--enable-wayland-ime --enable-features=WaylandWindowDecorations.*";
   wayland_presence =
     outcome: match wayland_pattern (outcome_program outcome).preFixup != null;
+  icon_outcome = settings_outcome { icon_theme = "vscode-icons"; } plain_node { };
   second_editor_variables =
     session_variables
       (instance {
@@ -151,6 +218,21 @@ let
   font = size: {
     family = "Lilex";
     inherit size;
+    features = {
+      ligatures = "presence";
+      icons = "absence";
+    };
+  };
+  plain_font.fonts.monospace = font 12 // {
+    features = {
+      ligatures = "absence";
+      icons = "absence";
+    };
+  };
+  plain_font_outcome = direct_outcome plain_node plain_font;
+  ligature_summary = document: {
+    editor = document."editor.fontLigatures" or null;
+    terminal = document."terminal.integrated.fontLigatures.enabled" or null;
   };
   small_font.fonts.monospace = font 12;
   large_font.fonts.monospace = font 20;
@@ -202,8 +284,26 @@ let
       }
     );
   dark_settings = themed_settings "dark_mode";
+  declined_node = port_node {
+    appearance = {
+      theme.presence = "absence";
+      fonts.monospace.presence = "absence";
+    };
+  };
+  declined_settings = outcome_settings (
+    direct_outcome declined_node (
+      small_font
+      // {
+        theme = {
+          name = "Catppuccin Macchiato";
+          mode = "dark_mode";
+          inherit palette;
+        };
+      }
+    )
+  );
   theme_summary = document: {
-    theme = document."workbench.colorTheme";
+    theme = document."workbench.colorTheme" or null;
     background =
       document."workbench.colorCustomizations"."editor.background" or null;
     accent = document."workbench.colorCustomizations"."focusBorder" or null;
@@ -274,6 +374,9 @@ let
           dependencies = {
             fonts = machine_fonts size;
             theme = null;
+            region = null;
+            keyboard = null;
+            selection = { };
             clients = { };
             assistants = { };
           };
@@ -316,10 +419,13 @@ let
       values = implementation_values outcome;
     in
     source_document (file_source ".config/Code/User/settings.json" values);
-  password_presence =
+  password_store =
     outcome:
-    match ".*--password-store=gnome-libsecret.*" (outcome_program outcome).preFixup
-    != null;
+    let
+      store = match ".*--password-store=([a-z-]*).*" (outcome_program outcome)
+      .preFixup;
+    in
+    if store == null then null else head store;
   outcome_size = outcome: (font_summary (outcome_settings outcome)).size;
   font_summary = document: {
     family = document."editor.fontFamily" or null;
@@ -350,6 +456,57 @@ in
     ];
   }
   {
+    name = "vscode leaves editing, layout, terminal and trust to VS Code by default";
+    outcome = behaviour_values { };
+    expectation = null_values;
+  }
+  {
+    name = "the declared editing, layout, terminal and trust reach the settings of vscode";
+    outcome = behaviour_values behaviour;
+    expectation = [
+      true
+      "afterDelay"
+      300
+      "\n"
+      false
+      "hidden"
+      "hidden"
+      50000
+      10000
+      true
+      "never"
+      "open"
+    ];
+  }
+  {
+    name = "vscode binds no key of its own by default";
+    outcome = fromJSON (bindings_source { });
+    expectation = [ ];
+  }
+  {
+    name = "the declared bindings are the key bindings of vscode";
+    outcome = fromJSON (bindings_source {
+      bindings = stated_bindings;
+    });
+    expectation = [
+      {
+        key = "ctrl+e";
+        command = "workbench.view.explorer";
+      }
+      {
+        key = "ctrl+g";
+        command = "vscode-neovim.send";
+        when = "editorTextFocus";
+        args = "<C-/>";
+      }
+    ];
+  }
+  {
+    name = "a binding of vscode names its command";
+    outcome = settings_errors { bindings = [ { key = "ctrl+e"; } ]; };
+    expectation = [ "field_absence" ];
+  }
+  {
     name = "vscode installs its program for its user";
     outcome = program_names contributions;
     expectation = [ "vscode" ];
@@ -376,6 +533,17 @@ in
     expectation = true;
   }
   {
+    name = "vscode keeps its own icons unless its setting names a theme of icons";
+    outcome = {
+      plain = (outcome_settings plain_outcome)."workbench.iconTheme" or null;
+      stated = (outcome_settings icon_outcome)."workbench.iconTheme" or null;
+    };
+    expectation = {
+      plain = null;
+      stated = "vscode-icons";
+    };
+  }
+  {
     name = "vscode renews the registry of its extensions and sorts its activity bar";
     outcome = step_names;
     expectation = [
@@ -392,8 +560,15 @@ in
     ];
   }
   {
-    name = "vscode gives the shell the alias vsc";
+    name = "vscode gives the shell no alias by default";
     outcome = shell_aliases;
+    expectation = { };
+  }
+  {
+    name = "a declared alias of vscode reaches the shell";
+    outcome =
+      (shell_work (editor_instance { shell.aliases.vsc = "code ."; }).contributions)
+      .aliases;
     expectation.vsc = "code .";
   }
   {
@@ -408,6 +583,7 @@ in
         command = "code";
         desktop_entry = "code.desktop";
         media_types = [ ];
+        window_class = null;
       };
       surface = "window";
       difference = {
@@ -488,13 +664,35 @@ in
   {
     name = "a keyring of the flavor makes vscode keep its secrets in it";
     outcome = {
-      keyring = password_presence keyring_outcome;
-      keyring_absence = password_presence plain_outcome;
+      keyring = password_store keyring_outcome;
+      keyring_absence = password_store plain_outcome;
     };
     expectation = {
-      keyring = true;
-      keyring_absence = false;
+      keyring = "gnome-libsecret";
+      keyring_absence = null;
     };
+  }
+  {
+    name = "the ligatures of the monospace font turn those of vscode on or off";
+    outcome = map ligature_summary [
+      (outcome_settings small_font_outcome)
+      (outcome_settings plain_font_outcome)
+      (outcome_settings plain_outcome)
+    ];
+    expectation = [
+      {
+        editor = true;
+        terminal = true;
+      }
+      {
+        editor = false;
+        terminal = false;
+      }
+      {
+        editor = null;
+        terminal = null;
+      }
+    ];
   }
   {
     name = "the monospace font of the appearance is every font of vscode";
@@ -624,13 +822,38 @@ in
     };
   }
   {
-    name = "vscode without a theme keeps the colors of its foreign settings";
+    name = "vscode without a theme keeps its own theme";
     outcome = theme_summary (outcome_settings plain_outcome);
     expectation = {
-      theme = "One Dark Darker";
+      theme = null;
       background = null;
       accent = null;
       error = null;
+    };
+  }
+  {
+    name = "a node that declines the theme and the monospace font keeps vscode on its own";
+    outcome = {
+      theme = theme_summary declined_settings;
+      font = font_summary declined_settings;
+      ligatures = ligature_summary declined_settings;
+    };
+    expectation = {
+      theme = {
+        theme = null;
+        background = null;
+        accent = null;
+        error = null;
+      };
+      font = {
+        family = null;
+        terminal_family = null;
+        size = null;
+      };
+      ligatures = {
+        editor = null;
+        terminal = null;
+      };
     };
   }
   {
@@ -646,6 +869,14 @@ in
       false
       true
       true
+    ];
+  }
+  {
+    name = "vscode opens a file at a line with goto";
+    outcome = map argument_text interface.position.invocation.arguments;
+    expectation = [
+      "--goto"
+      "@file@:@line@"
     ];
   }
 ]

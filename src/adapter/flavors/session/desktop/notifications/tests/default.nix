@@ -1,7 +1,9 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) removeAttrs;
   inherit (cymenixos)
     dependency
+    filling
     table
     type
     ;
@@ -20,6 +22,10 @@ let
         inherit value;
       }
     );
+  filled_settings = removeAttrs (filling {
+    type = notifications.settings;
+    value = { };
+  }) [ "appearance" ];
 in
 [
   {
@@ -48,6 +54,33 @@ in
     expectation = [ ];
   }
   {
+    name = "the notifications keep the defaults of their program by default";
+    outcome = filled_settings;
+    expectation = {
+      position = {
+        horizontal = "right";
+        vertical = "top";
+      };
+      expiry = {
+        low.milliseconds = 5000;
+        normal.milliseconds = 10000;
+        critical = null;
+      };
+      popup.width = 500;
+      transition.milliseconds = 200;
+    };
+  }
+  {
+    name = "the position of the notifications is a side of the screen, never a corner";
+    outcome = errors { position.horizontal = "top_left"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "an expiry of the notifications is a duration, never a count of seconds";
+    outcome = errors { expiry.normal = 10; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
     name = "a setting of the port of the notifications is unknown";
     outcome = errors { extra = 1; };
     expectation = [ "field_excess" ];
@@ -71,5 +104,15 @@ in
         key = "flavors.(flavor).session.desktop.panel";
       };
     };
+  }
+  {
+    name = "the center of the notifications states the program that sends them";
+    outcome = map (interface_error: interface_error.variant) (
+      type.errors {
+        type = notifications.interface;
+        value = { };
+      }
+    );
+    expectation = [ "field_absence" ];
   }
 ]

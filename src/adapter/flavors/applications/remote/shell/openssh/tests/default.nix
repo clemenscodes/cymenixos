@@ -14,10 +14,12 @@ let
   shell_instance =
     {
       shell ? { },
+      keys ? { },
       alice ? { },
       user ? "alice",
     }:
     fixture.instance {
+      applications.keys = keys;
       applications.remote.shell = {
         adapter = [ "openssh" ];
       }
@@ -30,6 +32,20 @@ let
   session_values =
     path: contribution.values ([ "session" ] ++ path) contributions;
   service_name = service: service.name;
+  argument_text = argument: argument.text;
+  service_arguments = service: map argument_text service.invocation.arguments;
+  agent_instance = shell_instance { shell.agent = { }; };
+  agent_values =
+    path: contribution.values ([ "session" ] ++ path) agent_instance.contributions;
+  defaults_configuration =
+    defaults:
+    file_source ".ssh/config"
+      (shell_instance {
+        shell = {
+          hosts = { inherit server; };
+          inherit defaults;
+        };
+      }).contributions;
   private_presence = directory: directory.mode == "0700";
   private_paths =
     let
@@ -43,6 +59,41 @@ let
     hosts:
     file_source ".ssh/config"
       (shell_instance { shell = { inherit hosts; }; }).contributions;
+  key_applications = {
+    agent.adapter = "gnupg";
+    card.adapter = "p11_kit";
+  };
+  key_configuration =
+    keys: forwardings:
+    file_source ".ssh/config"
+      (shell_instance {
+        inherit keys;
+        shell.hosts.server = server // {
+          forwardings.keys = forwardings;
+        };
+      }).contributions;
+  key_error_path = stated_error: {
+    inherit (stated_error) variant path;
+  };
+  forwarding_error = user: key_name: {
+    variant = "concern_absence";
+    path = [
+      "preferences"
+      user
+      "flavors"
+      "console"
+      "applications"
+      "remote"
+      "shell"
+      "adapters"
+      "openssh"
+      "hosts"
+      "server"
+      "forwardings"
+      "keys"
+      key_name
+    ];
+  };
   exclusive_server = server // {
     identity.offering = "exclusivity";
   };
@@ -100,6 +151,15 @@ in
     expectation = [ "openssh" ];
   }
   {
+    name = "openssh installs the declared package of its client";
+    outcome =
+      program_names
+        (shell_instance {
+          shell.adapters.openssh.package = cymenixos.packages.hello;
+        }).contributions;
+    expectation = [ "hello" ];
+  }
+  {
     name = "openssh places the configuration of its client in the home";
     outcome = entry_paths "files" contributions;
     expectation = [ ".ssh/config" ];
@@ -118,16 +178,52 @@ in
     expectation = [ ".ssh" ];
   }
   {
-    name = "openssh starts its agent with the first login of its user";
-    outcome = map service_name (session_values [
+    name = "openssh starts no agent by default";
+    outcome = {
+      services = session_values [
+        "services"
+        "login"
+      ];
+      variables = session_variables contributions;
+    };
+    expectation = {
+      services = [ ];
+      variables = [ ];
+    };
+  }
+  {
+    name = "openssh starts its declared agent with the first login of its user";
+    outcome = map service_name (agent_values [
       "services"
       "login"
     ]);
     expectation = [ "ssh_agent" ];
   }
   {
+    name = "an agent without a key lifetime keeps its keys";
+    outcome = map service_arguments (agent_values [
+      "services"
+      "login"
+    ]);
+    expectation = [ [ ] ];
+  }
+  {
+    name = "the key lifetime of the agent reaches ssh-agent in seconds";
+    outcome = map service_arguments (
+      contribution.values [ "session" "services" "login" ]
+        (shell_instance { shell.agent.key_lifetime.milliseconds = 3600000; })
+        .contributions
+    );
+    expectation = [
+      [
+        "-t"
+        "3600"
+      ]
+    ];
+  }
+  {
     name = "every session of the user finds the socket of the agent through pam_env";
-    outcome = session_variables contributions;
+    outcome = session_variables agent_instance.contributions;
     expectation = [
       {
         name = "SSH_AUTH_SOCK";
@@ -189,5 +285,98 @@ in
         HostName 192.0.2.1
         RemoteForward /run/remote/S.gpg-agent /run/local/S.gpg-agent.extra
     '';
+  }
+  {
+    name = "the port, the jump, the keep alive and the agent forwarding of a host reach its block";
+    outcome = configuration {
+      server = server // {
+        port = 2222;
+        jump = "gateway";
+        keep_alive.interval.milliseconds = 30000;
+        forwardings.agent = "presence";
+      };
+    };
+    expectation = configuration_file ''
+      Host server
+        ForwardAgent yes
+        HostName 192.0.2.1
+        Port 2222
+        ProxyJump gateway
+        ServerAliveInterval 30
+    '';
+  }
+  {
+    name = "the defaults are a block Host * after every host";
+    outcome = defaults_configuration {
+      account = "alice";
+      keep_alive.interval.milliseconds = 60000;
+    };
+    expectation = configuration_file ''
+      Host server
+        HostName 192.0.2.1
+
+      Host *
+        ServerAliveInterval 60
+        User alice
+    '';
+  }
+  {
+    name = "defaults that state nothing add no block";
+    outcome = defaults_configuration { };
+    expectation = configuration_file server_text;
+  }
+  {
+    name = "a host that reaches the agent and the card forwards the sockets their ports name";
+    outcome = key_configuration key_applications {
+      agent = "presence";
+      card = "presence";
+    };
+    expectation = configuration_file ''
+      Host server
+        HostName 192.0.2.1
+        RemoteForward /run/user/%i/gnupg-remote/%L/S.gpg-agent /run/user/%i/gnupg/S.gpg-agent
+        RemoteForward /run/user/%i/p11-kit-remote/%L/pkcs11 /run/user/%i/p11-kit/pkcs11
+    '';
+  }
+  {
+    name = "a host that declines the card forwards the agent alone";
+    outcome = key_configuration key_applications {
+      agent = "presence";
+      card = "absence";
+    };
+    expectation = configuration_file ''
+      Host server
+        HostName 192.0.2.1
+        RemoteForward /run/user/%i/gnupg-remote/%L/S.gpg-agent /run/user/%i/gnupg/S.gpg-agent
+    '';
+  }
+  {
+    name = "a forwarding of the keys without an agent and a card of the flavor is an error";
+    outcome =
+      map key_error_path
+        (shell_instance {
+          shell.hosts.server = server // {
+            forwardings.keys = {
+              agent = "presence";
+              card = "presence";
+            };
+          };
+        }).errors;
+    expectation = [
+      (forwarding_error "alice" "agent")
+      (forwarding_error "alice" "card")
+      (forwarding_error "bob" "agent")
+      (forwarding_error "bob" "card")
+    ];
+  }
+  {
+    name = "a declined forwarding of the keys without an agent of the flavor is no error";
+    outcome =
+      (shell_instance {
+        shell.hosts.server = server // {
+          forwardings.keys.agent = "absence";
+        };
+      }).errors;
+    expectation = [ ];
   }
 ]

@@ -72,4 +72,30 @@ in
     outcome = port.dependencies.name_resolution.variant;
     expectation = "option";
   }
+  {
+    name = "a virtual private network starts its connection by hand by default";
+    outcome =
+      (filling {
+        type = port.settings;
+        value.account_file = "/run/secrets/account";
+      }).connection.start;
+    expectation = "manual";
+  }
+  {
+    name = "a start of the connection that the port does not name is refused";
+    outcome = map errors [
+      {
+        account_file = "/run/secrets/account";
+        connection.start = "automatic";
+      }
+      {
+        account_file = "/run/secrets/account";
+        connection.start = "eager";
+      }
+    ];
+    expectation = [
+      [ ]
+      [ "type_mismatch" ]
+    ];
+  }
 ]

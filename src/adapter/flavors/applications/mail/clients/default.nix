@@ -9,7 +9,7 @@ let
     type
     ;
   inherit (structure) field;
-  inherit (ports.flavors.appearance) theme;
+  inherit (ports.flavors) appearance region;
   inherit (ports.flavors.applications.mail) accounts;
 in
 port {
@@ -18,9 +18,19 @@ port {
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {
     accounts = type.collection accounts;
-    theme = type.option (type.adapter theme);
+    theme = type.option (type.adapter appearance.theme);
+    fonts = {
+      text = type.option (type.adapter appearance.fonts.text);
+      monospace = type.option (type.adapter appearance.fonts.monospace);
+    };
+    region = type.option (type.adapter region);
   };
   settings = structure "mail client" {
-    appearance = field cymenixos.appearance.structures.exception { default = { }; };
+    default_client = field (type.option type.selection) { default = null; };
+    appearance = field cymenixos.appearance.structures.exception {
+      default = { };
+    };
+    region = field cymenixos.region.structures.exception { default = { }; };
   };
+  interface = cymenixos.linux.structures.applications.tool_interface;
 }

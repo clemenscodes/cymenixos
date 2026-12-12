@@ -7,4 +7,25 @@ one of them requires the directories of the person,
 `flavors.(flavor).applications.files.directories`, whose place `videos` receives the recordings,
 like the screenshots receive theirs from the same role. The interface of each is the interface of
 an application of `src/core/applications`: the `command` that starts the program, its
-`desktop_entry` and the media types it opens.
+`desktop_entry` and the media types it opens. Each of them also reads the theme of the flavor,
+`flavors.(flavor).appearance.theme`, and its text font,
+`flavors.(flavor).appearance.fonts.text`, where the flavor has them.
+
+Its settings state what a person decides about a recording, whatever program makes it. By default
+each keeps the choice of the program itself:
+
+- `chords`, the chords of the desktop for the `application` itself, the `recording`, the
+  `streaming`, the `camera` and the `replay`, whose `buffer` starts and stops the replay buffer and
+  whose `preservation` saves it. Each is the `modifiers` and the `key` of a chord of the desktop,
+  or none, the default.
+- `video`, its `rate` in frames a second and the `base` and the `output` of its `resolution`, each
+  a `width` and a `height` in pixels, or none.
+- `file`, the `container` of a recording, `mkv`, `mp4`, `mov`, `flv`, `ts` or `m3u8`, or none.
+- `replay`, the replay buffer with its `duration`, a `duration` of `cymenixos.process.structures`,
+  or none, so the program keeps no replay buffer of its own.
+- `start`, the `outputs` the program starts with it, among `recording`, `streaming`,
+  `replay_buffer` and `camera`. By default it starts none.
+- `appearance`, the exception of the appearance of `src/core/appearance`. Its `theme` and its
+  `fonts.text` replace the values they state in the theme and the text font of the flavor, and the
+  `presence` of either set to `absence` declines it, so the program keeps its own look. By default
+  it states nothing.

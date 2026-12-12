@@ -1,5 +1,6 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) attrNames;
   inherit (cymenixos.tree.ports.flavors.session.desktop) authentication;
   marker_name = marker: marker.name;
 in
@@ -28,5 +29,10 @@ in
     name = "the authentication agent depends on no port";
     outcome = authentication.dependencies;
     expectation = { };
+  }
+  {
+    name = "the authentication agent offers the prompt of a passphrase";
+    outcome = attrNames authentication.interface.fields;
+    expectation = [ "passphrase_prompt" ];
   }
 ]

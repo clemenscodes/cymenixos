@@ -53,6 +53,7 @@ adapter {
       };
     in
     {
+      interface = { inherit (node) device; };
       contributions = [
         (contribution ports.flavors.base.hierarchy {
           steps.transition = [ charge_step ];

@@ -95,10 +95,7 @@ adapter {
       refresh_task = {
         name = "firmware-catalog";
         invocation = refresh_invocation;
-        time = {
-          minute = 0;
-          delay_bound_seconds = 3600;
-        };
+        time = node.catalog.refresh;
       };
     in
     {

@@ -8,35 +8,51 @@ let
     structure
     type
     ;
-  inherit (packages) screen weechat weechatScripts;
-  inherit (structure) field;
+  inherit (packages) lib screen weechat;
+  inherit (lib) optional optionalString optionals;
+  inherit (cymenixos.region) time_pattern;
+  time_command =
+    time:
+    optionalString (time != null) "/set weechat.look.buffer_time_format ${time}";
+  inherit (structure) field option_field;
   inherit (cymenixos.process) invocation;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.chat) clients;
-  default_scripts = [
-    weechatScripts.weechat-notify-send
-    weechatScripts.weechat-grep
-    weechatScripts.weechat-go
-    weechatScripts.weechat-autosort
-    weechatScripts.url_hint
-    weechatScripts.multiline
-    weechatScripts.highmon
-    weechatScripts.edit
-  ];
-  session_name = "weechat-screen";
+  session = structure "weechat session" {
+    name = option_field type.text;
+  };
 in
 adapter {
   port = clients;
   name = "weechat";
   receivers = [ preferences ];
   settings = structure "weechat" {
-    scripts = field (type.list type.derivation) { default = default_scripts; };
+    scripts = field (type.list type.derivation) { default = [ ]; };
+    session = field session { default = { }; };
   };
   implementation =
-    { settings, ... }:
+    {
+      node,
+      settings,
+      dependencies,
+      ...
+    }:
     let
-      script_configuration = _: { inherit (settings) scripts; };
+      region_concern = cymenixos.concern {
+        port = ports.flavors.region;
+        interface = dependencies.region;
+        exception = node.region;
+        path = [ "region" ];
+      };
+      region = region_concern.value;
+      time = if region == null then null else time_pattern region.clock;
+      script_configuration = _: {
+        inherit (settings) scripts;
+        init = time_command time;
+      };
       package = weechat.override { configure = script_configuration; };
+      session_name = settings.session.name;
+      session_presence = session_name != null;
       screen_arguments = [
         "-D"
         "-m"
@@ -50,6 +66,7 @@ adapter {
       };
     in
     {
+      inherit (region_concern) errors;
       interface.application = {
         command = "weechat";
         desktop_entry = "weechat.desktop";
@@ -60,11 +77,8 @@ adapter {
       };
       contributions = [
         (contribution preferences {
-          programs = [
-            package
-            screen
-          ];
-          session.services.login = [ session_service ];
+          programs = [ package ] ++ optional session_presence screen;
+          session.services.login = optionals session_presence [ session_service ];
           persistence.directories = [
             ".config/weechat"
             ".local/share/weechat"

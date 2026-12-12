@@ -2,7 +2,7 @@
 let
   inherit (cymenixos) filling type;
   inherit (cymenixos.tree) nodes;
-  inherit (builtins) parseDrvName;
+  inherit (builtins) baseNameOf parseDrvName;
   font = nodes."flavors/appearance/fonts/monospace".adapters.iosevka_nerd_font;
   error_variant = stated_error: stated_error.variant;
   settings_errors =
@@ -92,5 +92,15 @@ in
       alice = 14;
       bob = 11;
     };
+  }
+  {
+    name = "iosevka_nerd_font names the file of its regular outline in its package";
+    outcome = baseNameOf interface.file;
+    expectation = "IosevkaNerdFontMono-Regular.ttf";
+  }
+  {
+    name = "iosevka_nerd_font states the ligatures of its font";
+    outcome = interface.features.ligatures;
+    expectation = "presence";
   }
 ]

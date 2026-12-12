@@ -13,6 +13,7 @@ let
       inherit (brave) features;
       command = "brave";
       desktop_entry = "brave-browser.desktop";
+      window_class = "brave-browser";
       directories = {
         configuration = ".config/BraveSoftware/Brave-Browser";
         persistence = [

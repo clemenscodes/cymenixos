@@ -5,14 +5,16 @@ let
     ;
   sessions = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
-  errors =
-    value:
+  type_errors =
+    structure_type: value:
     map (settings_error: settings_error.variant) (
       type.errors {
-        type = sessions.settings;
+        type = structure_type;
         inherit value;
       }
     );
+  errors = type_errors sessions.settings;
+  interface_errors = type_errors sessions.interface;
 in
 [
   {
@@ -44,5 +46,20 @@ in
     name = "every session is an entry named by its session";
     outcome = sessions.entry;
     expectation = "session";
+  }
+  {
+    name = "a session offers the desktop entry and the command of its start";
+    outcome = interface_errors {
+      start = {
+        desktop_entry = "hyprland.desktop";
+        command = "/usr/bin/Hyprland";
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a start without its command misses a field";
+    outcome = interface_errors { start.desktop_entry = "hyprland.desktop"; };
+    expectation = [ "field_absence" ];
   }
 ]

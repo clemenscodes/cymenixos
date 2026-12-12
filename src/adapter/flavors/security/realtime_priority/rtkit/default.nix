@@ -13,6 +13,15 @@ let
   inherit (ports.flavors.security) authorization realtime_priority;
   inherit (ports.flavors.services) message_bus;
   daemon_program = "${rtkit}/libexec/rtkit-daemon";
+  realtime_action = name: "org.freedesktop.RealtimeKit1.${name}";
+  scheduling_realization = {
+    resource_name = "realtime_scheduling";
+    actions = [ "use" ];
+    action_identities = map realtime_action [
+      "acquire-real-time"
+      "acquire-high-priority"
+    ];
+  };
   lowest_ceiling = 1;
   highest_ceiling = 98;
   realizable_ceilings = range lowest_ceiling highest_ceiling;
@@ -84,7 +93,10 @@ adapter {
         (contribution message_bus {
           providers = [ rtkit ];
         })
-        (contribution authorization { providers = [ rtkit ]; })
+        (contribution authorization {
+          providers = [ rtkit ];
+          realizations = [ scheduling_realization ];
+        })
         (contribution ports.flavors.base.hierarchy {
           programs = [ rtkit ];
           service_accounts = [ { name = "rtkit"; } ];

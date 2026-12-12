@@ -10,6 +10,14 @@ let
         inherit value;
       }
     );
+  interface_errors =
+    value:
+    map (interface_error: interface_error.variant) (
+      type.errors {
+        type = keyring.interface;
+        inherit value;
+      }
+    );
   marker_name = marker: marker.name;
 in
 [
@@ -42,5 +50,20 @@ in
     name = "a keyring refuses a setting it does not declare";
     outcome = errors { collection = [ ]; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "a keyring depends on no port, since a program that reads it may serve its key agent";
+    outcome = keyring.dependencies;
+    expectation = { };
+  }
+  {
+    name = "a keyring states the protocol through which a program reaches it";
+    outcome = interface_errors { protocol = "secret_service"; };
+    expectation = [ ];
+  }
+  {
+    name = "a keyring refuses a protocol beside the secret service";
+    outcome = interface_errors { protocol = "gnome-libsecret"; };
+    expectation = [ "type_mismatch" ];
   }
 ]

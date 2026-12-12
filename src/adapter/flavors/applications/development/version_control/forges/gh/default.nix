@@ -16,6 +16,7 @@ let
   inherit (ports) preferences;
   inherit (ports.flavors.session) shell;
   token_template = readFile ./foreign_code/token.zsh;
+  configuration_template = readFile ./foreign_code/config.yml;
   credential_addresses = [
     "https://github.com"
     "https://gist.github.com"
@@ -65,9 +66,14 @@ adapter {
         inherit address;
         invocation = credential_invocation;
       };
+      protocol_text =
+        if node.protocol == null then "" else "git_protocol: ${node.protocol}\n";
+      configuration = writeText "config.yml" (
+        replaceStrings [ "@protocol@" ] [ protocol_text ] configuration_template
+      );
       configuration_entry = {
         path = ".config/gh/config.yml";
-        source = "${./foreign_code/config.yml}";
+        source = "${configuration}";
       };
       dashboard_configuration = writeText "config.yml" (
         cymenixos.appearance.palette_text theme.palette dashboard_template

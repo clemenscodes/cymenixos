@@ -5,13 +5,17 @@ programs of the user, its agent as a service of the user, and its
 directory `.gnupg`, which the user alone reads and the machine keeps across starts.
 `.gnupg/gpg-agent.conf`, from `foreign_code/gpg-agent.conf`, names `agent-pinentry`, which runs
 the `card-pinentry` of the platform with `CARD_LOCAL_PINENTRY` set to the program of the setting
-`passphrase.prompt`, `pinentry-curses` by default: every request of a PIN or a passphrase shows
+`passphrase.prompt`, or else the `passphrase_prompt` of the authentication agent of the flavor,
+or else `pinentry-curses`: every request of a PIN or a passphrase shows
 that prompt on this machine and, at the same time, on every machine whose agent is forwarded here,
 and the first answer wins, so the PIN of a card that a commit signs with reaches the person at any
 machine. And
-`.gnupg/scdaemon.conf` states the options of the setting `smart_card.options`, `disable-ccid` and
-`pcsc-shared` by default, so the daemon of the smart cards reaches a card through pcscd and shares
-it with other programs. Every interactive zsh of the user runs `foreign_code/initialization.zsh`,
+`.gnupg/scdaemon.conf` states the options of the setting `smart_card.options`. Where the setting
+states none, it follows the smart card of the flavor: a smart card whose `access` is
+`shared_daemon` gives `disable-ccid` and `pcsc-shared`, so the daemon of the smart cards reaches a
+card through that daemon and shares it with other programs, and a flavor without a smart card, or
+a node whose `smart_card.presence` is `absence`, gives no option, so the daemon reaches the card on
+its own. Every interactive zsh of the user runs `foreign_code/initialization.zsh`,
 which sets `GPG_TTY` to its terminal, where the prompt requests the passphrase.
 
 A program of the user such as `gpg` starts an agent of its own where none responds, as while the
@@ -34,8 +38,10 @@ without a terminal of its own, such as a signature through an agent forwarded to
 would end with an error. Once the graphical session of the user runs, the service
 `gpg_agent_session` therefore hands the agent the environment of that session through
 `updatestartuptty`, without a terminal, so the prompt of such a request appears in the session. A
-service of the user receives no `WAYLAND_DISPLAY`, so it finds the display itself, the socket
-`wayland-<n>` below `$XDG_RUNTIME_DIR`, and it watches every two seconds the process of the agent
+service of the user receives no display, so it finds the display itself, whatever its protocol:
+the socket `wayland-<n>` below `$XDG_RUNTIME_DIR` as `WAYLAND_DISPLAY`, or else the socket `X<n>`
+below `/tmp/.X11-unix` as `DISPLAY`. It reads no desktop, since a dependency of the agent on the
+desktop would be a cycle, and it watches every two seconds the process of the agent
 and that socket, handing the session over again whenever the agent restarts or the session
 starts anew, so a prompt of the card reaches the screen of every machine where the person signs.
 
@@ -62,9 +68,11 @@ the program that signs.
 Every machine of a person signs with every card, whichever machine it is plugged into: each
 machine forwards the extra socket of its agent to every other machine it reaches over SSH, and
 signs with its own agent and with every agent forwarded to it. The machines that forward to
-this one are the aliases of the hosts of SSH of the person, which every adapter of
-`preferences.(user).applications.remote.shell` offers in its interface, such as `amaru`, `nani` and
-`oro`, so a machine joins every race of the cards once the person names it as a host of SSH.
+this one are the `origins` of the setting `forwardings` of the port, such as `amaru`, `nani` and
+`oro`, so a machine joins every race of the cards once the person names it as an origin. The
+interface offers the `programs`, `gpg2` or `gpg-signature` as the `signature` and `gpg` as the
+`encryption`, and the `sockets`, `gnupg/S.gpg-agent` as the `local` socket and `gnupg-remote` as
+the `forwarding_directory`, so a remote shell forwards the agent without naming a path of its own.
 Each forwards onto the plain path `/run/user/<id>/gnupg-remote/<name>/S.gpg-agent` of this
 machine, in the memory of the session and never in the home of the person, a path no hash names,
 so every declaration of a forwarding names it alike. The service `gpg_forwarded_directories` of

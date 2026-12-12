@@ -23,7 +23,7 @@ let
         machine = "suspension";
         dock = "inaction";
       };
-      power_key = "power_off";
+      keys.power = "power_off";
     };
   };
   action_errors = (agetty.implementation { node = action_node; }).errors;
@@ -120,12 +120,12 @@ in
     };
   }
   {
-    name = "agetty without actions of the lid switch and the power key yields no error";
+    name = "agetty without actions of the lid switch, the keys and the idle state yields no error";
     outcome = (outcome [ "tty1" ]).errors;
     expectation = [ ];
   }
   {
-    name = "actions of the lid switch and the power key are an error at agetty";
+    name = "actions of the lid switch, the keys and the idle state are an error at agetty";
     outcome = map error_summary action_errors;
     expectation = [
       {

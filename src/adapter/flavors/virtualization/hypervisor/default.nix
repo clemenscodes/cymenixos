@@ -88,6 +88,36 @@ let
     in
     concatMap (device_errors path) (placements devices)
     ++ concatMap (moment_errors path value) moments;
+  start_modes = type.enumeration [
+    "automation"
+    "manual_control"
+  ];
+  gateway = structure "hypervisor network gateway" {
+    address = field type.text { };
+    prefix = field type.integer { };
+  };
+  leases = structure "hypervisor network leases" {
+    first = field type.text { };
+    last = field type.text { };
+  };
+  network = structure "hypervisor network" {
+    bridge = field type.text { };
+    gateway = field gateway { };
+    leases = field (type.option leases) { default = null; };
+    start = field start_modes { default = "automation"; };
+  };
+  default_networks.default = {
+    bridge = "virbr0";
+    start = "automation";
+    gateway = {
+      address = "192.168.122.1";
+      prefix = 24;
+    };
+    leases = {
+      first = "192.168.122.2";
+      last = "192.168.122.254";
+    };
+  };
   hook = structure.specification (structure "hypervisor hook" {
     name = field type.text { };
     devices = list_field type.text;
@@ -102,6 +132,7 @@ port {
   settings = structure "hypervisor" {
     authority = field authorities { default = "account"; };
     guests = field guests { default = { }; };
+    networks = field (type.map network) { default = default_networks; };
   };
   reception.structure = structure "hypervisor work" {
     hooks = list_field hook;

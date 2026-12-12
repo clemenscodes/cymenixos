@@ -9,3 +9,9 @@ it runs: bash, which runs its script `cpufreqctl.auto-cpufreq`, the core utiliti
 `nproc` and `date`, `grep`, which reads `/proc/cpuinfo`, and `lsmod` of kmod, through which it
 finds the driver of the battery of a laptop. Without `lsmod` the daemon ends at its start, and the
 service manager starts it again and again.
+
+Its `power_sources` state, for the `charger` and the `battery`, the `governor` the daemon sets on
+that power source and its `turbo`: `automation`, which boosts by the load, `activation`, which
+always boosts, or `omission`, which never does. Each is none by default, the choice of the daemon itself,
+and only a declared one becomes a line of `/etc/auto-cpufreq.conf`, which the machine has only where
+a power source states one.

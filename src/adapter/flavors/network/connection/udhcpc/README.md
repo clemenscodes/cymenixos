@@ -4,7 +4,8 @@ The adapter `udhcpc` of the port `flavors.(flavor).network.connection`: the clie
 busybox as the service `udhcpc`, for a small system such as one that lives in memory, where the
 `managed_device_kinds` of the port contain `ethernet`; without it the adapter starts no client. At its start
 it brings every wired interface up, leaving out every wireless one and the loopback, and runs one
-client in the foreground on each, and looks every five seconds for a wired interface that appeared
+client in the foreground on each, and looks at the interval of its setting `discovery.interval`, five seconds by default, for a
+wired interface that appeared
 since, such as one of USB, and starts a client on it as well. A client ends where its interface
 disappears, so the service forgets an interface whose client ended, and starts a new client once
 the interface is back. A stop of the service stops every client with it, so a restart never leaves

@@ -26,8 +26,15 @@ The program `lighting` switches the lighting: `lighting on`, `lighting off`, `li
 `lighting status` and `lighting brightness 50`, `+25` or `-25`. It runs `cymenixos lighting`, the
 family `crates/lighting` with `/etc/lighting/configuration.json`, which names the server and every
 server of `additional_servers`, each a `host` and a `port`, such as the server of `lian-li-linux`,
-and every device of the port with its controller, its looks and its zones. The client keeps its
-state below the state directory of the account that runs it. The server listens without
+and every device of the port with its controller, its looks and its zones. A look that states no
+`colors` takes a color of the theme of the flavor, as its six hexadecimal digits: the `illumination`
+takes the `accent` of the palette and the `darkness` takes its `shadow`. The colors a look states
+always win, and without a theme, or with `appearance.theme.presence = "absence"` in the node, every
+look keeps its colors as the configuration states them. An exception of the theme without a theme is
+an error of the concern. The client keeps its
+state below the state directory of the account that runs it. The interface of the adapter offers the
+client as the commands of the port: `lighting status`, `lighting toggle` and `lighting brightness`,
+each by its path in the store. The server listens without
 authentication, so every account of the machine reaches it.
 
 The devices of `virtual_machines` are the bus addresses of the devices a guest of the hypervisor may

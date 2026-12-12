@@ -36,8 +36,24 @@ in
     expectation = { };
   }
   {
-    name = "a privilege elevation has no settings of its own";
-    outcome = elevation.settings.fields;
-    expectation = { };
+    name = "a privilege elevation keeps the retention and the attempts of its program by default";
+    outcome =
+      (cymenixos.filling {
+        type = elevation.settings;
+        value = { };
+      }).confirmation;
+    expectation = {
+      retention = null;
+      attempts = null;
+    };
+  }
+  {
+    name = "a privilege elevation keeps the search path of its program by default";
+    outcome =
+      (cymenixos.filling {
+        type = elevation.settings;
+        value = { };
+      }).search_directories;
+    expectation = null;
   }
 ]

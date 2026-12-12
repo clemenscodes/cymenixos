@@ -6,8 +6,9 @@ let
     head
     match
     parseDrvName
+    removeAttrs
     ;
-  inherit (cymenixos) type;
+  inherit (cymenixos) filling type;
   u2f =
     cymenixos.tree.nodes."flavors/security/authentication/methods".adapters.u2f;
   errors =
@@ -104,9 +105,9 @@ in
     };
   }
   {
-    name = "the factor of u2f names no module of the stack";
-    outcome = factor ? module;
-    expectation = false;
+    name = "the factor of u2f names pam_u2f of its package as its module";
+    outcome = baseNameOf factor.module;
+    expectation = "pam_u2f.so";
   }
   {
     name = "u2f hands the devices the rules of libfido2";
@@ -130,5 +131,47 @@ in
     name = "u2f hands the hierarchy the package pam_u2f";
     outcome = map package_name hierarchy.programs;
     expectation = [ "pam_u2f" ];
+  }
+  {
+    name = "a u2f method shows no cue and leaves the verification and the origin to the key";
+    outcome = removeAttrs (filling {
+      type = u2f.settings;
+      value = stated;
+    }) [ "registrations" ];
+    expectation = {
+      cue = "omission";
+      verification = {
+        pin = null;
+        user = null;
+      };
+      origin = null;
+      unregistered_account = "refusal";
+    };
+  }
+  {
+    name = "a declared cue, verification and origin reach the factor of u2f";
+    outcome =
+      (head
+        (head
+          (u2f.implementation {
+            node = {
+              services = [ ];
+              position = 0;
+            };
+            settings = stated // {
+              cue = "display";
+              verification.pin = "requirement";
+              origin = "pam://machine";
+            };
+            contributions = [ ];
+          }).contributions
+        ).value.factors
+      ).kinds.u2f;
+    expectation = {
+      key_file = "/etc/u2f_keys";
+      cue = "display";
+      verification.pin = "requirement";
+      origin = "pam://machine";
+    };
   }
 ]

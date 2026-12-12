@@ -31,4 +31,6 @@ and the image contains the program of every step and every contributed content. 
 `switch_root` moves its mounts there and a root that every start renews begins empty. Once every
 step has
 succeeded, `switch_root` moves to `/mnt-root` and starts the program the kernel parameter `init`
-names; when a step fails, the rescue shell of the platform opens on the console.
+names. When a step fails, the image follows the setting `rescue` of its port: it contains the
+rescue shell of the platform and opens it on the console where that setting is `shell`, and
+otherwise its plan ends, which ends the first process of the machine.

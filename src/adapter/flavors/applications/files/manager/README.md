@@ -15,10 +15,14 @@ person, such as a theme of their own.
 It reads the directories of its user, `flavors.(flavor).applications.files.directories`, where the
 flavor has them. Its setting `shortcuts` names, for every short command of the shell, the
 directory of the person that command opens in the manager, by its name in the `paths` of the
-directories: `D` the downloads, `I` the pictures, `M` the music, `S` the screenshots, `V` the
-videos, `docs` the documents, `isos` the disk images, `ne` the configuration of the machine,
-`machine_configuration`, which the package manager of the person contributes to the directories,
-`notes` the notes and `rr` the sources, by default. A person without directories has no shortcut.
-A default shortcut whose directory the person does not have is left out, such as `ne` for a person
-whose package manager names no configuration of the machine in the home, while a shortcut the
-person states that names a directory the person does not have is an error at its key.
+directories, such as `D = "downloads";`, none by default. A person without directories has no
+shortcut, and a shortcut that names a directory the person does not have is an error at its key.
+
+Every other setting keeps the behaviour of the managers until the person states it:
+
+- `listing`: whether the list shows `hidden_files`, `concealment` by default, and the
+  `link_targets` of links, `display` by default; each is `display` or `concealment`.
+- `deletion`: what removing a file does, `trash`, which moves it to the trash, by default, or
+  `erasure`, which removes it at once.
+- `shell`: its `binding`, the key of the line editor of the shell that opens the manager in the
+  working directory, such as `^o`, none by default.

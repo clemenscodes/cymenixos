@@ -28,11 +28,41 @@ let
   };
   configuration_template = readFile ../foreign_code/btop.conf;
   theme_template = readFile ../foreign_code/palette.theme;
-  configuration_file =
-    theme_name:
+  configuration_file = keyed_configuration_file "";
+  keyed_configuration_file =
+    keys: theme_name:
     writeText "btop.conf" (
-      replaceStrings [ "@color_theme@" ] [ theme_name ] configuration_template
+      replaceStrings [ "@color_theme@" "@keys@" ] [ theme_name keys ]
+        configuration_template
     );
+  keyboard_instance =
+    {
+      style ? "vim_style",
+      input ? { },
+    }:
+    instance {
+      applications.monitoring.resources = resources // {
+        inherit input;
+      };
+      flavor.input.keyboard = {
+        adapter = "xkb";
+        layout = "de";
+        bindings = { inherit style; };
+      };
+      inherit key;
+    };
+  vim_input.keyboard.bindings.style = "vim_style";
+  vim_instance = keyboard_instance {
+    style = null;
+    input = vim_input;
+  };
+  keyboardless_instance = instance {
+    applications.monitoring.resources = resources // {
+      input = vim_input;
+    };
+    inherit key;
+  };
+  error_variant = stated_error: stated_error.variant;
   theme_file =
     palette:
     writeText "palette.theme" (
@@ -48,7 +78,10 @@ let
     value = { };
   };
   flavor_palette =
-    (theme_adapter.implementation { settings = theme_settings; }).interface.palette;
+    (theme_adapter.implementation {
+      node.shape.corner_radius = null;
+      settings = theme_settings;
+    }).interface.palette;
   exception_palette = flavor_palette // {
     background = "#102030";
   };
@@ -120,5 +153,54 @@ in
     name = "the package of btop is a derivation, never a text";
     outcome = settings_errors { package = "btop"; };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "btop moves with the keys of vim only where the person states it";
+    outcome = {
+      plain = configuration_source plain_instance;
+      vim = configuration_source vim_instance;
+    };
+    expectation = {
+      plain = "${configuration_file "Default"}";
+      vim = "${keyed_configuration_file "vim_keys = True\n" "Default"}";
+    };
+  }
+  {
+    name = "btop moves with the keys of vim where the keyboard states their style";
+    outcome = configuration_source (keyboard_instance { });
+    expectation = "${keyed_configuration_file "vim_keys = True\n" "Default"}";
+  }
+  {
+    name = "a stated style of the keys of btop wins over the style of the keyboard";
+    outcome = configuration_source (keyboard_instance {
+      input.keyboard.bindings.style = "standard_style";
+    });
+    expectation = "${keyed_configuration_file "vim_keys = False\n" "Default"}";
+  }
+  {
+    name = "btop keeps its own keys where the node declines the keyboard";
+    outcome = configuration_source (keyboard_instance {
+      input.keyboard.presence = "absence";
+    });
+    expectation = "${configuration_file "Default"}";
+  }
+  {
+    name = "a style of the keys of btop without a keyboard of the flavor is an error for each user";
+    outcome = map error_variant keyboardless_instance.errors;
+    expectation = [
+      "concern_absence"
+      "concern_absence"
+    ];
+  }
+  {
+    name = "btop offers its desktop entry and is the default monitor only where the node names it";
+    outcome = {
+      inherit (plain_instance.interface.application) desktop_entry;
+      inherit (plain_instance.interface) default;
+    };
+    expectation = {
+      desktop_entry = "btop.desktop";
+      default = false;
+    };
   }
 ]

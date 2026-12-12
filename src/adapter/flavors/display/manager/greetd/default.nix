@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) concatStringsSep;
+  inherit (builtins) concatStringsSep filter;
   inherit (packages)
     coreutils
     greetd
@@ -11,6 +11,7 @@ let
   inherit (lib) optional optionalString;
   inherit (cymenixos)
     adapter
+    concern
     contribution
     error
     packages
@@ -31,20 +32,66 @@ let
         cache_directory
       ]
       [ "activation" ];
-  greeting_command = concatStringsSep " " [
-    "${tuigreet}/bin/tuigreet"
-    "--time"
-    "--remember"
-    "--remember-session"
-    "--sessions"
-    "/usr/share/wayland-sessions"
+  presences = type.enumeration [
+    "presence"
+    "absence"
   ];
-  initial_session_section = automatic_login: ''
+  greeter = structure "tuigreet" {
+    clock = field presences { default = "absence"; };
+  };
+  presence_arguments =
+    presence: argument: optional (presence == "presence") argument;
+  cycle_patterns = {
+    twelve_hour_cycle = "%I:%M %p";
+    twenty_four_hour_cycle = "%H:%M";
+  };
+  clock_pattern =
+    clock:
+    let
+      inherit (clock) hour_cycle patterns;
+      cycle_pattern =
+        if hour_cycle == null then null else cycle_patterns.${hour_cycle};
+      time_pattern = if patterns.time == null then cycle_pattern else patterns.time;
+      stated_patterns = filter (pattern: pattern != null) [
+        patterns.date
+        time_pattern
+      ];
+    in
+    if stated_patterns == [ ] then null else concatStringsSep " " stated_patterns;
+  format_arguments =
+    presence: pattern:
+    optional (
+      presence == "presence" && pattern != null
+    ) "--time-format '${pattern}'";
+  tuigreet_command =
+    greeter_settings: memory: pattern:
+    concatStringsSep " " (
+      [ "${tuigreet}/bin/tuigreet" ]
+      ++ presence_arguments greeter_settings.clock "--time"
+      ++ format_arguments greeter_settings.clock pattern
+      ++ presence_arguments memory.account "--remember"
+      ++ presence_arguments memory.session "--remember-session"
+      ++ [
+        "--sessions"
+        "/usr/share/wayland-sessions"
+      ]
+    );
+  initial_session_section = account: start: ''
 
     [initial_session]
-    user = "${automatic_login.account}"
-    command = "${automatic_login.session.command}"
+    user = "${account}"
+    command = "${start.command}"
   '';
+  session_error =
+    session:
+    error.mismatch.type {
+      path = [
+        "automatic_login"
+        "session"
+      ];
+      expectation = "a session of flavors.(flavor).display.sessions";
+      finding = session;
+    };
   repetition_error = error.mismatch.type {
     path = [
       "automatic_login"
@@ -68,7 +115,8 @@ adapter {
   };
   settings = structure "greetd" {
     terminal = field type.integer { default = 1; };
-    greeting_command = field type.text { default = greeting_command; };
+    greeter = field greeter { default = { }; };
+    greeting_command = field (type.option type.text) { default = null; };
   };
   implementation =
     {
@@ -78,13 +126,32 @@ adapter {
       ...
     }:
     let
-      inherit (node) automatic_login;
+      inherit (node) automatic_login memory;
+      inherit (dependencies) sessions;
+      region_concern = concern {
+        port = ports.flavors.region;
+        interface = cymenixos.appearance.shared_interface dependencies.region;
+        exception = node.region;
+        path = [ "region" ];
+      };
+      region = region_concern.value;
+      pattern = if region == null then null else clock_pattern region.clock;
+      greeting =
+        if settings.greeting_command == null then
+          tuigreet_command settings.greeter memory pattern
+        else
+          settings.greeting_command;
       seat_presence = dependencies.seat != null;
       seat_ports = optional seat_presence ports.flavors.session.seat;
       login_ports = optional (dependencies.login != null) ports.flavors.session.login;
       login_presence = automatic_login != null;
-      initial_session_text = optionalString login_presence (
-        initial_session_section automatic_login
+      session_presence = login_presence && sessions ? ${automatic_login.session};
+      session_errors = optional (login_presence && !session_presence) (
+        session_error automatic_login.session
+      );
+      session_start = sessions.${automatic_login.session}.start;
+      initial_session_text = optionalString session_presence (
+        initial_session_section automatic_login.account session_start
       );
       repetition_presence =
         login_presence && automatic_login.repetition == "repeated_login";
@@ -94,7 +161,7 @@ adapter {
 
         [default_session]
         user = "greeter"
-        command = "${settings.greeting_command}"
+        command = "${greeting}"
         ${initial_session_text}
       '';
       service = {
@@ -108,7 +175,10 @@ adapter {
       };
     in
     {
-      errors = optional repetition_presence repetition_error;
+      errors =
+        session_errors
+        ++ optional repetition_presence repetition_error
+        ++ region_concern.errors;
       contributions = [
         (contribution ports.flavors.startup.init { services = [ service ]; })
         (contribution ports.flavors.security.authentication.stack {

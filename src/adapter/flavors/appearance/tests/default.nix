@@ -38,6 +38,7 @@ in
     outcome = fonts.children;
     expectation = [
       "monospace"
+      "serif"
       "symbols"
       "text"
     ];

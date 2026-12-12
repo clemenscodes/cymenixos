@@ -38,10 +38,16 @@ Singleton {
     property var deadlines: ({})
 
     function toastDuration(n) {
-        if (!n || n.urgency === NotificationUrgency.Critical) return 0
+        if (!n) return 0
+        const expiry = Settings.panel.notifications.expiry
+        const stated = n.urgency === NotificationUrgency.Critical
+            ? expiry.critical
+            : (n.urgency === NotificationUrgency.Low ? expiry.low : expiry.normal)
+        // An urgency without an expiry stays until dismissed.
+        if (stated === null) return 0
         // Apps asking for "never expire" (0, e.g. OBS) still get a normal toast; the
         // notification stays in the history.
-        return n.expireTimeout > 0 ? n.expireTimeout : 5000
+        return n.expireTimeout > 0 ? n.expireTimeout : stated.milliseconds
     }
 
     function pushPopup(n) {

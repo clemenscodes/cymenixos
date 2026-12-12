@@ -2,12 +2,13 @@
 let
   inherit (builtins)
     baseNameOf
+    concatStringsSep
     elem
     filter
     head
     match
-    readFile
     replaceStrings
+    toJSON
     ;
   inherit (cymenixos.packages) writeText;
   inherit (cymenixos)
@@ -23,12 +24,13 @@ let
   required_settings = {
     websocket.password_file = "/run/secrets/obs";
   };
-  recording = adapter_settings: {
+  recording = recording_settings: adapter_settings: {
     adapter = "hyprland";
     capture.recording = {
       adapter = [ "obs" ];
       adapters.obs = required_settings // adapter_settings;
-    };
+    }
+    // recording_settings;
   };
   recorder_instance =
     desktop: extension:
@@ -38,7 +40,7 @@ let
       flavor = fixture.desktop_flavor desktop // extension;
     };
   recorder = desktop: recorder_instance desktop { };
-  videos = recording;
+  videos = recording { };
   clips.applications.files.directories = {
     adapter = "xdg_user_dirs";
     places.videos = "Clips";
@@ -48,8 +50,7 @@ let
     desktop: path: contribution.values path (recorder desktop).contributions;
   plain_values = values (videos { });
   entry_path = entry: entry.path;
-  binding_key = binding: binding.chord.key;
-  inherit (fixture) program_name second_capture;
+  inherit (fixture) program_name;
   settings_errors =
     value:
     map (settings_error: settings_error.variant) (
@@ -62,74 +63,309 @@ let
     type = obs.settings;
     value = required_settings;
   };
+  theme.appearance.theme.adapter = "catppuccin";
+  text_font.appearance.fonts.text.adapter = "iosevka_nerd_font";
+  themed_extension.appearance = theme.appearance // text_font.appearance;
+  theme_path = ".config/obs-studio/themes/cymenixos.ovt";
+  appearance_path = "preferences.alice.flavors.console.appearance";
+  appearance_interface =
+    name: extension:
+    (fixture.machine {
+      flavor = fixture.desktop_flavor (videos { }) // extension;
+    }).outcome.interfaces."${appearance_path}.${name}" or null;
+  text_obs = import ../. {
+    cymenixos = cymenixos // {
+      packages = cymenixos.packages // {
+        writeText = _: text: text;
+      };
+    };
+  };
+  recording_node =
+    cymenixos.tree.nodes."flavors/session/desktop/capture/recording";
+  theme_text =
+    extension: recording_settings:
+    let
+      outcome = text_obs.implementation {
+        node = filling {
+          type = recording_node.port.settings;
+          value = recording_settings;
+        };
+        settings = filled_settings;
+        dependencies = {
+          directories.paths.videos = "Videos";
+          theme = appearance_interface "theme" extension;
+          fonts.text = appearance_interface "fonts.text" extension;
+        };
+        entries.user = "alice";
+      };
+      files = contribution.values [ "files" ] (fixture.implementation_values outcome);
+      theme_presence = file: file.path == theme_path;
+    in
+    (head (filter theme_presence files)).source;
+  themed_values =
+    extension: path:
+    contribution.values path
+      (recorder_instance (videos { }) extension).contributions;
+  theme_step_arguments =
+    steps:
+    let
+      theme_step_presence = step: step.name == "obs_theme_configuration";
+    in
+    map argument_text (head (filter theme_step_presence steps))
+    .invocation.arguments;
+  accent_exception.appearance.theme.palette.accent = "#102030";
+  appearance_absence.appearance = {
+    theme.presence = "absence";
+    fonts.text.presence = "absence";
+  };
   argument_text = argument: argument.text;
   step_summary = step: {
     inherit (step) name predecessors;
     arguments = map argument_text step.invocation.arguments;
   };
-  basic_path = ".config/obs-studio/basic/profiles/Default/basic.ini";
   websocket_path = ".config/obs-studio/plugin_config/obs-websocket/config.json";
-  profile_source =
-    assembly:
+  file_source =
+    name: assembly:
     let
       files = contribution.values [ "files" ] assembly.contributions;
-      profile_presence = file: file.path == basic_path;
+      name_presence = file: baseNameOf file.path == name;
     in
-    (head (filter profile_presence files)).source;
-  profile_template = readFile ../foreign_code/basic.ini;
-  profile_text =
-    {
-      directory,
-      stream_encoder ? "obs_x264",
-    }:
-    replaceStrings
-      [
-        "@recording_directory@"
-        "@recording_encoder@"
-        "@stream_encoder@"
-      ]
-      [
-        directory
-        "obs_x264"
-        stream_encoder
-      ]
-      profile_template;
-  expected_profile_source =
-    profile: "${writeText "basic.ini" (profile_text profile)}";
-  profile_value =
-    name: profile:
-    second_capture (match "(.*\n)?${name}=([^\n]*)\n.*" (profile_text profile));
-  stream_profile = {
-    directory = "/home/alice/Videos";
-    stream_encoder = "obs_nvenc_h264_tex";
+    (head (filter name_presence files)).source;
+  profile_source = file_source "basic.ini";
+  program_text =
+    desktop: name:
+    let
+      programs = values desktop [ "programs" ];
+      name_presence = program: program.name == name;
+    in
+    (head (filter name_presence programs)).text;
+  text_presence = pattern: text: match ".*${pattern}.*" text != null;
+  launch_line =
+    desktop:
+    head (match ".*\n(exec obs [^\n]*)\n.*" (program_text desktop "obs-launch"));
+  binding_summary = binding: {
+    inherit (binding.chord) modifiers key;
+    command = baseNameOf binding.command;
   };
-  default_profile.directory = "/home/alice/Videos";
-  clip_profile.directory = "/home/alice/Clips";
+  chord = modifiers: key: { inherit modifiers key; };
+  control_chord = chord [
+    "SUPER"
+    "CTRL"
+  ];
+  chords = {
+    application = chord [ "SUPER" ] "O";
+    recording = control_chord "O";
+    streaming = control_chord "T";
+    replay = {
+      buffer = control_chord "B";
+      preservation = control_chord "S";
+    };
+    camera = control_chord "V";
+  };
+  declared_recording = {
+    inherit chords;
+    video = {
+      rate = 60;
+      resolution = {
+        base = {
+          width = 1920;
+          height = 1080;
+        };
+        output = {
+          width = 1920;
+          height = 1080;
+        };
+      };
+    };
+    file.container = "mkv";
+    replay.duration.milliseconds = 30000;
+    start.outputs = [
+      "replay_buffer"
+      "recording"
+    ];
+  };
+  declared_obs = {
+    profile = "Default";
+    window = "tray_minimization";
+    patience.milliseconds = 30000;
+    encoders = {
+      stream = "hevc_ffmpeg_vaapi";
+      file = "av1_ffmpeg_vaapi";
+      parameters = {
+        file = {
+          rate_control = "CQP";
+          preset = "p4";
+          multipass = "fullres";
+          quantization = 20;
+          lookahead = "feature_presence";
+          adaptive_quantization = "feature_presence";
+          bidirectional_frames = 0;
+        };
+        stream = {
+          rate_control = "CBR";
+          bitrate = 6000;
+        };
+      };
+    };
+    video = {
+      color = {
+        format = "NV12";
+        space = "709";
+        range = "Full";
+        levels = {
+          standard_white = 300;
+          high_range_peak = 1000;
+        };
+      };
+      scaling = "bicubic";
+    };
+    file.name = "%CCYY-%MM-%DD_%hh-%mm-%ss";
+    replay.size.megabytes = 512;
+    audio = {
+      tracks = [
+        {
+          name = "Desktop";
+          bitrate = 320;
+          recording = "recording_inclusion";
+        }
+        {
+          name = "Mic";
+          bitrate = 320;
+        }
+      ];
+      rate = 48000;
+      channels = "Stereo";
+    };
+    streaming = {
+      reconnection = {
+        delay.milliseconds = 2000;
+        attempts = 25;
+      };
+      address_family = "IPv4+IPv6";
+    };
+  };
+  declared_desktop = recording declared_recording declared_obs;
+  hotkey =
+    key:
+    toJSON [
+      {
+        key = "OBS_KEY_${key}";
+        modifiers = {
+          alt = false;
+          command = true;
+          control = true;
+          shift = false;
+        };
+      }
+    ];
+  default_profile = ''
+    [AdvOut]
+    AudioEncoder=ffmpeg_aac
+    Encoder=obs_x264
+    RecAudioEncoder=ffmpeg_aac
+    RecEncoder=obs_x264
+    RecFilePath=/home/alice/Videos
+
+    [General]
+    Name=Untitled
+
+    [Output]
+    Mode=Advanced
+
+    [SimpleOutput]
+    FilePath=/home/alice/Videos
+  '';
+  clip_profile =
+    replaceStrings [ "/home/alice/Videos" ] [ "/home/alice/Clips" ]
+      default_profile;
+  declared_profile = ''
+    [AdvOut]
+    AudioEncoder=ffmpeg_aac
+    Encoder=hevc_ffmpeg_vaapi
+    RecAudioEncoder=ffmpeg_aac
+    RecEncoder=av1_ffmpeg_vaapi
+    RecFilePath=/home/alice/Videos
+    RecFormat2=mkv
+    RecRB=true
+    RecRBSize=512
+    RecRBTime=30
+    RecTracks=1
+    Track1Bitrate=320
+    Track1Name=Desktop
+    Track2Bitrate=320
+    Track2Name=Mic
+
+    [Audio]
+    ChannelSetup=Stereo
+    SampleRate=48000
+
+    [General]
+    Name=Default
+
+    [Hotkeys]
+    OBSBasic.ReplayBuffer.Save=${hotkey "S"}
+    OBSBasic.StartRecording=${hotkey "O"}
+    OBSBasic.StartReplayBuffer=${hotkey "B"}
+    OBSBasic.StartStreaming=${hotkey "T"}
+    OBSBasic.StartVirtualCam=${hotkey "V"}
+    OBSBasic.StopRecording=${hotkey "O"}
+    OBSBasic.StopReplayBuffer=${hotkey "B"}
+    OBSBasic.StopStreaming=${hotkey "T"}
+    OBSBasic.StopVirtualCam=${hotkey "V"}
+
+    [Output]
+    FilenameFormatting=%CCYY-%MM-%DD_%hh-%mm-%ss
+    IPFamily=IPv4+IPv6
+    MaxRetries=25
+    Mode=Advanced
+    Reconnect=true
+    RetryDelay=2
+
+    [SimpleOutput]
+    FilePath=/home/alice/Videos
+    RecFormat2=mkv
+
+    [Video]
+    BaseCX=1920
+    BaseCY=1080
+    ColorFormat=NV12
+    ColorRange=Full
+    ColorSpace=709
+    FPSDen=1
+    FPSInt=60
+    FPSNum=60
+    FPSType=1
+    HdrNominalPeakLevel=1000
+    OutputCX=1920
+    OutputCY=1080
+    ScaleType=bicubic
+    SdrWhiteLevel=300
+  '';
+  expected_source = name: text: "${writeText name text}";
+  encoder_source = name: value: expected_source name (toJSON value);
 in
 [
   {
     name = "obs places its profile, its encoders and its desktop entry in the home";
     outcome = map entry_path (plain_values [ "files" ]);
     expectation = [
-      ".config/obs-studio/basic/profiles/Default/basic.ini"
-      ".config/obs-studio/basic/profiles/Default/recordEncoder.json"
-      ".config/obs-studio/basic/profiles/Default/streamEncoder.json"
+      ".config/obs-studio/basic/profiles/Untitled/basic.ini"
+      ".config/obs-studio/basic/profiles/Untitled/recordEncoder.json"
+      ".config/obs-studio/basic/profiles/Untitled/streamEncoder.json"
       ".local/share/applications/com.obsproject.Studio.desktop"
     ];
   }
   {
-    name = "obs installs its programs";
+    name = "obs places its profile below the declared name of the profile";
+    outcome = head (map entry_path (values declared_desktop [ "files" ]));
+    expectation = ".config/obs-studio/basic/profiles/Default/basic.ini";
+  }
+  {
+    name = "obs installs its programs and no codec by default";
     outcome = map program_name (plain_values [ "programs" ]);
     expectation = [
       "wrapped-obs-studio"
       "obs-launch"
-      "gstreamer"
-      "gst-plugins-base"
-      "gst-plugins-good"
-      "gst-plugins-bad"
-      "gst-plugins-ugly"
-      "gst-libav"
-      "nv-codec-headers"
       "obs-toggle"
       "obs-ensure-open"
       "obs-ensure-closed"
@@ -144,28 +380,64 @@ in
     ];
   }
   {
+    name = "obs installs the declared codecs beside its programs";
+    outcome = elem "gst-libav" (
+      map program_name (
+        values (videos {
+          codecs = [ cymenixos.packages.gst_all_1.gst-libav ];
+        }) [ "programs" ]
+      )
+    );
+    expectation = true;
+  }
+  {
     name = "obs creates the directory of its scenes";
     outcome = map entry_path (plain_values [ "directories" ]);
     expectation = [ ".config/obs-studio/basic/scenes" ];
   }
   {
-    name = "obs binds the keys of its toggle and of its outputs";
-    outcome = map binding_key (plain_values [ "key_bindings" ]);
+    name = "obs binds no key by default";
+    outcome = plain_values [ "key_bindings" ];
+    expectation = [ ];
+  }
+  {
+    name = "obs binds the chords of the port to its toggle and to its outputs";
+    outcome = map binding_summary (values declared_desktop [ "key_bindings" ]);
     expectation = [
-      "O"
-      "O"
-      "T"
-      "B"
-      "S"
-      "V"
+      (chords.application // { command = "obs-toggle"; })
+      (chords.recording // { command = "obs-record-toggle"; })
+      (chords.streaming // { command = "obs-stream-toggle"; })
+      (chords.replay.buffer // { command = "obs-replay-toggle"; })
+      (chords.replay.preservation // { command = "obs-replay-save"; })
+      (chords.camera // { command = "obs-vcam-toggle"; })
     ];
   }
   {
-    name = "obs streams and records with the software encoder by default";
-    outcome = filled_settings.encoders;
+    name = "obs keeps the defaults of obs, its software encoder and its websocket";
+    outcome = {
+      inherit (filled_settings)
+        profile
+        window
+        patience
+        plugins
+        codecs
+        ;
+      inherit (filled_settings.encoders) stream file audio;
+      inherit (filled_settings.websocket) port alerts;
+      package = filled_settings.package.pname;
+    };
     expectation = {
+      profile = "Untitled";
+      window = "window_presence";
+      patience = null;
+      plugins = [ ];
+      codecs = [ ];
       stream = "obs_x264";
       file = "obs_x264";
+      audio = "ffmpeg_aac";
+      port = 4455;
+      alerts = "alert_absence";
+      package = "obs-studio";
     };
   }
   {
@@ -188,33 +460,124 @@ in
     expectation = [ ];
   }
   {
-    name = "the encoder of the stream is the encoder of the profile of obs";
-    outcome = {
-      source = profile_source (
-        recorder (videos {
-          encoders.stream = "obs_nvenc_h264_tex";
-        })
-      );
-      encoder = profile_value "Encoder" stream_profile;
-    };
-    expectation = {
-      source = expected_profile_source stream_profile;
-      encoder = "obs_nvenc_h264_tex";
-    };
+    name = "a color format and a channel setup that obs does not know are no settings";
+    outcome = settings_errors (
+      required_settings
+      // {
+        video.color.format = "YUY2";
+        audio.channels = "9.1";
+      }
+    );
+    expectation = [
+      "type_mismatch"
+      "type_mismatch"
+    ];
+  }
+  {
+    name = "the profile of obs states only its directory and its encoders by default";
+    outcome = profile_source plain_recorder;
+    expectation = expected_source "basic.ini" default_profile;
   }
   {
     name = "the place videos of the directories of the person receives the recordings";
+    outcome = profile_source (recorder_instance (videos { }) clips);
+    expectation = expected_source "basic.ini" clip_profile;
+  }
+  {
+    name = "every declared setting of the port and of obs reaches the profile of obs";
+    outcome = profile_source (recorder declared_desktop);
+    expectation = expected_source "basic.ini" declared_profile;
+  }
+  {
+    name = "the encoders of obs keep the defaults of their encoder by default";
     outcome = {
-      default_directory = profile_source (recorder (videos { }));
-      own_directory = profile_source (recorder_instance (videos { }) clips);
-      default_path = profile_value "RecFilePath" default_profile;
-      own_path = profile_value "RecFilePath" clip_profile;
+      file = file_source "recordEncoder.json" plain_recorder;
+      stream = file_source "streamEncoder.json" plain_recorder;
     };
     expectation = {
-      default_directory = expected_profile_source default_profile;
-      own_directory = expected_profile_source clip_profile;
-      default_path = "/home/alice/Videos";
-      own_path = "/home/alice/Clips";
+      file = encoder_source "recordEncoder.json" { };
+      stream = encoder_source "streamEncoder.json" { };
+    };
+  }
+  {
+    name = "the declared parameters of the encoders reach their files";
+    outcome = {
+      file = file_source "recordEncoder.json" (recorder declared_desktop);
+      stream = file_source "streamEncoder.json" (recorder declared_desktop);
+    };
+    expectation = {
+      file = encoder_source "recordEncoder.json" {
+        adaptive_quantization = true;
+        bf = 0;
+        cqp = 20;
+        lookahead = true;
+        multipass = "fullres";
+        preset = "p4";
+        rate_control = "CQP";
+      };
+      stream = encoder_source "streamEncoder.json" {
+        bitrate = 6000;
+        rate_control = "CBR";
+      };
+    };
+  }
+  {
+    name = "obs starts in its window without an output by default";
+    outcome = launch_line (videos { });
+    expectation = concatStringsSep " " [
+      "exec obs --profile Untitled --multi --disable-missing-files-check"
+      "--disable-updater \"$@\""
+    ];
+  }
+  {
+    name = "obs starts in the tray with the declared outputs and the declared profile";
+    outcome = launch_line declared_desktop;
+    expectation = concatStringsSep " " [
+      "exec obs --profile Default --multi --disable-missing-files-check"
+      "--disable-updater --minimize-to-tray --startrecording --startreplaybuffer"
+      "\"$@\""
+    ];
+  }
+  {
+    name = "a running obs starts no output by default and the declared outputs";
+    outcome = {
+      default_outputs = text_presence "obs-cmd [a-z-]+ start" (
+        program_text (videos { }) "obs-ensure-open"
+      );
+      declared_recording = text_presence "obs-cmd recording start" (
+        program_text declared_desktop "obs-ensure-open"
+      );
+      declared_replay = text_presence "obs-cmd replay start" (
+        program_text declared_desktop "obs-ensure-open"
+      );
+      declared_streaming = text_presence "obs-cmd streaming start" (
+        program_text declared_desktop "obs-ensure-open"
+      );
+    };
+    expectation = {
+      default_outputs = false;
+      declared_recording = true;
+      declared_replay = true;
+      declared_streaming = false;
+    };
+  }
+  {
+    name = "obs waits without a bound by default and for the declared patience";
+    outcome = {
+      default_patience = text_presence "patience=0\n" (
+        program_text (videos { }) "obs-toggle"
+      );
+      declared_patience = text_presence "patience=30\n" (
+        program_text declared_desktop "obs-toggle"
+      );
+      declared_timeout = text_presence "timeout 30 tail" (
+        program_text declared_desktop "obs-ensure-closed"
+      );
+    };
+    expectation = {
+      default_patience = true;
+      declared_patience = true;
+      declared_timeout = true;
     };
   }
   {
@@ -242,6 +605,14 @@ in
         predecessors = [ ];
         arguments = [ "/run/secrets/obs" ];
       }
+      {
+        name = "obs_theme_configuration";
+        predecessors = [ ];
+        arguments = [
+          "com.cymenixos.Theme"
+          "absence"
+        ];
+      }
     ];
   }
   {
@@ -253,6 +624,110 @@ in
     expectation = [
       ".config/obs-studio"
       ".local/share/flatpak/db"
+    ];
+  }
+  {
+    name = "obs keeps its own theme without a theme and without a font";
+    outcome = elem theme_path (map entry_path (plain_values [ "files" ]));
+    expectation = false;
+  }
+  {
+    name = "obs places its theme and selects it in an activation step once the flavor has a theme";
+    outcome = {
+      files = elem theme_path (map entry_path (themed_values theme [ "files" ]));
+      steps = map step_summary (
+        themed_values theme [
+          "activation"
+          "steps"
+        ]
+      );
+    };
+    expectation = {
+      files = true;
+      steps = [
+        {
+          name = "recording_directory";
+          predecessors = [ ];
+          arguments = [
+            "--parents"
+            "/home/alice/Videos"
+          ];
+        }
+        {
+          name = "obs_websocket_configuration";
+          predecessors = [ ];
+          arguments = [ "/run/secrets/obs" ];
+        }
+        {
+          name = "obs_theme_configuration";
+          predecessors = [ ];
+          arguments = [
+            "com.cymenixos.Theme"
+            "presence"
+          ];
+        }
+      ];
+    };
+  }
+  {
+    name = "the theme of obs extends Yami with the palette of the theme and the text font";
+    outcome =
+      let
+        text = theme_text themed_extension { };
+      in
+      {
+        parent = text_presence "extends: 'com[.]obsproject[.]Yami';" text;
+        accent = text_presence "--primary: #[0-9a-f]{6};" text;
+        size = text_presence "--font_base_value: 12;" text;
+        family = text_presence "font-family: 'Iosevka Nerd Font';" text;
+      };
+    expectation = {
+      parent = true;
+      accent = true;
+      size = true;
+      family = true;
+    };
+  }
+  {
+    name = "an exception of the palette at the node reaches the theme of obs";
+    outcome = text_presence "--primary: #102030;" (
+      theme_text theme accent_exception
+    );
+    expectation = true;
+  }
+  {
+    name = "an absence of the theme and the font keeps the theme of obs and deselects its own";
+    outcome =
+      let
+        declined = recorder_instance (recording appearance_absence
+          { }
+        ) themed_extension;
+        files = contribution.values [ "files" ] declined.contributions;
+        steps = contribution.values [
+          "activation"
+          "steps"
+        ] declined.contributions;
+      in
+      {
+        files = elem theme_path (map entry_path files);
+        arguments = theme_step_arguments steps;
+      };
+    expectation = {
+      files = false;
+      arguments = [
+        "com.cymenixos.Theme"
+        "absence"
+      ];
+    };
+  }
+  {
+    name = "an exception of the theme without a theme is an error of the concern";
+    outcome =
+      map (stated_error: stated_error.variant)
+        (recorder (recording accent_exception { })).errors;
+    expectation = [
+      "concern_absence"
+      "concern_absence"
     ];
   }
   {

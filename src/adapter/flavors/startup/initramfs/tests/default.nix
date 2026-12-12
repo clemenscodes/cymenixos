@@ -73,4 +73,14 @@ in
       "field_absence"
     ];
   }
+  {
+    name = "an error of the start ends the initramfs without a rescue by default";
+    outcome = filled.rescue;
+    expectation = "omission";
+  }
+  {
+    name = "a rescue beside the omission and the shell is a type mismatch";
+    outcome = settings_errors { rescue = "restart"; };
+    expectation = [ "type_mismatch" ];
+  }
 ]

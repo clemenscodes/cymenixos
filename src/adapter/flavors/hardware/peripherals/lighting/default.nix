@@ -4,10 +4,12 @@ let
     cardinality
     cost
     port
+    ports
     structure
     type
     ;
   inherit (structure) field list_field;
+  inherit (cymenixos.appearance.structures) exception;
   directions = type.enumeration [
     "left"
     "right"
@@ -49,13 +51,23 @@ let
     illumination = field (type.option time) { default = null; };
     darkness = field (type.option time) { default = null; };
   };
+  commands = structure "lighting commands" {
+    status = field type.text { };
+    toggle = field type.text { };
+    brightness = field type.text { };
+  };
 in
 port {
   adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.machine_marker ];
+  dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
   settings = structure "lighting" {
     devices = field (type.map device) { default = { }; };
     schedule = field schedule { default = { }; };
+    appearance = field exception { default = { }; };
+  };
+  interface = structure "lighting interface" {
+    commands = field commands { };
   };
 }

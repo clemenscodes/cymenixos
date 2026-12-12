@@ -1,12 +1,13 @@
 # The shutdown of runit
 
 The plan of stage 3 of runit, which runs once stage 2 has ended and runsvdir has stopped every
-service. It first ends every process that is no service, such as a
-session over SSH or a program a person left running, with `killall5` of busybox, which spares the
-session of the plan itself: the signal TERM, two seconds, then the signal KILL, since such a
-process keeps the file systems busy. It then turns off every swap and syncs the disks, then unmounts every file system it can,
-remounts the others read only and remounts the root read only, so the machine halts or reboots
-with clean file systems even where an unmount fails.
+service. It first ends every process that is no service, such as a session over SSH or a program a
+person left running, with `killall5` of busybox, which spares the session of the plan itself: the
+signal TERM, then the `termination_delay` it receives, the `shutdown.termination.delay` of the
+init in seconds, then the signal KILL, since such a process keeps the file systems busy. It then
+turns off every swap and syncs the disks, then unmounts every file system it can, remounts the
+others read only and remounts the root read only, so the machine halts or reboots with clean file
+systems even where an unmount fails.
 
 Both leave every overlay alone, the root among them: an overlay keeps no data of its own, its
 upper layer is a file system of its own that the release unmounts or remounts read only, and the

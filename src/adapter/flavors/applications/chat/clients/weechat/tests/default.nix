@@ -5,12 +5,15 @@ let
     filter
     head
     isString
-    length
     match
     split
     toString
     ;
-  inherit (packages.weechatScripts) weechat-go;
+  inherit (packages.weechatScripts)
+    weechat-notify-send
+    weechat-go
+    multiline
+    ;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names;
   client_node = cymenixos.tree.nodes."flavors/applications/chat/clients";
@@ -26,27 +29,50 @@ let
     };
   default_assembly = client { };
   inherit (default_assembly) contributions interface;
+  session_settings.session.name = "weechat-screen";
+  session_contributions = (client session_settings).contributions;
   login_services = contribution.values [
     "session"
     "services"
     "login"
   ];
-  service = head (login_services contributions);
+  service = head (login_services session_contributions);
   argument_text = argument: argument.text;
   program =
     settings:
     head (contribution.values [ "programs" ] (client settings).contributions);
   program_path = settings: toString (program settings);
   command_presence = command: isString command && command != "";
-  script_commands =
-    settings:
+  regional_client =
+    node:
+    instance {
+      applications.chat.clients = {
+        adapter = [ "weechat" ];
+      }
+      // node;
+      flavor.region = {
+        adapter = "glibc";
+        language = "de_DE.UTF-8";
+        clock.hour_cycle = "twelve_hour_cycle";
+      };
+      key = "chat.clients.adapters.weechat";
+    };
+  launcher_commands =
+    assembly:
     let
-      launcher = head (program settings).paths;
+      launcher =
+        head
+          (head (contribution.values [ "programs" ] assembly.contributions)).paths;
       run_command = head (match ".*--run-command '([^']*)'.*" launcher.text);
     in
     filter command_presence (split ";" run_command);
+  script_commands = settings: launcher_commands (client settings);
   script_file = command: head (match "/script load .*/share/(.*)" command);
   script_files = settings: map script_file (script_commands settings);
+  filled_settings = filling {
+    type = adapter.settings;
+    value = { };
+  };
 in
 [
   {
@@ -55,35 +81,33 @@ in
     expectation = [ ];
   }
   {
-    name = "weechat installs weechat and screen for its user";
+    name = "weechat installs weechat alone for its user by default";
     outcome = program_names contributions;
-    expectation = [
-      "weechat-bin-env"
-      "screen"
-    ];
+    expectation = [ "weechat-bin-env" ];
   }
   {
-    name = "weechat loads eight scripts by default";
-    outcome =
-      length
-        (filling {
-          type = adapter.settings;
-          value = { };
-        }).scripts;
-    expectation = 8;
+    name = "weechat loads no script by default";
+    outcome = filled_settings.scripts;
+    expectation = [ ];
+  }
+  {
+    name = "weechat without scripts loads none";
+    outcome = script_commands { };
+    expectation = [ ];
   }
   {
     name = "weechat loads every script of its settings at its start, in their order";
-    outcome = script_files { };
+    outcome = script_files {
+      scripts = [
+        weechat-notify-send
+        weechat-go
+        multiline
+      ];
+    };
     expectation = [
       "notify_send.py"
-      "grep.py"
       "go.py"
-      "autosort.py"
-      "url_hint.py"
       "multiline.pl"
-      "highmon.pl"
-      "edit.py"
     ];
   }
   {
@@ -92,15 +116,34 @@ in
     expectation = [ "/script load ${weechat-go}/share/go.py" ];
   }
   {
-    name = "weechat without scripts loads none";
-    outcome = script_commands { scripts = [ ]; };
+    name = "the clock of the region decides the time of the buffers of weechat";
+    outcome = launcher_commands (regional_client { });
+    expectation = [ "/set weechat.look.buffer_time_format %I:%M %p" ];
+  }
+  {
+    name = "an absence of the region in its exception keeps the time of weechat";
+    outcome = launcher_commands (regional_client {
+      region.presence = "absence";
+    });
     expectation = [ ];
   }
   {
-    name = "weechat runs in the screen session weechat-screen from the login";
+    name = "weechat starts no session by default";
+    outcome = {
+      name = filled_settings.session.name;
+      services = login_services contributions;
+    };
+    expectation = {
+      name = null;
+      services = [ ];
+    };
+  }
+  {
+    name = "weechat runs in the screen session of its settings from the login";
     outcome = {
       inherit (service) name;
       arguments = map argument_text service.invocation.arguments;
+      programs = program_names session_contributions;
     };
     expectation = {
       name = "weechat";
@@ -109,7 +152,11 @@ in
         "-m"
         "-S"
         "weechat-screen"
-        "${program_path { }}/bin/weechat"
+        "${program_path session_settings}/bin/weechat"
+      ];
+      programs = [
+        "weechat-bin-env"
+        "screen"
       ];
     };
   }
@@ -130,6 +177,7 @@ in
     expectation.application = {
       command = "weechat";
       desktop_entry = "weechat.desktop";
+      window_class = null;
       media_types = [
         "x-scheme-handler/irc"
         "x-scheme-handler/ircs"

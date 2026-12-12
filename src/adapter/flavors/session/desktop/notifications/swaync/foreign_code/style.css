@@ -2,7 +2,7 @@
 * {
     font-family: "@font@";
 @font_size@
-    transition: 200ms;
+    transition: @transition@ms;
     background: transparent;
 }
 
@@ -27,7 +27,7 @@
 .notification-content {
     background: @cc-bg;
     padding: 10px;
-    border-radius: 5px;
+    border-radius: @radius@px;
     border: 2px solid @frame-color;
     margin: 0;
 }
@@ -35,7 +35,7 @@
 .notification-default-action {
     margin: 0;
     padding: 0;
-    border-radius: 5px;
+    border-radius: @radius@px;
 }
 
 .close-button {
@@ -43,7 +43,7 @@
     color: @cc-bg;
     text-shadow: none;
     padding: 0;
-    border-radius: 5px;
+    border-radius: @radius@px;
     margin-top: 5px;
     margin-right: 5px;
 }
@@ -58,7 +58,7 @@
 .notification-action {
     border: 2px solid @frame-color;
     border-top: none;
-    border-radius: 5px;
+    border-radius: @radius@px;
 }
 
 .notification-default-action:hover,
@@ -68,22 +68,22 @@
 }
 
 .notification-default-action {
-    border-radius: 5px;
+    border-radius: @radius@px;
     margin: 0px;
 }
 
 .notification-default-action:not(:only-child) {
-    border-bottom-left-radius: 7px;
-    border-bottom-right-radius: 7px
+    border-bottom-left-radius: @default_action_radius@px;
+    border-bottom-right-radius: @default_action_radius@px
 }
 
 .notification-action:first-child {
-    border-bottom-left-radius: 10px;
+    border-bottom-left-radius: @action_radius@px;
     background: @action-bg
 }
 
 .notification-action:last-child {
-    border-bottom-right-radius: 10px;
+    border-bottom-right-radius: @action_radius@px;
     background: @action-bg
 }
 
@@ -96,14 +96,14 @@
     color: @text-color;
     caret-color: @text-color;
     border: 1px solid @noti-border-color;
-    border-radius: 5px
+    border-radius: @radius@px
 }
 
 .inline-reply-button {
     margin-left: 4px;
     background: @noti-bg;
     border: 1px solid @noti-border-color;
-    border-radius: 5px;
+    border-radius: @radius@px;
     color: @text-color
 }
 
@@ -120,7 +120,7 @@
 .body-image {
     margin-top: 6px;
     background-color: @image-bg;
-    border-radius: 5px
+    border-radius: @radius@px
 }
 
 .summary {
@@ -148,7 +148,7 @@
 .control-center {
     background: @cc-bg;
     border: 2px solid @frame-color;
-    border-radius: 5px;
+    border-radius: @radius@px;
 }
 
 .control-center-list {
@@ -169,7 +169,7 @@
     padding: 5px 10px;
     margin: 10px 10px 5px 10px;
     font-size: 1.5rem;
-    border-radius: 5px;
+    border-radius: @radius@px;
 }
 
 .widget-title>button {
@@ -178,7 +178,7 @@
     text-shadow: none;
     background: @noti-bg;
     box-shadow: none;
-    border-radius: 5px;
+    border-radius: @radius@px;
 }
 
 .widget-title>button:hover {
@@ -190,13 +190,13 @@
     background: @noti-bg-darker;
     padding: 5px 10px;
     margin: 10px 10px 5px 10px;
-    border-radius: 5px;
+    border-radius: @radius@px;
     font-size: large;
     color: @accent-color;
 }
 
 .widget-dnd>switch {
-    border-radius: 5px;
+    border-radius: @radius@px;
     background: @accent-color;
 }
 
@@ -207,12 +207,12 @@
 
 .widget-dnd>switch slider {
     background: @cc-bg;
-    border-radius: 5px
+    border-radius: @radius@px
 }
 
 .widget-dnd>switch:checked slider {
     background: @cc-bg;
-    border-radius: 5px
+    border-radius: @radius@px
 }
 
 .widget-label {
@@ -229,11 +229,11 @@
     background: @noti-bg-darker;
     padding: 5px 10px;
     margin: 10px 10px 5px 10px;
-    border-radius: 5px;
+    border-radius: @radius@px;
 }
 
 .widget-mpris > box > button {
-    border-radius: 5px;
+    border-radius: @radius@px;
 }
 
 .widget-mpris-player {
@@ -258,7 +258,7 @@
     font-size: x-large;
     padding: 5px;
     margin: 10px 10px 5px 10px;
-    border-radius: 5px;
+    border-radius: @radius@px;
     background: @noti-bg-darker;
 }
 
@@ -266,7 +266,7 @@
     margin: 3px;
     background: @cc-bg;
     padding: 6px;
-    border-radius: 5px;
+    border-radius: @radius@px;
     color: @text-color
 }
 
@@ -289,7 +289,7 @@
     background: @noti-bg-darker;
     padding: 5px;
     margin: 10px 10px 5px 10px;
-    border-radius: 5px;
+    border-radius: @radius@px;
     font-size: x-large;
     color: @text-color;
 }
@@ -303,14 +303,14 @@
     background-color: @noti-bg;
     padding: 4px 8px 8px;
     margin: 0 8px 8px;
-    border-radius: 5px;
+    border-radius: @radius@px;
 }
 
 .widget-backlight {
     background: @noti-bg-darker;
     padding: 12px;
     margin: 10px 10px 5px 10px;
-    border-radius: 5px;
+    border-radius: @radius@px;
     font-size: x-large;
     color: @text-color
 }

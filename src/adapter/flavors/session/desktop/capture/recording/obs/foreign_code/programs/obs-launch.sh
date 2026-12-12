@@ -1,1 +1,1 @@
-exec obs --profile Default --multi --disable-missing-files-check --disable-updater --minimize-to-tray --startreplaybuffer --startrecording "$@"
+exec obs @launch_arguments@ "$@"

@@ -47,6 +47,20 @@ in
     expectation = [ ];
   }
   {
+    name = "an account has no identifier by default, so the transition allocates one";
+    outcome =
+      (filling {
+        type = users.settings;
+        value.accounts.alice.password_file = "/persist/secrets/alice";
+      }).accounts.alice.identifier;
+    expectation = null;
+  }
+  {
+    name = "an account with an identifier conforms to the users";
+    outcome = errors { accounts.alice.identifier = 1000; };
+    expectation = [ ];
+  }
+  {
     name = "a shell of an account is a package and never a path";
     outcome = errors { accounts.alice.shell = "/bin/zsh"; };
     expectation = [ "type_mismatch" ];

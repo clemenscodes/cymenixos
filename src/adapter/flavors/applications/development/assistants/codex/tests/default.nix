@@ -7,6 +7,7 @@ let
     type
     ;
   inherit (builtins)
+    concatStringsSep
     elemAt
     match
     readFile
@@ -49,7 +50,22 @@ let
     fixture.file_source ".config/codex/${path}" (assistant_instance settings)
     .contributions;
   text_source = name: text: "${writeText name text}";
-  base_text = readFile ../foreign_code/config.toml;
+  base_text = "";
+  behaviour = {
+    model = "gpt-5.5-codex";
+    reasoning.effort = "xhigh";
+    permissions = {
+      approval = "never";
+      sandbox = "full_access";
+    };
+  };
+  behaviour_text = concatStringsSep "\n" [
+    ''approval_policy = "never"''
+    ''model = "gpt-5.5-codex"''
+    ''model_reasoning_effort = "xhigh"''
+    ''sandbox_mode = "danger-full-access"''
+    ""
+  ];
   notification_template = readFile ../foreign_code/notification.toml;
   announced_programs = contribution.values [
     "programs"
@@ -95,6 +111,30 @@ let
   server_instance = assistant_instance { agent_server.package = stub_server; };
   inherit (server_instance.interface) agent_server;
   executable_pattern = ".*-codex/bin/codex";
+  interface_text = readFile ../foreign_code/interface.toml;
+  notification_dependencies = notifications: {
+    theme = null;
+    inherit notifications;
+  };
+  configuration_outcome =
+    node_value: notifications:
+    fixture.file_source ".config/codex/config.toml" (
+      fixture.implementation_values (
+        adapter.implementation {
+          node = filling {
+            type = port_node.port.settings;
+            value = node_value;
+          };
+          settings = filling {
+            type = adapter.settings;
+            value = { };
+          };
+          entries.user = "alice";
+          dependencies = notification_dependencies notifications;
+        }
+      )
+    );
+  notification_service.sender = "/bin/notify-send";
   server_executable = agent_server.environment.CODEX_PATH;
 in
 [
@@ -181,6 +221,21 @@ in
     };
   }
   {
+    name = "codex leaves the model, the reasoning and the permissions to itself";
+    outcome = file_source "config.toml" { };
+    expectation = text_source "config.toml" "";
+  }
+  {
+    name = "a declared model, reasoning and permissions reach the configuration";
+    outcome = file_source "config.toml" behaviour;
+    expectation = text_source "config.toml" behaviour_text;
+  }
+  {
+    name = "the sandbox of codex is one Codex knows";
+    outcome = settings_errors { permissions.sandbox = "danger-full-access"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
     name = "a trusted project of codex is a text, never a number";
     outcome = settings_errors { trusted_projects = [ 7 ]; };
     expectation = [ "type_mismatch" ];
@@ -208,5 +263,23 @@ in
       arguments = [ ];
       executable = true;
     };
+  }
+  {
+    name = "codex turns on its notifications where the flavor serves them";
+    outcome = configuration_outcome { } notification_service;
+    expectation = text_source "config.toml" interface_text;
+  }
+  {
+    name = "codex keeps its notifications off without the port or with the opt-out";
+    outcome = [
+      (configuration_outcome { } null)
+      (configuration_outcome { notifications = "presence"; } null)
+      (configuration_outcome { notifications = "absence"; } notification_service)
+    ];
+    expectation = [
+      (text_source "config.toml" base_text)
+      (text_source "config.toml" base_text)
+      (text_source "config.toml" base_text)
+    ];
   }
 ]

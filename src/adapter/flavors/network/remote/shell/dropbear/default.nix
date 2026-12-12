@@ -96,7 +96,7 @@ adapter {
       keys_file = writeText "authorized_keys-root" (
         concatStringsSep "\n" root_keys + "\n"
       );
-      other_accounts = filter (account: account != "root") (
+      unserved_accounts = filter (account: account != "root") (
         attrNames node.authorized_keys
       );
       key_script = writeShellApplication {
@@ -122,7 +122,7 @@ adapter {
       };
     in
     {
-      errors = map account_error other_accounts;
+      errors = map account_error unserved_accounts;
       contributions = [
         (contribution ports.flavors.startup.init {
           services = map (daemon_service node.login.password settings.remote_forwarding

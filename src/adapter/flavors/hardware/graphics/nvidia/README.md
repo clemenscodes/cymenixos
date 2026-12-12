@@ -10,8 +10,10 @@ version.
 - The kernel of the flavor builds the set `nvidiaPackages.<branch>.open` for its own kernel, with
   the patches of `kernel_module.patches` added, loads `nvidia`, `nvidia_modeset`, `nvidia_drm` and
   `nvidia_uvm` once the machine started, loads `nvidia_uvm` after `nvidia` through a `softdep`,
-  refuses `nouveau`, `nova_core` and `nvidiafb`, and starts with `nvidia-drm.modeset=1` and
-  `nvidia-drm.fbdev=1`, so a compositor of Wayland finds the kernel modesetting of nvidia.
+  refuses `nouveau`, `nova_core` and `nvidiafb`, and starts with `nvidia-drm.modeset` and
+  `nvidia-drm.fbdev` at 1 where the `modesetting` and the `framebuffer` of its `display` are an
+  `activation`, as by default, so a compositor of Wayland finds the kernel modesetting of nvidia,
+  and at 0 where they are an `omission`.
 - The devices receive the rules of `devices`, which create the device files `/dev/nvidia*` through
   `nvidia-modprobe` once each module loads, one for every card the driver lists.
 - The hierarchy places the driver with its outputs `out`, `bin` and `firmware`, since the package
@@ -35,3 +37,10 @@ persistence of every card with `nvidia-smi --persistence-mode=1` once the module
 the driver keeps the state of a card while no program uses it. `nvidia-persistenced` serves the same
 purpose as a daemon, but it always forks into the background and so runs under no supervisor of
 the init.
+
+Its interface states `LD_LIBRARY_PATH` as its `session_variables`, the `presence` of Vulkan, and
+the program `graphics-load` of `load.sh` as the command of the `load`: it reads the name, the
+driver, the utilization, the memory, the temperature, the power, the fan and the clocks of the
+first card through `nvidia-smi` and prints them as the JSON of the port, `warning` from a
+utilization of 50 percent or 70 degrees and `critical` from 80 percent or 85 degrees, and a text
+`GPU N/A` where `nvidia-smi` reads nothing.

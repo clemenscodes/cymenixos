@@ -126,7 +126,7 @@ PopupWindow {
         anchors.fill: parent
         color: Theme.defaultBg
         radius: Theme.pillRadius
-        border.color: Theme.activeBg
+        border.color: Theme.borderColor
         border.width: 1
 
         HoverHandler {

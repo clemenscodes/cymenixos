@@ -20,12 +20,27 @@ let
       packages = {
         intel-gpu-tools = "/gpu-tools";
         microcode-intel = "/microcode";
+        lib.optional = condition: element: if condition then [ element ] else [ ];
       };
     };
   };
-  outcome = intel.implementation { };
+  outcome =
+    value:
+    intel.implementation {
+      settings = cymenixos.filling {
+        type = intel.settings;
+        inherit value;
+      };
+    };
+  plain = outcome { };
+  graphics = outcome {
+    graphics = {
+      virtualization = "activation";
+      tools = "inclusion";
+    };
+  };
   receiver_key = contribution: contribution.receiver.key;
-  contribution_value = index: (elemAt outcome.contributions index).value;
+  contribution_value = index: (elemAt graphics.contributions index).value;
 in
 [
   {
@@ -46,13 +61,13 @@ in
     };
   }
   {
-    name = "an intel has no settings";
-    outcome = intel.settings.fields;
-    expectation = { };
+    name = "an intel by default leaves the graphics as the kernel has it and adds no tools";
+    outcome = map receiver_key plain.contributions;
+    expectation = [ "flavors.(flavor).startup.initramfs" ];
   }
   {
-    name = "an intel contributes to the initramfs, the kernel and the hierarchy";
-    outcome = map receiver_key outcome.contributions;
+    name = "an intel whose graphics serve virtual machines and bring their tools reaches all three";
+    outcome = map receiver_key graphics.contributions;
     expectation = [
       "flavors.(flavor).startup.initramfs"
       "flavors.(flavor).startup.kernel"
@@ -61,20 +76,25 @@ in
   }
   {
     name = "the initramfs offers kvm_intel by demand and prepends the microcode archive";
-    outcome = contribution_value 0;
+    outcome = (elemAt plain.contributions 0).value;
     expectation = {
       modules.demand = [ "kvm_intel" ];
       prepended_archives = [ "/microcode/intel-ucode.img" ];
     };
   }
   {
-    name = "the kernel receives the parameters of the graphics of the processor";
+    name = "the kernel receives the parameter that lets the graphics serve virtual machines";
     outcome = contribution_value 1;
     expectation.parameters = [ "i915.enable_gvt=1" ];
   }
   {
-    name = "the hierarchy provides the tools of the graphics of the processor";
+    name = "the hierarchy provides the tools of the graphics that a machine includes";
     outcome = contribution_value 2;
     expectation.programs = [ "/gpu-tools" ];
+  }
+  {
+    name = "a change of the graphics costs a reboot, since the kernel reads it at its start";
+    outcome = intel.settings.fields.graphics.cost.name;
+    expectation = "reboot";
   }
 ]

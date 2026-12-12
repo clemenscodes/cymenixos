@@ -51,4 +51,22 @@ in
     outcome = terminal.interface;
     expectation = cymenixos.linux.structures.applications.tool_interface;
   }
+  {
+    name = "the terminals keep the bell, the confirmation and the scrollback of the program";
+    outcome =
+      let
+        settings = filling {
+          type = terminal.settings;
+          value = { };
+        };
+      in
+      {
+        inherit (settings) bell confirmation scrollback;
+      };
+    expectation = {
+      bell.audio = null;
+      confirmation.closing = null;
+      scrollback.lines = null;
+    };
+  }
 ]

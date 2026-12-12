@@ -50,9 +50,26 @@ in
     expectation = null;
   }
   {
-    name = "a person states no setting at the shell itself";
-    outcome = type_errors shell.settings { history = 10; };
+    name = "a setting the shell does not declare is refused";
+    outcome = type_errors shell.settings { prompt = 10; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "the history of the shell is a structure, never a number";
+    outcome = type_errors shell.settings { history = 10; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a history shared by the account without lines that repeat conforms";
+    outcome = type_errors shell.settings {
+      history = {
+        size = 10000;
+        scope = "account";
+        exclusions = [ "consecutive_duplicate" ];
+      };
+      line_editor.key_map = "vi";
+    };
+    expectation = [ ];
   }
   {
     name = "the shell receives no alias and no initialization by default";

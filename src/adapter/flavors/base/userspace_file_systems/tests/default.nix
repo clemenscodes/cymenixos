@@ -1,5 +1,6 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) attrNames;
   inherit (cymenixos) type;
   file_systems = import ../. { inherit cymenixos; };
   errors =
@@ -41,5 +42,10 @@ in
     name = "a mount sharing that is a boolean is no sharing scope";
     outcome = errors { mount_sharing = true; };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the file systems in userspace offer the command that unmounts a mount";
+    outcome = attrNames file_systems.interface.fields.commands.type.fields;
+    expectation = [ "unmounting" ];
   }
 ]

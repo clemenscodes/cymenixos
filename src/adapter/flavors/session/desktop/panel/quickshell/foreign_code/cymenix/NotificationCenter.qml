@@ -78,7 +78,7 @@ PanelWindow {
         width: center.cardWidth
         color: Theme.defaultBg
         radius: Theme.pillRadius
-        border.color: Theme.activeBg
+        border.color: Theme.borderColor
         border.width: 1
 
         // Slide in from the right.
@@ -186,7 +186,8 @@ PanelWindow {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: "🔕"
-                        font.pixelSize: 40
+                        font.family: Theme.symbolFamily
+                        font.pixelSize: Math.round(Theme.fontSize * 2.5)
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -305,8 +306,8 @@ PanelWindow {
                             visible: text.length > 0
                             text: row.modelData ? (row.modelData.summary || "") : ""
                             color: Theme.textColor
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize - 3
+                            font.family: Theme.textFamily
+                            font.pixelSize: Theme.textSize - 3
                             font.bold: true
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2
@@ -318,13 +319,13 @@ PanelWindow {
                             visible: text.length > 0
                             text: row.modelData ? (row.modelData.body || "") : ""
                             color: Qt.darker(Theme.textColor, 1.2)
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize - 4
+                            font.family: Theme.textFamily
+                            font.pixelSize: Theme.textSize - 4
                             textFormat: Text.StyledText
                             wrapMode: Text.WordWrap
                             maximumLineCount: 4
                             elide: Text.ElideRight
-                            onLinkActivated: (link) => Quickshell.execDetached(["xdg-open", link])
+                            onLinkActivated: (link) => Quickshell.execDetached([Settings.panel.links.program, link])
                         }
                     }
                 }

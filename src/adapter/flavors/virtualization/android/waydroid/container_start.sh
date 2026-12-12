@@ -1,6 +1,8 @@
 density="$1"
 width="$2"
 height="$3"
+locale="$4"
+time_zone="$5"
 property_file="/var/lib/waydroid/waydroid_base.prop"
 replace_property() {
   local property_name="$1"
@@ -15,5 +17,7 @@ if [ -f "$property_file" ]; then
   replace_property "ro.sf.lcd_density" "$density"
   replace_property "persist.waydroid.width" "$width"
   replace_property "persist.waydroid.height" "$height"
+  replace_property "persist.sys.locale" "$locale"
+  replace_property "persist.sys.timezone" "$time_zone"
 fi
 exec waydroid container start

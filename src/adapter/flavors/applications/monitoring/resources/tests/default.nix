@@ -52,4 +52,42 @@ in
     outcome = errors { appearance.theme.palette.accent = 1; };
     expectation = [ "type_mismatch" ];
   }
+  {
+    name = "the monitor of the resources leaves its keys to the program by default";
+    outcome =
+      (filling {
+        type = resources.settings;
+        value = { };
+      }).input.keyboard.bindings.style;
+    expectation = null;
+  }
+  {
+    name = "the monitors of the resources name no default monitor by default";
+    outcome =
+      (filling {
+        type = resources.settings;
+        value = { };
+      }).default_monitor;
+    expectation = null;
+  }
+  {
+    name = "a monitor of the resources offers its application and whether it is the default";
+    outcome = map (stated_error: stated_error.variant) (
+      type.errors {
+        type = resources.interface;
+        value = {
+          application.command = "btop";
+          default = true;
+        };
+      }
+    );
+    expectation = [ ];
+  }
+  {
+    name = "the monitor of the resources reads the style of the key bindings of the keyboard";
+    outcome =
+      resources.dependencies.keyboard
+      == type.option (type.adapter cymenixos.tree.ports.flavors.input.keyboard);
+    expectation = true;
+  }
 ]

@@ -153,9 +153,17 @@ in
     ];
   }
   {
-    name = "an authorization records its grants in its interface";
+    name = "an authorization records its grants and its mechanism in its interface";
     outcome = builtins.attrNames authorization_port.interface.fields;
-    expectation = [ "grants" ];
+    expectation = [
+      "grants"
+      "mechanism"
+    ];
+  }
+  {
+    name = "the mechanism of an authorization is a mechanism of the permission";
+    outcome = authorization_port.interface.fields.mechanism.type.name;
+    expectation = "mechanism";
   }
   {
     name = "an authorization receives providers, needs and realizations";

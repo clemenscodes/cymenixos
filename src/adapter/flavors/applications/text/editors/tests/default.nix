@@ -148,4 +148,62 @@ in
     };
     expectation = [ "field_absence" ];
   }
+  {
+    name = "every editor reads the region where the flavor has one";
+    outcome =
+      editors.dependencies.region
+      == type.option (type.adapter cymenixos.tree.ports.flavors.region);
+    expectation = true;
+  }
+  {
+    name = "every editor reads the keyboard and the selection where the flavor has them";
+    outcome = {
+      keyboard =
+        editors.dependencies.keyboard
+        == type.option (type.adapter cymenixos.tree.ports.flavors.input.keyboard);
+      selection =
+        editors.dependencies.selection
+        == type.map (type.adapter cymenixos.tree.ports.flavors.session.shell.selection);
+    };
+    expectation = {
+      keyboard = true;
+      selection = true;
+    };
+  }
+  {
+    name = "the editors leave their keys to the keyboard by default";
+    outcome = filled_settings.input.keyboard.bindings.style;
+    expectation = null;
+  }
+  {
+    name = "the exception of the region states no clock by default";
+    outcome = filled_settings.region.clock.hour_cycle;
+    expectation = null;
+  }
+  {
+    name = "an editor states no position by default";
+    outcome = filled_interface.position;
+    expectation = null;
+  }
+  {
+    name = "an editor states the invocation that opens a file at a line";
+    outcome = interface_errors {
+      application.command = "editor";
+      surface = "terminal";
+      position.invocation = {
+        program = "editor";
+        arguments = [
+          {
+            variant = "text";
+            text = "+@line@";
+          }
+          {
+            variant = "text";
+            text = "@file@";
+          }
+        ];
+      };
+    };
+    expectation = [ ];
+  }
 ]

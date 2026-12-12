@@ -68,7 +68,12 @@ in
       port = theme.element.port.key;
     };
     expectation = {
-      dependencies = [ "theme" ];
+      dependencies = [
+        "directories"
+        "fonts"
+        "region"
+        "theme"
+      ];
       variant = "option";
       port = "flavors.(flavor).appearance.theme";
     };
@@ -109,5 +114,50 @@ in
       desktop_entry = null;
       media_types = [ ];
     };
+  }
+  {
+    name = "the player of media reads the text font, the directories and the region";
+    outcome = {
+      font = player.dependencies.fonts.text.element.port.key;
+      directories = player.dependencies.directories.element.port.key;
+      region = player.dependencies.region.element.port.key;
+    };
+    expectation = {
+      font = "flavors.(flavor).appearance.fonts.text";
+      directories = "flavors.(flavor).applications.files.directories";
+      region = "flavors.(flavor).region";
+    };
+  }
+  {
+    name = "a player keeps screenshots in the collection and follows the region by default";
+    outcome = {
+      inherit (filled_settings.screenshots) directory;
+      inherit (filled_settings) languages;
+    };
+    expectation = {
+      directory = "collection";
+      languages = "region";
+    };
+  }
+  {
+    name = "a screenshot directory and a source of languages are values the port knows";
+    outcome = settings_errors {
+      screenshots.directory = "desktop";
+      languages = "browser";
+    };
+    expectation = [
+      "type_mismatch"
+      "type_mismatch"
+    ];
+  }
+  {
+    name = "a player plays one audio track at a time by default";
+    outcome = filled_settings.audio.tracks;
+    expectation = "selection";
+  }
+  {
+    name = "the playback of audio tracks is a playback the port knows";
+    outcome = settings_errors { audio.tracks = "chorus"; };
+    expectation = [ "type_mismatch" ];
   }
 ]

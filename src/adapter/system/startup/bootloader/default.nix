@@ -4,10 +4,12 @@ let
     cardinality
     cost
     port
+    ports
     structure
     type
     ;
   inherit (structure) field;
+  inherit (ports.flavors) appearance;
   menu_settings = structure "bootloader menu" {
     timeout = field type.integer { default = 5; };
   };
@@ -57,6 +59,11 @@ let
     partition = field type.text { };
     mount_point = field type.text { };
   };
+  payload_interface = structure "bootloader payload" {
+    kernel = field type.text { };
+    initramfs = field type.text { };
+    command_line = field type.text { };
+  };
   installation_interface = structure "bootloader installation" {
     disk = field (type.option disk_code) { default = null; };
     optical_disc = field (type.option type.text) { default = null; };
@@ -69,6 +76,11 @@ port {
   adapter_cost = cost.migration;
   markers = [ cymenixos.authority.machine_marker ];
   reception.structure = cymenixos.startup.structures.work.boot;
+  dependencies = {
+    flavors = type.collection ports.flavors;
+    themes = type.map (type.adapter appearance.theme);
+    fonts.monospace = type.map (type.adapter appearance.fonts.monospace);
+  };
   settings = structure "bootloader" {
     menu = field menu_settings { default = { }; };
     files = field file_settings { default = { }; };
@@ -78,10 +90,12 @@ port {
     files = field file_interface { };
     installation = field installation_interface { default = { }; };
     formats = field (type.list type.text) { default = [ ]; };
+    pool_compatibilities = field (type.map type.text) { default = { }; };
     early_archive = field (type.option early_archive_interface) {
       default = null;
     };
     firmware_selections = field (type.map type.text) { default = { }; };
     efi_signature = field (type.option type.text) { default = null; };
+    payload = field (type.option payload_interface) { default = null; };
   };
 }

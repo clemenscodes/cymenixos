@@ -28,9 +28,62 @@ let
     host_names = field (type.list type.text) { };
     public_key = field type.text { };
   };
-  password_authentication_values = {
+  admission = type.enumeration [
+    "admission"
+    "refusal"
+  ];
+  login = structure "openssh login" {
+    root = field (type.enumeration [
+      "refusal"
+      "key"
+      "acceptance"
+    ]) { default = "refusal"; };
+    keyboard_interaction = field (type.enumeration [
+      "refusal"
+      "acceptance"
+    ]) { default = "refusal"; };
+  };
+  authorized_keys_settings = structure "openssh authorized keys" {
+    home_files = field (type.enumeration [
+      "acceptance"
+      "refusal"
+    ]) { default = "acceptance"; };
+  };
+  socket = structure "openssh forwarded socket" {
+    leftover = field (type.enumeration [
+      "preservation"
+      "removal"
+    ]) { default = "preservation"; };
+  };
+  forwarding_settings = structure "openssh forwarding" {
+    local = field admission { default = "admission"; };
+    remote = field admission { default = "admission"; };
+    gateway = field admission { default = "refusal"; };
+    agent = field admission { default = "admission"; };
+    display = field admission { default = "refusal"; };
+    socket = field socket { default = { }; };
+  };
+  answer_values = {
     refusal = "no";
     acceptance = "yes";
+    admission = "yes";
+    preservation = "no";
+    removal = "yes";
+  };
+  root_login_values = {
+    refusal = "no";
+    key = "prohibit-password";
+    acceptance = "yes";
+  };
+  port_forwarding_values = {
+    admission.admission = "yes";
+    admission.refusal = "local";
+    refusal.admission = "remote";
+    refusal.refusal = "no";
+  };
+  home_key_files = {
+    acceptance = [ "%h/.ssh/authorized_keys" ];
+    refusal = [ ];
   };
   port_line = port: "Port ${toString port}";
   known_host_line =
@@ -79,6 +132,9 @@ adapter {
   settings = structure "openssh" {
     known_hosts = field (type.map known_host) { default = { }; };
     minimum_modulus_bits = field type.integer { default = 3071; };
+    login = field login { default = { }; };
+    authorized_keys = field authorized_keys_settings { default = { }; };
+    forwarding = field forwarding_settings { default = { }; };
   };
   implementation =
     {
@@ -88,18 +144,41 @@ adapter {
     }:
     let
       inherit (node) authorized_keys host_key;
+      inherit (settings) forwarding login;
       host_key_file = host_key.file;
+      root_refusal = login.root == "refusal";
       port_lines = concatStringsSep "\n" (map port_line node.ports);
+      key_files = home_key_files.${settings.authorized_keys.home_files} ++ [
+        "/etc/ssh/authorized_keys.d/%u"
+      ];
+      port_forwarding =
+        port_forwarding_values.${forwarding.local}.${forwarding.remote};
       configuration_text =
         replaceStrings
           [
             "@password_authentication@"
+            "@keyboard_interaction@"
+            "@root_login@"
+            "@agent_forwarding@"
+            "@port_forwarding@"
+            "@gateway_ports@"
+            "@display_forwarding@"
+            "@socket_unlink@"
+            "@authorized_keys_files@"
             "@port_lines@"
             "@sftp_server@"
             "@host_key_file@"
           ]
           [
-            password_authentication_values.${node.login.password}
+            answer_values.${node.login.password}
+            answer_values.${login.keyboard_interaction}
+            root_login_values.${login.root}
+            answer_values.${forwarding.agent}
+            port_forwarding
+            answer_values.${forwarding.gateway}
+            answer_values.${forwarding.display}
+            answer_values.${forwarding.socket.leftover}
+            (concatStringsSep " " key_files)
             port_lines
             "${openssh}/libexec/sftp-server"
             host_key_file
@@ -143,7 +222,7 @@ adapter {
       };
     in
     {
-      errors = optional (authorized_keys ? root) root_key_error;
+      errors = optional (root_refusal && authorized_keys ? root) root_key_error;
       contributions = [
         (contribution ports.flavors.startup.init {
           services = [

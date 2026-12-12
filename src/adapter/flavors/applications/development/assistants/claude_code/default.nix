@@ -14,6 +14,8 @@ let
     attrValues
     concatLists
     concatMap
+    elem
+    filter
     readFile
     replaceStrings
     toJSON
@@ -38,9 +40,12 @@ let
     ;
   inherit (lib)
     concatMapStrings
+    escapeShellArg
+    filterAttrs
     genAttrs
     getExe
     optional
+    optionalAttrs
     optionalString
     optionals
     zipAttrsWith
@@ -91,20 +96,34 @@ let
     rev = "v1.3.0";
     hash = "sha256-zrpdEQFWWeX0V2nGRU8MYLB8HnoSpP+kFij+A5Ymj74=";
   };
-  announcement_configuration = writeText "peon-ping-config" (toJSON {
-    default_pack = "peasant";
-    volume = 0.7;
-    enabled = true;
-    desktop_notifications = false;
-    categories = {
-      "session.start" = true;
-      "task.complete" = true;
-      "task.error" = false;
-      "input.required" = true;
-      "resource.limit" = true;
-      "user.spam" = true;
+  announcement_configuration =
+    desktop_notifications:
+    writeText "peon-ping-config" (toJSON {
+      default_pack = "peasant";
+      volume = 0.7;
+      enabled = true;
+      inherit desktop_notifications;
+      categories = {
+        "session.start" = true;
+        "task.complete" = true;
+        "task.error" = false;
+        "input.required" = true;
+        "resource.limit" = true;
+        "user.spam" = true;
+      };
+    });
+  claude_themes = {
+    dark_mode = "dark-ansi";
+    light_mode = "light-ansi";
+  };
+  notification_program =
+    sender:
+    writeShellApplication {
+      name = "notify-send";
+      text = ''
+        exec ${sender} "$@"
+      '';
     };
-  });
   server_configuration = writeText "claude-code-mcp-config.json" (toJSON {
     mcpServers = { };
   });
@@ -158,17 +177,38 @@ let
   asynchronous_hook = program: command_hook program 10 // { async = true; };
   hook_group = matcher: hooks: { inherit matcher hooks; };
   sound_group = matcher: sound_hook: [ (hook_group matcher [ sound_hook ]) ];
-  safety_hooks.PreToolUse = [
-    (hook_group "Bash" [
-      (command_hook unsigned_commit_hook 10)
-      (command_hook attribution_hook 10)
-      (command_hook shell_hazard_hook 10)
-    ])
-    (hook_group "mcp__azure-devops__" [
-      (command_hook azure_devops_write_hook 10)
-    ])
-    (hook_group "mcp__.*" [ (command_hook attribution_hook 10) ])
+  guard_names = [
+    "unsigned_commit"
+    "commit_attribution"
+    "shell_hazard"
+    "azure_devops_write"
   ];
+  guard = type.enumeration guard_names;
+  shell_guard_hooks = {
+    unsigned_commit = [ (command_hook unsigned_commit_hook 10) ];
+    commit_attribution = [ (command_hook attribution_hook 10) ];
+    shell_hazard = [ (command_hook shell_hazard_hook 10) ];
+    azure_devops_write = [ ];
+  };
+  guard_shell_hooks = name: shell_guard_hooks.${name};
+  azure_devops_group = hook_group "mcp__azure-devops__" [
+    (command_hook azure_devops_write_hook 10)
+  ];
+  server_attribution_group = hook_group "mcp__.*" [
+    (command_hook attribution_hook 10)
+  ];
+  safety_hooks =
+    guards:
+    let
+      guard_presence = name: elem name guards;
+      declared_guards = filter guard_presence guard_names;
+      shell_hooks = concatMap guard_shell_hooks declared_guards;
+      groups =
+        optional (shell_hooks != [ ]) (hook_group "Bash" shell_hooks)
+        ++ optional (guard_presence "azure_devops_write") azure_devops_group
+        ++ optional (guard_presence "commit_attribution") server_attribution_group;
+    in
+    optionalAttrs (groups != [ ]) { PreToolUse = groups; };
   hook_union = zipAttrsWith (_: concatLists);
   text_program =
     name:
@@ -234,6 +274,15 @@ let
     permission_bypass = "bypassPermissions";
   };
   permission_mode = type.enumeration (attrNames permission_modes);
+  efforts = type.enumeration [
+    "low"
+    "medium"
+    "high"
+    "xhigh"
+    "max"
+  ];
+  argument_word = argument: "${escapeShellArg argument} ";
+  value_presence = _: value: value != null && value != { };
   accounts = structure "claude_code accounts" {
     names = list_field type.text;
     project_sharing = field sharings { default = "separation"; };
@@ -259,11 +308,38 @@ adapter {
     agent_server = field agent_server { default = { }; };
     token_file = option_field type.text;
     permission_mode = field permission_mode { default = "confirmation"; };
+    arguments = list_field type.text;
+    guards = list_field guard;
+    model = option_field type.text;
+    effort = option_field efforts;
+    environment = field (type.map type.text) { default = { }; };
   };
   implementation =
-    { node, settings, ... }:
+    {
+      node,
+      settings,
+      dependencies,
+      ...
+    }:
     let
       inherit (settings) package token_file;
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
+        interface = dependencies.theme;
+        exception = node.appearance.theme;
+        path = [
+          "appearance"
+          "theme"
+        ];
+      };
+      theme = theme_concern.value;
+      theme_presence = theme != null;
+      inherit (dependencies) notifications;
+      notification_presence =
+        node.notifications != "absence" && notifications != null;
+      notification_programs = optional notification_presence (
+        notification_program notifications.sender
+      );
       account_names = [ "" ] ++ settings.accounts.names;
       announcement_presence = settings.announcement != null;
       desktop_presence = settings.desktop != null;
@@ -273,11 +349,18 @@ adapter {
       claude_text =
         account_name:
         replaceStrings
-          [ "@shell@" "@account@" "@claude_code@" "@servers@" ]
+          [
+            "@shell@"
+            "@account@"
+            "@claude_code@"
+            "@arguments@"
+            "@servers@"
+          ]
           [
             "${bashInteractive}/bin/bash"
             account_name
             "${package}/bin/claude"
+            (concatMapStrings argument_word settings.arguments)
             "${server_configuration}"
           ]
           (foreign_text "claude.sh");
@@ -306,6 +389,7 @@ adapter {
         program_name: account_name:
         writeShellApplication {
           name = program_name;
+          runtimeInputs = notification_programs;
           text = announcement_text program_name account_name;
         };
       sound_programs = genAttrs account_names (announcement_program "peon");
@@ -339,24 +423,27 @@ adapter {
         account_name:
         hook_union (
           [
-            safety_hooks
+            (safety_hooks settings.guards)
             label_hooks
           ]
           ++ optional announcement_presence (announcement_hooks account_name)
         );
       bypass_presence = settings.permission_mode == "permission_bypass";
-      settings_document = account_name: {
-        "$schema" = "https://json.schemastore.org/claude-code-settings.json";
-        skipDangerousModePermissionPrompt = bypass_presence;
-        effortLevel = "high";
-        env = {
-          CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS = "1";
-          CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL = "1";
-        };
-        permissions.defaultMode = permission_modes.${settings.permission_mode};
-        statusLine = status_line;
-        hooks = account_hooks account_name;
+      behaviour_document = filterAttrs value_presence {
+        inherit (settings) model;
+        effortLevel = settings.effort;
+        env = settings.environment;
       };
+      settings_document =
+        account_name:
+        behaviour_document
+        // {
+          "$schema" = "https://json.schemastore.org/claude-code-settings.json";
+          skipDangerousModePermissionPrompt = bypass_presence;
+          permissions.defaultMode = permission_modes.${settings.permission_mode};
+          statusLine = status_line;
+          hooks = account_hooks account_name;
+        };
       settings_text = account_name: toJSON (settings_document account_name);
       settings_file =
         account_name:
@@ -384,7 +471,7 @@ adapter {
           }
           {
             path = "${directory}/config.json";
-            source = "${announcement_configuration}";
+            source = "${announcement_configuration notification_presence}";
           }
         ];
       account_files =
@@ -511,6 +598,25 @@ adapter {
       );
       server_step = process.step "claude_desktop_servers" server_cleanup { };
       desktop_steps = optional desktop_presence server_step;
+      theme_text =
+        account_name:
+        replaceStrings
+          [ "@account@" "@jq@" "@coreutils@" "@theme@" ]
+          [
+            account_name
+            "${jq}/bin/jq"
+            "${coreutils}/bin"
+            (escapeShellArg claude_themes.${theme.mode})
+          ]
+          (foreign_text "claude-theme.sh");
+      theme_script = writeText "claude-theme" (
+        concatMapStrings theme_text account_names
+      );
+      theme_invocation = process.invocation "${bash}/bin/bash" (
+        shell_options ++ [ "${theme_script}" ]
+      );
+      theme_step = process.step "claude_code_theme" theme_invocation { };
+      theme_steps = optional theme_presence theme_step;
       account_persistence = account_name: [
         (configuration_directory account_name)
         ".config/Claude${account_name}"
@@ -528,6 +634,7 @@ adapter {
       );
     in
     {
+      inherit (theme_concern) errors;
       interface.agent_server = server_invocation;
       contributions = [
         (contribution shell.multiplexer {
@@ -544,7 +651,7 @@ adapter {
             ++ desktop_programs;
           files = concatMap account_files account_names;
           links = concatMap account_links account_names;
-          activation.steps = desktop_steps;
+          activation.steps = theme_steps ++ desktop_steps;
           persistence.directories = persistent_directories;
         })
       ];

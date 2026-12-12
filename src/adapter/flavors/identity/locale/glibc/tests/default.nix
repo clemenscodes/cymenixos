@@ -4,11 +4,30 @@ let
     concatStringsSep
     elemAt
     filter
+    listToAttrs
     map
     parseDrvName
+    removeAttrs
     ;
   adapter = cymenixos.tree.nodes."flavors/identity/locale".adapters.glibc;
-  outcome = adapter.implementation { node.language_tag = "de_DE.UTF-8"; };
+  node =
+    value:
+    cymenixos.filling {
+      type = adapter.port.settings;
+      inherit value;
+    };
+  yielded = value: adapter.implementation { node = node value; };
+  outcome = yielded { language_tag = "de_DE.UTF-8"; };
+  english_outcome = yielded {
+    language_tag = "en_US.UTF-8";
+    formats = {
+      time = "de_DE.UTF-8";
+      collation = "de_DE.UTF-8";
+    };
+  };
+  english_table = listToAttrs (elemAt english_outcome.contributions 0)
+    .value.session_variables;
+  interface_paper = value: (yielded value).interface.paper;
   hierarchy = (elemAt outcome.contributions 0).value;
   program_name = program: (parseDrvName program.name).name;
   category_values = filter (
@@ -29,7 +48,7 @@ in
     expectation = [ "glibc-locales" ];
   }
   {
-    name = "the locale sets twelve categories to the language tag";
+    name = "the locale sets LANG and every one of the twelve categories to the language tag";
     outcome = {
       count = builtins.length category_values;
       values = map (variable: variable.value) (
@@ -37,7 +56,7 @@ in
       );
     };
     expectation = {
-      count = 12;
+      count = 13;
       values = [ "de_DE.UTF-8" ];
     };
   }
@@ -66,11 +85,74 @@ in
     expectation = [ "/etc/locale.conf" ];
   }
   {
-    name = "the interface of the locale states its language and its archive";
-    outcome = outcome.interface;
+    name = "the interface of the locale states its language, its paper and its archive";
+    outcome = removeAttrs outcome.interface [ "formats" ];
     expectation = {
       language_tag = "de_DE.UTF-8";
+      paper = "a4";
       archive = "/usr/lib/locale/locale-archive";
+    };
+  }
+  {
+    name = "the interface of the locale names a locale for every format";
+    outcome = english_outcome.interface.formats;
+    expectation = {
+      time = "de_DE.UTF-8";
+      numerals = "en_US.UTF-8";
+      currency = "en_US.UTF-8";
+      measurement = "en_US.UTF-8";
+      paper = "en_US.UTF-8";
+      collation = "de_DE.UTF-8";
+      address = "en_US.UTF-8";
+      telephone = "en_US.UTF-8";
+      names = "en_US.UTF-8";
+    };
+  }
+  {
+    name = "the paper follows the territory of the format paper";
+    outcome = map interface_paper [
+      { language_tag = "en_US.UTF-8"; }
+      { language_tag = "es_MX.UTF-8"; }
+      { language_tag = "de_DE.UTF-8"; }
+      { language_tag = "C.UTF-8"; }
+      {
+        language_tag = "de_DE.UTF-8";
+        formats.paper = "en_CA.UTF-8";
+      }
+    ];
+    expectation = [
+      "letter"
+      "letter"
+      "a4"
+      "a4"
+      "letter"
+    ];
+  }
+  {
+    name = "the interface of the locale conforms to its port";
+    outcome = cymenixos.type.errors {
+      type = adapter.port.interface;
+      value = english_outcome.interface;
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a format of the locale names its own category, the rest the language tag";
+    outcome = {
+      inherit (english_table)
+        LANG
+        LC_MESSAGES
+        LC_TIME
+        LC_COLLATE
+        LC_NUMERIC
+        ;
+    };
+    expectation = {
+      LANG = "en_US.UTF-8";
+      LC_MESSAGES = "en_US.UTF-8";
+      LC_TIME = "de_DE.UTF-8";
+      LC_COLLATE = "de_DE.UTF-8";
+      LC_NUMERIC = "en_US.UTF-8";
     };
   }
 ]

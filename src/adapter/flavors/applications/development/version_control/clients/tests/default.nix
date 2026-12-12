@@ -72,6 +72,7 @@ in
       command = "lazygit";
       desktop_entry = null;
       media_types = [ ];
+      window_class = null;
     };
   }
   {
@@ -97,6 +98,34 @@ in
     name = "a color of the exception of the appearance is a text, never a number";
     outcome = structure_errors clients.settings {
       appearance.theme.palette.accent = 1;
+    };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "every client reads the region and the monospace font where the flavor has them";
+    outcome = {
+      region =
+        clients.dependencies.region
+        == type.option (type.adapter cymenixos.tree.ports.flavors.region);
+      monospace =
+        clients.dependencies.fonts.monospace == type.option (
+          type.adapter cymenixos.tree.ports.flavors.appearance.fonts.monospace
+        );
+    };
+    expectation = {
+      region = true;
+      monospace = true;
+    };
+  }
+  {
+    name = "the exception of the region states no clock by default";
+    outcome = filled_settings.region.clock.hour_cycle;
+    expectation = null;
+  }
+  {
+    name = "an hour cycle of the exception of the region is one the region knows";
+    outcome = structure_errors clients.settings {
+      region.clock.hour_cycle = "h23";
     };
     expectation = [ "type_mismatch" ];
   }

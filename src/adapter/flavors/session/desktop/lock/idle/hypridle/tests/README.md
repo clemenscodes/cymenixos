@@ -1,12 +1,14 @@
 # The cases of hypridle
 
-Every case assembles the idle timer of alice with the adapter hypridle in the machine of the
-cases of the roles and reads the file and the program of her home, its single service of the
-graphical session and the absence of a start command, the bound of its timeout, and the errors
-of a flavor without a lock screen or with a login that offers no actions.
+Every case assembles the idle timer of alice with the adapter hypridle in the machine of the cases
+of the roles and reads the file and the program of her home, its single service of the graphical
+session and the absence of a start command, the bound of its delays, and the errors of a flavor
+without a lock screen or with a login that offers no actions.
 
-No case reads a file that a build produced, so the cases evaluate without building anything. The
-case of the timeout states the configuration it expects, built from `foreign_code/hypridle.conf`
-with the actions of the login and the command of the lock screen of the machine, compares the
-path in the store that the adapter names with the path of `writeText` of that text, which is the
-same exactly when the text is the same, and reads the timeouts from that text.
+The cases that read the configuration call the adapter loaded with a `writeText` whose file is its
+own text, with the actions of the login, the command of the lock screen and the desktop of the
+machine, and a sender of a notification, so no case builds a file. They read the listeners that the
+stages, the warnings, the lock before sleep and the inhibitors produce, that a hash of a message is
+doubled, that nothing listens without a stage, that a panel sends the warnings where the flavor has
+no notifications, that the display stage runs the commands of the desktop, and that a warning
+without a sender and a display stage without the commands of a desktop are errors.

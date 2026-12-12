@@ -1,9 +1,10 @@
 { cymenixos, platform, ... }:
 let
   inherit (cymenixos.tree) nodes;
-  inherit (builtins) elemAt;
+  inherit (builtins) elemAt removeAttrs;
   inherit (cymenixos)
     filling
+    packages
     type
     ;
   xkb = nodes."flavors/input/keyboard".adapters.xkb;
@@ -13,10 +14,20 @@ let
       type = xkb.port.settings;
       inherit value;
     };
-  outcome = value: xkb.implementation { node = keyboard value; };
+  xkb_settings = filling {
+    type = xkb.settings;
+    value = { };
+  };
+  outcome =
+    value:
+    xkb.implementation {
+      node = keyboard value;
+      settings = xkb_settings;
+    };
   contribution = value: elemAt (outcome value).contributions 0;
   variables = value: (contribution value).value.session.variables;
   german_keyboard = {
+    model = "pc105";
     layout = "de";
     variant = "nodeadkeys";
     options = [
@@ -56,8 +67,28 @@ in
 [
   {
     name = "xkb offers the keyboard of its port";
-    outcome = (outcome german_keyboard).interface;
+    outcome = removeAttrs (outcome german_keyboard).interface [
+      "bindings"
+      "registry"
+    ];
     expectation = german_keyboard;
+  }
+  {
+    name = "xkb offers the style of the key bindings of its port";
+    outcome =
+      (outcome (german_keyboard // { bindings.style = "vim_style"; }))
+      .interface.bindings;
+    expectation.style = "vim_style";
+  }
+  {
+    name = "xkb offers no style of key bindings where its port states none";
+    outcome = (outcome us_keyboard).interface.bindings;
+    expectation.style = null;
+  }
+  {
+    name = "xkb offers the directory of the registry of keyboard layouts of its package";
+    outcome = (outcome us_keyboard).interface.registry.directory;
+    expectation = "${packages.xkeyboard_config}/share/X11/xkb";
   }
   {
     name = "the interface of xkb conforms to the port of the keyboard";
@@ -68,9 +99,13 @@ in
     expectation = [ ];
   }
   {
-    name = "xkb names the layout, the variant and the options for the session";
+    name = "xkb names the model, the layout, the variant and the options for the session";
     outcome = variables german_keyboard;
     expectation = [
+      {
+        name = "XKB_DEFAULT_MODEL";
+        value = "pc105";
+      }
       {
         name = "XKB_DEFAULT_LAYOUT";
         value = "de";
@@ -86,7 +121,7 @@ in
     ];
   }
   {
-    name = "a layout without a variant and options names empty texts";
+    name = "a layout without a model, a variant and options names no model and empty texts";
     outcome = variables us_keyboard;
     expectation = [
       {

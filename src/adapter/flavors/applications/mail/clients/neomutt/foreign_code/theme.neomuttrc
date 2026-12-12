@@ -42,3 +42,12 @@ color body @accent@ @background@ "(https?|ftp)://[\-\.,/%~_:?&=\#a-zA-Z0-9]+"
 color body @highlight@ @background@ "[\-\.+_a-zA-Z0-9]+@[\-\.a-zA-Z0-9]+"
 color body @error@ @background@ "(BAD signature)"
 color body @success@ @background@ "(Good signature)"
+color quoted4 @error@ @background@
+color quoted5 @highlight@ @background@
+color body @success@ @background@ "\`[^\`]*\`"
+color body @accent@ @background@ "^# \.*"
+color body @highlight@ @background@ "^## \.*"
+color body @success@ @background@ "^### \.*"
+color body @warning@ @background@ "^(\t| )*(-|\\*) \.*"
+color body @success@ @background@ "^gpg: Good signature .*"
+color body @error@ @background@ "^gpg: BAD signature from.*"

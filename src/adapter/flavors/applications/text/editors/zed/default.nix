@@ -3,12 +3,14 @@ let
   inherit (cymenixos)
     adapter
     contribution
+    error
     packages
     ports
     structure
     type
     ;
   inherit (builtins)
+    attrNames
     fromJSON
     readFile
     replaceStrings
@@ -20,7 +22,6 @@ let
     nil
     nixd
     symlinkJoin
-    television
     writeText
     ;
   inherit (lib)
@@ -31,10 +32,12 @@ let
     mapAttrs
     optional
     optionalAttrs
+    optionals
     recursiveUpdate
     ;
   inherit (cymenixos.selection) default_interface;
-  inherit (structure) field;
+  inherit (structure) field option_field;
+  inherit (cymenixos.process.structures) duration;
   inherit (cymenixos.process) invocation;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.development) assistants;
@@ -112,11 +115,152 @@ let
     "original"
     "revision"
   ];
+  binding_style =
+    keyboard: if keyboard == null then null else keyboard.bindings.style;
+  vim_values = {
+    vim_style = true;
+    standard_style = false;
+  };
+  input_settings =
+    style: optionalAttrs (style != null) { vim_mode = vim_values.${style}; };
+  picker_tasks =
+    selection: optionals (selection != null) (fromJSON task_template);
   theme_modes = {
     dark_mode = "dark";
     light_mode = "light";
   };
   theme_template = readFile ./foreign_code/theme.json;
+  hour_formats = {
+    twelve_hour_cycle = "hour12";
+    twenty_four_hour_cycle = "hour24";
+  };
+  clock_settings =
+    region:
+    optionalAttrs (region != null && region.clock.hour_cycle != null) {
+      hour_format = hour_formats.${region.clock.hour_cycle};
+    };
+  formatting_values = {
+    save = "on";
+    manual = "off";
+  };
+  saving_values = {
+    manual = "off";
+    focus_change = "on_focus_change";
+    window_change = "on_window_change";
+  };
+  saving_triggers = [ "delay" ] ++ attrNames saving_values;
+  visibilities = type.enumeration [
+    "shown"
+    "hidden"
+  ];
+  minimap_values = {
+    shown = "always";
+    hidden = "never";
+  };
+  scroll_bar_values = {
+    shown = true;
+    hidden = false;
+  };
+  copying_values = {
+    automatic = true;
+    manual = false;
+  };
+  worktree_values = {
+    all = true;
+    prompt = false;
+  };
+  formatting = structure "zed formatting" {
+    trigger = option_field (type.enumeration (attrNames formatting_values));
+  };
+  saving = structure "zed saving" {
+    trigger = option_field (type.enumeration saving_triggers);
+    delay = option_field duration;
+  };
+  editing = structure "zed editing" {
+    formatting = field formatting { default = { }; };
+    saving = field saving { default = { }; };
+  };
+  layout = structure "zed layout" {
+    minimap = option_field visibilities;
+    scroll_bars = option_field visibilities;
+  };
+  scrollback = structure "zed scrollback" {
+    lines = option_field type.integer;
+  };
+  selection = structure "zed terminal selection" {
+    copying = option_field (type.enumeration (attrNames copying_values));
+  };
+  terminal_structure = structure "zed terminal" {
+    scrollback = field scrollback { default = { }; };
+    selection = field selection { default = { }; };
+  };
+  trust = structure "zed trust" {
+    worktrees = option_field (type.enumeration (attrNames worktree_values));
+  };
+  enumerated_value = values: name: if name == null then null else values.${name};
+  value_presence = _: value: value != null;
+  present_settings = filterAttrs value_presence;
+  section_presence = _: section: section != { };
+  present_sections = filterAttrs section_presence;
+  delay_absence =
+    saving_settings:
+    saving_settings.trigger == "delay" && saving_settings.delay == null;
+  delay_error = error.mismatch.type {
+    path = [
+      "editing"
+      "saving"
+      "delay"
+    ];
+    expectation = "a duration, which the trigger delay requires";
+    finding = "no duration";
+  };
+  saving_value =
+    saving_settings:
+    if delay_absence saving_settings then
+      null
+    else if saving_settings.trigger == "delay" then
+      { after_delay.milliseconds = saving_settings.delay.milliseconds; }
+    else
+      enumerated_value saving_values saving_settings.trigger;
+  scroll_bar_axes =
+    visibility:
+    let
+      shown = enumerated_value scroll_bar_values visibility;
+    in
+    present_settings {
+      horizontal = shown;
+      vertical = shown;
+    };
+  behaviour_settings =
+    settings:
+    let
+      inherit (settings) editing layout trust;
+      inherit (settings.terminal) scrollback selection;
+      terminal_settings = present_settings {
+        max_scroll_history_lines = scrollback.lines;
+        copy_on_select = enumerated_value copying_values selection.copying;
+      };
+      minimap_settings = present_settings {
+        show = enumerated_value minimap_values layout.minimap;
+      };
+      scroll_bar_settings = present_sections {
+        axes = scroll_bar_axes layout.scroll_bars;
+      };
+      session_settings = present_settings {
+        trust_all_worktrees = enumerated_value worktree_values trust.worktrees;
+      };
+      value_settings = present_settings {
+        format_on_save = enumerated_value formatting_values editing.formatting.trigger;
+        autosave = saving_value editing.saving;
+      };
+      section_settings = present_sections {
+        terminal = terminal_settings;
+        minimap = minimap_settings;
+        scrollbar = scroll_bar_settings;
+        session = session_settings;
+      };
+    in
+    value_settings // section_settings;
   palette_settings =
     theme:
     let
@@ -142,9 +286,12 @@ adapter {
       default = [
         nil
         nixd
-        television
       ];
     };
+    editing = field editing { default = { }; };
+    layout = field layout { default = { }; };
+    terminal = field terminal_structure { default = { }; };
+    trust = field trust { default = { }; };
   };
   implementation =
     {
@@ -195,6 +342,23 @@ adapter {
         ];
       };
       bound_theme = bound_theme_concern.value;
+      region_concern = cymenixos.concern {
+        port = ports.flavors.region;
+        interface = dependencies.region;
+        exception = node.region;
+        path = [ "region" ];
+      };
+      region_settings = clock_settings region_concern.value;
+      keyboard_concern = cymenixos.concern {
+        port = ports.flavors.input.keyboard;
+        interface = dependencies.keyboard;
+        exception = node.input.keyboard;
+        path = [
+          "input"
+          "keyboard"
+        ];
+      };
+      style = binding_style keyboard_concern.value;
       theme_settings = optionalAttrs (bound_theme != null) (
         palette_settings bound_theme
       );
@@ -202,26 +366,37 @@ adapter {
       extension_settings.auto_install_extensions = extension_flags;
       servers = agent_servers dependencies.assistants;
       server_part = optionalAttrs (servers != { }) { agent_servers = servers; };
-      adapter_settings =
-        font_settings // extension_settings // theme_settings // server_part;
+      environment_settings =
+        font_settings
+        // extension_settings
+        // theme_settings
+        // server_part
+        // region_settings
+        // input_settings style;
+      behaviour_part = behaviour_settings settings;
+      adapter_settings = recursiveUpdate behaviour_part environment_settings;
       user_settings = recursiveUpdate foreign_settings adapter_settings;
       client = default_interface dependencies.clients;
       client_command = client.application.command or "";
-      tasks = fromJSON task_template ++ client_tasks client;
+      selection = default_interface dependencies.selection;
+      tasks = picker_tasks selection ++ client_tasks client;
       placeholders = [
         "@editor@"
-        "@television@"
+        "@files@"
+        "@lines@"
         "@client@"
       ];
       replacements = [
         program
-        "${television}/bin/tv"
+        (selection.pickers.files or "")
+        (selection.pickers.lines or "")
         client_command
       ];
       task_text = replaceStrings placeholders replacements (toJSON tasks);
       settings_file = writeText "settings.json" (toJSON user_settings);
       tasks_file = writeText "tasks.json" task_text;
       default_presence = node.default_editor == entries.adapter;
+      delay_errors = optional (delay_absence settings.editing.saving) delay_error;
       variables = default_variables {
         variable_name = "EDITOR";
         default = default_presence;
@@ -230,7 +405,12 @@ adapter {
     in
     {
       errors =
-        bound_theme_concern.errors ++ monospace_concern.errors ++ text_concern.errors;
+        bound_theme_concern.errors
+        ++ region_concern.errors
+        ++ monospace_concern.errors
+        ++ text_concern.errors
+        ++ keyboard_concern.errors
+        ++ delay_errors;
       interface = {
         default = default_presence;
         application = {
@@ -239,6 +419,7 @@ adapter {
           media_types = [ ];
         };
         surface = "window";
+        position.invocation = invocation program [ "@file@:@line@" ];
         comparison = {
           difference = {
             invocation = invocation program [
@@ -252,10 +433,7 @@ adapter {
       };
       contributions = [
         (contribution preferences {
-          programs = [
-            editor_package
-            television
-          ];
+          programs = [ editor_package ];
           session = { inherit variables; };
           files = [
             (configuration_file "settings.json" "${settings_file}")

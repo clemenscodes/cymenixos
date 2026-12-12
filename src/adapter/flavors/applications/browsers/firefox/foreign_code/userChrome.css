@@ -1,0 +1,41 @@
+:root {
+  --toolbar-bgcolor: @surface@ !important;
+  --toolbar-color: @foreground@ !important;
+  --toolbar-field-background-color: @background@ !important;
+  --toolbar-field-color: @foreground@ !important;
+  --toolbar-field-focus-background-color: @background@ !important;
+  --toolbar-field-focus-color: @foreground@ !important;
+  --toolbar-field-border-color: @border@ !important;
+  --toolbar-field-focus-border-color: @accent@ !important;
+  --tab-selected-bgcolor: @selection@ !important;
+  --tab-selected-textcolor: @foreground@ !important;
+  --tab-hover-background-color: @highlight@ !important;
+  --toolbarbutton-icon-fill: @foreground@ !important;
+  --arrowpanel-background: @background@ !important;
+  --arrowpanel-color: @foreground@ !important;
+  --arrowpanel-border-color: @border@ !important;
+  --urlbarView-highlight-background: @selection@ !important;
+  --urlbarView-highlight-color: @foreground@ !important;
+  --focus-outline-color: @accent@ !important;
+  --lwt-accent-color: @background@ !important;
+  --lwt-text-color: @subtext@ !important;
+  --lwt-toolbar-field-highlight: @selection@ !important;
+  --chrome-content-separator-color: @border@ !important;
+}
+
+#navigator-toolbox,
+#TabsToolbar,
+#titlebar {
+  background-color: @background@ !important;
+  color: @subtext@ !important;
+}
+
+.tab-background[selected] {
+  background-color: @selection@ !important;
+}
+
+#nav-bar,
+#PersonalToolbar {
+  background-color: @surface@ !important;
+  color: @foreground@ !important;
+}

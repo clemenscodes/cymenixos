@@ -1,7 +1,12 @@
 { module_system }:
 let
   inherit (builtins)
+    attrValues
     concatMap
+    elem
+    foldl'
+    head
+    length
     listToAttrs
     replaceStrings
     ;
@@ -11,15 +16,22 @@ let
     "dark_mode"
     "light_mode"
   ];
+  presences = type.enumeration [
+    "presence"
+    "absence"
+  ];
   palette_colors = [
     "background"
     "foreground"
     "accent"
     "selection"
+    "surface"
     "border"
     "shadow"
     "subtext"
+    "hint"
     "highlight"
+    "overlay"
   ];
   state_colors = [
     "error"
@@ -72,15 +84,26 @@ let
       terminal = field terminal { };
     }
   );
+  shape = structure "theme shape" {
+    corner_radius = option_field type.integer;
+  };
+  font_features = structure "font features" {
+    ligatures = field presences { };
+    icons = field presences { };
+  };
   font = structure "font" {
     family = field type.text { };
     size = field type.integer { };
     package = field type.derivation { };
+    file = field type.text { };
+    features = field font_features { };
   };
   font_settings = structure "font settings" {
     size = field type.integer { default = 12; };
   };
+  presence_option = option_field presences;
   font_exception = structure "font exception" {
+    presence = presence_option;
     family = option_field type.text;
     size = option_field type.integer;
   };
@@ -88,12 +111,15 @@ let
     text = structure_field font_exception;
     monospace = structure_field font_exception;
     symbols = structure_field font_exception;
+    serif = structure_field font_exception;
   };
   cursor_exception = structure "cursor exception" {
+    presence = presence_option;
     name = option_field type.text;
     size = option_field type.integer;
   };
   icons_exception = structure "icons exception" {
+    presence = presence_option;
     name = option_field type.text;
   };
   state_exception_fields = named_fields option_color state_colors;
@@ -120,9 +146,11 @@ let
     }
   );
   theme_exception = structure "theme exception" {
+    presence = presence_option;
     name = option_field type.text;
     mode = option_field mode;
     palette = structure_field palette_exception;
+    shape = structure_field shape;
   };
   exception = structure "appearance exception" {
     theme = structure_field theme_exception;
@@ -181,12 +209,22 @@ let
   palette_text =
     palette: template:
     replaceStrings palette_placeholders (palette_values palette) template;
+  distinct_addition =
+    values: value: if elem value values then values else values ++ [ value ];
+  shared_interface =
+    interfaces:
+    let
+      distinct_interfaces = foldl' distinct_addition [ ] (attrValues interfaces);
+    in
+    if length distinct_interfaces == 1 then head distinct_interfaces else null;
   font_adapter =
     {
       port,
       name,
       family,
       package,
+      file,
+      features,
     }:
     adapter {
       inherit port name;
@@ -197,18 +235,26 @@ let
         { node, settings, ... }:
         {
           interface = {
-            inherit family;
+            inherit family features;
             inherit (node) size;
             inherit (settings) package;
+            file = "${settings.package}/${file}";
           };
         };
     };
 in
 {
-  inherit mode palette_text font_adapter;
+  inherit
+    mode
+    presences
+    palette_text
+    shared_interface
+    font_adapter
+    ;
   structures = {
     inherit
       palette
+      shape
       font
       font_settings
       exception

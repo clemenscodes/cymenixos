@@ -9,3 +9,13 @@ their content shows the exact lines every kind of a factor and of a participant 
 stack of the service of the daemon of the account services. The records of the contributions name
 a contributor of their own for each, so the cases show one service that two contributors state
 alike and the error that names both where they state it differently.
+
+Further cases fill the settings of the port with nothing and show their defaults, and declare a
+hash, the acceptance of an empty password, a quality of a new password, a lockout, a delay, an
+omission of the record of the last login and a lowest identifier of an ordinary account, and
+compare the exact lines each becomes, and the error a lockout of a fraction of a second yields at
+its path.
+
+The cases of the factors show the arguments of `pam_u2f` by default and with a declared cue,
+verification, origin and passage, and those of `pam_yubico` as a client with its servers and as a
+challenge response.

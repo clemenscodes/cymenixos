@@ -35,7 +35,21 @@ in
     expectation.application = {
       command = "fractal";
       desktop_entry = "org.gnome.Fractal.desktop";
+      window_class = "org.gnome.Fractal";
       media_types = [ ];
     };
+  }
+  {
+    name = "the package of fractal is the program of its user";
+    outcome =
+      program_names
+        (instance {
+          applications.chat.clients = {
+            adapter = [ "fractal" ];
+            adapters.fractal.package = cymenixos.packages.element-desktop;
+          };
+          key = "chat.clients.adapters.fractal";
+        }).contributions;
+    expectation = [ "element-desktop" ];
   }
 ]

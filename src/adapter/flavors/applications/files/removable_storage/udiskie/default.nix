@@ -1,6 +1,10 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) toJSON;
+  inherit (builtins)
+    any
+    attrValues
+    toJSON
+    ;
   inherit (cymenixos)
     adapter
     contribution
@@ -10,16 +14,39 @@ let
     structure
     type
     ;
-  inherit (packages) udiskie writeText;
+  inherit (packages)
+    lib
+    udiskie
+    writeShellApplication
+    writeText
+    ;
+  inherit (lib) optionalAttrs;
   inherit (structure) field;
   tray_modes = {
+    absence = false;
     automatic = "auto";
     permanent = true;
   };
   tray_kind = type.enumeration [
+    "absence"
     "automatic"
     "permanent"
   ];
+  presences = type.enumeration [
+    "presence"
+    "absence"
+  ];
+  service_presence = panel: panel.notifications != null;
+  terminal_program =
+    terminal:
+    writeShellApplication {
+      name = "udiskie-terminal";
+      text = ''
+        directory="$1"
+        cd "$directory"
+        exec ${terminal.application.command}
+      '';
+    };
   tray_service = {
     name = "udiskie";
     invocation = process.invocation "${udiskie}/bin/udiskie" [ ];
@@ -32,16 +59,26 @@ adapter {
   settings = structure "udiskie" {
     automount = field type.boolean { default = true; };
     notification = field type.boolean { default = true; };
-    tray = field tray_kind { default = "automatic"; };
+    tray = field tray_kind { default = "absence"; };
+    terminal = field presences { default = "presence"; };
   };
   implementation =
-    { settings, ... }:
+    { settings, dependencies, ... }:
     let
+      notification_presence =
+        dependencies.notifications != null
+        || any service_presence (attrValues dependencies.panels);
+      terminal = cymenixos.selection.default_interface dependencies.terminals;
+      terminal_presence = settings.terminal == "presence" && terminal != null;
+      terminal_options = optionalAttrs terminal_presence {
+        terminal = "${terminal_program terminal}/bin/udiskie-terminal";
+      };
       program_options = {
         inherit (settings) automount;
-        notify = settings.notification;
+        notify = settings.notification && notification_presence;
         tray = tray_modes.${settings.tray};
-      };
+      }
+      // terminal_options;
       configuration = writeText "config.yml" (toJSON {
         inherit program_options;
       });

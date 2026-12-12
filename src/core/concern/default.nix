@@ -62,14 +62,16 @@ in
   path,
 }:
 let
-  stated_exception = stated_values exception;
+  declination = exception.presence or null == "absence";
+  overlay_exception = removeAttrs exception [ "presence" ];
+  stated_exception = stated_values overlay_exception;
   exception_presence = stated_exception != { };
   absence_error = error.absence.concern {
     inherit path;
     inherit (port) key;
   };
   value =
-    if interface == null then
+    if interface == null || declination then
       null
     else
       overlay {

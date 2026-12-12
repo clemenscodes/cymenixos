@@ -46,23 +46,47 @@ let
       salt = "/run/secrets/rclone/salt";
     };
   };
-  remote_storage = token_file: {
-    adapter = [ "rclone" ];
+  storage_settings = {
     name = "gdrive";
     service = "google_drive";
+    mount = {
+      location = ".local/share/storage/gdrive";
+      alias = "gdrives";
+    };
+    synchronization = {
+      location = ".local/share/sync/gdrive";
+      interval.milliseconds = 600000;
+      direction = "download";
+      alias = "gdrivesync";
+    };
+    encryption = { };
+  };
+  bare_settings = {
+    name = "gdrive";
+    service = "google_drive";
+  };
+  remote_storage = token_file: {
+    adapter = [ "rclone" ];
     adapters.rclone.secret_files = secret_files // {
       token = token_file;
     };
   };
   storage = token_file: {
     flavor.base.userspace_file_systems.adapter = "fuse";
-    applications.files.remote_storage = remote_storage token_file;
+    applications.files.remote_storage =
+      remote_storage token_file // storage_settings;
   };
   storage_instance =
     stated_machine: instance (stated_machine // { inherit key; });
   default_storage = storage_instance (storage secret_files.token);
+  bare_storage = storage_instance {
+    flavor.base.userspace_file_systems.adapter = "fuse";
+    applications.files.remote_storage =
+      remote_storage secret_files.token // bare_settings;
+  };
   without_file_systems = storage_instance {
-    applications.files.remote_storage = remote_storage secret_files.token;
+    applications.files.remote_storage =
+      remote_storage secret_files.token // storage_settings;
   };
   settings_errors =
     value:
@@ -76,36 +100,40 @@ let
   receiver_path = record: record.receiver_path;
   variable_name = variable: variable.name;
   variable_value = variable: variable.value;
-  input_node = filling {
-    type = port_node.port.settings;
-    value = {
-      name = "gdrive";
-      service = "google_drive";
+  input_node =
+    node_value:
+    filling {
+      type = port_node.port.settings;
+      value = node_value;
     };
-  };
   input_settings =
-    token_file:
+    settings_value:
     filling {
       type = adapter.settings;
-      value.secret_files = secret_files // {
-        token = token_file;
+      value = settings_value;
+    };
+  input_outcome =
+    {
+      node_value ? storage_settings,
+      settings_value ? { inherit secret_files; },
+    }:
+    input_adapter.implementation {
+      node = input_node node_value;
+      settings = input_settings settings_value;
+      dependencies = {
+        file_systems.commands.unmounting = "fixture-unmount";
+        managers = { };
       };
+      entries.user = "alice";
     };
   input_contributions =
-    token_file:
-    fixture.implementation_values (
-      input_adapter.implementation {
-        node = input_node;
-        settings = input_settings token_file;
-        dependencies = {
-          file_systems = { };
-          managers = { };
-        };
-        entries.user = "alice";
-      }
-    );
-  default_programs = input_contributions secret_files.token;
-  moved_programs = input_contributions "/run/secrets/other";
+    arguments: fixture.implementation_values (input_outcome arguments);
+  default_programs = input_contributions { };
+  moved_programs = input_contributions {
+    settings_value.secret_files = secret_files // {
+      token = "/run/secrets/other";
+    };
+  };
   named_program =
     name: programs:
     let
@@ -116,17 +144,17 @@ let
     contributions: name:
     (named_program name (contribution.values [ "programs" ] contributions)).text;
   configuration_text =
-    contributions:
-    (named_program "configure-gdrive"
-      (named_program "mount-gdrive" (
-        contribution.values [ "programs" ] contributions
-      )).runtimeInputs
-    ).text;
+    contributions: program_text contributions "configure-gdrive";
   token_files =
     contributions:
     match ".*token=\"[$][(]cat \"([^\"]*)\"[)]\".*" (
       configuration_text contributions
     );
+  text_match = pattern: text: match ".*${pattern}.*" text != null;
+  synchronization_text =
+    arguments: program_text (input_contributions arguments) "sync-gdrive";
+  mount_text =
+    arguments: program_text (input_contributions arguments) "mount-gdrive";
   file_systems_error =
     user:
     "preferences.${user}.flavors.console.applications.${key}: dependency "
@@ -148,10 +176,54 @@ in
     ];
   }
   {
-    name = "rclone installs its programs";
+    name = "rclone installs its programs for a mount and a synchronization";
     outcome = program_names default_storage.contributions;
     expectation = [
       "rclone"
+      "configure-gdrive"
+      "mount-gdrive"
+      "unmount-gdrive"
+      "sync-gdrive"
+    ];
+  }
+  {
+    name = "a storage without a mount or a synchronization only configures rclone";
+    outcome = {
+      programs = program_names bare_storage.contributions;
+      services = contribution.values [
+        "session"
+        "services"
+        "login"
+      ] bare_storage.contributions;
+      variables = session_variables bare_storage.contributions;
+      persistence = contribution.values [
+        "persistence"
+        "directories"
+      ] bare_storage.contributions;
+    };
+    expectation = {
+      programs = [
+        "rclone"
+        "configure-gdrive"
+      ];
+      services = [ ];
+      variables = [ ];
+      persistence = [ ];
+    };
+  }
+  {
+    name = "a declared browser installs Rclone Browser";
+    outcome = map (program: program.pname or program.name) (
+      contribution.values [ "programs" ] (input_contributions {
+        settings_value = {
+          inherit secret_files;
+          browser = "presence";
+        };
+      })
+    );
+    expectation = [
+      "rclone"
+      "configure-gdrive"
       "rclone-browser"
       "mount-gdrive"
       "unmount-gdrive"
@@ -199,11 +271,10 @@ in
     expectation = [ [ "preferences" ] ];
   }
   {
-    name = "the mount of the storage mounts its remote by the name of the storage";
-    outcome =
-      match ".*mount gdrive_mount: \"[$]storage\".*" (
-        program_text default_programs "mount-gdrive"
-      ) != null;
+    name = "the mount of the storage mounts the files remote of the storage";
+    outcome = text_match "mount gdrive_files: \"[$]storage\"" (
+      program_text default_programs "mount-gdrive"
+    );
     expectation = true;
   }
   {
@@ -213,11 +284,142 @@ in
     outcome =
       let
         waiting =
-          ".*until rclone --config \"[^\"]*\" about gdrive:; do\n"
+          "until rclone --config \"[^\"]*\" about gdrive:; do\n"
           + "[^\n]*\n *sleep 30\ndone\n"
-          + "exec rclone --config [^\n]*\n *mount gdrive_mount: .*";
+          + "exec rclone --config [^\n]*\n *mount gdrive_files: ";
       in
-      match waiting (program_text default_programs "mount-gdrive") != null;
+      text_match waiting (program_text default_programs "mount-gdrive");
+    expectation = true;
+  }
+  {
+    name = "the mount keeps the defaults of rclone for its cache and polling";
+    outcome =
+      let
+        text = mount_text { };
+      in
+      {
+        mode = text_match "--vfs-cache-mode off" text;
+        size = text_match "--vfs-cache-max-size" text;
+        polling = text_match "--poll-interval 60000ms" text;
+        directory = text_match "--cache-dir" text;
+      };
+    expectation = {
+      mode = true;
+      size = false;
+      polling = true;
+      directory = false;
+    };
+  }
+  {
+    name = "a declared cache and polling reach the mount";
+    outcome =
+      let
+        text = mount_text {
+          settings_value = {
+            inherit secret_files;
+            cache = {
+              mode = "full";
+              size = "256M";
+              directory = "runtime";
+            };
+            polling.interval.milliseconds = 600000;
+          };
+        };
+      in
+      {
+        mode = text_match "--vfs-cache-mode full" text;
+        size = text_match "--vfs-cache-max-size 256M" text;
+        polling = text_match "--poll-interval 600000ms" text;
+        directory = text_match "--cache-dir \"[$]XDG_RUNTIME_DIR\"" text;
+      };
+    expectation = {
+      mode = true;
+      size = true;
+      polling = true;
+      directory = true;
+    };
+  }
+  {
+    name = "the synchronization keeps the defaults of rclone for its transfers";
+    outcome =
+      let
+        text = synchronization_text { };
+      in
+      {
+        transfers = text_match "--transfers=4" text;
+        bandwidth = text_match "--bwlimit" text;
+        checks = text_match "--check-first" text;
+      };
+    expectation = {
+      transfers = true;
+      bandwidth = false;
+      checks = false;
+    };
+  }
+  {
+    name = "a declared synchronization of rclone reaches its program";
+    outcome =
+      let
+        text = synchronization_text {
+          settings_value = {
+            inherit secret_files;
+            synchronization = {
+              transfers = 8;
+              bandwidth = "8.5M";
+              checks = "precedence";
+            };
+          };
+        };
+      in
+      {
+        transfers = text_match "--transfers=8" text;
+        bandwidth = text_match "--bwlimit=8.5M" text;
+        checks = text_match "--check-first" text;
+      };
+    expectation = {
+      transfers = true;
+      bandwidth = true;
+      checks = true;
+    };
+  }
+  {
+    name = "the synchronization downloads the storage in its declared interval";
+    outcome =
+      let
+        text = synchronization_text { };
+      in
+      {
+        direction = text_match "sync gdrive_files: \"[$]synchronization\"" text;
+        interval = text_match "\n *sleep 600\n" text;
+      };
+    expectation = {
+      direction = true;
+      interval = true;
+    };
+  }
+  {
+    name = "an upload copies the local directory onto the storage";
+    outcome =
+      text_match "sync \"[$]synchronization\" gdrive_files:"
+        (synchronization_text {
+          node_value = storage_settings // {
+            synchronization = storage_settings.synchronization // {
+              direction = "upload";
+              interval.milliseconds = 1500;
+            };
+          };
+        });
+    expectation = true;
+  }
+  {
+    name = "an interval below a second sleeps its fraction";
+    outcome = text_match "\n *sleep 1.500\n" (synchronization_text {
+      node_value = storage_settings // {
+        synchronization = storage_settings.synchronization // {
+          interval.milliseconds = 1500;
+        };
+      };
+    });
     expectation = true;
   }
   {
@@ -236,10 +438,59 @@ in
     outcome =
       let
         drive = "[[]gdrive[]]\ntype = drive\n";
-        crypt = "[[]gdrive_crypt[]]\ntype = crypt\nremote = gdrive:\n";
+        crypt =
+          "[[]gdrive_crypt[]]\ntype = crypt\nremote = gdrive:\n"
+          + "filename_encryption = standard\n"
+          + "directory_name_encryption = true\n";
+        files = "[[]gdrive_files[]]\ntype = alias\nremote = gdrive_crypt:\n";
       in
-      match ".*${drive}.*${crypt}.*" (configuration_text default_programs) != null;
+      text_match "${drive}.*${crypt}.*${files}" (configuration_text default_programs);
     expectation = true;
+  }
+  {
+    name = "a declared encryption of the names reaches the crypt";
+    outcome =
+      text_match
+        "filename_encryption = obfuscate\ndirectory_name_encryption = false\n"
+        (
+          configuration_text (input_contributions {
+            node_value = storage_settings // {
+              encryption = {
+                file_names = "obfuscation";
+                directory_names = "absence";
+              };
+            };
+          })
+        );
+    expectation = true;
+  }
+  {
+    name = "a storage without encryption reaches the drive itself";
+    outcome =
+      let
+        text = configuration_text (input_contributions {
+          node_value = removeAttrs storage_settings [ "encryption" ];
+        });
+      in
+      {
+        crypt = text_match "gdrive_crypt" text;
+        files = text_match "[[]gdrive_files[]]\ntype = alias\nremote = gdrive:\n" text;
+        salt = text_match "encryption_salt" text;
+      };
+    expectation = {
+      crypt = false;
+      files = true;
+      salt = false;
+    };
+  }
+  {
+    name = "an encrypted storage without the files of its encryption is an error";
+    outcome =
+      map (outcome_error: outcome_error.variant)
+        (input_outcome {
+          settings_value.secret_files = removeAttrs secret_files [ "encryption" ];
+        }).errors;
+    expectation = [ "field_absence" ];
   }
   {
     name = "rclone conforms with its secret files";
@@ -276,14 +527,34 @@ in
     ];
   }
   {
+    name = "the mount and the unmount unmount through the command of the file systems";
+    outcome = {
+      unmount = text_match "if ! fixture-unmount \"[$]storage\"; then" (
+        program_text default_programs "unmount-gdrive"
+      );
+      mount = text_match "\n *fixture-unmount --lazy \"[$]storage\"\n" (
+        program_text default_programs "mount-gdrive"
+      );
+      literal = text_match "fusermount3" (
+        program_text default_programs "unmount-gdrive"
+        + program_text default_programs "mount-gdrive"
+      );
+    };
+    expectation = {
+      unmount = true;
+      mount = true;
+      literal = false;
+    };
+  }
+  {
     name = "the unmount kills what ignores its termination after 10s and gives up after 15s";
     outcome =
       let
         bound =
-          ".*-ge 15 ]; then\n *echo \"error: unmount-gdrive: [^\n]*\n *exit 1\n.*"
-          + "-eq 10 ]; then\n *if fuser --kill --mount \"[$]storage\"; then\n.*";
+          "-ge 15 ]; then\n *echo \"error: unmount-gdrive: [^\n]*\n *exit 1\n.*"
+          + "-eq 10 ]; then\n *if fuser --kill --mount \"[$]storage\"; then\n";
       in
-      match bound (program_text default_programs "unmount-gdrive") != null;
+      text_match bound (program_text default_programs "unmount-gdrive");
     expectation = true;
   }
 ]

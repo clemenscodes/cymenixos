@@ -3,6 +3,7 @@ let
   inherit (cymenixos)
     adapter
     contribution
+    error
     packages
     ports
     structure
@@ -13,6 +14,7 @@ let
     concatMap
     concatStringsSep
     convertHash
+    div
     elemAt
     foldl'
     genList
@@ -29,15 +31,19 @@ let
   inherit (packages)
     callPackage
     firefox
+    hunspellDicts
     lib
-    nixos-icons
+    symlinkJoin
     writeText
     ;
   inherit (lib)
     concatMapStrings
     defaultTo
     escapeXML
+    filterAttrs
     id
+    mapAttrsToList
+    mergeAttrsList
     min
     nameValuePair
     optional
@@ -45,196 +51,480 @@ let
     ;
   inherit (lib.generators) toINI;
   inherit (structure) field list_field;
+  inherit (cymenixos.process.structures) duration;
   inherit (ports) preferences;
   inherit (ports.flavors.applications) browsers;
   default_variables = cymenixos.linux.applications.default_variables {
     inherit packages;
   };
-  web_media_types = [
-    "x-scheme-handler/http"
-    "x-scheme-handler/https"
-    "x-scheme-handler/chrome"
-    "text/html"
-    "application/x-extension-htm"
-    "application/x-extension-html"
-    "application/x-extension-shtml"
-    "application/xhtml+xml"
-    "application/x-extension-xhtml"
-    "application/x-extension-xht"
-  ];
+  inherit (cymenixos.linux.applications) web_media_types;
   configuration_directory = ".config/mozilla/firefox";
   profile_path = "default";
   profile_directory = "${configuration_directory}/${profile_path}";
   firefox_identifier = "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}";
   addon_directory = "share/mozilla/extensions/${firefox_identifier}";
-  wiki_search = "https://nixos.wiki/index.php?search={searchTerms}";
   releases = "https://releases.mozilla.org/pub/firefox/releases";
-  user_content = ./foreign_code/userContent.css;
-  default_search_engine = "ddg";
+  option_boolean = field (type.option type.boolean) { default = null; };
+  option_integer = field (type.option type.integer) { default = null; };
+  presence_default = field type.boolean { default = true; };
+  tracking_category_names = {
+    cryptomining = "Cryptomining";
+    email_tracking = "EmailTracking";
+    fingerprinting = "Fingerprinting";
+    suspected_fingerprinting = "SuspectedFingerprinting";
+  };
+  tracking_protection = structure "firefox tracking protection" {
+    presence = option_boolean;
+    categories = list_field (type.enumeration (attrNames tracking_category_names));
+  };
+  crash_reports = structure "firefox crash reports" {
+    submission = option_boolean;
+  };
+  privacy = structure "firefox privacy" {
+    telemetry = presence_default;
+    studies = presence_default;
+    form_history = presence_default;
+    recommendations = option_boolean;
+    encryption_requirement = option_boolean;
+    crash_reports = field crash_reports { default = { }; };
+    tracking_protection = field tracking_protection { default = { }; };
+  };
+  services = structure "firefox services" {
+    accounts = presence_default;
+    screenshots = presence_default;
+    updates = presence_default;
+    profile_import = presence_default;
+  };
+  notices = structure "firefox notices" {
+    first_run = presence_default;
+    post_update = presence_default;
+    default_browser = presence_default;
+    configuration_warning = option_boolean;
+    translation = option_boolean;
+  };
+  passwords = structure "firefox passwords" {
+    manager = option_boolean;
+    primary_password = option_boolean;
+    saving_offer = option_boolean;
+    breach_alerts = option_boolean;
+  };
+  sponsored_section =
+    name:
+    structure "firefox ${name}" {
+      presence = option_boolean;
+      sponsorship = option_boolean;
+    };
+  home_page = structure "firefox home page" {
+    search = option_boolean;
+    highlights = option_boolean;
+    weather = option_boolean;
+    top_sites = field (sponsored_section "top sites") { default = { }; };
+    stories = field (sponsored_section "stories") { default = { }; };
+  };
+  suggestions = structure "firefox address bar suggestions" {
+    web = option_boolean;
+    sponsorship = option_boolean;
+    online_service = option_boolean;
+    history = option_boolean;
+    top_sites = option_boolean;
+  };
+  address_bar = structure "firefox address bar" {
+    suggestions = field suggestions { default = { }; };
+  };
+  menu_bar = structure "firefox menu bar" {
+    visibility = option_boolean;
+    lock = field type.boolean { default = false; };
+  };
+  search_bar = structure "firefox search bar" {
+    presence = option_boolean;
+  };
+  layout = structure "firefox layout" {
+    menu_bar = field menu_bar { default = { }; };
+    search_bar = field search_bar { default = { }; };
+  };
+  start_pages = {
+    previous_session = "previous-session";
+    home_page = "homepage";
+    blank_page = "none";
+  };
+  startup = structure "firefox startup" {
+    page = field (type.option (type.enumeration (attrNames start_pages))) {
+      default = null;
+    };
+  };
+  name_encryption = structure "firefox name resolution encryption" {
+    presence = option_boolean;
+    resolver = field (type.option type.text) { default = null; };
+    fallback = option_boolean;
+  };
+  name_resolution = structure "firefox name resolution" {
+    encryption = field name_encryption { default = { }; };
+    prefetch = option_boolean;
+    prediction = option_boolean;
+  };
+  tabs = structure "firefox tabs" {
+    view = option_boolean;
+  };
+  negation = value: if value == null then null else !value;
+  connection_limits = structure "firefox connection limits" {
+    total = option_integer;
+    server = option_integer;
+    urgent_start = option_integer;
+  };
+  connections = structure "firefox connections" {
+    limits = field connection_limits { default = { }; };
+    pacing = option_boolean;
+  };
+  network = structure "firefox network" {
+    prefetch = option_boolean;
+    punycode = option_boolean;
+    connections = field connections { default = { }; };
+  };
+  canvas_cache = structure "firefox canvas cache" {
+    items = option_integer;
+    size = option_integer;
+  };
+  font_cache = structure "firefox font cache" {
+    size = option_integer;
+  };
+  caches = structure "firefox caches" {
+    canvas = field canvas_cache { default = { }; };
+    font = field font_cache { default = { }; };
+  };
+  accessibility = structure "firefox accessibility" {
+    service = option_boolean;
+  };
+  style = structure "firefox style" {
+    content = field (type.option type.text) { default = null; };
+  };
+  engine = structure "firefox search engine" {
+    address = field (type.option type.text) { default = null; };
+    parameters = field (type.map type.text) { default = { }; };
+    aliases = list_field type.text;
+    icon = field (type.option type.text) { default = null; };
+    visibility = field type.boolean { default = true; };
+    update_interval = field (type.option duration) { default = null; };
+  };
+  search = structure "firefox search" {
+    default_engine = field (type.option type.text) { default = null; };
+    engines = field (type.map engine) { default = { }; };
+  };
   locked_preference = value: {
     Value = value;
     Status = "locked";
   };
-  fixed_policies = {
-    DisableAppUpdate = true;
-    DisableFirefoxStudies = true;
-    DisableFirefoxAccounts = true;
-    DisableTelemetry = true;
-    DisableFormHistory = true;
-    DisablePocket = true;
-    DisableAccounts = true;
-    DisableProfileImport = true;
-    DisableFirefoxScreenshots = true;
-    EnableTrackingProtection = {
-      Value = true;
-      Locked = true;
-      Cryptomining = true;
-      EmailTracking = true;
-      Fingerprinting = true;
+  present_values = filterAttrs (_: value: value != null);
+  absence_policy = name: presence: optionalAttrs (!presence) { ${name} = true; };
+  value_policy = name: value: optionalAttrs (value != null) { ${name} = value; };
+  section_policy =
+    name: section:
+    let
+      values = present_values section;
+    in
+    optionalAttrs (values != { }) {
+      ${name} = values // {
+        Locked = true;
+      };
     };
-    FirefoxHome = {
-      Search = true;
-      TopSites = false;
-      SponsoredTopSites = false;
-      Highlights = false;
-      Pocket = false;
-      SponsoredPocket = false;
-      Snippets = false;
-      Locked = true;
+  tracking_policies =
+    protection:
+    let
+      category_flag =
+        category: nameValuePair tracking_category_names.${category} true;
+      category_flags = listToAttrs (map category_flag protection.categories);
+      tracking_policy = section_policy "EnableTrackingProtection" (
+        { Value = protection.presence; } // category_flags
+      );
+    in
+    optionalAttrs (protection.presence != null) tracking_policy;
+  tracking_error = error.mismatch.type {
+    path = [
+      "privacy"
+      "tracking_protection"
+      "presence"
+    ];
+    expectation = "a stated presence beside the categories of tracking protection";
+    finding = "null";
+  };
+  tracking_errors =
+    protection:
+    optional (
+      protection.presence == null && protection.categories != [ ]
+    ) tracking_error;
+  privacy_policies =
+    privacy_settings:
+    mergeAttrsList [
+      (absence_policy "DisableTelemetry" privacy_settings.telemetry)
+      (absence_policy "DisableFirefoxStudies" privacy_settings.studies)
+      (absence_policy "DisableFormHistory" privacy_settings.form_history)
+      (tracking_policies privacy_settings.tracking_protection)
+    ];
+  service_policies =
+    service_settings:
+    mergeAttrsList [
+      (absence_policy "DisableAccounts" service_settings.accounts)
+      (absence_policy "DisableFirefoxScreenshots" service_settings.screenshots)
+      (absence_policy "DisableAppUpdate" service_settings.updates)
+      (absence_policy "DisableProfileImport" service_settings.profile_import)
+    ];
+  notice_policies =
+    notice_settings:
+    mergeAttrsList [
+      (optionalAttrs (!notice_settings.first_run) { OverrideFirstRunPage = ""; })
+      (optionalAttrs (!notice_settings.post_update) {
+        OverridePostUpdatePage = "";
+      })
+      (absence_policy "DontCheckDefaultBrowser" notice_settings.default_browser)
+    ];
+  password_policies =
+    password_settings:
+    present_values {
+      PasswordManagerEnabled = password_settings.manager;
+      PrimaryPassword = password_settings.primary_password;
+      OfferToSaveLoginsDefault = password_settings.saving_offer;
     };
-    FirefoxSuggest = {
-      WebSuggestions = false;
-      SponsoredSuggestions = false;
-      ImproveSuggest = false;
-      Locked = true;
+  home_policies =
+    home_settings:
+    section_policy "FirefoxHome" {
+      Search = home_settings.search;
+      Highlights = home_settings.highlights;
+      Weather = home_settings.weather;
+      TopSites = home_settings.top_sites.presence;
+      SponsoredTopSites = home_settings.top_sites.sponsorship;
+      Stories = home_settings.stories.presence;
+      SponsoredStories = home_settings.stories.sponsorship;
     };
-    Homepage = {
-      StartPage = "previous-session";
-      Locked = true;
+  suggestion_policies =
+    suggestion_settings:
+    section_policy "FirefoxSuggest" {
+      WebSuggestions = suggestion_settings.web;
+      SponsoredSuggestions = suggestion_settings.sponsorship;
+      OnlineEnabled = suggestion_settings.online_service;
     };
-    DNSOverHTTPS = {
-      Enabled = true;
-      ProviderURL = "https://adblock.dns.mullvad.net/dns-query";
-      Locked = true;
+  startup_policies =
+    page:
+    optionalAttrs (page != null) {
+      Homepage = {
+        StartPage = start_pages.${page};
+        Locked = true;
+      };
     };
-    PasswordManagerEnabled = false;
-    PrimaryPassword = false;
-    OfferToSaveLoginsDefault = false;
-    OverrideFirstRunPage = "";
-    OverridePostUpdatePage = "";
-    DontCheckDefaultBrowser = true;
-    DisplayMenuBar = "default-off";
-    SearchBar = "unified";
-    NoDefaultBookmarks = false;
-    NetworkPrediction = false;
-    Preferences = mapAttrs (_: locked_preference) {
-      "accessibility.force_disabled" = 1;
-      "browser.aboutConfig.showWarning" = false;
-      "browser.aboutHomeSnippets.updateUrl" = "";
-      "browser.crashReports.unsubmittedCheck.autoSubmit2" = false;
-      "browser.selfsupport.url" = "";
+  name_policies =
+    name_settings:
+    let
+      inherit (name_settings) encryption;
+    in
+    mergeAttrsList [
+      (section_policy "DNSOverHTTPS" {
+        Enabled = encryption.presence;
+        ProviderURL = encryption.resolver;
+        Fallback = encryption.fallback;
+      })
+      (value_policy "NetworkPrediction" name_settings.prediction)
+    ];
+  menu_bar_state =
+    bar:
+    if bar.visibility == null then
+      null
+    else if bar.lock then
+      if bar.visibility then "always" else "never"
+    else if bar.visibility then
+      "default-on"
+    else
+      "default-off";
+  search_bar_state =
+    presence:
+    if presence == null then
+      null
+    else if presence then
+      "separate"
+    else
+      "unified";
+  layout_policies =
+    layout_settings:
+    present_values {
+      DisplayMenuBar = menu_bar_state layout_settings.menu_bar;
+      SearchBar = search_bar_state layout_settings.search_bar.presence;
+    };
+  accessibility_value =
+    service:
+    if service == null then
+      null
+    else if service then
+      -1
+    else
+      1;
+  post_update_preferences =
+    presence:
+    optionalAttrs (!presence) {
       "browser.startup.homepage_override.mstone" = "ignore";
       "browser.startup.homepage_override.buildID" = "";
-      "browser.tabs.firefox-view" = false;
-      "browser.tabs.firefox-view-next" = false;
-      "browser.urlbar.suggest.history" = true;
-      "browser.urlbar.suggest.topsites" = true;
-      "browser.translations.automaticallyPopup" = false;
-      "dom.security.https_only_mode" = true;
-      "extensions.htmlaboutaddons.recommendations.enabled" = false;
+    };
+  recommendation_preferences =
+    recommendations:
+    optionalAttrs (recommendations == false) {
       "extensions.recommendations.themeRecommendationUrl" = "";
-      "gfx.canvas.accelerated.cache-items" = 4096;
-      "gfx.canvas.accelerated.cache-size" = 512;
-      "gfx.content.skia-font-cache-size" = 20;
-      "network.dns.disablePrefetch" = false;
-      "network.dns.disablePrefetchFromHTTPS" = false;
-      "network.http.max-connections" = 1800;
-      "network.http.max-persistent-connections-per-server" = 10;
-      "network.http.max-urgent-start-excessive-connections-per-host" = 5;
-      "network.http.pacing.requests.enabled" = false;
-      "network.IDN_show_punycode" = true;
-      "network.predictor.enabled" = false;
-      "network.prefetch-next" = false;
-      "signon.management.page.breach-alerts.enabled" = false;
     };
-  };
-  icon_directory = "${nixos-icons}/share/icons/hicolor/scalable/apps";
-  nix_icon = "file://${icon_directory}/nix-snowflake.svg";
+  policy_preferences =
+    settings:
+    let
+      inherit (settings)
+        privacy
+        notices
+        passwords
+        caches
+        network
+        ;
+      inherit (settings.address_bar) suggestions;
+      inherit (network.connections) limits;
+      stated_values = present_values {
+        "accessibility.force_disabled" =
+          accessibility_value settings.accessibility.service;
+        "browser.aboutConfig.showWarning" = notices.configuration_warning;
+        "browser.crashReports.unsubmittedCheck.autoSubmit2" =
+          privacy.crash_reports.submission;
+        "browser.translations.automaticallyPopup" = notices.translation;
+        "browser.urlbar.suggest.history" = suggestions.history;
+        "browser.urlbar.suggest.topsites" = suggestions.top_sites;
+        "dom.security.https_only_mode" = privacy.encryption_requirement;
+        "extensions.htmlaboutaddons.recommendations.enabled" = privacy.recommendations;
+        "gfx.canvas.accelerated.cache-items" = caches.canvas.items;
+        "gfx.canvas.accelerated.cache-size" = caches.canvas.size;
+        "gfx.content.skia-font-cache-size" = caches.font.size;
+        "network.IDN_show_punycode" = network.punycode;
+        "network.http.max-connections" = limits.total;
+        "network.http.max-persistent-connections-per-server" = limits.server;
+        "network.http.max-urgent-start-excessive-connections-per-host" =
+          limits.urgent_start;
+        "network.http.pacing.requests.enabled" = network.connections.pacing;
+        "network.prefetch-next" = network.prefetch;
+        "network.predictor.enabled" = settings.name_resolution.prediction;
+        "network.dns.disablePrefetch" = negation settings.name_resolution.prefetch;
+        "network.dns.disablePrefetchFromHTTPS" =
+          negation settings.name_resolution.prefetch;
+        "browser.tabs.firefox-view" = settings.tabs.view;
+        "browser.tabs.firefox-view-next" = settings.tabs.view;
+        "signon.management.page.breach-alerts.enabled" = passwords.breach_alerts;
+      };
+    in
+    stated_values
+    // post_update_preferences notices.post_update
+    // recommendation_preferences privacy.recommendations;
+  preference_policies =
+    settings:
+    let
+      stated_preferences = policy_preferences settings;
+    in
+    optionalAttrs (stated_preferences != { }) {
+      Preferences = mapAttrs (_: locked_preference) stated_preferences;
+    };
+  setting_policies =
+    settings:
+    mergeAttrsList [
+      (privacy_policies settings.privacy)
+      (service_policies settings.services)
+      (notice_policies settings.notices)
+      (password_policies settings.passwords)
+      (home_policies settings.home_page)
+      (suggestion_policies settings.address_bar.suggestions)
+      (startup_policies settings.startup.page)
+      (name_policies settings.name_resolution)
+      (layout_policies settings.layout)
+      (preference_policies settings)
+    ];
   engine_directory = "[cymenixos]/flavors.applications.browsers/firefox";
-  custom_engine =
-    identifier: engine:
-    {
-      id = identifier;
-      _name = identifier;
-      _isAppProvided = false;
-      _metaData = { };
-      _loadPath = "${engine_directory}/${identifier}";
-    }
-    // engine;
-  search_engines = [
-    (custom_engine "MyNixOS" {
-      _urls = [
-        {
-          template = "https://mynixos.com/search";
-          params = [ (nameValuePair "q" "{searchTerms}") ];
-        }
-      ];
-      _iconMapObj."16" = nix_icon;
-      _definedAliases = [ "mnix" ];
-    })
-    (custom_engine "Nix Packages" {
-      _urls = [
-        {
-          template = "https://search.nixos.org/packages";
-          params = [
-            (nameValuePair "type" "packages")
-            (nameValuePair "query" "{searchTerms}")
-          ];
-        }
-      ];
-      _iconMapObj."16" = nix_icon;
-      _definedAliases = [ "nix" ];
-    })
-    (custom_engine "NixOS Wiki" {
-      _urls = [ { template = wiki_search; } ];
-      _iconMapObj."16" = "https://nixos.wiki/favicon.png";
-      _updateInterval = 86400000;
-      _definedAliases = [ "nw" ];
-    })
-    {
-      id = default_search_engine;
-      _isAppProvided = true;
-      _metaData = { };
-    }
-    {
-      id = "google";
-      _isAppProvided = true;
-      _metaData = {
-        hidden = true;
-        alias = "@g";
-      };
-    }
-  ];
-  disclaimer = readFile ./foreign_code/search_disclaimer.txt;
-  hash_source = "${profile_path}${default_search_engine}${disclaimer}";
-  default_engine_hash = convertHash {
-    hash = hashString "sha256" hash_source;
-    hashAlgo = "sha256";
-    toHashFormat = "base64";
+  engine_parameters = mapAttrsToList nameValuePair;
+  engine_address = stated_engine: {
+    template = stated_engine.address;
+    params = engine_parameters stated_engine.parameters;
   };
-  search_file = callPackage ./search_configuration {
-    configuration = toJSON {
-      version = 12;
-      engines = search_engines;
-      metaData = {
-        defaultEngineId = default_search_engine;
-        defaultEngineIdHash = default_engine_hash;
-        privateDefaultEngineId = default_search_engine;
-        privateDefaultEngineIdHash = default_engine_hash;
-        useSavedOrder = false;
-      };
+  engine_icon = icon: optionalAttrs (icon != null) { _iconMapObj."16" = icon; };
+  engine_interval =
+    interval:
+    optionalAttrs (interval != null) { _updateInterval = interval.milliseconds; };
+  engine_visibility = visibility: optionalAttrs (!visibility) { hidden = true; };
+  provided_alias =
+    aliases: optionalAttrs (aliases != [ ]) { alias = head aliases; };
+  custom_engine = name: stated_engine: {
+    id = name;
+    _name = name;
+    _isAppProvided = false;
+    _metaData = engine_visibility stated_engine.visibility;
+    _loadPath = "${engine_directory}/${name}";
+    _urls = [ (engine_address stated_engine) ];
+    _definedAliases = stated_engine.aliases;
+  };
+  provided_engine = name: stated_engine: {
+    id = name;
+    _isAppProvided = true;
+    _metaData =
+      engine_visibility stated_engine.visibility
+      // provided_alias stated_engine.aliases;
+  };
+  search_engine =
+    name: stated_engine:
+    let
+      engine_entry =
+        if stated_engine.address == null then
+          provided_engine name stated_engine
+        else
+          custom_engine name stated_engine;
+    in
+    engine_entry
+    // engine_icon stated_engine.icon
+    // engine_interval stated_engine.update_interval;
+  alias_error =
+    name: stated_engine:
+    error.mismatch.type {
+      path = [
+        "search"
+        "engines"
+        name
+        "aliases"
+      ];
+      expectation = "at most one alias for an engine that Firefox brings";
+      finding = concatStringsSep " " stated_engine.aliases;
+    };
+  alias_excess =
+    stated_engine:
+    stated_engine.address == null && length stated_engine.aliases > 1;
+  alias_errors =
+    engines:
+    let
+      excessive_engines = filterAttrs (_: alias_excess) engines;
+    in
+    mapAttrsToList alias_error excessive_engines;
+  disclaimer = readFile ./foreign_code/search_disclaimer.txt;
+  engine_hash =
+    engine_name:
+    convertHash {
+      hash = hashString "sha256" "${profile_path}${engine_name}${disclaimer}";
+      hashAlgo = "sha256";
+      toHashFormat = "base64";
+    };
+  default_engine_metadata =
+    engine_name:
+    optionalAttrs (engine_name != null) {
+      defaultEngineId = engine_name;
+      defaultEngineIdHash = engine_hash engine_name;
+      privateDefaultEngineId = engine_name;
+      privateDefaultEngineIdHash = engine_hash engine_name;
+    };
+  search_document = search_settings: {
+    version = 12;
+    engines = mapAttrsToList search_engine search_settings.engines;
+    metaData = default_engine_metadata search_settings.default_engine // {
+      useSavedOrder = false;
     };
   };
+  search_presence =
+    search_settings:
+    search_settings.default_engine != null || search_settings.engines != { };
+  search_file =
+    search_settings:
+    callPackage ./search_configuration {
+      configuration = toJSON (search_document search_settings);
+    };
   bookmark = structure "bookmark" {
     name = field type.text { };
     address = field type.text { };
@@ -356,6 +646,47 @@ let
     dark_mode = 0;
     light_mode = 1;
   };
+  chrome_template = readFile ./foreign_code/userChrome.css;
+  pixel_size = points: div (points * 8 + 3) 6;
+  text_preferences =
+    text:
+    optionalAttrs (text != null) {
+      "font.default.x-western" = "sans-serif";
+      "font.name.sans-serif.x-western" = text.family;
+      "font.size.variable.x-western" = pixel_size text.size;
+    };
+  monospace_preferences =
+    monospace:
+    optionalAttrs (monospace != null) {
+      "font.name.monospace.x-western" = monospace.family;
+      "font.size.monospace.x-western" = pixel_size monospace.size;
+    };
+  serif_preferences =
+    serif:
+    optionalAttrs (serif != null) {
+      "font.name.serif.x-western" = serif.family;
+    };
+  region_dictionary =
+    tag:
+    if tag == null then
+      null
+    else
+      hunspellDicts.${replaceStrings [ "-" ] [ "_" ] tag} or null;
+  dictionary_preferences =
+    dictionaries: tag:
+    let
+      dictionary_tree = symlinkJoin {
+        name = "firefox-dictionaries";
+        paths = dictionaries;
+      };
+      selection = optionalAttrs (tag != null) { "spellchecker.dictionary" = tag; };
+    in
+    optionalAttrs (dictionaries != [ ]) (
+      {
+        "spellchecker.dictionary_path" = "${dictionary_tree}/share/hunspell";
+      }
+      // selection
+    );
   release_directory = release: "${releases}/${release}/linux-x86_64/xpi";
   release_address =
     release: language: "${release_directory release}/${language}.xpi";
@@ -376,7 +707,25 @@ adapter {
     };
     extensions = list_field type.derivation;
     native_messaging_hosts = list_field type.derivation;
+    dictionaries = field (type.option (type.list type.derivation)) {
+      default = null;
+    };
     bookmarks = list_field bookmark;
+    search = field search { default = { }; };
+    startup = field startup { default = { }; };
+    name_resolution = field name_resolution { default = { }; };
+    privacy = field privacy { default = { }; };
+    services = field services { default = { }; };
+    notices = field notices { default = { }; };
+    passwords = field passwords { default = { }; };
+    home_page = field home_page { default = { }; };
+    address_bar = field address_bar { default = { }; };
+    layout = field layout { default = { }; };
+    network = field network { default = { }; };
+    caches = field caches { default = { }; };
+    accessibility = field accessibility { default = { }; };
+    style = field style { default = { }; };
+    tabs = field tabs { default = { }; };
   };
   implementation =
     {
@@ -392,7 +741,13 @@ adapter {
         bookmarks
         native_messaging_hosts
         ;
-      inherit (dependencies) region;
+      region_concern = cymenixos.concern {
+        port = ports.flavors.region;
+        interface = dependencies.region;
+        exception = node.region;
+        path = [ "region" ];
+      };
+      region = region_concern.value;
       region_tag = if region == null then null else region.language.tag;
       region_language =
         if region_tag == null then null else head (split "-" region_tag);
@@ -408,6 +763,30 @@ adapter {
         "browser.bookmarks.file" = "${bookmark_file}";
         "browser.places.importBookmarksHTML" = true;
       };
+      stated_dictionary = region_dictionary region_tag;
+      region_dictionaries = optional (stated_dictionary != null) stated_dictionary;
+      dictionaries = defaultTo region_dictionaries settings.dictionaries;
+      spelling_preferences = dictionary_preferences dictionaries region_tag;
+      font_concern =
+        use:
+        cymenixos.concern {
+          port = ports.flavors.appearance.fonts.${use};
+          interface = dependencies.fonts.${use};
+          exception = node.appearance.fonts.${use};
+          path = [
+            "appearance"
+            "fonts"
+            use
+          ];
+        };
+      text_concern = font_concern "text";
+      monospace_concern = font_concern "monospace";
+      serif_concern = font_concern "serif";
+      font_preferences =
+        text_preferences text_concern.value
+        // monospace_preferences monospace_concern.value
+        // serif_preferences serif_concern.value;
+      style_content = settings.style.content;
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
@@ -422,10 +801,23 @@ adapter {
         "browser.theme.content-theme" = theme_modes.${theme.mode};
         "browser.theme.toolbar-theme" = theme_modes.${theme.mode};
       };
+      chrome_presence = theme != null;
+      chrome_text = cymenixos.appearance.palette_text theme.palette chrome_template;
+      chrome_file = writeText "userChrome.css" chrome_text;
+      chrome_files = optional chrome_presence (
+        profile_file "chrome/userChrome.css" "${chrome_file}"
+      );
+      style_presence = style_content != null || chrome_presence;
+      style_preferences = optionalAttrs style_presence {
+        "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
+      };
       profile_preferences =
         bookmark_preferences
         // theme_preferences
         // language_preferences
+        // spelling_preferences
+        // font_preferences
+        // style_preferences
         // {
           "extensions.autoDisableScopes" = 0;
         };
@@ -446,7 +838,7 @@ adapter {
       extension_policies = optionalAttrs (extension_settings != { }) {
         ExtensionSettings = extension_settings;
       };
-      policies = fixed_policies // extension_policies;
+      policies = setting_policies settings // extension_policies;
       package_arguments = wrapper_arguments: {
         extraPolicies = (wrapper_arguments.extraPolicies or { }) // policies;
         nativeMessagingHosts =
@@ -471,6 +863,13 @@ adapter {
         path = "${profile_directory}/extensions/${extension.addonId}.xpi";
         target = "${extension}/${addon_directory}/${extension.addonId}.xpi";
       };
+      search_files = optional (search_presence settings.search) (
+        profile_file "search.json.mozlz4" "${search_file settings.search}"
+      );
+      style_file = writeText "userContent.css" style_content;
+      style_files = optional (style_content != null) (
+        profile_file "chrome/userContent.css" "${style_file}"
+      );
       command = "firefox";
       default_presence = node.default_browser == entries.adapter;
       variables = default_variables {
@@ -488,19 +887,28 @@ adapter {
             source = "${profile_list}";
           }
           (profile_file "user.js" "${preference_file}")
-          (profile_file "search.json.mozlz4" "${search_file}")
-          (profile_file "chrome/userContent.css" "${user_content}")
-        ];
+        ]
+        ++ search_files
+        ++ style_files
+        ++ chrome_files;
         links = map extension_link settings.extensions;
         persistence.directories = [ ".config/mozilla" ];
       };
     in
     {
-      inherit (theme_concern) errors;
+      errors =
+        theme_concern.errors
+        ++ text_concern.errors
+        ++ monospace_concern.errors
+        ++ serif_concern.errors
+        ++ region_concern.errors
+        ++ alias_errors settings.search.engines
+        ++ tracking_errors settings.privacy.tracking_protection;
       interface.default = default_presence;
       interface.application = {
         inherit command;
         desktop_entry = "firefox.desktop";
+        window_class = "firefox";
         media_types = web_media_types;
       };
       contributions = [ (contribution preferences home) ];

@@ -1,6 +1,8 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) attrNames removeAttrs;
   inherit (cymenixos) filling type;
+  inherit (cymenixos.ports.flavors.appearance) theme;
   lighting = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) lighting.markers;
   filled_settings =
@@ -81,7 +83,7 @@ in
   }
   {
     name = "a flavor names no lit device and switches nothing by default";
-    outcome = filled_settings { };
+    outcome = removeAttrs (filled_settings { }) [ "appearance" ];
     expectation = {
       devices = { };
       schedule = {
@@ -89,6 +91,24 @@ in
         darkness = null;
       };
     };
+  }
+  {
+    name = "the lighting reads the theme of the flavor";
+    outcome =
+      lighting.dependencies == {
+        theme = type.option (type.adapter theme);
+      };
+    expectation = true;
+  }
+  {
+    name = "the lighting states no exception of the theme by default";
+    outcome = (filled_settings { }).appearance.theme.presence;
+    expectation = null;
+  }
+  {
+    name = "an exception may decline the theme for the lighting";
+    outcome = setting_variants { appearance.theme.presence = "absence"; };
+    expectation = [ ];
   }
   {
     name = "a device states the name of its controller and its look while on";
@@ -192,5 +212,14 @@ in
     name = "a setting that the port does not declare is refused";
     outcome = setting_variants { unknown = true; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "the lighting offers the commands of its status, its toggle and its brightness";
+    outcome = attrNames lighting.interface.fields.commands.type.fields;
+    expectation = [
+      "brightness"
+      "status"
+      "toggle"
+    ];
   }
 ]

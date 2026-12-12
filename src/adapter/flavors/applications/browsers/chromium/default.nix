@@ -31,6 +31,7 @@ let
       };
       command = "chromium";
       desktop_entry = "chromium-browser.desktop";
+      window_class = "chromium-browser";
       directories = {
         configuration = ".config/chromium";
         persistence = [

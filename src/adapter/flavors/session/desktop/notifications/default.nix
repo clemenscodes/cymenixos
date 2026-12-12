@@ -8,7 +8,9 @@ let
     structure
     type
     ;
+  inherit (structure) field;
   inherit (ports.flavors) appearance;
+  inherit (cymenixos.desktop.structures) notifications notification_service;
 in
 port {
   adapters = cardinality.optional;
@@ -19,9 +21,13 @@ port {
     fonts.text = type.option (type.adapter appearance.fonts.text);
     panels = type.map (type.adapter ports.flavors.session.desktop.panel);
   };
-  settings = structure "notifications" {
-    appearance = structure.field cymenixos.appearance.structures.exception {
-      default = { };
-    };
-  };
+  settings = structure "notifications settings" (
+    notifications.fields
+    // {
+      appearance = field cymenixos.appearance.structures.exception {
+        default = { };
+      };
+    }
+  );
+  interface = notification_service;
 }

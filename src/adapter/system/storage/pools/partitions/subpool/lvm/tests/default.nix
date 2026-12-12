@@ -74,6 +74,7 @@ let
       name ? "vault",
       encryption ? "plaintext",
       containers ? [ ],
+      setting_values ? { },
       volumes ? {
         root = volume_setting "8G" "plaintext";
         home = volume_setting null "plaintext";
@@ -81,6 +82,10 @@ let
     }:
     lvm.implementation {
       node = { inherit name; };
+      settings = cymenixos.filling {
+        type = lvm.settings;
+        value = setting_values;
+      };
       entries = {
         pool = "system";
         partition = "vault";
@@ -102,6 +107,9 @@ let
     arguments = map (argument: argument.text) step.invocation.arguments;
   };
   plain = outcome { };
+  wide = outcome { setting_values.extent.size.mebibytes = 8; };
+  creation_presence =
+    pattern: result: match pattern result.interface.installation.creation != null;
   contribution_value = index: (elemAt plain.contributions index).value;
   block_device_steps =
     result: (elemAt result.contributions 2).value.steps.block_device;
@@ -138,6 +146,32 @@ in
     expectation = {
       group = true;
       overhead = 5242880;
+    };
+  }
+  {
+    name = "a group takes the extents of LVM itself, 4 MiB, in its writer and its creation";
+    outcome = {
+      writer =
+        match ".*\nextent_bytes=4194304\n.*" plain.interface.writer.program != null;
+      creation = creation_presence ".*--physicalextentsize 4m .*" plain;
+    };
+    expectation = {
+      writer = true;
+      creation = true;
+    };
+  }
+  {
+    name = "the extent a machine declares reaches the writer, its overhead and the creation";
+    outcome = {
+      writer =
+        match ".*\nextent_bytes=8388608\n.*" wide.interface.writer.program != null;
+      inherit (wide.interface.writer) overhead;
+      creation = creation_presence ".*--physicalextentsize 8m .*" wide;
+    };
+    expectation = {
+      writer = true;
+      overhead = 9437184;
+      creation = true;
     };
   }
   {

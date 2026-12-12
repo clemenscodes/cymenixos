@@ -20,12 +20,102 @@ let
       type = qt.port.settings;
       value.appearance = exception;
     };
-  outcome =
-    exception: dependencies:
+  qt_settings =
+    value:
+    filling {
+      type = qt.settings;
+      inherit value;
+    };
+  kvantum_settings = qt_settings {
+    style = "kvantum";
+    window_decoration = "absence";
+  };
+  settled_outcome =
+    settings: exception: dependencies:
     qt.implementation {
       node = toolkit_node exception;
-      inherit dependencies;
+      inherit settings;
+      dependencies = fontless_dependencies // dependencies;
     };
+  fontless_dependencies = {
+    theme = null;
+    fonts = {
+      text = null;
+      monospace = null;
+    };
+  };
+  palette = {
+    background = "#000000";
+    foreground = "#ffffff";
+    accent = "#0000ff";
+    selection = "#111111";
+    surface = "#121212";
+    border = "#222222";
+    shadow = "#333333";
+    subtext = "#444444";
+    highlight = "#555555";
+    overlay = "#666666";
+    states = {
+      error = "#ff0000";
+      success = "#00ff00";
+      warning = "#ffff00";
+    };
+    terminal = { };
+  };
+  themed_dependencies = {
+    desktop = null;
+    icons = null;
+    theme = {
+      name = "Night";
+      mode = "dark_mode";
+      inherit palette;
+    };
+    fonts = {
+      text = {
+        family = "Iosevka Nerd Font";
+        size = 12;
+      };
+      monospace = null;
+    };
+  };
+  themed_text =
+    exception:
+    settings_text "qt6ct" (elemAt (outcome exception themed_dependencies).contributions 0)
+    .value;
+  colors_content =
+    stated_palette:
+    cymenixos.appearance.palette_text stated_palette (
+      builtins.readFile ../foreign_code/colors.conf
+    );
+  colors_reference =
+    stated_palette: exception:
+    builtins.replaceStrings [ (colors_content stated_palette) ] [ "@colors@" ] (
+      themed_text exception
+    );
+  monospace_dependencies = {
+    desktop = null;
+    icons = null;
+    fonts = {
+      text = null;
+      monospace = {
+        family = "Iosevka Nerd Font Mono";
+        size = 13;
+      };
+    };
+  };
+  monospace_text =
+    exception:
+    settings_text "qt6ct" (elemAt (outcome exception monospace_dependencies).contributions 0)
+    .value;
+  outcome = settled_outcome kvantum_settings;
+  open_home =
+    (elemAt
+      (settled_outcome (qt_settings { }) { } {
+        desktop = null;
+        icons = null;
+      }).contributions
+      0
+    ).value;
   contribution = dependencies: elemAt (outcome { } dependencies).contributions 0;
   home = dependencies: (contribution dependencies).value;
   desktop_home =
@@ -115,7 +205,7 @@ in
     };
   }
   {
-    name = "qt selects the style of kvantum alone without icons";
+    name = "qt selects the stated style of kvantum alone without icons";
     outcome = settings_text "qt6ct" desktopless_home;
     expectation = ''
       [Appearance]
@@ -161,7 +251,7 @@ in
     expectation = [ "concern_absence" ];
   }
   {
-    name = "qt selects qt5ct and the style of kvantum without a desktop and no platform";
+    name = "qt selects qt5ct, the stated style and no decoration without a desktop";
     outcome = variables desktopless_home;
     expectation = style_variables;
   }
@@ -185,5 +275,96 @@ in
     name = "a machine with qt as a toolkit of alice and bob assembles";
     outcome = qt_instance.errors;
     expectation = [ ];
+  }
+  {
+    name = "qt states no style and keeps the decorations of its programs by default";
+    outcome = {
+      settings = qt_settings { };
+      text = settings_text "qt6ct" open_home;
+      variables = variables open_home;
+    };
+    expectation = {
+      settings = {
+        style = null;
+        window_decoration = null;
+      };
+      text = ''
+        [Appearance]
+      '';
+      variables = [
+        {
+          name = "QT_QPA_PLATFORMTHEME";
+          value = "qt5ct";
+        }
+        {
+          name = "QT_AUTO_SCREEN_SCALE_FACTOR";
+          value = "1";
+        }
+      ];
+    };
+  }
+  {
+    name = "the settings of qt5ct and qt6ct name the monospaced font as fixed";
+    outcome = monospace_text { };
+    expectation = ''
+      [Appearance]
+      style=kvantum
+      [Fonts]
+      fixed="Iosevka Nerd Font Mono,13,-1,5,50,0,0,0,0,0"
+    '';
+  }
+  {
+    name = "an exception that declines the monospaced font keeps it out of qt";
+    outcome = monospace_text { fonts.monospace.presence = "absence"; };
+    expectation = ''
+      [Appearance]
+      style=kvantum
+    '';
+  }
+  {
+    name = "the palette of the theme names the colors of the scheme of qt5ct and qt6ct";
+    outcome =
+      builtins.match ".*active_colors=#ffffff, #121212, #555555, #111111, .*" (
+        colors_content palette
+      ) != null;
+    expectation = true;
+  }
+  {
+    name = "the color scheme of the theme and the font of text reach the settings of qt";
+    outcome = colors_reference palette { };
+    expectation = ''
+      [Appearance]
+      style=kvantum
+      custom_palette=true
+      color_scheme_path=@colors@
+      [Fonts]
+      general="Iosevka Nerd Font,12,-1,5,50,0,0,0,0,0"
+    '';
+  }
+  {
+    name = "an exception overrides a color of the theme and the size of the font of text";
+    outcome = colors_reference (palette // { surface = "#abcdef"; }) {
+      theme.palette.surface = "#abcdef";
+      fonts.text.size = 9;
+    };
+    expectation = ''
+      [Appearance]
+      style=kvantum
+      custom_palette=true
+      color_scheme_path=@colors@
+      [Fonts]
+      general="Iosevka Nerd Font,9,-1,5,50,0,0,0,0,0"
+    '';
+  }
+  {
+    name = "an exception that declines the theme and the font of text keeps qt as it is";
+    outcome = themed_text {
+      theme.presence = "absence";
+      fonts.text.presence = "absence";
+    };
+    expectation = ''
+      [Appearance]
+      style=kvantum
+    '';
   }
 ]

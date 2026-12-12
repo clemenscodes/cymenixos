@@ -4,10 +4,13 @@ What every adapter of the bootloader that is a GRUB shares, `grub_libreboot`, `g
 `grub_efi`. The platform hands it to the declarations as `platform.grub_menu`, a function of the
 core, the ports and the packages of the adapter that calls it, so no adapter imports another.
 
-It yields the settings of a menu of GRUB, its `submenus`, its `appearance` and the
-`entry_commands` of every entry, and its `outcome` for a node, its settings and its contributions.
-The outcome is the interface of the bootloader, the `formats` of the boot files GRUB reads, ext4,
-squashfs, btrfs and vfat, the menu at `/boot/grub/grub.cfg` with its header
+It yields the settings of a menu of GRUB, its `submenus`, its `menu`, its `appearance` and the
+`entry_commands` of every entry, and its `outcome` for a node, its settings, its contributions and
+the dependencies of the bootloader, of which it reads the theme and the monospace font of the
+default flavor for its `appearance`, each through the concern of its port with the exception the
+appearance states. The outcome is the interface of the bootloader, the `formats` of the boot files
+GRUB reads, ext4, squashfs, btrfs, vfat and zfs, the `pool_compatibilities`, `grub` for a pool of
+zfs, whose features GRUB reads, the menu at `/boot/grub/grub.cfg` with its header
 and the template of an entry, the files of the boot and the writer of the early archive, beside `menu_search_path`, the path at
 which GRUB finds the menu on the file system of the boot files, and the contributions to the
 hierarchy: the steps of its part `appearance` and of `platform.early_archive`, as steps of every transition
@@ -16,16 +19,20 @@ look of the menu before the first start of a generation, even where another syst
 point of the boot files is the `location` of `platform.boot_menu`, so the menu and the writers of
 the disks name every boot file the same way.
 
-Where its caller asks for the `firmware_setup`, as `grub_efi` does, the header states the entry
-`Firmware setup` after the submenus, which opens the setup of a firmware of UEFI through `fwsetup`
-and otherwise says that the firmware offers none and returns to the menu. After them the header
-states the entry `Restart`, which restarts the machine. Every index of `default` and `fallback`
+Its setting `menu` states the entries of the header and the fallback. Where its caller asks for
+the `firmware_setup`, as `grub_efi` does, and `menu.entries.firmware_setup.presence` is
+`inclusion`, the default, the header states the entry of the `title` of that setting, `Firmware
+setup` by default, after the submenus, which opens the setup of a firmware of UEFI through
+`fwsetup` and otherwise prints that there is none and returns to the menu. After them, where
+`menu.entries.restart.presence` is `inclusion`, the default, the header states the entry of its
+`title`, `Restart` by default, which restarts the machine. Every index of `default` and `fallback`
 counts the submenus, the setup and `Restart`, so the first entry of a generation stays the default,
 and the setup is reachable on every machine whose firmware takes no key during its start.
-`fallback` names the nine entries after the default and `Restart` last, and the GRUB of the
-packages skips a number past the last entry and a submenu, so a start whose entries all fail ends
-in a restart instead of the menu, which GRUB shows without its timeout after a failed start, and a
-machine never waits there unreachable.
+`fallback` names the `menu.fallback.depth` entries after the default, nine by default, and
+`Restart` last where the menu has it, and the GRUB of the packages skips a number past the last
+entry and a submenu, so a start whose entries all fail ends in a restart instead of the menu, which
+GRUB shows without its timeout after a failed start, and a machine never waits there unreachable.
+A menu without `Restart` and without a depth states no `fallback` at all.
 
 The menu of a machine nests its entries: the entry `default` starts the newest generation of the
 default flavor, and the submenu `Flavors` contains a submenu for every flavor with every generation of

@@ -6,7 +6,8 @@ let
     filter
     match
     ;
-  inherit (cymenixos.packages) writeText;
+  inherit (cymenixos.packages) lib writeText;
+  inherit (lib) recursiveUpdate;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   adapter =
     cymenixos.tree.nodes."flavors/applications/package_manager".adapters.nix;
@@ -33,6 +34,17 @@ let
   flake_preference.applications.package_manager.adapters.nix.machine.flake =
     "/home/alice/machine";
   default_manager = manager_instance { };
+  package_set_source = "${writeText "config.nix" "{ }"}";
+  declared_preference.applications.package_manager.adapters.nix = {
+    aliases."nix-repl-flake" = "nix repl";
+    package_set.configuration = package_set_source;
+    configuration = {
+      max-jobs = "4";
+      experimental-features = "nix-command flakes";
+    };
+    included_files = [ "/run/secrets/nix" ];
+  };
+  declared_manager = manager_instance { alice = declared_preference; };
   flake_manager = manager_instance { alice = flake_preference; };
   flake_manager_bob = manager_instance {
     alice = flake_preference;
@@ -90,7 +102,11 @@ let
       flavor = store_flavor;
       inherit alice;
     };
-  source_files_manager = files_manager source_preference;
+  source_files_manager = files_manager (
+    recursiveUpdate source_preference {
+      applications.files.manager.shortcuts.ne = "machine_configuration";
+    }
+  );
   plain_files_manager = files_manager { };
   shortcut_aliases = manager: (fixture.shell_work manager.contributions).aliases;
   bare_manager = fixture.instance {
@@ -218,10 +234,14 @@ in
     ];
   }
   {
-    name = "nix gives the shell an alias that evaluates the flake of the directory";
+    name = "nix gives the shell no alias by default";
     outcome = (fixture.shell_work default_manager.contributions).aliases;
-    expectation."nix-repl-flake" =
-      "nix repl --expr \"builtins.getFlake \\\"$PWD\\\"\"";
+    expectation = { };
+  }
+  {
+    name = "nix gives the shell every alias the person declares";
+    outcome = (fixture.shell_work declared_manager.contributions).aliases;
+    expectation."nix-repl-flake" = "nix repl";
   }
   {
     name = "a machine with nix as the package manager of its users assembles";
@@ -235,16 +255,28 @@ in
     expectation.application = {
       command = "nix";
       desktop_entry = null;
+      window_class = null;
       media_types = [ ];
     };
   }
   {
-    name = "nix writes its configuration and the packages of its user";
+    name = "nix writes its configuration and leaves the packages of its user to nixpkgs by default";
     outcome = fixture.entry_paths "files" default_manager.contributions;
-    expectation = [
-      configuration_path
-      ".config/nixpkgs/config.nix"
-    ];
+    expectation = [ configuration_path ];
+  }
+  {
+    name = "nix places the declared configuration of the packages of its user";
+    outcome = fixture.file_source ".config/nixpkgs/config.nix" declared_manager.contributions;
+    expectation = package_set_source;
+  }
+  {
+    name = "nix writes every declared option before the inclusions of its configuration";
+    outcome = configuration_source declared_manager;
+    expectation = configuration_text_source ''
+      experimental-features = nix-command flakes
+      max-jobs = 4
+      !include /run/secrets/nix
+    '';
   }
   {
     name = "the configuration of nix is a file of the store";

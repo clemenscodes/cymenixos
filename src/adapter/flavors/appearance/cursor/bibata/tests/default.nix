@@ -72,11 +72,16 @@ in
   }
   {
     name = "bibata states the name of its theme and the size of the port";
-    outcome = (outcome 32 { }).interface;
+    outcome = removeAttrs (outcome 32 { }).interface [ "package" ];
     expectation = {
       name = "Bibata-Modern-Classic";
       size = 32;
     };
+  }
+  {
+    name = "bibata offers the package of its theme";
+    outcome = (builtins.parseDrvName (outcome 16 { }).interface.package.name).name;
+    expectation = "bibata-cursors";
   }
   {
     name = "the interface of bibata conforms to the port of the cursor";

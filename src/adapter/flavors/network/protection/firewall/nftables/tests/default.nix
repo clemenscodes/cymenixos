@@ -3,38 +3,51 @@ let
   inherit (builtins)
     baseNameOf
     concatStringsSep
+    elem
     filter
     head
+    isString
+    match
+    split
     ;
-  node_path = "flavors/network/protection/firewall";
-  nftables = cymenixos.tree.nodes.${node_path}.adapters.nftables;
-  implementation =
-    connection_tracking:
-    opened implementation_openings {
-      inherit connection_tracking;
+  inherit (cymenixos) filling;
+  text_packages = cymenixos.packages // {
+    writeText = _: text: text;
+  };
+  nftables = import ../. {
+    cymenixos = cymenixos // {
+      packages = text_packages;
     };
-  implementation_openings = [ ];
-  opened =
-    contributed_openings:
-    { connection_tracking }:
+  };
+  firewall = import ../../. { inherit cymenixos; };
+  firewall_node =
+    settings:
+    filling {
+      type = firewall.settings;
+      value = settings;
+    };
+  ssh_opening = {
+    protocol = "transmission_control_protocol";
+    port = 22;
+  };
+  outcome_settings =
+    settings: contributions:
     nftables.implementation {
-      node = {
-        inherit connection_tracking;
-        openings = [
-          {
-            protocol = "transmission_control_protocol";
-            port = 22;
-          }
-        ];
-      };
+      node = firewall_node settings;
       settings = { };
       dependencies = { };
-      contributions = [ { openings = contributed_openings; } ];
+      inherit contributions;
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
+  implementation =
+    connection_tracking:
+    outcome_settings {
+      inherit connection_tracking;
+      openings = [ ssh_opening ];
+    } [ ];
   strict = implementation "strictness";
   dns_opening = {
     protocol = "user_datagram_protocol";
@@ -43,29 +56,23 @@ let
   bound_dns = dns_opening // {
     interface = "virbr0";
   };
+  ruleset_text =
+    settings: contributions:
+    (head (hierarchy (outcome_settings settings contributions)).configuration_files)
+    .source;
   ruleset_source_contributed =
-    contributions:
+    contributions: ruleset_text { openings = [ ssh_opening ]; } contributions;
+  ruleset_source = openings: ruleset_source_contributed [ { inherit openings; } ];
+  ruleset_lines = settings: contributed_lines settings [ ];
+  contributed_lines =
+    settings: contributions:
     let
-      outcome = nftables.implementation {
-        node = {
-          connection_tracking = "strictness";
-          openings = [
-            {
-              protocol = "transmission_control_protocol";
-              port = 22;
-            }
-          ];
-        };
-        inherit contributions;
-      };
+      lines = filter isString (split "\n" (ruleset_text settings contributions));
+      trimmed_line = line: head (match " *(.*)" line);
     in
-    (head (hierarchy outcome).configuration_files).source;
-  ruleset_source =
-    openings:
-    let
-      outcome = opened openings { connection_tracking = "strictness"; };
-    in
-    (head (hierarchy outcome).configuration_files).source;
+    filter text_presence (map trimmed_line lines);
+  text_presence = text: text != "";
+  line_presence = settings: line: elem line (ruleset_lines settings);
   tolerant = implementation "tolerance";
   receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
   receiver_contribution =
@@ -159,6 +166,141 @@ in
   {
     name = "the same bound openings yield the same ruleset";
     outcome = ruleset_source [ bound_dns ] == ruleset_source [ bound_dns ];
+    expectation = true;
+  }
+  {
+    name = "a nftables filters the reverse path strictly by default";
+    outcome = line_presence { } "fib saddr . mark . iif oif exists accept";
+    expectation = true;
+  }
+  {
+    name = "a loose reverse path filter weighs the mark alone";
+    outcome = map (line_presence { reverse_path.filter = "looseness"; }) [
+      "fib saddr . mark oif exists accept"
+      "fib saddr . mark . iif oif exists accept"
+    ];
+    expectation = [
+      true
+      false
+    ];
+  }
+  {
+    name = "an absent reverse path filter leaves out its chain";
+    outcome = line_presence {
+      reverse_path.filter = "absence";
+    } "chain reverse_path {";
+    expectation = false;
+  }
+  {
+    name = "a nftables trusts the loopback interface alone by default";
+    outcome = filter (line: match "iifname .* accept" line != null) (
+      ruleset_lines { }
+    );
+    expectation = [ "iifname \"lo\" accept" ];
+  }
+  {
+    name = "a trusted interface reaches the input of the ruleset";
+    outcome = line_presence {
+      interfaces.trusted = [ "wg0" ];
+    } "iifname \"wg0\" accept";
+    expectation = true;
+  }
+  {
+    name = "a nftables accepts echo requests by default and refuses them on request";
+    outcome =
+      map (settings: line_presence settings "icmp type echo-request accept")
+        [
+          { }
+          { echo_request = "refusal"; }
+        ];
+    expectation = [
+      true
+      false
+    ];
+  }
+  {
+    name = "a refused echo request is refused over ICMPv6 as well";
+    outcome = elem "echo-request" (
+      split ", " (ruleset_text { echo_request = "refusal"; } [ ])
+    );
+    expectation = false;
+  }
+  {
+    name = "an input that rejects resets a connection of TCP";
+    outcome = map (settings: line_presence settings "reject") [
+      { }
+      { input.policy = "rejection"; }
+    ];
+    expectation = [
+      false
+      true
+    ];
+  }
+  {
+    name = "a nftables forwards everything by default and filters on request";
+    outcome = map (settings: line_presence settings "chain forward {") [
+      { }
+      { forwarding.policy = "drop"; }
+    ];
+    expectation = [
+      false
+      true
+    ];
+  }
+  {
+    name = "a filtered forwarding admits a bridge and a trusted interface";
+    outcome =
+      let
+        lines = contributed_lines {
+          forwarding.policy = "drop";
+          interfaces.trusted = [ "wg0" ];
+        } [ { bridges = [ "virbr0" ]; } ];
+      in
+      map (line: elem line lines) [
+        "iifname \"wg0\" accept"
+        "iifname \"virbr0\" accept"
+      ];
+    expectation = [
+      true
+      true
+    ];
+  }
+  {
+    name = "a range and the sources of an opening reach the ruleset";
+    outcome =
+      map
+        (line_presence {
+          openings = [
+            {
+              protocol = "user_datagram_protocol";
+              range = {
+                first = 60000;
+                last = 61000;
+              };
+              sources = [
+                "192.168.178.0/24"
+                "fd00::/8"
+              ];
+            }
+          ];
+        })
+        [
+          "ip saddr { 192.168.178.0/24 } udp dport { 60000-61000 } accept"
+          "ip6 saddr { fd00::/8 } udp dport { 60000-61000 } accept"
+        ];
+    expectation = [
+      true
+      true
+    ];
+  }
+  {
+    name = "the ports of every interface share one rule in the order of their numbers";
+    outcome = line_presence {
+      openings = [
+        (ssh_opening // { port = 443; })
+        ssh_opening
+      ];
+    } "tcp dport { 22, 443 } accept";
     expectation = true;
   }
 ]

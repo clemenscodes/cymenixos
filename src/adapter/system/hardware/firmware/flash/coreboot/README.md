@@ -2,7 +2,10 @@
 
 The adapter `coreboot` of the port `system.hardware.firmware.flash`: the image of the flash of a
 machine of coreboot with a GRUB that trusts the cards of the owner alone and a system of rescue
-beside it. Its `writer` takes a saved image, the path of the new one and the file of the host key of
+beside it, or, where the bootloader of the machine states a `payload`, with that kernel and its
+initramfs as the payload of Linux under the `payload_name`, its command line beside them, in place of
+GRUB and the rescue, whose files the writer removes from a saved image, so the flash starts the
+unlocker alone and needs no `menu`, which is an error only beside GRUB. Its `writer` takes a saved image, the path of the new one and the file of the host key of
 the rescue, and changes a copy of the saved image, so the image never enters the store.
 
 - GRUB is the image of `grub-mkimage` for the platform `coreboot`, under the `payload_name` of the

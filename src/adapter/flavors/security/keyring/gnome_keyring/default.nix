@@ -13,7 +13,10 @@ let
     contribution
     ports
     process
+    structure
+    type
     ;
+  inherit (cymenixos.packages.lib) optional;
   keyring_phases = [
     "authentication"
     "credential_change"
@@ -34,6 +37,14 @@ let
   agent_invocation =
     process.invocation "${ssh_agent_program}/bin/gcr_ssh_agent"
       [ ];
+  agent_service = {
+    name = "gcr_ssh_agent";
+    invocation = agent_invocation;
+  };
+  agent_presences = type.enumeration [
+    "presence"
+    "absence"
+  ];
   daemon_wrapper = capability_wrapper {
     name = "gnome-keyring-daemon";
     program = "${gnome-keyring}/bin/gnome-keyring-daemon";
@@ -47,28 +58,30 @@ adapter {
     ports.flavors.session.account_services
     ports.flavors.base.hierarchy
   ];
+  settings = structure "gnome_keyring" {
+    ssh_agent = structure.field agent_presences { default = "presence"; };
+  };
   implementation =
-    { node, ... }:
+    { node, settings, ... }:
     let
+      agent_presence = settings.ssh_agent == "presence";
+      agent_services = optional agent_presence agent_service;
       keyring_participant = phase: {
         kind = "keyring";
         kinds.keyring = { };
+        module = "${gnome-keyring}/lib/security/pam_gnome_keyring.so";
         inherit phase;
         inherit (node) services;
       };
     in
     {
+      interface.protocol = "secret_service";
       contributions = [
         (contribution ports.flavors.security.authentication.stack {
           participants = map keyring_participant keyring_phases;
         })
         (contribution ports.flavors.session.account_services {
-          services.login = [
-            {
-              name = "gcr_ssh_agent";
-              invocation = agent_invocation;
-            }
-          ];
+          services.login = agent_services;
         })
         (contribution ports.flavors.base.hierarchy {
           programs = [

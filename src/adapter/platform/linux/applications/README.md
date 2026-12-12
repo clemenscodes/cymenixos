@@ -1,7 +1,7 @@
 # Applications
 
 What several adapters of the applications of a person share on Linux, each a function of the
-packages of the adapter that calls it. The platform hands them to the declarations as
+packages of the adapter that calls it, or a value. The platform hands them to the declarations as
 `platform.applications`.
 
 - `default_variables`, in `default_variables`, the variables of a session that name the default
@@ -13,3 +13,4 @@ packages of the adapter that calls it. The platform hands them to the declaratio
   as a function of `cymenixos`, the name of its adapter and its distribution.
 - `argument_package`, in `argument_package`, a package whose program starts with the arguments it
   receives, for a package that takes no arguments of its own.
+- `web_media_types`, in `web_media_types`, the media types of the web that every browser opens.

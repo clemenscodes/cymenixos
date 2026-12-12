@@ -9,7 +9,7 @@ sessions that run reach their devices through it.
 It depends on the login of its flavor. A login whose interface states that it manages the seats
 itself, such as elogind, is the manager of the seats of its flavor, so a node of this port beside
 it is an error of its adapter: a flavor has one manager of its seats. The port is for a flavor
-whose login manages none, such as agetty.
+whose login manages none, a login whose interface states the `omission` of its `seats`.
 
 A graphical session reaches the manager through the grant `seat.use` of its account, which the
 authorization of the flavor realizes as the adapter states it.

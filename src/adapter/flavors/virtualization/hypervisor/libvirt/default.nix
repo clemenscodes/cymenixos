@@ -1,6 +1,12 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) readFile;
+  inherit (builtins)
+    attrValues
+    hashString
+    mapAttrs
+    readFile
+    substring
+    ;
   inherit (cymenixos)
     adapter
     contribution
@@ -26,6 +32,8 @@ let
   inherit (lib)
     concatLines
     concatLists
+    concatStringsSep
+    filterAttrs
     imap0
     mapAttrsToList
     optional
@@ -35,15 +43,10 @@ let
   inherit (cymenixos.contribution) values;
   type_mismatch = cymenixos.error.mismatch.type;
   state_directory = "/var/lib/libvirt";
-  configuration_file = name: {
-    path = "${state_directory}/${name}";
-    source = "${./foreign_code}/${name}";
+  emulator_configuration = {
+    path = "${state_directory}/qemu.conf";
+    source = "${./foreign_code/qemu.conf}";
   };
-  configuration_files = map configuration_file [
-    "libvirtd.conf"
-    "qemu.conf"
-    "network.conf"
-  ];
   directories = [
     { path = state_directory; }
     {
@@ -55,6 +58,78 @@ let
       mode = "0711";
     }
   ];
+  network_directory = "${state_directory}/qemu/networks";
+  digest = name: hashString "sha256" "libvirt-network-${name}";
+  digest_part =
+    name: start: length:
+    substring start length (digest name);
+  network_identity =
+    name:
+    concatStringsSep "-" [
+      (digest_part name 0 8)
+      (digest_part name 8 4)
+      (digest_part name 12 4)
+      (digest_part name 16 4)
+      (digest_part name 20 12)
+    ];
+  hardware_address =
+    name:
+    concatStringsSep ":" [
+      "52:54:00"
+      (digest_part name 0 2)
+      (digest_part name 2 2)
+      (digest_part name 4 2)
+    ];
+  lease_lines =
+    leases:
+    optionals (leases != null) [
+      "    <dhcp>"
+      "      <range start='${leases.first}' end='${leases.last}'/>"
+      "    </dhcp>"
+    ];
+  network_text =
+    name: network:
+    let
+      inherit (network) gateway;
+      prefix = toString gateway.prefix;
+      address_line = "  <ip address='${gateway.address}' prefix='${prefix}'>";
+    in
+    concatLines (
+      [
+        "<network>"
+        "  <name>${name}</name>"
+        "  <uuid>${network_identity name}</uuid>"
+        "  <forward/>"
+        "  <bridge name='${network.bridge}'/>"
+        "  <mac address='${hardware_address name}'/>"
+        address_line
+      ]
+      ++ lease_lines network.leases
+      ++ [
+        "  </ip>"
+        "</network>"
+      ]
+    );
+  network_file =
+    name: network:
+    let
+      text = network_text name network;
+      file = writeText "libvirt-network-${name}.xml" text;
+    in
+    {
+      path = "${network_directory}/${name}.xml";
+      source = "${file}";
+    };
+  network_link = name: _: {
+    path = "${network_directory}/autostart/${name}.xml";
+    target = "${network_directory}/${name}.xml";
+  };
+  automatic_start = _: network: network.start == "automation";
+  network_files = networks: attrValues (mapAttrs network_file networks);
+  network_links =
+    networks:
+    attrValues (mapAttrs network_link (filterAttrs automatic_start networks));
+  network_bridge = network: network.bridge;
   backend_link = {
     path = "/var/lib/qemu/vhost-user";
     target = "/usr/share/qemu/vhost-user";
@@ -139,6 +214,15 @@ let
     actions = [ "use" ];
     mechanisms = [ "group" ];
   };
+  hypervisor_realization = action_name: identity: {
+    resource_name = "hypervisor";
+    actions = [ action_name ];
+    action_identities = [ "org.libvirt.unix.${identity}" ];
+  };
+  hypervisor_realizations = [
+    (hypervisor_realization "use" "monitor")
+    (hypervisor_realization "administer" "manage")
+  ];
   daemon_service = libvirt: name: {
     inherit name;
     log = { inherit name; };
@@ -160,6 +244,7 @@ let
       libvirt,
       offers,
       hooks,
+      networks,
     }:
     {
       contributions = [
@@ -172,16 +257,22 @@ let
         (contribution ports.flavors.security.authorization {
           providers = [ libvirt ] ++ offers.authorization;
           needs = [ hardware_virtualization_need ];
+          realizations = hypervisor_realizations;
         })
         (contribution ports.flavors.network.protection.firewall {
-          bridges = [ "virbr0" ];
+          bridges = map network_bridge (attrValues networks);
         })
         (contribution ports.flavors.base.hierarchy (
           offers.hierarchy
           // {
             groups = [ "kvm" ];
             service_accounts = [ emulator_account ];
-            configuration_files = configuration_files ++ [ (hooks_file hooks) ];
+            configuration_files = [
+              emulator_configuration
+            ]
+            ++ network_files networks
+            ++ [ (hooks_file hooks) ];
+            links = offers.hierarchy.links ++ network_links networks;
             inherit directories;
             steps.transition = [ (definitions_step libvirt) ];
           }
@@ -195,6 +286,7 @@ let
       contributions = [
         (contribution ports.flavors.security.authorization {
           providers = offers.authorization;
+          realizations = hypervisor_realizations;
         })
         (contribution ports.flavors.base.hierarchy offers.hierarchy)
       ];
@@ -259,5 +351,6 @@ adapter {
     in
     outcomes.${node.authority} {
       inherit libvirt offers hooks;
+      inherit (node) networks;
     };
 }

@@ -3,9 +3,11 @@
   paths,
   outputs,
   directories,
+  caches,
 }:
 let
   inherit (builtins) concatStringsSep readFile replaceStrings;
+  inherit (cymenixos.packages.lib) concatMapStrings escapeShellArg;
   inherit (cymenixos.linux.paths) font_cache;
   inherit (cymenixos.packages)
     buildEnv
@@ -20,6 +22,8 @@ let
   root_path = directory: "/${directory}";
   linked_directories = map root_path (directories ++ [ "sbin" ]);
   font_cache_program = "${fontconfig.bin}/bin/fc-cache";
+  cache_line = program: "${escapeShellArg program} \"$out\"\n";
+  cache_lines = concatMapStrings cache_line caches;
   font_configuration = writeText "fonts.conf" (
     replaceStrings [ "@cache@" ] [ font_cache ] (readFile ./foreign_code/fonts.conf)
   );
@@ -82,5 +86,6 @@ buildEnv {
       HOME="$TMPDIR" FONTCONFIG_FILE="$font_root/etc/fonts/fonts.conf" \
         ${font_cache_program} --sysroot "$font_root"
     fi
+    ${cache_lines}
   '';
 }

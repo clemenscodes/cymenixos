@@ -123,7 +123,7 @@ PopupWindow {
         anchors.fill: parent
         color: Theme.defaultBg
         radius: Theme.pillRadius
-        border.color: Theme.activeBg
+        border.color: Theme.borderColor
         border.width: 1
 
         HoverHandler {
@@ -244,7 +244,8 @@ PopupWindow {
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: "Super+Alt+Backspace resets  ·  any key wakes the display"
+                text: (Settings.panel.chords.night_light.reset ? Settings.panel.chords.night_light.reset + " resets  ·  " : "")
+                    + "any key wakes the display"
                 color: Theme.mutedColor
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize - 5

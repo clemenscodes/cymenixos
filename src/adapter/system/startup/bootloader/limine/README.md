@@ -21,6 +21,11 @@ names without a mounted file system is an error at `efi_system`.
 Its menu reads the archive of the early files that `platform.early_archive` writes, whose writer it
 contributes to the hierarchy as a step of every transition and of the boot.
 
+Where the default flavor states a theme, the header of its menu colours the terminal of limine with
+the palette of that theme, from `foreign_code/terminal.conf`: the background, the foreground and the
+eight regular and eight bright colours of the terminal, each opaque. Its setting `appearance` is the exception of
+that concern, so `appearance.theme.presence = "absence"` keeps the colours of limine.
+
 Limine predicts no measurement of its start, so a program that seals a key to those measurements,
 such as the host key of an endpoint in the TPM, is an error at `measured_programs`: nothing would
 be sealed, and a start whose key the TPM never releases would restart without end.

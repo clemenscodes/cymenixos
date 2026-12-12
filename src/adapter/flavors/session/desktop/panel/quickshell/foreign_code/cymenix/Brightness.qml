@@ -47,7 +47,7 @@ QtObject {
 
     readonly property Timer _poll: Timer {
         running: true
-        interval: 2000
+        interval: Settings.panel.intervals.backlight.milliseconds
         repeat: true
         triggeredOnStart: true
         onTriggered: root._refresh()

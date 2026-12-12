@@ -12,6 +12,7 @@ let
     attrNames
     attrValues
     concatStringsSep
+    div
     foldl'
     hashString
     readFile
@@ -23,14 +24,26 @@ let
     thunderbird
     writeText
     ;
-  inherit (lib) concatMapStrings optionalAttrs;
-  inherit (structure) field;
+  inherit (lib) concatMapStrings optional optionalAttrs;
+  inherit (structure) field option_field;
+  inherit (cymenixos.desktop.structures) chord;
   inherit (ports) preferences;
   inherit (ports.flavors.applications.mail) clients;
   inherit (ports.flavors.session) desktop;
   theme_modes = {
     dark_mode = 0;
     light_mode = 1;
+  };
+  socket_types = {
+    implicit_tls = 3;
+    starttls = 2;
+  };
+  local_folders_key = "account1";
+  chords = structure "thunderbird chords" {
+    launch = option_field chord;
+  };
+  checks = structure "thunderbird checks" {
+    default_client = field type.boolean { default = true; };
   };
   identifier = account: hashString "sha256" account.address;
   account_key = account: "account_${identifier account}";
@@ -53,13 +66,13 @@ let
       "${server_key}.login_at_startup" = true;
       "${server_key}.name" = account.address;
       "${server_key}.port" = retrieval.port;
-      "${server_key}.socketType" = 3;
+      "${server_key}.socketType" = socket_types.${retrieval.encryption};
       "${server_key}.type" = "imap";
       "${server_key}.userName" = account.login.name;
       "${submission_prefix}.authMethod" = 3;
       "${submission_prefix}.hostname" = submission.host;
       "${submission_prefix}.port" = submission.port;
-      "${submission_prefix}.try_ssl" = 3;
+      "${submission_prefix}.try_ssl" = socket_types.${submission.encryption};
       "${submission_prefix}.username" = account.login.name;
       "${identity_prefix}.fullName" = account.display_name;
       "${identity_prefix}.htmlSigText" = "";
@@ -71,6 +84,34 @@ let
     "mail.accountmanager.defaultaccount" = account_key account;
     "mail.smtp.defaultserver" = submission_key account;
   };
+  pixels = points: div (points * 8 + 3) 6;
+  font_concern =
+    node: interface: use:
+    cymenixos.concern {
+      port = ports.flavors.appearance.fonts.${use};
+      inherit interface;
+      exception = node.appearance.fonts.${use};
+      path = [
+        "appearance"
+        "fonts"
+        use
+      ];
+    };
+  text_preferences = font: {
+    "font.default.x-western" = "sans-serif";
+    "font.name.sans-serif.x-western" = font.family;
+    "font.size.variable.x-western" = pixels font.size;
+  };
+  monospace_preferences = font: {
+    "font.name.monospace.x-western" = font.family;
+    "font.size.monospace.x-western" = pixels font.size;
+  };
+  region_preferences = region: {
+    "intl.locale.requested" = region.language.tag;
+    "intl.regional_prefs.use_os_locales" = true;
+  };
+  optional_preferences =
+    preferences: value: optionalAttrs (value != null) (preferences value);
   merged_preferences =
     preference_set: account: preference_set // account_preferences account;
   profile_template = readFile ./foreign_code/profiles.ini;
@@ -85,29 +126,32 @@ adapter {
   settings = structure "thunderbird" {
     package = field type.derivation { default = thunderbird; };
     profile_name = field type.text { };
+    chords = field chords { default = { }; };
+    checks = field checks { default = { }; };
   };
   implementation =
     {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
-      inherit (dependencies.accounts) entries;
+      mail_entries = dependencies.accounts.entries;
       inherit (dependencies.accounts.settings) default_account;
       inherit (settings) package profile_name;
-      accounts = attrValues entries;
-      account_keys = map account_key accounts ++ [ "account1" ];
+      accounts = attrValues mail_entries;
+      account_keys = map account_key accounts ++ [ local_folders_key ];
       submission_keys = map submission_key accounts;
       base_preferences = {
         "mail.accountmanager.accounts" = concatStringsSep "," account_keys;
         "mail.smtpservers" = concatStringsSep "," submission_keys;
         "mail.openpgp.allow_external_gnupg" = false;
-        "mail.shell.checkDefaultClient" = false;
+        "mail.shell.checkDefaultClient" = settings.checks.default_client;
       };
       account_set = foldl' merged_preferences base_preferences accounts;
-      default_set = default_preferences entries.${default_account};
+      default_set = default_preferences mail_entries.${default_account};
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
@@ -122,7 +166,20 @@ adapter {
         "browser.theme.content-theme" = theme_modes.${theme.mode};
         "browser.theme.toolbar-theme" = theme_modes.${theme.mode};
       };
-      profile_preferences = account_set // default_set // theme_set;
+      text_concern = font_concern node dependencies.fonts.text "text";
+      monospace_concern = font_concern node dependencies.fonts.monospace "monospace";
+      region_concern = cymenixos.concern {
+        port = ports.flavors.region;
+        interface = dependencies.region;
+        exception = node.region;
+        path = [ "region" ];
+      };
+      font_set =
+        optional_preferences text_preferences text_concern.value
+        // optional_preferences monospace_preferences monospace_concern.value;
+      region_set = optional_preferences region_preferences region_concern.value;
+      profile_preferences =
+        account_set // default_set // theme_set // font_set // region_set;
       preference_line =
         name:
         let
@@ -136,16 +193,12 @@ adapter {
         replaceStrings [ "@profile_name@" ] [ profile_name ]
           profile_template;
       profile_list = writeText "profiles.ini" profile_text;
+      launch_chord = settings.chords.launch;
       binding = {
-        chord = {
-          modifiers = [
-            "SUPER"
-            "SHIFT"
-          ];
-          key = "E";
-        };
+        chord = launch_chord;
         command = "${package}/bin/thunderbird";
       };
+      bindings = optional (launch_chord != null) binding;
       home = {
         programs = [ package ];
         files = [
@@ -162,9 +215,24 @@ adapter {
       };
     in
     {
-      inherit (theme_concern) errors;
+      errors =
+        theme_concern.errors
+        ++ text_concern.errors
+        ++ monospace_concern.errors
+        ++ region_concern.errors;
+      interface = {
+        application = {
+          command = "thunderbird";
+          desktop_entry = "thunderbird.desktop";
+          media_types = [
+            "x-scheme-handler/mailto"
+            "message/rfc822"
+          ];
+        };
+        default = node.default_client == entries.adapter;
+      };
       contributions = [
-        (contribution desktop { key_bindings = [ binding ]; })
+        (contribution desktop { key_bindings = bindings; })
         (contribution preferences home)
       ];
     };

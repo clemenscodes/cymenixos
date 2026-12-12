@@ -86,18 +86,28 @@ in
         {
           kind = "u2f";
           kinds.u2f.key_file = "/etc/u2f_keys";
+          module = "/pam_u2f/lib/security/pam_u2f.so";
         }
       ];
     };
     expectation = [ ];
   }
   {
-    name = "a factor that names a module instead of its kind is an error";
+    name = "a factor that names a module without its kind is an error";
     outcome = errors { factors = [ { module = "pam_example.so"; } ]; };
-    expectation = [
-      "field_excess"
-      "field_absence"
-    ];
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a factor that names its kind without the module of its contributor is an error";
+    outcome = errors {
+      factors = [
+        {
+          kind = "u2f";
+          kinds.u2f.key_file = "/etc/u2f_keys";
+        }
+      ];
+    };
+    expectation = [ "field_absence" ];
   }
   {
     name = "the stack receives no list of registrations beside the participants";

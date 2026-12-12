@@ -1,11 +1,11 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) length;
   inherit (cymenixos)
     filling
     type
     ;
   fonts = cymenixos.tree.nodes."flavors/display/fonts".port;
+  inherit (cymenixos.ports.flavors) appearance;
   families = {
     monospace = "Iosevka";
     sans_serif = "Iosevka";
@@ -44,49 +44,41 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "the fonts replace no family and prefer emoji by default";
-    outcome =
-      let
-        settings = filled {
-          inherit families;
-          replacement.family = "Iosevka";
-        };
-      in
-      {
-        inherit (settings.families) emoji;
-        inherit (settings.replacement) families;
-      };
+    name = "the fonts install, prefer, replace and render nothing by default";
+    outcome = removeAttrs (filled { }) [ "appearance" ];
     expectation = {
-      emoji = "Noto Color Emoji";
-      families = [ ];
+      packages = [ ];
+      families = {
+        monospace = null;
+        sans_serif = null;
+        serif = null;
+        emoji = null;
+      };
+      replacement = null;
+      rendering = {
+        hinting = null;
+        antialiasing = null;
+        subpixel = {
+          order = null;
+          filter = null;
+        };
+        bitmaps = null;
+      };
     };
   }
   {
-    name = "the fonts install three families of fonts by default";
-    outcome =
-      length
-        (filled {
-          inherit families;
-          replacement.family = "Iosevka";
-        }).packages;
-    expectation = 3;
+    name = "a replacement replaces no family by default";
+    outcome = (filled { replacement.family = "Iosevka"; }).replacement.families;
+    expectation = [ ];
   }
   {
     name = "a list of derivations conforms as the packages of the fonts";
-    outcome = errors {
-      inherit families;
-      replacement.family = "Iosevka";
-      packages = [ ];
-    };
+    outcome = errors { packages = [ ]; };
     expectation = [ ];
   }
   {
     name = "a package of the fonts that is no derivation is a mismatch";
-    outcome = errors {
-      inherit families;
-      replacement.family = "Iosevka";
-      packages = [ "Iosevka" ];
-    };
+    outcome = errors { packages = [ "Iosevka" ]; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -101,14 +93,25 @@ in
     expectation = [ ];
   }
   {
-    name = "fonts without their replacement miss a field";
-    outcome = errors { inherit families; };
-    expectation = [ "field_absence" ];
+    name = "a replacement without its family leaves the family to the font of text";
+    outcome = (filled { replacement.families = [ "Arial" ]; }).replacement.family;
+    expectation = null;
   }
   {
-    name = "fonts without their families miss a field";
-    outcome = errors { replacement.family = "Iosevka"; };
-    expectation = [ "field_absence" ];
+    name = "the fonts read the text, the monospace, the symbols and the serif of the appearance";
+    outcome =
+      fonts.dependencies.fonts == {
+        text = type.map (type.adapter appearance.fonts.text);
+        monospace = type.map (type.adapter appearance.fonts.monospace);
+        symbols = type.map (type.adapter appearance.fonts.symbols);
+        serif = type.map (type.adapter appearance.fonts.serif);
+      };
+    expectation = true;
+  }
+  {
+    name = "the fonts state no exception of the appearance by default";
+    outcome = (filled { }).appearance.fonts.text.presence;
+    expectation = null;
   }
   {
     name = "a family that is no text is a mismatch";
@@ -116,8 +119,32 @@ in
       families = families // {
         serif = 12;
       };
-      replacement.family = "Iosevka";
     };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "every hinting, antialiasing, subpixel and bitmap rule conforms";
+    outcome = errors {
+      rendering = {
+        hinting = "slight_hinting";
+        antialiasing = "absence";
+        subpixel = {
+          order = "vertical_bgr_order";
+          filter = "no_filter";
+        };
+        bitmaps = "every_bitmap";
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a style of hinting is a noun, never the bare word of fontconfig";
+    outcome = errors { rendering.hinting = "hintslight"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "antialiasing is a presence or an absence, never a boolean";
+    outcome = errors { rendering.antialiasing = true; };
     expectation = [ "type_mismatch" ];
   }
 ]

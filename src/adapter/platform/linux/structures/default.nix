@@ -9,4 +9,5 @@ in
   inherit services;
   applications = import ./applications { inherit core; };
   permission = import ./permission { inherit core services; };
+  security = import ./security { inherit core; };
 }

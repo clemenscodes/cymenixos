@@ -9,3 +9,7 @@ privileged program at `/usr/bin`, where libfuse finds it through the `PATH`, and
 `machine`, and limits every account to 1000 mounts. The initramfs loads the module of the kernel
 `fuse` at the start, so `/dev/fuse` exists before the first mount: no rule of the devices loads
 it on demand, and without it every mount of an account fails with `/dev/fuse not found`.
+
+Its interface states `/usr/bin/fusermount3 --unmount` as the command of the `unmounting`, the
+privileged program at its path of the hierarchy, since the program in the store unmounts nothing
+without privilege.

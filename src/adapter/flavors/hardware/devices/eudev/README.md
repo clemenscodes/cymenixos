@@ -8,7 +8,8 @@ the database of its creation as a device that has no table yet and give it no li
 `change`, the event of the kernel once a table is active, links it, such as by the identifier of
 its file system. The
 rules of eudev itself, which load the module of every device, every file of rules it receives and
-the rules below `lib/udev/rules.d` of every package of rules it receives form one directory,
+the rules below `lib/udev/rules.d` of every package of rules it receives and the `rules` of the
+port, each the file `<name>.rules`, form one directory,
 `/etc/udev/rules.d`, where a later rule of the same name replaces an earlier one. The machine has every group those rules
 give a device: `audio`, `cdrom`, `clock`, `dialout`, `disk`, `input`, `kmem`, `kvm`, `lp`, `render`, `sgx`,
 `tape`, `tty` and `video`. It also has the group `game_controller`, and every
@@ -24,3 +25,6 @@ It also hands the initramfs its early steps: in `steps.devices`, a link of `/etc
 the rules of its package, its daemon, the trigger of an event for every device and the wait until
 every event is settled, and in `steps.completion` the end of its daemon, with the package as a
 content of the image.
+
+Both waits until every event is settled end at the `time_bound` of the `settlement` of the port,
+as `udevadm settle --timeout`, or at the bound of `udevadm` itself where the port states none.

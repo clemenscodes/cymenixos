@@ -72,7 +72,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a login states no actions of the lid switch and the power key by default";
+    name = "a login states no actions of the lid switch and the keys by default";
     outcome =
       (filling {
         type = login.settings;
@@ -81,7 +81,7 @@ in
     expectation = null;
   }
   {
-    name = "stated actions suspend on the lid, ignore it at a dock and power off by default";
+    name = "stated actions are those of elogind itself by default";
     outcome =
       (filling {
         type = login.settings;
@@ -92,8 +92,25 @@ in
         machine = "suspension";
         dock = "inaction";
       };
-      power_key = "power_off";
+      keys = {
+        power = "power_off";
+        suspension = "suspension";
+        hibernation = "hibernation";
+        reboot = "reboot";
+      };
+      idle = {
+        action = "inaction";
+        delay.milliseconds = 1800000;
+      };
     };
+  }
+  {
+    name = "a delay of the idle action that names its unit is refused";
+    outcome = errors { actions.idle.delay.minutes = 30; };
+    expectation = [
+      "field_excess"
+      "field_absence"
+    ];
   }
   {
     name = "a known action of the dock conforms";
@@ -102,12 +119,12 @@ in
   }
   {
     name = "an action of the power key that is unknown is a mismatch";
-    outcome = errors { actions.power_key = "explosion"; };
+    outcome = errors { actions.keys.power = "explosion"; };
     expectation = [ "type_mismatch" ];
   }
   {
     name = "an action of a key the login does not know is an error";
-    outcome = errors { actions.sleep_key = "inaction"; };
+    outcome = errors { actions.keys.sleep = "inaction"; };
     expectation = [ "field_excess" ];
   }
   {

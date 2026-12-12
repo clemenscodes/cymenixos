@@ -6,14 +6,17 @@ and `wwan`, all three unless it states fewer.
 
 `wifi.networks` states every wifi network by the name of its profile, each with its `name`, which
 is the SSID it broadcasts, its `passphrase`, from exactly one source, the `file` that contains it or
-the `variable` of `wifi.secret_file` that names it,
-its `priority` and the `addressing` of `internet_protocol_version_4` and
+the `variable` of `wifi.secret_file` that names it, its `start`, `automatic` unless it states
+`manual`, so the flavor joins it only on request, its `priority`, its `key_management`, `pre_shared_key` unless it states
+`simultaneous_authentication_of_equals`, its `visibility`, `broadcast` unless it states
+`concealment` for a network that hides its name, and the `addressing` of
+`internet_protocol_version_4` and
 `internet_protocol_version_6`, `automatic` for both unless it states `link_local`, `shared` or
 `disabled`, or a `fixed_address_version_4` with its `gateway` and its `name_servers`, such as the
 address a machine keeps at home so another machine reaches it by that address.
 The passphrase is read from its source at run time, so it never enters the store.
-`ethernet.networks` states every wired network by the name of its profile, with its `priority` and
-its `addressing` alike, which joins every device of ethernet whose cable is plugged in; a wired
+`ethernet.networks` states every wired network by the name of its profile, with its `start`, its
+`priority` and its `addressing` alike, which joins every device of ethernet whose cable is plugged in; a wired
 network of a higher priority than every wifi network is the one the flavor prefers.
 `wifi.secret_file` names the file whose lines `name=value` give the variables that the name of a
 network may name as `$name`, so that no name reaches the store either. The state of the

@@ -68,8 +68,8 @@ machine: the pool and the partition its `efi_system` and its `disk` name are dec
 partition states the type of its kind of the table of its pool, an EFI system partition or a BIOS
 boot partition, a `disk` without a partition names a pool `mbr`, which keeps the code for the BIOS
 in its gap, and the file system at the mount point of its boot files is of a format it reads, and
-of a pool whose `pool_compatibility` is stated where it is a dataset of ZFS, since GRUB and the
-firmware read no pool whose features go beyond it. It knows no partition by its name or its mount
+of a pool whose `pool_compatibility` is the one the `pool_compatibilities` of the bootloader state
+for that format, since the bootloader and the firmware read no pool whose features go beyond it. It knows no partition by its name or its mount
 point, only by the place the bootloader names.
 
 `installation_status` is the status with which the `probe` of every layer of the storage ends, so

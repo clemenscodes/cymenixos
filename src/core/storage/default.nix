@@ -943,7 +943,12 @@ in
       file_systems,
     }:
     let
-      inherit (bootloader) installation formats files;
+      inherit (bootloader)
+        installation
+        formats
+        pool_compatibilities
+        files
+        ;
       place_errors =
         {
           place,
@@ -1030,14 +1035,25 @@ in
         ]
       );
       boot_format = boot_file_system.format;
+      required_compatibility =
+        if boot_format == null then
+          null
+        else
+          pool_compatibilities.${boot_format} or null;
+      stated_compatibility = boot_file_system.pool_compatibility or null;
       compatibility_presence =
-        boot_format != "zfs" || (boot_file_system.pool_compatibility or null) != null;
+        required_compatibility == null
+        || stated_compatibility == required_compatibility;
       compatibility_error = error.mismatch.type {
         path = [ ];
         expectation =
-          "boot files at ${files.mount_point} on a pool of ZFS "
-          + "of the compatibility grub";
-        finding = "a pool of ZFS without a compatibility";
+          "boot files at ${files.mount_point} on a pool of the format ${boot_format} "
+          + "of the compatibility ${required_compatibility}";
+        finding =
+          if stated_compatibility == null then
+            "a pool without a compatibility"
+          else
+            "a pool of the compatibility ${stated_compatibility}";
       };
       format_error = error.mismatch.type {
         path = [ ];

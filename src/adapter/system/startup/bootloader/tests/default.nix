@@ -1,8 +1,19 @@
 { cymenixos, ... }:
 let
   inherit (builtins) removeAttrs;
-  inherit (cymenixos) filling type;
+  inherit (cymenixos)
+    dependency
+    filling
+    table
+    type
+    ;
   bootloader = import ../. { inherit cymenixos; };
+  place_name = place: place.name;
+  place_port = place: place.type.element.port or place.type.port;
+  place_key = place: {
+    inherit (place.type) variant;
+    inherit (place_port place) key;
+  };
   errors =
     type_value: value:
     map (entry: entry.variant) (
@@ -31,6 +42,28 @@ in
     expectation = {
       presence = "requirement";
       markers = [ cymenixos.authority.machine_marker.name ];
+    };
+  }
+  {
+    name =
+      "a bootloader reads the default flavor and the theme and the monospace font of every"
+      + " flavor, so its menu looks as the default flavor";
+    outcome = table place_name place_key (
+      dependency.places bootloader.dependencies
+    );
+    expectation = {
+      flavors = {
+        variant = "collection";
+        key = "flavors.(flavor)";
+      };
+      themes = {
+        variant = "map";
+        key = "flavors.(flavor).appearance.theme";
+      };
+      "fonts.monospace" = {
+        variant = "map";
+        key = "flavors.(flavor).appearance.fonts.monospace";
+      };
     };
   }
   {
@@ -113,9 +146,11 @@ in
         boot_tree = null;
       };
       formats = [ ];
+      pool_compatibilities = { };
       early_archive = null;
       firmware_selections = { };
       efi_signature = null;
+      payload = null;
     };
   }
   {

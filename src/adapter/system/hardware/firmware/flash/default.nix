@@ -4,6 +4,7 @@ let
     cardinality
     cost
     port
+    ports
     structure
     type
     ;
@@ -29,11 +30,14 @@ port {
   adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.machine_marker ];
+  dependencies = {
+    bootloader = type.option (type.adapter ports.system.startup.bootloader);
+  };
   settings = structure "flash" {
     payload_name = field type.text { default = "fallback/payload"; };
     rescue = field rescue { default = { }; };
     signature = field signature { default = { }; };
-    menu = field menu { };
+    menu = field (type.option menu) { default = null; };
     protection = field (type.option protection) { default = null; };
   };
   interface = structure "flash interface" {

@@ -1,9 +1,16 @@
 { cymenixos, platform }:
 let
-  inherit (cymenixos) contribution;
-  inherit (builtins) head match;
+  inherit (cymenixos) contribution filling;
+  inherit (builtins) head match toJSON;
+  inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
-  inherit (fixture) implementation_values instance program_names;
+  inherit (fixture)
+    entry_paths
+    file_source
+    implementation_values
+    instance
+    program_names
+    ;
   adapter =
     cymenixos.tree.nodes."flavors/applications/chat/clients".adapters.element;
   wayland_pattern =
@@ -12,16 +19,57 @@ let
   wayland_presence =
     desktop:
     let
-      outcome = adapter.implementation { dependencies = { inherit desktop; }; };
+      outcome = adapter.implementation {
+        settings = filling {
+          type = adapter.settings;
+          value = { };
+        };
+        node = port_node;
+        dependencies = {
+          inherit desktop;
+          theme = null;
+          region = null;
+        };
+      };
       program = head (
         contribution.values [ "programs" ] (implementation_values outcome)
       );
     in
     match wayland_pattern (program.installPhase or "") != null;
-  default_assembly = instance {
-    applications.chat.clients.adapter = [ "element" ];
-    key = "chat.clients.adapters.element";
+  port_node = filling {
+    type = cymenixos.tree.ports.flavors.applications.chat.clients.settings;
+    value = { };
   };
+  client =
+    {
+      flavor ? { },
+      node ? { },
+    }:
+    instance {
+      applications.chat.clients = {
+        adapter = [ "element" ];
+      }
+      // node;
+      inherit flavor;
+      key = "chat.clients.adapters.element";
+    };
+  default_assembly = client { };
+  configuration_path = ".config/Element/config.json";
+  catppuccin.appearance.theme.adapter = "catppuccin";
+  german.region = {
+    adapter = "glibc";
+    language = "de_DE.UTF-8";
+  };
+  themed_assembly = client { flavor = catppuccin; };
+  configuration = assembly: file_source configuration_path assembly.contributions;
+  expected_configuration =
+    value: "${writeText "element-config.json" (toJSON value)}";
+  file_paths = assembly: entry_paths "files" assembly.contributions;
+  installation =
+    assembly:
+    (head (contribution.values [ "programs" ] assembly.contributions)).installPhase;
+  dark_presence =
+    assembly: match ".*--force-dark-mode.*" (installation assembly) != null;
   inherit (default_assembly) contributions interface;
   persistent_paths = contribution.values [
     "persistence"
@@ -54,6 +102,7 @@ in
         "x-scheme-handler/element"
         "x-scheme-handler/io.element.desktop"
       ];
+      window_class = null;
     };
   }
   {
@@ -68,5 +117,96 @@ in
       x11 = false;
       desktop_absence = false;
     };
+  }
+  {
+    name = "the arguments and the features of element reach its command line";
+    outcome =
+      let
+        outcome = adapter.implementation {
+          settings = filling {
+            type = adapter.settings;
+            value.command_line = {
+              arguments = [ "--hidden" ];
+              features.activations = [ "WebRTCPipeWireCapturer" ];
+            };
+          };
+          node = port_node;
+          dependencies = {
+            desktop = null;
+            theme = null;
+            region = null;
+          };
+        };
+        program = head (
+          contribution.values [ "programs" ] (implementation_values outcome)
+        );
+      in
+      match ".*--hidden --enable-features=WebRTCPipeWireCapturer.*" (
+        program.installPhase or ""
+      ) != null;
+    expectation = true;
+  }
+  {
+    name = "element writes no configuration without a theme and a region";
+    outcome = file_paths default_assembly;
+    expectation = [ ];
+  }
+  {
+    name = "the theme of its user reaches the configuration of element";
+    outcome = file_paths themed_assembly;
+    expectation = [ configuration_path ];
+  }
+  {
+    name = "an exception of the accent changes the colors of element";
+    outcome =
+      configuration themed_assembly == configuration (client {
+        flavor = catppuccin;
+        node.appearance.theme.palette.accent = "#ed8796";
+      });
+    expectation = false;
+  }
+  {
+    name = "a dark theme of its user makes element dark";
+    outcome = {
+      dark = dark_presence themed_assembly;
+      plain = dark_presence default_assembly;
+    };
+    expectation = {
+      dark = true;
+      plain = false;
+    };
+  }
+  {
+    name = "an absence of the theme in its exception keeps the look of element";
+    outcome = file_paths (client {
+      flavor = catppuccin;
+      node.appearance.theme.presence = "absence";
+    });
+    expectation = [ ];
+  }
+  {
+    name = "the region of its user reaches the configuration of element";
+    outcome = {
+      region = configuration (client {
+        flavor = german;
+      });
+      absence = file_paths (client {
+        flavor = german;
+        node.region.presence = "absence";
+      });
+    };
+    expectation = {
+      region = expected_configuration { setting_defaults.language = "de-DE"; };
+      absence = [ ];
+    };
+  }
+  {
+    name = "element names its own package by default";
+    outcome =
+      (filling {
+        type = adapter.settings;
+        value = { };
+      }).package.pname;
+    expectation = head (program_names contributions);
   }
 ]

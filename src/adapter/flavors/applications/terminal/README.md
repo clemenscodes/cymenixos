@@ -16,8 +16,12 @@ the terminals of one user. The interface of every terminal is a tool of
 `platform.structures.applications`: the command that starts it, its desktop entry, the media types
 it opens and whether it is the default.
 
-Every terminal reads the theme and the monospace font of the appearance of its user,
-`flavors.(flavor).appearance.theme` and `flavors.(flavor).appearance.fonts.monospace`, each where
-the flavor has one. Its setting `appearance` is the exception of the appearance for the terminals of
+Every terminal reads the theme, the monospace font and the symbols font of the appearance of its
+user, `flavors.(flavor).appearance.theme`, `flavors.(flavor).appearance.fonts.monospace` and
+`flavors.(flavor).appearance.fonts.symbols`, each where the flavor has one. Its setting `appearance` is the exception of the appearance for the terminals of
 the node, such as `appearance.fonts.monospace.size = 14`, which every adapter lays over the concern
 it reads.
+
+Its settings `bell.audio`, `presence` or `absence`, state whether the terminal rings its bell
+aloud, `confirmation.closing` whether closing a window asks first, and `scrollback.lines` how many
+lines the terminal keeps above the screen; a setting left out stays with the program.

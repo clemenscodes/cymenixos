@@ -8,11 +8,12 @@ effect at the next start, with no new generation. Where its setting `configurati
 tree of the store as well, the step `linux.checkout` of the platform copies that tree to the
 directory as a writable tree of the person once the home is placed, only while nothing exists there,
 so a freshly installed machine has the configuration of neovim, and a checkout the person keeps
-stays as it is. The aliases `nvim`, `vim` and `vi` of the shell of the person run the `nvim` of its
-package, and control and n open the working directory in `nvim` in every zsh of the person, through
-`foreign_code/initialization.zsh`. As the default editor of its node, it states its command `nvim`
-in `EDITOR` in every session of its user, and it opens executables, objects and every file of an
-unknown type. Its state, its data and its cache, `.local/state/nvim`, `.local/share/nvim` and
+stays as it is. Its setting `shell` states what the shell of the person receives, nothing by
+default: every name of `shell.aliases`, such as `vim` and `vi`, is an alias that runs the `nvim` of
+its package, and every key of `shell.bindings` types its command and runs it in every zsh of the
+person, so `shell.bindings."^n" = "nvim .";` opens the working directory with control and n. As
+the default editor of its node, it states its command `nvim` in `EDITOR` in every session of its
+user, and it opens executables, objects and every file of an unknown type. Its state, its data and its cache, `.local/state/nvim`, `.local/share/nvim` and
 `.cache/nvim`, persist on a machine whose home is erased at every start.
 
 It shows a text inside a terminal. It compares two files as the tool `nvimdiff` of git did, read
@@ -23,3 +24,19 @@ first with the current version, the base and the incoming version above the resu
 `foreign_code/merge_layout.vim` is the command of neovim that the tool `vimdiff` of git generates
 for that layout, which `nvim -f -c` runs with the current version, the base, the incoming version
 and the result in that order.
+
+Its setting `position` is the invocation that opens a file at a line, with the placeholders `@file@`
+and `@line@`, such as the inverse search of a plugin into a running neovim, and its interface
+offers it as its `position`. None by default, since neovim alone opens a position only in a new
+instance inside a terminal.
+
+Where its user has a theme, `flavors.(flavor).appearance.theme`, bound with the exception the node
+of the editor states in `appearance.theme`, the program of the person is the package wrapped with
+`--cmd 'set runtimepath^=<palette>'`, a directory of the store with the colorscheme `palette`,
+`foreign_code/palette.lua` filled with the palette of the theme: the background of the mode, the
+groups of the text, the selection, the diagnostics and the differences, and the sixteen colors of
+its terminal. Its plugin, `foreign_code/activation.lua`, applies that colorscheme when neovim has
+started only where the configuration of the person has named none, so a configuration with a
+colorscheme of its own keeps it, and the colorscheme `palette` stays at hand for `:colorscheme`.
+The palette lives in neither `.local/share/nvim` nor `.config/nvim`. Without a theme, or with an
+exception that states `presence = "absence"`, neovim runs its package unchanged.

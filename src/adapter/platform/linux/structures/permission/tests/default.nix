@@ -52,8 +52,8 @@ in
     );
     expectation = [
       (
-        "realizations[0]: realization needs exactly one of group, messages "
-        + "and elevation, found none"
+        "realizations[0]: realization needs exactly one of group, messages, "
+        + "elevation and action_identities, found none"
       )
     ];
   }
@@ -100,6 +100,25 @@ in
           conjunction = "sudo_conjunction";
         };
       };
+    };
+    expectation = [ "alternative_excess" ];
+  }
+  {
+    name = "a realization through the identities of the actions of the authority conforms";
+    outcome = realization_errors {
+      resource_name = "power";
+      actions = [ "suspend" ];
+      action_identities = [ "org.freedesktop.login1.suspend" ];
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a realization names no group beside the identities of its actions";
+    outcome = realization_errors {
+      resource_name = "power";
+      actions = [ "suspend" ];
+      group = "power";
+      action_identities = [ "org.freedesktop.login1.suspend" ];
     };
     expectation = [ "alternative_excess" ];
   }

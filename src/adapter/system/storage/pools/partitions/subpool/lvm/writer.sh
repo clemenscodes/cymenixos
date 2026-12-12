@@ -4,7 +4,6 @@ start_bytes=1048576
 metadata_start=4096
 metadata_bytes=$((start_bytes - metadata_start))
 text_start=$((metadata_start + 512))
-extent_bytes=4194304
 extent_sectors=$((extent_bytes / 512))
 device_bytes=$(stat --format %s "$physical_volume")
 device_sectors=$((device_bytes / 512))

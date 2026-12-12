@@ -154,7 +154,7 @@ adapter {
     accent = field (type.enumeration accents) { default = "blue"; };
   };
   implementation =
-    { settings, ... }:
+    { node, settings, ... }:
     let
       inherit (settings) flavor accent;
       colors = flavor_palettes.${flavor};
@@ -174,9 +174,12 @@ adapter {
         foreground = colors.text;
         accent = colors.${accent};
         selection = colors.surface0;
+        surface = colors.mantle;
+        overlay = "${colors.crust}80";
         border = colors.surface1;
         shadow = colors.crust;
         subtext = colors.subtext1;
+        hint = colors.overlay1;
         highlight = colors.rosewater;
         states = {
           error = colors.red;
@@ -211,6 +214,12 @@ adapter {
     {
       interface = {
         name = "Catppuccin ${flavor_titles.${flavor}}";
+        identity = {
+          family = "catppuccin";
+          variant = flavor;
+          inherit accent;
+        };
+        inherit (node) shape;
         inherit mode palette;
       };
     };

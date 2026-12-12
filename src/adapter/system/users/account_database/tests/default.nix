@@ -94,6 +94,7 @@ let
   alice = {
     password_file = "/persist/secrets/alice";
     shell = zsh;
+    identifier = null;
   };
 in
 [
@@ -160,6 +161,21 @@ in
     expectation = [
       "/usr/bin/fish"
       "/usr/bin/zsh"
+    ];
+  }
+  {
+    name = "an account keeps the identifier its machine declares, and root keeps 0";
+    outcome =
+      map (record: record.identifier)
+        (value {
+          alice = alice // {
+            identifier = 1000;
+          };
+          root = alice;
+        }).accounts;
+    expectation = [
+      1000
+      0
     ];
   }
   {

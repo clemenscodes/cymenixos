@@ -1,5 +1,6 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) attrNames;
   inherit (cymenixos) type;
   graphics = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) graphics.markers;
@@ -37,5 +38,25 @@ in
     name = "a setting that the port of graphics does not declare is refused";
     outcome = setting_variants { unknown = true; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "graphics offer their session variables, the presence of Vulkan and their commands";
+    outcome = {
+      interface = attrNames graphics.interface.fields;
+      commands = attrNames graphics.interface.fields.commands.type.fields;
+    };
+    expectation = {
+      interface = [
+        "commands"
+        "session_variables"
+        "vulkan"
+      ];
+      commands = [ "load" ];
+    };
+  }
+  {
+    name = "graphics without a command of the load state none";
+    outcome = graphics.interface.fields.commands.type.fields.load.default;
+    expectation = null;
   }
 ]

@@ -10,18 +10,24 @@ QtObject {
     readonly property color powerBg: "@error@"
     readonly property color warningColor: "@warning@"
     readonly property color criticalColor: "@error@"
+    readonly property color successColor: "@success@"
     readonly property color mutedColor: "@subtext@"
+    readonly property color borderColor: "@border@"
 
-    readonly property int barHeight: 60
-    readonly property int barMargin: 12
-    readonly property int pillHeight: 44
-    readonly property int pillRadius: 12
-    readonly property int innerRadius: 8
-    readonly property int pillSpacing: 4
-    readonly property int padding: 14
+    readonly property int barHeight: @bar_height@
+    readonly property int barMargin: @bar_margin@
+    readonly property int pillHeight: @pill_height@
+    readonly property int pillRadius: @pill_radius@
+    readonly property int innerRadius: @pill_inner_radius@
+    readonly property int pillSpacing: @pill_spacing@
+    readonly property int padding: @pill_padding@
 
     readonly property string fontFamily: "@font_family@"
     readonly property int fontSize: @font_size@
+    readonly property string textFamily: "@text_family@"
+    readonly property int textSize: @text_size@
+    readonly property string symbolFamily: "@symbol_family@"
 
-    readonly property int fadeMs: 300
+    readonly property int fadeMs: @fade@
+    readonly property int slideMs: @slide@
 }

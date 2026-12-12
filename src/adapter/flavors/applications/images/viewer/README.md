@@ -11,3 +11,15 @@ role opens an image in, such as the manager of files. Every adapter states in th
 its interface whether it is that one, and where the node selects one adapter alone and names none,
 that adapter is the default. A port that needs it reads the port as a map from the name of every
 adapter to its interface and takes the default through `module_system.selection`.
+
+Every viewer reads the style of the key bindings of the keyboard of its user,
+`flavors.(flavor).input.keyboard`, where the flavor has one: `vim_style` moves through the viewer
+with the keys of vim. Its setting `input` is the exception of the input of `core.input`: a style
+it states in `keyboard.bindings.style` wins over the keyboard, its `keyboard.presence` of
+`absence` declines the keyboard, and a viewer left without a style keeps the keys of the program.
+
+Every viewer reads the theme of the appearance of its user, `flavors.(flavor).appearance.theme`,
+and its font of text, `flavors.(flavor).appearance.fonts.text`, where the flavor has them. The
+setting `appearance` is the exception of the appearance for the viewers: every field it states replaces that of the flavor for them alone, none is stated by
+default, and `appearance.theme.presence = "absence"` declines the theme, so the viewers keep the
+look of their programs.

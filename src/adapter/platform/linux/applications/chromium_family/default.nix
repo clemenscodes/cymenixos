@@ -33,33 +33,18 @@ let
   chromium_arguments = cymenixos.linux.applications.chromium_arguments {
     inherit packages;
   };
-  web_media_types = [
-    "x-scheme-handler/http"
-    "x-scheme-handler/https"
-    "x-scheme-handler/chrome"
-    "text/html"
-    "application/x-extension-htm"
-    "application/x-extension-html"
-    "application/x-extension-shtml"
-    "application/xhtml+xml"
-    "application/x-extension-xhtml"
-    "application/x-extension-xht"
-  ];
+  inherit (cymenixos.linux.applications) web_media_types;
   web_store_address = "https://clients2.google.com/service/update2/crx";
-  default_extensions = [
-    "cjpalhdlnbpafiamejdnhcphjbkeiagm"
-    "nngceckbapebfimnlniiiahkandclblb"
-    "lnjaiaapbakfhlbjenjkhffcdpoompki"
-    "hlepfoohegkhhmjieoechaddaejaokhf"
-    "kmhcihpebfmpgmihbkipmjlmmioameka"
-    "dbepggeogbaibhgnhhndojpepiihcmeb"
-    "khncfooichmfjbepaaaebmommgaepoid"
-    "gebbhagfogifgggkldgodflihgfeippi"
-    "ienfalfjdbdpebioblfackkekamfmbnh"
-  ];
   features = structure "${name} features" {
-    activations = list_field type.text;
-    deactivations = list_field type.text;
+    activations = field (type.list type.text) {
+      default = distribution.features.activations;
+    };
+    deactivations = field (type.list type.text) {
+      default = distribution.features.deactivations;
+    };
+  };
+  extension_store = structure "${name} extension store" {
+    address = field type.text { default = web_store_address; };
   };
   command_line = structure "${name} command line" {
     arguments = list_field type.text;
@@ -96,14 +81,16 @@ let
     expectation = "a browser whose wrapper names no path of NixOS";
     finding = "a wrapper that probes /run/wrappers";
   };
-  extension_source = writeText "chromium-extension.json" (toJSON {
-    external_update_url = web_store_address;
-  });
+  extension_source =
+    address:
+    writeText "chromium-extension.json" (toJSON {
+      external_update_url = address;
+    });
   extension_directory = "${directories.configuration}/External Extensions";
   dictionary_directory = "${directories.configuration}/Dictionaries";
-  extension_file = extension: {
+  extension_file = source: extension: {
     path = "${extension_directory}/${extension}.json";
-    source = "${extension_source}";
+    inherit source;
   };
   dictionary_file = dictionary: {
     path = "${dictionary_directory}/${dictionary.passthru.dictFileName}";
@@ -123,7 +110,8 @@ in
   settings = structure name {
     package = field (type.option type.derivation) { default = null; };
     command_line = field command_line { default = { }; };
-    extensions = field (type.list type.text) { default = default_extensions; };
+    extensions = list_field type.text;
+    extension_store = field extension_store { default = { }; };
     dictionaries = field (type.option (type.list type.derivation)) {
       default = null;
     };
@@ -139,13 +127,11 @@ in
     let
       inherit (settings.command_line) arguments;
       package = defaultTo distribution.package settings.package;
-      stated_features = settings.command_line.features;
-      feature_union = kind: stated_features.${kind} ++ distribution.features.${kind};
+      inherit (settings.command_line.features) activations deactivations;
       browser_arguments = chromium_arguments {
         inherit (dependencies) desktop;
         arguments = arguments ++ theme_arguments;
-        activations = feature_union "activations";
-        deactivations = feature_union "deactivations";
+        inherit activations deactivations;
       };
       command_line_text = concatStringsSep " " browser_arguments;
       browser_package = distribution.browser_package package command_line_text;
@@ -165,8 +151,15 @@ in
       theme = theme_concern.value;
       dark_presence = theme != null && theme.mode == "dark_mode";
       theme_arguments = optional dark_presence "--force-dark-mode";
-      extension_files = map extension_file settings.extensions;
-      stated_dictionary = region_dictionary dependencies.region;
+      extension_text = extension_source settings.extension_store.address;
+      extension_files = map (extension_file "${extension_text}") settings.extensions;
+      region_concern = cymenixos.concern {
+        port = ports.flavors.region;
+        interface = dependencies.region;
+        exception = node.region;
+        path = [ "region" ];
+      };
+      stated_dictionary = region_dictionary region_concern.value;
       region_dictionaries = optional (stated_dictionary != null) stated_dictionary;
       dictionaries = defaultTo region_dictionaries settings.dictionaries;
       dictionary_files = map dictionary_file dictionaries;
@@ -186,10 +179,14 @@ in
     {
       interface.default = default_presence;
       interface.application = {
-        inherit (distribution) command desktop_entry;
+        inherit (distribution) command desktop_entry window_class;
         media_types = web_media_types;
       };
       contributions = [ (contribution preferences home) ];
-      errors = theme_concern.errors ++ argument_errors ++ wrapper_errors;
+      errors =
+        theme_concern.errors
+        ++ region_concern.errors
+        ++ argument_errors
+        ++ wrapper_errors;
     };
 }

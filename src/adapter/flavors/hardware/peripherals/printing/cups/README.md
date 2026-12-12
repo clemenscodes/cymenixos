@@ -11,6 +11,15 @@ the server, the backends `smb` of Samba and `https`, the filters, Ghostscript an
 one environment, which the server reads through `ServerBin` and `DataDir`, whose `share/cups` every
 session finds through `CUPS_DATADIR`, and whose filters and programs are the `PATH` of every filter.
 
+Where the flavor states the locale of the machine, `flavors.(flavor).identity.locale`, `cupsd.conf`
+reads it: `DefaultLanguage` is its language tag without its codeset, such as `de_DE`, and
+`DefaultPaperSize` is its paper, such as `a4`. Without a locale, or with
+`locale.presence = "absence"` in the node, both lines stay out, so `cupsd` keeps its own defaults.
+The desktop entry of CUPS opens its web interface with `xdg-open`, which the role of the
+associations, `flavors.(flavor).applications.associations`, gives every person who states it, so
+the adapter installs no opener of its own: the entry runs in the session of a person, and no
+service of the system opens a link.
+
 The system group is `root` alone, so no group administers the server beside the grants, and the
 server runs its filters and backends as the service account `cups` in the group `lp`, which the
 rules of the devices give the printers. Its authentication is the service `cups`, and the mechanism

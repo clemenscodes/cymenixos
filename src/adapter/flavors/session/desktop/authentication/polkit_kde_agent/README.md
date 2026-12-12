@@ -11,3 +11,7 @@ admits an agent only for the session of the process that registers it, and a ser
 account services runs outside every session of elogind, so the agent would find no session and
 end at once. The desktop starts it inside the graphical session instead, where it registers for
 exactly that session.
+
+Its interface offers the `passphrase_prompt` of its setting of the same name, `pinentry-qt` by
+default, the pinentry that fits the dialogs of KDE, which the agent of the keys of the person
+reads as its prompt where its own setting states none.

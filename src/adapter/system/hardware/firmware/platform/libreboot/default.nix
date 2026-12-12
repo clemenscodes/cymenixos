@@ -9,6 +9,7 @@ let
   payload_starts = {
     grub = "grub_configuration";
     seabios = "boot_sector";
+    unlocker = "kernel_payload";
   };
 in
 adapter {
@@ -18,6 +19,7 @@ adapter {
     payload = structure.field (type.enumeration [
       "grub"
       "seabios"
+      "unlocker"
     ]) { default = "grub"; };
   };
   implementation =

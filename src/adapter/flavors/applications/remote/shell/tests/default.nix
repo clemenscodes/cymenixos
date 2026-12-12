@@ -1,5 +1,6 @@
 { cymenixos }:
 let
+  inherit (builtins) attrNames;
   inherit (cymenixos) cost presence type;
   shell = import ../. { inherit cymenixos; };
   settings_errors =
@@ -113,5 +114,65 @@ in
       }
     );
     expectation = [ "field_absence" ];
+  }
+  {
+    name = "the remote shell starts no agent and states no defaults by default";
+    outcome = {
+      agent = shell.settings.fields.agent.default;
+      defaults = shell.settings.fields.defaults.default;
+    };
+    expectation = {
+      agent = null;
+      defaults = { };
+    };
+  }
+  {
+    name = "a host states its port, its jump, its keep alive and its agent forwarding";
+    outcome = host_errors (
+      server
+      // {
+        port = 2222;
+        jump = "gateway";
+        keep_alive.interval.milliseconds = 30000;
+        forwardings.agent = "presence";
+      }
+    );
+    expectation = [ ];
+  }
+  {
+    name = "the defaults refuse an address, which only a host states";
+    outcome = settings_errors { defaults.address = "192.0.2.1"; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "the agent keeps its keys for a duration";
+    outcome = settings_errors { agent.key_lifetime.milliseconds = 3600000; };
+    expectation = [ ];
+  }
+  {
+    name = "a host forwards the agent and the card of the keys of the person";
+    outcome = host_errors (
+      server
+      // {
+        forwardings.keys = {
+          agent = "presence";
+          card = "absence";
+        };
+      }
+    );
+    expectation = [ ];
+  }
+  {
+    name = "the forwarding of the keys is a presence, never a boolean";
+    outcome = host_errors (server // { forwardings.keys.agent = true; });
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the remote shell reads the agent and the card of the keys where the flavor has them";
+    outcome = attrNames shell.dependencies.keys;
+    expectation = [
+      "agent"
+      "card"
+    ];
   }
 ]

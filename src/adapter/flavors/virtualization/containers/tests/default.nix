@@ -25,6 +25,21 @@ let
       type = containers.settings;
       inherit value;
     };
+  default_pruning =
+    (filled {
+      authority = "machine";
+      pruning = { };
+    }).pruning;
+  pruning_arguments =
+    pruning:
+    let
+      task = containers.pruning_task {
+        program = "/engine/bin/engine";
+        engine = "docker";
+        inherit pruning;
+      };
+    in
+    map (argument: argument.text) task.invocation.arguments;
   mismatch_places = path: [
     {
       variant = "type_mismatch";
@@ -69,6 +84,9 @@ in
     expectation = {
       hour = 3;
       minute = 0;
+      images = "dangling";
+      volumes = "retention";
+      age = null;
     };
   }
   {
@@ -141,6 +159,21 @@ in
     expectation = mismatch_places [ "pruning" ];
   }
   {
+    name = "an engine of the accounts with subnets is refused by the port";
+    outcome = error_places {
+      network.subnets = [
+        {
+          address = "10.89.0.0/16";
+          gateway = "10.89.0.1";
+        }
+      ];
+    };
+    expectation = mismatch_places [
+      "network"
+      "subnets"
+    ];
+  }
+  {
     name = "an engine of the machine that prunes conforms";
     outcome = error_places {
       authority = "machine";
@@ -155,10 +188,7 @@ in
         task = containers.pruning_task {
           program = "/engine/bin/engine";
           engine = "docker";
-          pruning = {
-            hour = 3;
-            minute = 0;
-          };
+          pruning = default_pruning;
         };
       in
       {
@@ -179,5 +209,71 @@ in
         "--force"
       ];
     };
+  }
+  {
+    name = "a pruning of every image, the volumes and an age adds their flags";
+    outcome = pruning_arguments (
+      default_pruning
+      // {
+        images = "all";
+        volumes = "removal";
+      }
+    );
+    expectation = [
+      "system"
+      "prune"
+      "--force"
+      "--all"
+      "--volumes"
+    ];
+  }
+  {
+    name = "a pruning with an age removes only what is older than its seconds";
+    outcome = pruning_arguments (
+      default_pruning // { age.milliseconds = 5400000; }
+    );
+    expectation = [
+      "system"
+      "prune"
+      "--force"
+      "--filter"
+      "until=5400s"
+    ];
+  }
+  {
+    name = "a pruning with an age that removes volumes is refused";
+    outcome = error_places {
+      authority = "machine";
+      pruning = {
+        volumes = "removal";
+        age.milliseconds = 3600000;
+      };
+    };
+    expectation = mismatch_places [
+      "pruning"
+      "age"
+    ];
+  }
+  {
+    name = "an engine states no subnets by default";
+    outcome = (filled { }).network.subnets;
+    expectation = [ ];
+  }
+  {
+    name = "a subnet without its gateway misses a field";
+    outcome = error_places {
+      network.subnets = [ { address = "10.89.0.0/16"; } ];
+    };
+    expectation = [
+      {
+        variant = "field_absence";
+        path = [
+          "network"
+          "subnets"
+          0
+          "gateway"
+        ];
+      }
+    ];
   }
 ]

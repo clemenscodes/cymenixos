@@ -9,8 +9,11 @@ in
     expectation = "option";
   }
   {
-    name = "the monitor of the resources depends on the theme alone";
+    name = "the monitor of the resources depends on the keyboard and the theme alone";
     outcome = builtins.attrNames resources.dependencies;
-    expectation = [ "theme" ];
+    expectation = [
+      "keyboard"
+      "theme"
+    ];
   }
 ]

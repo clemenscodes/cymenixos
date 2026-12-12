@@ -26,7 +26,7 @@ let
     time = {
       hour = null;
       minute = 0;
-      delay_bound_seconds = 0;
+      delay_bound.milliseconds = 0;
     };
   };
   daily_task = task // {
@@ -34,7 +34,7 @@ let
     time = {
       hour = 3;
       minute = 15;
-      delay_bound_seconds = 90;
+      delay_bound.milliseconds = 90000;
     };
   };
   implementation =

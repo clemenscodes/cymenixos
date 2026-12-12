@@ -38,7 +38,7 @@ in
     ];
   }
   {
-    name = "the clients depend on the version control and the theme, and it on the forges";
+    name = "the clients depend on the version control, the fonts, the region and the theme";
     outcome = {
       clients = dependency_names clients;
       version_control = dependency_names version_control;
@@ -46,6 +46,8 @@ in
     };
     expectation = {
       clients = [
+        "fonts"
+        "region"
         "theme"
         "version_control"
       ];

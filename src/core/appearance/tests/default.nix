@@ -12,6 +12,7 @@ let
     "@border@"
     "@shadow@"
     "@subtext@"
+    "@hint@"
     "@highlight@"
     "@error@"
     "@success@"
@@ -25,6 +26,7 @@ let
     "#444444"
     "#555555"
     "#666666"
+    "#6a6a6a"
     "#777777"
     "#888888"
     "#999999"
@@ -77,10 +79,13 @@ let
     foreground = "#ffffff";
     accent = "#ff0000";
     selection = "#111111";
+    surface = "#121212";
     border = "#222222";
     shadow = "#333333";
     subtext = "#444444";
+    hint = "#4a4a4a";
     highlight = "#555555";
+    overlay = "#00000080";
     inherit states terminal;
   };
   terminal_template = concatStringsSep " " [
@@ -98,8 +103,13 @@ let
     builder = "/bin/sh";
   };
   font_exception = {
+    presence = null;
     family = null;
     size = null;
+  };
+  font_features = {
+    ligatures = "presence";
+    icons = "absence";
   };
   empty_exception = filling {
     type = structures.exception;
@@ -193,13 +203,75 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a font states its family, its size and its package";
+    name = "a font states its family, its size, its package, its file and its features";
     outcome = errors structures.font {
       family = "Iosevka";
       size = 12;
       package = font_package;
+      file = "/fonts/iosevka/Iosevka-Regular.ttf";
+      features = font_features;
     };
     expectation = [ ];
+  }
+  {
+    name = "a font without its features misses a field";
+    outcome = errors structures.font {
+      family = "Iosevka";
+      size = 12;
+      package = font_package;
+      file = "/fonts/iosevka/Iosevka-Regular.ttf";
+    };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a feature of a font is a presence, never a boolean";
+    outcome = errors structures.font {
+      family = "Iosevka";
+      size = 12;
+      package = font_package;
+      file = "/fonts/iosevka/Iosevka-Regular.ttf";
+      features = font_features // {
+        ligatures = true;
+      };
+    };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a palette without its surface misses a field";
+    outcome = errors structures.palette (removeAttrs palette [ "surface" ]);
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "an exception declines the theme by its absence";
+    outcome = exception_errors { theme.presence = "absence"; };
+    expectation = [ ];
+  }
+  {
+    name = "an exception declines a font and the cursor by their absence";
+    outcome = exception_errors {
+      fonts.monospace.presence = "absence";
+      cursor.presence = "absence";
+      icons.presence = "absence";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "the presence of an exception is a presence, never a boolean";
+    outcome = exception_errors { theme.presence = false; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "an exception states the corner radius of the theme";
+    outcome = exception_errors { theme.shape.corner_radius = 8; };
+    expectation = [ ];
+  }
+  {
+    name = "a shape states no corner radius by default";
+    outcome = filling {
+      type = structures.shape;
+      value = { };
+    };
+    expectation.corner_radius = null;
   }
   {
     name = "the size of a font is twelve points by default";
@@ -217,18 +289,25 @@ in
     };
     expectation = {
       cursor = {
+        presence = null;
         name = null;
         size = null;
       };
-      icons.name = null;
+      icons = {
+        presence = null;
+        name = null;
+      };
       fonts = {
         text = font_exception;
         monospace = font_exception;
         symbols = font_exception;
+        serif = font_exception;
       };
       theme = {
+        presence = null;
         name = null;
         mode = null;
+        shape.corner_radius = null;
       };
     };
   }
@@ -269,10 +348,13 @@ in
       foreground = "#111111";
       accent = "#222222";
       selection = "#333333";
+      surface = "#bbbbbb";
       border = "#444444";
       shadow = "#555555";
       subtext = "#666666";
+      hint = "#6a6a6a";
       highlight = "#777777";
+      overlay = "#00000080";
       states = {
         error = "#888888";
         success = "#999999";
@@ -316,6 +398,8 @@ in
           name = "sample_font";
           family = "Sample";
           package = font_package;
+          file = "share/fonts/Sample-Regular.ttf";
+          features = font_features;
         };
         outcome = font.implementation {
           node.size = 13;
@@ -324,14 +408,40 @@ in
       in
       {
         inherit (font) name;
-        inherit (outcome.interface) family size;
+        inherit (outcome.interface) family size features;
         package = outcome.interface.package == font_package;
+        file =
+          outcome.interface.file == "${font_package}/share/fonts/Sample-Regular.ttf";
       };
     expectation = {
       name = "sample_font";
       family = "Sample";
       size = 13;
       package = true;
+      file = true;
+      features = font_features;
     };
+  }
+  {
+    name = "the interface every user shares is the interface of the machine";
+    outcome = core.appearance.shared_interface {
+      alice.name = "Bibata-Modern-Classic";
+      bob.name = "Bibata-Modern-Classic";
+    };
+    expectation.name = "Bibata-Modern-Classic";
+  }
+  {
+    name = "users that differ or no user share no interface";
+    outcome = map core.appearance.shared_interface [
+      {
+        alice.name = "Bibata-Modern-Classic";
+        bob.name = "Bibata-Modern-Ice";
+      }
+      { }
+    ];
+    expectation = [
+      null
+      null
+    ];
   }
 ]

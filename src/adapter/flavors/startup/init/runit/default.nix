@@ -27,21 +27,34 @@ let
     util-linux
     writeShellApplication
     ;
-  inherit (lib) optional optionals;
+  inherit (lib) fixedWidthNumber optional optionals;
   inherit (table) identity item_key;
   inherit (contribution) values;
-  shutdown = import ./shutdown {
-    inherit
-      busybox
-      coreutils
-      kexec-tools
-      process
-      util-linux
-      ;
-  };
-  shutdown_plan =
-    contributed_steps:
+  seconds_text =
+    duration:
     let
+      inherit (duration) milliseconds;
+      whole_seconds = milliseconds / 1000;
+      remainder = milliseconds - whole_seconds * 1000;
+      fraction = fixedWidthNumber 3 remainder;
+    in
+    if remainder == 0 then
+      toString whole_seconds
+    else
+      "${toString whole_seconds}.${fraction}";
+  shutdown_plan =
+    termination: contributed_steps:
+    let
+      shutdown = import ./shutdown {
+        inherit
+          busybox
+          coreutils
+          kexec-tools
+          process
+          util-linux
+          ;
+        termination_delay = seconds_text termination.delay;
+      };
       contributed_names = map (step: step.name) contributed_steps;
       succeeding_step =
         step: step // { predecessors = step.predecessors ++ contributed_names; };
@@ -85,23 +98,22 @@ let
     // {
       arguments = recorder.arguments ++ [ directory_argument ];
     };
-  restart_delay.seconds = 5;
-  finish_program = writeShellApplication {
-    name = "finish";
-    runtimeInputs = [ coreutils ];
-    text = ''
-      exit_status="$1"
-      if [ "$exit_status" -gt 0 ]; then
-        sleep ${toString restart_delay.seconds}
-      fi
-    '';
-  };
-  finish_file = "${finish_program}/bin/finish";
+  finish_program =
+    restart_delay:
+    writeShellApplication {
+      name = "finish";
+      runtimeInputs = [ coreutils ];
+      text = ''
+        exit_status="$1"
+        if [ "$exit_status" -gt 0 ]; then
+          sleep ${seconds_text restart_delay}
+        fi
+      '';
+    };
+  finish_files =
+    restart_delay:
+    optional (restart_delay != null) "${finish_program restart_delay}/bin/finish";
   farm_entry = name: path: { inherit name path; };
-  readiness_retry = {
-    interval.milliseconds = 100;
-    time_bound.milliseconds = 15000;
-  };
   readiness_program = writeShellApplication {
     name = "readiness";
     runtimeInputs = [ runit ];
@@ -114,7 +126,7 @@ let
     '';
   };
   readiness_step =
-    dependency_service:
+    readiness_retry: dependency_service:
     let
       inherit (dependency_service) name;
       check_invocation = process.invocation "${readiness_program}/bin/readiness" [
@@ -128,8 +140,14 @@ let
   check_plan =
     service: plan_file.executable "check" { handoff = service.readiness.probe; };
   supervision =
-    logging: dependency_services: service:
+    service_settings: logging: dependency_services: service:
     let
+      readiness_steps = map (readiness_step service_settings.readiness.retry) (
+        dependency_services service
+      );
+      finish_entries = map (farm_entry "finish") (
+        finish_files service_settings.restart.delay
+      );
       log_connection = logging != null && log_presence service;
       service_invocation =
         if log_connection then
@@ -137,7 +155,7 @@ let
         else
           service.invocation;
       service_plan = plan_file.executable "run" {
-        steps = map readiness_step (dependency_services service);
+        steps = readiness_steps;
         handoff = service_invocation;
       };
       check_plans = optional (probe_presence service) (check_plan service);
@@ -150,8 +168,8 @@ let
       check_entries = map (farm_entry "check") check_plans;
       entries = [
         (farm_entry "run" service_plan)
-        (farm_entry "finish" finish_file)
       ]
+      ++ finish_entries
       ++ check_entries
       ++ optionals log_connection log_entries;
       directory = linkFarm "service-${service.name}" entries;
@@ -221,6 +239,7 @@ adapter {
   receivers = [ ports.flavors.base.hierarchy ];
   implementation =
     {
+      node,
       contributions,
       contribution_records,
       dependencies,
@@ -281,9 +300,15 @@ adapter {
             environment.PATH = "${runit}/bin";
           };
         })
-        (stage "3" (shutdown_plan (values [ "shutdown_steps" ] contributions)))
+        (stage "3" (
+          shutdown_plan node.shutdown.termination (
+            values [ "shutdown_steps" ] contributions
+          )
+        ))
       ];
-      supervisions = map (supervision logging dependency_services) services;
+      supervisions = map (supervision node.services logging
+        dependency_services
+      ) services;
       supervision_names = concatMap (record: record.names) supervisions;
       supervision_steps = map supervision_step supervision_names;
       service_entries = map (record: record.entry) supervisions;

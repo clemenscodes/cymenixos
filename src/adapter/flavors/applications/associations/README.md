@@ -5,10 +5,11 @@ every media type, such as the media player for a video or the browser for an add
 reads every role of the person that offers an application, each a map from the name of every adapter
 of the role to its interface, nested by the key of the role below `applications`: the `browsers`,
 the `chat.clients`, the `development.version_control.clients`, the `documents.office` and the
-`documents.viewer`, the `files.manager`, the `images.editor` and the `images.viewer`, the
-`media.player`, the `package_manager`, the `terminal`, and the `text.editors` and the `text.viewer`.
-Every role offers its application in the field `application` of its interface, so the associations
-read every role the same way, and `core.applications.roles` walks the nesting.
+`documents.viewer`, the `files.manager`, the `games.launchers`, the `images.editor` and the `images.viewer`, the
+`mail.clients`, the `media.player`, the `package_manager`, the `terminal`, and the `text.editors`
+and the `text.viewer`. Every role offers its application in the field `application` of its
+interface, so the associations read every role the same way, and `core.applications.roles` walks the
+nesting.
 
 Every program claims every media type its application names: every adapter of every role, so every
 chat client opens its own links. Where several adapters of one role claim a media type, the adapter

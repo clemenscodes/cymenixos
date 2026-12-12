@@ -19,6 +19,77 @@ let
   node_path = "flavors/network/remote/desktop";
   sunshine = cymenixos.tree.nodes.${node_path}.adapters.sunshine;
   account_program = "/active-account/bin/active-account";
+  quiet = {
+    graphics = { };
+    region = { };
+  };
+  graphics_variables = {
+    name = "GBM_BACKENDS_PATH";
+    separator = ":";
+    value = "/usr/lib/gbm";
+  };
+  library_variables = name: {
+    name = "LD_LIBRARY_PATH";
+    separator = ":";
+    value = "/${name}/lib";
+  };
+  graphics.card.session_variables = [
+    graphics_variables
+    (library_variables "mesa")
+  ];
+  two_graphics = graphics // {
+    second.session_variables = [ (library_variables "nvidia") ];
+  };
+  region_of = code: {
+    language = {
+      inherit code;
+      locale = "${code}_DE.UTF-8";
+      tag = code;
+    };
+  };
+  region_implementation =
+    region: exception:
+    text_sunshine.implementation {
+      node.region = exception;
+      settings.state = null;
+      dependencies = {
+        login = session_login;
+        inherit audio region;
+        graphics = { };
+      };
+      contributions = [ ];
+    };
+  graphics_service =
+    stated_graphics:
+    head
+      (head
+        (sunshine.implementation {
+          node.region = { };
+          settings.state = null;
+          dependencies = {
+            login = session_login;
+            inherit audio;
+            graphics = stated_graphics;
+            region = { };
+          };
+          contributions = [ ];
+        }).contributions
+      ).value.services;
+  configuration_steps =
+    outcome:
+    let
+      configuration_presence = step: step.name == "remote_desktop_configuration";
+    in
+    filter configuration_presence (hierarchy_steps outcome);
+  configuration_text =
+    outcome:
+    let
+      configuration_step = head (configuration_steps outcome);
+      source = head (
+        tail (tail (tail (tail configuration_step.invocation.arguments)))
+      );
+    in
+    source.text;
   audio.alice.socket = {
     protocol = "pulseaudio";
     path = "pulse/native";
@@ -30,9 +101,11 @@ let
   login_implementation =
     login:
     sunshine.implementation {
-      node = { };
+      node.region = { };
       settings.state = null;
-      dependencies = { inherit login audio; };
+      dependencies = quiet // {
+        inherit login audio;
+      };
       contributions = [ ];
       collection = { };
       entries = { };
@@ -41,13 +114,13 @@ let
     };
   implementation = login_implementation session_login;
   stated_implementation = sunshine.implementation {
-    node = { };
+    node.region = { };
     settings.state = {
       state_file = "/run/secrets/sunshine/state";
       certificate_file = "/run/secrets/sunshine/certificate";
       key_file = "/run/secrets/sunshine/key";
     };
-    dependencies = {
+    dependencies = quiet // {
       login = session_login;
       inherit audio;
     };
@@ -75,9 +148,9 @@ let
     };
   };
   foreign_implementation = sunshine.implementation {
-    node = { };
+    node.region = { };
     settings.state = null;
-    dependencies = {
+    dependencies = quiet // {
       login = session_login;
       audio = foreign_audio;
     };
@@ -91,8 +164,9 @@ let
     (head
       (head
         (text_sunshine.implementation {
+          node.region = { };
           settings.state = null;
-          dependencies = {
+          dependencies = quiet // {
             login = session_login;
             audio = foreign_audio;
           };
@@ -115,8 +189,9 @@ let
     };
   };
   text_implementation = text_sunshine.implementation {
+    node.region = { };
     settings.state = null;
-    dependencies = {
+    dependencies = quiet // {
       login = session_login;
       inherit audio;
     };
@@ -286,18 +361,64 @@ in
     expectation = true;
   }
   {
-    name = "a sunshine takes the session variables, so it finds the drivers of the graphics";
-    outcome = map (pattern: match pattern sound_text != null) [
-      ".*while IFS= read -r session_variable; do.*"
-      ".*variable_name=[$][{]session_variable%%=[*][}].*"
-      ".*export \"[$]variable_name=[$]variable_value\".*"
-      ".*done < /etc/environment.*\"[$]@\" &.*"
-    ];
+    name = "a sunshine takes the session variables of its graphics from the graphics port";
+    outcome = (graphics_service graphics).invocation.environment;
+    expectation = {
+      HOME = "/var/lib/sunshine";
+      GBM_BACKENDS_PATH = "/usr/lib/gbm";
+      LD_LIBRARY_PATH = "/mesa/lib";
+    };
+  }
+  {
+    name = "a sunshine joins the variables of every graphics device with their separator";
+    outcome =
+      (graphics_service two_graphics).invocation.environment.LD_LIBRARY_PATH;
+    expectation = "/mesa/lib:/nvidia/lib";
+  }
+  {
+    name = "a sunshine reads no file of the hierarchy for its environment";
+    outcome = match ".*/etc/environment.*" sound_text;
+    expectation = null;
+  }
+  {
+    name = "a sunshine writes the language of the region of its users into its configuration";
+    outcome = configuration_text (
+      region_implementation { alice = region_of "de"; } { }
+    );
+    expectation = "locale = de\n";
+  }
+  {
+    name = "a stated language of the region of a remote desktop reaches its configuration";
+    outcome = configuration_text (
+      region_implementation { alice = region_of "de"; } { language.code = "fr"; }
+    );
+    expectation = "locale = fr\n";
+  }
+  {
+    name = "a declined region keeps the language sunshine has by default";
+    outcome = configuration_steps (
+      region_implementation { alice = region_of "de"; } { presence = "absence"; }
+    );
+    expectation = [ ];
+  }
+  {
+    name = "users of different languages keep the language sunshine has by default";
+    outcome = configuration_steps (
+      region_implementation {
+        alice = region_of "de";
+        bob = region_of "fr";
+      } { }
+    );
+    expectation = [ ];
+  }
+  {
+    name = "a sunshine places its configuration before its state";
+    outcome = map (step: step.name) (
+      hierarchy_steps (region_implementation { alice = region_of "de"; } { })
+    );
     expectation = [
-      true
-      true
-      true
-      true
+      "remote_desktop_state"
+      "remote_desktop_configuration"
     ];
   }
   {

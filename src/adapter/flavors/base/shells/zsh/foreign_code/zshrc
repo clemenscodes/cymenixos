@@ -31,9 +31,7 @@ HOST=$(@hostname@ --fqdn)
 
 # Setup command line history.
 # Don't export these, otherwise other shells (bash) will try to use same HISTFILE.
-SAVEHIST=2000
-HISTSIZE=2000
-HISTFILE=$HOME/.zsh_history
+@history@
 
 # Configure sane keyboard defaults.
 . /etc/zinputrc
@@ -65,7 +63,7 @@ alias -- ls='ls --color=tty'
 # before setting your PS1 and etc. Otherwise this will likely to interact with
 # your ~/.zshrc configuration in unexpected ways as the default prompt sets
 # a lot of different prompt variables.
-autoload -U promptinit && promptinit && prompt suse && setopt prompt_sp
+@prompt@
 
 
 # Disable some features to support TRAMP.

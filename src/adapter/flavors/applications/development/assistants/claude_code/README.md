@@ -6,24 +6,27 @@ for a base account and every further account its setting `accounts` names, each 
 its own, `.config/claude` for the base account and `.config/claude2` for the account `2`, so no two
 accounts share credentials or sessions. Every account has its program among the programs of the
 person, `claude` and `claude2`, `foreign_code/claude.sh`, which runs Claude Code on its directory
-without prompts for permissions, with an empty list of servers of the Model Context Protocol, and
-with bash as `SHELL`, since the login shell zsh splits no words. Its own flags come before the
-arguments of the person, the list of servers joined to its flag by `=`, so a subcommand such as
-`claude mcp add` receives those arguments unchanged.
+with the `arguments` of its settings, none by default, such as `--dangerously-skip-permissions`,
+with an empty list of servers of the Model Context Protocol, and with bash as `SHELL`, since the
+login shell zsh splits no words. Its own flags come before the arguments of the person, the list of
+servers joined to its flag by `=`, so a subcommand such as `claude mcp add` receives those
+arguments unchanged.
 
 Every directory receives `CLAUDE.md` with the `instructions` of the role, where the role states
 them, and the skills of superpowers 6.0.3, whose references to the namespace `superpowers:` resolve
-as personal skills. Its `settings.json` sets the effort to high, switches agent teams on, takes the
-mode of permissions its setting `permission_mode` names, `confirmation` by default, which requests
+as personal skills. Its `settings.json` names the `model`, the `effort`, `low`, `medium`, `high`,
+`xhigh` or `max`, and the `environment` of its settings, a map of variables such as
+`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`, each left to Claude Code by default, takes the mode of
+permissions its setting `permission_mode` names, `confirmation` by default, which requests
 consent before every action as Claude Code does by itself, `edit_acceptance`, `planning`, or
-`permission_bypass`, which bypasses every prompt for permissions and its warning, and before every
-command
-of Bash runs the hooks of `foreign_code`: they refuse a command that bypasses the signing of
-commits, one that matches processes by their full command line or polls them in a loop, and every
-command or call of a server that would send an attribution of Claude out of the machine, and a
-write to Azure DevOps ends every session. Every file is a real file, which Claude Code may rewrite
-until the next switch, and the directories of every account and `.config/mcp-remote` persist
-across a boot of an ephemeral root.
+`permission_bypass`, which bypasses every prompt for permissions and its warning. Its setting
+`guards`, none by default, names the hooks of `foreign_code` that run before a tool:
+`unsigned_commit` refuses a command of Bash that bypasses the signing of commits, `shell_hazard`
+one that matches processes by their full command line or polls them in a loop,
+`commit_attribution` every command of Bash or call of a server that would send an attribution of
+Claude out of the machine, and `azure_devops_write` ends every session at a write to Azure DevOps.
+Every file is a real file, which Claude Code may rewrite until the next switch, and the directories
+of every account and `.config/mcp-remote` persist across a boot of an ephemeral root.
 
 The `project_sharing` of the accounts is `separation` by default, which gives every account a
 directory `projects` of its own, or `sharing`, where the directory `projects` of the base account
@@ -48,7 +51,11 @@ Its other settings are options, none by default:
 
 - `announcement` names the package of peon-ping. Every account then has the program, the skills,
   the configuration and the sound packs of peon-ping below `hooks/peon-ping` of its directory, and
-  `settings.json` plays a sound at every event of a session.
+  `settings.json` plays a sound at every event of a session. Peon-ping also shows every event on
+  the desktop where the flavor serves notifications through
+  `flavors.(flavor).session.desktop.notifications`, through the `sender` of that port as its
+  `notify-send`, unless the setting `notifications` of the assistants states `absence`, and without
+  the port peon-ping never notifies on the desktop.
 - `desktop` names the package of Claude Desktop. Every account then has a launcher,
   `claude-desktop` and `claude-desktop2`, with a profile of its own in `.config/Claude` and
   `.config/Claude2`, whose Code tab runs the program of its account and whose Cowork receives
@@ -57,6 +64,17 @@ Its other settings are options, none by default:
   `claude_desktop_config.json` of every profile, through `foreign_code/claude-desktop-servers.sh`.
 - `token_file` names the file of a token, with which `claude-headless` runs Claude Code without a
   login in the browser.
+
+Where its user has a theme, a step of every activation sets the `theme` in `.claude.json` of every
+account through `foreign_code/claude-theme.sh`, `dark-ansi` for the mode `dark_mode` and
+`light-ansi` for `light_mode`, so Claude Code draws with the colors of the terminal, which the
+palette of the theme fills, and keeps every other state of that file. Every running session of
+Claude Code writes that file too, so the step never rewrites it in place: it writes only where the
+`theme` differs, into a temporary file beside it with the mode and the owner of the file, and
+renames that file over it, so a session never reads half a file. The theme it reads is the
+theme of the flavor, in which the exception of the appearance of its node replaces every field it
+states, through `core.concern`, so `appearance.theme.mode` of the node states another mode, and
+`appearance.theme.presence = "absence"` leaves the theme of Claude Code to the person.
 
 Every script is a `writeShellApplication`, so shellcheck reads it as it is built.
 

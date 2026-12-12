@@ -42,7 +42,38 @@ in
     expectation = {
       acceleration = null;
       scrolling = null;
+      tapping = null;
+      handedness = null;
+      typing.suppression = null;
+      middle_button.emulation = null;
+      click.method = null;
     };
+  }
+  {
+    name = "tapping, the left hand, typing, the middle button and clicks conform";
+    outcome = errors pointer.settings {
+      tapping = "presence";
+      handedness = "left_hand";
+      typing.suppression = "absence";
+      middle_button.emulation = "presence";
+      click.method = "finger_count";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "tapping is a presence or an absence, never a boolean";
+    outcome = errors pointer.settings { tapping = true; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a hand that is neither right nor left is a mismatch";
+    outcome = errors pointer.settings { handedness = "both_hands"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the method of a click is button areas or a count of fingers";
+    outcome = errors pointer.settings { click.method = "clickfinger"; };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a flat profile and natural scrolling conform";
@@ -64,7 +95,14 @@ in
   }
   {
     name = "the interface of a pointer without its scrolling misses a field";
-    outcome = errors pointer.interface { acceleration = null; };
+    outcome = errors pointer.interface {
+      acceleration = null;
+      tapping = null;
+      handedness = null;
+      typing.suppression = null;
+      middle_button.emulation = null;
+      click.method = null;
+    };
     expectation = [ "field_absence" ];
   }
 ]

@@ -1,5 +1,6 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) head;
   inherit (cymenixos)
     filling
     type
@@ -7,13 +8,7 @@ let
   sessions = import ../sessions { inherit cymenixos; };
   fonts = cymenixos.tree.nodes."flavors/display/fonts".port;
   manager = import ../manager { inherit cymenixos; };
-  adapter_arguments = {
-    cymenixos = cymenixos // {
-      ports = { };
-      packages = { };
-    };
-  };
-  xdg_desktop_portal = import ../portals/xdg_desktop_portal adapter_arguments;
+  portals = import ../portals { inherit cymenixos; };
   font_settings = filling {
     type = fonts.settings;
     value = {
@@ -25,10 +20,19 @@ let
       replacement.family = "Lilex Nerd Font";
     };
   };
-  portal_preference = filling {
-    type = xdg_desktop_portal.settings.fields.preferences.type.element;
-    value.backends.defaults = [ "gtk" ];
+  portal_reception = filling {
+    type = portals.reception.structure;
+    value.backends = [
+      {
+        package = {
+          type = "derivation";
+          outPath = "/portal-gtk";
+        };
+        name = "gtk";
+      }
+    ];
   };
+  portal_backend = head portal_reception.backends;
   manager_errors = type.errors {
     type = manager.settings;
     value.automatic_login.account = "alice";
@@ -41,9 +45,9 @@ in
     expectation = "session";
   }
   {
-    name = "the family of emoji is Noto Color Emoji by default";
+    name = "the fonts prefer no family of emoji by default";
     outcome = font_settings.families.emoji;
-    expectation = "Noto Color Emoji";
+    expectation = null;
   }
   {
     name = "a replacement of fonts replaces no family by default";
@@ -61,11 +65,13 @@ in
     ];
   }
   {
-    name = "a preference of the portals names no interface by default";
-    outcome = portal_preference.backends;
+    name = "a backend of the portals names no desktop and no interface by default";
+    outcome = {
+      inherit (portal_backend) desktop interfaces;
+    };
     expectation = {
-      defaults = [ "gtk" ];
-      interfaces = { };
+      desktop = null;
+      interfaces = [ ];
     };
   }
 ]

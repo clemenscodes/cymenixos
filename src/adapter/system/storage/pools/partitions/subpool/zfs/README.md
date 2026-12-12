@@ -7,8 +7,12 @@ single disk or a stripe. Every volume is a dataset of the pool, `<name>/<volume>
 point `legacy`, so its file system `zfs` mounts it where it states; a volume has no size, since
 every dataset shares the space of the pool.
 
-The pool has `ashift` 12, `compression` zstd, POSIX access lists, extended attributes in the
-system attributes and no access times, and neither the pool nor a dataset mounts itself.
+Its setting `properties` states the properties of the pool at its creation, in the words of ZFS
+itself: `pool`, each passed to `zpool create` as `-o`, such as `ashift = "12"`, and `file_system`,
+each passed as `-O` and inherited by every dataset, such as `compression = "zstd"` or `atime =
+"off"`. Both are empty by default, so ZFS chooses every property itself. The adapter states the
+mount point `none` and `canmount` off itself, since neither the pool nor a dataset mounts itself,
+and a pool keeps the properties of its creation, so a change of the setting costs an installation.
 
 The adapter contributes the module set of ZFS of nixpkgs, `zfs.kernelModuleAttribute`, to the
 kernel of every flavor, which builds it for its own kernel, the module `zfs` to the start of the
@@ -52,9 +56,9 @@ Its setting `compatibility`, none by default or `grub`, states the features the 
 `grub`, its creation installs the file `foreign_code/grub` at `/etc/zfs/compatibility.d/grub`, where
 `zpool` looks for it, and creates the pool with `-o compatibility=grub`, and every machine of the
 pool keeps that file at the same place, so `zpool` reads the property there: the features of
-`grub2-2.12` of OpenZFS and `zstd_compress`, which GRUB 2.14 and EfiFs both read, so the pool keeps
-the compression zstd. Its interface states the compatibility, and boot files on a dataset of a pool
-without it are an error of the check of the boot files, since neither GRUB nor the firmware reads a
+`grub2-2.12` of OpenZFS and `zstd_compress`, which GRUB 2.14 and EfiFs both read, so the pool may
+use the compression zstd. Its interface states the compatibility, and boot files on a dataset of a
+pool without it are an error of the check of the boot files, since neither GRUB nor the firmware reads a
 pool with features beyond it. A pool keeps the compatibility of its creation, so a change of the
 setting costs an installation. Its interface states as well its `label`, the name of the pool, which
 GRUB reads as the label of every member of the pool, so GRUB finds boot files on a dataset of the

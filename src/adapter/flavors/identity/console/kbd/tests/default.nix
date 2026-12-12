@@ -16,12 +16,44 @@ let
       type = adapter.settings;
       inherit value;
     };
-  outcome =
-    catalog:
+  exception =
+    value:
+    filling {
+      type = adapter.port.settings;
+      value.keyboard = value;
+    };
+  flavor_keyboard = {
+    model = null;
+    layout = "de";
+    variant = null;
+    options = [ "ctrl:nocaps" ];
+    repetition = null;
+  };
+  keyboard_outcome =
+    catalog: keyboard: value:
     adapter.implementation {
       settings = settings_for { layout_catalog = catalog; };
-      node.keyboard.layout = "de";
+      node = exception value;
+      dependencies.keyboard = if keyboard == null then { } else { alice = keyboard; };
     };
+  described_outcome = catalog: keyboard_outcome catalog flavor_keyboard;
+  terminating_keyboard.options = [ "terminate:ctrl_alt_bksp" ];
+  error_variants = map (entry: entry.variant);
+  outcome = catalog: described_outcome catalog { };
+  keymap_arguments =
+    keyboard: value:
+    (describe_step (
+      elemAt
+        (elemAt (keyboard_outcome "kbd" keyboard value).contributions 0)
+        .value.start_steps
+        0
+    )).arguments;
+  declined_outcome = keyboard_outcome "kbd" flavor_keyboard {
+    presence = "absence";
+  };
+  bare_outcome = keyboard_outcome "kbd" null { };
+  contribution_value =
+    stated_outcome: position: (elemAt stated_outcome.contributions position).value;
   contributed =
     catalog: position: (elemAt (outcome catalog).contributions position).value;
   describe_step = step: {
@@ -136,5 +168,76 @@ in
       (elemAt (contributed "kbd" 3).configuration_files 0).source
       == (elemAt (contributed "xkb" 3).configuration_files 0).source;
     expectation = false;
+  }
+  {
+    name = "a model, a variant or options with the catalog kbd is an error at the keyboard";
+    outcome = {
+      kbd = error_variants (described_outcome "kbd" terminating_keyboard).errors;
+      xkb = error_variants (described_outcome "xkb" terminating_keyboard).errors;
+      plain =
+        error_variants
+          (keyboard_outcome "kbd" flavor_keyboard { layout = "de"; }).errors;
+    };
+    expectation = {
+      kbd = [ "type_mismatch" ];
+      xkb = [ ];
+      plain = [ ];
+    };
+  }
+  {
+    name = "the console types with the layout of the keyboard of the flavor";
+    outcome = keymap_arguments flavor_keyboard { };
+    expectation = [ "de" ];
+  }
+  {
+    name = "a layout of the console wins over the layout of the flavor";
+    outcome = keymap_arguments flavor_keyboard { layout = "us"; };
+    expectation = [ "us" ];
+  }
+  {
+    name = "a console without a keyboard of the flavor types with its own layout";
+    outcome = keymap_arguments null { layout = "fr"; };
+    expectation = [ "fr" ];
+  }
+  {
+    name = "the options of the keyboard of the flavor are no error with the catalog kbd";
+    outcome = error_variants (outcome "kbd").errors;
+    expectation = [ ];
+  }
+  {
+    name = "a console that declines the keyboard loads no keymap and writes no file";
+    outcome = {
+      init = (contribution_value declined_outcome 0).start_steps;
+      initramfs = (contribution_value declined_outcome 1).steps.console;
+      files = (contribution_value declined_outcome 3).configuration_files;
+    };
+    expectation = {
+      init = [ ];
+      initramfs = [ ];
+      files = [ ];
+    };
+  }
+  {
+    name = "a console without any layout loads no keymap";
+    outcome = (contribution_value bare_outcome 0).start_steps;
+    expectation = [ ];
+  }
+  {
+    name = "users whose keyboards differ leave the console without a keymap of theirs";
+    outcome =
+      (elemAt
+        (adapter.implementation {
+          settings = settings_for { layout_catalog = "kbd"; };
+          node = exception { };
+          dependencies.keyboard = {
+            alice = flavor_keyboard;
+            bob = flavor_keyboard // {
+              layout = "us";
+            };
+          };
+        }).contributions
+        0
+      ).value.start_steps;
+    expectation = [ ];
   }
 ]

@@ -15,6 +15,16 @@ let
         adapter = [ "rclone" ];
         name = "gdrive";
         service = "google_drive";
+        mount = {
+          location = ".local/share/storage/gdrive";
+          alias = "gdrives";
+        };
+        synchronization = {
+          location = ".local/share/sync/gdrive";
+          interval.milliseconds = 600000;
+          direction = "download";
+          alias = "gdrivesync";
+        };
         adapters.rclone.secret_files = {
           client = {
             identifier = secret_file "identifier";

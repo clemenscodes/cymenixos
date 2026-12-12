@@ -68,6 +68,7 @@ in
       command = "tool";
       desktop_entry = null;
       media_types = [ ];
+      window_class = null;
     };
   }
   {

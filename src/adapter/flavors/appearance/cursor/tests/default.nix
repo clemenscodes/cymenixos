@@ -16,6 +16,11 @@ let
     type = cursor.settings;
     value = { };
   };
+  package = derivation {
+    name = "theme";
+    system = "x86_64-linux";
+    builder = "/bin/sh";
+  };
 in
 [
   {
@@ -44,16 +49,29 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the interface of the cursor states its name and its size";
+    name = "the interface of the cursor states its name, its size and its package";
     outcome = errors cursor.interface {
       name = "Bibata-Modern-Ice";
       size = 24;
+      inherit package;
     };
     expectation = [ ];
   }
   {
     name = "the interface of the cursor without its name misses a field";
-    outcome = errors cursor.interface { size = 24; };
+    outcome = errors cursor.interface {
+      size = 24;
+      inherit package;
+    };
     expectation = [ "field_absence" ];
+  }
+  {
+    name = "the package of the cursor is a derivation, never a text";
+    outcome = errors cursor.interface {
+      name = "Bibata-Modern-Ice";
+      size = 24;
+      package = "/nix/store/bibata";
+    };
+    expectation = [ "type_mismatch" ];
   }
 ]

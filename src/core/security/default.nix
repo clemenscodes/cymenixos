@@ -39,15 +39,62 @@ let
       "conjunction"
     ]) { default = "alternative"; };
   };
+  verification_requirement = field (type.option (
+    type.enumeration [
+      "requirement"
+      "omission"
+    ]
+  )) { default = null; };
+  u2f_verification = structure "u2f verification" {
+    pin = verification_requirement;
+    user = verification_requirement;
+  };
   u2f_factor = structure "u2f factor" {
     key_file = field type.text { };
+    cue = field (type.enumeration [
+      "omission"
+      "display"
+    ]) { default = "omission"; };
+    verification = field u2f_verification { default = { }; };
+    origin = field (type.option type.text) { default = null; };
+    unregistered_account = field (type.enumeration [
+      "refusal"
+      "passage"
+    ]) { default = "refusal"; };
   };
-  yubico_otp_factor = structure "yubico otp factor" {
+  yubico_otp_client = structure "yubico otp client" {
+    identifier = field type.text { };
+    key_file = field type.text { };
+    servers = list_field type.text;
+  };
+  yubico_otp_errors =
+    { value, path, ... }:
+    let
+      mode = value.mode or "client";
+      client = value.client or null;
+      field_arguments = {
+        path = path ++ [ "client" ];
+        structure_name = "yubico otp factor";
+        variant_name = mode;
+      };
+      client_mode = mode == "client";
+      client_presence = client != null;
+    in
+    if client_mode && !client_presence then
+      [ (error.absence.variant_field field_arguments) ]
+    else if !client_mode && client_presence then
+      [ (error.excess.variant_field field_arguments) ]
+    else
+      [ ];
+  plain_yubico_otp_factor = structure "yubico otp factor" {
     mode = field (type.enumeration [
       "client"
       "challenge_response"
     ]) { default = "client"; };
-    identifiers = list_field type.text;
+    client = field (type.option yubico_otp_client) { default = null; };
+  };
+  yubico_otp_factor = specification plain_yubico_otp_factor {
+    errors = yubico_otp_errors;
   };
   factor_kinds = {
     u2f = u2f_factor;

@@ -2,7 +2,9 @@
 
 The adapter `btop` of the port `flavors.(flavor).applications.monitoring.resources`: btop
 of its `package` among the programs of the person. Its file `.config/btop/btop.conf`, filled from
-`foreign_code/btop.conf`, moves through btop with the keys of vi.
+`foreign_code/btop.conf`, sets `vim_keys` from the style of the key bindings of the keyboard of
+the flavor, bound with the exception the node states in `input.keyboard`, `True` for `vim_style`
+and `False` for `standard_style`, and leaves it to btop where no style is stated.
 
 Where the flavor has a theme, `foreign_code/palette.theme`, filled with its palette, is
 `.config/btop/themes/palette.theme`, and `btop.conf` makes it the theme of btop. Without one, btop
@@ -12,3 +14,6 @@ and every meter from the success over the warning to the error.
 The theme it reads is the theme of the flavor, in which the exception of the appearance of its node
 replaces every field it states, through `core.concern`, so a person states another theme for
 btop alone at the node of the role or in `preferences`.
+
+Its interface offers its `application`, the command of the program of its setting `package` and
+the desktop entry `btop.desktop`, and whether it is the `default` monitor the node names.

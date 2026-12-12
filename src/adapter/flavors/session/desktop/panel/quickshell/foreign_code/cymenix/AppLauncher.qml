@@ -107,7 +107,7 @@ PanelWindow {
         height: launcher.cardHeight
         color: Theme.defaultBg
         radius: Theme.pillRadius
-        border.color: Theme.activeBg
+        border.color: Theme.borderColor
         border.width: 1
 
         // Swallow clicks on the card itself so backdrop doesn't dismiss

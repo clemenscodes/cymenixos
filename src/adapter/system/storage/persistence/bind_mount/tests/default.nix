@@ -41,7 +41,7 @@ let
   };
   persisted_file = {
     path = "/etc/machine-id";
-    directory_mode = "0755";
+    directory.mode = "0755";
   };
   file_system = {
     mount_point = "/persist";

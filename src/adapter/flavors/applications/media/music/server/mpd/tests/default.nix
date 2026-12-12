@@ -23,13 +23,26 @@ let
     type = mpd.settings;
     value = { };
   };
-  text_services =
+  server_dependencies = {
+    directories.paths.music = "Music";
+    audio.protocols = [
+      "pipewire"
+      "pulseaudio"
+      "alsa"
+    ];
+    discovery = { };
+  };
+  dependency_services =
+    dependencies: settings_value:
     let
       outcome = text_mpd.implementation {
         node.default_server = null;
-        settings = text_settings;
+        settings = filling {
+          type = mpd.settings;
+          value = settings_value;
+        };
         entries.adapter = "mpd";
-        dependencies.directories.paths.music = "Music";
+        inherit dependencies;
       };
     in
     contribution.values [
@@ -37,6 +50,32 @@ let
       "services"
       "login"
     ] (fixture.implementation_values outcome);
+  dependency_configuration =
+    dependencies: settings_value:
+    let
+      service = head (dependency_services dependencies settings_value);
+    in
+    head (match configuration_pattern service.invocation.program);
+  text_configuration = dependency_configuration server_dependencies;
+  audio_configuration =
+    audio: dependency_configuration (server_dependencies // { inherit audio; }) { };
+  output_types =
+    text:
+    let
+      types = match ".*audio_output [{]\n  type \"([a-z]*)\".*" text;
+    in
+    if types == null then [ ] else types;
+  declared_server = flavor_server {
+    media.music = music // {
+      server = music.server // {
+        adapters.mpd = {
+          visualizer = { };
+          media_control = "presence";
+        };
+      };
+    };
+    files = { inherit directories; };
+  };
   configuration_pattern = ".*[|]g\" [\\]\n *\"(.*)\" > \"[$]runtime_directory/mpd[.]conf\"\n.*";
   flavor_server = applications: instance { inherit applications key; };
   directories.adapter = "xdg_user_dirs";
@@ -64,11 +103,7 @@ let
     inherit key;
   };
   receiver_path = record: record.receiver_path;
-  configuration =
-    let
-      service = head text_services;
-    in
-    head (match configuration_pattern service.invocation.program);
+  configuration = text_configuration { };
   directory_absence = flavor_server { media = { inherit music; }; };
   directory_absence_error =
     user:
@@ -118,12 +153,72 @@ in
     ];
   }
   {
-    name = "mpd and its bridge to MPRIS start at the first login of its user";
+    name = "mpd starts at the first login of its user";
     outcome = map service_name login_services;
+    expectation = [ "mpd" ];
+  }
+  {
+    name = "a declared media control starts the bridge of mpd to MPRIS beside it";
+    outcome = map service_name (
+      contribution.values [
+        "session"
+        "services"
+        "login"
+      ] declared_server.contributions
+    );
     expectation = [
       "mpd"
       "mpd_mpris"
     ];
+  }
+  {
+    name = "mpd keeps its own defaults for the visualizer, the update and the announcement";
+    outcome = {
+      inherit (text_settings)
+        visualizer
+        library
+        announcement
+        media_control
+        ;
+      fifo = match ".*type +\"fifo\".*" configuration != null;
+      update = match ".*auto_update.*" configuration != null;
+      zeroconf = match ".*zeroconf_enabled.*" configuration != null;
+    };
+    expectation = {
+      visualizer = null;
+      library.update = "manual";
+      announcement = "presence";
+      media_control = "absence";
+      fifo = false;
+      update = false;
+      zeroconf = false;
+    };
+  }
+  {
+    name = "a declared visualizer, update and announcement reach the configuration of mpd";
+    outcome =
+      let
+        text = text_configuration {
+          visualizer = { };
+          library.update = "automatic";
+          announcement = "absence";
+        };
+      in
+      {
+        fifo = match ".*type +\"fifo\".*format \"44100:16:2\".*" text != null;
+        update = match ".*auto_update \"yes\".*" text != null;
+        zeroconf = match ".*zeroconf_enabled \"no\".*" text != null;
+      };
+    expectation = {
+      fifo = true;
+      update = true;
+      zeroconf = true;
+    };
+  }
+  {
+    name = "a declared visualizer offers its pipe to the players";
+    outcome = declared_server.interface.visualizer;
+    expectation.pipe = "$HOME/.config/mpd/fifo";
   }
   {
     name = "mpd names its socket as the host of every client in the session of its user";
@@ -143,7 +238,7 @@ in
       default = true;
       library.directory = "Music";
       socket = "\${XDG_RUNTIME_DIR}/mpd/socket";
-      visualizer.pipe = "$HOME/.config/mpd/fifo";
+      visualizer = null;
     };
   }
   {
@@ -188,7 +283,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "mpd plays through PipeWire alone, so no song plays twice";
+    name = "mpd plays through the first protocol of the audio server alone, so no song plays twice";
     outcome = {
       pipewire = match ".*type \"pipewire\".*" configuration != null;
       pulse = match ".*type \"pulse\".*" configuration != null;
@@ -196,6 +291,40 @@ in
     expectation = {
       pipewire = true;
       pulse = false;
+    };
+  }
+  {
+    name = "the protocols of the audio server choose the output of mpd";
+    outcome = {
+      pulseaudio = output_types (audio_configuration {
+        protocols = [
+          "pulseaudio"
+          "alsa"
+        ];
+      });
+      alsa = output_types (audio_configuration {
+        protocols = [ "alsa" ];
+      });
+      absence = output_types (audio_configuration null);
+    };
+    expectation = {
+      pulseaudio = [ "pulse" ];
+      alsa = [ "alsa" ];
+      absence = [ ];
+    };
+  }
+  {
+    name = "mpd announces itself only where the machine runs a discovery";
+    outcome = {
+      discovery = match ".*zeroconf_enabled.*" configuration != null;
+      absence =
+        match ".*zeroconf_enabled \"no\".*" (
+          dependency_configuration (server_dependencies // { discovery = null; }) { }
+        ) != null;
+    };
+    expectation = {
+      discovery = false;
+      absence = true;
     };
   }
   {

@@ -4,6 +4,7 @@ let
     attrNames
     baseNameOf
     elemAt
+    mapAttrs
     ;
   inherit (cymenixos)
     contribution
@@ -11,8 +12,14 @@ let
     packages
     type
     ;
-  inherit (packages) lib pipewire writeText;
-  inherit (lib) concatMapStrings;
+  inherit (packages)
+    lib
+    pavucontrol
+    pipewire
+    wireplumber
+    writeText
+    ;
+  inherit (lib) concatMapStrings getExe;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   adapter = cymenixos.tree.nodes."flavors/session/audio".adapters.pipewire;
   clock_path = ".config/pipewire/pipewire.conf.d/10-clock.conf";
@@ -36,7 +43,12 @@ let
       }
       // arguments
     );
-  quantum_preference.session.audio.clock.quantum = 256;
+  quantum_preference.session.audio.clock.quantum = {
+    size = 256;
+    minimum = 64;
+    maximum = 4096;
+  };
+  mixer_preference.session.audio.mixer = packages.pavucontrol;
   rate_preference.session.audio.clock.allowed_rates = [
     44100
     48000
@@ -51,6 +63,7 @@ let
     user = "bob";
   };
   rate_audio = audio_instance { alice = rate_preference; };
+  mixer_audio = audio_instance { alice = mixer_preference; };
   compatibility_audio = audio_instance { alice = compatibility_preference; };
   output_preference.session.audio.outputs = [
     {
@@ -63,6 +76,39 @@ let
     }
   ];
   output_audio = audio_instance { alice = output_preference; };
+  limit_audio = audio_instance {
+    alice.session.audio.volume = {
+      step = 2;
+      limit = 150;
+    };
+  };
+  server_package = packages.emptyDirectory;
+  server_audio = audio_instance {
+    flavor = audio_flavor // {
+      audio.server = {
+        adapter = "pipewire";
+        adapters.pipewire.package = server_package;
+      };
+    };
+  };
+  server_programs = map (service: service.invocation.program) (
+    contribution.values [
+      "session"
+      "services"
+      "login"
+    ] server_audio.contributions
+  );
+  volume_program = "${wireplumber}/bin/wpctl";
+  argument_text = argument: argument.text;
+  invocation_summary = invocation: {
+    inherit (invocation) program;
+    arguments = map argument_text invocation.arguments;
+  };
+  action_summaries = actions: mapAttrs (_: invocation_summary) actions;
+  volume_invocation = arguments: {
+    program = volume_program;
+    inherit arguments;
+  };
   bare_audio = fixture.instance {
     scope = "session";
     key = "audio";
@@ -75,23 +121,29 @@ let
       rate,
       allowed_rates,
       quantum,
+      minimum_quantum,
+      maximum_quantum,
     }:
     writeText "10-clock.conf" ''
       context.properties = {
         default.clock.rate = ${rate}
         default.clock.allowed-rates = [ ${allowed_rates} ]
         default.clock.quantum = ${quantum}
-        default.clock.min-quantum = 32
-        default.clock.max-quantum = 2048
+        default.clock.min-quantum = ${minimum_quantum}
+        default.clock.max-quantum = ${maximum_quantum}
       }
     '';
   flavor_clock = {
     rate = "48000";
     allowed_rates = "48000";
     quantum = "1024";
+    minimum_quantum = "32";
+    maximum_quantum = "2048";
   };
   quantum_clock = flavor_clock // {
     quantum = "256";
+    minimum_quantum = "64";
+    maximum_quantum = "4096";
   };
   rate_clock = flavor_clock // {
     allowed_rates = "44100 48000";
@@ -99,7 +151,9 @@ let
   plugin_library =
     package: plugin:
     "${package}/lib/alsa-lib/libasound_module_${plugin}_pipewire.so";
-  native_line = plugin: "  libs.native = ${plugin_library pipewire plugin} ;\n";
+  package_native_line =
+    package: plugin: "  libs.native = ${plugin_library package plugin} ;\n";
+  native_line = package_native_line pipewire;
   compatibility_line =
     plugin: "  libs.32Bit = ${plugin_library compatibility_package plugin} ;\n";
   library_text = plugin: line: line plugin;
@@ -108,20 +162,25 @@ let
     "${plugin}_type.pipewire {\n"
     + concatMapStrings (library_text plugin) library_lines
     + "}\n";
-  definition_line = name: "<${pipewire}/share/alsa/alsa.conf.d/${name}>\n";
-  alsa_file =
-    library_lines:
+  definition_line =
+    package: name: "<${package}/share/alsa/alsa.conf.d/${name}>\n";
+  package_alsa_file =
+    package: library_lines:
     writeText "asoundrc" (
       concatMapStrings (plugin_block library_lines) [
         "pcm"
         "ctl"
       ]
-      + concatMapStrings definition_line [
+      + concatMapStrings (definition_line package) [
         "50-pipewire.conf"
         "99-pipewire-default.conf"
       ]
     );
+  alsa_file = package_alsa_file pipewire;
   plain_alsa_file = alsa_file [ native_line ];
+  server_alsa_file = package_alsa_file server_package [
+    (package_native_line server_package)
+  ];
   compatibility_alsa_file = alsa_file [
     native_line
     compatibility_line
@@ -186,8 +245,17 @@ in
     expectation = [ ];
   }
   {
-    name = "the home receives the programs of the sound server";
+    name = "the home receives the programs of the sound server and no mixer by default";
     outcome = fixture.program_names default_audio.contributions;
+    expectation = [
+      "pipewire"
+      "wireplumber"
+      "pulseaudio"
+    ];
+  }
+  {
+    name = "the mixer alice names reaches her home";
+    outcome = fixture.program_names mixer_audio.contributions;
     expectation = [
       "pipewire"
       "wireplumber"
@@ -246,12 +314,16 @@ in
     expectation = [ ];
   }
   {
-    name = "the clock states the rate, the allowed rates and the quantum of the port";
+    name =
+      "the clock states the rate, the allowed rates and the quantum "
+      + "of the port with its bounds";
     outcome = clock_source default_audio;
     expectation = "${clock_file flavor_clock}";
   }
   {
-    name = "the quantum alice prefers reaches her clock, and bob keeps that of the flavor";
+    name =
+      "the quantum and the bounds alice prefers reach her clock, "
+      + "and bob keeps those of the flavor";
     outcome = {
       alice = clock_source quantum_audio;
       bob = clock_source quantum_audio_bob;
@@ -299,5 +371,83 @@ in
       protocol = "pulseaudio";
       path = "pulse/native";
     };
+  }
+  {
+    name = "pipewire offers no mixer and no switch of the outputs without them";
+    outcome = {
+      inherit (default_audio.interface) mixer output_switch;
+    };
+    expectation = {
+      mixer = null;
+      output_switch = null;
+    };
+  }
+  {
+    name = "pipewire offers the command of the mixer alice names";
+    outcome = mixer_audio.interface.mixer.command;
+    expectation = getExe pavucontrol;
+  }
+  {
+    name = "pipewire offers the switch of the outputs where the port states outputs";
+    outcome = baseNameOf output_audio.interface.output_switch.program;
+    expectation = "audio-output-switch";
+  }
+  {
+    name = "pipewire raises, lowers and mutes the default output by five percent through wpctl";
+    outcome = action_summaries default_audio.interface.volume.sink;
+    expectation = {
+      raise = volume_invocation [
+        "set-volume"
+        "@DEFAULT_AUDIO_SINK@"
+        "5%+"
+      ];
+      lower = volume_invocation [
+        "set-volume"
+        "@DEFAULT_AUDIO_SINK@"
+        "5%-"
+      ];
+      mute = volume_invocation [
+        "set-mute"
+        "@DEFAULT_AUDIO_SINK@"
+        "toggle"
+      ];
+    };
+  }
+  {
+    name = "the step and the limit alice states reach the actions of her default input";
+    outcome = action_summaries limit_audio.interface.volume.source;
+    expectation = {
+      raise = volume_invocation [
+        "set-volume"
+        "--limit"
+        "1.50"
+        "@DEFAULT_AUDIO_SOURCE@"
+        "2%+"
+      ];
+      lower = volume_invocation [
+        "set-volume"
+        "@DEFAULT_AUDIO_SOURCE@"
+        "2%-"
+      ];
+      mute = volume_invocation [
+        "set-mute"
+        "@DEFAULT_AUDIO_SOURCE@"
+        "toggle"
+      ];
+    };
+  }
+  {
+    name = "the package of the audio of the machine runs the services of the sound server";
+    outcome = server_programs;
+    expectation = [
+      "${server_package}/bin/pipewire"
+      "${wireplumber}/bin/wireplumber"
+      "${server_package}/bin/pipewire-pulse"
+    ];
+  }
+  {
+    name = "the package of the audio of the machine names the plugins and devices of alsa";
+    outcome = alsa_source server_audio;
+    expectation = "${server_alsa_file}";
   }
 ]

@@ -1,6 +1,6 @@
 { cymenixos, platform }:
 let
-  inherit (cymenixos) packages type;
+  inherit (cymenixos) filling packages type;
   inherit (packages) lib writeText;
   inherit (lib) concatLines;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
@@ -10,6 +10,7 @@ let
     entry_paths
     file_source
     session_variables
+    implementation_values
     ;
   adapter =
     cymenixos.tree.nodes."flavors/applications/text/search".adapters.ripgrep;
@@ -52,6 +53,47 @@ let
   plain_numbers.applications.text.search.adapters.ripgrep.line_numbers.styles =
     [ ];
   unlimited_lines.applications.text.search.lines.width = null;
+  palette = {
+    accent = "#89b4fa";
+    subtext = "#a6adc8";
+    highlight = "#f9e2af";
+  };
+  theme_outcome =
+    {
+      node_value ? { },
+      theme ? null,
+    }:
+    adapter.implementation {
+      node = filling {
+        type = adapter.port.settings;
+        value = node_value;
+      };
+      settings = filling {
+        type = adapter.settings;
+        value = { };
+      };
+      entries = {
+        adapter = "ripgrep";
+        user = "alice";
+      };
+      dependencies = { inherit theme; };
+    };
+  theme_source =
+    arguments:
+    file_source configuration_path (
+      implementation_values (theme_outcome arguments)
+    );
+  theme_arguments = path_color: [
+    "--max-columns=150"
+    "--max-columns-preview"
+    "--hidden"
+    "--glob=!.git/*"
+    "--smart-case"
+    "--colors=path:fg:${path_color}"
+    "--colors=line:fg:0xa6,0xad,0xc8"
+    "--colors=match:fg:0xf9,0xe2,0xaf"
+    "--colors=line:style:bold"
+  ];
   settings_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -153,5 +195,31 @@ in
     name = "a style of the line numbers is a noun of its three, never an adjective";
     outcome = settings_errors { line_numbers.styles = [ "bold" ]; };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the palette colours the paths, the line numbers and the matches of ripgrep";
+    outcome = theme_source { theme = { inherit palette; }; };
+    expectation = expected_source (theme_arguments "0x89,0xb4,0xfa");
+  }
+  {
+    name = "an exception of the accent colours the paths of ripgrep alone";
+    outcome = theme_source {
+      theme = { inherit palette; };
+      node_value.appearance.theme.palette.accent = "#ff0000";
+    };
+    expectation = expected_source (theme_arguments "0xff,0x00,0x00");
+  }
+  {
+    name = "ripgrep keeps its own colours where the node declines the theme";
+    outcome = theme_source {
+      theme = { inherit palette; };
+      node_value.appearance.theme.presence = "absence";
+    };
+    expectation = expected_source default_arguments;
+  }
+  {
+    name = "ripgrep keeps its own colours without a theme";
+    outcome = theme_source { };
+    expectation = expected_source default_arguments;
   }
 ]

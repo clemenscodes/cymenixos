@@ -5,6 +5,13 @@ among the programs of its user and the service `udiskie` of the graphical sessio
 which shows the removable storage in the tray of the panel and mounts it through the daemon of
 udisks of the machine. Its settings become `program_options` of `.config/udiskie/config.yml`, which
 udiskie reads as YAML and which is written as JSON, a subset of YAML: `automount`, on by default,
-mounts every storage once it appears, `notification`, on by default, announces it, and `tray`,
-`automatic` by default, shows the icon only while there is storage to show, or always where it is
-`permanent`.
+mounts every storage once it appears, `notification`, on by default, announces it where the person
+has a service of notifications, the port `flavors.(flavor).session.desktop.notifications` or a panel
+whose interface serves them, and never without one, and `tray`, `absence` by default as in udiskie,
+shows no icon, `automatic` shows it only while there is storage to show, and `permanent` always.
+
+Where the person has a default terminal, `flavors.(flavor).applications.terminal`, the action "open
+in terminal" of udiskie runs the program `udiskie-terminal`, which changes into the directory of the
+mounted storage and starts the `command` of that terminal there, since udiskie appends the directory
+as an argument that a terminal would run as a program. Its setting `terminal`, `presence` by
+default, or `absence`, leaves udiskie without that action.

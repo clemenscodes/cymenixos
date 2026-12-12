@@ -1,3 +1,2 @@
 visualizer_data_source=@visualizer_data_source@
 visualizer_output_name=fifo
-visualizer_type=spectrum

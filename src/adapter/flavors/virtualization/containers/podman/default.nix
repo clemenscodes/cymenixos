@@ -1,6 +1,11 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) toJSON;
+  inherit (builtins)
+    any
+    fromJSON
+    readFile
+    toJSON
+    ;
   inherit (cymenixos)
     adapter
     contribution
@@ -17,7 +22,7 @@ let
     skopeo
     writeText
     ;
-  inherit (lib) optional;
+  inherit (lib) hasInfix optional;
   inherit (structure) field;
   machine_socket = "/run/podman/podman.sock";
   compatibility_states = type.enumeration [
@@ -32,9 +37,43 @@ let
       ];
     };
   };
-  network_file = {
+  name_resolution_states = type.enumeration [
+    "omission"
+    "activation"
+  ];
+  network_settings = structure "podman network" {
+    bridge = field type.text { default = "podman0"; };
+    name_resolution = field name_resolution_states { default = "omission"; };
+  };
+  default_subnets = [
+    {
+      address = "10.88.0.0/16";
+      gateway = "10.88.0.1";
+    }
+  ];
+  base_network = fromJSON (readFile ./foreign_code/podman.json);
+  network_subnet = subnet: {
+    subnet = subnet.address;
+    inherit (subnet) gateway;
+  };
+  version_six_presence = subnet: hasInfix ":" subnet.address;
+  network_text =
+    { settings, subnets }:
+    let
+      engine_subnets = if subnets == [ ] then default_subnets else subnets;
+    in
+    toJSON (
+      base_network
+      // {
+        dns_enabled = settings.name_resolution == "activation";
+        ipv6_enabled = any version_six_presence engine_subnets;
+        network_interface = settings.bridge;
+        subnets = map network_subnet engine_subnets;
+      }
+    );
+  network_file = text: {
     path = "/etc/containers/networks/podman.json";
-    source = "${./foreign_code/podman.json}";
+    source = "${writeText "podman.json" text}";
   };
   name_opening = protocol: {
     inherit protocol;
@@ -77,6 +116,7 @@ let
       engine,
       pruning,
       emulation_presence,
+      network,
       hierarchy,
     }:
     let
@@ -89,7 +129,8 @@ let
         tasks = [ task ];
       };
       task_contributions = optional pruning_presence task_contribution;
-      machine_files = hierarchy.configuration_files ++ [ network_file ];
+      machine_network_file = network_file (network_text network);
+      machine_files = hierarchy.configuration_files ++ [ machine_network_file ];
       machine_hierarchy = hierarchy // {
         configuration_files = machine_files;
         links = optional emulation_presence socket_link;
@@ -101,6 +142,7 @@ let
           services = [ (machine_service podman) ];
         })
         (contribution ports.flavors.network.protection.firewall {
+          bridges = [ network.settings.bridge ];
           openings = name_openings;
         })
         (contribution ports.flavors.base.hierarchy machine_hierarchy)
@@ -135,6 +177,7 @@ adapter {
     package = field type.derivation { default = packages.podman; };
     registries = field registries { default = { }; };
     docker_compatibility = field compatibility_states { default = "absence"; };
+    network = field network_settings { default = { }; };
   };
   implementation =
     {
@@ -175,6 +218,10 @@ adapter {
     in
     outcomes.${node.authority} {
       inherit podman emulation_presence hierarchy;
+      network = {
+        settings = settings.network;
+        inherit (node.network) subnets;
+      };
       inherit (node) pruning;
       inherit (entries) engine;
     };

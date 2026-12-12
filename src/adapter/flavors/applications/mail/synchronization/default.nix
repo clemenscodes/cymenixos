@@ -8,9 +8,20 @@ let
     structure
     type
     ;
-  inherit (structure) field;
+  inherit (structure) field list_field option_field;
   inherit (cymenixos.process.structures) duration;
   inherit (ports.flavors.applications.mail) accounts;
+  retention = structure "mail synchronization retention" {
+    messages = option_field type.integer;
+  };
+  notification = structure "mail synchronization notification" {
+    summary = option_field type.text;
+    body = option_field type.text;
+  };
+  push = structure "mail synchronization push" {
+    folders = list_field type.text;
+    notification = field notification { default = { }; };
+  };
 in
 port {
   adapters = cardinality.list;
@@ -21,6 +32,8 @@ port {
     default_synchronizer = field (type.option type.selection) { default = null; };
     mailbox_directory = field type.text { default = ".local/share/mail"; };
     interval = field duration { default.milliseconds = 600000; };
+    retention = field retention { default = { }; };
+    push = field push { default = { }; };
   };
   interface = structure "mail synchronization interface" {
     mailbox_directory = field type.text { };

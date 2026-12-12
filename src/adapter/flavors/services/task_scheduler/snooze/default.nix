@@ -35,7 +35,7 @@ let
         "-M"
         (toString time.minute)
         "-J"
-        (toString time.delay_bound_seconds)
+        (toString (time.delay_bound.milliseconds / 1000))
         "-s"
         (period time)
         "-t"

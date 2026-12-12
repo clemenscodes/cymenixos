@@ -4,6 +4,8 @@ let
   inherit (builtins)
     storeDir
     filter
+    fromJSON
+    unsafeDiscardStringContext
     head
     mapAttrs
     match
@@ -115,7 +117,63 @@ let
     let
       accounts = double_accounts default_account;
     in
-    (synchronization { inherit accounts; }).contributions;
+    (synchronization {
+      inherit accounts;
+      node = inbox_push;
+    }).contributions;
+  inbox_push.push.folders = [ "Inbox" ];
+  arrival_notification.push = inbox_push.push // {
+    notification = {
+      summary = "Mail";
+      body = "Mail received";
+    };
+  };
+  starttls_account = private_account // {
+    servers = {
+      submission = {
+        host = "smtp.example.com";
+        port = 587;
+        encryption = "starttls";
+        authentication.mechanism = "plain";
+      };
+      retrieval = {
+        host = "imap.example.com";
+        port = 143;
+        encryption = "starttls";
+        authentication.mechanism = "login";
+      };
+    };
+  };
+  starttls_contributions =
+    node:
+    text_contributions {
+      inherit node;
+      accounts = {
+        default_account = "private";
+        private = starttls_account;
+      };
+    };
+  isync_path = ".config/isyncrc";
+  watch_path = ".config/imapnotify/imapnotify-alice-example.com-config.json";
+  watch_configuration =
+    stated_contributions:
+    fromJSON (
+      unsafeDiscardStringContext (file_source watch_path stated_contributions)
+    );
+  arrival_program =
+    node:
+    (watch_configuration (text_contributions {
+      inherit node;
+    })).onNewMailPost;
+  service_names =
+    stated_contributions:
+    map entry_name (
+      contribution.values [
+        "session"
+        "services"
+        "login"
+      ] stated_contributions
+    );
   double_text_contributions =
     default_account:
     let
@@ -178,8 +236,134 @@ in
       ".config/isyncrc"
       ".config/msmtp/config"
       ".config/notmuch/default/config"
-      ".config/imapnotify/imapnotify-alice-example.com-config.json"
     ];
+  }
+  {
+    name = "isync places a watch of every account where the port pushes folders";
+    outcome =
+      entry_paths "files"
+        (synchronization { node = inbox_push; }).contributions;
+    expectation = [
+      ".config/isyncrc"
+      ".config/msmtp/config"
+      ".config/notmuch/default/config"
+      watch_path
+    ];
+  }
+  {
+    name = "isync watches no folder and starts only the synchronization by default";
+    outcome = service_names contributions;
+    expectation = [ "mail_synchronization" ];
+  }
+  {
+    name = "the watch of isync waits on the folders the port pushes";
+    outcome =
+      (watch_configuration (text_contributions {
+        node = inbox_push;
+      })).boxes;
+    expectation = [ "Inbox" ];
+  }
+  {
+    name = "the watch of isync verifies the certificate of its server";
+    outcome =
+      (watch_configuration (text_contributions {
+        node = inbox_push;
+      })).tlsOptions;
+    expectation = {
+      rejectUnauthorized = true;
+      starttls = false;
+    };
+  }
+  {
+    name = "the watch of isync turns on TLS through STARTTLS where the server asks for it";
+    outcome = (watch_configuration (starttls_contributions inbox_push)).tlsOptions;
+    expectation = {
+      rejectUnauthorized = true;
+      starttls = true;
+    };
+  }
+  {
+    name = "isync notifies the desktop of no arrival by default";
+    outcome = match ".*notify-send.*" (arrival_program inbox_push);
+    expectation = null;
+  }
+  {
+    name = "isync notifies the desktop of an arrival with the declared texts";
+    outcome =
+      match ".*\nnotify-send Mail 'Mail received'\n.*" (
+        arrival_program arrival_notification
+      ) != null;
+    expectation = true;
+  }
+  {
+    name = "isync retrieves over IMAPS and submits over implicit TLS by default";
+    outcome = {
+      retrieval = file_value isync_path "TLSType ([^\n]*)" (text_contributions { });
+      submission = file_value submission_path "tls_starttls ([^\n]*)" (
+        text_contributions { }
+      );
+    };
+    expectation = {
+      retrieval = "IMAPS";
+      submission = "off";
+    };
+  }
+  {
+    name = "isync turns on TLS through STARTTLS for a server of STARTTLS";
+    outcome = {
+      retrieval = file_value isync_path "TLSType ([^\n]*)" (
+        starttls_contributions { }
+      );
+      submission = file_value submission_path "tls_starttls ([^\n]*)" (
+        starttls_contributions { }
+      );
+      port = file_value isync_path "Port ([^\n]*)" (starttls_contributions { });
+    };
+    expectation = {
+      retrieval = "STARTTLS";
+      submission = "on";
+      port = "143";
+    };
+  }
+  {
+    name = "isync and msmtp pick the mechanism of a login by default";
+    outcome = {
+      retrieval = file_value isync_path "AuthMechs ([^\n]*)" (text_contributions { });
+      submission = file_value submission_path "auth ([^\n]*)" (
+        text_contributions { }
+      );
+    };
+    expectation = {
+      retrieval = "*";
+      submission = "on";
+    };
+  }
+  {
+    name = "the mechanism of each server reaches isync and msmtp";
+    outcome = {
+      retrieval = file_value isync_path "AuthMechs ([^\n]*)" (
+        starttls_contributions { }
+      );
+      submission = file_value submission_path "auth ([^\n]*)" (
+        starttls_contributions { }
+      );
+    };
+    expectation = {
+      retrieval = "LOGIN";
+      submission = "plain";
+    };
+  }
+  {
+    name = "isync keeps every message by default";
+    outcome = file_value isync_path "MaxMessages ([^\n]*)" (text_contributions { });
+    expectation = "0";
+  }
+  {
+    name = "the retention of the port limits the messages isync keeps";
+    outcome = file_value isync_path "MaxMessages ([^\n]*)" (text_contributions {
+      node.retention.messages = 10000;
+    });
+    expectation = "10000";
   }
   {
     name = "isync installs its programs";
@@ -206,14 +390,8 @@ in
     expectation = [ ".local/share/mail" ];
   }
   {
-    name = "isync starts the synchronization and a watch of every inbox";
-    outcome = map entry_name (
-      contribution.values [
-        "session"
-        "services"
-        "login"
-      ] (double_contributions "private")
-    );
+    name = "isync starts the synchronization and a watch of every account where the port pushes";
+    outcome = service_names (double_contributions "private");
     expectation = [
       "mail_synchronization"
       "imapnotify_alice-example.com"

@@ -76,6 +76,27 @@ in
     expectation.milliseconds = 600000;
   }
   {
+    name = "the synchronization of mail keeps every message by default";
+    outcome = filled_settings.retention.messages;
+    expectation = null;
+  }
+  {
+    name = "the synchronization of mail pushes no folder and notifies nothing by default";
+    outcome = filled_settings.push;
+    expectation = {
+      folders = [ ];
+      notification = {
+        summary = null;
+        body = null;
+      };
+    };
+  }
+  {
+    name = "a retention of mail counts messages, never a text";
+    outcome = default_errors { retention.messages = "all"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
     name = "the interface offers the mailboxes and the program of submission";
     outcome = interface_errors interface;
     expectation = [ ];

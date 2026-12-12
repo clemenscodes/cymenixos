@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos) filling type;
+  inherit (cymenixos.ports.flavors) identity;
   android = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) android.markers;
   filled =
@@ -22,6 +23,30 @@ let
     );
 in
 [
+  {
+    name = "android reads the locale and the time zone of the machine";
+    outcome =
+      android.dependencies == {
+        locale = type.option (type.adapter identity.locale);
+        time_zone = type.option (type.adapter identity.time_zone);
+      };
+    expectation = true;
+  }
+  {
+    name = "android states no exception of the locale or the time zone by default";
+    outcome =
+      let
+        inherit (filled { }) region;
+      in
+      {
+        locale = region.locale.presence;
+        time_zone = region.time_zone.presence;
+      };
+    expectation = {
+      locale = null;
+      time_zone = null;
+    };
+  }
   {
     name = "android is an option a flavor may leave out";
     outcome = android.presence.name;

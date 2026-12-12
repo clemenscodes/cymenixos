@@ -41,11 +41,18 @@ let
     text = font text_family iosevka;
     monospace = font monospace_family iosevka;
     symbols = font symbol_family emoji;
+    serif = null;
   };
+  serif_family = "DejaVu Serif";
+  serif_use.fonts = every_use.fonts // {
+    serif = font serif_family (font_package "dejavu");
+  };
+  serif_preference = preference_presence (configuration serif_use);
   monospace_use.fonts = {
     text = null;
     monospace = font monospace_family iosevka;
     symbols = null;
+    serif = null;
   };
   configuration =
     dependencies:
@@ -123,6 +130,19 @@ in
     expectation = {
       sans_serif = true;
       serif = true;
+    };
+  }
+  {
+    name = "a serif font takes serif from the font of text";
+    outcome = {
+      serif = serif_preference "serif" serif_family;
+      text = serif_preference "serif" text_family;
+      sans_serif = serif_preference "sans-serif" text_family;
+    };
+    expectation = {
+      serif = true;
+      text = false;
+      sans_serif = true;
     };
   }
   {

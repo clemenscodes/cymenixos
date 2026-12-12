@@ -17,6 +17,7 @@ let
     rules.text {
       inherit grant_rules;
       governed_identities = [ reboot ];
+      retention = "omission";
     };
   reboot_rule = rule_condition: {
     principal_name = "alice";
@@ -117,5 +118,24 @@ in
     name = "the last rule refuses";
     outcome = hasInfix "return polkit.Result.NO;" refusal_text;
     expectation = true;
+  }
+  {
+    name = "a retention of the confirmation keeps an authentication for a while";
+    outcome = trim (
+      head (
+        filter (hasPrefix "return polkit.Result.") (
+          map trim (
+            splitString "\n" (
+              rules.text {
+                grant_rules = [ (reboot_rule confirmation) ];
+                governed_identities = [ reboot ];
+                retention = "retention";
+              }
+            )
+          )
+        )
+      )
+    );
+    expectation = "return polkit.Result.AUTH_SELF_KEEP;";
   }
 ]

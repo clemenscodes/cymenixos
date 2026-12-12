@@ -3,7 +3,6 @@ let
   inherit (builtins)
     elemAt
     head
-    length
     match
     ;
   inherit (cymenixos)
@@ -34,6 +33,12 @@ let
       };
     in
     map (contribution: contribution.value) outcome.contributions;
+  implementation_contributions =
+    value:
+    (hyprland.implementation {
+      node = { };
+      settings = fill value;
+    }).contributions;
   receivers =
     let
       outcome = hyprland.implementation {
@@ -43,7 +48,16 @@ let
     in
     map (contribution: contribution.receiver.key) outcome.contributions;
   hierarchy = value: head (contributions value);
-  stack = value: elemAt (contributions value) 1;
+  portals = value: elemAt (contributions value) 1;
+  default_outcome = hyprland.implementation {
+    node = { };
+    settings = fill { };
+  };
+  inherit (default_outcome) interface;
+  backend_name = backend: {
+    inherit (backend) name desktop interfaces;
+    package = program_prefix backend.package;
+  };
   program_prefix = program: head (match "([a-z]+)-.*" program.name);
   wrapper = head (hierarchy { }).privileged_programs;
   wrapper_pattern = "/nix/store/[a-z0-9]+-capability-wrapper-Hyprland";
@@ -58,31 +72,16 @@ in
     expectation = true;
   }
   {
-    name = "Hyprland locks the screen with Hyprlock by default";
-    outcome = (fill { }).screen_lock.meta.mainProgram;
-    expectation = "hyprlock";
-  }
-  {
-    name = "Hyprland contributes to the hierarchy and to the stack";
+    name = "Hyprland contributes to the hierarchy and to the portals";
     outcome = receivers;
     expectation = [
       "flavors.(flavor).base.hierarchy"
-      "flavors.(flavor).security.authentication.stack"
+      "flavors.(flavor).display.portals"
     ];
   }
   {
-    name = "Hyprland installs its session, itself, XWayland and its lock";
+    name = "Hyprland installs its session, itself and XWayland, and no lock of the screen";
     outcome = map program_prefix (hierarchy { }).programs;
-    expectation = [
-      "hyprland"
-      "hyprland"
-      "xwayland"
-      "hyprlock"
-    ];
-  }
-  {
-    name = "Hyprland without a lock installs its session, itself and XWayland only";
-    outcome = map program_prefix (hierarchy { screen_lock = null; }).programs;
     expectation = [
       "hyprland"
       "hyprland"
@@ -103,28 +102,55 @@ in
     };
   }
   {
-    name = "Hyprland registers its lock alone in the stack";
-    outcome = (stack { }).services;
-    expectation = [
-      {
-        name = "hyprlock";
-        session = null;
-      }
-    ];
-  }
-  {
-    name = "Hyprland without a lock registers no service of a lock";
-    outcome = length (stack { screen_lock = null; }).services;
-    expectation = 0;
-  }
-  {
     name = "a package of Hyprland that is no derivation is a mismatch";
     outcome = errors { package = "hyprland"; };
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "no lock of the screen conforms as a setting of Hyprland";
+    name = "the lock of the screen is no setting of Hyprland but of its own role";
     outcome = errors { screen_lock = null; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "Hyprland offers the desktop entry and the command of its start";
+    outcome = interface.start;
+    expectation = {
+      desktop_entry = "hyprland.desktop";
+      command = "/usr/bin/start-hyprland --no-nixgl --path /usr/bin/Hyprland";
+    };
+  }
+  {
+    name = "the interface of Hyprland conforms to the port of the sessions";
+    outcome = type.errors {
+      type = hyprland.port.interface;
+      value = interface;
+    };
+    expectation = [ ];
+  }
+  {
+    name = "Hyprland contributes its backend of the portals for its desktop";
+    outcome = map backend_name (portals { }).backends;
+    expectation = [
+      {
+        name = "hyprland";
+        desktop = "hyprland";
+        interfaces = [ ];
+        package = "xdg";
+      }
+    ];
+  }
+  {
+    name = "Hyprland without a backend of the portals contributes none";
+    outcome = (portals { portal = null; }).backends;
+    expectation = [ ];
+  }
+  {
+    name = "the backend Hyprland contributes conforms to the reception of the portals";
+    outcome = type.errors {
+      type =
+        (elemAt (implementation_contributions { }) 1).receiver.reception.structure;
+      value = portals { };
+    };
     expectation = [ ];
   }
 ]

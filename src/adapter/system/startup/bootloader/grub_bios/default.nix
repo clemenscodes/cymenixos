@@ -16,7 +16,7 @@ let
     start:
     error.mismatch.type {
       path = [ "adapter" ];
-      expectation = "a firmware that starts the boot sector, as BIOS";
+      expectation = "a firmware that starts the boot sector";
       finding = "a firmware that starts the ${start}";
     };
 in
@@ -42,7 +42,14 @@ adapter {
     let
       inherit (dependencies.firmware) start;
       errors = optional (start != "boot_sector") (start_error start);
-      menu_outcome = menu.outcome { inherit node settings contributions; };
+      menu_outcome = menu.outcome {
+        inherit
+          node
+          settings
+          contributions
+          dependencies
+          ;
+      };
       installation_code = grub_installation {
         inherit (menu_outcome) menu_search_path menu_search_hint menu_search_identity;
       };

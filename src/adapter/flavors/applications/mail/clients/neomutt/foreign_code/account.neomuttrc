@@ -1,20 +1,16 @@
-set ssl_force_tls = yes
-set certificate_file=/etc/ssl/certs/ca-certificates.crt
-
 # GPG section
 set crypt_autosign = no
 set crypt_opportunistic_encrypt = no
 set pgp_use_gpg_agent = yes
 set mbox_type = Maildir
-set sort = "reverse-date"
 
 # MTA section
 set sendmail='@submission_program@ -a @address@'
 
 # Sidebar
-set sidebar_visible = yes
+set sidebar_visible = @sidebar_visibility@
 set sidebar_short_path = yes
-set sidebar_width = 22
+set sidebar_width = @sidebar_width@
 set sidebar_format = '"%D%?F? [%F]?%* %?N?%N/? %?S?%S?"'
 
 # MRA section
@@ -25,11 +21,6 @@ set realname='@real_name@'
 set record='+Sent'
 set spoolfile='+Inbox'
 set trash='+Trash'
-
-
-# Extra configuration
-set sort = reverse-date
-
 
 unset signature
 

@@ -21,7 +21,9 @@ programs bring fonts, the environment contains the cache of fontconfig for `/usr
 the activation nor the start of a program builds one. Every icon theme
 below `share/icons` that several programs fill, or that one program fills without a cache of its
 own, receives a new `icon-theme.cache` from `gtk-update-icon-cache` over all of its icons; a theme
-of one program with its own cache keeps it.
+of one program with its own cache keeps it. Every program of the `program_caches` it receives runs
+after them with the path of the environment, so a port that brings the tool of a cache builds that
+cache into the environment.
 
 Beside the loader of the platform, whose `ldconfig` writes the cache of the loader, and the
 programs that build the caches of its environment, the hierarchy names no tool of its own: it

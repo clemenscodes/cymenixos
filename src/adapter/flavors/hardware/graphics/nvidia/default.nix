@@ -1,16 +1,18 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) concatStringsSep;
+  inherit (builtins) concatStringsSep readFile;
   inherit (cymenixos.packages)
     callPackage
     egl-gbm
     egl-wayland
     egl-wayland2
+    jq
     lib
     linuxPackages
     pkgsi686Linux
+    writeShellApplication
     ;
-  inherit (lib) optional;
+  inherit (lib) getExe optional;
   inherit (cymenixos)
     adapter
     contribution
@@ -22,6 +24,18 @@ let
   inherit (structure) field list_field;
   kernel_module = structure "nvidia kernel module" {
     patches = list_field type.derivation;
+  };
+  activation_states = type.enumeration [
+    "activation"
+    "omission"
+  ];
+  display = structure "nvidia display" {
+    modesetting = field activation_states { default = "activation"; };
+    framebuffer = field activation_states { default = "activation"; };
+  };
+  parameter_values = {
+    activation = "1";
+    omission = "0";
   };
   device_rules = callPackage ./devices { };
   external_platforms = [
@@ -58,13 +72,19 @@ adapter {
   settings = structure "nvidia" {
     branch = field type.text { default = "latest"; };
     kernel_module = field kernel_module { default = { }; };
+    display = field display { default = { }; };
     persistence = field type.boolean { default = false; };
     i686 = field type.boolean { default = false; };
   };
   implementation =
     { settings, ... }:
     let
-      inherit (settings) branch persistence i686;
+      inherit (settings)
+        branch
+        display
+        persistence
+        i686
+        ;
       driver = linuxPackages.nvidiaPackages.${branch};
       i686_programs = optional i686 (
         cymenixos.linux.i686_layout ([ driver.lib32 ] ++ i686_external_platforms)
@@ -73,6 +93,21 @@ adapter {
         (library_directory driver)
       ]
       ++ optional i686 (library_directory driver.lib32);
+      load_program = writeShellApplication {
+        name = "graphics-load";
+        runtimeInputs = [
+          driver.bin
+          jq
+        ];
+        text = readFile ./load.sh;
+      };
+      session_variables = [
+        {
+          name = "LD_LIBRARY_PATH";
+          separator = ":";
+          value = concatStringsSep ":" library_directories;
+        }
+      ];
       persistence_invocation = process.invocation "${driver.bin}/bin/nvidia-smi" [
         "--persistence-mode=1"
       ];
@@ -91,11 +126,16 @@ adapter {
       };
     in
     {
+      interface = {
+        inherit session_variables;
+        vulkan = "presence";
+        commands.load = getExe load_program;
+      };
       contributions = [
         (contribution ports.flavors.startup.kernel {
           parameters = [
-            "nvidia-drm.modeset=1"
-            "nvidia-drm.fbdev=1"
+            "nvidia-drm.modeset=${parameter_values.${display.modesetting}}"
+            "nvidia-drm.fbdev=${parameter_values.${display.framebuffer}}"
           ];
           modules = {
             sets = [ module_set ];
@@ -114,13 +154,7 @@ adapter {
             "bin"
             "firmware"
           ];
-          session_variables = [
-            {
-              name = "LD_LIBRARY_PATH";
-              separator = ":";
-              value = concatStringsSep ":" library_directories;
-            }
-          ];
+          inherit session_variables;
           configuration_files = [
             {
               path = "/etc/OpenCL/vendors/nvidia.icd";

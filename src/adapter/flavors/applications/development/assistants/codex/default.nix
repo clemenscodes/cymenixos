@@ -10,7 +10,13 @@ let
     structure
     type
     ;
-  inherit (builtins) readFile replaceStrings;
+  inherit (builtins)
+    attrNames
+    concatStringsSep
+    readFile
+    replaceStrings
+    toJSON
+    ;
   inherit (packages)
     bashInteractive
     lib
@@ -19,15 +25,17 @@ let
     ;
   inherit (lib)
     concatMapStrings
+    filterAttrs
     getExe
+    mapAttrsToList
     optional
     optionalString
     ;
-  inherit (structure) field list_field;
+  inherit (structure) field list_field option_field;
   inherit (ports) preferences;
   configuration_directory = ".config/codex";
-  base_text = readFile ./foreign_code/config.toml;
   notification_template = readFile ./foreign_code/notification.toml;
+  interface_text = readFile ./foreign_code/interface.toml;
   projects_text = readFile ./foreign_code/projects.toml;
   table_template = readFile ./foreign_code/project.toml;
   wrapper_template = readFile ./foreign_code/codex.sh;
@@ -40,6 +48,35 @@ let
   agent_server = structure "codex agent server" {
     package = field type.derivation { default = packages.codex-acp; };
   };
+  approvals = {
+    untrusted = "untrusted";
+    on_request = "on-request";
+    on_failure = "on-failure";
+    never = "never";
+  };
+  sandboxes = {
+    read_only = "read-only";
+    workspace_write = "workspace-write";
+    full_access = "danger-full-access";
+  };
+  efforts = [
+    "minimal"
+    "low"
+    "medium"
+    "high"
+    "xhigh"
+  ];
+  permissions = structure "codex permissions" {
+    approval = option_field (type.enumeration (attrNames approvals));
+    sandbox = option_field (type.enumeration (attrNames sandboxes));
+  };
+  reasoning = structure "codex reasoning" {
+    effort = option_field (type.enumeration efforts);
+  };
+  enumerated_value = values: name: if name == null then null else values.${name};
+  value_presence = _: value: value != null;
+  key_line = key: value: "${key} = ${toJSON value}\n";
+  key_text = entries: concatStringsSep "" (mapAttrsToList key_line entries);
   project_table = path: replaceStrings [ "@project@" ] [ path ] table_template;
   home_variable = home: {
     name = "CODEX_HOME";
@@ -77,16 +114,23 @@ adapter {
     announcement = field (type.option announcement) { default = null; };
     agent_server = field agent_server { default = { }; };
     trusted_projects = list_field type.text;
+    model = option_field type.text;
+    reasoning = field reasoning { default = { }; };
+    permissions = field permissions { default = { }; };
   };
   implementation =
     {
       node,
       settings,
       entries,
+      dependencies,
       ...
     }:
     let
       inherit (settings) package trusted_projects;
+      notification_presence =
+        node.notifications != "absence" && dependencies.notifications != null;
+      interface_section = optionalString notification_presence interface_text;
       home = account_home entries.user;
       announcement_presence = settings.announcement != null;
       notifier = announcement_program settings.announcement;
@@ -97,7 +141,19 @@ adapter {
       project_tables = optionalString (trusted_projects != [ ]) (
         projects_text + concatMapStrings project_table trusted_projects
       );
-      configuration_text = base_text + notification_section + project_tables;
+      behaviour_entries = filterAttrs value_presence {
+        inherit (settings) model;
+        model_reasoning_effort = settings.reasoning.effort;
+        approval_policy = enumerated_value approvals settings.permissions.approval;
+        sandbox_mode = enumerated_value sandboxes settings.permissions.sandbox;
+      };
+      behaviour_text = key_text behaviour_entries;
+      configuration_text = concatStringsSep "" [
+        behaviour_text
+        notification_section
+        interface_section
+        project_tables
+      ];
       configuration = writeText "config.toml" configuration_text;
       wrapper_text =
         replaceStrings

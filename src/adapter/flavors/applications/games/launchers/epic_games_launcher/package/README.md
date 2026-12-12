@@ -19,6 +19,7 @@ fonts, the client of Wayland, libdrm, ALSA, PulseAudio, PipeWire and Opus for th
 libusb, PC/SC, Kerberos, CUPS, Video4Linux and the extensions of X11. The drivers of Vulkan and GL
 come from the graphics of the machine. The wrapper names the modules of GIO of glib-networking in
 `GIO_EXTRA_MODULES` for the TLS of libsoup, the schemas of GSettings in `XDG_DATA_DIRS`, `python3`
-in `PATH`, which the `proton` script runs through `/usr/bin/env`, and the data of xkeyboard-config
-in `XKB_CONFIG_ROOT`, from which Wine reads the layout of the keyboard. When Epic publishes a new
+in `PATH`, which the `proton` script runs through `/usr/bin/env`, and, where the argument
+`keyboard_registry` names one, that directory of the data of the layouts of the keyboard as the
+default of `XKB_CONFIG_ROOT`, from which Wine reads the layout of the keyboard. When Epic publishes a new
 version, the hash changes and the build fails until it names the new one.

@@ -11,7 +11,20 @@ its interface whether it is that one, and where the node selects one adapter alo
 that adapter is the default. A port that needs it reads the port as a map from the name of every
 adapter to its interface and takes the default through `module_system.selection`.
 
-Every player reads the theme of the appearance of its user through the port
-`flavors.(flavor).appearance.theme`, where the flavor states one, and its setting `appearance`
-states an exception of the appearance for the players alone, such as another file of a theme, which
-a flavor or the preferences of a user state at the node and never under `adapters`.
+Every player reads the theme and the text font of the appearance of its user through the ports
+`flavors.(flavor).appearance.theme` and `flavors.(flavor).appearance.fonts.text`, where the flavor
+states them, and its setting `appearance` states an exception of the appearance for the players
+alone, such as another family of the font, or an `absence` that declines the theme or the font,
+which a flavor or the preferences of a user state at the node and never under `adapters`.
+
+Every player reads the directories of the person, `flavors.(flavor).applications.files.directories`,
+and its setting `screenshots` states the `directory` of a screenshot: `collection`, by default, the
+collection `screenshots` of the directories where the person has it, or `working_directory`, the
+directory the player was started in. Every player reads the region of the person,
+`flavors.(flavor).region`, and its setting `languages` states where the preferred languages of the
+audio and the subtitles come from: `region`, by default, the language and the fallback languages of
+the region where the person has one, or `absence`, which leaves the choice of a track to the player.
+
+Its setting `audio` states how a player plays a file with several audio `tracks`: `selection`, one
+track at a time, as players do by default, or `mixture`, every track mixed into one, such as a
+recording of OBS with a track for every source.

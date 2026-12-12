@@ -19,6 +19,8 @@ let
     "cursor"
     "pointer"
     "theme"
+    "fonts"
+    "terminals"
   ];
   option_key = dependency: {
     inherit (dependency) variant;
@@ -46,6 +48,16 @@ let
     key_bindings = [ (binding // binding_fields) ];
   };
   filled_binding = head (fill (bindings { })).key_bindings;
+  no_directions = {
+    left = null;
+    right = null;
+    up = null;
+    down = null;
+  };
+  no_neighbours = {
+    previous = null;
+    next = null;
+  };
 in
 [
   {
@@ -109,6 +121,22 @@ in
     };
   }
   {
+    name = "the desktop reads the font of text of the appearance where the flavor has one";
+    outcome = option_key desktop.dependencies.fonts.text;
+    expectation = {
+      variant = "option";
+      key = "flavors.(flavor).appearance.fonts.text";
+    };
+  }
+  {
+    name = "the desktop reads every terminal of the person by its name";
+    outcome = option_key desktop.dependencies.terminals;
+    expectation = {
+      variant = "map";
+      key = "flavors.(flavor).applications.terminal";
+    };
+  }
+  {
     name = "the roles of the desktop live below it";
     outcome = node.children;
     expectation = [
@@ -120,14 +148,151 @@ in
     ];
   }
   {
-    name = "the desktop has no binding, no start command, no lid and no wallpapers by default";
-    outcome = removeAttrs (fill { }) [ "appearance" ];
+    name =
+      "the desktop has no binding, no start command, no window rule, no lid"
+      + " and no wallpapers by default";
+    outcome = removeAttrs (fill { }) [
+      "appearance"
+      "chords"
+      "layout"
+      "decoration"
+      "focus"
+      "display"
+      "window"
+      "input"
+    ];
     expectation = {
       key_bindings = [ ];
       start_commands = [ ];
+      window_rules = [ ];
       lid.display = null;
-      wallpapers = null;
+      wallpapers = {
+        collection = null;
+        rotation = null;
+      };
     };
+  }
+  {
+    name = "the desktop binds no chord of the compositor by default";
+    outcome = (fill { }).chords;
+    expectation = {
+      window = {
+        fullscreen = null;
+        closure = null;
+        floating = null;
+        promotion = null;
+        movement = no_directions;
+        resizing = no_directions;
+      };
+      focus = no_directions;
+      workspace = {
+        focus = [ ];
+        movement = [ ];
+        neighbours = {
+          focus = no_neighbours;
+          movement = no_neighbours;
+          wheel = no_neighbours;
+        };
+      };
+      pointer = {
+        dragging = null;
+        resizing = null;
+      };
+      session = {
+        reload = null;
+        exit = null;
+      };
+      passthrough = null;
+      scratchpad = null;
+      wallpaper = null;
+    };
+  }
+  {
+    name =
+      "the desktop leaves the layout, the decoration, the focus, the display and the"
+      + " windows to the compositor by default";
+    outcome = {
+      inherit (fill { })
+        layout
+        decoration
+        focus
+        display
+        window
+        ;
+    };
+    expectation = {
+      layout = {
+        arrangement = null;
+        gaps = {
+          inner = null;
+          outer = null;
+        };
+      };
+      decoration = {
+        border.size = null;
+        rounding = null;
+      };
+      focus.pointer = null;
+      display.wake_events = [ ];
+      window.resizing.step = null;
+    };
+  }
+  {
+    name = "a chord of the compositor fires once by default";
+    outcome = (fill { chords.window.closure.key = "Q"; }).chords.window.closure;
+    expectation = {
+      modifiers = [ ];
+      key = "Q";
+      repetition = "single_activation";
+    };
+  }
+  {
+    name = "a chord of the compositor without its key misses a field";
+    outcome = errors { chords.focus.left.modifiers = [ "SUPER" ]; };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "the chords of the workspaces are a list, one chord for each workspace";
+    outcome = errors { chords.workspace.focus.key = "1"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the arrangement of the layout is a master or a dwindle arrangement";
+    outcome = map errors [
+      { layout.arrangement = "dwindle_arrangement"; }
+      { layout.arrangement = "master"; }
+    ];
+    expectation = [
+      [ ]
+      [ "type_mismatch" ]
+    ];
+  }
+  {
+    name = "the display wakes on a key press or a pointer motion alone";
+    outcome = map errors [
+      {
+        display.wake_events = [
+          "key_press"
+          "pointer_motion"
+        ];
+      }
+      { display.wake_events = [ "touch" ]; }
+    ];
+    expectation = [
+      [ ]
+      [ "type_mismatch" ]
+    ];
+  }
+  {
+    name = "the interval of the rotation of the wallpapers is a duration";
+    outcome = map errors [
+      { wallpapers.rotation.interval.milliseconds = 3600000; }
+      { wallpapers.rotation.interval = 3600; }
+    ];
+    expectation = [
+      [ ]
+      [ "type_mismatch" ]
+    ];
   }
   {
     name = "the desktop states an exception of the appearance";
@@ -184,7 +349,7 @@ in
   {
     name = "a collection of wallpapers that is a derivation conforms";
     outcome = errors {
-      wallpapers = {
+      wallpapers.collection = {
         type = "derivation";
         outPath = "/walls";
       };
@@ -193,7 +358,7 @@ in
   }
   {
     name = "a collection of wallpapers that is a path of text is a mismatch";
-    outcome = errors { wallpapers = "/walls"; };
+    outcome = errors { wallpapers.collection = "/walls"; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -202,11 +367,14 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the desktop receives the key bindings and the start commands of its roles";
+    name =
+      "the desktop receives the key bindings, the start commands"
+      + " and the window rules of its roles";
     outcome = attrNames desktop.reception.structure.fields;
     expectation = [
       "key_bindings"
       "start_commands"
+      "window_rules"
     ];
   }
   {
@@ -224,5 +392,50 @@ in
         "x11"
       ];
     };
+  }
+  {
+    name = "a desktop offers no commands that switch the display off and on until it states them";
+    outcome = filling {
+      type = desktop.interface.fields.display.type;
+      value = { };
+    };
+    expectation.power = null;
+  }
+  {
+    name = "a desktop that states the power of its displays names a command for each switch";
+    outcome = map (power_error: power_error.variant) (
+      type.errors {
+        type = desktop.interface.fields.display.type;
+        value.power.deactivation = "/bin/displays-off";
+      }
+    );
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a window rule tiles its window at a free position and keeps its opacity by default";
+    outcome = head (fill { window_rules = [ { class = "kitty"; } ]; }).window_rules;
+    expectation = {
+      class = "kitty";
+      arrangement = "tiled_window";
+      position = "free_position";
+      opacity = null;
+    };
+  }
+  {
+    name = "a window rule tiles or floats its window, never anything else";
+    outcome = errors {
+      window_rules = [
+        {
+          class = "kitty";
+          arrangement = "floating";
+        }
+      ];
+    };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a window rule without its class misses a field";
+    outcome = errors { window_rules = [ { position = "centered_position"; } ]; };
+    expectation = [ "field_absence" ];
   }
 ]

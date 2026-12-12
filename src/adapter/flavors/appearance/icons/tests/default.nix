@@ -12,6 +12,11 @@ let
       }
     );
   marker_name = marker: marker.name;
+  package = derivation {
+    name = "theme";
+    system = "x86_64-linux";
+    builder = "/bin/sh";
+  };
 in
 [
   {
@@ -35,21 +40,47 @@ in
     expectation = null;
   }
   {
-    name = "the interface of the icons states the name of their theme";
-    outcome = errors icons.interface { name = "Papirus-Dark"; };
+    name = "the interface of the icons states the name of their theme and its package";
+    outcome = errors icons.interface {
+      name = "Papirus-Dark";
+      inherit package;
+    };
     expectation = [ ];
   }
   {
     name = "the interface of the icons without its name misses a field";
-    outcome = errors icons.interface { };
+    outcome = errors icons.interface { inherit package; };
     expectation = [ "field_absence" ];
   }
   {
-    name = "the icons offer no file or package of a program";
+    name = "the package of the icons is a derivation, never a text";
     outcome = errors icons.interface {
       name = "Papirus-Dark";
       package = "/nix/store/papirus";
     };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the icons offer no file of a program";
+    outcome = errors icons.interface {
+      name = "Papirus-Dark";
+      inherit package;
+      files.gtk = "/icons/gtk.css";
+    };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "the icons read the theme of their user where the flavor states one";
+    outcome = icons.dependencies.theme.variant;
+    expectation = "option";
+  }
+  {
+    name = "the icons take an exception of the appearance, empty by default";
+    outcome =
+      (cymenixos.filling {
+        type = icons.settings;
+        value = { };
+      }).appearance.theme.presence;
+    expectation = null;
   }
 ]

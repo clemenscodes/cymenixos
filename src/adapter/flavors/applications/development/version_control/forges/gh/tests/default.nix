@@ -39,6 +39,20 @@ let
     inherit key;
   };
   dashboard_template = readFile ../foreign_code/gh-dash.yml;
+  configuration_source =
+    assembly: fixture.file_source ".config/gh/config.yml" assembly.contributions;
+  protocol_instance = instance {
+    applications.development.version_control = version_control // {
+      forges = {
+        adapter = [ "gh" ];
+        protocol = "ssh";
+      };
+    };
+    inherit key;
+  };
+  configuration_file =
+    protocol_text:
+    "${writeText "config.yml" "%YAML 1.1\n---\n${protocol_text}version: 1\n"}";
   dashboard_text =
     palette: cymenixos.appearance.palette_text palette dashboard_template;
   dashboard_file = palette: writeText "config.yml" (dashboard_text palette);
@@ -55,7 +69,10 @@ let
     value = { };
   };
   flavor_palette =
-    (theme_adapter.implementation { settings = theme_settings; }).interface.palette;
+    (theme_adapter.implementation {
+      node.shape.corner_radius = null;
+      settings = theme_settings;
+    }).interface.palette;
   exception_palette = flavor_palette // {
     accent = "#ff0000";
   };
@@ -193,6 +210,16 @@ in
     name = "a package of gh is a derivation, never a text";
     outcome = settings_errors { packages.command_line = "gh"; };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "gh leaves the protocol to itself by default";
+    outcome = configuration_source plain_instance;
+    expectation = configuration_file "";
+  }
+  {
+    name = "the protocol of the forges reaches the configuration of gh";
+    outcome = configuration_source protocol_instance;
+    expectation = configuration_file "git_protocol: ssh\n";
   }
   {
     name = "an editor is no setting of gh, which starts that of the session";

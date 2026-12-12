@@ -413,7 +413,7 @@ system
     firmware
       platform                       port    (bios, uefi, libreboot, raspberry_pi)
   startup                                    none where a host starts the machine
-    bootloader                       port    (grub_libreboot, grub_bios, grub_efi, limine)
+    bootloader                       port    (grub_libreboot, grub_bios, grub_efi, limine, linux_unlocker)
     signature                        Option  (unified_kernel_image)
   storage                            port    (linux) the root by its pool, its partition and its file system
     pools.(pool)                     port    (gpt, mbr, iso9660) entire disks by their roles
@@ -632,7 +632,16 @@ platform Linux.
 `system.hardware.firmware.platform` is a fact of the machine, such as `bios`, `uefi`, `libreboot` or
 `raspberry_pi`, and never a choice. An adapter of the bootloader depends on it: `grub_bios`
 requires `bios`, `grub_libreboot` requires `libreboot`, `grub_efi` requires `uefi`, and `limine`
-takes `bios` and `uefi`. A bootloader that does not fit the firmware is an error of the evaluation.
+takes `bios` and `uefi`, and `linux_unlocker` requires a firmware that starts a kernel of its own
+flash, as Libreboot with its payload `unlocker`. A bootloader that does not fit the firmware is an
+error of the evaluation.
+
+A machine whose whole disk is encrypted has no plaintext bootloader on its disk: `linux_unlocker`
+states a kernel and an initramfs as the `payload` of its interface, the flash puts them in place of
+GRUB, and that unlocker asks the passphrase and the cards of the policy, mixes in the digest of the
+flash where the policy names the factor `firmware`, opens the disk, reads the menu the transition
+wrote onto the volume of the boot files and starts the chosen entry through kexec with the key
+handed to its initramfs.
 
 Which firmware can start a disk is a property of the disk, since only what is on the disk decides
 it, and every machine decides itself whether its disk has an EFI system partition, as the owner
@@ -1196,9 +1205,11 @@ NetworkManager, as the README of the packages of the platform states with every 
 without it.
 
 The stack of authentication receives every factor and every participant by its kind and the
-settings of its kind, never by a module of its tool: a factor `u2f` or `yubico_otp`, a participant
-`keyring`, `account_services` or `session_registration`. Its adapter `linux_pam` chooses the
-module of PAM and its arguments for every kind itself.
+settings of its kind: a factor `u2f` or `yubico_otp`, a participant `keyring`,
+`runtime_directory`, `session_environment` or `session_registration`. On Linux, every factor and
+every participant whose kind is the tool of its contributor also names the module of PAM of that
+tool, as the structures of the platform state, so `linux_pam` knows no tool of another adapter and
+chooses only the arguments of every kind.
 
 ## Permissions
 

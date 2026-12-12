@@ -18,7 +18,10 @@ port {
     theme = type.option (type.adapter appearance.theme);
     cursor = type.option (type.adapter appearance.cursor);
     icons = type.option (type.adapter appearance.icons);
-    fonts.text = type.option (type.adapter appearance.fonts.text);
+    fonts = {
+      text = type.option (type.adapter appearance.fonts.text);
+      monospace = type.option (type.adapter appearance.fonts.monospace);
+    };
     desktop = type.option (type.adapter session.desktop);
   };
   settings = structure "toolkit" {

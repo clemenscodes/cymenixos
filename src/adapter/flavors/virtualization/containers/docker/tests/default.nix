@@ -74,6 +74,9 @@ let
   account_hierarchy = received_value { } "base.hierarchy";
   authorization_key = "security.authorization";
   machine_authorization = received_value machine_arguments authorization_key;
+  daemon_source =
+    arguments:
+    (head (received_value arguments "base.hierarchy").configuration_files).source;
   setting_variants =
     value:
     map (settings_error: settings_error.variant) (
@@ -82,6 +85,16 @@ let
         inherit value;
       }
     );
+  subnet_errors =
+    subnets:
+    let
+      result = outcome {
+        engine = machine_engine // {
+          network = { inherit subnets; };
+        };
+      };
+    in
+    map (entry: entry.variant) result.errors;
 in
 [
   {
@@ -129,6 +142,7 @@ in
     expectation = [
       "flavors.(flavor).security.authorization"
       "flavors.(flavor).startup.init"
+      "flavors.(flavor).network.protection.firewall"
       "flavors.(flavor).base.hierarchy"
     ];
   }
@@ -202,6 +216,7 @@ in
       false
       false
       false
+      false
     ];
   }
   {
@@ -231,5 +246,75 @@ in
     name = "a setting that docker does not declare is refused";
     outcome = setting_variants { storage_driver = "overlay2"; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "docker of the machine hands its bridge docker0 to the firewall";
+    outcome =
+      (received_value machine_arguments "network.protection.firewall").bridges;
+    expectation = [ "docker0" ];
+  }
+  {
+    name = "docker restores no containers across a restart by default";
+    outcome =
+      (filling {
+        type = docker.settings;
+        value = { };
+      }).restoration;
+    expectation = "omission";
+  }
+  {
+    name = "a restoration of the containers changes the file of the daemon";
+    outcome =
+      daemon_source machine_arguments == daemon_source (
+        machine_arguments
+        // {
+          settings.restoration = "activation";
+        }
+      );
+    expectation = false;
+  }
+  {
+    name = "a subnet of the engine changes the file of the daemon";
+    outcome =
+      daemon_source machine_arguments == daemon_source {
+        engine = machine_engine // {
+          network.subnets = [
+            {
+              address = "172.18.0.0/16";
+              gateway = "172.18.0.1";
+            }
+          ];
+        };
+      };
+    expectation = false;
+  }
+  {
+    name = "a second subnet of docker is refused, since docker0 takes one address";
+    outcome = subnet_errors [
+      {
+        address = "172.18.0.0/16";
+        gateway = "172.18.0.1";
+      }
+      {
+        address = "172.19.0.0/16";
+        gateway = "172.19.0.1";
+      }
+    ];
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a subnet of version 6 of docker is refused";
+    outcome = subnet_errors [
+      {
+        address = "fd00:d0c::/64";
+        gateway = "fd00:d0c::1";
+      }
+    ];
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a restoration that docker merely hopes for is no state";
+    outcome = setting_variants { restoration = "hope"; };
+    expectation = [ "type_mismatch" ];
   }
 ]

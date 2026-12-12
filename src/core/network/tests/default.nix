@@ -52,6 +52,34 @@ in
     expectation = null;
   }
   {
+    name = "an opening of the firewall states no range and admits every source by default";
+    outcome =
+      let
+        filled_opening = filling {
+          type = core.network.structures.firewall.opening;
+          value = dns_opening;
+        };
+      in
+      {
+        inherit (filled_opening) range sources;
+      };
+    expectation = {
+      range = null;
+      sources = [ ];
+    };
+  }
+  {
+    name = "an opening of a range from its first to its last port conforms";
+    outcome = opening_variants {
+      protocol = "user_datagram_protocol";
+      range = {
+        first = 60000;
+        last = 61000;
+      };
+    };
+    expectation = [ ];
+  }
+  {
     name = "an opening bound to an interface or to its prefix conforms";
     outcome = map opening_variants [
       (dns_opening // { interface = "virbr0"; })
@@ -129,6 +157,7 @@ in
       value = { };
     };
     expectation = {
+      start = "automatic";
       priority = 0;
       addressing = {
         internet_protocol_version_4 = "automatic";

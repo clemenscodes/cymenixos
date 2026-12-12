@@ -1,7 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins) readFile replaceStrings;
-  inherit (packages) lib starship writeText;
+  inherit (packages) lib writeText;
   inherit (lib) getExe;
   inherit (cymenixos)
     account_home
@@ -10,15 +10,14 @@ let
     packages
     ports
     process
+    structure
+    type
     ;
+  inherit (structure) field;
   inherit (ports.flavors.session) shell;
   inherit (ports) preferences;
   initialization_template = readFile ./foreign_code/initialization.zsh;
-  initialization =
-    replaceStrings [ "@starship@" ] [ "${starship}" ]
-      initialization_template;
   configuration_template = readFile ./foreign_code/starship.toml;
-  rendering = process.invocation (getExe starship) [ "prompt" ];
   palette_template = readFile ./foreign_code/palette.toml;
   terminal_palette = readFile ./foreign_code/terminal_palette.toml;
 in
@@ -29,14 +28,24 @@ adapter {
     shell
     preferences
   ];
+  settings = structure "starship" {
+    package = field type.derivation { default = packages.starship; };
+    configuration = field type.text { default = ""; };
+  };
   implementation =
     {
       node,
+      settings,
       dependencies,
       entries,
       ...
     }:
     let
+      starship = settings.package;
+      initialization =
+        replaceStrings [ "@starship@" ] [ "${starship}" ]
+          initialization_template;
+      rendering = process.invocation (getExe starship) [ "prompt" ];
       home = account_home entries.user;
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
@@ -54,7 +63,9 @@ adapter {
         else
           cymenixos.appearance.palette_text theme.palette palette_template;
       configuration_text =
-        replaceStrings [ "@palettes@" ] [ palette_text ]
+        replaceStrings
+          [ "@configuration@" "@palettes@" ]
+          [ settings.configuration palette_text ]
           configuration_template;
       configuration = writeText "starship.toml" configuration_text;
     in

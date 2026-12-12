@@ -8,19 +8,78 @@ let
     head
     elemAt
     genList
+    isString
     match
     parseDrvName
+    split
     ;
   inherit (cymenixos) packages;
   inherit (cymenixos.packages.lib) unique;
   node_path = "flavors/network/connection";
   networkmanager = cymenixos.tree.nodes.${node_path}.adapters.networkmanager;
+  filled_settings = cymenixos.filling {
+    type = networkmanager.settings;
+    value = { };
+  };
+  configuration_lines =
+    adapter_settings: path:
+    let
+      outcome = script_adapter.implementation {
+        node = {
+          managed_device_kinds = [ "wifi" ];
+          wifi = {
+            networks = { };
+            secret_file = null;
+          };
+          ethernet.networks = { };
+        };
+        settings = cymenixos.filling {
+          type = networkmanager.settings;
+          value = adapter_settings;
+        };
+        dependencies = {
+          name_resolution = null;
+          network_interfaces = null;
+        };
+        contributions = [ ];
+        collection = { };
+        entries.flavor = "desktop";
+        manifest = [ ];
+      };
+      files =
+        (receiver_contribution outcome "flavors.base.hierarchy").configuration_files;
+      path_presence = file: file.path == path;
+      inherit (head (filter path_presence files)) source;
+    in
+    filter isString (split "\n" source);
+  address_lines =
+    adapter_settings:
+    let
+      address_presence =
+        line:
+        match "(ethernet|wifi)[.](cloned-mac-address|scan-rand-mac-address)=.*" line
+        != null;
+    in
+    filter address_presence (
+      configuration_lines adapter_settings "/etc/NetworkManager/NetworkManager.conf"
+    );
+  supplicant_lines =
+    adapter_settings:
+    let
+      supplicant_presence = line: match "(pmf|bgscan)=.*" line != null;
+    in
+    filter supplicant_presence (
+      configuration_lines adapter_settings "/etc/wpa_supplicant/wpa_supplicant.conf"
+    );
   home_network = {
     name = "home";
     passphrase = {
       file = "/run/secrets/home";
       variable = null;
     };
+    key_management = "pre_shared_key";
+    visibility = "broadcast";
+    start = "automatic";
     priority = 0;
     addressing = {
       internet_protocol_version_4 = "automatic";
@@ -43,7 +102,7 @@ let
         };
         ethernet.networks = { };
       };
-      settings = { };
+      settings = filled_settings;
       dependencies = {
         name_resolution = null;
         network_interfaces = null;
@@ -103,6 +162,7 @@ let
   inherit (cymenixos.packages.lib.generators) toINI;
   script_packages = packages // {
     writeShellApplication = program: "/${program.name}\n${program.text}";
+    writeText = name: text: "/${name}\n${text}";
     formats.ini = _: { generate = name: value: "/${name}\n${toINI { } value}"; };
   };
   script_adapter = import ../. {
@@ -141,7 +201,7 @@ let
           };
           ethernet.networks = { };
         };
-        settings = { };
+        settings = filled_settings;
         dependencies = {
           name_resolution = null;
           network_interfaces = null;
@@ -164,11 +224,12 @@ let
         secret_file = null;
       };
       ethernet.networks.wired = {
+        start = "automatic";
         priority = 30;
         inherit (home_network) addressing;
       };
     };
-    settings = { };
+    settings = filled_settings;
     dependencies = {
       name_resolution = null;
       network_interfaces = null;
@@ -398,6 +459,27 @@ in
     ];
   }
   {
+    name = "a networkmanager realizes connecting and configuring through its actions of polkit";
+    outcome = (authorization everything).realizations;
+    expectation = [
+      {
+        resource_name = "network_connections";
+        actions = [ "connect" ];
+        action_identities = [ "org.freedesktop.NetworkManager.network-control" ];
+      }
+      {
+        resource_name = "network_connections";
+        actions = [ "configure" ];
+        action_identities = [
+          "org.freedesktop.NetworkManager.settings.modify.system"
+          "org.freedesktop.NetworkManager.settings.modify.own"
+          "org.freedesktop.NetworkManager.enable-disable-network"
+          "org.freedesktop.NetworkManager.enable-disable-wifi"
+        ];
+      }
+    ];
+  }
+  {
     name = "a networkmanager trusts no group beside the grants";
     outcome = map provider_name (authorization everything).providers;
     expectation = [
@@ -540,5 +622,83 @@ in
       "--no-daemon"
       "--debug"
     ];
+  }
+  {
+    name = "a networkmanager keeps the hardware address and hides it while it scans";
+    outcome = address_lines { };
+    expectation = [
+      "ethernet.cloned-mac-address=preserve"
+      "wifi.cloned-mac-address=preserve"
+      "wifi.scan-rand-mac-address=true"
+    ];
+  }
+  {
+    name = "a declared hardware address reaches the configuration of NetworkManager";
+    outcome = address_lines {
+      hardware_address = {
+        ethernet = "stability";
+        wifi = "randomization";
+        scan = "permanence";
+      };
+    };
+    expectation = [
+      "ethernet.cloned-mac-address=stable"
+      "wifi.cloned-mac-address=random"
+      "wifi.scan-rand-mac-address=false"
+    ];
+  }
+  {
+    name = "a supplicant protects no frame and scans in no background by default";
+    outcome = supplicant_lines { };
+    expectation = [ "pmf=0" ];
+  }
+  {
+    name = "a declared protection of frames and background scan reach the supplicant";
+    outcome = supplicant_lines {
+      supplicant = {
+        frame_protection = "option";
+        background_scan = {
+          threshold = -70;
+          intervals = {
+            weak_signal.milliseconds = 30000;
+            strong_signal.milliseconds = 3600000;
+          };
+        };
+      };
+    };
+    expectation = [
+      "pmf=1"
+      "bgscan=\"simple:30:-70:3600\""
+    ];
+  }
+  {
+    name = "a profile of WPA3 manages its key by SAE and a concealed network is hidden";
+    outcome = {
+      key = profile_pattern (
+        home_network // { key_management = "simultaneous_authentication_of_equals"; }
+      ) ".*key-mgmt=sae\n.*";
+      hidden = profile_pattern (
+        home_network // { visibility = "concealment"; }
+      ) ".*hidden=true\n.*";
+      broadcast = profile_pattern home_network ".*hidden=.*";
+    };
+    expectation = {
+      key = true;
+      hidden = true;
+      broadcast = false;
+    };
+  }
+  {
+    name = "a profile connects by itself by default and waits for a hand with a manual start";
+    outcome = {
+      automatic = profile_pattern home_network ".*autoconnect=true\n.*";
+      manual = profile_pattern (
+        home_network // { start = "manual"; }
+      ) ".*autoconnect=false\n.*";
+    };
+    expectation = {
+      automatic = true;
+      manual = true;
+    };
   }
 ]

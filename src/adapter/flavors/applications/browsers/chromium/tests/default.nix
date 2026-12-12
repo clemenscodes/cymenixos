@@ -186,13 +186,13 @@ in
     expectation = "";
   }
   {
-    name = "chromium installs nine extensions and the dictionary of its region by default";
+    name = "chromium installs no extension and the dictionary of its region by default";
     outcome = {
       extensions = length default_settings.extensions;
       inherit (default_settings) dictionaries;
     };
     expectation = {
-      extensions = 9;
+      extensions = 0;
       dictionaries = null;
     };
   }
@@ -265,6 +265,7 @@ in
     expectation.application = {
       command = "chromium";
       desktop_entry = "chromium-browser.desktop";
+      window_class = "chromium-browser";
       media_types = [
         "x-scheme-handler/http"
         "x-scheme-handler/https"

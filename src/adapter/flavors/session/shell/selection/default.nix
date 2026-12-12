@@ -8,6 +8,11 @@ let
     structure
     type
     ;
+  inherit (structure) field;
+  pickers = structure "selection pickers" {
+    files = field type.text { };
+    lines = field type.text { };
+  };
 in
 port {
   adapters = cardinality.list;
@@ -15,8 +20,13 @@ port {
   markers = [ cymenixos.authority.account_marker ];
   dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
   settings = structure "selection" {
-    appearance = structure.field cymenixos.appearance.structures.exception {
+    default_selector = field (type.option type.selection) { default = null; };
+    appearance = field cymenixos.appearance.structures.exception {
       default = { };
     };
+  };
+  interface = structure "selection interface" {
+    pickers = field pickers { };
+    default = field type.boolean { default = false; };
   };
 }

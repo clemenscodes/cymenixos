@@ -180,6 +180,11 @@ in
         "kinds"
         "yubico_otp"
       ]
+      [
+        "kinds"
+        "yubico_otp"
+        "client"
+      ]
     ];
   }
   {
@@ -198,6 +203,73 @@ in
         value = { };
       }).mode;
     expectation = "client";
+  }
+  {
+    name = "a factor of u2f shows no cue and passes nothing beyond its key file by default";
+    outcome = removeAttrs (filling {
+      type = authentication.kinds.factor.u2f;
+      value.key_file = "/etc/u2f_keys";
+    }) [ "key_file" ];
+    expectation = {
+      cue = "omission";
+      verification = {
+        pin = null;
+        user = null;
+      };
+      origin = null;
+      unregistered_account = "refusal";
+    };
+  }
+  {
+    name = "a factor of u2f refuses a cue beside omission and display";
+    outcome = error_variants authentication.factor (
+      u2f_factor
+      // {
+        kinds.u2f = u2f_factor.kinds.u2f // {
+          cue = "sound";
+        };
+      }
+    );
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a factor of yubico otp as a client without its client is an error at it";
+    outcome = error_paths authentication.factor {
+      kind = "yubico_otp";
+      kinds.yubico_otp = { };
+    };
+    expectation = [
+      [
+        "kinds"
+        "yubico_otp"
+        "client"
+      ]
+    ];
+  }
+  {
+    name = "a factor of yubico otp as a client with its client conforms";
+    outcome = error_variants authentication.factor {
+      kind = "yubico_otp";
+      kinds.yubico_otp.client = {
+        identifier = "16";
+        key_file = "/etc/yubikey_mappings";
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a challenge response of yubico otp that names a client is an error at it";
+    outcome = error_variants authentication.factor {
+      kind = "yubico_otp";
+      kinds.yubico_otp = {
+        mode = "challenge_response";
+        client = {
+          identifier = "16";
+          key_file = "/etc/yubikey_mappings";
+        };
+      };
+    };
+    expectation = [ "variant_field_excess" ];
   }
   {
     name = "a factor of yubico otp refuses a mode beside its two modes";

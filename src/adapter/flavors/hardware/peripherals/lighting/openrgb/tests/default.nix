@@ -1,20 +1,24 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrValues
+    baseNameOf
     concatStringsSep
     filter
     head
     match
+    toJSON
     ;
   inherit (cymenixos) filling type;
+  inherit (cymenixos.packages) writeText;
   node = cymenixos.tree.nodes."flavors/hardware/peripherals/lighting";
   inherit (node.adapters) openrgb;
   memory = {
     controller.name = "Corsair Dominator Titanium RGB DDR5";
     looks.illumination.effect = "Rainbow Wave";
   };
-  outcome =
-    port_value: value:
+  dependency_outcome =
+    dependencies: port_value: value:
     openrgb.implementation {
       node = filling {
         type = node.port.settings;
@@ -25,7 +29,7 @@ let
         inherit value;
       };
       contributions = [ ];
-      dependencies = { };
+      inherit dependencies;
       collection = { };
       entries = {
         flavor = "desktop";
@@ -34,7 +38,70 @@ let
       manifest = { };
       context = { };
     };
+  outcome = dependency_outcome { theme = null; };
   plain_outcome = outcome { devices = { inherit memory; }; } { };
+  palette = {
+    accent = "#8aadf4";
+    shadow = "#181926";
+  };
+  themed_outcome = dependency_outcome { theme.palette = palette; };
+  board = {
+    controller.name = "MSI B460M PRO-VDH WIFI (MS-7C83)";
+    looks = {
+      illumination.effect = "Static";
+      darkness.effect = "Static";
+    };
+  };
+  board_look = colors: {
+    effect = "Static";
+    inherit colors;
+    speed_percent = null;
+    brightness_percent = null;
+    direction = null;
+  };
+  board_document = illumination: darkness: {
+    servers = [
+      {
+        host = "127.0.0.1";
+        port = 6742;
+      }
+    ];
+    devices = [
+      {
+        controller = {
+          name = "MSI B460M PRO-VDH WIFI (MS-7C83)";
+          serial = null;
+        };
+        looks = {
+          illumination = board_look illumination;
+          darkness = board_look darkness;
+        };
+        zones = [ ];
+      }
+    ];
+  };
+  document_source = document: "${writeText "lighting.json" (toJSON document)}";
+  configuration_source =
+    implementation:
+    (head (received_value implementation "base.hierarchy").configuration_files)
+    .source;
+  board_value = {
+    devices = { inherit board; };
+  };
+  stated_board_value = {
+    devices.board = board // {
+      looks = {
+        illumination = {
+          effect = "Static";
+          colors = [ "FF0000" ];
+        };
+        darkness.effect = "Static";
+      };
+    };
+  };
+  declined_board_value = board_value // {
+    appearance.theme.presence = "absence";
+  };
   receiver_match = key: contribution: contribution.receiver.key == key;
   port_key = key: "flavors.(flavor).${key}";
   received_value =
@@ -247,6 +314,15 @@ in
     };
   }
   {
+    name = "openrgb offers the status, the toggle and the brightness of its client as commands";
+    outcome = map baseNameOf (attrValues plain_outcome.interface.commands);
+    expectation = [
+      "lighting brightness"
+      "lighting status"
+      "lighting toggle"
+    ];
+  }
+  {
     name = "a flavor without a schedule gives the task scheduler no task";
     outcome = (received_value plain_outcome "services.task_scheduler").tasks;
     expectation = [ ];
@@ -302,6 +378,34 @@ in
         ];
       }
     ];
+  }
+  {
+    name = "a look without colors keeps them empty without a theme";
+    outcome = configuration_source (outcome board_value { });
+    expectation = document_source (board_document [ ] [ ]);
+  }
+  {
+    name = "the accent of the theme lights a look without colors and its shadow darkens it";
+    outcome = configuration_source (themed_outcome board_value { });
+    expectation = document_source (board_document [ "8aadf4" ] [ "181926" ]);
+  }
+  {
+    name = "the colors a look states win over the theme";
+    outcome = configuration_source (themed_outcome stated_board_value { });
+    expectation = document_source (board_document [ "FF0000" ] [ "181926" ]);
+  }
+  {
+    name = "an exception that declines the theme keeps the looks without colors";
+    outcome = configuration_source (themed_outcome declined_board_value { });
+    expectation = document_source (board_document [ ] [ ]);
+  }
+  {
+    name = "an exception of the theme without a theme is an error";
+    outcome =
+      map (concern_error: concern_error.variant)
+        (outcome (board_value // { appearance.theme.palette.accent = "#ffffff"; }) { })
+        .errors;
+    expectation = [ "concern_absence" ];
   }
   {
     name = "the server listens on the port 6742 by default";

@@ -6,14 +6,19 @@ YubiKey and most other smart cards need, and `gpg` and `ykman` share the key thr
 built with polkit, runs as root and responds on the socket below `/run/pcscd`, a directory the
 activation creates; it queries polkit for every account that reaches a reader or a card, and the
 authorization, which receives the actions of pcsclite, admits exactly the accounts with a grant
-of `smart_card.use`. Its package and the driver are programs of the generation.
+of `smart_card.use`. Its package and the driver are programs of the generation. Its interface
+states the `access` `shared_daemon`, since the daemon keeps every reader and shares every card.
 
-It writes `/etc/gnupg/scdaemon.conf`, the system configuration that scdaemon of GnuPG 2.4 reads
-before the one of its home, with `disable-ccid` and `pcsc-shared`, so every scdaemon of every home
-and of every keyring of a program, also one that starts before the home of its account is placed,
-reaches the card through pcscd in shared mode and never claims the reader through its own driver of
-CCID or keeps the card for itself alone. So PKCS#11, such as the races of the cards of `cymenixos` and
-the signature of the boot, reaches the card while gpg uses it. The manual of scdaemon calls
-`pcsc-shared` somewhat dangerous, since scdaemon caches what it read from the card; for a YubiKey in
-shared mode, scdaemon 2.4.9 checks before every use whether another program selected another
-application on the card and selects its own again.
+It realizes the use of a smart card, `smart_card.use`, for the authorization through the actions
+of polkit that pcsclite governs, `org.debian.pcsc-lite.access_pcsc` and
+`org.debian.pcsc-lite.access_card`, so the authorization knows no action of this tool.
+
+It writes no configuration of a program that reaches the card. A program with a driver of its
+own, such as scdaemon of GnuPG, reads the `access` of this port through its own port and leaves
+the reader to the daemon itself, as a key agent does with `disable-ccid` and `pcsc-shared` in the
+`scdaemon.conf` of the home of its account. No program that runs as root starts an scdaemon that
+reads `/etc/gnupg/scdaemon.conf`: the race of the cards of `cymenixos` reaches the card through
+PKCS#11 and this daemon, its `card-pinentry` reaches only the agent of the person, and the
+signature of the boot files writes these two options into the temporary home of its own GnuPG. So
+the machine has no such file, and an agent that declines the smart card with `smart_card.presence =
+"absence"` really reaches the card on its own.

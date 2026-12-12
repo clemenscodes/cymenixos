@@ -151,7 +151,10 @@ let
       default_flavor = "desktop";
       desktop = service_flavor;
       gaming = service_flavor // {
-        applications.remote.shell.adapter = [ "openssh" ];
+        applications.remote.shell = {
+          adapter = [ "openssh" ];
+          agent = { };
+        };
       };
     };
     preferences.alice.applications.keys.agent.adapter = "gnupg";

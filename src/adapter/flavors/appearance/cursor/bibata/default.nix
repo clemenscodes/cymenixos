@@ -59,7 +59,7 @@ adapter {
       ];
     in
     {
-      interface = { inherit name size; };
+      interface = { inherit name size package; };
       contributions = [
         (contribution preferences {
           programs = [ package ];

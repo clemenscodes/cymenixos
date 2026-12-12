@@ -2,21 +2,25 @@
 let
   inherit (packages)
     hyprland
-    hyprlock
     lib
     runCommand
     writeTextFile
+    xdg-desktop-portal-hyprland
     xwayland
     ;
   inherit (lib) hiPrio optional;
+  start = {
+    desktop_entry = "hyprland.desktop";
+    command = "/usr/bin/start-hyprland --no-nixgl --path /usr/bin/Hyprland";
+  };
   session_entry = hiPrio (writeTextFile {
     name = "hyprland-session";
-    destination = "/share/wayland-sessions/hyprland.desktop";
+    destination = "/share/wayland-sessions/${start.desktop_entry}";
     text = ''
       [Desktop Entry]
       Name=Hyprland
       Comment=An intelligent dynamic tiling Wayland compositor
-      Exec=/usr/bin/start-hyprland --no-nixgl --path /usr/bin/Hyprland
+      Exec=${start.command}
       Type=Application
       DesktopNames=Hyprland
     '';
@@ -38,9 +42,11 @@ let
     type
     ;
   inherit (structure) field;
-  lock_service = screen_lock: {
-    name = screen_lock.meta.mainProgram;
-    session = null;
+  portal_backend = package: {
+    inherit package;
+    name = "hyprland";
+    desktop = "hyprland";
+    interfaces = [ ];
   };
 in
 adapter {
@@ -48,17 +54,19 @@ adapter {
   name = "hyprland";
   receivers = [
     ports.flavors.base.hierarchy
-    ports.flavors.security.authentication.stack
+    ports.flavors.display.portals
   ];
   settings = structure "hyprland" {
     package = field type.derivation { default = hyprland; };
-    screen_lock = field (type.option type.derivation) { default = hyprlock; };
+    portal = field (type.option type.derivation) {
+      default = xdg-desktop-portal-hyprland;
+    };
   };
   implementation =
     { settings, ... }:
     let
-      inherit (settings) package screen_lock;
-      screen_locks = optional (screen_lock != null) screen_lock;
+      inherit (settings) package portal;
+      portal_backends = map portal_backend (optional (portal != null) portal);
       wrapper = capability_wrapper {
         name = "Hyprland";
         program = "${package}/bin/Hyprland";
@@ -71,18 +79,18 @@ adapter {
       };
     in
     {
+      interface = { inherit start; };
       contributions = [
         (contribution ports.flavors.base.hierarchy {
           programs = [
             session_entry
             (session_free_package package)
             xwayland
-          ]
-          ++ screen_locks;
+          ];
           privileged_programs = [ privileged_program ];
         })
-        (contribution ports.flavors.security.authentication.stack {
-          services = map lock_service screen_locks;
+        (contribution ports.flavors.display.portals {
+          backends = portal_backends;
         })
       ];
     };

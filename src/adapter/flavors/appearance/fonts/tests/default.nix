@@ -29,6 +29,7 @@ in
     outcome = attrNames fonts.dependencies.fonts;
     expectation = [
       "monospace"
+      "serif"
       "symbols"
       "text"
     ];
@@ -40,6 +41,10 @@ in
       monospace = {
         variant = "option";
         port = "flavors.(flavor).appearance.fonts.monospace";
+      };
+      serif = {
+        variant = "option";
+        port = "flavors.(flavor).appearance.fonts.serif";
       };
       symbols = {
         variant = "option";

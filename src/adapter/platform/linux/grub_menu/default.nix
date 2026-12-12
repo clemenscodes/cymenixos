@@ -37,7 +37,11 @@ let
   inherit (structure) field list_field;
   inherit (cymenixos) packages;
   archive = early_archive { inherit packages process storage; };
-  appearance = import ./appearance { inherit packages process; };
+  appearance = import ./appearance {
+    inherit packages process;
+    inherit (cymenixos.appearance) palette_text;
+  };
+  appearance_exception = cymenixos.appearance.structures.exception.fields;
   signature = import ./signature { inherit packages process; };
   enrollment = import ./enrollment { inherit packages process; };
   load_option = import ./load_option { inherit packages; };
@@ -57,8 +61,8 @@ let
         "mount_point"
       ];
       expectation =
-        "a file system of the boot files that declares its identity, the uuid of ext4 or btrfs,"
-        + " the volume_identifier of vfat or the pool of ZFS, by which GRUB finds it";
+        "a file system of the boot files that states the identity by which GRUB"
+        + " finds it";
       finding = "the file system at ${mount_point} without an identity";
     };
   placement_error =
@@ -125,28 +129,62 @@ let
   firmware_settings = structure "grub firmware" {
     confirmed_drivers = list_field type.text;
   };
+  menu_color_settings = structure "grub menu colors" {
+    normal = field (type.option type.text) { default = null; };
+    highlight = field (type.option type.text) { default = null; };
+  };
+  color_settings = structure "grub colors" {
+    normal = field (type.option type.text) { default = null; };
+    highlight = field (type.option type.text) { default = null; };
+    menu = field menu_color_settings { default = { }; };
+  };
   appearance_settings = structure "grub appearance" {
+    colors = field color_settings { default = { }; };
     graphics_modes = list_field type.text;
     font = field (type.option type.text) { default = null; };
     background_image = field (type.option type.text) { default = null; };
-    theme = field (type.option theme) { default = null; };
+    menu_theme = field (type.option theme) { default = null; };
+    inherit (appearance_exception) theme fonts;
+  };
+  presence_type = type.enumeration [
+    "inclusion"
+    "omission"
+  ];
+  firmware_setup_settings = structure "grub firmware setup entry" {
+    presence = field presence_type { default = "inclusion"; };
+    title = field type.text { default = "Firmware setup"; };
+  };
+  restart_settings = structure "grub restart entry" {
+    presence = field presence_type { default = "inclusion"; };
+    title = field type.text { default = "Restart"; };
+  };
+  entry_settings = structure "grub menu entries" {
+    firmware_setup = field firmware_setup_settings { default = { }; };
+    restart = field restart_settings { default = { }; };
+  };
+  fallback_settings = structure "grub fallback" {
+    depth = field type.integer { default = 9; };
+  };
+  menu_settings = structure "grub menu" {
+    fallback = field fallback_settings { default = { }; };
+    entries = field entry_settings { default = { }; };
   };
   submenu_text = entry: ''
     submenu "${entry.title}" {
       configfile ${entry.menu_path}
     }
   '';
-  firmware_setup_text = ''
-    menuentry "Firmware setup" {
+  firmware_setup_text = title: ''
+    menuentry "${title}" {
       if [ "$grub_platform" = "efi" ]; then
         fwsetup
       fi
-      echo "The firmware offers no setup that GRUB can open."
+      echo "grub: no firmware setup"
       sleep 5
     }
   '';
-  restart_text = ''
-    menuentry "Restart" --id restart {
+  restart_text = title: ''
+    menuentry "${title}" --id restart {
       reboot
     }
   '';
@@ -212,6 +250,7 @@ let
       node,
       settings,
       contributions,
+      dependencies,
       efi_signer ? null,
       efi_certificates ? [ ],
       efi_system_directory ? null,
@@ -374,21 +413,52 @@ let
         inherit early_files menu_location;
         boot_directory = files.directory;
       };
+      default_flavor = dependencies.flavors.settings.default_flavor;
+      theme_concern = cymenixos.concern {
+        port = cymenixos.ports.flavors.appearance.theme;
+        interface = dependencies.themes.${default_flavor} or null;
+        exception = settings.appearance.theme;
+        path = [
+          "appearance"
+          "theme"
+        ];
+      };
+      font_concern = cymenixos.concern {
+        port = cymenixos.ports.flavors.appearance.fonts.monospace;
+        interface = dependencies.fonts.monospace.${default_flavor} or null;
+        exception = settings.appearance.fonts.monospace;
+        path = [
+          "appearance"
+          "fonts"
+          "monospace"
+        ];
+      };
       look = appearance {
         inherit menu_location;
         settings = settings.appearance;
+        theme = theme_concern.value;
+        font = font_concern.value;
         boot_directory = files.directory;
       };
-      firmware_setup_count = if firmware_setup then 1 else 0;
+      inherit (settings.menu) entries fallback;
+      firmware_setup_presence =
+        firmware_setup && entries.firmware_setup.presence == "inclusion";
+      restart_presence = entries.restart.presence == "inclusion";
+      firmware_setup_count = if firmware_setup_presence then 1 else 0;
+      restart_count = if restart_presence then 1 else 0;
       restart_index = length settings.submenus + firmware_setup_count;
-      leading_count = restart_index + 1;
-      fallback_indices = genList (index: toString (leading_count + index + 1)) 9 ++ [
-        (toString restart_index)
-      ];
+      leading_count = restart_index + restart_count;
+      later_indices = genList (
+        index: toString (leading_count + index + 1)
+      ) fallback.depth;
+      fallback_indices =
+        later_indices ++ optional restart_presence (toString restart_index);
       next_fallback = concatStringsSep " " (
         [ (toString leading_count) ] ++ fallback_indices
       );
-      fallback_line = "set fallback=\"${concatStringsSep " " fallback_indices}\"\n";
+      fallback_line = optionalString (fallback_indices != [ ]) ''
+        set fallback="${concatStringsSep " " fallback_indices}"
+      '';
       default_line = optionalString (leading_count != 0) ''
         set default=${toString leading_count}
       '';
@@ -549,7 +619,9 @@ let
     in
     {
       errors =
-        placement_errors
+        theme_concern.errors
+        ++ font_concern.errors
+        ++ placement_errors
         ++ firmware_entry_errors
         ++ firmware_collision_errors
         ++ early_archive_errors
@@ -569,8 +641,10 @@ let
             + default_line
             + look.text
             + concatMapStrings submenu_text settings.submenus
-            + optionalString firmware_setup firmware_setup_text
-            + restart_text;
+            + optionalString firmware_setup_presence (
+              firmware_setup_text entries.firmware_setup.title
+            )
+            + optionalString restart_presence (restart_text entries.restart.title);
           entry_template = ''
             menuentry "@title@" --id @identifier@ {
             ${start_text}}
@@ -611,6 +685,7 @@ let
           "squashfs"
           "zfs"
         ];
+        pool_compatibilities.zfs = "grub";
         early_archive =
           if archive_part.writer == null then
             null
@@ -623,6 +698,7 @@ in
 {
   settings_fields = {
     submenus = list_field submenu;
+    menu = field menu_settings { default = { }; };
     appearance = field appearance_settings { default = { }; };
     entry_commands = list_field type.text;
     signature = field (type.option signature_settings) { default = null; };

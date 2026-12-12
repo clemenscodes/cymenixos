@@ -25,5 +25,6 @@ port {
   reception.presence = presence.requirement;
   interface = structure "authorization interface" {
     grants = structure.list_field permission.structures.grant_record;
+    mechanism = structure.field permission.structures.mechanism { };
   };
 }

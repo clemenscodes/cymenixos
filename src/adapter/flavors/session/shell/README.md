@@ -13,6 +13,14 @@ such as `/usr/bin/zsh`, which becomes the login shell of the account of its user
 its `package`, which the account database hands to the hierarchy as a program, so that path
 exists and `/etc/passwd` names no path of the store.
 
+Its setting `history` states the history every shell of a person keeps: its `size`, the entries
+the shell keeps and saves, its `scope`, `session` by default, where every session keeps its own
+history until it ends, or `account`, where every session of the account shares one history at
+once, and its `exclusions`, the lines it keeps out of the history, `consecutive_duplicate`, a line
+that repeats the line before, and `space_prefix`, a line that starts with a space, none by default.
+Its setting `line_editor` states the `key_map` of the editor of the command line, `emacs` or `vi`,
+none by default, where the shell chooses for itself. Every default is the one of the shell itself.
+
 It reads the theme of the appearance of its user, `flavors.(flavor).appearance.theme`, where the
 flavor has one, and its setting `appearance` is the exception of the appearance of
 `core.appearance` for it alone, which its adapter lays over the theme through `core.concern`.

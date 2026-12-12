@@ -86,15 +86,28 @@ flavors.desktop = {
   presence, such as `agetty`, or that states no login, leaves this need to no mechanism, and the
   adapter yields a mechanism absence at `login`.
 
-The service starts after the service of the login of its flavor, elogind, since the program of the
-active account asks that login, which answers only once it is on the bus of the system.
+The service starts after the service of the login of its flavor, since the program of the active
+account asks that login, which answers only once it is on the bus of the system.
 
 ## Its environment
 
-Before it starts Sunshine, `sunshine-sound` exports every variable of `/etc/environment`, the
-variables of the sessions of the machine, so Sunshine finds the drivers of the graphics through
-`GBM_BACKENDS_PATH` and `LD_LIBRARY_PATH` as a session does. Without them its capture creates no
-device of GBM, since libgbm of nixpkgs looks for its backends below `/run/opengl-driver` alone.
+The service of Sunshine receives the variables that the interface of every graphics device of its
+flavor states, `session_variables` of `flavors.(flavor).hardware.graphics.(device)`, merged as
+`session_environment` of the platform merges them, so a variable with a separator joins the values
+of every device. So Sunshine finds the drivers of the graphics through `GBM_BACKENDS_PATH` and
+`LD_LIBRARY_PATH` as a session does, and reads no file of the hierarchy. Without them its capture
+creates no device of GBM, since libgbm of nixpkgs looks for its backends below
+`/run/opengl-driver` alone.
+
+## Its language
+
+The web interface of Sunshine speaks the language of the region of its users,
+`flavors.(flavor).region`: where every user of the flavor states the same `language.code`, a step
+of every activation places a `sunshine.conf` with that `locale` in the configuration of the
+service account, before the files of its state. Where the users disagree, or the setting `region`
+of the port declines the region with a `presence` of `absence`, no file is placed, and Sunshine
+keeps its own language, English. A stated `language.code` in that setting replaces the one of the
+region.
 
 ## State
 

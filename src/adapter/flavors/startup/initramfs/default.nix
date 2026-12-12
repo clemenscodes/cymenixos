@@ -26,6 +26,10 @@ port {
   reception.structure = startup.structures.work.early;
   settings = structure "initramfs" {
     modules = field module_settings { default = { }; };
+    rescue = field (type.enumeration [
+      "omission"
+      "shell"
+    ]) { default = "omission"; };
   };
   interface = structure "initramfs interface" {
     image = field type.text { };

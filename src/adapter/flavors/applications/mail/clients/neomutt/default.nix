@@ -30,9 +30,11 @@ let
     lynx
     neomutt
     util-linux
+    xdg-utils
     writeText
     ;
   inherit (lib)
+    concatMapStrings
     defaultTo
     hasInfix
     optional
@@ -41,10 +43,18 @@ let
     removeSuffix
     splitString
     ;
-  inherit (structure) field;
+  inherit (structure) field option_field;
+  inherit (cymenixos.desktop.structures) chord;
+  inherit (cymenixos.process.structures) duration;
   inherit (ports) preferences;
   inherit (cymenixos.selection) default_interface;
-  inherit (ports.flavors.applications) documents media terminal;
+  inherit (cymenixos.region) time_pattern;
+  inherit (ports.flavors.applications)
+    documents
+    images
+    media
+    terminal
+    ;
   inherit (ports.flavors.applications.mail) clients synchronization;
   inherit (ports.flavors.session) desktop;
   default_command =
@@ -58,15 +68,50 @@ let
     "@lynx@"
     "@setsid@"
     "@gpg@"
+    "@xdg_open@"
   ];
   tool_programs = [
     "${lynx}/bin/lynx"
     "${util-linux}/bin/setsid"
     "${gnupg}/bin/gpg"
+    "${xdg-utils}/bin/xdg-open"
   ];
+  region_date_lines =
+    region:
+    let
+      inherit (region) clock;
+      date = defaultTo "%x" clock.patterns.date;
+      time = defaultTo "%X" (time_pattern clock);
+    in
+    [
+      "set date_format=\"${date} ${time}\""
+      "set locale=\"${region.formats.time}\""
+    ];
+  date_lines =
+    date_format: region:
+    if date_format != null then
+      [ "set date_format=\"${date_format}\"" ]
+    else if region != null then
+      region_date_lines region
+    else
+      [ ];
+  line_ending = line: "${line}\n";
+  line_text = concatMapStrings line_ending;
+  application =
+    terminal_command:
+    let
+      command_prefix = optionalString (
+        terminal_command != null
+      ) "${terminal_command} ";
+    in
+    {
+      command = "${command_prefix}neomutt";
+      desktop_entry = null;
+      media_types = [ ];
+    };
   mailcap_lines = splitString "\n" (readFile ./foreign_code/mailcap);
   mailcap =
-    role_commands:
+    role_commands: lynx_width: editor:
     let
       role_placeholders = attrNames role_commands;
       command_presence = placeholder: role_commands.${placeholder} != null;
@@ -78,8 +123,20 @@ let
       lines = filter line_presence mailcap_lines;
       role_command = placeholder: role_commands.${placeholder};
       role_programs = map role_command present_placeholders;
-      placeholders = tool_placeholders ++ present_placeholders;
-      programs = tool_programs ++ role_programs;
+      placeholders =
+        tool_placeholders
+        ++ [
+          "@lynx_width@"
+          "@editor@"
+        ]
+        ++ present_placeholders;
+      programs =
+        tool_programs
+        ++ [
+          lynx_width
+          editor
+        ]
+        ++ role_programs;
       mailcap_text = replaceStrings placeholders programs (
         concatStringsSep "\n" lines
       );
@@ -93,6 +150,8 @@ let
     "@account_file@"
     "@mailbox_directory@"
     "@submission_program@"
+    "@sidebar_visibility@"
+    "@sidebar_width@"
   ];
   configuration_placeholders = [
     "@inbox_macros@"
@@ -100,6 +159,10 @@ let
     "@primary_account_file@"
     "@abook@"
     "@file@"
+    "@deletion@"
+    "@checking_interval@"
+    "@editor@"
+    "@date_settings@"
   ];
   theme_template = readFile ./foreign_code/theme.neomuttrc;
   theme_configuration =
@@ -114,13 +177,31 @@ let
     source = "${theme_configuration theme.palette}";
   };
   account_file = account: ".config/neomutt/${account.address}";
-  mail_binding = terminal_command: {
-    chord = {
-      modifiers = [ "SUPER" ];
-      key = "E";
-    };
+  mail_binding = launch_chord: terminal_command: {
+    chord = launch_chord;
     command = "${terminal_command} neomutt";
   };
+  lynx_width_argument =
+    width: optionalString (width != null) " -width=${toString width}";
+  chords = structure "neomutt chords" {
+    launch = option_field chord;
+  };
+  html = structure "neomutt html" {
+    width = option_field type.integer;
+  };
+  sidebar = structure "neomutt sidebar" {
+    visibility = field type.boolean { default = false; };
+    width = field type.integer { default = 30; };
+  };
+  deletion = structure "neomutt deletion" {
+    confirmation = field type.boolean { default = true; };
+  };
+  checking = structure "neomutt checking" {
+    interval = field duration { default.milliseconds = 5000; };
+  };
+  switch = state: if state then "yes" else "no";
+  deletion_answer = confirmation: if confirmation then "ask-yes" else "yes";
+  seconds = interval: toString (interval.milliseconds / 1000);
 in
 adapter {
   port = clients;
@@ -134,37 +215,58 @@ adapter {
     terminals = type.map (type.adapter terminal);
     documents.viewers = type.map (type.adapter documents.viewer);
     media.players = type.map (type.adapter media.player);
+    images.viewers = type.map (type.adapter images.viewer);
   };
   settings = structure "neomutt" {
     package = field type.derivation { default = neomutt; };
     terminal_command = field (type.option type.text) { default = null; };
+    editor_command = field (type.option type.text) { default = null; };
+    date_format = field (type.option type.text) { default = null; };
+    chords = field chords { default = { }; };
+    html = field html { default = { }; };
+    sidebar = field sidebar { default = { }; };
+    deletion = field deletion { default = { }; };
+    checking = field checking { default = { }; };
   };
   implementation =
     {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
       synchronizer = default_interface dependencies.synchronizers;
       synchronizer_presence = synchronizer != null;
       inherit (synchronizer) mailbox_directory submission_program;
-      inherit (dependencies.accounts) entries;
+      mail_entries = dependencies.accounts.entries;
       inherit (dependencies.accounts.settings) default_account;
-      accounts = attrValues entries;
+      accounts = attrValues mail_entries;
       account_count = length accounts;
-      primary_account = entries.${default_account};
+      primary_account = mail_entries.${default_account};
       terminal_program = default_command dependencies.terminals;
       document_viewers = dependencies.documents.viewers;
       media_players = dependencies.media.players;
       role_commands = {
         "@document_viewer@" = default_command document_viewers;
         "@media_player@" = default_command media_players;
+        "@image_viewer@" = default_command dependencies.images.viewers;
       };
+      editor = defaultTo "$EDITOR" settings.editor_command;
+      region_concern = cymenixos.concern {
+        port = ports.flavors.region;
+        interface = dependencies.region;
+        exception = node.region;
+        path = [ "region" ];
+      };
+      date_text = line_text (date_lines settings.date_format region_concern.value);
+      lynx_width = lynx_width_argument settings.html.width;
       terminal_command = defaultTo terminal_program settings.terminal_command;
-      mail_bindings = optional (terminal_command != null) (
-        mail_binding terminal_command
+      launch_chord = settings.chords.launch;
+      binding_presence = terminal_command != null && launch_chord != null;
+      mail_bindings = optional binding_presence (
+        mail_binding launch_chord terminal_command
       );
       account_text =
         template: index: account:
@@ -176,6 +278,8 @@ adapter {
           (account_file account)
           mailbox_directory
           submission_program
+          (switch settings.sidebar.visibility)
+          (toString settings.sidebar.width)
         ] (readFile template);
       indexed_text =
         template: index: account_text template index (elemAt accounts index);
@@ -203,6 +307,10 @@ adapter {
         "$HOME/${account_file primary_account}"
         "${abook}"
         "${file}/bin/file"
+        (deletion_answer settings.deletion.confirmation)
+        (seconds settings.checking.interval)
+        editor
+        date_text
       ] (readFile ./foreign_code/neomuttrc);
       configuration_text = template_text + theme_source;
       configuration = writeText "neomuttrc" configuration_text;
@@ -229,7 +337,7 @@ adapter {
           }
           {
             path = ".config/neomutt/mailcap";
-            source = "${mailcap role_commands}";
+            source = "${mailcap role_commands lynx_width editor}";
           }
         ]
         ++ account_entries
@@ -238,7 +346,13 @@ adapter {
     in
     {
       errors =
-        theme_concern.errors ++ optional (!synchronizer_presence) synchronizer_absence;
+        theme_concern.errors
+        ++ region_concern.errors
+        ++ optional (!synchronizer_presence) synchronizer_absence;
+      interface = {
+        application = application terminal_command;
+        default = node.default_client == entries.adapter;
+      };
       contributions = optionals synchronizer_presence [
         (contribution desktop { key_bindings = mail_bindings; })
         (contribution preferences home)

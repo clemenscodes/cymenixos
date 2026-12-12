@@ -68,6 +68,9 @@ let
           text = null;
         };
         theme = null;
+        region = null;
+        keyboard = null;
+        selection = { };
         clients = { };
         assistants = { };
       }
@@ -114,6 +117,26 @@ let
       default = true;
     };
   };
+  pickers = {
+    files = "/bin/files";
+    lines = "/bin/lines";
+  };
+  selection_outcome = direct_outcome {
+    selection.television = {
+      inherit pickers;
+      default = true;
+    };
+  };
+  vim_outcome = direct_outcome { keyboard.bindings.style = "vim_style"; };
+  keyboard_node_outcome =
+    input:
+    node_outcome (port_node { inherit input; }) {
+      keyboard.bindings.style = "vim_style";
+    };
+  standard_vim_outcome = keyboard_node_outcome {
+    keyboard.bindings.style = "standard_style";
+  };
+  declined_vim_outcome = keyboard_node_outcome { keyboard.presence = "absence"; };
   foreign_settings = fromJSON (readFile ../foreign_code/settings.json);
   extension_flags =
     extensions: genAttrs (filled_settings.extensions ++ extensions) (const true);
@@ -155,6 +178,46 @@ let
     theme = night_theme;
   };
   theme_template = readFile ../foreign_code/theme.json;
+  text_adapter = import ../. {
+    cymenixos = cymenixos // {
+      packages = packages // {
+        writeText = _: text: text;
+      };
+    };
+  };
+  region = hour_cycle: {
+    clock = {
+      inherit hour_cycle;
+      patterns = {
+        date = null;
+        time = null;
+      };
+    };
+  };
+  hour_format =
+    node: dependencies:
+    let
+      outcome = text_adapter.implementation {
+        inherit node;
+        settings = filled_settings;
+        entries.adapter = "zed";
+        dependencies = {
+          fonts = {
+            monospace = null;
+            text = null;
+          };
+          theme = null;
+          region = null;
+          keyboard = null;
+          selection = { };
+          clients = { };
+          assistants = { };
+        }
+        // dependencies;
+      };
+      document = fromJSON (settings_source outcome);
+    in
+    document.hour_format or null;
   theme_settings =
     theme_mode: palette:
     let
@@ -167,19 +230,22 @@ let
   task_template = readFile ../foreign_code/tasks.json;
   client_task_template = readFile ../foreign_code/version_control_task.json;
   base_tasks = fromJSON task_template;
-  client_tasks = base_tasks ++ [ (fromJSON client_task_template) ];
+  client_tasks = [ (fromJSON client_task_template) ];
   tasks_file =
     outcome: client_command: tasks:
     let
       editor_program = outcome.interface.comparison.difference.invocation.program;
       placeholders = [
         "@editor@"
-        "@television@"
+        "@files@"
+        "@lines@"
         "@client@"
       ];
+      stated_pickers = if tasks == base_tasks then pickers else { };
       replacements = [
         editor_program
-        "${packages.television}/bin/tv"
+        (stated_pickers.files or "")
+        (stated_pickers.lines or "")
         client_command
       ];
       task_text = replaceStrings placeholders replacements (toJSON tasks);
@@ -207,6 +273,81 @@ let
     flavor.appearance.theme.adapter = "catppuccin";
     inherit key;
   };
+  behaviour = {
+    editing = {
+      formatting.trigger = "save";
+      saving = {
+        trigger = "delay";
+        delay.milliseconds = 500;
+      };
+    };
+    layout = {
+      minimap = "hidden";
+      scroll_bars = "hidden";
+    };
+    terminal = {
+      scrollback.lines = 50000;
+      selection.copying = "automatic";
+    };
+    trust.worktrees = "all";
+  };
+  behaviour_outcome = adapter.implementation {
+    node = default_node;
+    settings = filling {
+      type = adapter.settings;
+      value = behaviour;
+    };
+    entries.adapter = "zed";
+    dependencies = {
+      fonts = {
+        monospace = font;
+        text = null;
+      };
+      theme = null;
+      region = null;
+      keyboard = null;
+      selection = { };
+      clients = { };
+      assistants = { };
+    };
+  };
+  behaviour_settings = {
+    format_on_save = "on";
+    autosave.after_delay.milliseconds = 500;
+    minimap.show = "never";
+    scrollbar.axes = {
+      horizontal = false;
+      vertical = false;
+    };
+    terminal = {
+      max_scroll_history_lines = 50000;
+      copy_on_select = true;
+      font_family = "Lilex";
+    };
+    session.trust_all_worktrees = true;
+    buffer_font_family = "Lilex";
+    buffer_font_size = 12;
+  };
+  delay_outcome = adapter.implementation {
+    node = default_node;
+    settings = filling {
+      type = adapter.settings;
+      value.editing.saving.trigger = "delay";
+    };
+    entries.adapter = "zed";
+    dependencies = {
+      fonts = {
+        monospace = null;
+        text = null;
+      };
+      theme = null;
+      region = null;
+      keyboard = null;
+      selection = { };
+      clients = { };
+      assistants = { };
+    };
+  };
   settings_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -233,12 +374,9 @@ in
     ];
   }
   {
-    name = "zed installs its program and television for its user";
+    name = "zed installs its program for its user";
     outcome = program_names contributions;
-    expectation = [
-      "zed-editor"
-      "television"
-    ];
+    expectation = [ "zed-editor" ];
   }
   {
     name = "zed as the default editor states zeditor in EDITOR";
@@ -276,6 +414,7 @@ in
         command = "zeditor";
         desktop_entry = "dev.zed.Zed.desktop";
         media_types = [ ];
+        window_class = null;
       };
       surface = "window";
       difference_files = [
@@ -286,7 +425,7 @@ in
     };
   }
   {
-    name = "zed installs twenty-eight extensions and finds three packages on its path";
+    name = "zed installs twenty-eight extensions and finds two packages on its path";
     outcome = {
       extensions = length filled_settings.extensions;
       path_programs = map program_name filled_settings.path_programs;
@@ -296,7 +435,6 @@ in
       path_programs = [
         "nil"
         "nixd"
-        "television"
       ];
     };
   }
@@ -322,9 +460,84 @@ in
       client_tasks = tasks_source client_outcome;
     };
     expectation = {
-      default_tasks = tasks_file default_outcome "" base_tasks;
+      default_tasks = tasks_file default_outcome "" [ ];
       client_tasks = tasks_file client_outcome "lazygit" client_tasks;
     };
+  }
+  {
+    name = "the pickers of the default selection find files and lines from zed";
+    outcome = tasks_source selection_outcome;
+    expectation = tasks_file selection_outcome "" base_tasks;
+  }
+  {
+    name = "zed moves with the keys of vim where the keyboard states their style";
+    outcome = settings_source vim_outcome;
+    expectation = expected_source [ ] { vim_mode = true; };
+  }
+  {
+    name = "a stated style of the keys of the editors wins over the keyboard in zed";
+    outcome = settings_source standard_vim_outcome;
+    expectation = expected_source [ ] { vim_mode = false; };
+  }
+  {
+    name = "zed keeps its own keys where the node declines the keyboard";
+    outcome = settings_source declined_vim_outcome;
+    expectation = expected_source [ ] { };
+  }
+  {
+    name = "the declared editing, layout, terminal and trust reach the settings of zed";
+    outcome = settings_source behaviour_outcome;
+    expectation = expected_source [ ] behaviour_settings;
+  }
+  {
+    name = "zed leaves editing, layout, terminal and trust to Zed by default";
+    outcome = {
+      inherit (filled_settings)
+        editing
+        layout
+        terminal
+        trust
+        ;
+    };
+    expectation = {
+      editing = {
+        formatting.trigger = null;
+        saving = {
+          trigger = null;
+          delay = null;
+        };
+      };
+      layout = {
+        minimap = null;
+        scroll_bars = null;
+      };
+      terminal = {
+        scrollback.lines = null;
+        selection.copying = null;
+      };
+      trust.worktrees = null;
+    };
+  }
+  {
+    name = "the trigger delay without a duration is an error of the delay";
+    outcome = map (stated_error: {
+      inherit (stated_error) variant path;
+    }) delay_outcome.errors;
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "editing"
+          "saving"
+          "delay"
+        ];
+      }
+    ];
+  }
+  {
+    name = "the label of the task of version control names no client";
+    outcome = (fromJSON client_task_template).label;
+    expectation = "version control";
   }
   {
     name = "zed states no theme of its own without a theme";
@@ -340,6 +553,15 @@ in
     name = "the exception at the editor zed wins over the mode and the palette";
     outcome = settings_source theme_exception_outcome;
     expectation = expected_source [ ] (theme_settings "light" exception_palette);
+  }
+  {
+    name = "an exception that declines the theme keeps zed without a theme of its own";
+    outcome = settings_source (
+      node_outcome (port_node { appearance.theme.presence = "absence"; }) {
+        theme = night_theme;
+      }
+    );
+    expectation = expected_source [ ] { };
   }
   {
     name = "every assistant with an agent server is an agent server of zed";
@@ -372,5 +594,64 @@ in
     name = "zed refuses a font of its own, since the exception lives at the editor";
     outcome = settings_errors { fonts.monospace.size = 16; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "zed opens a file at a line by its path and its line";
+    outcome = map (argument: argument.text) interface.position.invocation.arguments;
+    expectation = [ "@file@:@line@" ];
+  }
+  {
+    name = "the icons of zed follow the mode of the theme";
+    outcome =
+      map (theme_mode: (theme_settings theme_mode night_theme.palette).icon_theme)
+        [
+          "dark"
+          "light"
+        ];
+    expectation = [
+      {
+        mode = "dark";
+        dark = "VSCode Icons for Zed (Dark)";
+        light = "VSCode Icons for Zed (Light)";
+      }
+      {
+        mode = "light";
+        dark = "VSCode Icons for Zed (Dark)";
+        light = "VSCode Icons for Zed (Light)";
+      }
+    ];
+  }
+  {
+    name = "the hour cycle of the region is the clock of zed";
+    outcome =
+      map (hour_cycle: hour_format default_node { region = region hour_cycle; })
+        [
+          "twelve_hour_cycle"
+          "twenty_four_hour_cycle"
+          null
+        ];
+    expectation = [
+      "hour12"
+      "hour24"
+      null
+    ];
+  }
+  {
+    name = "the exception of the region at the editors wins over the region";
+    outcome =
+      map (node: hour_format node { region = region "twelve_hour_cycle"; })
+        [
+          (port_node { region.clock.hour_cycle = "twenty_four_hour_cycle"; })
+          (port_node { region.presence = "absence"; })
+        ];
+    expectation = [
+      "hour24"
+      null
+    ];
+  }
+  {
+    name = "without a region zed keeps its own clock";
+    outcome = hour_format default_node { };
+    expectation = null;
   }
 ]

@@ -25,13 +25,8 @@ in
     expectation = [ [ "name" ] ];
   }
   {
-    name = "the keyboard of a console names its layout";
+    name = "the keyboard of a console names no layout, since it follows the keyboard of the flavor";
     outcome = error_paths console.settings { keyboard = { }; };
-    expectation = [
-      [
-        "keyboard"
-        "layout"
-      ]
-    ];
+    expectation = [ ];
   }
 ]

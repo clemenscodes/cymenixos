@@ -38,6 +38,7 @@ let
     hasPrefix
     nameValuePair
     optionalString
+    optionals
     ;
   inherit (cymenixos.process) invocation;
   inherit (ports) preferences;
@@ -74,10 +75,38 @@ let
     "@password_command@"
     "@retrieval_host@"
     "@retrieval_port@"
+    "@retrieval_encryption@"
+    "@authentication_mechanisms@"
     "@submission_host@"
     "@submission_port@"
+    "@submission_starttls@"
+    "@authentication@"
     "@account_directory@"
+    "@message_limit@"
   ];
+  synchronization_mechanisms = {
+    login = "LOGIN";
+    plain = "PLAIN";
+  };
+  submission_mechanisms = {
+    login = "login";
+    plain = "plain";
+  };
+  retrieval_encryptions = {
+    implicit_tls = "IMAPS";
+    starttls = "STARTTLS";
+  };
+  submission_starttls_switches = {
+    implicit_tls = "off";
+    starttls = "on";
+  };
+  mechanism_name =
+    names: negotiation: server:
+    let
+      inherit (server.authentication) mechanism;
+    in
+    if mechanism == null then negotiation else names.${mechanism};
+  message_limit = messages: if messages == null then "0" else toString messages;
   index_placeholders = [
     "@mailbox_directory@"
     "@real_name@"
@@ -86,39 +115,56 @@ let
   ];
   account_address = account: account.address;
   notification_name = account: "imapnotify-${service_name account}-config.json";
-  arrival = writeShellApplication {
-    name = "mail_arrival";
-    runtimeInputs = [
-      notmuch
-      libnotify
-    ];
-    text = ''
-      notmuch new
-      notify-send "===> 📬 <===" "Mail received"
-    '';
-  };
+  notification_text =
+    notification:
+    let
+      inherit (notification) summary body;
+      texts = filter (text: text != null) [
+        summary
+        body
+      ];
+      arguments = concatStringsSep " " (map escapeShellArg texts);
+    in
+    optionalString (summary != null) "notify-send ${arguments}\n";
+  arrival =
+    notification:
+    writeShellApplication {
+      name = "mail_arrival";
+      runtimeInputs = [
+        notmuch
+        libnotify
+      ];
+      text = "notmuch new\n" + notification_text notification;
+    };
   notification_configuration =
-    account:
+    push: account:
+    let
+      inherit (account.servers) retrieval;
+      starttls = retrieval.encryption == "starttls";
+    in
     writeText (notification_name account) (toJSON {
-      boxes = [ "Inbox" ];
-      inherit (account.servers.retrieval) host port;
+      boxes = push.folders;
+      inherit (retrieval) host port;
       onNewMail = "${isync}/bin/mbsync --all";
-      onNewMailPost = "${arrival}/bin/mail_arrival";
+      onNewMailPost = "${arrival push.notification}/bin/mail_arrival";
       passwordCmd = password_command account;
       tls = true;
-      tlsOptions.starttls = false;
+      tlsOptions = {
+        inherit starttls;
+        rejectUnauthorized = true;
+      };
       username = account.login.name;
     });
-  notification_file = account: {
+  notification_file = push: account: {
     path = ".config/imapnotify/${notification_name account}";
-    source = "${notification_configuration account}";
+    source = "${notification_configuration push account}";
   };
-  notification_service = account: {
+  notification_service = push: account: {
     name = "imapnotify_${service_name account}";
     invocation =
       invocation "${goimapnotify}/bin/goimapnotify" [
         "--conf"
-        "${notification_configuration account}"
+        "${notification_configuration push account}"
       ]
       // {
         environment.PATH = "${notmuch}/bin:${isync}/bin:${bash}/bin";
@@ -142,7 +188,8 @@ adapter {
       ...
     }:
     let
-      inherit (node) mailbox_directory;
+      inherit (node) mailbox_directory push;
+      push_accounts = optionals (push.folders != [ ]) accounts;
       home_path = account_home entries.user;
       home_file = path: if hasPrefix "/" path then path else "${home_path}/${path}";
       home_account =
@@ -164,15 +211,23 @@ adapter {
       account_directory = account: "${mailbox_directory}/${account.address}";
       account_text =
         template: account:
+        let
+          inherit (account.servers) retrieval submission;
+        in
         replaceStrings account_placeholders [
           account.address
           account.login.name
           (password_command account)
-          account.servers.retrieval.host
-          (toString account.servers.retrieval.port)
-          account.servers.submission.host
-          (toString account.servers.submission.port)
+          retrieval.host
+          (toString retrieval.port)
+          retrieval_encryptions.${retrieval.encryption}
+          (mechanism_name synchronization_mechanisms "*" retrieval)
+          submission.host
+          (toString submission.port)
+          submission_starttls_switches.${submission.encryption}
+          (mechanism_name submission_mechanisms "on" submission)
           (account_directory account)
+          (message_limit node.retention.messages)
         ] template;
       synchronization_text = concatStringsSep "\n\n" (
         map (account_text synchronization_template) accounts
@@ -243,7 +298,7 @@ adapter {
             source = "${index_file}";
           }
         ]
-        ++ map notification_file accounts;
+        ++ map (notification_file push) push_accounts;
         session = {
           variables = [
             (nameValuePair "MSMTPQ_Q" "${home_path}/.local/share/msmtp/queue")
@@ -254,7 +309,7 @@ adapter {
           services.login = [
             synchronization_service
           ]
-          ++ map notification_service accounts;
+          ++ map (notification_service push) push_accounts;
         };
         persistence.directories = [ mailbox_directory ];
       };

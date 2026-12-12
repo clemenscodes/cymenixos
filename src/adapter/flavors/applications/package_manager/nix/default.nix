@@ -19,7 +19,9 @@ let
     ;
   inherit (lib)
     concatMapStrings
+    concatStrings
     hasPrefix
+    mapAttrsToList
     optional
     optionals
     removePrefix
@@ -29,8 +31,11 @@ let
   inherit (ports.flavors.session) shell;
   inherit (ports.flavors.applications.files) directories;
   inherit (cymenixos.linux) checkout;
-  flake_evaluation_command = "nix repl --expr \"builtins.getFlake \\\"$PWD\\\"\"";
   inclusion_line = file: "!include ${file}\n";
+  option_line = name: value: "${name} = ${value}\n";
+  package_set = structure "package manager nix package set" {
+    configuration = field (type.option type.text) { default = null; };
+  };
   machine_settings = structure "package manager nix machine" {
     flake = field (type.option type.text) { default = null; };
     source = field (type.option type.text) { default = null; };
@@ -56,7 +61,10 @@ adapter {
   ];
   settings = structure "package manager nix" {
     included_files = structure.list_field type.text;
+    configuration = field (type.map type.text) { default = { }; };
     machine = field machine_settings { default = { }; };
+    package_set = field package_set { default = { }; };
+    aliases = field (type.map type.text) { default = { }; };
   };
   implementation =
     {
@@ -66,7 +74,13 @@ adapter {
       ...
     }:
     let
-      inherit (settings) included_files machine;
+      inherit (settings)
+        aliases
+        configuration
+        included_files
+        machine
+        package_set
+        ;
       flake_presence = machine.flake != null;
       programs = update_programs;
       variables = optionals flake_presence [ (flake_variable machine.flake) ];
@@ -96,8 +110,13 @@ adapter {
         process.program_step "nix_profile_cleanup" "${coreutils}/bin/rm"
           cleanup_arguments
           [ ];
-      configuration_text = concatMapStrings inclusion_line included_files;
-      configuration = writeText "nix.conf" configuration_text;
+      option_lines = concatStrings (mapAttrsToList option_line configuration);
+      inclusion_lines = concatMapStrings inclusion_line included_files;
+      configuration_file = writeText "nix.conf" (option_lines + inclusion_lines);
+      package_set_files = optional (package_set.configuration != null) {
+        path = ".config/nixpkgs/config.nix";
+        source = package_set.configuration;
+      };
     in
     {
       interface.default = node.default_package_manager == entries.adapter;
@@ -107,20 +126,17 @@ adapter {
         media_types = [ ];
       };
       contributions = [
-        (contribution shell { aliases."nix-repl-flake" = flake_evaluation_command; })
+        (contribution shell { inherit aliases; })
         (contribution preferences {
           inherit programs;
           session.variables = variables;
           files = [
             {
               path = ".config/nix/nix.conf";
-              source = "${configuration}";
+              source = "${configuration_file}";
             }
-            {
-              path = ".config/nixpkgs/config.nix";
-              source = "${./foreign_code/nixpkgs}";
-            }
-          ];
+          ]
+          ++ package_set_files;
           activation.steps = [ cleanup_step ] ++ checkout_steps;
           persistence.directories = [ ".cache/nix" ];
         })

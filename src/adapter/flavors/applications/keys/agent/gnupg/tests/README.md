@@ -1,12 +1,17 @@
 # The cases of gnupg
 
 Every case assembles the machine of `applications/text/tests/fixture` with the adapter `gnupg` as
-the agent of the keys and reads the instance of a user at `keys.agent`: the program, the files and
-the private directory of its home, the directory the machine keeps, the agent and the learning of the cards among the services
-of the login, the initialization of zsh, the defaults of the card daemon, the prompt for the
-passphrase as a package, the steps that import a trusted key and its trust in the order of their
-predecessors in the directory of their user, a key alice trusts that bob never receives, and the
-program that signs.
+the agent of the keys and reads the instance of a user at `keys.agent`, or calls the
+implementation of gnupg with the smart card and the authentication agent it reads:
+the program, the files and the private directory of its home, the directory the machine keeps, the
+agent and the learning of the cards among the services of the login, the binding of the graphical
+session, the initialization of zsh, the
+options of the card daemon from a shared daemon of the flavor, without one, with the declined smart
+card and from stated options, the prompt for the passphrase as a package, from the authentication
+agent and from a stated prompt, the steps that import a trusted key and its trust in the order of
+their predecessors in the directory of their user, a key alice trusts that bob never receives, the
+programs that sign and encrypt, the sockets of its interface, and the directory of the agent of
+every origin the forwardings of the port name.
 
 No case reads a built file: the configuration of the agent is compared by its path with a file of
 the same name that fills `foreign_code/gpg-agent.conf` with the program of the stated prompt.

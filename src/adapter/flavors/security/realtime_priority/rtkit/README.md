@@ -10,8 +10,10 @@ Its interface is the ceiling and the time bound of its node.
 The daemon queries the authorization of the flavor about every request and refuses each one that no
 authorization allows, so the adapter hands its package to the port
 `flavors.(flavor).security.authorization` as a provider whose actions the authorization knows.
-Its policy keeps its defaults, which admit only a process of a local session, and the
-authorization allows its actions to every account with the grant `realtime_scheduling.use`,
+Its policy keeps its defaults, which admit only a process of a local session. The adapter realizes
+`realtime_scheduling.use` for the authorization through the actions `acquire-real-time` and
+`acquire-high-priority` of RealtimeKit, and the authorization allows them to every account with
+that grant,
 whatever its session, so the pipewire of a person, which the account services start outside every session of
 the login, receives its realtime scheduling through that grant alone. That port loses no contribution, so a flavor
 with rtkit and without an authorization is an error, and rtkit depends on no port, so the sound of

@@ -15,3 +15,9 @@ for every tool it selects.
 - `lines` names how a search shows a line it finds. A line longer than its `width`, 150 columns by
   default, or none for no limit, is cut, and its `overflow` is `preview`, its start, by default,
   or `omission`, nothing of it.
+
+Every tool reads the theme of the appearance of its user, `flavors.(flavor).appearance.theme`,
+where the flavor has one. The setting `appearance` is the exception of the appearance for the
+tools: every field it states replaces that of the flavor for them alone, none is stated by
+default, and `appearance.theme.presence = "absence"` declines the theme, so the tools keep the
+look of their programs.

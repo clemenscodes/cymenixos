@@ -26,6 +26,7 @@ let
   inherit (fixture)
     entry_paths
     file_source
+    implementation_values
     program_names
     shell_work
     ;
@@ -113,18 +114,51 @@ let
     "${writeText "gpg-agent.conf" agent_text}";
   prompt_line = match "(.*\n)?pinentry-program @pinentry@\n.*" agent_template;
   signing_pattern = "/nix/store/[a-z0-9]{32}-gnupg-[0-9.]+/bin/gpg2";
+  encryption_pattern = "/nix/store/[a-z0-9]{32}-gnupg-[0-9.]+/bin/gpg";
   prompt_instance = agent_instance {
     agent.adapters.gnupg.passphrase.prompt = packages.pinentry-tty;
   };
   forwarded_instance = agent_instance {
-    applications.remote.shell = {
-      adapter = [ "openssh" ];
-      hosts = {
-        amaru.address = "192.0.2.1";
-        laptop.address = "192.0.2.2";
-      };
-    };
+    agent.forwardings.origins = [
+      "amaru"
+      "laptop"
+    ];
   };
+  implementation_outcome =
+    {
+      settings_value ? { },
+      node_value ? { },
+      smart_card ? null,
+      authentication ? null,
+    }:
+    gnupg.implementation {
+      node = filling {
+        type = gnupg.port.settings;
+        value = node_value;
+      };
+      settings = filling {
+        type = gnupg.settings;
+        value = settings_value;
+      };
+      entries = {
+        adapter = "gnupg";
+        user = "alice";
+      };
+      dependencies = { inherit smart_card authentication; };
+    };
+  implementation_files =
+    path: arguments:
+    file_source path (implementation_values (implementation_outcome arguments));
+  card_file = arguments: implementation_files ".gnupg/scdaemon.conf" arguments;
+  scdaemon_file = text: "${writeText "scdaemon.conf" text}";
+  shared_card.access = "shared_daemon";
+  shared_options = ''
+    disable-ccid
+    pcsc-shared
+  '';
+  agent_prompt_source =
+    arguments: implementation_files ".gnupg/gpg-agent.conf" arguments;
+  session_prompt = packages.pinentry-qt;
   forwarded_signing_pattern = "/nix/store/[a-z0-9]{32}-gpg-signature/bin/gpg-signature";
   directory_arguments =
     let
@@ -203,12 +237,50 @@ in
     expectation = [ "zsh" ];
   }
   {
-    name = "the card daemon of gnupg shares the readers of pcscd by default";
+    name = "the card daemon of gnupg follows the smart card of the flavor by default";
     outcome = filled_settings.smart_card.options;
-    expectation = [
-      "disable-ccid"
-      "pcsc-shared"
-    ];
+    expectation = null;
+  }
+  {
+    name = "the card daemon of gnupg shares the cards of a shared daemon of the flavor";
+    outcome = card_file { smart_card = shared_card; };
+    expectation = scdaemon_file shared_options;
+  }
+  {
+    name = "the card daemon of gnupg reaches the cards on its own without a smart card";
+    outcome = card_file { };
+    expectation = scdaemon_file "";
+  }
+  {
+    name = "the card daemon of gnupg reaches the cards on its own where the node declines them";
+    outcome = card_file {
+      smart_card = shared_card;
+      node_value.smart_card.presence = "absence";
+    };
+    expectation = scdaemon_file "";
+  }
+  {
+    name = "stated options of the card daemon win over the smart card of the flavor";
+    outcome = card_file {
+      smart_card = shared_card;
+      settings_value.smart_card.options = [ "disable-ccid" ];
+    };
+    expectation = scdaemon_file "disable-ccid\n";
+  }
+  {
+    name = "gnupg requests the passphrase through the prompt of the authentication agent";
+    outcome = agent_prompt_source {
+      authentication.passphrase_prompt = session_prompt;
+    };
+    expectation = agent_file session_prompt;
+  }
+  {
+    name = "a stated prompt of gnupg wins over the prompt of the authentication agent";
+    outcome = agent_prompt_source {
+      authentication.passphrase_prompt = session_prompt;
+      settings_value.passphrase.prompt = packages.pinentry-tty;
+    };
+    expectation = agent_file packages.pinentry-tty;
   }
   {
     name = "the prompt for the passphrase is a package, never its name";
@@ -312,11 +384,24 @@ in
   }
   {
     name = "the interface of gnupg names gpg2 as the program that signs";
-    outcome = match signing_pattern default_instance.interface.signing_program;
+    outcome = match signing_pattern default_instance.interface.programs.signature;
     expectation = [ ];
   }
   {
-    name = "gnupg prepares the directory of the agent of every alias of SSH at each login";
+    name = "the interface of gnupg names gpg as the program that encrypts";
+    outcome = match encryption_pattern default_instance.interface.programs.encryption;
+    expectation = [ ];
+  }
+  {
+    name = "the interface of gnupg states its socket and the directory of forwarded agents";
+    outcome = default_instance.interface.sockets;
+    expectation = {
+      local = "gnupg/S.gpg-agent";
+      forwarding_directory = "gnupg-remote";
+    };
+  }
+  {
+    name = "gnupg prepares the directory of the agent of every origin at each login";
     outcome = {
       services = service_names forwarded_instance;
       arguments = directory_arguments;
@@ -335,7 +420,7 @@ in
   }
   {
     name = "gnupg with forwarded agents signs through the agent whose card is touched first";
-    outcome = match forwarded_signing_pattern forwarded_instance.interface.signing_program;
+    outcome = match forwarded_signing_pattern forwarded_instance.interface.programs.signature;
     expectation = [ ];
   }
 ]

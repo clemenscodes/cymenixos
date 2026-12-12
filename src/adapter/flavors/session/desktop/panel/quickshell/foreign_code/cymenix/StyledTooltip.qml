@@ -53,7 +53,7 @@ PopupWindow {
         anchors.fill: parent
         color: Theme.defaultBg
         radius: 8
-        border.color: Theme.activeBg
+        border.color: Theme.borderColor
         border.width: 1
 
         implicitWidth: tooltipText.implicitWidth + tooltip.innerPadding * 2

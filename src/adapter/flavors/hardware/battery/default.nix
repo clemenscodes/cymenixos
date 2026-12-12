@@ -19,5 +19,9 @@ port {
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "battery" {
     charge = field charge { };
+    device = field type.text { default = "BAT0"; };
+  };
+  interface = structure "battery interface" {
+    device = field type.text { };
   };
 }

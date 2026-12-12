@@ -18,3 +18,7 @@ it, it finds the libraries it ships through `$ORIGIN`, and every other library i
 `/usr/lib`, where the adapter places them as programs of the hierarchy and the cache of the loader
 names them: GLib, GTK 3, Pango, Cairo, ATK and AT-SPI, NSS and NSPR, D-Bus, CUPS, ALSA, libudev of
 eudev, Expat, libgbm, libxkbcommon, the libraries of X11 it links and `libgcc_s`.
+
+Its interface states the commands of `wootswitch` for the profiles: `wootswitch list --waybar` for
+the `listing`, `wootswitch switch --next` for the `forward_switch` and `wootswitch switch
+--previous` for the `backward_switch`, each by its path in the store.

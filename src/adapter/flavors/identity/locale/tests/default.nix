@@ -45,4 +45,56 @@ in
     };
     expectation = [ "field_excess" ];
   }
+  {
+    name = "a locale states no format by default, so every format follows the language";
+    outcome =
+      (cymenixos.filling {
+        type = locale.settings;
+        value.language_tag = "de_DE.UTF-8";
+      }).formats;
+    expectation = {
+      time = null;
+      numerals = null;
+      currency = null;
+      measurement = null;
+      paper = null;
+      collation = null;
+      address = null;
+      telephone = null;
+      names = null;
+    };
+  }
+  {
+    name = "a format of the locale is the tag of a locale";
+    outcome = errors {
+      language_tag = "en_US.UTF-8";
+      formats.time = "de_DE.UTF-8";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "the interface of the locale names every format, its paper and its archive";
+    outcome = map (entry: entry.variant) (
+      type.errors {
+        type = locale.interface;
+        value = {
+          language_tag = "de_DE.UTF-8";
+          formats = {
+            time = "de_DE.UTF-8";
+            numerals = "de_DE.UTF-8";
+            currency = "de_DE.UTF-8";
+            measurement = "de_DE.UTF-8";
+            paper = "de_DE.UTF-8";
+            collation = "de_DE.UTF-8";
+            address = "de_DE.UTF-8";
+            telephone = "de_DE.UTF-8";
+            names = "de_DE.UTF-8";
+          };
+          paper = "a4";
+          archive = "/usr/lib/locale/locale-archive";
+        };
+      }
+    );
+    expectation = [ ];
+  }
 ]

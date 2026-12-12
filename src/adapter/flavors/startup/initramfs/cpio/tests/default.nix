@@ -16,6 +16,7 @@ let
       start = [ "virtio_pci" ];
       demand = [ ];
     };
+    rescue = "omission";
   };
   image =
     stated_node: contributions:
@@ -53,23 +54,34 @@ in
   {
     name = "a module to start changes the image";
     outcome =
-      image {
-        modules = {
-          start = [ ];
-          demand = [ ];
-        };
-      } [ ] == empty;
+      image (
+        node
+        // {
+          modules = {
+            start = [ ];
+            demand = [ ];
+          };
+        }
+      ) [ ] == empty;
     expectation = false;
   }
   {
     name = "a module to demand changes the image";
     outcome =
-      image {
-        modules = {
-          start = [ "virtio_pci" ];
-          demand = [ "dm_crypt" ];
-        };
-      } [ ] == empty;
+      image (
+        node
+        // {
+          modules = {
+            start = [ "virtio_pci" ];
+            demand = [ "dm_crypt" ];
+          };
+        }
+      ) [ ] == empty;
+    expectation = false;
+  }
+  {
+    name = "the rescue shell on the console changes the image";
+    outcome = image (node // { rescue = "shell"; }) [ ] == empty;
     expectation = false;
   }
   {

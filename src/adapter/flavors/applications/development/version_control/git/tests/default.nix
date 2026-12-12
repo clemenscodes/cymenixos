@@ -1,9 +1,18 @@
 { cymenixos, platform }:
 let
   inherit (cymenixos) filling packages type;
-  inherit (builtins) concatStringsSep foldl' match;
-  inherit (packages) lib writeText;
-  inherit (lib) escapeShellArgs getExe recursiveUpdate;
+  inherit (builtins)
+    concatStringsSep
+    foldl'
+    listToAttrs
+    readFile
+    ;
+  inherit (packages) lib writeShellApplication writeText;
+  inherit (lib)
+    escapeShellArgs
+    getExe
+    recursiveUpdate
+    ;
   inherit (lib.generators) toGitINI;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
@@ -16,7 +25,13 @@ let
     name = "Alice";
     mail_address = "alice@example.com";
   };
-  signature.key = "ABCD1234";
+  signature = {
+    key = "ABCD1234";
+    subjects = [
+      "commit"
+      "tag"
+    ];
+  };
   version_control_applications = version_control: {
     development = { inherit version_control; };
   };
@@ -39,11 +54,77 @@ let
   };
   configuration_source =
     assembly: fixture.file_source configuration_path assembly.contributions;
-  prompt_sections = {
-    prompt = false;
-    guiDefault = false;
+  sections_source =
+    sections:
+    let
+      configuration_sections = foldl' recursiveUpdate { } sections;
+      configuration_text = toGitINI configuration_sections;
+    in
+    "${writeText "config" configuration_text}";
+  author_sections.user = {
+    email = "alice@example.com";
+    name = "Alice";
   };
-  base_sections = {
+  forge_applications = version_control_applications {
+    adapter = "git";
+    forges.adapter = [ "gh" ];
+  };
+  forge_interface =
+    (instance {
+      applications = forge_applications;
+      key = "development.version_control.forges.adapters.gh";
+    }).interface;
+  argument_text = argument: argument.text;
+  credential_section = credential: {
+    name = credential.address;
+    value.helper = [
+      ""
+      (concatStringsSep " " (
+        [ credential.invocation.program ]
+        ++ map argument_text credential.invocation.arguments
+      ))
+    ];
+  };
+  forge_sections.credential = listToAttrs (
+    map credential_section forge_interface.credentials
+  );
+  agent_applications = {
+    development.version_control.adapter = "git";
+    keys.agent.adapter = "gnupg";
+  };
+  agent_interface =
+    (instance {
+      applications = agent_applications;
+      key = "keys.agent";
+    }).interface;
+  key_sections = {
+    user.signingKey = "ABCD1234";
+    gpg = {
+      format = "openpgp";
+      openpgp.program = agent_interface.programs.signature;
+    };
+  };
+  signing_sections = key_sections // {
+    commit.gpgSign = true;
+    tag.gpgSign = true;
+  };
+  behaviour = {
+    branches.default = "main";
+    pulling.strategy = "merge";
+    pushing = {
+      target = "current";
+      upstream = "automatic";
+    };
+    text = {
+      whitespace.errors = [
+        "trailing_space"
+        "space_before_tab"
+      ];
+      line_ending.conversion = "input";
+    };
+    credentials.store = "libsecret";
+  };
+  behaviour_sections = {
     core = {
       whitespace = "trailing-space,space-before-tab";
       autocrlf = "input";
@@ -55,45 +136,44 @@ let
       autoSetupRemote = true;
       default = "current";
     };
-    difftool = prompt_sections;
-    mergetool = prompt_sections // {
+  };
+  strategy_source = strategy: stated_source { pulling = { inherit strategy; }; };
+  adapter_source =
+    settings:
+    applications_source {
+      development.version_control = {
+        adapter = "git";
+        adapters.git = settings;
+      };
+    };
+  comparison_settings.comparison = {
+    prompt = false;
+    backup = false;
+  };
+  comparison_behaviour_sections = {
+    difftool.prompt = false;
+    mergetool = {
+      prompt = false;
       keepBackup = false;
     };
   };
-  sections_source =
-    sections:
-    let
-      configuration_sections = foldl' recursiveUpdate base_sections sections;
-      configuration_text = toGitINI configuration_sections;
-    in
-    "${writeText "config" configuration_text}";
-  author_sections.user = {
-    email = "alice@example.com";
-    name = "Alice";
-  };
-  forge_credential = {
-    helper = [
-      ""
-      "${getExe packages.gh} auth git-credential"
-    ];
-  };
-  forge_sections.credential = {
-    "https://github.com" = forge_credential;
-    "https://gist.github.com" = forge_credential;
-  };
-  signing_sections = {
-    user.signingKey = "ABCD1234";
-    commit.gpgSign = true;
-    tag.gpgSign = true;
-    gpg = {
-      format = "openpgp";
-      openpgp.program = "${packages.gnupg}/bin/gpg2";
+  document_instance = git_instance {
+    applications.development.version_control = {
+      adapter = "git";
+      adapters.git.comparison.conversions.documents = [ "pdf" ];
     };
   };
+  attributes_source = fixture.file_source ".config/git/attributes" document_instance.contributions;
+  pdf_text = writeShellApplication {
+    name = "pdf-text";
+    runtimeInputs = [ packages.poppler-utils ];
+    text = readFile ../pdf_text.sh;
+  };
+  document_sections.diff.pdf.textconv = getExe pdf_text;
   mail_sections.sendemail."alice@example.com" = {
     envelopeSender = "auto";
     from = "Alice <alice@example.com>";
-    sendmailCmd = "${packages.msmtp}/bin/msmtp";
+    sendmailCmd = synchronizer_interface.submission_program;
   };
   file_variables = {
     original = "$LOCAL";
@@ -170,12 +250,16 @@ let
     "neovim"
     "vscode"
   ];
-  difference_command =
-    editor_adapter:
-    let
-      inherit (editor_comparison editor_adapter) difference;
-    in
-    match ".*/bin/([a-z]+)" difference.invocation.program;
+  keyring_source =
+    version_control:
+    configuration_source (instance {
+      applications = version_control_applications (
+        { adapter = "git"; } // version_control
+      );
+      flavor.security.keyring.adapter = "gnome_keyring";
+      inherit key;
+    });
+  keyring_sections.credential.helper = "libsecret";
   editor_comparison_source =
     editor_adapter:
     sections_source [ (comparison_sections (editor_comparison editor_adapter)) ];
@@ -191,7 +275,7 @@ let
       retrieval.host = "imap.example.com";
     };
   };
-  mail_source = applications_source {
+  mail_applications = {
     development.version_control.adapter = "git";
     mail = {
       accounts = {
@@ -204,6 +288,12 @@ let
       };
     };
   };
+  mail_source = applications_source mail_applications;
+  synchronizer_interface =
+    (instance {
+      applications = mail_applications;
+      key = "mail.synchronization.adapters.isync";
+    }).interface;
   alice_preference.applications.development.version_control = {
     inherit author;
   };
@@ -242,12 +332,56 @@ in
     ];
   }
   {
-    name = "git places its configuration and its attributes in the home";
+    name = "git places its configuration alone in the home by default";
     outcome = entry_paths "files" plain_instance.contributions;
-    expectation = [
-      ".config/git/config"
-      ".config/git/attributes"
+    expectation = [ ".config/git/config" ];
+  }
+  {
+    name = "a flavor without settings leaves every behaviour to git";
+    outcome = configuration_source plain_instance;
+    expectation = sections_source [ ];
+  }
+  {
+    name = "the branch, pulling, pushing, text and credentials reach git";
+    outcome = stated_source behaviour;
+    expectation = sections_source [ behaviour_sections ];
+  }
+  {
+    name = "every strategy of pulling has its entries in git";
+    outcome = map strategy_source [
+      "rebase"
+      "fast_forward"
     ];
+    expectation = [
+      (sections_source [ { pull.rebase = true; } ])
+      (sections_source [ { pull.ff = "only"; } ])
+    ];
+  }
+  {
+    name = "the prompt and the backup of the comparison reach git";
+    outcome = adapter_source comparison_settings;
+    expectation = sections_source [ comparison_behaviour_sections ];
+  }
+  {
+    name = "a conversion of documents adds its attributes and its driver";
+    outcome = {
+      files = entry_paths "files" document_instance.contributions;
+      attributes = attributes_source;
+      configuration = configuration_source document_instance;
+    };
+    expectation = {
+      files = [
+        ".config/git/config"
+        ".config/git/attributes"
+      ];
+      attributes = "${writeText "attributes" "*.pdf diff=pdf\n"}";
+      configuration = sections_source [ document_sections ];
+    };
+  }
+  {
+    name = "a signature without subjects names its key and signs nothing";
+    outcome = agent_source { signature.key = "ABCD1234"; };
+    expectation = sections_source [ key_sections ];
   }
   {
     name = "the author is the user of git";
@@ -271,7 +405,7 @@ in
     expectation = sections_source [ ];
   }
   {
-    name = "a signature with an agent of keys signs every commit and tag with its key";
+    name = "a signature with an agent of keys signs its subjects with its key";
     outcome = agent_source { inherit signature; };
     expectation = sections_source [ signing_sections ];
   }
@@ -292,17 +426,8 @@ in
   }
   {
     name = "the comparison follows the default editor";
-    outcome = {
-      programs = map difference_command editor_adapters;
-      sources = map default_editor_source editor_adapters;
-    };
-    expectation = {
-      programs = [
-        [ "nvim" ]
-        [ "code" ]
-      ];
-      sources = map editor_comparison_source editor_adapters;
-    };
+    outcome = map default_editor_source editor_adapters;
+    expectation = map editor_comparison_source editor_adapters;
   }
   {
     name = "editors without a default editor add no tool of comparison to git";
@@ -334,5 +459,20 @@ in
     name = "the tool of differences is no setting of git";
     outcome = settings_errors { difference_tool = "nvimdiff"; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "the keyring of the flavor keeps the credentials of git through libsecret";
+    outcome = keyring_source { };
+    expectation = sections_source [ keyring_sections ];
+  }
+  {
+    name = "a store of none keeps git off the keyring of the flavor";
+    outcome = keyring_source { credentials.store = "none"; };
+    expectation = sections_source [ ];
+  }
+  {
+    name = "without a keyring and without a store git keeps no credentials";
+    outcome = stated_source { };
+    expectation = sections_source [ ];
   }
 ]

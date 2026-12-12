@@ -25,6 +25,7 @@ let
     in
     (head (filter receiver_match outcome.contributions)).value;
   program_name = program: (parseDrvName program.name).name;
+  switch_program = "${cymenixos.packages.wootswitch}/bin/wootswitch";
 in
 [
   {
@@ -77,5 +78,14 @@ in
       "libxrandr"
       "libxcb"
     ];
+  }
+  {
+    name = "wooting offers the commands of wootswitch that list and switch the profiles";
+    outcome = outcome.interface.commands.profiles;
+    expectation = {
+      listing = "${switch_program} list --waybar";
+      forward_switch = "${switch_program} switch --next";
+      backward_switch = "${switch_program} switch --previous";
+    };
   }
 ]

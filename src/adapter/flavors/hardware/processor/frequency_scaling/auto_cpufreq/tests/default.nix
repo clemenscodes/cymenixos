@@ -96,8 +96,43 @@ in
     expectation = true;
   }
   {
-    name = "a setting of auto_cpufreq is refused because it declares none";
+    name = "a setting that auto_cpufreq does not declare is refused";
     outcome = setting_variants { unknown = true; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "auto_cpufreq writes no configuration by default";
+    outcome = (received_value "base.hierarchy").configuration_files;
+    expectation = [ ];
+  }
+  {
+    name = "a power source with a governor and a turbo writes the configuration";
+    outcome =
+      let
+        declared = auto_cpufreq.implementation {
+          node = { };
+          settings = filling {
+            type = auto_cpufreq.settings;
+            value.power_sources.battery = {
+              governor = "powersave";
+              turbo = "omission";
+            };
+          };
+          contributions = [ ];
+          dependencies = { };
+          collection = { };
+          entries = { };
+          manifest = { };
+          context = { };
+        };
+        hierarchy = (elemAt declared.contributions 1).value;
+      in
+      map (file: file.path) hierarchy.configuration_files;
+    expectation = [ "/etc/auto-cpufreq.conf" ];
+  }
+  {
+    name = "a turbo that auto_cpufreq guesses is no mode";
+    outcome = setting_variants { power_sources.charger.turbo = "guess"; };
+    expectation = [ "type_mismatch" ];
   }
 ]

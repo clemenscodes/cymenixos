@@ -1,9 +1,17 @@
 { cymenixos, ... }:
 let
   inherit (builtins) attrNames;
-  inherit (cymenixos) type;
+  inherit (cymenixos) filling type;
   inherit (cymenixos.tree.ports.flavors.startup) init;
   inherit (init.dependencies) logging;
+  settings_errors =
+    value:
+    map (entry: entry.variant) (
+      type.errors {
+        type = init.settings;
+        inherit value;
+      }
+    );
   interface_errors =
     value:
     map (entry: entry.variant) (
@@ -51,5 +59,41 @@ in
     name = "a program that is a list is no text";
     outcome = interface_errors { program = [ "init" ]; };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name =
+      "the init restarts a service without a delay of its own, checks a dependency once"
+      + " and ends every process two seconds after the signal TERM by default";
+    outcome = filling {
+      type = init.settings;
+      value = { };
+    };
+    expectation = {
+      services = {
+        restart.delay = null;
+        readiness.retry = null;
+      };
+      shutdown.termination.delay.milliseconds = 2000;
+    };
+  }
+  {
+    name = "a declared delay of the restart and a retry of the readiness conform";
+    outcome = settings_errors {
+      services = {
+        restart.delay.milliseconds = 5000;
+        readiness.retry = {
+          interval.milliseconds = 100;
+          time_bound.milliseconds = 15000;
+        };
+      };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a retry of the readiness without its time bound misses a field";
+    outcome = settings_errors {
+      services.readiness.retry.interval.milliseconds = 100;
+    };
+    expectation = [ "field_absence" ];
   }
 ]

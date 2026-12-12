@@ -51,6 +51,11 @@ in
     expectation.start = "boot_sector";
   }
   {
+    name = "libreboot with the unlocker starts the kernel of its flash";
+    outcome = interface { payload = "unlocker"; };
+    expectation.start = "kernel_payload";
+  }
+  {
     name = "a payload libreboot lacks is refused";
     outcome = settings_errors { payload = "tianocore"; };
     expectation = [ "type_mismatch" ];

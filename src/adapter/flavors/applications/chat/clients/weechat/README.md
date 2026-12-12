@@ -1,12 +1,17 @@
 # WeeChat
 
-The adapter `weechat` of the port `flavors.(flavor).applications.chat.clients`: WeeChat,
-the client of IRC in the terminal, in the home of its user, with the `scripts` of its settings, by
-default the notifications through `notify-send`, the search with `grep`, the jump between buffers
-with `go`, the order of the buffers with `autosort`, the hints of addresses, the input of several
-lines, the monitor of highlights and the editor of a message. From the first login of its user
-the service `weechat` runs it detached in the screen session `weechat-screen`, which the user
-attaches with `screen -x weechat-screen`, as the service of weechat of the old tree did for its
-own account. `.config/weechat` and `.local/share/weechat` persist on a machine whose root is
-erased at every start. Its interface names `weechat`, its desktop entry and the links of IRC it
-opens.
+The adapter `weechat` of the port `flavors.(flavor).applications.chat.clients`: WeeChat, the client
+of IRC in the terminal, in the home of its user, with the `scripts` of its settings, none by
+default, such as `weechatScripts.weechat-notify-send` for the notifications through `notify-send`
+or `weechatScripts.weechat-go` for the jump between buffers. Where the `session` of its settings
+has a `name`, the service `weechat` runs it from the first login of its user detached in the screen
+session of that name, which the user attaches with `screen -x <name>`, and its user receives
+`screen` beside it; without a name nothing starts it. `.config/weechat` and `.local/share/weechat`
+persist on a machine whose root is erased at every start. Its interface names `weechat`, its
+desktop entry and the links of IRC it opens.
+
+Where its user has a region, `flavors.(flavor).region`, with the exception `region` of the node of
+the clients laid over it, and its clock names a pattern of the time or a cycle of the hours, WeeChat
+sets the format of the time of its buffers to it at every start, since it writes its own files of
+configuration in `.config/weechat`. An exception whose `presence` is `absence` declines the region.
+WeeChat shows the colors of the terminal, which the theme of the terminal of its user decides.

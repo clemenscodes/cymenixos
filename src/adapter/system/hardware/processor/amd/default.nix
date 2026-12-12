@@ -8,7 +8,7 @@ let
     ;
   inherit (packages) microcode-amd;
   early_work = {
-    modules.start = [ "kvm_amd" ];
+    modules.demand = [ "kvm_amd" ];
     prepended_archives = [ "${microcode-amd}/amd-ucode.img" ];
   };
 in

@@ -1,6 +1,6 @@
 { cymenixos, platform, ... }:
 let
-  inherit (builtins) attrNames head match;
+  inherit (builtins) baseNameOf head match;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
@@ -12,11 +12,26 @@ let
     adapter = "zsh";
     selection.adapter = [ "fzf" ];
   };
-  fzf = instance {
-    key = "shell.selection.adapters.fzf";
-    scope = "session";
-    flavor.session.shell = fzf_shell;
+  fzf_instance =
+    settings:
+    instance {
+      key = "shell.selection.adapters.fzf";
+      scope = "session";
+      flavor.session.shell = fzf_shell // {
+        selection = fzf_shell.selection // {
+          adapters.fzf = settings;
+        };
+      };
+    };
+  fzf = fzf_instance { };
+  integration_instance = fzf_instance {
+    integrations = [
+      "key_bindings"
+      "completion"
+    ];
   };
+  option_instance = fzf_instance { options = [ "--height 40%" ]; };
+  fzf_directory = "${cymenixos.packages.fzf}/share/fzf";
   inherit (fzf) contributions;
   work = shell_work contributions;
   theme_instance = instance {
@@ -29,6 +44,16 @@ let
   };
   theme_variables = session_variables theme_instance.contributions;
   variable_name = variable: variable.name;
+  default_instance = instance {
+    key = "shell.selection.adapters.fzf";
+    scope = "session";
+    flavor.session.shell = fzf_shell // {
+      selection = fzf_shell.selection // {
+        default_selector = "fzf";
+      };
+    };
+  };
+  inherit (fzf.interface) pickers;
   color_text = (head theme_variables).value;
   color_presence = pattern: match pattern color_text != null;
 in
@@ -44,9 +69,31 @@ in
     expectation = [ "fzf" ];
   }
   {
-    name = "fzf binds its keys in the body of the initialization of zsh";
-    outcome = attrNames work.initialization.body;
-    expectation = [ "zsh" ];
+    name = "fzf sources none of its scripts of zsh by default";
+    outcome = work.initialization.body.zsh;
+    expectation = null;
+  }
+  {
+    name = "the stated integrations of fzf reach the body of the initialization of zsh";
+    outcome =
+      (shell_work integration_instance.contributions).initialization.body.zsh;
+    expectation = ''
+      if [[ $options[zle] = on ]]; then
+        source ${fzf_directory}/key-bindings.zsh
+        source ${fzf_directory}/completion.zsh
+      fi
+    '';
+  }
+  {
+    name = "the stated options of fzf reach its variable without a theme";
+    outcome = session_variables option_instance.contributions;
+    expectation = [
+      {
+        name = "FZF_DEFAULT_OPTS";
+        value = "--height 40%";
+        separator = null;
+      }
+    ];
   }
   {
     name = "fzf sets no variable of the session without a theme";
@@ -68,5 +115,26 @@ in
       background = true;
       accent = true;
     };
+  }
+  {
+    name = "fzf offers a picker of files and a picker of lines";
+    outcome = {
+      files = baseNameOf pickers.files;
+      lines = baseNameOf pickers.lines;
+    };
+    expectation = {
+      files = "fzf-files";
+      lines = "fzf-lines";
+    };
+  }
+  {
+    name = "fzf is no default tool of selection where the node names none";
+    outcome = fzf.interface.default;
+    expectation = false;
+  }
+  {
+    name = "fzf is the default tool of selection where the node names it";
+    outcome = default_instance.interface.default;
+    expectation = true;
   }
 ]

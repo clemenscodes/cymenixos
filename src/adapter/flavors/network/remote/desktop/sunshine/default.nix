@@ -1,6 +1,13 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) attrNames filter readFile;
+  inherit (builtins)
+    attrNames
+    attrValues
+    filter
+    head
+    length
+    readFile
+    ;
   inherit (cymenixos)
     adapter
     contribution
@@ -21,7 +28,13 @@ let
     writeText
     writeTextFile
     ;
-  inherit (lib) concatStrings mapAttrsToList filterAttrs;
+  inherit (lib)
+    concatStrings
+    filterAttrs
+    mapAttrsToList
+    optional
+    unique
+    ;
   inherit (permission) resources;
   need =
     resource: action: mechanisms:
@@ -116,11 +129,6 @@ let
           grant_sound_access user:sunshine:rw "$sound_socket"
           export PULSE_SERVER="unix:$sound_socket"
         fi
-        while IFS= read -r session_variable; do
-          variable_name=''${session_variable%%=*}
-          variable_value=''${session_variable#*=}
-          export "$variable_name=$variable_value"
-        done < /etc/environment
         "$@" &
         sunshine_process=$!
         end_sunshine() {
@@ -148,15 +156,25 @@ let
       '';
     };
   daemon_invocation =
-    sound:
+    sound: graphics_variables:
     let
       program = "${sound_program sound}/bin/sunshine-sound";
       arguments = [ setpriv_program ] ++ daemon_arguments;
     in
     process.invocation program arguments
     // {
-      environment.HOME = state_directory;
+      environment = graphics_variables // {
+        HOME = state_directory;
+      };
     };
+  graphics_record = device: interface: {
+    path = [
+      "graphics"
+      device
+    ];
+    variables = interface.session_variables;
+  };
+  region_code = region: region.language.code;
   state_arguments = [
     "--directory"
     "--owner=sunshine"
@@ -189,6 +207,11 @@ let
       {
         predecessors = [ state_step.name ];
       };
+  configuration_steps =
+    configuration:
+    optional (configuration != null) (
+      placement_step "configuration" "${configuration}" "sunshine.conf"
+    );
   placement_steps =
     stated:
     if stated == null then
@@ -239,9 +262,33 @@ adapter {
     state = structure.field (type.option state_files) { default = null; };
   };
   implementation =
-    { dependencies, settings, ... }:
+    {
+      node,
+      dependencies,
+      settings,
+      ...
+    }:
     let
       inherit (dependencies) login audio;
+      graphics_records = mapAttrsToList graphics_record dependencies.graphics;
+      graphics_environment = cymenixos.linux.session_environment graphics_records;
+      regions = attrValues dependencies.region;
+      region_codes = unique (map region_code regions);
+      region_agreement = length region_codes == 1;
+      region = if region_agreement then head regions else null;
+      region_concern = cymenixos.concern {
+        port = ports.flavors.region;
+        interface = region;
+        exception = node.region;
+        path = [ "region" ];
+      };
+      locale =
+        if region_concern.value == null then null else region_code region_concern.value;
+      configuration =
+        if locale == null then
+          null
+        else
+          writeText "sunshine.conf" "locale = ${locale}\n";
       presence = if login == null then null else login.presence;
       sound_presence = presence != null;
       account_program = if sound_presence then presence.account_program else "";
@@ -255,14 +302,18 @@ adapter {
       sound = { inherit account_program socket_table; };
     in
     {
-      errors = (if sound_presence then [ ] else [ sound_error ]) ++ protocol_errors;
+      errors =
+        (if sound_presence then [ ] else [ sound_error ])
+        ++ protocol_errors
+        ++ graphics_environment.errors
+        ++ region_concern.errors;
       contributions = [
         (contribution ports.flavors.startup.init {
           services = [
             {
               name = "sunshine";
               log.name = "sunshine";
-              invocation = daemon_invocation sound;
+              invocation = daemon_invocation sound graphics_environment.variables;
               dependencies = [ ports.flavors.session.login ];
             }
           ];
@@ -294,7 +345,11 @@ adapter {
               ];
             }
           ];
-          steps.transition = [ state_step ] ++ placement_steps settings.state;
+          steps.transition = [
+            state_step
+          ]
+          ++ configuration_steps configuration
+          ++ placement_steps settings.state;
         })
       ];
     };

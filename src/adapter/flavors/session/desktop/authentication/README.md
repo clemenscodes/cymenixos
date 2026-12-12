@@ -8,3 +8,7 @@ the machine. Without it, every such action is refused without a dialog.
 
 It names no dependency on the authorization: every desktop already requires it through the grants
 it needs, so a flavor with a desktop always has one.
+
+Its interface offers the `passphrase_prompt`, the program of the session that requests the
+passphrase of a key in a dialog of its desktop, a pinentry, which the agent of the keys of the
+person reads as its prompt.

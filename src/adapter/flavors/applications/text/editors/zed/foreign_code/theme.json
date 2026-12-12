@@ -4,6 +4,11 @@
     "dark": "One Dark",
     "light": "One Light"
   },
+  "icon_theme": {
+    "mode": "@theme_mode@",
+    "dark": "VSCode Icons for Zed (Dark)",
+    "light": "VSCode Icons for Zed (Light)"
+  },
   "experimental.theme_overrides": {
     "background": "@background@",
     "border": "@border@",

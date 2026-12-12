@@ -118,7 +118,7 @@ let
       };
       file = relative: {
         path = home_path relative;
-        directory_mode = home_mode;
+        directory.mode = home_mode;
       };
     in
     {
@@ -311,7 +311,7 @@ adapter {
         file:
         program_step "persistence ${file.path} directories" install [
           "--directory"
-          "--mode=${file.directory_mode}"
+          "--mode=${file.directory.mode}"
           (dirOf (location_path file.path))
         ] creation_predecessors;
       directory_creation_steps = map directory_creation_step directories;
@@ -447,7 +447,7 @@ adapter {
       };
       installed_file_directory = file: {
         path = dirOf (running_location_path file.path);
-        mode = file.directory_mode;
+        inherit (file.directory) mode;
       };
       installed_directories =
         map installed_directory (unique (node.directories ++ received_directories))

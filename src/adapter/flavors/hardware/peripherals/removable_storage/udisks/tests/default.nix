@@ -95,6 +95,33 @@ in
     ];
   }
   {
+    name = "udisks realizes the mount, the unmount and the format of removable storage";
+    outcome = (received_value "security.authorization").realizations;
+    expectation = [
+      {
+        resource_name = "removable_storage";
+        actions = [ "mount" ];
+        action_identities = [
+          "org.freedesktop.udisks2.filesystem-mount"
+          "org.freedesktop.udisks2.encrypted-unlock"
+        ];
+      }
+      {
+        resource_name = "removable_storage";
+        actions = [ "unmount" ];
+        action_identities = [
+          "org.freedesktop.udisks2.filesystem-unmount-others"
+          "org.freedesktop.udisks2.eject-media"
+        ];
+      }
+      {
+        resource_name = "removable_storage";
+        actions = [ "format" ];
+        action_identities = [ "org.freedesktop.udisks2.modify-device" ];
+      }
+    ];
+  }
+  {
     name = "the hierarchy installs udisks and keeps its two directories";
     outcome = {
       programs = map package_name (received_value "base.hierarchy").programs;

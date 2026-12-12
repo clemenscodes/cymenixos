@@ -2,8 +2,10 @@
 
 The adapter `lazygit` of the port
 `flavors.(flavor).applications.development.version_control.clients`: lazygit among the
-programs of the person, started by the alias `g` the shell receives, which control and g run in every zsh of the person
-through `foreign_code/initialization.zsh`. Its file
+programs of the person. Its setting `shell` states what the shell of the person receives, nothing by
+default: every name of `shell.aliases`, such as `g`, is an alias that runs lazygit, and every key of
+`shell.bindings` types its command and runs it in every zsh of the person, so `shell.bindings."^g"
+= "g";` starts lazygit with control and g. Its file
 `.config/lazygit/config.yml`, the text of the person in `foreign_code/config.yml`, fetches nothing
 by itself, stages a resolved conflict, wraps a commit message at 72 columns, shows the graph of
 the log in topological order, treats `master` and `main` as the main branches, shows differences
@@ -16,6 +18,16 @@ Where the person has a theme, `foreign_code/theme.yml`, filled with its palette,
 of the panels, and the session of the person names that file first and the file of the adapter
 after it in `LG_CONFIG_FILE`, so lazygit merges both.
 
+The configuration takes its clock from the region of the person: the date as `gui.timeFormat` and
+the time as `gui.shortTimeFormat`, each a layout of Go turned from the patterns of strftime of
+`clock.patterns` of the region, such as `02.01.2006` for `%d.%m.%Y`, and where the region states no
+pattern of the time, `15:04` for the hour cycle `twenty_four_hour_cycle` and `3:04PM` for
+`twelve_hour_cycle`. What the region leaves out keeps the clock of lazygit, `02 Jan 06` and
+`3:04PM`. Where the monospace font of the person offers glyphs of icons, `features.icons`,
+`gui.nerdFontsVersion` is `3`, so lazygit shows the icons of Nerd Fonts, and empty otherwise.
+
 The theme it reads is the theme of the flavor, in which the exception of the appearance of its node
 replaces every field it states, through `core.concern`, so a person states another theme for
-lazygit alone at the node of the role or in `preferences`.
+lazygit alone at the node of the role or in `preferences`. The region and the monospace font are
+bound the same way, through the exception `region` and the exception `appearance.fonts.monospace`
+of the node, and `presence = "absence"` in either keeps the clock or the glyphs of lazygit.

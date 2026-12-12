@@ -5,14 +5,68 @@ let
     concatStringsSep
     filter
     head
+    isString
     match
+    split
     tail
     ;
   node_path = "flavors/network/names/discovery";
   avahi = cymenixos.tree.nodes.${node_path}.adapters.avahi;
+  discovery = cymenixos.tree.nodes.${node_path}.port;
+  inherit (cymenixos) filling;
+  filled_node =
+    value:
+    filling {
+      type = discovery.settings;
+      inherit value;
+    };
+  inherit (cymenixos.packages.lib.generators) toINI;
+  text_packages = cymenixos.packages // {
+    formats.ini = _: { generate = _: value: toINI { } value; };
+  };
+  avahi_text = import ../. {
+    cymenixos = cymenixos // {
+      packages = text_packages;
+    };
+  };
+  text_outcome =
+    node_settings: adapter_settings:
+    avahi_text.implementation {
+      node = filled_node node_settings;
+      settings = filling {
+        type = avahi.settings;
+        value = adapter_settings;
+      };
+      dependencies = { };
+      contributions = [ ];
+      collection = { };
+      entries = { };
+      manifest = { };
+      context = { };
+    };
+  outcome_value =
+    outcome: receiver:
+    let
+      receiver_presence = contribution: receiver_name contribution == receiver;
+    in
+    (head (filter receiver_presence outcome.contributions)).value;
+  configuration_lines =
+    node_settings: adapter_settings:
+    let
+      outcome = text_outcome node_settings adapter_settings;
+      hierarchy_files =
+        (outcome_value outcome "flavors.base.hierarchy").configuration_files;
+      inherit (head hierarchy_files) source;
+      lines = filter isString (split "\n" source);
+      setting_presence = line: match "[a-z0-9-]+=.*" line != null;
+    in
+    filter setting_presence lines;
   implementation = avahi.implementation {
-    node.publications = [ "addresses" ];
-    settings = { };
+    node = filled_node { publications = [ "addresses" ]; };
+    settings = filling {
+      type = avahi.settings;
+      value = { };
+    };
     dependencies = { };
     contributions = [ ];
     collection = { };
@@ -112,5 +166,71 @@ in
       dependencies = [ "flavors.(flavor).services.message_bus" ];
       library = cache_library;
     };
+  }
+  {
+    name = "an avahi publishes the host name alone and serves every interface by default";
+    outcome = configuration_lines { } { };
+    expectation = [
+      "disable-publishing=no"
+      "disable-user-service-publishing=yes"
+      "publish-addresses=no"
+      "publish-domain=no"
+      "publish-hinfo=no"
+      "publish-workstation=no"
+      "enable-reflector=no"
+      "allow-point-to-point=no"
+      "browse-domains="
+      "domain-name=local"
+      "use-ipv4=yes"
+      "use-ipv6=yes"
+    ];
+  }
+  {
+    name = "declared publications, domains, protocols and interfaces reach the configuration";
+    outcome = configuration_lines {
+      publications = [
+        "domain"
+        "workstation"
+      ];
+      reflection = true;
+      domains = {
+        name = "home";
+        browsing = [ "example.org" ];
+      };
+      protocols = [ "internet_protocol_version_4" ];
+      interfaces = [
+        "eth0"
+        "wlan0"
+      ];
+    } { point_to_point = true; };
+    expectation = [
+      "disable-publishing=no"
+      "disable-user-service-publishing=yes"
+      "publish-addresses=no"
+      "publish-domain=yes"
+      "publish-hinfo=no"
+      "publish-workstation=yes"
+      "enable-reflector=yes"
+      "allow-interfaces=eth0,wlan0"
+      "allow-point-to-point=yes"
+      "browse-domains=example.org"
+      "domain-name=home"
+      "use-ipv4=yes"
+      "use-ipv6=no"
+    ];
+  }
+  {
+    name = "an avahi of declared interfaces opens the port of mDNS on them alone";
+    outcome =
+      (outcome_value (text_outcome {
+        interfaces = [ "eth0" ];
+      } { }) "flavors.network.protection.firewall").openings;
+    expectation = [
+      {
+        protocol = "user_datagram_protocol";
+        port = 5353;
+        interface = "eth0";
+      }
+    ];
   }
 ]

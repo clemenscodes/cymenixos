@@ -18,6 +18,7 @@ let
   root_login = {
     password_file = null;
     shell = null;
+    identifier = null;
   };
   shell_path =
     default_shell: login:
@@ -31,7 +32,7 @@ let
     groups = [ ];
     shell = shell_path default_shell login;
     home = account_home name;
-    identifier = if name == "root" then 0 else null;
+    identifier = if name == "root" then 0 else login.identifier;
   };
   shell_presence = login: login.shell != null;
   login_shell = login: login.shell;

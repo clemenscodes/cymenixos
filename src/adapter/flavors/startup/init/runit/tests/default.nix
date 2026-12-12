@@ -14,8 +14,26 @@ let
     split
     toJSON
     ;
-  inherit (cymenixos) process;
-  adapter = cymenixos.tree.nodes."flavors/startup/init".adapters.runit;
+  inherit (cymenixos) filling process;
+  init_tree = cymenixos.tree.nodes."flavors/startup/init";
+  adapter = init_tree.adapters.runit;
+  init_node =
+    value:
+    filling {
+      type = init_tree.port.settings;
+      inherit value;
+    };
+  plain_node = init_node { };
+  declared_node = init_node {
+    services = {
+      restart.delay.milliseconds = 5000;
+      readiness.retry = {
+        interval.milliseconds = 100;
+        time_bound.milliseconds = 15000;
+      };
+    };
+    shutdown.termination.delay.milliseconds = 1500;
+  };
   farm_document = entry: {
     inherit (entry) name;
     path = entry.path.text or entry.path;
@@ -63,6 +81,7 @@ let
   outcome =
     logging_choice: services:
     adapter.implementation {
+      node = plain_node;
       contributions = [ (work services) ];
       contribution_records = [
         {
@@ -91,10 +110,11 @@ let
   dependent_bus_service = bus_service // {
     dependencies = [ bus_port ];
   };
-  bus_outcome = adapter_outcome adapter;
+  bus_outcome = adapter_outcome plain_node adapter;
   adapter_outcome =
-    stated_adapter: bus_services:
+    node: stated_adapter: bus_services:
     stated_adapter.implementation {
+      inherit node;
       contributions = [ (work ([ dependent_service ] ++ bus_services)) ];
       contribution_records = [
         {
@@ -109,22 +129,70 @@ let
       dependencies.logging = logging;
     };
   bus_farm =
+    node:
     let
-      text_outcome = adapter_outcome text_adapter [ bus_service ];
+      text_outcome = adapter_outcome node text_adapter [ bus_service ];
       bus_hierarchy = (elemAt text_outcome.contributions 0).value;
       publication = elemAt bus_hierarchy.steps.completion 0;
     in
     (elemAt publication.invocation.arguments 0).text;
   farm_entries = text: fromJSON (head (match "farm:(.*)" text));
+  farm_names = text: map (entry: entry.name) (farm_entries text);
   farm_path =
     text: name:
     let
       name_presence = entry: entry.name == name;
     in
     (head (filter name_presence (farm_entries text))).path;
-  service_file = service: file: farm_path (farm_path bus_farm service) file;
+  service_directory = node: service: farm_path (bus_farm node) service;
+  service_file =
+    node: service: file:
+    farm_path (service_directory node service) file;
   plan_document =
-    service: file: fromJSON (elemAt (split "\n" (service_file service file)) 2);
+    node: service: file:
+    fromJSON (elemAt (split "\n" (service_file node service file)) 2);
+  readiness_record =
+    node:
+    let
+      document = plan_document node "rtkit" "run";
+      step = elemAt document.steps 0;
+    in
+    {
+      inherit (step) name;
+      retry = step.retry or null;
+      program = baseNameOf step.invocation.program;
+      arguments = map argument_text step.invocation.arguments;
+    };
+  finish_text =
+    node: head (match "script:(.*)/bin/finish" (service_file node "dbus" "finish"));
+  finish_pattern =
+    seconds:
+    ".*\nexit_status=\"\\$1\"\n"
+    + "if \\[ \"\\$exit_status\" -gt 0 ]; then\n  sleep ${seconds}\nfi\n+";
+  stage_plan =
+    node:
+    let
+      configuration = elemAt (hierarchy_value node [ ]).configuration_files 0;
+      stages = configuration.source;
+    in
+    fromJSON (elemAt (split "\n" (farm_path stages "3")) 2);
+  termination_text =
+    node:
+    let
+      step = head (stage_plan node).steps;
+    in
+    (elemAt step.invocation.arguments 2).text;
+  hierarchy_value =
+    node: services:
+    let
+      text_outcome = text_adapter.implementation {
+        inherit node;
+        contributions = [ (work services) ];
+        contribution_records = [ ];
+        dependencies.logging = logging;
+      };
+    in
+    (elemAt text_outcome.contributions 0).value;
   readiness_errors =
     readiness:
     let
@@ -298,51 +366,80 @@ in
     expectation = [ "dependency_absence" ];
   }
   {
-    name = "a service waits until every service of the port it depends on is ready";
+    name = "a service checks once that every service of the port it depends on is ready";
     outcome =
       let
-        document = plan_document "rtkit" "run";
+        document = plan_document plain_node "rtkit" "run";
         step = elemAt document.steps 0;
+        script = head (match "script:(.*)/bin/readiness" step.invocation.program);
+        presence = text: cymenixos.packages.lib.hasInfix text script;
       in
-      {
-        inherit (step) name retry;
-        program = baseNameOf step.invocation.program;
-        arguments = map argument_text step.invocation.arguments;
+      readiness_record plain_node
+      // {
         waits_for_supervision =
-          let
-            script = head (match "script:(.*)/bin/readiness" step.invocation.program);
-            presence = text: cymenixos.packages.lib.hasInfix text script;
-          in
           presence "-p \"$service_directory/supervise/ok\"" && presence "sv -w 1 check";
       };
     expectation = {
       name = "readiness dbus";
-      retry = {
-        interval.milliseconds = 100;
-        time_bound.milliseconds = 15000;
-      };
+      retry = null;
       program = "readiness";
       arguments = [ "/run/runit/service/dbus" ];
       waits_for_supervision = true;
     };
   }
   {
-    name = "a service that exits with an error restarts after five seconds";
-    outcome =
-      let
-        finish_text = head (
-          match "script:(.*)/bin/finish" (service_file "dbus" "finish")
-        );
-        delay_pattern =
-          ".*\nexit_status=\"\\$1\"\n"
-          + "if \\[ \"\\$exit_status\" -gt 0 ]; then\n  sleep 5\nfi\n+";
-      in
-      match delay_pattern finish_text;
+    name = "a declared retry of the readiness reaches the step of every dependency";
+    outcome = (readiness_record declared_node).retry;
+    expectation = {
+      interval.milliseconds = 100;
+      time_bound.milliseconds = 15000;
+    };
+  }
+  {
+    name = "a service restarts at the pace of runsv where no restart delay is declared";
+    outcome = farm_names (service_directory plain_node "dbus");
+    expectation = [
+      "run"
+      "check"
+    ];
+  }
+  {
+    name = "a service that exits with an error restarts after the declared delay";
+    outcome = match (finish_pattern "5") (finish_text declared_node);
     expectation = [ ];
   }
   {
+    name = "a delay of the restart keeps its milliseconds";
+    outcome = match (finish_pattern "0.250") (
+      finish_text (init_node {
+        services.restart.delay.milliseconds = 250;
+      })
+    );
+    expectation = [ ];
+  }
+  {
+    name = "the shutdown ends every remaining process two seconds after the signal TERM";
+    outcome = match ".*sleep 2\n.*" (termination_text plain_node);
+    expectation = [ ];
+  }
+  {
+    name = "a declared delay of the termination reaches the shutdown";
+    outcome = match ".*sleep 1.500\n.*" (termination_text declared_node);
+    expectation = [ ];
+  }
+  {
+    name = "a restart delay that is a bare integer is no duration";
+    outcome = map (entry: entry.variant) (
+      cymenixos.type.errors {
+        type = init_tree.port.settings;
+        value.services.restart.delay = 5;
+      }
+    );
+    expectation = [ "type_mismatch" ];
+  }
+  {
     name = "a service whose readiness is a probe checks with its probe";
-    outcome = (plan_document "dbus" "check").handoff.program;
+    outcome = (plan_document plain_node "dbus" "check").handoff.program;
     expectation = "/bin/test";
   }
   {

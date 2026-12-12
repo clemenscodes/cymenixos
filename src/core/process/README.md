@@ -14,3 +14,7 @@ yield an argument, `invocation` yields the invocation of a program with texts as
 `predecessors`, `program_step` yields the step that invokes a program with texts as its
 arguments after the steps it names, and `marker_step` yields a step that marks a point of a plan
 after the steps it names, through a program that does nothing, such as `true`.
+
+`seconds_text` and `minutes_text` write a duration as exact decimal text in seconds or in minutes,
+such as `0.1` for 100 milliseconds and `3600` for an hour, never the text of a float like
+`0.100000`, for every program whose configuration takes a number of seconds or minutes.

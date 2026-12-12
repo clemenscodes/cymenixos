@@ -57,6 +57,10 @@ adapter {
       ];
     in
     {
+      interface = {
+        inherit session_variables;
+        vulkan = "presence";
+      };
       contributions = [
         (contribution ports.flavors.base.hierarchy {
           programs = drivers ++ i686_programs;

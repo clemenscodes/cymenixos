@@ -12,7 +12,7 @@ let
     writeShellApplication
     writeText
     ;
-  inherit (lib) optional;
+  inherit (lib) optional optionalString;
   inherit (cymenixos)
     adapter
     contribution
@@ -24,22 +24,17 @@ let
     ;
   inherit (structure) field list_field;
   inherit (ports.flavors.session) shell;
-  inherit (ports.flavors.appearance) theme;
   inherit (ports) preferences;
-  foreign_configuration = readFile ./foreign_code/config.toml;
-  theme_names = {
-    dark_mode = "catppuccin";
-    light_mode = "catppuccin-latte";
-  };
   theme_template = readFile ./foreign_code/theme.toml;
   theme_text =
     stated_theme:
-    let
-      name = theme_names.${stated_theme.mode};
-      palette_template = replaceStrings [ "@theme_name@" ] [ name ] theme_template;
-    in
-    cymenixos.appearance.palette_text stated_theme.palette palette_template;
-  conclusion = readFile ./foreign_code/closing_initialization.zsh;
+    cymenixos.appearance.palette_text stated_theme.palette theme_template;
+  closing_initialization = readFile ./foreign_code/closing_initialization.zsh;
+  attachment = readFile ./foreign_code/attachment.zsh;
+  conclusion =
+    stated_attachment:
+    closing_initialization
+    + optionalString (stated_attachment == "automatic_attachment") attachment;
   registration_template = readFile ./foreign_code/machine_registration.sh;
   registration_placeholders = [ "@machines@" ];
 in
@@ -50,24 +45,35 @@ adapter {
     shell
     preferences
   ];
-  dependencies.theme = type.option (type.adapter theme);
   settings = structure "herdr" {
     package = field type.derivation { default = packages.herdr; };
     machines = list_field type.text;
+    configuration = field type.text { default = ""; };
   };
   implementation =
     {
+      node,
       settings,
       dependencies,
       contributions,
       ...
     }:
     let
+      theme_concern = cymenixos.concern {
+        port = ports.flavors.appearance.theme;
+        interface = dependencies.theme;
+        exception = node.appearance.theme;
+        path = [
+          "appearance"
+          "theme"
+        ];
+      };
+      theme = theme_concern.value;
       configuration_text =
-        if dependencies.theme == null then
-          foreign_configuration
+        if theme == null then
+          settings.configuration
         else
-          foreign_configuration + theme_text dependencies.theme;
+          settings.configuration + theme_text theme;
       configuration = writeText "config.toml" configuration_text;
       inherit (settings) package machines;
       labels = contribution.values [ "labels" ] contributions;
@@ -114,10 +120,11 @@ adapter {
       machine_steps = optional (machines != [ ]) registration_step;
     in
     {
+      inherit (theme_concern) errors;
       contributions = [
         (contribution shell {
           aliases.tls = "herdr-ls";
-          initialization.conclusion.zsh = conclusion;
+          initialization.conclusion.zsh = conclusion node.attachment;
         })
         (contribution preferences {
           programs = [

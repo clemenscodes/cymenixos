@@ -2,7 +2,7 @@
 let
   inherit (cymenixos) filling type;
   inherit (cymenixos.tree.ports.flavors) appearance region;
-  inherit (appearance) theme;
+  inherit (appearance) fonts theme;
   inherit (cymenixos.tree.ports.flavors.applications) browsers;
   filled_collection = filling {
     type = browsers.settings;
@@ -11,6 +11,10 @@ let
   filled_settings = filling {
     type = browsers.settings;
     value.appearance.theme.mode = "light_mode";
+  };
+  regional_settings = filling {
+    type = browsers.settings;
+    value.region.language.tag = "fr-FR";
   };
 in
 [
@@ -55,6 +59,39 @@ in
       theme = true;
       region = true;
     };
+  }
+  {
+    name = "every browser reads the text, monospace and serif fonts where the flavor has them";
+    outcome = {
+      text =
+        browsers.dependencies.fonts.text == type.option (type.adapter fonts.text);
+      monospace =
+        browsers.dependencies.fonts.monospace
+        == type.option (type.adapter fonts.monospace);
+      serif =
+        browsers.dependencies.fonts.serif == type.option (type.adapter fonts.serif);
+    };
+    expectation = {
+      text = true;
+      monospace = true;
+      serif = true;
+    };
+  }
+  {
+    name = "the browsers state no exception of the region by default";
+    outcome = {
+      inherit (filled_collection.region) presence;
+      inherit (filled_collection.region.language) tag;
+    };
+    expectation = {
+      presence = null;
+      tag = null;
+    };
+  }
+  {
+    name = "an exception of the region states the language tag of a browser";
+    outcome = regional_settings.region.language.tag;
+    expectation = "fr-FR";
   }
   {
     name = "an exception of the appearance states the mode of the theme of a browser";

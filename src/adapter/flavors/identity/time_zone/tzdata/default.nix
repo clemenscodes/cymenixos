@@ -11,6 +11,7 @@ adapter {
   implementation =
     { node, ... }:
     {
+      interface = { inherit (node) name; };
       contributions = [
         (contribution ports.flavors.base.hierarchy {
           programs = [ tzdata.out ];

@@ -3,6 +3,7 @@ let
   inherit (builtins)
     concatMap
     concatStringsSep
+    elem
     filter
     readFile
     ;
@@ -24,6 +25,7 @@ let
     makeDesktopItem
     writeShellApplication
     writeText
+    xdg-desktop-portal-gtk
     zenity
     ;
   inherit (lib)
@@ -34,9 +36,28 @@ let
     ;
   inherit (cymenixos.ports) preferences;
   inherit (structure) field;
+  widget_theme_names = structure "gtk widget theme names" {
+    dark_mode = field (type.option type.text) { default = null; };
+    light_mode = field (type.option type.text) { default = null; };
+  };
   widget_theme_structure = structure "gtk widget theme" {
-    name = field type.text { };
-    package = field type.derivation { };
+    names = field widget_theme_names { default = { }; };
+    packages = structure.list_field type.derivation;
+  };
+  accent_names = [
+    "blue"
+    "teal"
+    "green"
+    "yellow"
+    "orange"
+    "red"
+    "pink"
+    "purple"
+    "slate"
+  ];
+  portal_backend = package: {
+    inherit package;
+    name = "gtk";
   };
   font_text = font: "${font.family} ${toString font.size}";
   value_presence = entry: entry.value != null;
@@ -114,9 +135,15 @@ in
 adapter {
   port = ports.flavors.appearance.toolkits;
   name = "gtk";
-  receivers = [ preferences ];
+  receivers = [
+    preferences
+    ports.flavors.display.portals
+  ];
   settings = structure "gtk" {
-    widget_theme = field (type.option widget_theme_structure) { default = null; };
+    widget_theme = field widget_theme_structure { default = { }; };
+    portal = field (type.option type.derivation) {
+      default = xdg-desktop-portal-gtk;
+    };
   };
   implementation =
     {
@@ -170,17 +197,33 @@ adapter {
         ];
       };
       font = font_concern.value;
+      monospace_concern = concern {
+        port = ports.flavors.appearance.fonts.monospace;
+        interface = dependencies.fonts.monospace;
+        exception = exceptions.fonts.monospace;
+        path = [
+          "appearance"
+          "fonts"
+          "monospace"
+        ];
+      };
+      monospace_font = monospace_concern.value;
       theme_presence = theme != null;
-      theme_mode = if theme_presence then theme.mode else "dark_mode";
+      theme_mode = theme.mode;
       dark_preference = if theme_mode == "dark_mode" then "1" else "0";
       dark_line = "gtk-application-prefer-dark-theme=${dark_preference}";
+      dark_lines = optional theme_presence dark_line;
       font_name = mapNullable font_text font;
+      monospace_name = mapNullable font_text monospace_font;
       cursor_name = if cursor == null then null else cursor.name;
       cursor_size = if cursor == null then null else toString cursor.size;
       icons_name = if icons == null then null else icons.name;
-      inherit (settings) widget_theme;
-      widget_theme_name = if widget_theme == null then null else widget_theme.name;
-      widget_theme_packages = optional (widget_theme != null) widget_theme.package;
+      inherit (settings) widget_theme portal;
+      widget_mode = if theme_presence then theme_mode else "light_mode";
+      widget_theme_name = widget_theme.names.${widget_mode};
+      accent = if theme_presence then theme.identity.accent else null;
+      accent_color = if elem accent accent_names then accent else null;
+      portal_backends = map portal_backend (optional (portal != null) portal);
       settings_entries = stated_entries [
         (nameValuePair "gtk-theme-name" widget_theme_name)
         (nameValuePair "gtk-cursor-theme-name" cursor_name)
@@ -188,16 +231,14 @@ adapter {
         (nameValuePair "gtk-icon-theme-name" icons_name)
         (nameValuePair "gtk-font-name" font_name)
       ];
-      second_version_lines = map second_version_line settings_entries ++ [
-        dark_line
-      ];
+      second_version_lines = map second_version_line settings_entries ++ dark_lines;
       second_version_settings = writeText "gtkrc-2.0" (
         line_text second_version_lines
       );
       settings_lines = [
         "[Settings]"
-        dark_line
       ]
+      ++ dark_lines
       ++ map settings_line settings_entries;
       settings_file = writeText "settings.ini" (line_text settings_lines);
       style = writeText "gtk.css" (
@@ -215,9 +256,11 @@ adapter {
       interface_entries = stated_entries [
         (nameValuePair "gtk-theme" widget_theme_name)
         (nameValuePair "font-name" font_name)
+        (nameValuePair "monospace-font-name" monospace_name)
         (nameValuePair "cursor-theme" cursor_name)
         (nameValuePair "icon-theme" icons_name)
         (nameValuePair "color-scheme" color_scheme)
+        (nameValuePair "accent-color" accent_color)
       ];
       size_entries = stated_entries [
         (nameValuePair "cursor-size" cursor_size)
@@ -241,7 +284,8 @@ adapter {
         theme_concern.errors
         ++ cursor_concern.errors
         ++ icons_concern.errors
-        ++ font_concern.errors;
+        ++ font_concern.errors
+        ++ monospace_concern.errors;
       contributions = [
         (contribution preferences {
           programs = [
@@ -249,7 +293,7 @@ adapter {
             dconf
             desktop_entry
           ]
-          ++ widget_theme_packages;
+          ++ widget_theme.packages;
           files = [
             (settings_entry "gtk-2.0" second_version_settings)
             (settings_entry "gtk-3.0" settings_file)
@@ -258,6 +302,9 @@ adapter {
           ++ style_files;
           session = { inherit variables; };
           activation = { inherit steps; };
+        })
+        (contribution ports.flavors.display.portals {
+          backends = portal_backends;
         })
       ];
     };

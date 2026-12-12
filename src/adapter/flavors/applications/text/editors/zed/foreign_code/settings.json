@@ -1,6 +1,5 @@
 {
   "auto_update": false,
-  "autosave": "off",
   "base_keymap": "VSCode",
   "close_on_file_delete": true,
   "colorize_brackets": true,
@@ -14,7 +13,6 @@
   "double_click_in_multibuffer": "open",
   "excerpt_context_lines": 3,
   "expand_excerpt_lines": 10,
-  "format_on_save": "on",
   "git": {
     "inline_blame": {
       "delay_ms": 200,
@@ -26,8 +24,6 @@
     "sort_by_path": true,
     "tree_view": true
   },
-  "hour_format": "hour24",
-  "icon_theme": "VSCode Icons for Zed (Dark)",
   "indent_guides": {
     "coloring": "indent_aware"
   },
@@ -101,9 +97,6 @@
       }
     }
   },
-  "minimap": {
-    "show": "never"
-  },
   "outline_panel": {
     "dock": "right"
   },
@@ -115,16 +108,7 @@
   },
   "rounded_selection": false,
   "scroll_beyond_last_line": "off",
-  "scrollbar": {
-    "axes": {
-      "horizontal": false,
-      "vertical": false
-    }
-  },
   "seed_search_query_from_cursor": "selection",
-  "session": {
-    "trust_all_worktrees": true
-  },
   "tab_bar": {
     "show_nav_history_buttons": false,
     "show_tab_bar_buttons": false
@@ -139,10 +123,6 @@
     "diagnostics": false,
     "metrics": false
   },
-  "terminal": {
-    "copy_on_select": true,
-    "max_scroll_history_lines": 50000
-  },
   "title_bar": {
     "show_branch_icon": true,
     "show_menus": true,
@@ -154,7 +134,6 @@
     "highlight_on_yank_duration": 500,
     "use_smartcase_find": true
   },
-  "vim_mode": true,
   "which_key": {
     "delay_ms": 300,
     "enabled": true

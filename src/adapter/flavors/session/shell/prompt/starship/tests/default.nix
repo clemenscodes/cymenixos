@@ -19,7 +19,9 @@ let
     ;
   starship_shell = {
     adapter = "zsh";
-    prompt.adapter = "starship";
+    prompt = {
+      adapter = "starship";
+    };
   };
   starship_instance =
     flavor:
@@ -43,13 +45,28 @@ let
       [ "#8aadf4" "#ed8796" "#f4dbd6" "#a6da95" "#eed49f" ]
       palette_template;
   configuration_file =
-    palette:
+    configuration: palette:
     let
       configuration_text =
-        replaceStrings [ "@palettes@" ] [ palette ]
+        replaceStrings [ "@configuration@" "@palettes@" ] [ configuration palette ]
           configuration_template;
     in
     "${writeText "starship.toml" configuration_text}";
+  stated_configuration = ''
+    add_newline = false
+  '';
+  stated_instance = starship_instance {
+    session.shell = starship_shell // {
+      prompt = starship_shell.prompt // {
+        adapters.starship.configuration = stated_configuration;
+      };
+    };
+  };
+  filled_settings = cymenixos.filling {
+    type = adapter.settings;
+    value = { };
+  };
+  adapter = cymenixos.tree.nodes."flavors/session/shell/prompt".adapters.starship;
   configuration_source =
     stated_contributions: file_source configuration_path stated_contributions;
   theme_instance = starship_instance {
@@ -111,12 +128,27 @@ in
   {
     name = "starship colors its prompt from the colors of the terminal without a theme";
     outcome = configuration_source contributions;
-    expectation = configuration_file terminal_palette;
+    expectation = configuration_file "" terminal_palette;
   }
   {
     name = "starship colors its prompt from the palette of the theme";
     outcome = configuration_source theme_instance.contributions;
-    expectation = configuration_file theme_palette;
+    expectation = configuration_file "" theme_palette;
+  }
+  {
+    name = "starship states no configuration of its own by default";
+    outcome = filled_settings.configuration;
+    expectation = "";
+  }
+  {
+    name = "the configuration a person states reaches the file of starship";
+    outcome = configuration_source stated_instance.contributions;
+    expectation = configuration_file stated_configuration terminal_palette;
+  }
+  {
+    name = "starship runs the package of the platform by default";
+    outcome = filled_settings.package.pname;
+    expectation = "starship";
   }
   {
     name = "starship shows for alice alone where alice alone prefers it";

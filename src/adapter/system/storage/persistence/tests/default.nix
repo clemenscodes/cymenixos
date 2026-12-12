@@ -92,7 +92,7 @@ in
     expectation = [
       {
         path = "/etc/machine-id";
-        directory_mode = "0755";
+        directory.mode = "0755";
       }
     ];
   }
@@ -112,7 +112,7 @@ in
       files = [
         {
           path = "/etc/machine-id";
-          directory_mode = "0755";
+          directory.mode = "0755";
         }
       ];
     };

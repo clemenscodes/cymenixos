@@ -34,13 +34,16 @@ in
   }
   {
     name = "stated actions of the login suspend on the lid and power off on the key by default";
-    outcome = stated_actions;
+    outcome = {
+      inherit (stated_actions) lid_switch;
+      inherit (stated_actions.keys) power;
+    };
     expectation = {
       lid_switch = {
         machine = "suspension";
         dock = "inaction";
       };
-      power_key = "power_off";
+      power = "power_off";
     };
   }
 ]

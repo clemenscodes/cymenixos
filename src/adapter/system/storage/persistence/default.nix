@@ -25,9 +25,12 @@ let
     creation = structure.field type.text { };
     mount = structure.field (type.option type.text) { default = null; };
   };
+  file_directory = structure "persisted file directory" {
+    mode = structure.field type.text { default = "0755"; };
+  };
   persisted_file = structure "persisted file" {
     path = structure.field type.text { };
-    directory_mode = structure.field type.text { default = "0755"; };
+    directory = structure.field file_directory { default.mode = "0755"; };
   };
 in
 port {

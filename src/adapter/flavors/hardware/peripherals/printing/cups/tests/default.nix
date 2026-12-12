@@ -38,6 +38,7 @@ let
       printing ? { },
       settings ? { },
       service_discovery ? null,
+      locale ? null,
     }:
     cups.implementation {
       node = printing_node printing;
@@ -45,7 +46,7 @@ let
         type = cups.settings;
         value = settings;
       };
-      dependencies = { inherit service_discovery; };
+      dependencies = { inherit service_discovery locale; };
       contributions = [ ];
       collection = { };
       entries = { };
@@ -66,7 +67,10 @@ let
         type = cups.settings;
         value = { };
       };
-      dependencies.service_discovery = null;
+      dependencies = {
+        service_discovery = null;
+        locale = null;
+      };
     }).contributions;
   init_services =
     (head (filter (receiver_match (port_key "startup.init")) plan_services))
@@ -124,6 +128,16 @@ let
     arguments: (head (hierarchy arguments).configuration_files).source;
   configuration_change =
     arguments: configuration_source { } != configuration_source arguments;
+  machine_locale = language_tag: paper: {
+    inherit language_tag paper;
+    archive = "/usr/lib/locale/locale-archive";
+  };
+  german_locale = machine_locale "de_DE.UTF-8" "a4";
+  locale_source =
+    locale: printing:
+    configuration_source {
+      inherit locale printing;
+    };
   setting_variants =
     value:
     map (settings_error: settings_error.variant) (
@@ -348,13 +362,11 @@ in
       plain = [
         "cups"
         "cups-progs"
-        "xdg-utils"
         "cups-pk-helper"
       ];
       discovering = [
         "cups"
         "cups-progs"
-        "xdg-utils"
         "cups-pk-helper"
         "cups-browsed"
       ];
@@ -424,6 +436,48 @@ in
       true
       true
     ];
+  }
+  {
+    name = "the language and the paper of the locale reach the configuration";
+    outcome = {
+      locale = configuration_change { locale = german_locale; };
+      paper =
+        locale_source german_locale { }
+        != locale_source (machine_locale "de_DE.UTF-8" "letter") { };
+      language =
+        locale_source german_locale { }
+        != locale_source (machine_locale "en_GB.UTF-8" "a4") { };
+      codeset =
+        locale_source german_locale { }
+        == locale_source (machine_locale "de_DE" "a4") { };
+    };
+    expectation = {
+      locale = true;
+      paper = true;
+      language = true;
+      codeset = true;
+    };
+  }
+  {
+    name = "an exception of the paper replaces the paper of the locale";
+    outcome =
+      locale_source german_locale { locale.paper = "letter"; }
+      == locale_source (machine_locale "de_DE.UTF-8" "letter") { };
+    expectation = true;
+  }
+  {
+    name = "an exception that declines the locale keeps the configuration without it";
+    outcome =
+      locale_source german_locale { locale.presence = "absence"; }
+      == configuration_source { };
+    expectation = true;
+  }
+  {
+    name = "an exception of the locale without a locale is an error";
+    outcome =
+      map (concern_error: concern_error.variant)
+        (outcome { printing.locale.paper = "a4"; }).errors;
+    expectation = [ "concern_absence" ];
   }
   {
     name = "the same choices yield the same configuration";

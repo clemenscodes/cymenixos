@@ -19,3 +19,11 @@ Its own setting `line_numbers.styles` names the styles of the number of every li
 after 150 columns and shows its start, searches hidden files but none below `.git`, matches
 without regard to case while the pattern is in lower case, and prints the number of every line in
 bold.
+
+Where the search binds the theme of the flavor, three arguments before the styles colour the
+output with its palette: `--colors=path:fg:` with the accent for the paths, `--colors=line:fg:`
+with the subtext for the line numbers and `--colors=match:fg:` with the highlight for the
+matches, each colour of the palette turned from `#rrggbb` into the `0xrr,0xgg,0xbb` of ripgrep.
+The exception `appearance.theme` of the node replaces a colour for the search alone, and
+`appearance.theme.presence = "absence"`, or a flavor without a theme, keeps the colours of
+ripgrep.

@@ -1,7 +1,10 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) attrNames;
   keyboards = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) keyboards.markers;
+  commands = keyboards.interface.fields.commands.type;
+  profiles = commands.fields.profiles.type;
 in
 [
   {
@@ -19,6 +22,21 @@ in
       markers = [ "authority.machine" ];
       cardinality = "list";
       entry = null;
+    };
+  }
+  {
+    name = "the keyboards offer the commands that list their profiles and switch between them";
+    outcome = {
+      commands = attrNames commands.fields;
+      profiles = attrNames profiles.fields;
+    };
+    expectation = {
+      commands = [ "profiles" ];
+      profiles = [
+        "backward_switch"
+        "forward_switch"
+        "listing"
+      ];
     };
   }
 ]

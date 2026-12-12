@@ -7,6 +7,7 @@ let
     presence
     type
     ;
+  inherit (cymenixos.ports.flavors.appearance) theme;
   port = import ../. { inherit cymenixos; };
   type_errors =
     structure_type: value:
@@ -52,9 +53,23 @@ in
     };
   }
   {
-    name = "a multiplexer of the shell has no settings of its own";
+    name = "a setting the multiplexers do not declare is refused";
     outcome = setting_errors { package = "starship"; };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "a terminal attaches no multiplexer by default";
+    outcome =
+      (filling {
+        type = port.settings;
+        value = { };
+      }).attachment;
+    expectation = "manual_attachment";
+  }
+  {
+    name = "an attachment the multiplexers do not know is refused";
+    outcome = setting_errors { attachment = "always"; };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a multiplexer receives no label by default";
@@ -85,6 +100,20 @@ in
       labels = [ (account_label // { place = "window_title"; }) ];
     };
     expectation = [ "field_excess" ];
+  }
+  {
+    name = "a multiplexer reads the theme of its user where the flavor has one";
+    outcome = port.dependencies.theme == type.option (type.adapter theme);
+    expectation = true;
+  }
+  {
+    name = "a multiplexer states no exception of the theme by default";
+    outcome =
+      (filling {
+        type = port.settings;
+        value = { };
+      }).appearance.theme.palette.accent;
+    expectation = null;
   }
   {
     name = "a multiplexer offers nothing";

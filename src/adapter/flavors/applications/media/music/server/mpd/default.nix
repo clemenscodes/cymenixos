@@ -8,26 +8,95 @@ let
     structure
     type
     ;
-  inherit (builtins) readFile replaceStrings;
+  inherit (builtins) hasAttr readFile replaceStrings;
   inherit (packages)
     coreutils
     gnused
+    lib
     mpd-mpris
     writeShellApplication
     writeText
     ;
+  inherit (lib)
+    findFirst
+    optional
+    optionalString
+    ;
   inherit (ports) preferences;
-  inherit (structure) field;
+  inherit (structure) field option_field;
   inherit (cymenixos.process) invocation;
+  presences = type.enumeration [
+    "presence"
+    "absence"
+  ];
+  updates = type.enumeration [
+    "manual"
+    "automatic"
+  ];
+  visualizer = structure "mpd visualizer" {
+    format = field type.text { default = "44100:16:2"; };
+  };
+  library = structure "mpd library" {
+    update = field updates { default = "manual"; };
+  };
   data_directory = ".config/mpd";
   template = readFile ./foreign_code/mpd.conf;
-  library_placeholders = [ "@music_directory@" ];
-  configuration_file =
-    library_directory:
+  visualizer_template = readFile ./foreign_code/visualizer.conf;
+  output_template = readFile ./foreign_code/output.conf;
+  outputs = {
+    pipewire = {
+      type = "pipewire";
+      name = "PipeWire";
+    };
+    pulseaudio = {
+      type = "pulse";
+      name = "PulseAudio";
+    };
+    alsa = {
+      type = "alsa";
+      name = "ALSA";
+    };
+    jack = {
+      type = "jack";
+      name = "JACK";
+    };
+  };
+  output_presence = protocol: hasAttr protocol outputs;
+  output_text =
+    audio:
     let
-      text = replaceStrings library_placeholders [ library_directory ] template;
+      protocols = if audio == null then [ ] else audio.protocols;
+      protocol = findFirst output_presence null protocols;
+      output = outputs.${protocol};
     in
-    writeText "mpd.conf" text;
+    optionalString (protocol != null) (
+      replaceStrings [ "@type@" "@name@" ] [ output.type output.name ] output_template
+    );
+  configuration_file =
+    library_directory: settings: dependencies:
+    let
+      library_text =
+        replaceStrings [ "@music_directory@" ] [ library_directory ]
+          template;
+      visualizer_text = optionalString (settings.visualizer != null) (
+        replaceStrings [ "@format@" ] [ settings.visualizer.format ] visualizer_template
+      );
+      update_text = optionalString (
+        settings.library.update == "automatic"
+      ) "auto_update \"yes\"\n";
+      announcement_presence =
+        settings.announcement == "presence" && dependencies.discovery != null;
+      announcement_text = optionalString (
+        !announcement_presence
+      ) "zeroconf_enabled \"no\"\n";
+    in
+    writeText "mpd.conf" (
+      library_text
+      + output_text dependencies.audio
+      + visualizer_text
+      + update_text
+      + announcement_text
+    );
   server_program =
     package: configuration:
     writeShellApplication {
@@ -48,9 +117,10 @@ let
         exec mpd --no-daemon "$runtime_directory/mpd.conf"
       '';
     };
-  bridge_invocation = invocation "${mpd-mpris}/bin/mpd-mpris" [
-    "-no-instance"
-  ];
+  bridge_service = {
+    name = "mpd_mpris";
+    invocation = invocation "${mpd-mpris}/bin/mpd-mpris" [ "-no-instance" ];
+  };
 in
 adapter {
   port = ports.flavors.applications.media.music.server;
@@ -58,6 +128,10 @@ adapter {
   receivers = [ preferences ];
   settings = structure "mpd" {
     package = field type.derivation { default = packages.mpd; };
+    visualizer = option_field visualizer;
+    library = field library { default = { }; };
+    announcement = field presences { default = "presence"; };
+    media_control = field presences { default = "absence"; };
   };
   implementation =
     {
@@ -71,16 +145,24 @@ adapter {
       inherit (settings) package;
       library_directory = dependencies.directories.paths.music;
       socket = "\${XDG_RUNTIME_DIR}/mpd/socket";
-      configuration = configuration_file library_directory;
+      configuration = configuration_file library_directory settings dependencies;
       server = server_program package configuration;
       server_invocation = invocation "${server}/bin/music-server" [ ];
+      visualizer_interface =
+        if settings.visualizer == null then
+          null
+        else
+          { pipe = "$HOME/${data_directory}/fifo"; };
+      bridge_services = optional (
+        settings.media_control == "presence"
+      ) bridge_service;
     in
     {
       interface = {
         default = node.default_server == entries.adapter;
         library.directory = library_directory;
         inherit socket;
-        visualizer.pipe = "$HOME/${data_directory}/fifo";
+        visualizer = visualizer_interface;
       };
       contributions = [
         (contribution preferences {
@@ -102,11 +184,8 @@ adapter {
                 name = "mpd";
                 invocation = server_invocation;
               }
-              {
-                name = "mpd_mpris";
-                invocation = bridge_invocation;
-              }
-            ];
+            ]
+            ++ bridge_services;
           };
         })
       ];

@@ -3,13 +3,14 @@
   coreutils,
   kexec-tools,
   process,
+  termination_delay,
   util-linux,
 }:
 let
   inherit (process) program_step;
   termination_text = ''
     ${busybox}/bin/busybox killall5 -15
-    ${busybox}/bin/busybox sleep 2
+    ${busybox}/bin/busybox sleep ${termination_delay}
     ${busybox}/bin/busybox killall5 -9
     exit 0
   '';

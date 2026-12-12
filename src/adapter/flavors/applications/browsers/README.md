@@ -15,10 +15,14 @@ browser states its command in `BROWSER` in every session of its user, through `d
 `platform.applications`, whether or not the person has associations.
 
 Every browser reads the theme of the appearance of its user, `flavors.(flavor).appearance.theme`,
-and the region of its user, `flavors.(flavor).region`, where the flavor has them: the mode of the
-theme and the language of the region. Where the look of the browsers differs from every other
-program of their user, the node states the exception in its setting `appearance`, such as
-`appearance.theme.mode`, which every adapter lays over the theme it reads.
+its fonts `text`, `monospace` and `serif` below `flavors.(flavor).appearance.fonts`, and the region
+of its user, `flavors.(flavor).region`, where the flavor has them, each as far as its program takes
+them, as the README of every adapter states. Where the look of the browsers
+differs from every other program of their user, the node states the exception in its setting
+`appearance`, such as `appearance.theme.mode` or `appearance.fonts.text.size`, which every adapter
+lays over the concern it reads, and where their region differs, the exception in its setting
+`region`, such as `region.language.tag`. A `presence` of `absence` in an exception declines that
+concern for the browsers.
 
 It is a role, so its node in a flavor is the value for every user, and `preferences.(user)` states
 the browsers of one user. The interface of every browser is a tool: its command, its desktop entry,

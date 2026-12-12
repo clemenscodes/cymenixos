@@ -1,7 +1,28 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) baseNameOf match;
+  inherit (builtins)
+    baseNameOf
+    concatStringsSep
+    match
+    substring
+    ;
+  inherit (cymenixos) filling;
   inherit (cymenixos.tree.nodes."system/startup/bootloader".adapters) limine;
+  catppuccin =
+    cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
+  catppuccin_theme =
+    (catppuccin.implementation {
+      node.shape.corner_radius = null;
+      settings = filling {
+        type = catppuccin.settings;
+        value = { };
+      };
+    }).interface;
+  flavor_dependencies = themes: {
+    flavors.settings.default_flavor = "desktop";
+    inherit themes;
+    fonts.monospace = { };
+  };
   arguments = start: mount_point: {
     node = {
       files = {
@@ -18,6 +39,10 @@ let
       bios_boot = {
         pool = "system";
         partition = "bios_boot";
+      };
+      appearance = filling {
+        type = cymenixos.appearance.structures.exception;
+        value = { };
       };
     };
     contributions = [
@@ -36,7 +61,9 @@ let
         ];
       }
     ];
-    dependencies.firmware = { inherit start; };
+    dependencies = flavor_dependencies { } // {
+      firmware = { inherit start; };
+    };
   };
   outcome =
     start: mount_point: limine.implementation (arguments start mount_point);
@@ -49,6 +76,44 @@ let
     ];
   };
   inherit (efi_outcome.interface) installation menu;
+  theme_header =
+    theme: exception:
+    (limine.implementation (
+      efi_arguments
+      // {
+        settings = efi_arguments.settings // {
+          appearance = filling {
+            type = cymenixos.appearance.structures.exception;
+            value = exception;
+          };
+        };
+        dependencies = efi_arguments.dependencies // {
+          themes.desktop = theme;
+        };
+      }
+    )).interface.menu.header;
+  themed_header = theme_header catppuccin_theme;
+  translucent_theme = catppuccin_theme // {
+    palette = catppuccin_theme.palette // {
+      background = "#11223380";
+    };
+  };
+  inherit (catppuccin_theme) palette;
+  bare_color = color: substring 1 6 color;
+  terminal_colors =
+    colors:
+    concatStringsSep ";" (
+      map (name: bare_color colors.${name}) [
+        "black"
+        "red"
+        "green"
+        "yellow"
+        "blue"
+        "magenta"
+        "cyan"
+        "white"
+      ]
+    );
 in
 [
   {
@@ -91,6 +156,28 @@ in
       path = "/boot/limine/limine.conf";
       header = "timeout: 0\n";
     };
+  }
+  {
+    name = "the palette of the theme of the default flavor colours the terminal of limine";
+    outcome = themed_header { };
+    expectation =
+      "timeout: 0\n"
+      + "term_background: ${bare_color palette.background}\n"
+      + "term_foreground: ${bare_color palette.foreground}\n"
+      + "term_palette: ${terminal_colors palette.terminal.regular_colors}\n"
+      + "term_palette_bright: ${terminal_colors palette.terminal.bright_colors}\n";
+  }
+  {
+    name = "limine reads the colour of the theme without its transparency";
+    outcome = match ".*term_background: ([^\n]*)\n.*" (
+      theme_header translucent_theme { }
+    );
+    expectation = [ "112233" ];
+  }
+  {
+    name = "the absence of the theme in the appearance of limine keeps its own colours";
+    outcome = themed_header { theme.presence = "absence"; };
+    expectation = "timeout: 0\n";
   }
   {
     name = "an entry of limine starts Linux from the partition of its menu";

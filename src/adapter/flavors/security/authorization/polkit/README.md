@@ -17,13 +17,16 @@ need a service contributes for its service identity, and the interface records e
 principal, its resource, its kind, its actions, the role it comes from, the description of its
 condition and its mechanisms:
 
-- `polkit_rule`: a grant of `power`, `removable_storage`, `network_connections`, `time`,
-  `realtime_scheduling`, `smart_card` or the service endpoint `hypervisor` allows the actions of polkit that `actions`
-  names for its actions to the account of its principal, and a grant of `machine_authority.act`
-  allows every action. Its condition becomes the test of the rule: `presence` an active local
+- `polkit_rule`: a grant of an action that a realization covers through the identities of the
+  actions of polkit, which the adapter of the service contributes, such as `network_connections`,
+  `realtime_scheduling`, `smart_card`, `removable_storage` and the service endpoint `hypervisor`,
+  or of an action of `power` or `time` that `actions` still names, allows those actions of polkit
+  to the account of its principal, and a grant of `machine_authority.act` allows every action. Its condition becomes the test of the rule: `presence` an active local
   session of the subject, `origin_seat` a local one, `origin_network` one that is not local, and
   an `authentication` requests that the subject authenticate itself, through the service `polkit-1` of
-  the stack, before polkit allows the action. Where the policy of an `authentication` of a rule
+  the stack, before polkit allows the action, every time unless the setting
+  `confirmation.retention` of the adapter is `retention`, `omission` by default, which lets polkit
+  keep the authentication for a short while. Where the policy of an `authentication` of a rule
   requires two factors or more, the service `polkit-1` requires every factor that applies to it
   beside the password, for every rule, and otherwise either suffices. polkit tests `presence` and both origins only where
   the login of the flavor states that it knows the active local session; an `authentication`
@@ -75,8 +78,8 @@ endpoint whose adapter states no realization of it, is a mechanism absence for e
 actions.
 
 The real file `/etc/polkit-1/rules.d/10-grants.rules` contains a rule for every grant, in the order
-of the grants, and as its last rule one that refuses every action the table governs to every
-subject but root, so an action of a resource is allowed exactly where a grant allows it, whatever
+of the grants, and as its last rule one that refuses every action the table governs or a
+realization names to every subject but root, so an action of a resource is allowed exactly where a grant allows it, whatever
 the defaults of its service. No rule names a group, and no account is an administrator beside
 its grants.
 

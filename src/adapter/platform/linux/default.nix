@@ -96,6 +96,7 @@ let
   volume_growth = import ./volume_growth;
   terminal_login = import ./terminal_login;
   rescue_shell = import ./rescue_shell { inherit packages; };
+  card_key = import ./card_key { inherit (packages) lib; };
   network_wake = import ./network_wake {
     inherit packages;
     inherit (core) process;
@@ -154,6 +155,7 @@ let
       volume_growth
       terminal_login
       rescue_shell
+      card_key
       network_wake
       kernel_configuration
       font_configuration

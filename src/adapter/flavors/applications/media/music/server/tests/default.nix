@@ -54,9 +54,24 @@ in
       port = directories.port.key;
     };
     expectation = {
-      dependencies = [ "directories" ];
+      dependencies = [
+        "audio"
+        "directories"
+        "discovery"
+      ];
       variant = "adapter";
       port = "flavors.(flavor).applications.files.directories";
+    };
+  }
+  {
+    name = "the server of music reads the audio server and the discovery of the machine";
+    outcome = {
+      audio = server.dependencies.audio.element.port.key;
+      discovery = server.dependencies.discovery.element.port.key;
+    };
+    expectation = {
+      audio = "flavors.(flavor).audio.server";
+      discovery = "flavors.(flavor).network.names.discovery";
     };
   }
   {

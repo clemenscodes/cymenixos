@@ -7,7 +7,7 @@ let
 in
 [
   {
-    name = "the core gathers the module system and seventeen concepts";
+    name = "the core gathers the module system and twenty concepts";
     outcome = attrNames core;
     expectation = [
       "appearance"
@@ -16,13 +16,16 @@ in
       "authority"
       "composition"
       "concern"
+      "desktop"
       "error"
       "generation"
+      "input"
       "login"
       "module_system"
       "network"
       "permission"
       "process"
+      "region"
       "secrets"
       "security"
       "services"
@@ -40,13 +43,16 @@ in
       authority = "set";
       composition = "lambda";
       concern = "lambda";
+      desktop = "set";
       error = "set";
       generation = "set";
+      input = "set";
       login = "set";
       module_system = "set";
       network = "set";
       permission = "set";
       process = "set";
+      region = "set";
       secrets = "set";
       security = "set";
       services = "set";

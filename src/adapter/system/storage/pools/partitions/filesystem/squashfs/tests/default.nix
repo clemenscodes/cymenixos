@@ -39,11 +39,16 @@ let
     {
       mount_point ? null,
       root ? "root",
+      setting_values ? { },
     }:
     squashfs.implementation {
       node = {
         inherit mount_point;
         options = [ ];
+      };
+      settings = cymenixos.filling {
+        type = squashfs.settings;
+        value = setting_values;
       };
       entries = {
         pool = "live";
@@ -68,6 +73,18 @@ let
       };
     };
   root_outcome = outcome { };
+  stated_outcome = outcome {
+    setting_values = {
+      memory = {
+        size = "4G";
+        mode = "0700";
+      };
+      compression = "xz";
+    };
+  };
+  memory_arguments =
+    result:
+    (step_record (head (head result.contributions).value.steps.root)).arguments;
   root_contribution = head root_outcome.contributions;
   root_steps = root_contribution.value.steps.root;
   step_record = step: {
@@ -210,5 +227,24 @@ in
       in
       match writer_pattern root_outcome.interface.writer != null;
     expectation = true;
+  }
+  {
+    name = "the memory and the compression a machine declares reach the root and the writer";
+    outcome = {
+      memory = memory_arguments stated_outcome;
+      writer = match ".*-comp xz .*" stated_outcome.interface.writer != null;
+    };
+    expectation = {
+      memory = [
+        "--mkdir"
+        "--types"
+        "tmpfs"
+        "--options"
+        "mode=0700,size=4G"
+        "tmpfs"
+        "/layers/memory"
+      ];
+      writer = true;
+    };
   }
 ]

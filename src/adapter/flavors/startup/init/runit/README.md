@@ -9,15 +9,14 @@ service. Its
 programs `halt`, `poweroff` and `reboot` are plans that hand off to `runit-init` with `0` and `6`.
 Its `program`, the first process of the flavor, is `runit`.
 
-Every service has a `finish` beside its `run`, which `runsv` runs once the service ends, with its
-exit status as the first argument, `-1` where a signal ended it. Where the service ended by itself
-with a status other than zero, `finish` waits five seconds before `runsv` starts it again, so a
-service that fails for good, such as one without its network or with a wrong secret, starts once
-every six seconds at most instead of every second, and never floods the machine with processes.
-A service that ends with zero restarts at once, and a service that a signal ended, as `sv down`,
-`sv restart` and a switch end it, stops or restarts without delay. Five seconds keep the restart
-of a service that failed early in the start, before a resource it needs was there, well within
-the bound of 20 seconds of the gates, and the services of the accounts restart with the same delay.
+Where the init declares `services.restart.delay`, every service has a `finish` beside its `run`,
+which `runsv` runs once the service ends, with its exit status as the first argument, `-1` where a
+signal ended it. Where the service ended by itself with a status other than zero, `finish` waits
+that delay before `runsv` starts it again, so a service that fails for good, such as one without
+its network or with a wrong secret, never floods the machine with processes. A service that ends
+with zero restarts at once, and a service that a signal ended, as `sv down`, `sv restart` and a
+switch end it, stops or restarts without delay. Without that setting a service has no `finish`,
+and `runsv` starts it again at its own pace, at most once a second.
 
 The supervision of a service is named for the service, such as `/run/runit/supervise.sshd`, and a
 step of every activation creates its directory.
@@ -61,8 +60,10 @@ the node of such a port contributes: its `run` follows, before it hands off to i
 step for every such service that runs the program `readiness`: it fails at once while `runsv` has
 not yet created the supervision of that service, its `supervise/ok`, and otherwise runs
 `sv -w 1 check`, which waits up to one second itself, so no step ever asks a supervision that does
-not exist yet; the step repeats it every 100 milliseconds for up to 15 seconds until the service is
-ready. A service whose
+not exist yet. The step follows `services.readiness.retry` of the init: where it is declared, the
+step repeats the check at its interval until the service is ready or its time bound has passed,
+and otherwise it checks once, so the service ends with an error and `runsv` starts it again.
+A service whose
 readiness is a `probe` gets a `check` beside its `run`, a plan that hands off to its probe, which
 `sv check` runs; any other service is ready once it runs. A dependency on a port that contributes
 no service, a readiness of `notification`, which runit cannot realize, and services that wait for

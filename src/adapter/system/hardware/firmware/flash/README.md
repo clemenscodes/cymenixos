@@ -2,7 +2,9 @@
 
 The port `system.hardware.firmware.flash`, an `Option`: the image of the flash of a machine whose
 firmware is coreboot, such as Libreboot, beside the port `platform`, which states how that firmware
-starts the disk. Its settings state four things.
+starts the disk. It depends on the bootloader of the machine, where there is one: a bootloader whose
+interface states a `payload`, such as `linux_unlocker`, puts its kernel and its initramfs into the
+flash in place of GRUB. Its settings state four things.
 
 - `payload_name` is the name in the CBFS under which the GRUB of the image lives,
   `fallback/payload` by default, where coreboot starts it, or `img/grub2` of Libreboot, where its

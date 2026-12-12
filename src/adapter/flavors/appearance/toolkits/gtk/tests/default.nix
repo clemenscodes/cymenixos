@@ -29,6 +29,11 @@ let
   };
   theme = mode: {
     name = "Night";
+    identity = {
+      family = "night";
+      variant = "deep";
+      accent = "teal";
+    };
     inherit mode palette;
   };
   dark_theme = theme "dark_mode";
@@ -41,11 +46,24 @@ let
     family = "Iosevka Nerd Font";
     size = 12;
   };
+  monospace_font = {
+    family = "Iosevka Nerd Font Mono";
+    size = 13;
+  };
+  monospace_dependencies = empty_dependencies // {
+    fonts = {
+      text = null;
+      monospace = monospace_font;
+    };
+  };
   empty_dependencies = {
     theme = null;
     cursor = null;
     icons = null;
-    fonts.text = null;
+    fonts = {
+      text = null;
+      monospace = null;
+    };
     desktop = null;
   };
   toolkit_node = filling {
@@ -130,10 +148,25 @@ let
       6
     ];
   icons.name = "Papirus-Dark";
+  settings_source_widget =
+    settings_value: dependencies:
+    file_source ".config/gtk-3.0/settings.ini" (themed_contribution settings_value dependencies)
+    .value;
+  interface_values =
+    dependencies:
+    let
+      interface_step = head (home dependencies).activation.steps;
+      arguments = map (argument: argument.text) interface_step.invocation.arguments;
+      value_count = builtins.length arguments - 5;
+    in
+    builtins.genList (position: elemAt arguments (position + 5)) value_count;
   every_value = {
     theme = dark_theme;
     inherit cursor icons;
-    fonts.text = font;
+    fonts = {
+      text = font;
+      monospace = null;
+    };
     desktop.display_protocol = "wayland";
   };
   style_text = palette_text palette (readFile ../foreign_code/gtk.css);
@@ -259,8 +292,8 @@ in
         themed_home =
           (themed_contribution {
             widget_theme = {
-              name = "Colloid-Dark-Catppuccin";
-              package = widget_package;
+              names.light_mode = "Colloid-Dark-Catppuccin";
+              packages = [ widget_package ];
             };
           } empty_dependencies).value;
         interface_step = head themed_home.activation.steps;
@@ -279,12 +312,10 @@ in
     expectation = {
       settings = text_source "settings.ini" ''
         [Settings]
-        gtk-application-prefer-dark-theme=1
         gtk-theme-name=Colloid-Dark-Catppuccin
       '';
       second_version = text_source "gtkrc-2.0" ''
         gtk-theme-name = "Colloid-Dark-Catppuccin"
-        gtk-application-prefer-dark-theme=1
       '';
       interface = [
         "gtk-theme"
@@ -315,7 +346,6 @@ in
     outcome = second_version_source (empty_dependencies // { inherit icons; });
     expectation = text_source "gtkrc-2.0" ''
       gtk-icon-theme-name = "Papirus-Dark"
-      gtk-application-prefer-dark-theme=1
     '';
   }
   {
@@ -336,7 +366,6 @@ in
     };
     expectation = text_source "settings.ini" ''
       [Settings]
-      gtk-application-prefer-dark-theme=1
       gtk-icon-theme-name=Papirus-Light
     '';
   }
@@ -378,5 +407,139 @@ in
       alice = "'Iosevka Nerd Font 14'";
       bob = "'Iosevka Nerd Font 12'";
     };
+  }
+  {
+    name = "gtk without a theme leaves the dark theme to GTK itself";
+    outcome = settings_source empty_dependencies;
+    expectation = text_source "settings.ini" ''
+      [Settings]
+    '';
+  }
+  {
+    name = "the interface of dconf names the monospaced font";
+    outcome = interface_arguments monospace_dependencies;
+    expectation = [
+      "monospace-font-name"
+      "'Iosevka Nerd Font Mono 13'"
+    ];
+  }
+  {
+    name = "an exception that declines the monospaced font keeps it out of dconf";
+    outcome =
+      (elemAt
+        (exception_outcome {
+          dependencies = monospace_dependencies;
+          exception.fonts.monospace.presence = "absence";
+        }).contributions
+        0
+      ).value.activation.steps;
+    expectation = [ ];
+  }
+  {
+    name = "the mode of the theme picks the name of the widget theme";
+    outcome =
+      let
+        widget_theme.names = {
+          dark_mode = "Colloid-Dark";
+          light_mode = "Colloid-Light";
+        };
+        widget_settings =
+          stated_theme:
+          file_source ".config/gtk-3.0/settings.ini"
+            (themed_contribution {
+              inherit widget_theme;
+            } (empty_dependencies // { theme = stated_theme; })).value;
+      in
+      map widget_settings [
+        dark_theme
+        light_theme
+      ];
+    expectation = [
+      (text_source "settings.ini" ''
+        [Settings]
+        gtk-application-prefer-dark-theme=1
+        gtk-theme-name=Colloid-Dark
+      '')
+      (text_source "settings.ini" ''
+        [Settings]
+        gtk-application-prefer-dark-theme=0
+        gtk-theme-name=Colloid-Light
+      '')
+    ];
+  }
+  {
+    name = "a widget theme without a name for the mode of the theme names none";
+    outcome = settings_source_widget {
+      widget_theme.names.light_mode = "Colloid-Light";
+    } (empty_dependencies // { theme = dark_theme; });
+    expectation = text_source "settings.ini" ''
+      [Settings]
+      gtk-application-prefer-dark-theme=1
+    '';
+  }
+  {
+    name = "an accent of the theme that GNOME names reaches dconf as its accent color";
+    outcome = interface_values (empty_dependencies // { theme = dark_theme; });
+    expectation = [
+      "color-scheme"
+      "'prefer-dark'"
+      "accent-color"
+      "'teal'"
+    ];
+  }
+  {
+    name = "an accent of the theme that GNOME does not name reaches no accent color";
+    outcome = interface_values (
+      empty_dependencies
+      // {
+        theme = dark_theme // {
+          identity = dark_theme.identity // {
+            accent = "mauve";
+          };
+        };
+      }
+    );
+    expectation = [
+      "color-scheme"
+      "'prefer-dark'"
+    ];
+  }
+  {
+    name = "gtk contributes its backend of the portals";
+    outcome =
+      let
+        outcome = gtk.implementation {
+          node = toolkit_node;
+          settings = adapter_settings { };
+          dependencies = empty_dependencies;
+          entries.user = "alice";
+        };
+        portal_contribution = elemAt outcome.contributions 1;
+        backend = head portal_contribution.value.backends;
+      in
+      {
+        receiver = portal_contribution.receiver.key;
+        inherit (backend) name;
+        package = backend.package.pname;
+      };
+    expectation = {
+      receiver = "flavors.(flavor).display.portals";
+      name = "gtk";
+      package = "xdg-desktop-portal-gtk";
+    };
+  }
+  {
+    name = "gtk without a backend of the portals contributes none";
+    outcome =
+      (elemAt
+        (gtk.implementation {
+          node = toolkit_node;
+          settings = adapter_settings { portal = null; };
+          dependencies = empty_dependencies;
+          entries.user = "alice";
+        }).contributions
+        1
+      ).value.backends;
+    expectation = [ ];
   }
 ]

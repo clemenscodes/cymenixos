@@ -5,9 +5,10 @@ starts once the bus runs and is ready once it owns `org.freedesktop.login1`, whi
 session and its seat, gives an active session its devices, and creates the runtime
 directory of an account. It contributes its policy to the bus, its rules to the device manager,
 the registration of every login session with it as a participant of the kind
-`session_registration` to the stack of authentication, its actions to the authorization, `loginctl`
+`session_registration` with `pam_elogind` of its package as its module to the stack of
+authentication, its actions to the authorization, `loginctl`
 as a program of the hierarchy, and reads the control groups that the hierarchy mounts. The
-package is the one of the platform, which calls `halt`, `poweroff` and `reboot` at `/usr/bin` and
+package of the platform, its default, calls `halt`, `poweroff` and `reboot` at `/usr/bin` and
 keeps the state of its seats, sessions, users and inhibitors below `/run/elogind`.
 
 It manages the seats of the flavor itself, so its interface states `seats = "management"`, and a
@@ -31,9 +32,14 @@ their own, so a device reaches the active session only where a grant of the auth
 binds it to presence.
 
 The `actions` of the port, or their defaults where the port states none, name what happens when
-the lid closes, when it closes while the machine is at a dock, and when the power key is pressed,
-which `/etc/elogind/logind.conf.d/machine.conf` states, since elogind reads its main file from its
-package and every file of that directory after it.
+the lid closes, when it closes while the machine is at a dock, when the power, suspension,
+hibernation or reboot key is pressed, and once every session has been idle for the delay of the
+idle action, which `/etc/elogind/logind.conf.d/machine.conf` states, since elogind reads its main
+file from its package and every file of that directory after it.
+
+Its setting `package` is the elogind it runs. Its daemon, its
+programs of the actions, its program of the presence, its rules and its policies all come from
+that package.
 
 The service of every terminal and the service `login` of the authentication are the terminal login
 of the platform, `cymenixos.linux.terminal_login`, which `agetty` runs as well.

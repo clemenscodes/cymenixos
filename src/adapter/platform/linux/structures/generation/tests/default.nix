@@ -38,6 +38,7 @@ in
       "memberships"
       "package_outputs"
       "privileged_programs"
+      "program_caches"
       "programs"
       "service_accounts"
       "session_variables"

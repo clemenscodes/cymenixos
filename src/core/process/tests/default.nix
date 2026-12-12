@@ -51,4 +51,22 @@ in
       predecessors = [ "devices" ];
     };
   }
+  {
+    name = "a duration in seconds is exact decimal text, never a float";
+    outcome =
+      map (milliseconds: process.seconds_text { inherit milliseconds; }) [
+        100
+        1000
+        1050
+        3600000
+      ]
+      ++ [ (process.minutes_text { milliseconds = 90000; }) ];
+    expectation = [
+      "0.1"
+      "1"
+      "1.05"
+      "3600"
+      "1.5"
+    ];
+  }
 ]

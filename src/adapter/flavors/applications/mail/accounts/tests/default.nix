@@ -55,6 +55,19 @@ let
         inherit value;
       }
     );
+  mechanism_errors =
+    mechanism:
+    settings_errors (
+      account
+      // {
+        servers = account.servers // {
+          retrieval = {
+            host = "imap.example.com";
+            authentication = { inherit mechanism; };
+          };
+        };
+      }
+    );
   filled_account = filling {
     type = accounts.settings;
     value = account;
@@ -96,6 +109,75 @@ in
       submission = 465;
       retrieval = 993;
     };
+  }
+  {
+    name = "every server of an account encrypts from the start of its connection by default";
+    outcome = {
+      submission = filled_account.servers.submission.encryption;
+      retrieval = filled_account.servers.retrieval.encryption;
+    };
+    expectation = {
+      submission = "implicit_tls";
+      retrieval = "implicit_tls";
+    };
+  }
+  {
+    name = "a server of mail may encrypt its connection through STARTTLS";
+    outcome = settings_errors (
+      account
+      // {
+        servers = account.servers // {
+          submission = {
+            host = "smtp.example.com";
+            port = 587;
+            encryption = "starttls";
+          };
+        };
+      }
+    );
+    expectation = [ ];
+  }
+  {
+    name = "a server of mail never connects without encryption";
+    outcome = settings_errors (
+      account
+      // {
+        servers = account.servers // {
+          retrieval = {
+            host = "imap.example.com";
+            encryption = "none";
+          };
+        };
+      }
+    );
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "every server of an account leaves the mechanism of its login to the programs";
+    outcome = {
+      submission = filled_account.servers.submission.authentication.mechanism;
+      retrieval = filled_account.servers.retrieval.authentication.mechanism;
+    };
+    expectation = {
+      submission = null;
+      retrieval = null;
+    };
+  }
+  {
+    name = "a server of an account may name the mechanism LOGIN or PLAIN";
+    outcome = map mechanism_errors [
+      "login"
+      "plain"
+    ];
+    expectation = [
+      [ ]
+      [ ]
+    ];
+  }
+  {
+    name = "a mechanism of a server other than LOGIN and PLAIN is an error";
+    outcome = mechanism_errors "cram_md5";
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "an account of mail without the file of its password misses a field";

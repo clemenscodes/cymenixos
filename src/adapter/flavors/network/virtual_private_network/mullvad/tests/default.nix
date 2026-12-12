@@ -3,16 +3,18 @@ let
   inherit (builtins)
     baseNameOf
     concatStringsSep
+    elem
     elemAt
     filter
     head
+    isString
     match
+    split
     ;
   inherit (cymenixos) filling packages type;
   inherit (packages)
     coreutils
     gnugrep
-    gnused
     iproute2
     writeShellApplication
     ;
@@ -34,6 +36,7 @@ let
   node = {
     account_file = "/run/secrets/account";
     local_network = "isolation";
+    connection.start = "manual";
   };
   implementation_outcome =
     stated_node: name_resolution:
@@ -85,7 +88,12 @@ let
       until [ -n "$(ip route show default)" ] || [ -n "$(ip -6 route show default)" ]; do
         sleep 0.5
       done
-      if [ -r "/run/secrets/device" ] && ! grep -qs logged_in /etc/mullvad-vpn/device.json; then
+      device_state=/etc/mullvad-vpn/device.json
+      login_state=absence
+      if [ -e "$device_state" ] && grep -q logged_in "$device_state"; then
+        login_state=presence
+      fi
+      if [ -r "/run/secrets/device" ] && [ "$login_state" = absence ]; then
         install -D --mode 0600 "/run/secrets/device" /etc/mullvad-vpn/device.json
         touch /run/mullvad-vpn-device-placed
         echo "mullvad: the declared device was placed"
@@ -93,66 +101,68 @@ let
       exec ${mullvad_package}/bin/mullvad-daemon -v --disable-stdout-timestamps
     '';
   };
-  setup_program =
-    local_network:
-    let
-      outcome = implementation_outcome (node // { inherit local_network; }) null;
-    in
-    (setup outcome).invocation.program;
-  account_filter = "sed --quiet '/account:/s/.* //p'";
-  blocking_options = "";
-  configuration_script =
-    local_network_line:
-    writeShellApplication {
-      name = "mullvad-configuration";
-      runtimeInputs = [
-        mullvad_package
-        coreutils
-        gnused
-      ];
-      text = ''
-        account="$(cat "/run/secrets/account")"
-        current_account="$(mullvad account get | ${account_filter})"
-        if [ "$current_account" != "$account" ]; then
-          printf '%s\n' "$account" | mullvad account login
-        fi
-        if [ -e /run/mullvad-vpn-device-placed ]; then
-          mullvad tunnel set rotate-key
-          rm /run/mullvad-vpn-device-placed
-        fi
-        mullvad auto-connect set on
-        mullvad lockdown-mode set off
-        mullvad tunnel set ipv6 on
-        ${local_network_line}
-        mullvad dns set default ${blocking_options}
-        mullvad disconnect
-        sleep 0.1
-        mullvad connect
-      '';
+  text_packages = packages // {
+    writeShellApplication = arguments: {
+      outPath = "\n${arguments.text}\n";
     };
-  setup_script =
-    local_network_line:
-    let
-      configuration = configuration_script local_network_line;
-    in
-    writeShellApplication {
-      name = "mullvad-setup";
-      runtimeInputs = [
-        mullvad_package
-        coreutils
-      ];
-      text = ''
-        until [ -S /var/run/mullvad-vpn ]; do
-          sleep 0.1
-        done
-        while ! "${configuration}/bin/mullvad-configuration"; do
-          sleep 5
-        done
-        exec sleep infinity
-      '';
+  };
+  mullvad_text = import ../. {
+    cymenixos = cymenixos // {
+      packages = text_packages;
     };
-  setup_file =
-    local_network_line: "${setup_script local_network_line}/bin/mullvad-setup";
+  };
+  setup_lines =
+    stated_node: stated_settings:
+    let
+      outcome = mullvad_text.implementation {
+        node = stated_node;
+        settings = filling {
+          type = mullvad.settings;
+          value = stated_settings;
+        };
+        dependencies.name_resolution = null;
+        contributions = [ ];
+        collection = { };
+        entries = { };
+        manifest = { };
+        context = { };
+      };
+      lines = filter isString (split "\n" (setup outcome).invocation.program);
+      trimmed_line = line: head (match " *(.*)" line);
+    in
+    map trimmed_line lines;
+  command_lines =
+    stated_node: stated_settings:
+    let
+      command_pattern = concatStringsSep "|" [
+        "mullvad (relay|anti-censorship|auto-connect|connect|disconnect).*"
+        "mullvad tunnel set (ipv6|quantum-resistant|daita).*"
+        "sleep [0-9]+[.][0-9]{2}"
+      ];
+      command_presence = line: match command_pattern line != null;
+    in
+    filter command_presence (setup_lines stated_node stated_settings);
+  reconnection_errors =
+    stated_node:
+    let
+      outcome = mullvad.implementation {
+        node = stated_node;
+        settings = filling {
+          type = mullvad.settings;
+          value.reconnection = { };
+        };
+        dependencies.name_resolution = null;
+        contributions = [ ];
+        collection = { };
+        entries = { };
+        manifest = { };
+        context = { };
+      };
+    in
+    map (stated_error: stated_error.variant) outcome.errors;
+  automatic_node = node // {
+    connection.start = "automatic";
+  };
   resolved = implementation {
     record_program = "/nix/store/hash-openresolv/bin/resolvconf";
   };
@@ -197,13 +207,21 @@ in
   }
   {
     name = "mullvad keeps the local network reachable or blocks it as the port states";
-    outcome = map setup_program [
-      "access"
-      "isolation"
-    ];
-    expectation = map setup_file [
-      "mullvad lan set allow"
-      "mullvad lan set block"
+    outcome =
+      map
+        (
+          local_network:
+          filter (line: match "mullvad lan .*" line != null) (
+            setup_lines (node // { inherit local_network; }) { }
+          )
+        )
+        [
+          "access"
+          "isolation"
+        ];
+    expectation = [
+      [ "mullvad lan set allow" ]
+      [ "mullvad lan set block" ]
     ];
   }
   {
@@ -268,8 +286,101 @@ in
   }
   {
     name = "the setup of a mullvad retries its configuration every five seconds and rests";
-    outcome = (setup isolated).invocation.program;
-    expectation = setup_file "mullvad lan set block";
+    outcome = map (line: elem line (setup_lines node { })) [
+      "sleep 5"
+      "exec sleep infinity"
+    ];
+    expectation = [
+      true
+      true
+    ];
+  }
+  {
+    name = "a mullvad leaves the relay and the connection to the daemon by default";
+    outcome = command_lines node { };
+    expectation = [
+      "mullvad auto-connect set off"
+      "mullvad tunnel set ipv6 on"
+    ];
+  }
+  {
+    name = "a mullvad of an automatic start connects without a reconnection by default";
+    outcome = command_lines automatic_node { };
+    expectation = [
+      "mullvad auto-connect set on"
+      "mullvad tunnel set ipv6 on"
+      "mullvad connect"
+    ];
+  }
+  {
+    name = "a declared reconnection pauses between the disconnection and the connection";
+    outcome = command_lines automatic_node {
+      reconnection.pause.milliseconds = 250;
+    };
+    expectation = [
+      "mullvad auto-connect set on"
+      "mullvad tunnel set ipv6 on"
+      "mullvad disconnect"
+      "sleep 0.25"
+      "mullvad connect"
+    ];
+  }
+  {
+    name = "a reconnection is refused beside a manual start, which never connects";
+    outcome = map reconnection_errors [
+      node
+      automatic_node
+    ];
+    expectation = [
+      [ "type_mismatch" ]
+      [ ]
+    ];
+  }
+  {
+    name = "a declared relay and tunnel reach the configuration of the daemon";
+    outcome = command_lines node {
+      relay = {
+        location = {
+          country = "se";
+          city = "got";
+        };
+        providers = [
+          "31173"
+          "DataPacket"
+        ];
+        ownership = "possession";
+        multihop.entry.country = "ch";
+      };
+      tunnel = {
+        internet_protocol_version_6 = false;
+        quantum_resistance = true;
+        traffic_analysis_defense = false;
+        obfuscation = "transmission_control_encapsulation";
+      };
+    };
+    expectation = [
+      "mullvad auto-connect set off"
+      "mullvad relay set location se got"
+      "mullvad relay set provider 31173 DataPacket"
+      "mullvad relay set ownership owned"
+      "mullvad relay set multihop on"
+      "mullvad relay set entry location ch"
+      "mullvad tunnel set ipv6 off"
+      "mullvad tunnel set quantum-resistant on"
+      "mullvad tunnel set daita off"
+      "mullvad anti-censorship set mode udp2tcp"
+    ];
+  }
+  {
+    name = "an obfuscation or an ownership that mullvad does not name is refused";
+    outcome = map settings_errors [
+      { tunnel.obfuscation = "tor"; }
+      { relay.ownership = "owned"; }
+    ];
+    expectation = [
+      [ "type_mismatch" ]
+      [ "type_mismatch" ]
+    ];
   }
   {
     name = "without lockdown a mullvad sets no firewall at the start of the machine";

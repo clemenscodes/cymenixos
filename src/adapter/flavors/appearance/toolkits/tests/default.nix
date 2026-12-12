@@ -24,4 +24,12 @@ in
     outcome = toolkits.entry;
     expectation = "toolkit";
   }
+  {
+    name = "a toolkit reads the font of text and the monospaced font";
+    outcome = builtins.attrNames toolkits.dependencies.fonts;
+    expectation = [
+      "monospace"
+      "text"
+    ];
+  }
 ]

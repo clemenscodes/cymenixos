@@ -5,6 +5,7 @@ let
     match
     readFile
     replaceStrings
+    toJSON
     ;
   inherit (cymenixos)
     contribution
@@ -44,6 +45,10 @@ let
     path = concatStringsSep "." stated_error.path;
   };
   plain_center = center { };
+  error_variant = stated_error: stated_error.variant;
+  expiry_errors =
+    expiry:
+    map error_variant (center { notifications = { inherit expiry; }; }).errors;
   values = path: contribution.values path plain_center.contributions;
   entry_path = entry: entry.path;
   inherit (fixture) program_name;
@@ -56,22 +61,55 @@ let
   default_colors = readFile ../foreign_code/colors.css;
   color_definition =
     name: colors: match ".*@define-color ${name} ([^;]*);.*" colors;
-  style_file =
+  default_radii = [
+    "5"
+    "7"
+    "10"
+  ];
+  style_file_with =
+    {
+      transition ? "200",
+      radii ? default_radii,
+    }:
     colors: font: font_size:
     let
       placeholders = [
         "@colors@"
         "@font@"
         "@font_size@"
+        "@transition@"
+        "@radius@"
+        "@default_action_radius@"
+        "@action_radius@"
       ];
       replacements = [
         colors
         font
         font_size
-      ];
+        transition
+      ]
+      ++ radii;
       style_text = replaceStrings placeholders replacements style_template;
     in
     "${writeText "style.css" style_text}";
+  style_file = style_file_with { };
+  rounded_theme =
+    radius:
+    theme
+    // {
+      appearance.theme = theme.appearance.theme // {
+        shape.corner_radius = radius;
+      };
+    };
+  theme_radius_style = style_file_with {
+    radii = [
+      "3"
+      "3"
+      "3"
+    ];
+  } theme_colors "sans-serif" "";
+  radius_exception.appearance.theme.shape.corner_radius = 3;
+  theme_declination.appearance.theme.presence = "absence";
   theme_machine = fixture.machine { flavor = theme; };
   theme_path = "preferences.alice.flavors.console.appearance.theme";
   theme_palette = theme_machine.outcome.interfaces.${theme_path}.palette;
@@ -84,6 +122,70 @@ let
   theme.appearance.theme.adapter = "catppuccin";
   text_font.appearance.fonts.text.adapter = "iosevka_nerd_font";
   family_exception.appearance.fonts.text.family = "Lilex Nerd Font";
+  default_configuration = {
+    "cssPriority" = "user";
+    "positionX" = "right";
+    "positionY" = "top";
+    "control-center-margin-top" = 0;
+    "control-center-margin-bottom" = 0;
+    "control-center-margin-right" = 0;
+    "control-center-margin-left" = 0;
+    "notification-body-image-height" = 100;
+    "notification-body-image-width" = 200;
+    "timeout" = 10;
+    "timeout-low" = 5;
+    "timeout-critical" = 0;
+    "control-center-width" = 500;
+    "control-center-height" = 600;
+    "notification-window-width" = 500;
+    "transition-time" = 200;
+    widgets = [
+      "inhibitors"
+      "title"
+      "dnd"
+      "notifications"
+    ];
+  };
+  configuration_file =
+    configuration: "${writeText "config.json" (toJSON configuration)}";
+  declared_notifications = {
+    position = {
+      horizontal = "left";
+      vertical = "bottom";
+    };
+    expiry = {
+      normal.milliseconds = 8000;
+      critical.milliseconds = 30000;
+    };
+    popup.width = 400;
+    transition.milliseconds = 100;
+    adapters.swaync = {
+      center = {
+        size.height = 900;
+        margin.top = 10;
+        widgets = [
+          "title"
+          "mpris"
+        ];
+      };
+      images.body.width = 300;
+    };
+  };
+  declared_configuration = default_configuration // {
+    "positionX" = "left";
+    "positionY" = "bottom";
+    "timeout" = 8;
+    "timeout-critical" = 30;
+    "notification-window-width" = 400;
+    "transition-time" = 100;
+    "control-center-height" = 900;
+    "control-center-margin-top" = 10;
+    "notification-body-image-width" = 300;
+    widgets = [
+      "title"
+      "mpris"
+    ];
+  };
 in
 [
   {
@@ -102,14 +204,38 @@ in
     expectation = [ "SwayNotificationCenter" ];
   }
   {
-    name = "the configuration of swaync is its foreign configuration, whatever the theme";
+    name = "the configuration of swaync keeps the defaults of swaync, whatever the theme";
     outcome = map configuration_source [
       { }
       { extension = theme; }
     ];
     expectation = [
-      "${../foreign_code/config.json}"
-      "${../foreign_code/config.json}"
+      (configuration_file default_configuration)
+      (configuration_file default_configuration)
+    ];
+  }
+  {
+    name = "the declared settings of the notifications and of swaync reach its configuration";
+    outcome = configuration_source { notifications = declared_notifications; };
+    expectation = configuration_file declared_configuration;
+  }
+  {
+    name = "an expiry of swaync that is no whole second, or under one, is an error for every user";
+    outcome = map expiry_errors [
+      { normal.milliseconds = 1500; }
+      { low.milliseconds = 500; }
+      { critical.milliseconds = 30000; }
+    ];
+    expectation = [
+      [
+        "type_mismatch"
+        "type_mismatch"
+      ]
+      [
+        "type_mismatch"
+        "type_mismatch"
+      ]
+      [ ]
     ];
   }
   {
@@ -145,9 +271,52 @@ in
     };
     expectation = {
       style = default_style;
-      frame = [ "#34548a" ];
-      close = [ "#f7768e" ];
+      frame = [ "rgba(255, 255, 255, 0.15)" ];
+      close = [ "rgb(78, 78, 78)" ];
     };
+  }
+  {
+    name = "swaync without a theme borrows no color of a foreign theme";
+    outcome = map (color: match ".*${color}.*" default_colors) [
+      "#7aa2f7"
+      "#f7768e"
+      "#34548a"
+      "rgba[(]26, 27, 38"
+    ];
+    expectation = [
+      null
+      null
+      null
+      null
+    ];
+  }
+  {
+    name = "the corner radius of the theme rounds every surface of swaync";
+    outcome = style_source { extension = rounded_theme 3; };
+    expectation = theme_radius_style;
+  }
+  {
+    name = "an exception of the corner radius at the node wins over the theme";
+    outcome = style_source {
+      notifications = radius_exception;
+      extension = theme;
+    };
+    expectation = theme_radius_style;
+  }
+  {
+    name = "swaync keeps its own radii and colors where its exception declines the theme";
+    outcome = style_source {
+      notifications = theme_declination;
+      extension = rounded_theme 3;
+    };
+    expectation = default_style;
+  }
+  {
+    name = "the transition of the notifications reaches the style of swaync";
+    outcome = style_source { notifications.transition.milliseconds = 100; };
+    expectation = style_file_with {
+      transition = "100";
+    } default_colors "sans-serif" "";
   }
   {
     name = "the style of swaync names no color of its own beside the palette";
@@ -214,5 +383,10 @@ in
     name = "swaync without a panel serves the notifications alone";
     outcome = plain_center.errors;
     expectation = [ ];
+  }
+  {
+    name = "swaync offers notify-send as the sender of a notification";
+    outcome = baseNameOf plain_center.interface.sender;
+    expectation = "notify-send";
   }
 ]

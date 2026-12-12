@@ -52,4 +52,9 @@ in
       }
     ];
   }
+  {
+    name = "the time zone offers the name of its zone";
+    outcome = outcome.interface;
+    expectation.name = "Europe/Berlin";
+  }
 ]

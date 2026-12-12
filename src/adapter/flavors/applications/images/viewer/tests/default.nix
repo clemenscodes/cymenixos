@@ -66,4 +66,47 @@ in
       media_types = [ ];
     };
   }
+  {
+    name = "the viewers of images keep the keys of the program by default";
+    outcome =
+      (filling {
+        type = viewer.settings;
+        value = { };
+      }).input.keyboard.bindings.style;
+    expectation = null;
+  }
+  {
+    name = "every viewer of images reads the theme and the font of text where the flavor has them";
+    outcome = {
+      theme =
+        cymenixos.tree.ports.flavors.applications.images.viewer.dependencies.theme
+        == type.option (type.adapter cymenixos.tree.ports.flavors.appearance.theme);
+      font =
+        cymenixos.tree.ports.flavors.applications.images.viewer.dependencies.fonts.text
+        == type.option (
+          type.adapter cymenixos.tree.ports.flavors.appearance.fonts.text
+        );
+    };
+    expectation = {
+      theme = true;
+      font = true;
+    };
+  }
+  {
+    name = "the viewers of images decline the font of text by its absence";
+    outcome = map (stated_error: stated_error.variant) (
+      type.errors {
+        type = viewer.settings;
+        value.appearance.fonts.text.presence = "absence";
+      }
+    );
+    expectation = [ ];
+  }
+  {
+    name = "every viewer of images reads the style of the key bindings of the keyboard";
+    outcome =
+      cymenixos.tree.ports.flavors.applications.images.viewer.dependencies.keyboard
+      == type.option (type.adapter cymenixos.tree.ports.flavors.input.keyboard);
+    expectation = true;
+  }
 ]

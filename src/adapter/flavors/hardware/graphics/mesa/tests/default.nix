@@ -87,6 +87,25 @@ in
     };
   }
   {
+    name =
+      "mesa offers the variables it gives every session, the presence of Vulkan"
+      + " and no command of the load";
+    outcome =
+      let
+        inherit (outcome { }) interface;
+      in
+      {
+        variables = interface.session_variables == (hierarchy { }).session_variables;
+        inherit (interface) vulkan;
+        commands = interface ? commands;
+      };
+    expectation = {
+      variables = true;
+      vulkan = "presence";
+      commands = false;
+    };
+  }
+  {
     name = "the hierarchy installs the package mesa by default";
     outcome = map package_name (hierarchy { }).programs;
     expectation = [ "mesa" ];

@@ -1,0 +1,5 @@
+
+[[opener.document]]
+desc = "View with the document viewer"
+orphan = true
+run = "@viewer@ %s"

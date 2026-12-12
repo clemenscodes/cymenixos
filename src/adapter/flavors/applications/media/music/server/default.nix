@@ -26,6 +26,8 @@ port {
   };
   dependencies = {
     directories = type.adapter directories;
+    audio = type.option (type.adapter ports.flavors.audio.server);
+    discovery = type.option (type.adapter ports.flavors.network.names.discovery);
   };
   interface = structure "music server interface" {
     library = field library { };

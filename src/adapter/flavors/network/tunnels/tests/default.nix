@@ -56,4 +56,19 @@ in
     );
     expectation = [ "field_absence" ];
   }
+  {
+    name = "a tunnel keeps the MTU of its adapter and no name server by default";
+    outcome = {
+      inherit (filled) transmission_unit name_servers;
+    };
+    expectation = {
+      transmission_unit.maximum = null;
+      name_servers = [ ];
+    };
+  }
+  {
+    name = "a tunnel may go without a resolution of names";
+    outcome = tunnels.dependencies.name_resolution.variant;
+    expectation = "option";
+  }
 ]

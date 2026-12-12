@@ -150,7 +150,7 @@ PanelWindow {
                                   trayMenu.currentContentHeight + 12))
         color: Theme.defaultBg
         radius: Theme.pillRadius
-        border.color: Theme.activeBg
+        border.color: Theme.borderColor
         border.width: 1
 
         MouseArea {
@@ -165,16 +165,16 @@ PanelWindow {
             clip: true
 
             pushEnter: Transition {
-                NumberAnimation { property: "x"; from: stack.width; to: 0; duration: 150 }
+                NumberAnimation { property: "x"; from: stack.width; to: 0; duration: Theme.slideMs }
             }
             pushExit: Transition {
-                NumberAnimation { property: "x"; from: 0; to: -stack.width; duration: 150 }
+                NumberAnimation { property: "x"; from: 0; to: -stack.width; duration: Theme.slideMs }
             }
             popEnter: Transition {
-                NumberAnimation { property: "x"; from: -stack.width; to: 0; duration: 150 }
+                NumberAnimation { property: "x"; from: -stack.width; to: 0; duration: Theme.slideMs }
             }
             popExit: Transition {
-                NumberAnimation { property: "x"; from: 0; to: stack.width; duration: 150 }
+                NumberAnimation { property: "x"; from: 0; to: stack.width; duration: Theme.slideMs }
             }
         }
     }

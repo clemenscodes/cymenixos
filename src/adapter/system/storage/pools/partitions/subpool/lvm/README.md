@@ -33,10 +33,14 @@ Its interface states its `writer`, the program `lvm-writer` with the name of the
 `writer.sh`, which writes the group into a file without the device mapper: the label of a physical
 volume of LVM2 in the second sector, the header of its metadata at 4 KiB and the metadata of the
 group as text after it, each with the checksum LVM computes, and the content of every volume it
-receives by its name and its file, in that order, as extents of 4 MiB from the first megabyte on.
+receives by its name and its file, in that order, as extents from the first megabyte on.
 The group keeps its `overhead`, the first megabyte and one extent, for itself, so a volume whose
-file fills the rest of the file always fits. The identifiers of the group, its physical volume and
-its volumes are random.
+file fills the rest of the file always fits.
+
+Its setting `extent.size.mebibytes` is the size of every extent of the group, 4 by default, the
+size LVM chooses itself, which the writer and `vgcreate --physicalextentsize` both receive. A group
+keeps the extents of its creation, so a change of the setting costs an installation. The
+identifiers of the group, its physical volume and its volumes are random.
 
 A volume without a size takes the rest of the group, so a second one is an error at its `size`, and
 so is one beside a volume with a rule of `growth`, which would find no free extent to grow into. A

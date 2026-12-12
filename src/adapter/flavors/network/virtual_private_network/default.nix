@@ -13,6 +13,12 @@ let
     "isolation"
     "access"
   ];
+  connection = structure "virtual private network connection" {
+    start = structure.field (type.enumeration [
+      "manual"
+      "automatic"
+    ]) { default = "manual"; };
+  };
   name_resolution = type.option (
     type.adapter ports.flavors.network.names.resolution
   );
@@ -25,5 +31,6 @@ port {
   settings = structure "virtual private network" {
     account_file = structure.field type.text { };
     local_network = structure.field network_access { default = "isolation"; };
+    connection = structure.field connection { default = { }; };
   };
 }

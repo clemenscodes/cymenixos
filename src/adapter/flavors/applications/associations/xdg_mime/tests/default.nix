@@ -128,10 +128,12 @@ let
       viewer = { };
     };
     files.manager = { };
+    games.launchers = { };
     images = {
       editor = { };
       viewer = { };
     };
+    mail.clients = { };
     media.player = { };
     package_manager = { };
     terminal = { };
@@ -215,6 +217,19 @@ let
         };
       };
     };
+  launching = xdg_mime.implementation {
+    node = node { };
+    dependencies = absent_roles // {
+      games.launchers.epic.application = {
+        command = "EpicGamesLauncher";
+        desktop_entry = "epic-games-launcher.desktop";
+        media_types = [ "x-scheme-handler/com.epicgames.launcher" ];
+      };
+    };
+  };
+  launching_file = association_file [
+    "x-scheme-handler/com.epicgames.launcher=epic-games-launcher.desktop"
+  ];
   chosen_browsing = browsing "brave";
   undecided_browsing = browsing null;
   error_variant = stated_error: stated_error.variant;
@@ -358,5 +373,10 @@ in
         daily_editor.contributions ++ daily_browser.contributions
       );
     expectation = [ ];
+  }
+  {
+    name = "a launcher of games opens the links of its scheme";
+    outcome = outcome_source launching;
+    expectation = launching_file;
   }
 ]

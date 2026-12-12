@@ -39,6 +39,7 @@ let
       terminal ? { },
       flavor ? { },
       exception ? { },
+      region ? { },
     }:
     instance {
       applications = terminal // {
@@ -52,6 +53,7 @@ let
             adapter = [ "neomutt" ];
             adapters.neomutt = settings;
             appearance = exception;
+            inherit region;
           };
         };
       };
@@ -91,32 +93,47 @@ let
       default_player = "mpv";
       adapter = [ "mpv" ];
     };
+    images.viewer = {
+      default_viewer = "swayimg";
+      adapter = [ "swayimg" ];
+    };
   };
+  launch_chord = {
+    modifiers = [ "SUPER" ];
+    key = "E";
+  };
+  launch_settings.chords.launch = launch_chord;
   inherit (cymenixos.packages)
     gnupg
     lynx
     util-linux
+    xdg-utils
     writeText
     ;
   lynx_program = "${lynx}/bin/lynx";
   setsid_program = "${util-linux}/bin/setsid";
   gpg_program = "${gnupg}/bin/gpg";
-  lynx_options = "-assume_charset=%{charset} -display_charset=utf-8 -dump -width=1024";
+  open_line = "text/html; ${xdg-utils}/bin/xdg-open %s ; nametemplate=%s.html";
+  lynx_options = "-assume_charset=%{charset} -display_charset=utf-8 -dump";
   text_lines = [
     "text/plain; $EDITOR %s ;"
   ];
+  editor_lines = editor: [ "text/plain; ${editor} %s ;" ];
   lynx_command = "${lynx_program} ${lynx_options} %s";
   html_dump_line = "text/html; ${lynx_command}; nametemplate=%s.html; copiousoutput;";
-  key_lines = [
+  width_command = "${lynx_program} ${lynx_options} -width=1024 %s";
+  width_dump_line = "text/html; ${width_command}; nametemplate=%s.html; copiousoutput;";
+  subtitle_lines = editor: [
     "application/pgp-encrypted; ${gpg_program} -d '%s'; copiousoutput;"
     "application/pgp-keys; ${gpg_program} --import '%s'; copiousoutput;"
-    "application/x-subrip; $EDITOR %s ;"
+    "application/x-subrip; ${editor} %s ;"
     ""
   ];
+  key_lines = subtitle_lines "$EDITOR";
   role_lines = [
-    "text/html; zathura %s ; nametemplate=%s.html"
+    open_line
     html_dump_line
-    "image/*; zathura %s ;"
+    "image/*; swayimg %s ;"
     "video/*; ${setsid_program} mpv %s &; copiousoutput"
     "audio/*; mpv %s ;"
     "application/pdf; zathura %s ;"
@@ -124,11 +141,60 @@ let
   mailcap_file = lines: writeText "mailcap" (concatStringsSep "\n" lines);
   role_mailcap_file = mailcap_file (text_lines ++ role_lines ++ key_lines);
   plain_mailcap_file = mailcap_file (
-    text_lines ++ [ html_dump_line ] ++ key_lines
+    text_lines
+    ++ [
+      open_line
+      html_dump_line
+    ]
+    ++ key_lines
+  );
+  width_mailcap_file = mailcap_file (
+    text_lines
+    ++ [
+      open_line
+      width_dump_line
+    ]
+    ++ key_lines
   );
   mailcap_source =
     outcome: file_source ".config/neomutt/mailcap" outcome.contributions;
   role_mailcap = client { terminal = viewer_roles; };
+  editor_mailcap_file =
+    editor:
+    mailcap_file (
+      editor_lines editor
+      ++ [
+        open_line
+        html_dump_line
+      ]
+      ++ subtitle_lines editor
+    );
+  neovim_role.text.editors = {
+    default_editor = "neovim";
+    adapter = [ "neovim" ];
+  };
+  region_flavor.region = {
+    adapter = "glibc";
+    language = "de_DE.UTF-8";
+  };
+  configuration = outcome: file_source configuration_path outcome.contributions;
+  date_settings.date_format = "%y/%m/%d %I:%M%p";
+  absent_region.presence = "absence";
+  regional_client =
+    arguments:
+    client (
+      {
+        flavor = region_flavor;
+      }
+      // arguments
+    );
+  account_path = ".config/neomutt/alice@example.com";
+  stated_source =
+    path: settings: file_source path (client { inherit settings; }).contributions;
+  default_settings = filling {
+    type = adapter.settings;
+    value = { };
+  };
 in
 [
   {
@@ -181,18 +247,23 @@ in
   }
   {
     name = "neomutt binds no key without a terminal";
-    outcome = bindings { };
+    outcome = bindings { settings = launch_settings; };
     expectation = [ ];
   }
   {
-    name = "neomutt starts in the terminal of its user with SUPER and E";
+    name = "neomutt binds no key without a chord of its launch";
     outcome = bindings { terminal = kitty; };
+    expectation = [ ];
+  }
+  {
+    name = "the chord of the launch starts neomutt in the terminal of its user";
+    outcome = bindings {
+      terminal = kitty;
+      settings = launch_settings;
+    };
     expectation = [
       {
-        chord = {
-          modifiers = [ "SUPER" ];
-          key = "E";
-        };
+        chord = launch_chord;
         command = "kitty neomutt";
         repetition = "single_activation";
         validity = "lock_exclusion";
@@ -203,16 +274,29 @@ in
     name = "the terminal command of neomutt takes the place of the terminal";
     outcome = map binding_command (bindings {
       terminal = kitty;
-      settings.terminal_command = "foot";
+      settings = launch_settings // {
+        terminal_command = "foot";
+      };
     });
     expectation = [ "foot neomutt" ];
   }
   {
     name = "the terminal command of neomutt binds its key without a terminal";
     outcome = map binding_command (bindings {
-      settings.terminal_command = "foot";
+      settings = launch_settings // {
+        terminal_command = "foot";
+      };
     });
     expectation = [ "foot neomutt" ];
+  }
+  {
+    name = "neomutt names no chord of its launch by default";
+    outcome =
+      (filling {
+        type = adapter.settings;
+        value = { };
+      }).chords.launch;
+    expectation = null;
   }
   {
     name = "every account gets its file of neomutt";
@@ -266,6 +350,27 @@ in
     expectation = false;
   }
   {
+    name = "an absence of the theme in its exception keeps the colors of neomutt";
+    outcome = {
+      paths = entry_paths "files" (themed_contributions {
+        theme.presence = "absence";
+      });
+      configuration =
+        file_source configuration_path contributions == file_source configuration_path
+          (themed_contributions {
+            theme.presence = "absence";
+          });
+    };
+    expectation = {
+      paths = [
+        ".config/neomutt/neomuttrc"
+        ".config/neomutt/mailcap"
+        ".config/neomutt/alice@example.com"
+      ];
+      configuration = true;
+    };
+  }
+  {
     name = "the mailcap of neomutt opens documents and media in the roles of its user";
     outcome = mailcap_source role_mailcap;
     expectation = "${role_mailcap_file}";
@@ -274,5 +379,147 @@ in
     name = "the mailcap of neomutt leaves out a role its user does not have";
     outcome = mailcap_source default_assembly;
     expectation = "${plain_mailcap_file}";
+  }
+  {
+    name = "neomutt keeps the sidebar, deletion and checking of NeoMutt by default";
+    outcome = {
+      inherit (default_settings) sidebar deletion checking;
+    };
+    expectation = {
+      sidebar = {
+        visibility = false;
+        width = 30;
+      };
+      deletion.confirmation = true;
+      checking.interval.milliseconds = 5000;
+    };
+  }
+  {
+    name = "a declared sidebar changes the file of every account of neomutt";
+    outcome =
+      stated_source account_path {
+        sidebar = {
+          visibility = true;
+          width = 22;
+        };
+      } == file_source account_path contributions;
+    expectation = false;
+  }
+  {
+    name = "a declared deletion and checking change the configuration of neomutt";
+    outcome = {
+      deletion =
+        stated_source configuration_path { deletion.confirmation = false; }
+        == file_source configuration_path contributions;
+      checking =
+        stated_source configuration_path {
+          checking.interval.milliseconds = 60000;
+        } == file_source configuration_path contributions;
+    };
+    expectation = {
+      deletion = false;
+      checking = false;
+    };
+  }
+  {
+    name = "neomutt edits in the EDITOR that the default editor of its user sets";
+    outcome = {
+      mailcap = mailcap_source (client {
+        terminal = neovim_role;
+      });
+      configuration =
+        configuration (client {
+          terminal = neovim_role;
+        }) == configuration default_assembly;
+    };
+    expectation = {
+      mailcap = "${editor_mailcap_file "$EDITOR"}";
+      configuration = true;
+    };
+  }
+  {
+    name = "the editor command of neomutt takes the place of the editor of its user";
+    outcome = mailcap_source (client {
+      terminal = neovim_role;
+      settings.editor_command = "hx";
+    });
+    expectation = "${editor_mailcap_file "hx"}";
+  }
+  {
+    name = "the region of its user changes the dates of neomutt";
+    outcome = configuration (regional_client { }) == configuration default_assembly;
+    expectation = false;
+  }
+  {
+    name = "the clock of the region decides the dates of neomutt";
+    outcome =
+      configuration (regional_client {
+        flavor.region = region_flavor.region // {
+          clock.hour_cycle = "twelve_hour_cycle";
+        };
+      }) == configuration (regional_client { });
+    expectation = false;
+  }
+  {
+    name = "the date format of neomutt takes the place of the region";
+    outcome =
+      configuration (regional_client {
+        settings = date_settings;
+      }) == configuration (client {
+        settings = date_settings;
+      });
+    expectation = true;
+  }
+  {
+    name = "an absence of the region in its exception keeps the dates of neomutt";
+    outcome =
+      configuration (regional_client {
+        region = absent_region;
+      }) == configuration default_assembly;
+    expectation = true;
+  }
+  {
+    name = "neomutt offers its command in the terminal of its user as its application";
+    outcome = {
+      plain = {
+        inherit (default_assembly.interface) default;
+        inherit (default_assembly.interface.application) command desktop_entry;
+      };
+      terminal = (client { terminal = kitty; }).interface.application.command;
+    };
+    expectation = {
+      plain = {
+        command = "neomutt";
+        desktop_entry = null;
+        default = false;
+      };
+      terminal = "kitty neomutt";
+    };
+  }
+  {
+    name = "neomutt is the default client of mail that its node names";
+    outcome =
+      (instance {
+        applications.mail = {
+          accounts = single_accounts;
+          synchronization = {
+            default_synchronizer = "isync";
+            adapter = [ "isync" ];
+          };
+          clients = {
+            adapter = [ "neomutt" ];
+            default_client = "neomutt";
+          };
+        };
+        key = "mail.clients.adapters.neomutt";
+      }).interface.default;
+    expectation = true;
+  }
+  {
+    name = "the width of the HTML of neomutt reaches lynx";
+    outcome = mailcap_source (client {
+      settings.html.width = 1024;
+    });
+    expectation = "${width_mailcap_file}";
   }
 ]
