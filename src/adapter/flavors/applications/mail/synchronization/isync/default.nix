@@ -12,12 +12,14 @@ let
     concatStringsSep
     div
     filter
+    mapAttrs
     readFile
     replaceStrings
     toJSON
     toString
     ;
   inherit (packages)
+    bash
     coreutils
     goimapnotify
     isync
@@ -33,6 +35,7 @@ let
   inherit (lib)
     escapeShellArg
     getExe
+    hasPrefix
     nameValuePair
     optionalString
     ;
@@ -118,7 +121,7 @@ let
         "${notification_configuration account}"
       ]
       // {
-        environment.PATH = "${notmuch}/bin:${isync}/bin";
+        environment.PATH = "${notmuch}/bin:${isync}/bin:${bash}/bin";
       };
   };
   index_path = ".config/notmuch/default/config";
@@ -141,7 +144,16 @@ adapter {
     let
       inherit (node) mailbox_directory;
       home_path = account_home entries.user;
-      mail_entries = dependencies.accounts.entries;
+      home_file = path: if hasPrefix "/" path then path else "${home_path}/${path}";
+      home_account =
+        _: account:
+        account
+        // {
+          login = account.login // {
+            password_file = home_file account.login.password_file;
+          };
+        };
+      mail_entries = mapAttrs home_account dependencies.accounts.entries;
       inherit (dependencies.accounts.settings) default_account;
       accounts = attrValues mail_entries;
       primary_account = mail_entries.${default_account};

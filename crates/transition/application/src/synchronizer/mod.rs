@@ -129,10 +129,13 @@ impl<C: Composition> Synchronizer<'_, C> {
             .map_err(|error| profile_error(&error))?;
         let maybe_current_position = generations
             .iter()
-            .rposition(|generation| generation == current_generation);
-        let maybe_previous = maybe_current_position
-            .and_then(|position| position.checked_sub(1))
-            .and_then(|position| generations.get(position));
+            .position(|generation| generation == current_generation);
+        let maybe_previous = match maybe_current_position {
+            Some(position) => position
+                .checked_sub(1)
+                .and_then(|previous_position| generations.get(previous_position)),
+            None => generations.last(),
+        };
         maybe_previous
             .cloned()
             .ok_or(Error::PreviousGenerationAbsence)

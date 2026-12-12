@@ -4,11 +4,14 @@ let
     derivation
     elemAt
     filter
+    fromJSON
     head
     isString
     match
     readFile
     split
+    toJSON
+    unsafeDiscardStringContext
     ;
   inherit (cymenixos) filling type;
   cups_files_lines = split "\n" (readFile ../foreign_code/cups-files.conf);
@@ -49,6 +52,41 @@ let
       manifest = { };
       context = { };
     };
+  plan_document = name: plan: {
+    outPath = toJSON ({ inherit name; } // plan);
+  };
+  plan_cymenixos = cymenixos // {
+    plan_file.executable = plan_document;
+  };
+  plan_cups = import ../. { cymenixos = plan_cymenixos; };
+  plan_services =
+    (plan_cups.implementation {
+      node = printing_node { };
+      settings = filling {
+        type = cups.settings;
+        value = { };
+      };
+      dependencies.service_discovery = null;
+    }).contributions;
+  init_services =
+    (head (filter (receiver_match (port_key "startup.init")) plan_services))
+    .value.services;
+  service_plan =
+    index:
+    fromJSON (
+      unsafeDiscardStringContext (elemAt init_services index).invocation.program
+    );
+  program_name = invocation: baseNameOf invocation.program;
+  step_summary = step: {
+    inherit (step) name;
+    inherit (step.retry) time_bound;
+  };
+  plan_summary = plan: {
+    inherit (plan) name;
+    steps = map step_summary plan.steps;
+    handoff = program_name plan.handoff;
+    rescue = if plan ? rescue then program_name plan.rescue else null;
+  };
   receiver_match = key: contribution: contribution.receiver.key == key;
   port_key = key: "flavors.(flavor).${key}";
   received_value =
@@ -139,7 +177,7 @@ in
   {
     name = "the print server waits for the bus and for the color manager on it";
     outcome = {
-      program = baseNameOf server.invocation.program;
+      program = package_name server.invocation.program;
       dependencies = map (port: port.key) server.dependencies;
     };
     expectation = {
@@ -427,11 +465,41 @@ in
       in
       {
         dependencies = map (port: port.key) helper.dependencies;
-        program = baseNameOf helper.invocation.program;
+        program = package_name helper.invocation.program;
       };
     expectation = {
       dependencies = [ "flavors.(flavor).services.message_bus" ];
       program = "cups-pk-helper-start";
+    };
+  }
+  {
+    name = "the print server waits ten seconds at most for the color manager and starts without it";
+    outcome = plan_summary (service_plan 0);
+    expectation = {
+      name = "cups-start";
+      steps = [
+        {
+          name = "color_manager";
+          time_bound.milliseconds = 10000;
+        }
+      ];
+      handoff = "cupsd";
+      rescue = "cupsd";
+    };
+  }
+  {
+    name = "the helper of the policies waits ten seconds at most for the socket of the server";
+    outcome = plan_summary (service_plan 2);
+    expectation = {
+      name = "cups-pk-helper-start";
+      steps = [
+        {
+          name = "server_socket";
+          time_bound.milliseconds = 10000;
+        }
+      ];
+      handoff = "cups-pk-helper-mechanism";
+      rescue = null;
     };
   }
 ]

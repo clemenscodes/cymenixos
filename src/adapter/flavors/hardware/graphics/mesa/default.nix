@@ -19,11 +19,15 @@ in
 adapter {
   port = ports.flavors.hardware.graphics;
   name = "mesa";
-  receivers = [ ports.flavors.base.hierarchy ];
+  receivers = [
+    ports.flavors.base.hierarchy
+    ports.flavors.startup.initramfs
+  ];
   settings = structure "mesa" {
     package = field type.derivation { default = mesa; };
     drivers = list_field type.derivation;
     i686 = field i686 { default = { }; };
+    kernel_driver = field (type.option type.text) { default = null; };
   };
   implementation =
     { settings, ... }:
@@ -58,6 +62,11 @@ adapter {
           programs = drivers ++ i686_programs;
           inherit session_variables;
         })
-      ];
+      ]
+      ++ optional (settings.kernel_driver != null) (
+        contribution ports.flavors.startup.initramfs {
+          modules.start = [ settings.kernel_driver ];
+        }
+      );
     };
 }

@@ -318,6 +318,7 @@ in
       "open"
       "--type"
       "luks"
+      "--disable-keyring"
       "--key-file"
       "/luks.key"
       "/dev/disk/by-partuuid/${identifier}"
@@ -333,6 +334,7 @@ in
       "open"
       "--type"
       "luks"
+      "--disable-keyring"
       "--key-file"
       "/luks.key"
       "/dev/disk/by-partlabel/vault"
@@ -399,5 +401,158 @@ in
       in
       match identifier_pattern result.interface.installation.probe != null;
     expectation = true;
+  }
+  {
+    name = "a card alone or in a disjunction is a mismatch at its policy, not a crash";
+    outcome =
+      let
+        card_outcome =
+          policy:
+          cryptsetup.implementation {
+            node = {
+              inherit policy;
+              recovery = null;
+            };
+            settings = {
+              format = {
+                version = "luks2";
+                cipher = "aes-xts-plain64";
+                hash = "sha512";
+                key = {
+                  size = 512;
+                  derivation = "argon2id";
+                };
+                identifier = null;
+              };
+              cipher_modules = [ "xts" ];
+              discard_requests = "refusal";
+            };
+            dependencies.factors = {
+              card.key = {
+                origin = "card";
+                path = null;
+                relying_party = "cymenixos";
+                salt = "salt";
+              };
+              key.key = {
+                origin = "file";
+                path = "/luks.key";
+                source = "/persist/luks.key";
+              };
+            };
+            contributions = [ { places = [ (partition_place "identifier") ]; } ];
+          };
+        card_policy = authentication.factor "card";
+        disjunction = authentication.disjunction [
+          key_policy
+          card_policy
+        ];
+        policy_errors = policy: map error_place (card_outcome policy).errors;
+      in
+      map policy_errors [
+        card_policy
+        disjunction
+      ];
+    expectation = [
+      [
+        {
+          variant = "type_mismatch";
+          path = [ "policy" ];
+        }
+      ]
+      [
+        {
+          variant = "type_mismatch";
+          path = [ "policy" ];
+        }
+      ]
+    ];
+  }
+  {
+    name = "a copy on a further disk opens under a name no volume below the partition shares";
+    outcome =
+      (cryptsetup.implementation {
+        node = {
+          policy = key_policy;
+          recovery = null;
+        };
+        settings = {
+          format = {
+            version = "luks2";
+            cipher = "aes-xts-plain64";
+            hash = "sha512";
+            key = {
+              size = 512;
+              derivation = "argon2id";
+            };
+            identifier = null;
+          };
+          cipher_modules = [ "xts" ];
+          discard_requests = "refusal";
+        };
+        dependencies.factors.key.key = {
+          origin = "file";
+          path = "/luks.key";
+          source = "/persist/luks.key";
+        };
+        contributions = [
+          {
+            places = [
+              {
+                place = [
+                  "system"
+                  "vault"
+                ];
+                copies = [
+                  {
+                    role = "first";
+                    device = {
+                      path = "/dev/disk/by-partlabel/first";
+                      step = null;
+                    };
+                  }
+                  {
+                    role = "second";
+                    device = {
+                      path = "/dev/disk/by-partlabel/second";
+                      step = null;
+                    };
+                  }
+                ];
+              }
+            ];
+          }
+        ];
+      }).interface.devices."system.vault";
+    expectation = [
+      {
+        path = "/dev/mapper/system-vault";
+        step = "unlocking system-vault";
+        firmware_drivers = null;
+      }
+      {
+        path = "/dev/mapper/system-vault--second";
+        step = "unlocking system-vault";
+        firmware_drivers = null;
+      }
+    ];
+  }
+  {
+    name = "an installation opens without the keyring, so the growth resizes without a key";
+    outcome =
+      let
+        inherit ((outcome key_policy null).interface) installation;
+      in
+      {
+        opening =
+          match ".*cryptsetup open --type luks [\\]\n *--disable-keyring .*" installation.opening
+          != null;
+        growth =
+          match ".*cryptsetup resize .*\"[$]name\".*" installation.growth != null;
+      };
+    expectation = {
+      opening = true;
+      growth = true;
+    };
   }
 ]

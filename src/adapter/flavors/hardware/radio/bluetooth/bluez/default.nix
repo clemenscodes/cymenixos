@@ -102,6 +102,7 @@ adapter {
     ports.flavors.security.authorization
     ports.flavors.startup.kernel
     ports.flavors.base.hierarchy
+    ports.system.storage.persistence
   ];
   settings = structure "bluez" {
     package = field type.derivation { default = cymenixos.packages.bluez; };
@@ -195,6 +196,14 @@ adapter {
               source = "${configuration_directory}";
             }
           ];
+          directories = [
+            {
+              path = "/var/lib/bluetooth";
+              mode = "0700";
+            }
+          ];
+        })
+        (contribution ports.system.storage.persistence {
           directories = [
             {
               path = "/var/lib/bluetooth";

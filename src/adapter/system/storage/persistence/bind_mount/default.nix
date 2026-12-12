@@ -268,8 +268,19 @@ adapter {
           file_system.mount_point
         else
           subvolume_mount.mount_point;
+      mount_plan = file_system.mount_plan or "start";
+      start_mount_presence =
+        mount_point != null && mount_point != "/" && mount_plan != "initramfs";
+      mount_plan_error = error.mismatch.type {
+        path = [ "location" ];
+        expectation =
+          "a file system the initramfs mounts, since the initramfs binds every persisted path"
+          + " before the activation";
+        finding = "the file system at ${mount_point}, which a step of the start mounts";
+      };
       errors =
         optional (mount_point == null && volume_collision_errors == [ ]) location_error
+        ++ optional start_mount_presence mount_plan_error
         ++ volume_collision_errors
         ++ home_errors
         ++ conflict_errors;

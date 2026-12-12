@@ -180,6 +180,7 @@ let
                     };
                   };
                   vault = {
+                    size = "80%";
                     encryption = "ciphertext";
                     subpool = {
                       adapter = "zfs";

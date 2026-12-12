@@ -15,4 +15,6 @@ pub struct EnrollmentArguments {
     pub cards: Vec<NamedCard>,
     #[arg(long)]
     pub partial_cards: bool,
+    #[arg(long)]
+    pub firmware_image: Option<String>,
 }

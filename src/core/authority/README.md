@@ -13,4 +13,6 @@ its adapters.
 builds without the authority of the machine: its `authority` is the authority of an account, it
 states no key beside `authority` and `preferences`, so it reaches no port of the machine, and its
 `preferences` state no entry beside the one of its own account. Every other value is an error at
-the key that breaks it.
+the key that breaks it, and a value of the wrong shape, such as a configuration or preferences that
+are no set of keys or an authority of an account without the name of its account, is a type
+mismatch at its place, never a failure of the evaluation.

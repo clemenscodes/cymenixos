@@ -53,6 +53,7 @@ use crate::synchronizer::parts::SynchronizerParts;
 use crate::synchronizer::record_path;
 use parts::TransitionParts;
 
+const KEPT_GENERATION_COUNT: usize = 2;
 const BOOT_SNAPSHOT_DIRECTORY: &str = "/run/cymenixos/boot_snapshot";
 
 pub struct Transition<C: Composition> {
@@ -183,9 +184,8 @@ impl<C: Composition> Transition<C> {
             .profile_store
             .try_list_generations()
             .map_err(|error| profile_error(&error))?;
-        if machine_generations.last().map(String::as_str) != Some(machine_generation) {
-            machine_generations.push(machine_generation.to_owned());
-        }
+        machine_generations.retain(|generation| generation != machine_generation);
+        machine_generations.push(machine_generation.to_owned());
         let newest_flavor_record = self.try_read_flavor_record(machine_generation)?;
         let newest_flavor_generation_parts = FlavorGenerationParts {
             machine_generation: machine_generation.to_owned(),
@@ -216,15 +216,15 @@ impl<C: Composition> Transition<C> {
         if let Err(error) = writing {
             return Err(self.restoration_error(&directories, &files_directory, error));
         }
+        self.profile_store
+            .try_add_generation(machine_generation)
+            .map_err(|error| profile_error(&error))?;
         self.file_system
             .try_remove_entry(BOOT_SNAPSHOT_DIRECTORY)
             .map_err(|error| file_system_error(BOOT_SNAPSHOT_DIRECTORY, &error))?;
         let present_names = self.try_read_boot_file_names(&placed_files_directory)?;
         let stale_names = stale_boot_file_names(&placements, &present_names);
         self.try_remove_boot_files(&placed_files_directory, &stale_names)?;
-        self.profile_store
-            .try_add_generation(machine_generation)
-            .map_err(|error| profile_error(&error))?;
         for released_generation in &released_generations {
             self.profile_store
                 .try_remove_generation(released_generation)
@@ -287,8 +287,9 @@ impl<C: Composition> Transition<C> {
         }
         if let Some(environment) = record_menu.environment() {
             let environment_path = self.root.place_path(environment.path());
+            let environment_text = environment.try_compose_text("")?;
             self.file_system
-                .try_write_text(&environment_path, &environment.text(""))
+                .try_write_text(&environment_path, &environment_text)
                 .map_err(|error| file_system_error(&environment_path, &error))?;
         }
         self.synchronizer()
@@ -370,7 +371,9 @@ impl<C: Composition> Transition<C> {
                 available_bytes,
                 stale_bytes,
                 growth_presence,
-                releasable_count: machine_generations.len().saturating_sub(retention),
+                releasable_count: machine_generations
+                    .len()
+                    .saturating_sub(retention.max(KEPT_GENERATION_COUNT)),
             };
             match BootSpaceRule.decide_step(parts) {
                 BootSpaceStep::Placement => return Ok((placements, released_generations)),
@@ -575,8 +578,9 @@ impl<C: Composition> Transition<C> {
         };
         let path = entry_path(flavor, ordinal);
         let environment_path = self.root.place_path(environment.path());
+        let environment_text = environment.try_compose_text(&path)?;
         self.file_system
-            .try_write_text(&environment_path, &environment.text(&path))
+            .try_write_text(&environment_path, &environment_text)
             .map_err(|error| file_system_error(&environment_path, &error))?;
         Ok(path)
     }
@@ -744,7 +748,10 @@ impl<C: Composition> Transition<C> {
             group_names: group_names.iter().cloned().collect(),
             fixed_identifiers,
         };
-        let allocation = Allocation::from(allocation_parts);
+        let allocation =
+            Allocation::try_from(allocation_parts).map_err(|error| Error::AccountAllocation {
+                description: error.to_string(),
+            })?;
         Ok((accounts, group_names, allocation))
     }
 
@@ -1557,6 +1564,14 @@ mod tests {
 
         let plans = transition.plan_runner.plans();
         let current = transition.state_store.maybe_current_generation();
+        let texts = transition.file_system.texts();
+        let menu_expectation = concat!(
+            "set timeout=1\n",
+            "entry cymenixos 2 desktop /boot/cymenixos/files/a-generation-flavors-desktop-kernel init=/nix/store/a-generation/flavors/desktop/activation\n",
+            "entry cymenixos 2 gaming /boot/cymenixos/files/a-generation-flavors-gaming-kernel init=/nix/store/a-generation/flavors/gaming/activation\n",
+            "entry cymenixos 1 of 2 desktop /boot/cymenixos/files/b-generation-flavors-desktop-kernel init=/nix/store/b-generation/flavors/desktop/activation\n",
+            "entry cymenixos 1 of 2 gaming /boot/cymenixos/files/b-generation-flavors-gaming-kernel init=/nix/store/b-generation/flavors/gaming/activation\n",
+        );
         assert_eq!(first_boot, Ok(()));
         assert_eq!(second_boot, Ok(()));
         assert_eq!(activation, Ok(()));
@@ -1576,6 +1591,77 @@ mod tests {
         assert_eq!(
             current.as_deref(),
             Some("/nix/store/a-generation/flavors/gaming")
+        );
+        assert_eq!(
+            transition.profile_store.generations(),
+            vec!["/nix/store/b-generation", "/nix/store/a-generation"]
+        );
+        assert_eq!(
+            texts.get("/boot/grub/grub.cfg").map(String::as_str),
+            Some(menu_expectation)
+        );
+    }
+
+    #[test]
+    fn a_rollback_after_a_rollback_returns_to_the_generation_rolled_back_from() {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        records.insert_machine_generation("/nix/store/b-generation", "a");
+        let transition = fixture::transition_factory(records);
+        let first_switch = transition.try_switch("/nix/store/a-generation");
+        let second_switch = transition.try_switch("/nix/store/b-generation");
+        let first_rollback = transition.try_roll_back();
+
+        let second_rollback = transition.try_roll_back();
+
+        let current = transition.state_store.maybe_current_generation();
+        assert_eq!(first_switch, Ok(Cost::Activation));
+        assert_eq!(second_switch, Ok(Cost::Sameness));
+        assert_eq!(first_rollback, Ok(Cost::Sameness));
+        assert_eq!(second_rollback, Ok(Cost::Sameness));
+        assert_eq!(
+            current.as_deref(),
+            Some("/nix/store/b-generation/flavors/desktop")
+        );
+        assert_eq!(
+            transition.profile_store.generations(),
+            vec!["/nix/store/a-generation", "/nix/store/b-generation"]
+        );
+    }
+
+    #[test]
+    fn a_rollback_from_a_generation_whose_boot_failed_after_its_activation_returns_to_the_newest_in_the_profile()
+     {
+        let mut records = RecordReaderFixture::default();
+        records.insert_machine_generation("/nix/store/a-generation", "a");
+        records.insert_machine_generation("/nix/store/b-generation", "a");
+        let transition = fixture::transition_factory(records);
+        let first_switch = transition.try_switch("/nix/store/a-generation");
+        transition.plan_runner.insert_failing_plan_name("signature");
+        let second_switch = transition.try_switch("/nix/store/b-generation");
+        let failed_current = transition.state_store.maybe_current_generation();
+        transition.plan_runner.clear_failing_plan_names();
+
+        let outcome = transition.try_roll_back();
+
+        let current = transition.state_store.maybe_current_generation();
+        assert_eq!(first_switch, Ok(Cost::Activation));
+        assert!(
+            matches!(second_switch, Err(Error::Plan { .. })),
+            "{second_switch:?}"
+        );
+        assert_eq!(
+            failed_current.as_deref(),
+            Some("/nix/store/b-generation/flavors/desktop")
+        );
+        assert_eq!(outcome, Ok(Cost::Sameness));
+        assert_eq!(
+            current.as_deref(),
+            Some("/nix/store/a-generation/flavors/desktop")
+        );
+        assert_eq!(
+            transition.profile_store.generations(),
+            vec!["/nix/store/a-generation"]
         );
     }
 
@@ -1649,45 +1735,85 @@ mod tests {
         assert_eq!(transition.file_system.copies().len(), 4);
     }
 
-    #[test]
-    fn a_boot_that_cannot_grow_releases_the_oldest_generation_the_retention_leaves() {
-        let generations = ["/nix/store/a-generation", "/nix/store/b-generation"];
-        let transition = spaced_transition_factory(&generations, Some(1), &[]);
-        let first = transition.try_boot("/nix/store/a-generation");
-        let a_names = [
-            "a-generation-flavors-desktop-kernel",
-            "a-generation-flavors-desktop-initramfs",
-            "a-generation-flavors-gaming-kernel",
-            "a-generation-flavors-gaming-initramfs",
-        ];
+    fn generation_names(generation: &str) -> [String; 4] {
+        [
+            format!("{generation}-flavors-desktop-kernel"),
+            format!("{generation}-flavors-desktop-initramfs"),
+            format!("{generation}-flavors-gaming-kernel"),
+            format!("{generation}-flavors-gaming-initramfs"),
+        ]
+    }
+
+    fn insert_placed_generations(
+        transition: &Transition<CompositionFixture>,
+        generations: &[&str],
+    ) {
+        let names: Vec<String> = generations
+            .iter()
+            .flat_map(|generation| generation_names(generation))
+            .collect();
+        let name_texts: Vec<&str> = names.iter().map(String::as_str).collect();
         transition
             .file_system
-            .insert_entry_names("/boot/cymenixos/files", &a_names);
-        for a_name in a_names {
-            let path = format!("/boot/cymenixos/files/{a_name}");
+            .insert_entry_names("/boot/cymenixos/files", &name_texts);
+        for name in &names {
+            let path = format!("/boot/cymenixos/files/{name}");
             transition.file_system.insert_size(&path, 10);
         }
+    }
+
+    #[test]
+    fn a_boot_that_cannot_grow_releases_the_oldest_generation_the_retention_leaves() {
+        let generations = [
+            "/nix/store/a-generation",
+            "/nix/store/b-generation",
+            "/nix/store/c-generation",
+        ];
+        let transition = spaced_transition_factory(&generations, Some(1), &[]);
+        let first = transition.try_boot("/nix/store/a-generation");
+        let second = transition.try_boot("/nix/store/b-generation");
+        insert_placed_generations(&transition, &["a-generation", "b-generation"]);
         transition
             .file_system
             .insert_available_byte_counts(&[15, 15, 50]);
 
-        let second = transition.try_boot("/nix/store/b-generation");
+        let third = transition.try_boot("/nix/store/c-generation");
 
-        let texts = transition.file_system.texts();
-        let menu = texts.get("/boot/grub/grub.cfg").map(String::as_str);
-        let expectation = concat!(
-            "set timeout=1\n",
-            "entry cymenixos 1 desktop /boot/cymenixos/files/b-generation-flavors-desktop-kernel init=/nix/store/b-generation/flavors/desktop/activation\n",
-            "entry cymenixos 1 gaming /boot/cymenixos/files/b-generation-flavors-gaming-kernel init=/nix/store/b-generation/flavors/gaming/activation\n",
-        );
         assert_eq!(first, Ok(()));
         assert_eq!(second, Ok(()));
-        assert_eq!(menu, Some(expectation));
+        assert_eq!(third, Ok(()));
         assert_eq!(
             transition.profile_store.generations(),
-            vec!["/nix/store/b-generation"]
+            vec!["/nix/store/b-generation", "/nix/store/c-generation"]
         );
-        assert!(transition.file_system.operations().contains(
+        let operations = transition.file_system.operations();
+        assert!(operations.contains(
+            &"remove /boot/cymenixos/files/a-generation-flavors-desktop-kernel".to_owned()
+        ));
+        assert!(!operations.contains(
+            &"remove /boot/cymenixos/files/b-generation-flavors-desktop-kernel".to_owned()
+        ));
+    }
+
+    #[test]
+    fn a_boot_never_releases_the_generation_before_it_which_starts_the_machine_where_it_fails() {
+        let generations = ["/nix/store/a-generation", "/nix/store/b-generation"];
+        let transition = spaced_transition_factory(&generations, Some(1), &[]);
+        let first = transition.try_boot("/nix/store/a-generation");
+        insert_placed_generations(&transition, &["a-generation"]);
+        transition
+            .file_system
+            .insert_available_byte_counts(&[15, 15, 15]);
+
+        let second = transition.try_boot("/nix/store/b-generation");
+
+        assert_eq!(first, Ok(()));
+        assert!(matches!(second, Err(Error::BootSpaceShortage { .. })));
+        assert_eq!(
+            transition.profile_store.generations(),
+            vec!["/nix/store/a-generation"]
+        );
+        assert!(!transition.file_system.operations().contains(
             &"remove /boot/cymenixos/files/a-generation-flavors-desktop-kernel".to_owned()
         ));
     }
@@ -1740,7 +1866,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_boot_removes_no_file_and_adds_no_generation_even_after_a_release() {
+    fn a_refused_boot_removes_no_file_and_adds_no_generation() {
         let generations = ["/nix/store/a-generation", "/nix/store/b-generation"];
         let transition = spaced_transition_factory(&generations, Some(1), &[]);
         let first = transition.try_boot("/nix/store/a-generation");
@@ -1768,7 +1894,7 @@ mod tests {
 
         let refusal = Error::BootSpaceShortage {
             needed_bytes: 400,
-            available_bytes: 35,
+            available_bytes: 15,
         };
         assert_eq!(first, Ok(()));
         assert_eq!(second, Err(refusal));

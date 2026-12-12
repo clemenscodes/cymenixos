@@ -16,7 +16,9 @@ of a passphrase with a factor `fido2` or a disjunction of them, and so is its re
 order: a factor whose key is a file unlocks with that file in the initramfs, and a factor whose key
 is typed requests it on the console. The attempts form a nested plan whose step is the first factor
 and whose rescue is the next one, so a key file that is missing or wrong leads to the passphrase.
-A policy of another form, and a factor that is no entry of `system.storage.unlocking.factors`, are
+A factor `fido2` alone or in a disjunction is an error at its policy, since a card alone opens
+no volume. A policy of another form, and a factor that is no entry of
+`system.storage.unlocking.factors`, are
 errors.
 
 `cipher_modules` are the modules of the kernel the cipher of the volume needs, `xts` by default
@@ -65,7 +67,10 @@ names with `CRYPT-LUKS`, on every device below it, finds a key that opens the de
 `cryptsetup open --test-passphrase` and adds a slot at the full cost of its derivation for every
 other key that opens nothing yet, so it is idempotent, and fails where no key opens a device or no
 volume of LUKS is open, `luks-growth`, which grows an opened volume to its partition with
-`cryptsetup resize`, and `luks-encryption`, its `migration`: where `luks-probe` finds a plaintext
+`cryptsetup resize`, without a key, since every opening, of the initramfs and of `luks-opening`,
+states `--disable-keyring`, so the volume key stays in the table of the device mapper, from which
+`cryptsetup resize` reloads it, and never in the keyring of the kernel, from which it would need a
+passphrase again, and `luks-encryption`, its `migration`: where `luks-probe` finds a plaintext
 ext4 or btrfs instead of a header, it ends with the status `migration`, and `luks-encryption`
 encrypts the partition in place with `cryptsetup reencrypt --encrypt` in the `format` of the
 volume, giving the header the 32 MiB at the end of the partition that the file system gave up
@@ -75,7 +80,9 @@ both run without the device manager of the system, as the initramfs does.
 
 A partition of a pool of several disks has a copy on every disk, and the pool states every copy
 with its role and its device. The copy on the first disk opens as `<pool>-<partition>`, every
-other one as `<pool>-<partition>-<role>`. A volume has one copy. Where a partition has more than one copy, a factor whose key is a file opens every copy with that
+other one as `<pool>-<partition>--<role>`, the `copy_mapper_name` of the core, whose two dashes
+keep it apart from a volume below the partition, such as `<pool>-<partition>-<volume>`. A volume
+has one copy. Where a partition has more than one copy, a factor whose key is a file opens every copy with that
 file in one program of busybox. A factor whose key is typed is always such a program: it keeps the
 named pipe `/run/cymenixos/unlocking` open, the `pipe` of its interface, asks
 `Enter passphrase for <pool>-<partition>` on the console without its echo and writes what the
@@ -97,7 +104,8 @@ console does, and writes the challenge, every card as its relying party and its 
 `/run/cymenixos/unlocking.challenge` beside the pipe. A passphrase from the console or a session
 asks every device of `/dev/hidraw*` whose report descriptor begins with the usage page of FIDO,
 `0xF1D0`, so the keyboard of a card that types one time passwords stays silent, waiting up to
-five seconds for one, through `fido2-assert`
+sixty seconds for one, which the console asks to plug in, so a card plugged in within that minute
+after the passphrase spends no attempt, through `fido2-assert`
 with the hmac-secret of a resident credential, since the initramfs has no database of udev for
 `fido2-token -L`, and the key of a slot is the SHA-256 of the passphrase, a
 newline and that hmac-secret in base64, in hexadecimal, so the passphrase alone opens nothing, and

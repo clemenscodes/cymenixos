@@ -22,9 +22,9 @@ writeShellApplication {
     watcher_pid=""
     stop_process() {
       stopped_pid="$1"
-      if [ -d "/proc/$stopped_pid" ]; then
-        if ! kill "$stopped_pid"; then
-          echo "card-pinentry: process $stopped_pid ended before its stop" >&2
+      if ! stop_text=$(kill "$stopped_pid" 2>&1); then
+        if [ -d "/proc/$stopped_pid" ]; then
+          echo "card-pinentry: process $stopped_pid refused its stop: $stop_text" >&2
         fi
       fi
     }

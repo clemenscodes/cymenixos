@@ -4,6 +4,8 @@
   digests,
   exchange_keys,
   platform_key,
+  efi_loader ? null,
+  predecessors ? [ "activation" ],
 }:
 let
   inherit (packages)
@@ -13,9 +15,15 @@ let
     lib
     openssl
     runCommand
+    sbsigntool
     writeShellApplication
     ;
-  inherit (lib) concatMapStrings escapeShellArg optionals;
+  inherit (lib)
+    concatMapStrings
+    escapeShellArg
+    optionalString
+    optionals
+    ;
   inherit (process) program_step;
   owner = "6f1c3b8e-2d4a-4e5b-9c7d-0a8e1f2b3c4d";
   certificate_lists =
@@ -59,6 +67,7 @@ let
       e2fsprogs
       efitools
       openssl
+      sbsigntool
     ];
     text = ''
       setup_variable=${variable_directory}/SetupMode-${global_guid}
@@ -70,6 +79,21 @@ let
       if [ "$setup_mode" != 1 ]; then
         exit 0
       fi
+      ${optionalString (efi_loader != null) ''
+        loader_presence=""
+        for certificate in ${
+          concatMapStrings (file: "${escapeShellArg file} ") certificates
+        }; do
+          if sbverify --cert "$certificate" ${escapeShellArg efi_loader} > /dev/null 2>&1; then
+            loader_presence=yes
+          fi
+        done
+        if [ -z "$loader_presence" ]; then
+          echo "error: key-enrollment: no certificate of db verifies ${efi_loader}," \
+            "so the firmware would refuse its own start; nothing is written" >&2
+          exit 1
+        fi
+      ''}
       echo "key-enrollment: the firmware is in Setup Mode, so db, KEK and PK are written" >&2
       work_directory=$(mktemp --directory /run/key-enrollment.XXXXXX)
       release() {
@@ -108,11 +132,8 @@ let
 in
 {
   steps = optionals (platform_key != null) [
-    (program_step "key_enrollment" "${enrollment_program}/bin/key-enrollment"
-      [ ]
-      [
-        "activation"
-      ]
+    (program_step "key_enrollment" "${enrollment_program}/bin/key-enrollment" [ ]
+      predecessors
     )
   ];
 }

@@ -11,7 +11,8 @@ checks a value against a type and returns every error with its path, and `specif
 runs every specification of every structure the walk reaches.
 
 `items` walks a value along its type with `builtins.genericClosure`, so no function recurses, and
-yields every value it reaches with its path and its type. `composition` composes a result from
+yields every value it reaches with its path and its type, and `filled_items` walks the defaults
+of a structure as well, so a check reaches a field a value leaves to its default. `composition` composes a result from
 the results of the children of every value, read from a table the walk fills, and the record
 composes through it; `filled_composition` walks the defaults of a structure as children as well,
 and the filling composes through it. `child_names` and `filled_child_names` yield the names of

@@ -26,4 +26,6 @@ pub struct DeploymentArguments {
     pub secrets: Vec<SecretPlacement>,
     #[arg(long)]
     pub partial_cards: bool,
+    #[arg(long)]
+    pub cold_start: bool,
 }

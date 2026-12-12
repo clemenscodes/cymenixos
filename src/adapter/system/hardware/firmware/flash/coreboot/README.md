@@ -6,9 +6,10 @@ beside it. Its `writer` takes a saved image, the path of the new one and the fil
 the rescue, and changes a copy of the saved image, so the image never enters the store.
 
 - GRUB is the image of `grub-mkimage` for the platform `coreboot`, under the `payload_name` of the
-  settings, with every module it needs inside, among them the mass storage of USB, LUKS on the
-  disks, the file systems ext4, btrfs and ZFS that the menu of GRUB names among its `formats`, so a
-  `/boot` on any of them starts, and `loadenv`, which reads the next entry that `cymenixos next` chooses, and with the `public_keys` of the signature embedded, so it sets `check_signatures` to
+  settings, with every module it needs inside, among them the mass storage of USB, the volumes of
+  LVM, the file systems ext4, btrfs, ZFS, FAT and squashfs that the menu of GRUB names among its
+  `formats`, so a `/boot` on any of them starts, and LUKS, which its shell opens with `cryptomount`
+  by hand; the menu opens no encrypted disk, so a `/boot` inside LUKS does not start from it, and `loadenv`, which reads the next entry that `cymenixos next` chooses, and with the `public_keys` of the signature embedded, so it sets `check_signatures` to
   `enforce` and loads no file without a detached signature of one of those keys, its own menu among
   them. Its embedded configuration starts that menu from `(cbfsdisk)/rescue/grub.cfg`.
 - The menu first loads the font `euro.pf2` of GRUB, signed like every file of the rescue, whose
@@ -23,7 +24,8 @@ the rescue, and changes a copy of the saved image, so the image never enters the
   the rescue.
 - The rescue is the `kernel` of the part `rescue_kernel` and the `initramfs` of the part
   `rescue_initramfs` with an archive behind it that contains the host key, below `rescue` in the
-  CBFS.
+  CBFS. The writer shreds every file of its work directory when it ends, also when a signature or
+  `cbfstool` fails, and writes the new image with the mode 0600, since it contains the host key.
 - The writer signs the menu, the kernel and the initramfs with `gpg` with the key of the `signer`,
   or the default key of the person who writes, such as the key of a card, which asks for a touch.
 

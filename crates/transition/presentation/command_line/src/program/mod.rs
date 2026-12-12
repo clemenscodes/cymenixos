@@ -43,10 +43,12 @@ use transition_application::port::remote_host::RemoteAddress;
 use transition_application::remote_deployment::AdmissionRequest;
 use transition_application::remote_deployment::DeploymentRequest;
 use transition_application::remote_deployment::RemoteDeployment;
+use transition_application::remote_deployment::RestartKind;
 use transition_application::remote_deployment::deployment_machine::DeploymentMachine;
 use transition_application::remote_deployment::parts::RemoteDeploymentParts;
 use transition_application::remote_unlock::EnrollmentOutcome;
 use transition_application::remote_unlock::RemoteUnlock;
+use transition_application::remote_unlock::digest;
 use transition_application::remote_unlock::parts::RemoteUnlockParts;
 use transition_application::rights::Rights;
 use transition_application::rights::parts::RightsParts;
@@ -244,6 +246,14 @@ const fn card_coverage(partial_cards: bool) -> CardCoverage {
     }
 }
 
+const fn restart_kind(cold_start: bool) -> RestartKind {
+    if cold_start {
+        RestartKind::Cold
+    } else {
+        RestartKind::Warm
+    }
+}
+
 fn flake_work_copies(location: &str) -> Vec<String> {
     let directory = location.split_once('#').map_or(location, |(path, _)| path);
     let Ok(work_tree) = fs::canonicalize(directory) else {
@@ -430,11 +440,13 @@ fn failure_code(error: &Error) -> ExitCode {
         | Error::AccountDatabase { .. }
         | Error::Profile { .. }
         | Error::Plan { .. }
+        | Error::AccountAllocation { .. }
         | Error::IdentifierAbsence { .. }
         | Error::PreviousGenerationAbsence
         | Error::GenerationAbsence { .. }
         | Error::FlavorAbsence { .. }
         | Error::EnvironmentAbsence
+        | Error::EnvironmentSize { .. }
         | Error::PreviousHomeAbsence
         | Error::HomeAbsence { .. }
         | Error::PackageStore { .. }
@@ -948,7 +960,17 @@ impl Program {
             encrypted_passphrase,
             cards,
             partial_cards,
+            firmware_image,
         } = arguments;
+        let maybe_firmware_digest = match firmware_image {
+            Some(image) => {
+                let content = fs::read(image).map_err(|error| Error::Unlock {
+                    description: format!("{image}: {error}"),
+                })?;
+                Some(digest::digest_text(&content))
+            }
+            None => None,
+        };
         let challenge = CardChallenge {
             relying_party: relying_party.clone(),
             salt: salt.clone(),
@@ -958,6 +980,7 @@ impl Program {
             encrypted_passphrase.as_deref(),
             &named_fingerprints(cards),
             card_coverage(*partial_cards),
+            maybe_firmware_digest.as_deref(),
         )?;
         let key_count = keys.len();
         let key_text = keys.join("\n");
@@ -1008,6 +1031,7 @@ impl Program {
             passphrase_file,
             secrets,
             partial_cards,
+            cold_start,
             ..
         } = arguments;
         let machine = if let Some(location) = flake {
@@ -1027,7 +1051,7 @@ impl Program {
         } else {
             return Err(Error::RemoteHost {
                 step: "arguments".to_owned(),
-                description: "a deployment names a generation with --image and --closure, \\
+                description: "a deployment names a generation with --image and --closure, \
                               or a machine with --flake"
                     .to_owned(),
             });
@@ -1048,6 +1072,7 @@ impl Program {
             secrets: secrets.clone(),
             copies: flake.as_deref().map(flake_work_copies).unwrap_or_default(),
             card_coverage: card_coverage(*partial_cards),
+            restart_kind: restart_kind(*cold_start),
         };
         self.remote_deployment
             .try_deploy(&request)

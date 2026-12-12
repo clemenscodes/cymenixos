@@ -45,6 +45,7 @@ let
   };
   inherit (module_system.tree) identifier;
   inherit (table) identity item_key;
+  inherit (type) attribute_set_presence;
   instance_text = instance: instance.text;
   instance_directory = instance: instance.directory;
   adapter_selection_presence = instance: instance.adapter != null;
@@ -512,21 +513,77 @@ let
       contributions = received_contributions instance;
       contribution_records = received_records instance;
     };
+  shape_mismatch =
+    path: expectation: value:
+    error.mismatch.type {
+      inherit path expectation;
+      finding = type.finding value;
+    };
+  outcome_shape_errors =
+    instance: outcome:
+    let
+      inherit (instance) path;
+      contributions = outcome.contributions or [ ];
+      implementation_errors = outcome.errors or [ ];
+      outcome_mismatch =
+        shape_mismatch path "the result of an implementation"
+          outcome;
+      contribution_mismatch = shape_mismatch (
+        path ++ [ "contributions" ]
+      ) "a list" contributions;
+      error_mismatch = shape_mismatch (
+        path ++ [ "errors" ]
+      ) "a list" implementation_errors;
+      contribution_mismatches =
+        if isList contributions then [ ] else [ contribution_mismatch ];
+      error_mismatches =
+        if isList implementation_errors then [ ] else [ error_mismatch ];
+    in
+    if attribute_set_presence outcome then
+      contribution_mismatches ++ error_mismatches
+    else
+      [ outcome_mismatch ];
   result =
     text: instance:
     let
       outcome = implementation_outcome text instance;
+      stated_outcome = if attribute_set_presence outcome then outcome else { };
+      contributions = stated_outcome.contributions or [ ];
+      implementation_errors = stated_outcome.errors or [ ];
     in
     {
-      interface = outcome.interface or { };
-      contributions = outcome.contributions or [ ];
-      errors = outcome.errors or [ ];
+      interface = stated_outcome.interface or { };
+      contributions = if isList contributions then contributions else [ ];
+      errors = if isList implementation_errors then implementation_errors else [ ];
+      shape_errors = outcome_shape_errors instance outcome;
     };
   results = mapAttrs result instances;
   instance_errors =
     instance:
     map (error.prefixed_error instance.path) results.${instance.text}.errors;
-  implementation_errors = concatMap instance_errors instance_list;
+  receiver_conformity =
+    receiver:
+    type.errors {
+      type = type.port;
+      value = receiver;
+    } == [ ];
+  contribution_shape_errors =
+    path: contribution:
+    let
+      receiver = contribution.receiver or null;
+      value_absence = error.absence.field {
+        path = path ++ [ "value" ];
+        structure_name = "contribution";
+      };
+    in
+    if !(attribute_set_presence contribution) then
+      [ (shape_mismatch path "a contribution" contribution) ]
+    else if !(receiver_conformity receiver) then
+      [ (shape_mismatch (path ++ [ "receiver" ]) "a port" receiver) ]
+    else if !(hasAttr "value" contribution) then
+      [ value_absence ]
+    else
+      [ ];
   contribution_errors =
     instance: index:
     let
@@ -535,6 +592,15 @@ let
         "contributions"
         index
       ];
+      shape_errors = contribution_shape_errors path contribution;
+    in
+    if shape_errors == [ ] then
+      delivered_contribution_errors instance path contribution
+    else
+      shape_errors;
+  delivered_contribution_errors =
+    instance: path: contribution:
+    let
       inherit (contribution) receiver;
       named_receiver_presence = port_naming_presence receiver instance;
       receiver_instances = by_directory.${identifier receiver.path} or [ ];
@@ -590,6 +656,7 @@ let
       settings_structure = structure "instance settings" {
         port = structure.field instance.port.settings { };
         adapter = structure.field instance.adapter.settings { };
+        collection = structure.field instance.port.collection { default = { }; };
       };
     in
     record.digest {
@@ -597,6 +664,7 @@ let
       value = {
         port = instance.node;
         adapter = instance.settings;
+        inherit (instance) collection;
       };
     };
   cost_name = _: field: field.cost.name;
@@ -614,9 +682,63 @@ let
   manifest = map manifest_entry (sort path_order instance_list);
   early_errors = tree.errors ++ configuration_check.errors;
   graph_errors = dependency_errors ++ cycle_errors;
-  all_contribution_errors = concatMap contribution_list_errors instance_list;
-  late_errors = implementation_errors ++ all_contribution_errors;
-  all_interface_errors = concatMap interface_errors instance_list;
+  placement_variants = [
+    "delivery_absence"
+    "receiver_absence"
+    "reception_absence"
+  ];
+  conformity_presence =
+    stated_error: !(elem stated_error.variant placement_variants);
+  stated_error_table = mapAttrs (_: instance_errors) instances;
+  contribution_error_table = mapAttrs (_: contribution_list_errors) instances;
+  shape_error_table = mapAttrs (text: _: results.${text}.shape_errors) instances;
+  conforming_presence = text: conforming_table.${text};
+  clean_presence = text: clean_table.${text};
+  predecessor_conformity = text: all conforming_presence predecessors.${text};
+  predecessor_cleanness = text: all clean_presence predecessors.${text};
+  own_cleanness =
+    text:
+    shape_error_table.${text} == [ ]
+    && stated_error_table.${text} == [ ]
+    && contribution_error_table.${text} == [ ];
+  checked_interface_errors =
+    text: instance:
+    if predecessor_cleanness text && own_cleanness text then
+      interface_errors instance
+    else
+      [ ];
+  interface_error_table = mapAttrs checked_interface_errors instances;
+  instance_conformity =
+    text: _:
+    let
+      conformity_errors = filter conformity_presence contribution_error_table.${text};
+    in
+    predecessor_conformity text
+    && shape_error_table.${text} == [ ]
+    && conformity_errors == [ ]
+    && interface_error_table.${text} == [ ];
+  conforming_table = mapAttrs instance_conformity instances;
+  instance_cleanness =
+    text: _:
+    conforming_table.${text} && predecessor_cleanness text && own_cleanness text;
+  clean_table = mapAttrs instance_cleanness instances;
+  result_errors =
+    text:
+    let
+      shape_errors = shape_error_table.${text};
+      content_errors =
+        stated_error_table.${text}
+        ++ contribution_error_table.${text}
+        ++ interface_error_table.${text};
+    in
+    if shape_errors == [ ] then content_errors else shape_errors;
+  reachable_errors =
+    instance:
+    if predecessor_conformity instance.text then
+      result_errors instance.text
+    else
+      [ ];
+  late_errors = concatMap reachable_errors instance_list;
   instance_record = instance: {
     inherit (instance) path entry_names;
     port_key = instance.port.key;
@@ -638,10 +760,8 @@ let
       early_errors
     else if graph_errors != [ ] then
       graph_errors
-    else if late_errors != [ ] then
-      late_errors
     else
-      all_interface_errors;
+      late_errors;
 in
 {
   inherit errors configuration_check manifest;

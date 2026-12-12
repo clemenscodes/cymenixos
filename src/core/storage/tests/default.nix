@@ -356,6 +356,78 @@ in
     expectation = "mount /persist";
   }
   {
+    name = "a mount follows the mount of every mount point above it in the same plan";
+    outcome = storage.mount_order [
+      {
+        name = "mount /boot/efi";
+        predecessors = [ "activation" ];
+      }
+      {
+        name = "mount /boot";
+        predecessors = [ "activation" ];
+      }
+      {
+        name = "mount /boot/efi/keys";
+        predecessors = [ "mount /boot/efi" ];
+      }
+      { name = "swap /boot/efi"; }
+    ];
+    expectation = [
+      {
+        name = "mount /boot/efi";
+        predecessors = [
+          "activation"
+          "mount /boot"
+        ];
+      }
+      {
+        name = "mount /boot";
+        predecessors = [ "activation" ];
+      }
+      {
+        name = "mount /boot/efi/keys";
+        predecessors = [
+          "mount /boot/efi"
+          "mount /boot"
+        ];
+      }
+      { name = "swap /boot/efi"; }
+    ];
+  }
+  {
+    name = "a mount below no other mount of the plan keeps its predecessors";
+    outcome = storage.mount_order [
+      {
+        name = "mount /boot/efi";
+        predecessors = [ "activation" ];
+      }
+    ];
+    expectation = [
+      {
+        name = "mount /boot/efi";
+        predecessors = [ "activation" ];
+      }
+    ];
+  }
+  {
+    name = "a copy of a place on a further disk has a name no volume below the place shares";
+    outcome = {
+      copy = storage.copy_mapper_name [
+        "system"
+        "disk"
+      ] "second";
+      volume = storage.mapper_name [
+        "system"
+        "disk"
+        "second"
+      ];
+    };
+    expectation = {
+      copy = "system-disk--second";
+      volume = "system-disk-second";
+    };
+  }
+  {
     name = "a plaintext partition hands its file system the device of its pool";
     outcome = device_implementation {
       inherit entries;
@@ -716,6 +788,53 @@ in
         + "entry second"
       )
     ];
+  }
+  {
+    name = "a dash in the name of a pool, a partition or a role is a mapper name mismatch";
+    outcome =
+      map core.error.description
+        (pool_implementation {
+          node.disks = [ "first-copy" ];
+          entries.pool = "system-main";
+          dependencies = pool_dependencies // {
+            partitions.entries = {
+              disk = { };
+              "boot-files" = { };
+            };
+          };
+        }).errors;
+    expectation = [
+      (
+        "the configuration: name system-main contains a dash, "
+        + "the separator of the names of the device mapper"
+      )
+      (
+        "partitions.boot-files: name boot-files contains a dash, "
+        + "the separator of the names of the device mapper"
+      )
+      (
+        "disks[0]: name first-copy contains a dash, "
+        + "the separator of the names of the device mapper"
+      )
+      (
+        "disks[0]: collection of port system.hardware.disks.(disk) has no "
+        + "entry first-copy"
+      )
+    ];
+  }
+  {
+    name = "a dash in the name of a volume of a subpool is a mapper name mismatch";
+    outcome =
+      map (found_error: found_error.variant)
+        (subpool_outcome {
+          names = [
+            "system"
+            "disk"
+          ];
+          encryption = "plaintext";
+          volumes."vault-root" = volume_record "plaintext";
+        }).errors;
+    expectation = [ "mapper_name_mismatch" ];
   }
   {
     name = "a root on a partition of a pool conforms to the storage";

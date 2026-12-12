@@ -6,6 +6,7 @@ let
     filter
     length
     match
+    readFile
     ;
   inherit (cymenixos.packages) writeText;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
@@ -135,6 +136,12 @@ let
   inherit (server_instance.interface) agent_server;
   executable_pattern = ".*-claude/bin/claude";
   server_executable = agent_server.environment.CLAUDE_CODE_EXECUTABLE;
+  claude_text = readFile ../foreign_code/claude.sh;
+  handler_text = readFile ../foreign_code/claude-desktop-url-handler.sh;
+  invocation_pattern = ".*exec \"@claude_code@\" [^\n]*--mcp-config=@servers@ \"[$]@\"\n";
+  handler_pattern =
+    ".*if \\[ -f \"[$]account_file\" ]; then\n"
+    + "  account=[$][(]cat \"[$]account_file\"[)]\n.*";
 in
 [
   {
@@ -361,5 +368,15 @@ in
       arguments = [ ];
       executable = true;
     };
+  }
+  {
+    name = "the program of an account passes the arguments of the person after its own flags";
+    outcome = match invocation_pattern claude_text != null;
+    expectation = true;
+  }
+  {
+    name = "the handler of claude links reads the account only where its file exists";
+    outcome = match handler_pattern handler_text != null;
+    expectation = true;
   }
 ]

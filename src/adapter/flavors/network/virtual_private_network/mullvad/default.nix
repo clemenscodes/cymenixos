@@ -147,7 +147,7 @@ adapter {
           account="$(cat "${node.account_file}")"
           current_account="$(mullvad account get | ${account_filter})"
           if [ "$current_account" != "$account" ]; then
-            mullvad account login "$account"
+            printf '%s\n' "$account" | mullvad account login
           fi
           if [ -e ${device_marker} ]; then
             mullvad tunnel set rotate-key

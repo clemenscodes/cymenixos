@@ -170,6 +170,10 @@ let
               echo "lvm-probe: $device belongs to group $owner"
               exit ${toString status.contradiction}
             fi
+            if [ -z "$owner" ]; then
+              echo "lvm-probe: $device belongs to no group"
+              probe_status=${toString status.incompleteness}
+            fi
           done
           volume_names=$(lvm_listing lvs vg_name,lv_name --separator /)
           stated_volume_names=(${volume_list})
@@ -205,6 +209,13 @@ let
             <<< "$group_names"; then
             lvm vgcreate --quiet --quiet --config "$lvm_configuration" "$group_name" "$@"
           fi
+          for device in "$@"; do
+            owner=$(lvm_listing pvs vg_name "$device")
+            if [ -z "$owner" ]; then
+              lvm vgextend --quiet --quiet --config "$lvm_configuration" "$group_name" "$device"
+              echo "lvm-creation: $device added to group $group_name"
+            fi
+          done
           volume_names=$(lvm_listing lvs lv_name "$group_name")
           ${concatStrings (map volume_creation ordered_names)}'';
       };
@@ -303,6 +314,7 @@ adapter {
             "modules"
             device_predecessor
           ];
+          retry = cymenixos.storage.device_retry;
         };
         volume_device = volume: _: {
           path = "/dev/mapper/${mapper_text node.name}-${mapper_text volume}";
@@ -343,11 +355,38 @@ adapter {
             expectation = "a size, since only one volume takes the rest of the group";
             finding = "none, as on the volumes ${concatStringsSep ", " remainder_names}";
           };
-        errors =
+        growth_presence = name: (volumes.${name}.growth or null) != null;
+        growth_names = filter growth_presence (attrNames volumes);
+        sibling_growth_names =
+          remainder_name:
+          let
+            sibling_presence = name: name != remainder_name;
+          in
+          filter sibling_presence growth_names;
+        growth_error =
+          remainder_name:
+          let
+            names = sibling_growth_names remainder_name;
+          in
+          error.mismatch.type {
+            path = [
+              "volumes"
+              remainder_name
+              "size"
+            ];
+            expectation =
+              "a size, such as a share of the group like 80%, "
+              + "since the volumes ${concatStringsSep ", " names} grow within the group";
+            finding = "none, which takes the rest of the group and leaves them no room";
+          };
+        growth_conflict = name: sibling_growth_names name != [ ];
+        growth_errors = map growth_error (filter growth_conflict remainder_names);
+        remainder_errors =
           if length remainder_names > 1 then
             map remainder_error (tail remainder_names)
           else
             [ ];
+        errors = remainder_errors ++ growth_errors;
         outcome = {
           interface = {
             devices = mapAttrs volume_device volumes;

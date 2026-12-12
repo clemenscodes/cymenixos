@@ -28,6 +28,7 @@ let
     "echo"
     "ehci"
     "ext2"
+    "fat"
     "gcry_dsa"
     "gcry_rijndael"
     "gcry_rsa"
@@ -51,6 +52,7 @@ let
     "search_fs_file"
     "serial"
     "sleep"
+    "squash4"
     "terminal"
     "test"
     "uhci"
@@ -167,8 +169,12 @@ let
       output="$2"
       host_key="$3"
       work=$(mktemp --directory)
-      cp "$source_image" "$output"
-      chmod u+w "$output"
+      work_release() {
+        find "$work" -type f -exec shred --remove {} +
+        rm --recursive --force "$work"
+      }
+      trap work_release EXIT
+      install --mode 0600 "$source_image" "$output"
       ${
         protection_text (node.protection or null)
       }      mkdir --parents "$work/key/etc/dropbear"
@@ -195,8 +201,7 @@ let
         fi
       done
       cbfstool "$output" add-payload -f "$work/grub.elf" -n ${payload} -c lzma
-      ${concatStringsSep "" (map file_addition rescue_files)}rm --recursive "$work"
-      echo "flash-writer: $output written"
+      ${concatStringsSep "" (map file_addition rescue_files)}echo "flash-writer: $output written"
     '';
 in
 adapter {

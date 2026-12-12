@@ -187,4 +187,23 @@ in
     outcome = settings_errors { package = "mpd"; };
     expectation = [ "type_mismatch" ];
   }
+  {
+    name = "mpd plays through PipeWire alone, so no song plays twice";
+    outcome = {
+      pipewire = match ".*type \"pipewire\".*" configuration != null;
+      pulse = match ".*type \"pulse\".*" configuration != null;
+    };
+    expectation = {
+      pipewire = true;
+      pulse = false;
+    };
+  }
+  {
+    name = "the database, the state, the stickers and the playlists of mpd persist across a boot";
+    outcome = contribution.values [
+      "persistence"
+      "directories"
+    ] contributions;
+    expectation = [ ".config/mpd" ];
+  }
 ]

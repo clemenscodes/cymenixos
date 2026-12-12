@@ -445,7 +445,7 @@ in
       in
       map presence [
         "mv \"$target\" \"$service\""
-        "run:*) sv -w 10 force-restart \"$service\""
+        "if ! sv -w 10 force-restart \"$service\"; then"
         "rm --recursive --force \"$service\""
       ];
     expectation = [

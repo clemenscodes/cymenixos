@@ -9,6 +9,7 @@ use crate::tool::Tool;
 pub struct EnrollmentParts {
     pub cards: Vec<Card>,
     pub passphrase_source: Option<String>,
+    pub firmware_source: Option<String>,
     pub addition: Tool,
 }
 

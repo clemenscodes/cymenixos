@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) attrNames;
+  inherit (builtins) attrNames elem;
   inherit (cymenixos)
     adapter
     contribution
@@ -14,52 +14,103 @@ let
     lib
     writeScript
     ;
-  inherit (lib) optional;
+  inherit (lib) optional optionalString;
   shell = "${busybox}/bin/busybox";
   script_header = "#!${shell} sh\n";
   path_line = "export PATH=${busybox}/bin\n";
-  lease_script = writeScript "udhcpc.script" (
-    script_header
-    + path_line
-    + ''
-      case "$1" in
-      bound | renew)
-        ifconfig "$interface" "$ip" netmask "$subnet" up
-        if [ -n "$router" ]; then
-          while route del default gw 0.0.0.0 dev "$interface"; do
-            :
-          done
-          route add default gw "$router" dev "$interface"
-        fi
+  name_text =
+    name_resolution:
+    if name_resolution == null then
+      ''
         if [ -n "$dns" ] && [ ! -h /etc/resolv.conf ]; then
           : > /etc/resolv.conf
           for server in $dns; do
             printf 'nameserver %s\n' "$server" >> /etc/resolv.conf
           done
         fi
-        ;;
-      deconfig)
-        ifconfig "$interface" 0.0.0.0
-        ;;
-      esac
-    ''
-  );
-  client_text = path_line + ''
-    for interface_path in /sys/class/net/*; do
-      name="''${interface_path##*/}"
-      if [ "$name" = lo ] || [ -e "$interface_path/wireless" ]; then
-        continue
-      fi
-      ip link set "$name" up
-      udhcpc -f -i "$name" -s ${lease_script} &
-    done
-    wait
-  '';
-  client_invocation = process.invocation shell [
-    "sh"
-    "-c"
-    client_text
-  ];
+      ''
+    else
+      ''
+        if [ -n "$dns" ]; then
+          for server in $dns; do
+            printf 'nameserver %s\n' "$server"
+          done | ${name_resolution.record_program} -a "$interface"
+        fi
+      '';
+  release_text =
+    name_resolution:
+    optionalString (name_resolution != null) ''
+      ${name_resolution.record_program} -f -d "$interface"
+    '';
+  lease_script =
+    name_resolution:
+    writeScript "udhcpc.script" (
+      script_header
+      + path_line
+      + ''
+        case "$1" in
+        bound | renew)
+          ifconfig "$interface" "$ip" netmask "$subnet" up
+          if [ -n "$router" ]; then
+            while route del default gw 0.0.0.0 dev "$interface"; do
+              :
+            done
+            route add default gw "$router" dev "$interface"
+          fi
+      ''
+      + name_text name_resolution
+      + ''
+          ;;
+        deconfig)
+          ifconfig "$interface" 0.0.0.0
+      ''
+      + release_text name_resolution
+      + ''
+          ;;
+        esac
+      ''
+    );
+  client_text =
+    name_resolution:
+    path_line
+    + ''
+      client_end() {
+        kill $(jobs -p) 2> /dev/null
+        exit 0
+      }
+      trap client_end TERM INT
+      served=" "
+      while true; do
+        living=" "
+        for client in $served; do
+          if kill -0 "''${client##*=}" 2> /dev/null; then
+            living="$living$client "
+          fi
+        done
+        served="$living"
+        for interface_path in /sys/class/net/*; do
+          name="''${interface_path##*/}"
+          if [ "$name" = lo ] || [ -e "$interface_path/wireless" ]; then
+            continue
+          fi
+          case "$served" in
+          *" $name="*) continue ;;
+          esac
+          ip link set "$name" up
+          udhcpc -f -i "$name" -s ${lease_script name_resolution} &
+          served="$served$name=$! "
+        done
+        sleep 5 &
+        wait $!
+      done
+    '';
+  client_invocation =
+    name_resolution:
+    process.invocation shell [
+      "sh"
+      "-c"
+      (client_text name_resolution)
+    ];
   wifi_error = error.mismatch.type {
     path = [
       "wifi"
@@ -89,6 +140,12 @@ adapter {
     { node, dependencies, ... }:
     let
       wake = cymenixos.linux.network_wake dependencies.network_interfaces;
+      ethernet_presence = elem "ethernet" node.managed_device_kinds;
+      client_service = {
+        name = "udhcpc";
+        log.name = "udhcpc";
+        invocation = client_invocation dependencies.name_resolution;
+      };
     in
     {
       errors =
@@ -97,13 +154,7 @@ adapter {
       contributions = [
         (contribution ports.flavors.startup.init {
           shutdown_steps = wake.steps [ ];
-          services = [
-            {
-              name = "udhcpc";
-              log.name = "udhcpc";
-              invocation = client_invocation;
-            }
-          ];
+          services = optional ethernet_presence client_service;
         })
         (contribution ports.flavors.base.hierarchy {
           steps.transition = wake.steps [ "activation" ];

@@ -100,11 +100,15 @@ in
   };
   inherit machine;
   nixos_paths = callPackage ./nixos_paths { inherit (machine) generation; };
+  systemd = callPackage ./systemd { inherit (machine) generation; };
   flash_protection = callPackage ./flash_protection {
     inherit emulation platform;
   };
+  usb_installation = usb_installation_set.rehearsal;
   usb_installation_image = usb_installation_set.image;
+  bios_installation = bios_installation_set.rehearsal;
   bios_installation_image = bios_installation_set.image;
+  libreboot_installation = libreboot_installation_set.rehearsal;
   libreboot_installation_image = libreboot_installation_set.image;
   rust = cymenixos;
   rustfmt = callPackage ./rustfmt { inherit source; };

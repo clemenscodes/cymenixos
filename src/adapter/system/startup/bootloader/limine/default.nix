@@ -47,6 +47,24 @@ let
       expectation = "a bootloader that places an entry of the firmware, as grub_efi";
       finding = "limine, which places none";
     };
+  volume_error =
+    system_mount_point: files_mount_point:
+    error.mismatch.type {
+      path = [ "efi_system" ];
+      expectation =
+        "boot files on the EFI system partition, the volume boot() names when the firmware starts"
+        + " limine";
+      finding =
+        "the EFI system partition at ${system_mount_point}"
+        + " and the boot files at ${files_mount_point}";
+    };
+  measurement_error = error.mismatch.type {
+    path = [ "measured_programs" ];
+    expectation =
+      "a bootloader that predicts the measurements of its start, as grub_efi, so a key sealed"
+      + " to them is released";
+    finding = "limine, which predicts none, so nothing would be sealed";
+  };
   menu_path =
     mount_point:
     if mount_point == "/" then
@@ -87,9 +105,17 @@ adapter {
       errors =
         optional (!(elem start accepted_starts)) (start_error start)
         ++ map firmware_entry_error firmware_entries
+        ++ optional (
+          contribution.values [ "measured_programs" ] contributions != [ ]
+        ) measurement_error
         ++ optional (system_place != null && stated_mount_point == null) (
           mount_error system_place
-        );
+        )
+        ++ optional (
+          start == "efi_application"
+          && stated_mount_point != null
+          && stated_mount_point != files.mount_point
+        ) (volume_error stated_mount_point files.mount_point);
       menu_location = linux.boot_menu.location files.mount_point;
       early_files = contribution.values [ "early_files" ] contributions;
       archive_part = archive {

@@ -24,12 +24,20 @@ let
       ];
       text = ''
         sinks=$(wpctl status | sed -n '/Sinks:/,/Sources:/p')
-        sink_number() {
-          grep --fixed-strings -- "$1" <<< "$sinks" | grep --only-matching '[0-9][0-9]*\.' |
-            head -1 | tr -d '.'
+        first_number() {
+          local line
+          while IFS= read -r line; do
+            if [[ "$line" =~ ([0-9]+)\. ]]; then
+              printf '%s\n' "''${BASH_REMATCH[1]}"
+              return 0
+            fi
+          done
+          return 0
         }
-        current_number=$(grep '\*' <<< "$sinks" | grep --only-matching '[0-9][0-9]*\.' |
-          head -1 | tr -d '.')
+        sink_number() {
+          grep --fixed-strings -- "$1" <<< "$sinks" | first_number || true
+        }
+        current_number=$(grep --fixed-strings '*' <<< "$sinks" | first_number || true)
         devices=(${escapeShellArgs (map output_device outputs)})
         titles=(${escapeShellArgs (map output_title outputs)})
         count=''${#devices[@]}

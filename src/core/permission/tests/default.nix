@@ -380,6 +380,52 @@ in
     expectation = [ ];
   }
   {
+    name = "a service needing a tree of files of an account is an ownership mismatch";
+    outcome = permission.need.errors {
+      authorization = { };
+      needs = [
+        (permission.need {
+          principal = permission.principal.service_identity "mpd";
+          resource = public_tree;
+          actions = [ "read" ];
+        })
+      ];
+    };
+    expectation = [
+      {
+        variant = "ownership_mismatch";
+        path = [
+          "service_identities"
+          "mpd"
+          "resource"
+        ];
+        resource_name = "public";
+        owner = {
+          variant = "account";
+          account_name = "alice";
+        };
+        grantor = {
+          variant = "machine";
+        };
+      }
+    ];
+  }
+  {
+    name = "an account lets a service need a tree of files it owns";
+    outcome = permission.need.errors {
+      authorization = { };
+      grantor = permission.owner.account "alice";
+      needs = [
+        (permission.need {
+          principal = permission.principal.service_identity "mpd";
+          resource = public_tree;
+          actions = [ "read" ];
+        })
+      ];
+    };
+    expectation = [ ];
+  }
+  {
     name = "a need of an action its kind lacks is an action absence";
     outcome = map (error: error.variant) (
       permission.need.errors {
@@ -879,6 +925,58 @@ in
       )
     );
     expectation = "conjunction";
+  }
+  {
+    name = "a conjunction of two authentications combines both factors";
+    outcome = permission.condition.factor_combination (
+      permission.condition.conjunction [
+        (permission.condition.authentication (authentication.factor "phrase"))
+        (permission.condition.authentication (authentication.factor "token"))
+      ]
+    );
+    expectation = "conjunction";
+  }
+  {
+    name = "a disjunction of policies with a single factor lets either suffice";
+    outcome = permission.condition.factor_combination (
+      permission.condition.authentication (
+        authentication.disjunction [
+          (authentication.conjunction [
+            (authentication.factor "phrase")
+            (authentication.factor "token")
+          ])
+          (authentication.factor "phrase")
+        ]
+      )
+    );
+    expectation = "alternative";
+  }
+  {
+    name = "a disjunction of conditions with a single factor lets either suffice";
+    outcome = permission.condition.factor_combination (
+      permission.condition.disjunction [
+        confirmation
+        (permission.condition.authentication (authentication.factor "token"))
+      ]
+    );
+    expectation = "alternative";
+  }
+  {
+    name = "a disjunction beside a condition without authentication keeps the joint policy";
+    outcome = permission.condition.factor_combination (
+      permission.condition.disjunction [
+        confirmation
+        permission.condition.presence
+      ]
+    );
+    expectation = "conjunction";
+  }
+  {
+    name = "a negated authentication lets either suffice";
+    outcome = permission.condition.factor_combination (
+      permission.condition.negation confirmation
+    );
+    expectation = "alternative";
   }
   {
     name = "no condition lets either suffice";

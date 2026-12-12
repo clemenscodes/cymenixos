@@ -23,3 +23,10 @@ bits find them as well, through `linux.i686_layout` of the platform: their libra
 files of EGL and of Vulkan are below `/usr/share` beside those of 64 bits, each named with `.i686`
 before `.json`, and `LD_LIBRARY_PATH` names their libraries too. A loader of either width skips a
 library of the other.
+
+Its `kernel_driver` names the driver of the kernel for the graphics of the device, such as `amdgpu`
+or `i915`, and starts it in the initramfs, whose `makeModulesClosure` adds the firmware that the
+driver requests from the firmware of the flavor. The console of the start then shows the prompt of
+the passphrase also where no firmware hands a picture to the kernel, as after a kexec, which skips
+the firmware, or where the firmware sends its picture to no connected screen. Without it, the
+driver starts only after the initramfs, and the screen stays black until then.

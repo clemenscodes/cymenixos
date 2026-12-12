@@ -1,8 +1,12 @@
+pub mod decision;
 pub mod parts;
 
 use core::time::Duration;
 
+use decision::Decision;
 use parts::RetryParts;
+
+pub const SHORTEST_INTERVAL: Duration = Duration::from_millis(10);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
 pub struct Retry {
@@ -17,7 +21,7 @@ impl From<RetryParts> for Retry {
             time_bound,
         } = parts;
         Self {
-            interval,
+            interval: interval.max(SHORTEST_INTERVAL),
             time_bound,
         }
     }
@@ -30,11 +34,18 @@ impl Retry {
     }
 
     #[must_use]
-    pub fn attempt_count(&self) -> u128 {
-        let interval_nanoseconds = self.interval.as_nanos().max(1);
-        let bound_nanoseconds = self.time_bound.as_nanos();
-        let attempt_count = bound_nanoseconds / interval_nanoseconds;
-        attempt_count.max(1)
+    pub fn time_bound(&self) -> Duration {
+        self.time_bound
+    }
+
+    #[must_use]
+    pub fn decide_attempt(&self, elapsed_time: Duration) -> Decision {
+        let next_attempt_time = elapsed_time.saturating_add(self.interval);
+        if next_attempt_time <= self.time_bound {
+            Decision::Attempt
+        } else {
+            Decision::Expiry
+        }
     }
 }
 
@@ -43,42 +54,68 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_retry_attempts_as_often_as_its_interval_fits_into_its_time_bound() {
+    fn a_retry_attempts_again_while_the_next_attempt_starts_within_its_time_bound() {
         let parts = RetryParts {
             interval: Duration::from_millis(100),
             time_bound: Duration::from_secs(2),
         };
-
         let retry = Retry::from(parts);
 
-        let attempt_count = retry.attempt_count();
-        assert_eq!(attempt_count, 20);
+        let decision = retry.decide_attempt(Duration::from_millis(1900));
+
+        assert_eq!(decision, Decision::Attempt);
     }
 
     #[test]
-    fn a_retry_attempts_at_least_once() {
+    fn a_retry_expires_once_the_next_attempt_would_start_after_its_time_bound() {
         let parts = RetryParts {
-            interval: Duration::from_secs(5),
-            time_bound: Duration::from_secs(1),
+            interval: Duration::from_millis(100),
+            time_bound: Duration::from_secs(2),
         };
-
         let retry = Retry::from(parts);
 
-        let attempt_count = retry.attempt_count();
-        assert_eq!(attempt_count, 1);
+        let decision = retry.decide_attempt(Duration::from_millis(1901));
+
+        assert_eq!(decision, Decision::Expiry);
     }
 
     #[test]
-    fn a_retry_yields_its_interval() {
+    fn a_retry_counts_the_time_its_attempts_take_and_not_their_count() {
+        let parts = RetryParts {
+            interval: Duration::from_millis(100),
+            time_bound: Duration::from_secs(2),
+        };
+        let retry = Retry::from(parts);
+
+        let decision = retry.decide_attempt(Duration::from_secs(5));
+
+        assert_eq!(decision, Decision::Expiry);
+    }
+
+    #[test]
+    fn a_retry_yields_its_interval_and_its_time_bound() {
         let interval = Duration::from_millis(250);
+        let time_bound = Duration::from_secs(1);
         let parts = RetryParts {
             interval,
+            time_bound,
+        };
+
+        let retry = Retry::from(parts);
+
+        assert_eq!(retry.interval(), interval);
+        assert_eq!(retry.time_bound(), time_bound);
+    }
+
+    #[test]
+    fn a_retry_raises_an_interval_of_zero_to_the_shortest_interval() {
+        let parts = RetryParts {
+            interval: Duration::ZERO,
             time_bound: Duration::from_secs(1),
         };
 
         let retry = Retry::from(parts);
 
-        let retry_interval = retry.interval();
-        assert_eq!(retry_interval, interval);
+        assert_eq!(retry.interval(), SHORTEST_INTERVAL);
     }
 }

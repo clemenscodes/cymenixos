@@ -44,14 +44,18 @@ let
     ];
     admission = [ "-j" ];
   };
+  password_arguments = {
+    refusal = [ "-s" ];
+    acceptance = [ ];
+  };
   daemon_invocation =
-    remote_forwarding: host_key_file: port:
+    password: remote_forwarding: host_key_file: port:
     process.invocation "${dropbear}/bin/dropbear" (
       [
         "-F"
         "-E"
-        "-s"
       ]
+      ++ password_arguments.${password}
       ++ forwarding_arguments.${remote_forwarding}
       ++ [
         "-r"
@@ -60,12 +64,14 @@ let
         (toString port)
       ]
     );
-  daemon_service = remote_forwarding: host_key_file: port: {
+  daemon_service = password: remote_forwarding: host_key_file: port: {
     name = "dropbear-${toString port}";
     log.name = "dropbear-${toString port}";
-    invocation = daemon_invocation remote_forwarding host_key_file port // {
-      environment.PATH = "/usr/local/bin:/usr/bin";
-    };
+    invocation =
+      daemon_invocation password remote_forwarding host_key_file port
+      // {
+        environment.PATH = "/usr/local/bin:/usr/bin";
+      };
   };
 in
 adapter {
@@ -119,7 +125,9 @@ adapter {
       errors = map account_error other_accounts;
       contributions = [
         (contribution ports.flavors.startup.init {
-          services = map (daemon_service settings.remote_forwarding host_key_file) node.ports;
+          services = map (daemon_service node.login.password settings.remote_forwarding
+            host_key_file
+          ) node.ports;
         })
         (contribution ports.flavors.network.protection.firewall {
           openings = map tcp_opening node.ports;

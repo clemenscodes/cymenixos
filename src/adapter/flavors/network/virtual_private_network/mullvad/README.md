@@ -16,7 +16,9 @@ error, as when the daemon cannot reach the API of Mullvad without a network, the
 again five seconds later and keeps running meanwhile, so the machine logs in with the account of
 the file as soon as its network comes up, and a setup without a network never restarts every
 second. A second login would register the machine as a further device of the account, so the setup
-compares the account number the daemon reports with the one of the file first.
+compares the account number the daemon reports with the one of the file first. It hands the
+number to `mullvad account login` through its input, never as an argument, since every process can
+read the arguments of another.
 
 Where the machine has a name resolution, its program `resolvconf` is on the path of the daemon,
 and the daemon hands it the nameserver of the tunnel as the record

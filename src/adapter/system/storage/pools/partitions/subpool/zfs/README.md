@@ -17,8 +17,14 @@ the devices are ready, retried while a disk has not appeared yet, and `zfs` to t
 hierarchy.
 
 Its `installation` states `zfs-probe`, which ends with absence where no partition has a member of
-ZFS, with a contradiction where only some have one or where the members form no pool of its name,
-and with presence otherwise, `zfs-creation`, which creates the pool where it does not exist and
+ZFS, with a contradiction where only some have one, where the members form no pool of its name or
+where the pool of its name rests on other devices than the ones it receives, and with presence
+otherwise. It imports a pool that is not imported yet with `zpool import -d` for every device it
+receives, so it never imports another pool of the same name from another disk, compares the
+real paths of the devices of the pool, which `zpool list -v -P -L` states, with the real paths of
+those devices, and exports a pool it imported itself whose devices differ. The `installation`
+states as well `zfs-creation`, which
+creates the pool where it does not exist and
 refuses a partition that is not empty, `zfs-opening`, which imports the pool where it is not
 imported, and `zfs-closing`, which exports it unless a dataset of it is mounted, such as the root
 or the data at `/mnt/data` of the running system, since a running system never lets go of a pool it

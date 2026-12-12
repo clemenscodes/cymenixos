@@ -43,15 +43,15 @@ let
     "obs_nvenc_h264_tex"
     "obs_nvenc_hevc_tex"
     "obs_nvenc_av1_tex"
-    "ffmpeg_hevc_vaapi"
+    "hevc_ffmpeg_vaapi"
     "obs_x264"
   ];
   file_encoders = [
     "obs_nvenc_hevc_tex"
     "obs_nvenc_av1_tex"
     "obs_nvenc_h264_tex"
-    "ffmpeg_hevc_vaapi"
-    "ffmpeg_av1_vaapi"
+    "hevc_ffmpeg_vaapi"
+    "av1_ffmpeg_vaapi"
     "obs_x264"
     "ffmpeg_svt_av1"
   ];

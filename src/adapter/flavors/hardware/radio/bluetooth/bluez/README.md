@@ -18,7 +18,8 @@ so the use never powers, pairs or configures the controller. It gives the device
 every account: a game controller is reached through the grant `game_controller.use` of the
 authorization alone. It turns off the autosuspend of `btusb`
 through a parameter of the kernel and creates the state directory `/var/lib/bluetooth` while the
-machine activates.
+machine activates, which it hands to `system.storage.persistence`, so the pairings and their keys
+stay on a machine whose root starts empty.
 
 The `manager` of the settings, such as blueman, is a program of the hierarchy whose actions the
 authorization knows and whose services the bus knows. Its mechanism, `blueman-mechanism`, runs as

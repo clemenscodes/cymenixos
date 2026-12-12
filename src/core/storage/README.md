@@ -43,7 +43,9 @@ The structures and the decisions that the ports of `system.storage` share.
   file system of a partition and of the file system of a volume: the mount point, none where only
   parts of the file system are mounted, the options of every mount, the `owner` of the root of the
   mounted file system, none by default, the format, the device, and
-  the `subvolume_mount` of every subvolume by its name, the `pool_compatibility`, the
+  the `mount_plan`, `start` where a step of the start mounts the file system and `initramfs`
+  where the initramfs mounts it already, the `subvolume_mount` of every subvolume by its name, the
+  `pool_compatibility`, the
   compatibility of the pool of a dataset of ZFS, none elsewhere, and the `writer`, none where the format
   writes no image, the program that writes the file system with the tree of a directory, its first
   argument, into a file, its second, of the size that file has, or of its own size where the format
@@ -80,7 +82,10 @@ partition that keeps its place and grows into the free space after it, or an ext
 btrfs.
 
 `mount_step_name` names the step that mounts a mount point:
-`root` for the root and `mount` followed by the mount point for every other one. `device_retry` is
+`root` for the root and `mount` followed by the mount point for every other one. `mount_order`
+receives the steps of a plan and adds to the predecessors of every step `mount <mount point>` the
+mount of every mount point above it that the plan contains, so `/boot/efi` is mounted after
+`/boot` and never hidden by it. `device_retry` is
 the retry of an early step that waits for a block device: every 250 milliseconds, for at most 15
 seconds. `ancestor_directories` yields the directories above a path, from the top down, so the
 ancestors of `/home/alice/.config` are `/home` and `/home/alice`.
@@ -88,7 +93,9 @@ ancestors of `/home/alice/.config` are `/home` and `/home/alice`.
 A place is the path of names from the pool to a partition or a volume, as `place_names` reads it
 from the `entry_path` of an implementation, and `place_key` joins it with dots, such as
 `system.disk.vault`, the key by which the module system names a node below a recursion. The core
-decides the names that follow from a place: `mapper_name` joins it with dashes, `opened_device`
+decides the names that follow from a place: `mapper_name` joins it with dashes,
+`copy_mapper_name` names the copy of a place on a further disk by its role, `<mapper name>--<role>`,
+with two dashes, so no copy shares its name with a volume below the place, `opened_device`
 is the device the unlocking opens for it, `/dev/mapper/<mapper name>` after the step
 `unlocking <mapper name>`, `subpool_step_name` is the step `subpool <place>` that activates the
 subpool of a place, and `volume_step_name` is the step `volume <place>` after which the device of a
@@ -96,6 +103,12 @@ volume exists, opened where it is `ciphertext`. `container_device` is the device
 opened device where its encryption is `ciphertext`, else the device it receives. The core names
 them, so a subpool below an encrypted volume follows the right step without depending on the
 unlocking, which receives the volumes of every subpool and would else close a cycle.
+
+No name of a pool, a partition, a volume or a role of a disk contains a dash, so no two places
+share a mapper name and no mapper name contains two dashes in a row that a copy could share:
+`implementation.pool` refuses a dash in the name of its pool, of each of its partitions and of
+every role it names, and `implementation.subpool` in the name of each of its volumes, each a
+`mapper_name_mismatch` at the name.
 
 `implementation.partition` hands an implementation below a partition its block device as
 `device`: the container device of the partition, from the device its pool states and the

@@ -19,10 +19,8 @@ impl ProfileStore for ProfileStoreFixture {
 
     fn try_add_generation(&self, path: &str) -> Result<(), Self::Error> {
         let mut generations = self.generations.borrow_mut();
-        let maybe_newest = generations.last().map(String::as_str);
-        if maybe_newest != Some(path) {
-            generations.push(path.to_owned());
-        }
+        generations.retain(|generation| generation != path);
+        generations.push(path.to_owned());
         Ok(())
     }
 

@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) elemAt head;
+  inherit (builtins) elemAt head match;
   ports = {
     system = {
       storage.swap = {
@@ -17,24 +17,41 @@ let
   lib = {
     optionals = condition: elements: if condition then elements else [ ];
     optional = condition: element: if condition then [ element ] else [ ];
+    optionalString = condition: text: if condition then text else "";
   };
-  linux = import ../. {
-    cymenixos = cymenixos // {
-      inherit ports;
-      packages = {
-        btrfs-progs = "/btrfs-progs";
-        coreutils = "/coreutils";
-        e2fsprogs = "/e2fsprogs";
-        gawk = "/gawk";
-        runtimeShellPackage = "/shell";
-        util-linux = "/util-linux";
-        writeShellApplication = application: "/${application.name}";
-        lib = lib // {
-          escapeShellArg = text: "'${text}'";
+  adapter =
+    writeShellApplication:
+    import ../. {
+      cymenixos = cymenixos // {
+        inherit ports;
+        packages = {
+          btrfs-progs = "/btrfs-progs";
+          coreutils = "/coreutils";
+          e2fsprogs = "/e2fsprogs";
+          gawk = "/gawk";
+          runtimeShellPackage = "/shell";
+          util-linux = "/util-linux";
+          inherit writeShellApplication;
+          lib = lib // {
+            escapeShellArg = text: "'${text}'";
+          };
         };
       };
     };
-  };
+  linux = adapter (application: "/${application.name}");
+  texted_linux = adapter (
+    application: "/${application.name}\n${application.text}"
+  );
+  texted_installation =
+    (texted_linux.implementation {
+      node = {
+        file = {
+          path = "/swap/swapfile";
+          size = null;
+        };
+        resumption = "attempt";
+      };
+    }).interface.installation;
   sized_outcome =
     size: resumption:
     linux.implementation {
@@ -118,16 +135,39 @@ in
     ];
   }
   {
-    name = "the resumption starts after the swap file is switched on";
-    outcome = map step_record (value 1).steps.start;
-    expectation = [
+    name = "the start never resumes, since its file systems are mounted for writing already";
+    outcome = {
+      resumption = (value 1).steps ? start;
+      start = map (step: step.name) (head attempt.contributions).value.steps.start;
+    };
+    expectation = {
+      resumption = false;
+      start = [ "swap /swap/swapfile" ];
+    };
+  }
+  {
+    name = "an installation with resumption records the location of the swap file in the root";
+    outcome =
+      let
+        installation = texted_installation;
+        probe_pattern =
+          ".*if [[] -e \"[$]root\"'/swap/swapfile' []] &&\n"
+          + " *[[] ! -e \"[$]root\"'/var/lib/swap/resumption' []]; then\n"
+          + " *exit 4\n.*";
+        creation_pattern =
+          ".*swap-location \"[$]root\"'/swap/swapfile' "
+          + "\"[$]root\"'/var/lib/swap/resumption'\n.*";
+      in
       {
-        name = "resumption /swap/swapfile";
-        predecessors = [ "swap /swap/swapfile" ];
-        program = "/swap-resumption/bin/swap-resumption";
-        arguments = [ "/var/lib/swap/resumption" ];
-      }
-    ];
+        probe = match probe_pattern installation.probe != null;
+        creation = match creation_pattern installation.creation != null;
+        file = match ".*swap-file.*" installation.creation != null;
+      };
+    expectation = {
+      probe = true;
+      creation = true;
+      file = false;
+    };
   }
   {
     name = "the bootloader receives the location of the resumption as an early file";

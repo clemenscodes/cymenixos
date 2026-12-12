@@ -82,6 +82,10 @@ let
       error:
       "${path_text error.path}: ${error.structure_name} needs "
       + "exactly one of ${name_listing error.field_names}, found several";
+    mapper_name_mismatch =
+      error:
+      "${path_text error.path}: name ${error.entry_name} contains a dash, "
+      + "the separator of the names of the device mapper";
     mount_point_excess =
       error: "${path_text error.path}: root of ${error.key} takes no mount point";
     notification_service_collision =
@@ -261,6 +265,10 @@ system_error
       "variant_name"
       "expectation"
       "count"
+    ];
+    mapper_name = error_value "mapper_name_mismatch" [
+      "path"
+      "entry_name"
     ];
     threshold = error_value "threshold_mismatch" [
       "path"

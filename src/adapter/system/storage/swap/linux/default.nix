@@ -17,7 +17,12 @@ let
     util-linux
     writeShellApplication
     ;
-  inherit (lib) escapeShellArg optional optionals;
+  inherit (lib)
+    escapeShellArg
+    optional
+    optionalString
+    optionals
+    ;
   status = cymenixos.storage.installation_status;
   location_file = "/var/lib/swap/resumption";
   early_location_file = "/swap/resumption";
@@ -148,19 +153,17 @@ adapter {
             predecessors = [ "runtime" ];
           };
       resumption_step =
-        file: predecessors:
-        process.step "resumption ${path}" (process.invocation
-          "${resumption_program}/bin/swap-resumption"
-          [
-            file
-          ]
-        ) { inherit predecessors; };
+        process.step "resumption ${path}"
+          (process.invocation "${resumption_program}/bin/swap-resumption" [
+            early_location_file
+          ])
+          {
+            predecessors = [ "block_devices" ];
+          };
+      resumption_presence = node.resumption == "attempt";
       resumption_contributions = [
         (contribution ports.flavors.base.hierarchy {
-          steps = {
-            preparation = [ location_step ];
-            start = [ (resumption_step location_file [ swap_step.name ]) ];
-          };
+          steps.preparation = [ location_step ];
         })
         (contribution ports.system.startup.bootloader {
           early_files = [
@@ -171,42 +174,57 @@ adapter {
           ];
         })
         (contribution ports.flavors.startup.initramfs {
-          steps.resumption = [
-            (resumption_step early_location_file [ "block_devices" ])
-          ];
+          steps.resumption = [ resumption_step ];
           contents = [ "${runtimeShellPackage}" ];
         })
       ];
+      file_probe_text = optionalString size_presence ''
+        if [ ! -e "$root"${escapeShellArg path} ]; then
+          exit ${toString status.absence}
+        fi
+      '';
+      location_probe_text = optionalString resumption_presence ''
+        if [ -e "$root"${escapeShellArg path} ] &&
+          [ ! -e "$root"${escapeShellArg location_file} ]; then
+          exit ${toString status.absence}
+        fi
+      '';
       installation_probe = writeShellApplication {
         name = "swap-probe";
         runtimeInputs = [ coreutils ];
         text = ''
           root="$1"
-          if [ ! -e "$root"${escapeShellArg path} ]; then
-            exit ${toString status.absence}
-          fi
-        '';
+          ${file_probe_text}${location_probe_text}'';
       };
+      file_creation_text = optionalString size_presence ''
+        swap-file "$root"${escapeShellArg path} ${escapeShellArg size}
+      '';
+      location_creation_text = optionalString resumption_presence ''
+        swap-location "$root"${escapeShellArg path} "$root"${escapeShellArg location_file}
+      '';
       installation_creation = writeShellApplication {
         name = "swap-creation";
-        runtimeInputs = [ file_program ];
+        runtimeInputs = [
+          file_program
+          location_program
+        ];
         text = ''
           root="$1"
-          swap-file "$root"${escapeShellArg path} ${escapeShellArg size}
-        '';
+          ${file_creation_text}${location_creation_text}'';
       };
       installation = {
         probe = "${installation_probe}/bin/swap-probe";
         creation = "${installation_creation}/bin/swap-creation";
       };
+      installation_presence = size_presence || resumption_presence;
     in
     {
-      interface.installation = if size_presence then installation else null;
+      interface.installation = if installation_presence then installation else null;
       contributions = [
         (contribution ports.flavors.base.hierarchy {
           steps.start = file_steps ++ [ swap_step ];
         })
       ]
-      ++ optionals (node.resumption == "attempt") resumption_contributions;
+      ++ optionals resumption_presence resumption_contributions;
     };
 }

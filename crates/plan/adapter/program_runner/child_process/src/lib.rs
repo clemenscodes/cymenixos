@@ -3,14 +3,17 @@ pub mod kernel_log_relay;
 pub mod parts;
 
 use std::ffi::OsStr;
+use std::fs::OpenOptions;
 use std::io;
 use std::io::PipeReader;
+use std::io::Write as _;
 use std::path::Path;
 use std::process;
 use std::process::Child;
 use std::process::ExitStatus;
 use std::process::Stdio;
 use std::sync::Mutex;
+use std::sync::MutexGuard;
 use std::thread;
 use std::time::Duration;
 use std::time::Instant;
@@ -67,29 +70,62 @@ fn program_name(program: &str) -> &OsStr {
     }
 }
 
-fn try_check_relay_status(program: &str, status: ExitStatus) -> Result<(), Error> {
+fn relay_status_errors(program: &str, status: ExitStatus) -> Vec<Error> {
     if status.success() {
-        return Ok(());
+        return Vec::new();
     }
     let description =
         format!("the relay of its output into the log of the kernel ended with {status}");
-    Err(runner_error(program, &description))
+    vec![runner_error(program, &description)]
 }
 
-fn try_reap_lingering_relays(program: &str, relays: &mut Vec<Child>) -> Result<(), Error> {
+fn reap_relays(program: &str, relays: &mut Vec<Child>) -> Vec<Error> {
+    let mut errors = Vec::new();
     let mut running_relays = Vec::new();
     for mut relay in relays.drain(..) {
         match relay.try_wait() {
-            Ok(Some(status)) => try_check_relay_status(program, status)?,
+            Ok(Some(status)) => errors.extend(relay_status_errors(program, status)),
             Ok(None) => running_relays.push(relay),
-            Err(source) => return Err(runner_error(program, &source)),
+            Err(source) => errors.push(runner_error(program, &source)),
         }
     }
     *relays = running_relays;
-    Ok(())
+    errors
+}
+
+fn report_relay_errors(errors: &[Error]) {
+    for error in errors {
+        let line = format!("error: cymenixos plan: {error}");
+        let record = format!("<3>{line}\n");
+        let kernel_log_writing = OpenOptions::new()
+            .write(true)
+            .open(KERNEL_LOG_PATH)
+            .and_then(|mut kernel_log| kernel_log.write_all(record.as_bytes()));
+        if let Err(source) = kernel_log_writing {
+            writeln!(io::stderr(), "{line} ({KERNEL_LOG_PATH}: {source})").ok();
+        }
+    }
+}
+
+fn program_outcome(status: ExitStatus) -> ProgramOutcome {
+    if status.success() {
+        return ProgramOutcome::Success;
+    }
+    let status_text = match status.code() {
+        Some(code) => format!("exit {code}"),
+        None => status.to_string(),
+    };
+    ProgramOutcome::Error { status_text }
 }
 
 impl ProgramRunner {
+    fn lingering_relays(&self) -> MutexGuard<'_, Vec<Child>> {
+        match self.lingering_relays.lock() {
+            Ok(relays) => relays,
+            Err(poison) => poison.into_inner(),
+        }
+    }
+
     fn try_start_relay(&self, program: &str, reader: PipeReader) -> Result<Child, Error> {
         let Some(relay_program) = std::env::args_os().next() else {
             let description = "the command line names no program of its own to relay the output";
@@ -105,24 +141,17 @@ impl ProgramRunner {
             .map_err(|source| runner_error(program, &source))
     }
 
-    fn try_keep_relay(&self, program: &str, relay: Child) -> Result<(), Error> {
-        let mut relays = self
-            .lingering_relays
-            .lock()
-            .map_err(|source| runner_error(program, &source))?;
-        try_reap_lingering_relays(program, &mut relays)?;
-        relays.push(relay);
-        Ok(())
-    }
-
-    fn try_settle_relay(&self, program: &str, mut relay: Child) -> Result<(), Error> {
+    fn settle_relay(&self, program: &str, mut relay: Child) -> Vec<Error> {
         let deadline = Instant::now() + RELAY_BOUND;
         loop {
             match relay.try_wait() {
-                Ok(Some(status)) => return try_check_relay_status(program, status),
+                Ok(Some(status)) => return relay_status_errors(program, status),
                 Ok(None) if Instant::now() < deadline => thread::sleep(RELAY_INTERVAL),
-                Ok(None) => return self.try_keep_relay(program, relay),
-                Err(source) => return Err(runner_error(program, &source)),
+                Ok(None) => {
+                    self.lingering_relays().push(relay);
+                    return Vec::new();
+                }
+                Err(source) => return vec![runner_error(program, &source)],
             }
         }
     }
@@ -132,11 +161,21 @@ impl ProgramRunner {
         program: &str,
         mut process_command: process::Command,
     ) -> Result<ExitStatus, Error> {
+        let reaping_errors = reap_relays(program, &mut self.lingering_relays());
+        report_relay_errors(&reaping_errors);
         let (reader, writer) = io::pipe().map_err(|source| runner_error(program, &source))?;
         let error_writer = writer
             .try_clone()
             .map_err(|source| runner_error(program, &source))?;
-        let relay = self.try_start_relay(program, reader)?;
+        let relay = match self.try_start_relay(program, reader) {
+            Ok(relay) => relay,
+            Err(error) => {
+                report_relay_errors(&[error]);
+                return process_command
+                    .status()
+                    .map_err(|source| runner_error(program, &source));
+            }
+        };
         let output = Stdio::from(writer);
         let error_output = Stdio::from(error_writer);
         process_command.stdout(output);
@@ -147,7 +186,8 @@ impl ProgramRunner {
             Ok(mut child) => child.wait(),
             Err(source) => Err(source),
         };
-        self.try_settle_relay(program, relay)?;
+        let settling_errors = self.settle_relay(program, relay);
+        report_relay_errors(&settling_errors);
         status_outcome.map_err(|source| runner_error(program, &source))
     }
 }
@@ -172,14 +212,78 @@ impl program_runner::ProgramRunner for ProgramRunner {
                 .status()
                 .map_err(|source| runner_error(program, &source))?
         };
-        if status.success() {
-            return Ok(ProgramOutcome::Success);
+        Ok(program_outcome(status))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn runner() -> ProgramRunner {
+        let relay_request = "kernel-log".to_owned();
+        ProgramRunner::from(ProgramRunnerParts { relay_request })
+    }
+
+    fn try_spawn_shell(script: &str) -> Result<Child, io::Error> {
+        process::Command::new("sh").arg("-c").arg(script).spawn()
+    }
+
+    #[test]
+    fn a_relay_that_fails_yields_its_error_apart_from_the_status_of_its_program()
+    -> Result<(), io::Error> {
+        let runner = runner();
+        let relay = try_spawn_shell("exit 3")?;
+
+        let errors = runner.settle_relay("/bin/mount", relay);
+
+        let descriptions: Vec<String> = errors.iter().map(Error::to_string).collect();
+        assert_eq!(
+            descriptions,
+            vec![
+                "/bin/mount: the relay of its output into the log of the kernel ended with exit status: 3"
+            ]
+        );
+        assert!(runner.lingering_relays().is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn a_relay_that_outlives_its_bound_lingers_until_a_later_program_reaps_it()
+    -> Result<(), io::Error> {
+        let runner = runner();
+        let relay = try_spawn_shell("sleep 0.3")?;
+        let settling_errors = runner.settle_relay("/bin/mount", relay);
+        let lingering_count = runner.lingering_relays().len();
+        thread::sleep(Duration::from_secs(1));
+
+        let reaping_errors = reap_relays("/bin/udevadm", &mut runner.lingering_relays());
+
+        assert!(settling_errors.is_empty(), "{settling_errors:?}");
+        assert_eq!(lingering_count, 1);
+        assert!(reaping_errors.is_empty(), "{reaping_errors:?}");
+        assert!(runner.lingering_relays().is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn a_reaping_keeps_every_running_relay_beside_a_failed_one() -> Result<(), io::Error> {
+        let mut first_failed_relay = try_spawn_shell("exit 1")?;
+        let mut second_failed_relay = try_spawn_shell("exit 2")?;
+        first_failed_relay.wait()?;
+        second_failed_relay.wait()?;
+        let running_relay = try_spawn_shell("sleep 5")?;
+        let mut relays = vec![first_failed_relay, running_relay, second_failed_relay];
+
+        let errors = reap_relays("/bin/mount", &mut relays);
+
+        let running_count = relays.len();
+        for mut relay in relays {
+            relay.kill()?;
+            relay.wait()?;
         }
-        let status_text = match status.code() {
-            Some(code) => format!("exit {code}"),
-            None => status.to_string(),
-        };
-        let outcome = ProgramOutcome::Error { status_text };
-        Ok(outcome)
+        assert_eq!(errors.len(), 2);
+        assert_eq!(running_count, 1);
+        Ok(())
     }
 }

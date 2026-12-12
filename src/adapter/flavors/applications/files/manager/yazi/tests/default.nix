@@ -79,6 +79,8 @@ let
     assembly: file_source ".config/yazi/yazi.toml" assembly.contributions;
   text_presence = pattern: text: match ".*${pattern}.*" text != null;
   plain_text = foreign_text "yazi.toml";
+  wrapper_text = foreign_text "termfilechooser_wrapper.sh";
+  wrapper_pattern = ''sh -c "[$]termcmd \\"\\[$]@\\"" termfilechooser "[$]cmd" "[$]@"'';
   role_text =
     plain_text
     + role_fragment "video_opener.toml" "@player@" "mpv"
@@ -454,6 +456,17 @@ in
       default_assembly = false;
       terminal = true;
       portal = true;
+    };
+  }
+  {
+    name = "the file chooser hands yazi its arguments without a text of a shell";
+    outcome = {
+      arguments = text_presence wrapper_pattern wrapper_text;
+      shell_text = text_presence "command=\"[$]command" wrapper_text;
+    };
+    expectation = {
+      arguments = true;
+      shell_text = false;
     };
   }
   {

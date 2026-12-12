@@ -7,4 +7,5 @@ every port below a port of the machine. A port directly below a port that the `b
 another port names, such as `flavors.(flavor)`, which the preferences bind, belongs to the machine
 or to an account, and a port with the marker of an account there is a role. Every port below a
 role belongs to an account as well. A port with the marker its place does not admit is an
-authority mismatch, and a port with neither marker an authority absence.
+authority mismatch, and so is a port with both markers, wherever it is, since a port belongs to
+one authority alone; a port with neither marker is an authority absence.

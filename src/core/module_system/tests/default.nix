@@ -76,6 +76,11 @@ let
         inner =
           recursive.directory (module_system.recursion required_tree.ports.outer)
             { };
+        plain = recursive.directory (adapter {
+          port = required_tree.ports.outer;
+          name = "plain";
+          implementation = _: { };
+        }) { };
       };
     }
   );
@@ -281,7 +286,7 @@ in
     outcome =
       (module_system.configuration {
         tree = required_tree;
-        value.outer = { };
+        value.outer.adapter = "plain";
       }).errors;
     expectation = [ ];
   }

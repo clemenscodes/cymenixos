@@ -250,7 +250,7 @@ PanelWindow {
             tooltipHostWindow: bar
             tooltipText: bar.currentSubmap === "NORMAL"
                 ? "Current Hyprland submap: NORMAL (no submap active)"
-                : `Current Hyprland submap: ${bar.currentSubmap}\nPress Mod+Shift+Escape to exit`
+                : `Current Hyprland submap: ${bar.currentSubmap}\nPress Mod+Shift+Q to exit`
 
             Text {
                 text: bar.currentSubmap

@@ -73,6 +73,12 @@ pub trait RemoteHost {
 
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error>;
 
+    fn try_read_firmware_digest(
+        &self,
+        address: &RemoteAddress,
+        image: &str,
+    ) -> Result<String, Self::Error>;
+
     fn try_await_endpoint(&self, address: &RemoteAddress) -> Result<String, Self::Error>;
 
     fn try_open_shell(&self, address: &RemoteAddress) -> Result<(), Self::Error>;

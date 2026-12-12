@@ -14,7 +14,7 @@
   kmod,
   lib,
   linkFarm,
-  mtools,
+  lvm2,
   nix,
   OVMF,
   openssh,
@@ -61,6 +61,7 @@ let
     set serial_terminal=present
     export serial_terminal
     insmod part_gpt
+    insmod lvm
     insmod ext2
     insmod btrfs
     search --no-floppy --set=root --file /boot/grub/grub.cfg
@@ -71,13 +72,16 @@ let
     dontUnpack = true;
     nativeBuildInputs = [
       grub2
-      mtools
       xorriso
     ];
     buildPhase = ''
-      mkdir --parents iso/boot/grub
-      cp ${payload_menu} iso/boot/grub/grub.cfg
-      grub-mkrescue --output payload.iso iso
+      mkdir --parents iso/payload
+      cp ${payload_menu} iso/payload/grub.cfg
+      cp --recursive ${grub2}/lib/grub/i386-pc iso/payload/i386-pc
+      grub-mkimage --format i386-pc-eltorito --prefix /payload \
+        --output iso/payload/eltorito.img biosdisk iso9660
+      xorriso -as mkisofs -R -b payload/eltorito.img -no-emul-boot \
+        -boot-load-size 4 -boot-info-table -o payload.iso iso
     '';
     installPhase = ''
       cp payload.iso "$out"
@@ -527,13 +531,21 @@ let
           rm --force module.socket
           swtpm socket --tpm2 --tpmstate dir=module_state \
             --ctrl type=unixio,path=module.socket --flags startup-clear &
+          module_deadline=$(($(date +%s%N) + 10000000000))
           until [ -S module.socket ]; do
+            if [ "$(date +%s%N)" -ge "$module_deadline" ]; then
+              echo "error: ${report_tag}: swtpm made no socket within 10 seconds" >&2
+              exit 1
+            fi
             sleep 0.05
           done
         '';
         plan_error_reports = optional (!rescue_expectation) "error: cymenixos plan: ";
         machine_error_reports = plan_error_reports ++ [
           "Kernel panic"
+          "BUG: "
+          "Oops: "
+          "general protection fault"
           "[Ff]atal"
           "FATAL"
           "error: probe:"
@@ -837,14 +849,14 @@ let
                   boot_milliseconds=$((($(date +%s%N) - boot_start) / 1000000))
                   boot_deadline=$(($(date +%s%N) + probe_bound))
                 fi
-                if find_reports "''${reports[@]}"; then
-                  outcome=success
-                  break
-                fi
                 if grep --text --extended-regexp "$error_pattern" serial.log |
                   grep --text --extended-regexp --invert-match "$exemption_pattern" |
                   grep --text --count . > /dev/null; then
                   outcome="error on console"
+                  break
+                fi
+                if find_reports "''${reports[@]}"; then
+                  outcome=success
                   break
                 fi
                 ${input_commands}${host_input_commands}if [ -s host_failures ]; then
@@ -872,6 +884,11 @@ let
               wait "$console_stream" || true
               echo "${report_tag}: boot $boot_ordinal qemu exited" \
                 "(status $qemu_status)"
+              if [ -s host_failures ]; then
+                echo "error: ${report_tag}: host input for '$(head -n 1 host_failures)'" \
+                  "failed (boot $boot_ordinal)" >&2
+                exit 1
+              fi
               tr --delete '\r\000' < serial.log |
                 sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' |
                 grep --text --invert-match '^[[:space:]]*$' > console.txt || true
@@ -1262,6 +1279,7 @@ let
       kmod
       lib
       linkFarm
+      lvm2
       nix
       shadow
       util-linux

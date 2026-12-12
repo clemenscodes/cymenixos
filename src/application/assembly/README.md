@@ -26,7 +26,14 @@ contributor, so a receiver names the contributors of two values that collide, co
 no entry states, each with its path below the node placed after the path of its instance, and
 checks every interface and every contribution, against the structure of the reception of its
 receiver and then against every specification of it, so a contribution meets its reception only
-where it meets both. Every implementation also receives the manifest, which
+where it meets both. An implementation yields a set with a list of `contributions` and a list of
+`errors`, and every contribution is a set with a port as its `receiver` and a `value`; anything
+else is a type mismatch or a field absence at its place. The interface of an instance is checked
+once neither it nor its contributions have errors. An implementation runs only once every instance
+it depends on and every contributor it receives from yields such a result without errors, with
+contributions that meet their receptions and an interface that meets its structure, so a malformed
+value never reaches an implementation, and the errors of an instance that does not run follow
+once the errors before it are fixed. Every implementation also receives the manifest, which
 follows from the checked configuration alone and never from an interface, so an adapter writes it
 into its generation without a second assembly.
 
@@ -44,7 +51,10 @@ contributor, the path of its receiver and its value filled with the defaults of 
 a platform realizes the contributions to a port without an adapter, such as the files of a home,
 and the `manifest`, every node with an adapter, its path, the names of its entries, its adapter,
 the cost of a change of its adapter, `setting_costs`, the cost of a change of every setting by its
-name, apart for the `port` and for the `adapter`, and the digest of its settings. Every value but
+name, apart for the `port` and for the `adapter`, and the digest of its settings, those of its
+port, of its adapter and of its collection, so a change of a setting of the collection, such as
+`default_flavor`, changes the digest of every entry, while a collection that keeps every default
+adds nothing to it. Every value but
 `errors` and `configuration_check` is
 read only where `errors` is empty.
 

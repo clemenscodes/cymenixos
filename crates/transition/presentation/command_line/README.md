@@ -12,7 +12,9 @@ at `/mnt`: its profile, its boot files and its menu below that directory, and it
 it through `chroot`; `cymenixos switch <generation>` switches the running machine to a machine
 generation whose change costs at most an activation, in the flavor that runs now where the
 generation has it and in its default flavor where it does not; `cymenixos roll-back` switches to the
-machine generation before the current one, with the same choice of flavor; `cymenixos next <flavor>
+machine generation before the current one in the profile, or to the newest one where the current
+one is not in the profile, with the same choice of flavor, and makes it the newest generation and
+the default of the menu; `cymenixos next <flavor>
 [<generation>]` chooses the entry the bootloader starts once at the next start, the newest
 generation where it names none, by writing it into the environment of the bootloader, so a machine
 reached from afar starts an older generation or another flavor without a hand at its menu; for a
@@ -73,7 +75,9 @@ the storage does not agree with the generation.
 system in memory to the running machine over SSH, restarts into it, through a one-shot entry of the
 firmware where the machine has EFI variables and through kexec after the stop of the init
 elsewhere, installs the generation, and
-restarts the machine. Where the deployment enrolled the cards of the machine, it then waits for the
+restarts the machine. With `--cold-start` the system in memory powers the machine off instead, and
+the deployment wakes it by the magic packet of every interface that the machine declares to wake by
+`magic_packet`, or fails before the installation where it declares none. Where the deployment enrolled the cards of the machine, it then waits for the
 endpoint of the unlocking of the restarted machine, asks for the passphrase at the terminal and
 for a touch of the card, and unlocks it as `cymenixos unlock` does, then waits up to five minutes
 until the system of the machine admits the `--account` over SSH and opens a shell there, so one

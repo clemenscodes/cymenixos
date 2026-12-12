@@ -11,6 +11,7 @@ let
   };
   packages = {
     inherit lib;
+    coreutils = "/coreutils";
     greetd = "/greetd";
     tuigreet = "/tuigreet";
     writeText = _: text: text;
@@ -121,6 +122,28 @@ in
     expectation = true;
   }
   {
+    name =
+      "greetd creates the cache of tuigreet for the greeter in every activation, so"
+      + " --remember keeps the last account";
+    outcome =
+      let
+        hierarchy_steps = (elemAt contribution_values 2).steps;
+        step_arguments = step: map argument_text step.invocation.arguments;
+      in
+      map step_arguments hierarchy_steps.transition;
+    expectation =
+      let
+        arguments = [
+          "--directory"
+          "--owner=greeter"
+          "--group=greeter"
+          "--mode=0755"
+          "/var/cache/tuigreet"
+        ];
+      in
+      [ arguments ];
+  }
+  {
     name = "greetd contributes to the init, the stack and the hierarchy";
     outcome = contribution_receivers;
     expectation = [
@@ -174,7 +197,7 @@ in
     name = "greetd offers a login to its stack and an account to its greeter";
     outcome = [
       (elemAt contribution_values 1)
-      (elemAt contribution_values 2)
+      (removeAttrs (elemAt contribution_values 2) [ "steps" ])
     ];
     expectation = [
       { services = [ { name = "greetd"; } ]; }

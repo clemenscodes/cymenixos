@@ -2,6 +2,8 @@ pub mod parts;
 
 use plan_core_plan::argument::Argument;
 use plan_core_plan::invocation::Invocation;
+use plan_core_plan::plan::Plan;
+use plan_core_plan::retry::decision::Decision;
 use plan_core_plan::step::Step;
 
 use crate::Error;
@@ -11,6 +13,7 @@ use crate::command::variable::CommandVariable;
 use crate::composition::Composition;
 use crate::conclusion::Conclusion;
 use crate::kernel_parameters::KernelParameters;
+use crate::port::clock::Clock;
 use crate::port::error_report::ErrorReport;
 use crate::port::kernel_parameter_reader::KernelParameterReader;
 use crate::port::pause::Pause;
@@ -20,12 +23,17 @@ use crate::port::program_runner::ProgramRunner;
 use crate::program_outcome::ProgramOutcome;
 use parts::ConductorParts;
 
+const ORDER_SUBJECT: &str = "order";
+const HANDOFF_SUBJECT: &str = "handoff";
+const RESCUE_SUBJECT: &str = "rescue";
+
 pub struct Conductor<C: Composition> {
     program_runner: C::ProgramRunner,
     process_replacement: C::ProcessReplacement,
     error_report: C::ErrorReport,
     kernel_parameter_reader: C::KernelParameterReader,
     pause: C::Pause,
+    clock: C::Clock,
     plan_source: C::PlanSource,
 }
 
@@ -37,6 +45,7 @@ impl<C: Composition> From<ConductorParts<C>> for Conductor<C> {
             error_report,
             kernel_parameter_reader,
             pause,
+            clock,
             plan_source,
         } = parts;
         Self {
@@ -45,6 +54,7 @@ impl<C: Composition> From<ConductorParts<C>> for Conductor<C> {
             error_report,
             kernel_parameter_reader,
             pause,
+            clock,
             plan_source,
         }
     }
@@ -58,27 +68,50 @@ impl<C: Composition> Conductor<C> {
             .map_err(|error| Error::PlanSource {
                 description: error.to_string(),
             })?;
-        let ordered_steps = plan.try_order_steps().map_err(|error| Error::PlanOrder {
-            description: error.to_string(),
-        })?;
+        let maybe_rescue = plan.maybe_rescue();
+        let ordered_steps = match plan.try_order_steps() {
+            Ok(ordered_steps) => ordered_steps,
+            Err(error) => {
+                let order_error = Error::PlanOrder {
+                    description: error.to_string(),
+                };
+                let status_text = order_error.to_string();
+                return self.try_rescue(maybe_rescue, ORDER_SUBJECT, &status_text, order_error);
+            }
+        };
         for step in ordered_steps {
             let step_name = step.name().to_string();
             let subject_name = format!("step {step_name}");
-            let command = self.try_resolve_command(step.invocation(), &subject_name)?;
+            let command = match self.try_resolve_command(step.invocation(), &subject_name) {
+                Ok(command) => command,
+                Err(error) => {
+                    let status_text = error.to_string();
+                    return self.try_rescue(maybe_rescue, &step_name, &status_text, error);
+                }
+            };
             let outcome = self.complete_step(step, &command);
             if let ProgramOutcome::Error { status_text } = outcome {
-                let maybe_rescue = plan.maybe_rescue();
-                return self.try_rescue(maybe_rescue, step_name, status_text);
+                let step_error = Error::Step {
+                    step_name: step_name.clone(),
+                    status_text: status_text.clone(),
+                };
+                return self.try_rescue(maybe_rescue, &step_name, &status_text, step_error);
             }
         }
-        match plan.maybe_handoff() {
-            Some(handoff) => {
-                let subject_name = "handoff".to_owned();
-                let command = self.try_resolve_command(handoff, &subject_name)?;
-                Err(self.replacement_error(&command))
-            }
-            None => Ok(Conclusion::Completion),
-        }
+        self.try_hand_off(&plan)
+    }
+
+    fn try_hand_off(&self, plan: &Plan) -> Result<Conclusion, Error> {
+        let Some(handoff) = plan.maybe_handoff() else {
+            return Ok(Conclusion::Completion);
+        };
+        let handoff_error = match self.try_resolve_command(handoff, HANDOFF_SUBJECT) {
+            Ok(command) => self.replacement_error(&command),
+            Err(error) => error,
+        };
+        let status_text = handoff_error.to_string();
+        let maybe_rescue = plan.maybe_rescue();
+        self.try_rescue(maybe_rescue, HANDOFF_SUBJECT, &status_text, handoff_error)
     }
 
     fn try_resolve_command(
@@ -128,18 +161,20 @@ impl<C: Composition> Conductor<C> {
     }
 
     fn complete_step(&self, step: &Step, command: &Command) -> ProgramOutcome {
-        let attempt_count = step
-            .maybe_retry()
-            .map_or(1, plan_core_plan::retry::Retry::attempt_count);
+        let start_time = self.clock.read_time();
         let mut outcome = self.complete_attempt(command);
-        let mut attempt = 1;
-        while attempt < attempt_count && outcome != ProgramOutcome::Success {
-            if let Some(retry) = step.maybe_retry() {
-                let interval = retry.interval();
-                self.pause.pause(interval);
+        let Some(retry) = step.maybe_retry() else {
+            return outcome;
+        };
+        while outcome != ProgramOutcome::Success {
+            let elapsed_time = self.clock.read_time().saturating_sub(start_time);
+            match retry.decide_attempt(elapsed_time) {
+                Decision::Attempt => {}
+                Decision::Expiry => return outcome,
             }
+            let interval = retry.interval();
+            self.pause.pause(interval);
             outcome = self.complete_attempt(command);
-            attempt += 1;
         }
         outcome
     }
@@ -156,21 +191,16 @@ impl<C: Composition> Conductor<C> {
     fn try_rescue(
         &self,
         maybe_rescue: Option<&Invocation>,
-        step_name: String,
-        status_text: String,
+        subject_name: &str,
+        status_text: &str,
+        error: Error,
     ) -> Result<Conclusion, Error> {
-        match maybe_rescue {
-            Some(rescue) => {
-                self.error_report.report_error(&step_name, &status_text);
-                let subject_name = "rescue".to_owned();
-                let command = self.try_resolve_command(rescue, &subject_name)?;
-                Err(self.replacement_error(&command))
-            }
-            None => Err(Error::Step {
-                step_name,
-                status_text,
-            }),
-        }
+        let Some(rescue) = maybe_rescue else {
+            return Err(error);
+        };
+        self.error_report.report_error(subject_name, status_text);
+        let command = self.try_resolve_command(rescue, RESCUE_SUBJECT)?;
+        Err(self.replacement_error(&command))
     }
 
     fn replacement_error(&self, command: &Command) -> Error {
@@ -307,5 +337,114 @@ mod tests {
             parameter_name: "root".to_owned(),
         });
         assert_eq!(outcome, expectation);
+    }
+
+    #[test]
+    fn a_step_whose_attempts_take_long_ends_at_its_time_bound_and_not_after_its_count_of_intervals()
+    {
+        let retry_parts = RetryParts {
+            interval: Duration::from_millis(100),
+            time_bound: Duration::from_secs(1),
+        };
+        let retry = Retry::from(retry_parts);
+        let mount = fixture::step_factory("mount", "/bin/mount", &[], Some(retry));
+        let plan = fixture::plan_factory(vec![mount], None, None);
+        let erroneous_programs = vec!["/bin/mount".to_owned(); 20];
+        let conductor = fixture::conductor_factory(plan, erroneous_programs);
+        conductor
+            .clock
+            .insert_reading_duration(Duration::from_millis(300));
+
+        let outcome = conductor.try_conduct_plan();
+
+        let commands = conductor.program_runner.commands();
+        let expectation = Err(Error::Step {
+            step_name: "mount".to_owned(),
+            status_text: "exit status: 1".to_owned(),
+        });
+        assert_eq!(commands.len(), 3);
+        assert_eq!(conductor.pause.pauses().len(), 2);
+        assert_eq!(outcome, expectation);
+    }
+
+    #[test]
+    fn a_step_whose_parameter_of_the_kernel_is_absent_hands_the_process_to_the_rescue() {
+        let argument = Argument::KernelParameter {
+            parameter_name: "root".to_owned(),
+        };
+        let invocation = fixture::invocation_factory("/bin/mount", vec![argument]);
+        let parts = StepParts {
+            name: Name::from("mount"),
+            invocation,
+            predecessors: Vec::new(),
+            retry: None,
+        };
+        let mount = Step::from(parts);
+        let rescue = fixture::invocation_factory("/bin/sh", Vec::new());
+        let plan = fixture::plan_factory(vec![mount], None, Some(rescue));
+        let conductor = fixture::conductor_factory(plan, Vec::new());
+
+        let outcome = conductor.try_conduct_plan();
+
+        let replacements = conductor.process_replacement.replacements();
+        let reports = conductor.error_report.reports();
+        assert_eq!(replacements, vec!["/bin/sh"]);
+        assert_eq!(reports, vec!["mount: step mount: no kernel parameter root"]);
+        assert!(matches!(outcome, Err(Error::Replacement { .. })));
+    }
+
+    #[test]
+    fn a_handoff_whose_replacement_fails_hands_the_process_to_the_rescue() {
+        let modules = fixture::step_factory("modules", "/bin/modprobe", &[], None);
+        let handoff = fixture::invocation_factory("/bin/switch_root", Vec::new());
+        let rescue = fixture::invocation_factory("/bin/sh", Vec::new());
+        let plan = fixture::plan_factory(vec![modules], Some(handoff), Some(rescue));
+        let conductor = fixture::conductor_factory(plan, Vec::new());
+
+        let outcome = conductor.try_conduct_plan();
+
+        let replacements = conductor.process_replacement.replacements();
+        let reports = conductor.error_report.reports();
+        assert_eq!(replacements, vec!["/bin/switch_root", "/bin/sh"]);
+        assert_eq!(
+            reports,
+            vec!["handoff: exec /bin/switch_root failed: the fixture replaces no process"]
+        );
+        assert!(matches!(outcome, Err(Error::Replacement { .. })));
+    }
+
+    #[test]
+    fn a_handoff_whose_parameter_of_the_kernel_is_absent_hands_the_process_to_the_rescue() {
+        let argument = Argument::KernelParameter {
+            parameter_name: "root".to_owned(),
+        };
+        let handoff = fixture::invocation_factory("/bin/switch_root", vec![argument]);
+        let rescue = fixture::invocation_factory("/bin/sh", Vec::new());
+        let plan = fixture::plan_factory(Vec::new(), Some(handoff), Some(rescue));
+        let conductor = fixture::conductor_factory(plan, Vec::new());
+
+        let outcome = conductor.try_conduct_plan();
+
+        let replacements = conductor.process_replacement.replacements();
+        let reports = conductor.error_report.reports();
+        assert_eq!(replacements, vec!["/bin/sh"]);
+        assert_eq!(reports, vec!["handoff: handoff: no kernel parameter root"]);
+        assert!(matches!(outcome, Err(Error::Replacement { .. })));
+    }
+
+    #[test]
+    fn a_plan_whose_steps_cannot_be_ordered_hands_the_process_to_the_rescue() {
+        let mount = fixture::step_factory("mount", "/bin/mount", &["modules"], None);
+        let rescue = fixture::invocation_factory("/bin/sh", Vec::new());
+        let plan = fixture::plan_factory(vec![mount], None, Some(rescue));
+        let conductor = fixture::conductor_factory(plan, Vec::new());
+
+        let outcome = conductor.try_conduct_plan();
+
+        let replacements = conductor.process_replacement.replacements();
+        let commands = conductor.program_runner.commands();
+        assert_eq!(replacements, vec!["/bin/sh"]);
+        assert!(commands.is_empty(), "{commands:?}");
+        assert!(matches!(outcome, Err(Error::Replacement { .. })));
     }
 }

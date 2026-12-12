@@ -10,7 +10,13 @@ of three programs:
 
 - `volume-chain-<name>` runs the layers of the chain in order, from the volume up. The first, the
   growth of the volume in its subpool, ends with the status 3 where the subpool is full or the
-  volume reached its limit, and the chain then ends with 3 and changes nothing else.
+  volume reached its limit, and the chain then ends with 3 and changes nothing else. Once the
+  volume grew, the chain writes the record `/run/cymenixos/volume_growth/<name>` and removes it
+  only once every layer above the volume grew as well. Where the record exists, a layer above
+  the volume failed after the last extension, so the chain extends the volume no further and runs
+  only the layers above it again, so a layer that keeps failing, such as an opening that cannot
+  resize, never fills the group step by step. The record lives in the memory of the running
+  system, so a start of the machine tries the extension again once.
 - `volume-growth-<name>` receives a mount point and runs the chain where the source of that mount
   point is one of the sources, else it ends with 3, so the bootloader lists it among its `growths`
   and a transition grows the volume of its boot files through it.

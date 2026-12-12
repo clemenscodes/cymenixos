@@ -68,6 +68,16 @@ fn try_remove_path(path: &str) -> Result<(), Error> {
     }
 }
 
+fn removal_error(temporary_path: &str, error: Error) -> Error {
+    match try_remove_path(temporary_path) {
+        Ok(()) => error,
+        Err(removal) => Error::from(ErrorParts {
+            path: temporary_path.to_owned(),
+            description: format!("removal after {error} failed: {removal}"),
+        }),
+    }
+}
+
 fn excluded_presence(relative_path: &Path, excluded_paths: &[String]) -> bool {
     excluded_paths
         .iter()
@@ -170,9 +180,11 @@ fn try_remove_directory(path: &str) -> Result<(), Error> {
     }
 }
 
-fn try_set_mode(path: &str, mode: u32) -> Result<(), Error> {
-    fs::set_permissions(path, fs::Permissions::from_mode(mode))
-        .map_err(|source| path_error(path, &source))
+fn try_set_mode(path: &Path, mode: u32) -> Result<(), Error> {
+    fs::set_permissions(path, fs::Permissions::from_mode(mode)).map_err(|source| {
+        let path_text = path.display().to_string();
+        path_error(&path_text, &source)
+    })
 }
 
 fn encode_capabilities(capabilities: &Capabilities) -> Vec<u8> {
@@ -212,44 +224,56 @@ fn try_set_capabilities(path: &str, capabilities: &Capabilities) -> Result<(), E
     })
 }
 
-fn tree_path(root: &str, relative: &str) -> String {
-    if relative.is_empty() {
-        root.to_owned()
-    } else {
-        format!("{root}/{relative}")
+fn followed_link_metadata(link_path: &Path) -> Option<fs::Metadata> {
+    let metadata = fs::metadata(link_path).ok()?;
+    let target_path = fs::canonicalize(link_path).ok()?;
+    let parent_path = link_path
+        .parent()
+        .and_then(|parent| fs::canonicalize(parent).ok())?;
+    if parent_path.starts_with(&target_path) {
+        return None;
     }
+    Some(metadata)
 }
 
-fn try_copy_tree(source: &str, target: &str) -> Result<(), Error> {
-    fs::create_dir(target).map_err(|error| path_error(target, &error))?;
+fn try_copy_tree(source: &Path, target: &Path) -> Result<(), Error> {
+    let target_text = target.display().to_string();
+    fs::create_dir(target).map_err(|error| path_error(&target_text, &error))?;
     try_set_mode(target, TREE_DIRECTORY_MODE)?;
-    let mut pending = vec![String::new()];
-    while let Some(relative_directory) = pending.pop() {
-        let source_directory = tree_path(source, &relative_directory);
-        let reader = fs::read_dir(&source_directory)
-            .map_err(|error| path_error(&source_directory, &error))?;
-        for item in reader {
-            let item = item.map_err(|error| path_error(&source_directory, &error))?;
-            let name = item.file_name().to_string_lossy().into_owned();
-            let relative_path = tree_path(&relative_directory, &name);
-            let source_path = tree_path(source, &relative_path);
-            let target_path = tree_path(target, &relative_path);
-            let metadata =
-                fs::metadata(&source_path).map_err(|error| path_error(&source_path, &error))?;
-            if metadata.is_dir() {
-                fs::create_dir(&target_path).map_err(|error| path_error(&target_path, &error))?;
-                try_set_mode(&target_path, TREE_DIRECTORY_MODE)?;
-                pending.push(relative_path);
+    let mut pending_paths = try_read_relative_children(source, Path::new(""))?;
+    while let Some(relative_path) = pending_paths.pop() {
+        let source_path = source.join(&relative_path);
+        let source_text = source_path.display().to_string();
+        let target_path = target.join(&relative_path);
+        let target_path_text = target_path.display().to_string();
+        let link_metadata =
+            fs::symlink_metadata(&source_path).map_err(|error| path_error(&source_text, &error))?;
+        let followed_metadata = if link_metadata.is_symlink() {
+            followed_link_metadata(&source_path)
+        } else {
+            Some(link_metadata)
+        };
+        let Some(metadata) = followed_metadata else {
+            let link_target =
+                fs::read_link(&source_path).map_err(|error| path_error(&source_text, &error))?;
+            symlink(&link_target, &target_path)
+                .map_err(|error| path_error(&target_path_text, &error))?;
+            continue;
+        };
+        if metadata.is_dir() {
+            fs::create_dir(&target_path).map_err(|error| path_error(&target_path_text, &error))?;
+            try_set_mode(&target_path, TREE_DIRECTORY_MODE)?;
+            let children = try_read_relative_children(source, &relative_path)?;
+            pending_paths.extend(children);
+        } else {
+            fs::copy(&source_path, &target_path)
+                .map_err(|error| path_error(&source_text, &error))?;
+            let mode = if metadata.permissions().mode() & OWNER_EXECUTION_BIT == 0 {
+                TREE_FILE_MODE
             } else {
-                fs::copy(&source_path, &target_path)
-                    .map_err(|error| path_error(&source_path, &error))?;
-                let mode = if metadata.permissions().mode() & OWNER_EXECUTION_BIT == 0 {
-                    TREE_FILE_MODE
-                } else {
-                    TREE_EXECUTABLE_MODE
-                };
-                try_set_mode(&target_path, mode)?;
-            }
+                TREE_EXECUTABLE_MODE
+            };
+            try_set_mode(&target_path, mode)?;
         }
     }
     Ok(())
@@ -283,17 +307,27 @@ impl FileSystem {
             return Self::try_place_tree(path, source, &temporary_path);
         }
         fs::copy(source, &temporary_path).map_err(|error| path_error(source, &error))?;
-        try_set_mode(&temporary_path, mode)?;
+        let installation = Self::try_install_file(path, &temporary_path, mode, maybe_capabilities);
+        installation.map_err(|error| removal_error(&temporary_path, error))
+    }
+
+    fn try_install_file(
+        path: &str,
+        temporary_path: &str,
+        mode: u32,
+        maybe_capabilities: Option<&Capabilities>,
+    ) -> Result<(), Error> {
         if let Some(capabilities) = maybe_capabilities {
-            try_set_capabilities(&temporary_path, capabilities)?;
+            try_set_capabilities(temporary_path, capabilities)?;
         }
+        try_set_mode(Path::new(temporary_path), mode)?;
         try_remove_directory(path)?;
-        fs::rename(&temporary_path, path).map_err(|error| path_error(path, &error))
+        fs::rename(temporary_path, path).map_err(|error| path_error(path, &error))
     }
 
     fn try_place_tree(path: &str, source: &str, temporary_path: &str) -> Result<(), Error> {
         let previous_path = format!("{path}.cymenixos-previous");
-        try_copy_tree(source, temporary_path)?;
+        try_copy_tree(Path::new(source), Path::new(temporary_path))?;
         try_remove_path(&previous_path)?;
         match fs::symlink_metadata(path) {
             Ok(_) => fs::rename(path, &previous_path).map_err(|error| path_error(path, &error))?,
@@ -314,7 +348,7 @@ impl FileSystem {
             try_remove_path(path)?;
             fs::create_dir_all(path).map_err(|source| path_error(path, &source))?;
         }
-        try_set_mode(path, mode)
+        try_set_mode(Path::new(path), mode)
     }
 }
 
@@ -432,6 +466,8 @@ impl file_system::FileSystem for FileSystem {
 mod tests {
     use super::*;
     use file_system::FileSystem as _;
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
     use transition_core_entry::entry::parts::EntryParts;
     use transition_core_entry::mode::Mode;
 
@@ -687,6 +723,85 @@ mod tests {
         assert!(!fs::exists(&stale_path)?);
         assert!(!fs::exists(&previous_path)?);
         assert!(!fs::exists(&temporary_path)?);
+        Ok(())
+    }
+
+    #[test]
+    fn a_tree_keeps_a_link_whose_target_is_absent_or_its_own_ancestor_as_a_link()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("tree_links")?;
+        let source = format!("{root}/store/stage");
+        let dangling_source = format!("{source}/dangling");
+        let cycle_source = format!("{source}/nested/cycle");
+        fixture::try_place_text(&format!("{source}/nested/text"), "plain")?;
+        symlink("/absent/target", &dangling_source)?;
+        symlink("..", &cycle_source)?;
+        let path = format!("{root}/etc/stage");
+        let entry = fixture::file_factory(&path, &source, 0o644);
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let dangling_presence = FileSystem.try_read_presence(&format!("{path}/dangling"));
+        let cycle_presence = FileSystem.try_read_presence(&format!("{path}/nested/cycle"));
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(
+            dangling_presence,
+            Ok(Presence::Link {
+                target: "/absent/target".to_owned()
+            })
+        );
+        assert_eq!(
+            cycle_presence,
+            Ok(Presence::Link {
+                target: "..".to_owned()
+            })
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_tree_keeps_a_name_that_is_no_text_byte_for_byte() -> Result<(), Box<dyn core::error::Error>>
+    {
+        let root = fixture::try_create_root("tree_bytes")?;
+        let source = format!("{root}/store/stage");
+        fs::create_dir_all(&source)?;
+        let name = OsStr::from_bytes(b"name\xff");
+        let source_path = Path::new(&source).join(name);
+        fs::write(&source_path, "bytes")?;
+        let path = format!("{root}/etc/stage");
+        let entry = fixture::file_factory(&path, &source, 0o644);
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let target_path = Path::new(&path).join(name);
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(fs::read_to_string(&target_path)?, "bytes");
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_whose_capabilities_cannot_be_set_leaves_neither_its_path_nor_its_temporary_copy()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("capabilities_refusal")?;
+        let source = format!("{root}/store/ping");
+        fixture::try_place_text(&source, "program")?;
+        let path = format!("{root}/usr/bin/ping");
+        let capabilities = Capabilities::try_from("cap_net_raw+ep")?;
+        let entry = Entry::from(EntryParts {
+            path: path.clone(),
+            content: Content::File {
+                source,
+                mode: Mode::from(0o4755),
+                capabilities: Some(capabilities),
+            },
+        });
+
+        let outcome = FileSystem.try_place_entry(&entry);
+
+        let temporary_path = format!("{path}.cymenixos-entry");
+        assert!(outcome.is_err(), "{outcome:?}");
+        assert!(!fs::exists(&temporary_path)?);
+        assert!(!fs::exists(&path)?);
         Ok(())
     }
 

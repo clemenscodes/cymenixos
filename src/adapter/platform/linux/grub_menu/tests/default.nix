@@ -58,6 +58,12 @@ let
   };
   efi_entry_steps = (builtins.head efi_entry_outcome.contributions).value.steps;
   bare_entry_outcome = outcome { } entry_contributions;
+  early_entry_outcome = grub_menu.outcome {
+    inherit node;
+    contributions = entry_contributions ++ [ { early_files = [ early_file ]; } ];
+    settings = fill { };
+    efi_system_directory = "/efi";
+  };
   firmware_menu = efi_entry_outcome.interface.menu.firmware;
   entryless_outcome = grub_menu.outcome {
     inherit node;
@@ -165,8 +171,35 @@ let
     contributions = [ { file_systems = identified_file_systems; } ];
     settings = fill { };
   };
+  root_files_outcome = grub_menu.outcome {
+    node = node // {
+      files = node.files // {
+        mount_point = "/";
+      };
+    };
+    contributions = [ { file_systems = driver_file_systems; } ];
+    settings = fill { };
+  };
 in
 [
+  {
+    name =
+      "boot files whose mount point is not the file system that contains them are refused,"
+      + " since the menu and the steps of the boot files would name the wrong file system";
+    outcome = map cymenixos.error.description root_files_outcome.errors;
+    expectation = [
+      (
+        "files.mount_point: expected the mount point of the file system that contains"
+        + " /boot/cymenixos, found another mount point, while /boot/cymenixos is in the file"
+        + " system at /boot"
+      )
+      (
+        "files.mount_point: expected the mount point of the file system that contains"
+        + " /boot/grub, found another mount point, while /boot/grub is in the file system at"
+        + " /boot"
+      )
+    ];
+  }
   {
     name =
       "the menu hands the core image the identity of the file system of the boot files, and a"
@@ -292,23 +325,35 @@ in
     expectation = "/grub/grub.cfg";
   }
   {
-    name = "a menu without submenus states its timeout and no default";
+    name =
+      "a menu without submenus states its timeout, the entry Restart first and the entry after it"
+      + " as the default, and falls back to the later entries and to Restart last";
     outcome = menu.header;
-    expectation = "set timeout=3\nset fallback=\"1 2 3 4 5 6 7 8 9\"\n";
+    expectation = ''
+      set timeout=3
+      set fallback="2 3 4 5 6 7 8 9 10 0"
+      set default=1
+      menuentry "Restart" --id restart {
+        reboot
+      }
+    '';
   }
   {
     name = "a menu of UEFI opens the firmware setup and the first entry after it is the default";
     outcome = firmware_setup_outcome.interface.menu.header;
     expectation = ''
       set timeout=3
-      set fallback="2 3 4 5 6 7 8 9 10"
-      set default=1
+      set fallback="3 4 5 6 7 8 9 10 11 1"
+      set default=2
       menuentry "Firmware setup" {
         if [ "$grub_platform" = "efi" ]; then
           fwsetup
         fi
         echo "The firmware offers no setup that GRUB can open."
         sleep 5
+      }
+      menuentry "Restart" --id restart {
+        reboot
       }
     '';
   }
@@ -317,11 +362,30 @@ in
     outcome = submenu_outcome.interface.menu.header;
     expectation = ''
       set timeout=3
-      set fallback="2 3 4 5 6 7 8 9 10"
-      set default=1
+      set fallback="3 4 5 6 7 8 9 10 11 1"
+      set default=2
       submenu "NixOS" {
         configfile /boot/nixos/grub.cfg
       }
+      menuentry "Restart" --id restart {
+        reboot
+      }
+    '';
+  }
+  {
+    name =
+      "the selection keeps the fallback of the header and, for the entry that cymenixos next"
+      + " chose, falls back to the default entry first";
+    outcome = menu.selection_template;
+    expectation = ''
+      set default="@default@"
+      load_env --file /grub/grubenv --skip-sig next_entry
+      if [ -n "''${next_entry}" ]; then
+        set default="''${next_entry}"
+        set fallback="1 2 3 4 5 6 7 8 9 10 0"
+        set next_entry=
+        save_env --file /grub/grubenv next_entry
+      fi
     '';
   }
   {
@@ -457,7 +521,7 @@ in
     expectation = [
       {
         name = "boot_environment";
-        predecessors = [ "mount /boot/" ];
+        predecessors = [ "mount /efi" ];
       }
       {
         name = "firmware_attempt";
@@ -503,6 +567,13 @@ in
     name = "a GRUB without a flavor of the firmware states no firmware in its menu";
     outcome = entryless_outcome.interface.menu.firmware;
     expectation = null;
+  }
+  {
+    name =
+      "a firmware start beside early files is refused, since the firmware hands its kernel the"
+      + " initramfs alone";
+    outcome = map (stated_error: stated_error.variant) early_entry_outcome.errors;
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a GRUB without an EFI system partition refuses a firmware entry";

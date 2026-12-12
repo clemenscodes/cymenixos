@@ -3,7 +3,9 @@
 What the adapters `vfat` of a partition share with the EFI system partition that the firmware
 `uefi` of a pool adds: their receivers and their implementation, which receives the block device of
 its file system as `device`. FAT32 contains no root, so a vfat at `/` is an error. Every other mount
-point is mounted by the activation, with the modules `vfat`, `nls_cp437` and `nls_iso8859_1` that
+point is mounted by the activation, after the mount of every mount point above it, such as
+`/boot` before `/boot/efi`, as the `mount_order` of the core that the hierarchy applies to its
+start states, with the modules `vfat`, `nls_cp437` and `nls_iso8859_1` that
 the initramfs loads, and a file system without a mount point is mounted nowhere.
 
 Its label is the `file_system_label` of `src/core/storage`, the name of its partition or the path

@@ -29,6 +29,7 @@ const DIRECTORY_MODE: u32 = 0o755;
 const FILE_MODE: u32 = 0o644;
 const EXECUTABLE_MODE: u32 = 0o755;
 const SECRET_DIRECTORY_MODE: u32 = 0o700;
+const HOME_MODE: u32 = 0o700;
 const SECRET_MODE: u32 = 0o400;
 const OWNER_EXECUTION_BIT: u32 = 0o100;
 
@@ -64,6 +65,30 @@ fn try_create_directory(path: &Path, mode: u32) -> Result<(), Error> {
         .mode(mode)
         .create(path)
         .map_err(|source| path_error(path, &source))
+}
+
+fn try_create_owned_parents(parent: &Path, ownership: &CopyOwnership) -> Result<(), Error> {
+    let absent_directories: Vec<&Path> = parent
+        .ancestors()
+        .take_while(|directory| !directory.exists())
+        .collect();
+    for directory in absent_directories.into_iter().rev() {
+        try_create_directory(directory, DIRECTORY_MODE)?;
+        let CopyOwnership::Account { identifier, home } = ownership else {
+            continue;
+        };
+        let home_path = Path::new(home);
+        if !directory.starts_with(home_path) {
+            continue;
+        }
+        unix_fs::lchown(directory, Some(*identifier), Some(*identifier))
+            .map_err(|cause| path_error(directory, &cause))?;
+        if directory == home_path {
+            fs::set_permissions(directory, fs::Permissions::from_mode(HOME_MODE))
+                .map_err(|cause| path_error(directory, &cause))?;
+        }
+    }
+    Ok(())
 }
 
 fn try_remove_file(path: &Path) -> Result<(), Error> {
@@ -168,7 +193,7 @@ fn try_signed_copy_presence(source_path: &Path, target_path: &Path) -> Result<bo
 fn try_copy_entry(
     source_path: &Path,
     target_path: &Path,
-    ownership: CopyOwnership,
+    ownership: &CopyOwnership,
 ) -> Result<(), Error> {
     let metadata =
         fs::symlink_metadata(source_path).map_err(|cause| path_error(source_path, &cause))?;
@@ -193,7 +218,7 @@ fn try_copy_entry(
     }
     let (user, group) = match ownership {
         CopyOwnership::Source => (metadata.uid(), metadata.gid()),
-        CopyOwnership::Account { identifier } => (identifier, identifier),
+        CopyOwnership::Account { identifier, .. } => (*identifier, *identifier),
     };
     unix_fs::lchown(target_path, Some(user), Some(group))
         .map_err(|cause| path_error(target_path, &cause))?;
@@ -248,11 +273,11 @@ impl tree_placement::TreePlacement for TreePlacement {
         &self,
         source: &str,
         target: &str,
-        ownership: CopyOwnership,
+        ownership: &CopyOwnership,
     ) -> Result<(), Self::Error> {
         let target_path = Path::new(target);
         if let Some(parent) = target_path.parent() {
-            try_create_directory(parent, DIRECTORY_MODE)?;
+            try_create_owned_parents(parent, ownership)?;
         }
         try_copy_entry(Path::new(source), target_path, ownership)
     }

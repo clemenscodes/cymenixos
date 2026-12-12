@@ -1,3 +1,4 @@
+use crate::port::clock::Clock;
 use crate::port::error_report::ErrorReport;
 use crate::port::kernel_parameter_reader::KernelParameterReader;
 use crate::port::pause::Pause;
@@ -11,5 +12,6 @@ pub trait Composition {
     type KernelParameterReader: KernelParameterReader;
     type ErrorReport: ErrorReport;
     type Pause: Pause;
+    type Clock: Clock;
     type PlanSource: PlanSource;
 }

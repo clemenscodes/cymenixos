@@ -20,6 +20,7 @@ let
   inherit (packages)
     card_pinentry
     coreutils
+    gnused
     gnupg
     lib
     pinentry-curses
@@ -194,6 +195,7 @@ adapter {
         runtimeInputs = [
           package
           coreutils
+          gnused
         ];
         text = ''
           unset GPG_TTY

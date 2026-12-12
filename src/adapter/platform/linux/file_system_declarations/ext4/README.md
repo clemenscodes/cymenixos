@@ -5,7 +5,9 @@ implementation, which receives the block device of its file system as `device`. 
 mounted in the initramfs by its device once the step `resumption` has run, so a machine that
 hibernated resumes before anything touches its root, and once the early step of its device has
 run. The mount is retried while its device is not yet there. Every other mount point is mounted by
-the activation, and a file system without a mount point is mounted nowhere.
+the activation, after the mount of every mount point above it, such as `/boot` before
+`/boot/efi`, as the `mount_order` of the core that the hierarchy applies to its start states, and
+a file system without a mount point is mounted nowhere.
 
 Its interface states its `writer`, the program `ext4-writer`, which gives every file of the
 directory it receives to root and writes the file system with the label of its partition or the

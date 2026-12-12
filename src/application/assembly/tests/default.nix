@@ -168,6 +168,86 @@ let
       });
     in
     filling;
+  malformed_errors =
+    port_outcome:
+    let
+      inherit (malformed) ports;
+      malformed = module_system.tree (scope {
+        source =
+          directory
+            (port {
+              adapters = cardinality.optional;
+              adapter_cost = cost.activation;
+              interface = structure "source interface" {
+                count = structure.field type.integer { };
+              };
+            })
+            {
+              fixed = directory (adapter {
+                port = ports.source;
+                name = "fixed";
+                receivers = [ ports.sink ];
+                implementation = _: port_outcome ports;
+              }) { };
+            };
+        reader =
+          directory
+            (port {
+              adapters = cardinality.optional;
+              adapter_cost = cost.activation;
+              dependencies.source = type.adapter ports.source;
+              interface = structure "reader interface" {
+                total = structure.field type.integer { };
+              };
+            })
+            {
+              adder = directory (adapter {
+                port = ports.reader;
+                name = "adder";
+                implementation =
+                  { dependencies, ... }:
+                  {
+                    interface.total = dependencies.source.count + 1;
+                  };
+              }) { };
+            };
+        sink =
+          directory
+            (port {
+              adapters = cardinality.optional;
+              adapter_cost = cost.activation;
+              reception.structure = structure "sink contribution" {
+                line = structure.field type.text { };
+              };
+              interface = structure "sink interface" {
+                lines = structure.field (type.list type.text) { };
+              };
+            })
+            {
+              file = directory (adapter {
+                port = ports.sink;
+                name = "file";
+                implementation =
+                  { contributions, ... }:
+                  {
+                    interface.lines = map (stated: stated.line + "!") contributions;
+                  };
+              }) { };
+            };
+      });
+      malformed_view = assembly_error: {
+        inherit (assembly_error) variant path;
+      };
+    in
+    map malformed_view
+      (assembly {
+        tree = malformed;
+        configuration = {
+          source.adapter = "fixed";
+          reader.adapter = "adder";
+          sink.adapter = "file";
+        };
+      }).errors;
   specification_tree =
     let
       inherit (specification) ports;
@@ -987,6 +1067,41 @@ in
     ];
   }
   {
+    name = "a change of the settings of its collection changes the digest of an entry";
+    outcome =
+      let
+        editor_digests =
+          default_editor:
+          let
+            editor_configuration = fixture.machine // {
+              system = fixture.machine.system // {
+                text.editors = fixture.editors.system.text.editors // {
+                  inherit default_editor;
+                };
+              };
+            };
+            zed_entry = entry: entry.adapter_name == "zed";
+            zed_entries = filter zed_entry (machine_assembly editor_configuration).manifest;
+          in
+          map (entry: entry.digest) zed_entries;
+      in
+      editor_digests "neovim" == editor_digests "zed";
+    expectation = false;
+  }
+  {
+    name = "a port without a collection keeps the digest of its settings alone";
+    outcome =
+      let
+        bootloader_entry = entry: entry.adapter_name == "grub";
+        bootloader_entries = filter bootloader_entry machine.manifest;
+        digests = map (entry: entry.digest) bootloader_entries;
+      in
+      digests;
+    expectation = [
+      "95eddbc8b16effd30748f3da36c2ab5ffb0a834d895e56e1c08ea9ae13f61e26"
+    ];
+  }
+  {
     name = "two nodes with the same settings have the same digest";
     outcome =
       let
@@ -998,7 +1113,7 @@ in
     expectation = true;
   }
   {
-    name = "a dependency on a node that is left out is a dependency absence";
+    name = "a required node stated without an adapter is an adapter selection absence";
     outcome =
       (assembly {
         inherit (fixture) tree;
@@ -1018,14 +1133,14 @@ in
       }).errors;
     expectation = [
       {
-        variant = "dependency_absence";
+        variant = "adapter_selection_absence";
         path = [
           "flavors"
           "desktop"
           "startup"
-          "init"
+          "kernel"
+          "adapter"
         ];
-        dependency_name = "kernel";
         key = "flavors.(flavor).startup.kernel";
       }
     ];
@@ -1122,6 +1237,85 @@ in
           "contributions"
           0
         ];
+      }
+    ];
+  }
+  {
+    name = "an interface that breaks its structure reaches no dependent";
+    outcome = malformed_errors (_: {
+      interface.count = "three";
+    });
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "source"
+          "interface"
+          "count"
+        ];
+      }
+    ];
+  }
+  {
+    name = "a contribution that is no contribution is a type mismatch that reaches no receiver";
+    outcome = malformed_errors (_: {
+      interface.count = 3;
+      contributions = [ "line" ];
+    });
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "source"
+          "contributions"
+          0
+        ];
+      }
+    ];
+  }
+  {
+    name = "a contribution that breaks its reception reaches no receiver";
+    outcome = malformed_errors (ports: {
+      interface.count = 3;
+      contributions = [ (contribution ports.sink { line = 3; }) ];
+    });
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "source"
+          "contributions"
+          0
+          "line"
+        ];
+      }
+    ];
+  }
+  {
+    name = "a contribution without a receiver is a type mismatch at its receiver";
+    outcome = malformed_errors (_: {
+      interface.count = 3;
+      contributions = [ { line = 3; } ];
+    });
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "source"
+          "contributions"
+          0
+          "receiver"
+        ];
+      }
+    ];
+  }
+  {
+    name = "a result of an implementation that is no set is a type mismatch";
+    outcome = malformed_errors (_: "three");
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [ "source" ];
       }
     ];
   }

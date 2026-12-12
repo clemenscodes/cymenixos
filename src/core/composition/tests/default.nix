@@ -62,6 +62,36 @@ let
       bootloader = directory machine_port { };
     };
   });
+  double_tree = tree (scope {
+    flavors =
+      directory
+        (port {
+          adapters = cardinality.multiple "flavor";
+          adapter_cost = cost.reboot;
+          markers = [ authority.machine_marker ];
+        })
+        {
+          applications = scope {
+            terminal = directory (port {
+              adapters = cardinality.optional;
+              adapter_cost = cost.activation;
+              markers = [
+                authority.machine_marker
+                authority.account_marker
+              ];
+            }) { };
+          };
+        };
+    preferences = directory (
+      preferences_port
+      // {
+        binding = {
+          port = double_tree.ports.flavors;
+          marker = authority.account_marker;
+        };
+      }
+    ) { };
+  });
   error_variant = stated_error: {
     inherit (stated_error) variant key;
     expectation = stated_error.expectation or null;
@@ -99,6 +129,18 @@ in
         key = "preferences.(user).bootloader";
         expectation = "an account";
         finding = "the machine";
+      }
+    ];
+  }
+  {
+    name = "a port with both markers is an authority mismatch where either is admitted";
+    outcome = map error_variant (composition double_tree).errors;
+    expectation = [
+      {
+        variant = "authority_mismatch";
+        key = "flavors.(flavor).applications.terminal";
+        expectation = "the machine or an account";
+        finding = "the machine and an account";
       }
     ];
   }

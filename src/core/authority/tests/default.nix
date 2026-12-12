@@ -69,6 +69,64 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
+    name = "an authority of an account without the name of its account is an error";
+    outcome = authority.configuration_errors {
+      authority = {
+        variant = "authority";
+        name = "account";
+      };
+      preferences.alice = { };
+    };
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "authority"
+          "account_name"
+        ];
+        expectation = "the name of an account";
+        finding = "nothing";
+      }
+    ];
+  }
+  {
+    name = "an authority whose name is no text is an error";
+    outcome = authority.configuration_errors {
+      authority = {
+        variant = "authority";
+        name = 3;
+      };
+    };
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [ "authority" ];
+        expectation = "the authority of an account";
+        finding = "the authority without a name";
+      }
+    ];
+  }
+  {
+    name = "preferences that are no set of entries are an error";
+    outcome = authority.configuration_errors {
+      authority = authority.account "alice";
+      preferences = [ "alice" ];
+    };
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [ "preferences" ];
+        expectation = "the preferences by the names of accounts";
+        finding = "a list";
+      }
+    ];
+  }
+  {
+    name = "a configuration that is no set of keys is an error";
+    outcome = variants (authority.configuration_errors "alice");
+    expectation = [ "type_mismatch" ];
+  }
+  {
     name = "a configuration of an account reaches no port of the machine";
     outcome = authority.configuration_errors {
       authority = authority.account "alice";

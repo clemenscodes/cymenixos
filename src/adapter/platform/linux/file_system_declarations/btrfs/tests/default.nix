@@ -118,6 +118,15 @@ in
 [
   {
     name =
+      "a btrfs hands the bootloader its mounts as mounts of the initramfs, "
+      + "so nothing of the start waits for them";
+    outcome =
+      map (file_system: file_system.mount_plan)
+        (head (filter bootloader_presence identified.contributions)).value.file_systems;
+    expectation = [ "initramfs" ];
+  }
+  {
+    name =
       "a btrfs of a declared UUID is created, written and converted with it, migrated to it"
       + " where it has another, and found by it";
     outcome = {
@@ -242,6 +251,7 @@ in
       format = "btrfs";
       device = "PARTUUID=5f39a1fb";
       mount_point = "/";
+      mount_plan = "initramfs";
       subvolumes = {
         home.mount_point = "/home";
         logs.mount_point = "/var/log";

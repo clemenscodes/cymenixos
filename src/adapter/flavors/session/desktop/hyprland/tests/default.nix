@@ -13,7 +13,7 @@ let
     filling
     type
     ;
-  inherit (cymenixos.packages) writeText;
+  inherit (cymenixos.packages) lib writeText;
   fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   hyprland = cymenixos.tree.nodes."flavors/session/desktop".adapters.hyprland;
   desktop_node = node_settings: { adapter = "hyprland"; } // node_settings;
@@ -209,13 +209,17 @@ let
       collections.wallpapers = directory;
     };
   };
-  wallpaper_text =
-    desktop: extension:
+  program_text =
+    name: desktop: extension:
     let
       programs = values { inherit desktop extension; } [ "programs" ];
-      wallpaper_presence = program: program.name == "random-wallpaper";
+      name_presence = program: program.name == name;
     in
-    (head (filter wallpaper_presence programs)).text;
+    (head (filter name_presence programs)).text;
+  wallpaper_text = program_text "random-wallpaper";
+  rotation_text = program_text "wallpaper" default_node { };
+  wallpaper_presence =
+    pattern: match pattern (wallpaper_text default_node { }) != null;
   wallpaper_directory =
     extension:
     match ".*wallpapers=\"[$]HOME/([^\"]*)\".*" (
@@ -346,19 +350,22 @@ let
 in
 [
   {
-    name = "hyprland places its configuration, its language server file and its portals";
+    name =
+      "hyprland places its configuration and its language server file, and no preference of"
+      + " the portals, which the port of the portals declares";
     outcome = map entry_path (desktop_values default_node [ "files" ]);
     expectation = [
       ".config/hypr/hyprland.lua"
       ".config/hypr/.luarc.json"
-      ".config/xdg-desktop-portal/hyprland-portals.conf"
-      ".config/xdg-desktop-portal/portals.conf"
     ];
   }
   {
-    name = "hyprland installs the programs of its wallpapers, its light and its clipboard";
+    name =
+      "hyprland installs hyprctl and the programs of its wallpapers, its light and its"
+      + " clipboard";
     outcome = map program_name (desktop_values default_node [ "programs" ]);
     expectation = [
+      "hyprland"
       "brightnessctl"
       "hyprsunset"
       "awww"
@@ -384,6 +391,50 @@ in
       media_types = [ ];
       display_protocol = "wayland";
     };
+  }
+  {
+    name =
+      "hyprland refuses two bindings of one chord, whatever the order of their modifiers,"
+      + " since it would run both";
+    outcome =
+      let
+        binding = modifiers: command: {
+          chord = {
+            inherit modifiers;
+            key = "t";
+          };
+          inherit command;
+        };
+      in
+      lib.unique (
+        map cymenixos.error.description
+          (desktop_instance {
+            desktop = desktop_node {
+              key_bindings = [
+                (binding [
+                  "SUPER"
+                  "CTRL"
+                ] "first")
+                (binding [
+                  "CTRL"
+                  "SUPER"
+                ] "second")
+              ];
+            };
+          }).errors
+      );
+    expectation = [
+      (
+        "preferences.alice.flavors.console.session.desktop.key_bindings: expected one binding"
+        + " for each chord, since Hyprland runs every binding of a chord, found several bindings"
+        + " of CTRL + SUPER + T"
+      )
+      (
+        "preferences.bob.flavors.console.session.desktop.key_bindings: expected one binding"
+        + " for each chord, since Hyprland runs every binding of a chord, found several bindings"
+        + " of CTRL + SUPER + T"
+      )
+    ];
   }
   {
     name = "the package of hyprland is a derivation, never a text";
@@ -425,6 +476,7 @@ in
     name = "the display of the lid adds the program that handles the lid";
     outcome = map program_name (desktop_values lid_node [ "programs" ]);
     expectation = [
+      "hyprland"
       "brightnessctl"
       "hyprsunset"
       "awww"
@@ -639,6 +691,33 @@ in
       [ "" ]
       [ "/walls" ]
     ];
+  }
+  {
+    name = "the wallpapers are the images of their directories alone";
+    outcome = map wallpaper_presence [
+      ".*[(] -iname '[*][.]bmp' -o [^)]*-iname '[*][.]png' -o [^)]*[)].*"
+      ".*README.*"
+    ];
+    expectation = [
+      true
+      false
+    ];
+  }
+  {
+    name = "the wait for the daemon of the wallpapers ends after ten seconds";
+    outcome = wallpaper_presence ".*-ge 100 ];[^:]*error: random-wallpaper: .*";
+    expectation = true;
+  }
+  {
+    name = "a wallpaper that awww cannot show leaves the next one its turn";
+    outcome = wallpaper_presence ".*if awww img [^;]*; then.*not shown.*done <<< .*";
+    expectation = true;
+  }
+  {
+    name = "the rotation of the wallpapers survives a wallpaper that fails";
+    outcome =
+      match ".*if ! random-wallpaper; then.*sleep 3600.*" rotation_text != null;
+    expectation = true;
   }
   {
     name = "a desktop needs no sound of its person";

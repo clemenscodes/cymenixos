@@ -11,6 +11,7 @@ let
     concatStringsSep
     dirOf
     filter
+    foldl'
     genList
     hashString
     head
@@ -23,8 +24,12 @@ let
   inherit (cymenixos.packages) lib;
   inherit (lib)
     concatMapStrings
+    hasPrefix
+    hasSuffix
     optional
+    optionals
     optionalString
+    removeSuffix
     unique
     ;
   inherit (cymenixos) contribution structure type;
@@ -56,6 +61,40 @@ let
         + " the volume_identifier of vfat or the pool of ZFS, by which GRUB finds it";
       finding = "the file system at ${mount_point} without an identity";
     };
+  placement_error =
+    path: cover:
+    cymenixos.error.mismatch.type {
+      path = [
+        "files"
+        "mount_point"
+      ];
+      expectation = "the mount point of the file system that contains ${path}";
+      finding = "another mount point, while ${path} is in the file system at ${cover}";
+    };
+  mount_path =
+    path: if path != "/" && hasSuffix "/" path then removeSuffix "/" path else path;
+  mount_cover =
+    file_systems: path:
+    let
+      cover_presence =
+        mount_point:
+        mount_point != null
+        && (
+          mount_point == "/" || path == mount_point || hasPrefix "${mount_point}/" path
+        );
+      mount_points = map (
+        file_system:
+        let
+          mount_point = file_system.mount_point or null;
+        in
+        if mount_point == null then null else mount_path mount_point
+      ) file_systems;
+      cover_points = filter cover_presence mount_points;
+      deeper_point =
+        deepest: point:
+        if stringLength point > stringLength deepest then point else deepest;
+    in
+    foldl' deeper_point "/" cover_points;
   firmware_entry_error =
     flavor:
     cymenixos.error.mismatch.type {
@@ -104,6 +143,11 @@ let
       fi
       echo "The firmware offers no setup that GRUB can open."
       sleep 5
+    }
+  '';
+  restart_text = ''
+    menuentry "Restart" --id restart {
+      reboot
     }
   '';
   indented_line = line: "  ${line}\n";
@@ -178,10 +222,21 @@ let
     }:
     let
       inherit (node) files menu;
+      file_systems = contribution.values [ "file_systems" ] contributions;
       boot_reading = file_reading {
-        file_systems = contribution.values [ "file_systems" ] contributions;
+        inherit file_systems;
         inherit (files) mount_point;
       };
+      placed_paths = unique [
+        files.directory
+        (dirOf menu_path)
+      ];
+      misplaced_paths = filter (
+        path: mount_cover file_systems path != mount_path files.mount_point
+      ) placed_paths;
+      placement_errors = optionals (file_systems != [ ]) (
+        map (path: placement_error path (mount_cover file_systems path)) misplaced_paths
+      );
       file_root = boot_reading.root;
       driver_names = map baseNameOf boot_reading.images;
       driver_confirmation_presence = driver_names == confirmed_drivers;
@@ -290,6 +345,26 @@ let
       firmware_entry_steps =
         map firmware_entry_step (attrValues firmware_entry_parts)
         ++ firmware_entry_removal_steps;
+      early_archive_errors =
+        optional (firmware_entry_parts != { } && early_files != [ ])
+          (
+            cymenixos.error.mismatch.type {
+              path = [ "firmware_entries" ];
+              expectation =
+                "a firmware start without early files, since the firmware hands its kernel the"
+                + " initramfs alone and never the archive of early files";
+              finding = "a firmware start beside early files";
+            }
+          );
+      database_errors =
+        optional (efi_enrollment != null && efi_enrollment.certificates == [ ])
+          (
+            cymenixos.error.mismatch.type {
+              path = [ "enrollment" ];
+              expectation = "a db with the certificate that signs the start";
+              finding = "a db without a certificate, which would refuse every start";
+            }
+          );
       firmware_entry_errors =
         if firmware_entry_presence then
           [ ]
@@ -305,8 +380,14 @@ let
         boot_directory = files.directory;
       };
       firmware_setup_count = if firmware_setup then 1 else 0;
-      leading_count = length settings.submenus + firmware_setup_count;
-      fallback_indices = genList (index: toString (leading_count + index + 1)) 9;
+      restart_index = length settings.submenus + firmware_setup_count;
+      leading_count = restart_index + 1;
+      fallback_indices = genList (index: toString (leading_count + index + 1)) 9 ++ [
+        (toString restart_index)
+      ];
+      next_fallback = concatStringsSep " " (
+        [ (toString leading_count) ] ++ fallback_indices
+      );
       fallback_line = "set fallback=\"${concatStringsSep " " fallback_indices}\"\n";
       default_line = optionalString (leading_count != 0) ''
         set default=${toString leading_count}
@@ -349,14 +430,22 @@ let
         predecessors = [ "activation" ] ++ measured_names ++ driver_placement_names;
       };
       signature_names = map (step: step.name) signature_part.steps;
+      link_program = packages.writeShellApplication {
+        name = "boot-link";
+        runtimeInputs = [ packages.coreutils ];
+        text = ''
+          mount_point="$1"
+          if [ "$(stat --file-system --format %T "$mount_point")" = msdos ]; then
+            echo "boot-link: $mount_point is FAT, which knows no link"
+            exit 0
+          fi
+          ln --symbolic --no-dereference --force . "$mount_point/boot"
+        '';
+      };
       link_steps = optional (files.mount_point != "/") (
-        process.program_step "boot_link" "${packages.coreutils}/bin/ln"
+        process.program_step "boot_link" "${link_program}/bin/boot-link"
           [
-            "--symbolic"
-            "--no-dereference"
-            "--force"
-            "."
-            "${files.mount_point}/boot"
+            files.mount_point
           ]
           [ "activation" ]
       );
@@ -378,12 +467,14 @@ let
               exchange_keys
               platform_key
               ;
+            inherit efi_loader;
+            predecessors = [ "activation" ] ++ signature_names;
           }).steps;
       signature_steps =
         measured_steps
-        ++ enrollment_steps
         ++ driver_placement_steps
         ++ signature_part.steps
+        ++ enrollment_steps
         ++ firmware_entry_steps
         ++ driver_registration_steps
         ++ verification_check_steps;
@@ -395,15 +486,26 @@ let
           start = [ environment_step ] ++ attempt_steps ++ verification_start_steps;
         };
       };
-      environment_path = "${dirOf menu_path}/grubenv";
-      environment_location = menu_location environment_path;
+      environment_presence_on_system = efi_system_directory != null;
+      environment_path =
+        if environment_presence_on_system then
+          "${efi_system_directory}/EFI/cymenixos/grubenv"
+        else
+          "${dirOf menu_path}/grubenv";
+      environment_location =
+        if environment_presence_on_system then
+          "($loader_device)/EFI/cymenixos/grubenv"
+        else
+          menu_location environment_path;
       environment_header = "# GRUB Environment Block\nnext_entry=\n";
       environment_filler = genList (_: "#") (1024 - stringLength environment_header);
       empty_environment = packages.writeText "grubenv" (
         environment_header + concatStringsSep "" environment_filler
       );
       environment_predecessors =
-        if files.mount_point == "/" || boot_reading.mount_plan == "initramfs" then
+        if environment_presence_on_system then
+          [ (storage.mount_step_name efi_system_directory) ]
+        else if files.mount_point == "/" || boot_reading.mount_plan == "initramfs" then
           [ "activation" ]
         else
           [ (storage.mount_step_name files.mount_point) ];
@@ -411,7 +513,8 @@ let
         name = "boot-environment";
         runtimeInputs = [ packages.coreutils ];
         text = ''
-          if [ -d "${dirOf environment_path}" ]; then
+          if [ -d "${dirOf (dirOf environment_path)}" ]; then
+            mkdir --parents "${dirOf environment_path}"
             cp ${empty_environment} "${environment_path}"
           fi
         '';
@@ -445,7 +548,12 @@ let
           environment_predecessors;
     in
     {
-      errors = firmware_entry_errors ++ firmware_collision_errors;
+      errors =
+        placement_errors
+        ++ firmware_entry_errors
+        ++ firmware_collision_errors
+        ++ early_archive_errors
+        ++ database_errors;
       menu_search_path = menu_location menu_path;
       menu_search_hint = boot_reading.boot_device;
       menu_search_identity = boot_reading.identity;
@@ -461,7 +569,8 @@ let
             + default_line
             + look.text
             + concatMapStrings submenu_text settings.submenus
-            + optionalString firmware_setup firmware_setup_text;
+            + optionalString firmware_setup firmware_setup_text
+            + restart_text;
           entry_template = ''
             menuentry "@title@" --id @identifier@ {
             ${start_text}}
@@ -472,10 +581,10 @@ let
           '';
           selection_template = ''
             set default="@default@"
-            set fallback=
             load_env --file ${environment_location} --skip-sig next_entry
             if [ -n "''${next_entry}" ]; then
               set default="''${next_entry}"
+              set fallback="${next_fallback}"
               set next_entry=
               save_env --file ${environment_location} next_entry
             fi

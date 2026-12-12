@@ -275,4 +275,15 @@ in
       "/home/alice/.local/share/sync/gdrive"
     ];
   }
+  {
+    name = "the unmount kills what ignores its termination after 10s and gives up after 15s";
+    outcome =
+      let
+        bound =
+          ".*-ge 15 ]; then\n *echo \"error: unmount-gdrive: [^\n]*\n *exit 1\n.*"
+          + "-eq 10 ]; then\n *if fuser --kill --mount \"[$]storage\"; then\n.*";
+      in
+      match bound (program_text default_programs "unmount-gdrive") != null;
+    expectation = true;
+  }
 ]

@@ -35,6 +35,7 @@ let
     isList
     isString
     length
+    match
     toJSON
     ;
   inherit (type) attribute_set_presence member;
@@ -437,16 +438,24 @@ let
         index:
         let
           adapter_name = elemAt selection index;
+          preceding_names = genList (elemAt selection) index;
         in
-        if hasAttr adapter_name adapters then
-          [ ]
-        else
+        if !(hasAttr adapter_name adapters) then
           [
             (error.absence.adapter {
               path = path ++ [ index ];
               inherit key adapter_name;
             })
-          ];
+          ]
+        else if elem adapter_name preceding_names then
+          [
+            (error.collision.selection {
+              path = path ++ [ index ];
+              inherit key adapter_name;
+            })
+          ]
+        else
+          [ ];
     in
     if selection == null then
       [ ]
@@ -460,33 +469,43 @@ let
       ]
     else
       concatMap name_errors indices;
-  selection_field_presence =
-    field:
+  typed_name_items =
+    variant: walk_item: structure:
     let
-      option_selection_presence =
-        field.type.variant == "option" && field.type.element.variant == "selection";
+      arguments = {
+        type = structure;
+        value = settings_value structure walk_item.value;
+        inherit (walk_item) path;
+      };
+      walked_items =
+        if walk_item.extent == "stated_fields" then
+          type.items arguments
+        else
+          type.filled_items arguments;
+      name_presence =
+        walked_item: walked_item.type.variant == variant && isString walked_item.value;
     in
-    field.type.variant == "selection" || option_selection_presence;
+    filter name_presence walked_items;
   selection_field_errors =
     walk_item:
     let
       inherit (walk_item.tree_node) port key;
-      inherit (port.settings) fields;
       names = selection_names walk_item;
-      stated_text = name: isString (walk_item.value.${name} or null);
-      stated_selection_field =
-        name: selection_field_presence fields.${name} && stated_text name;
-      unselected_presence = name: !(elem walk_item.value.${name} names);
-      selection_fields = filter stated_selection_field (attrNames fields);
+      unselected_presence = walked_item: !(elem walked_item.value names);
+      selection_items = typed_name_items "selection" walk_item port.settings;
       absence_error =
-        field_name:
+        walked_item:
         error.absence.selection {
-          path = walk_item.path ++ [ field_name ];
+          inherit (walked_item) path;
           inherit key;
-          adapter_name = walk_item.value.${field_name};
+          adapter_name = walked_item.value;
         };
     in
-    map absence_error (filter unselected_presence selection_fields);
+    map absence_error (filter unselected_presence selection_items);
+  required_selection_presence =
+    walk_item:
+    walk_item.tree_node.port.adapters.name == "required"
+    && walk_item.extent == "every_field";
   selection_errors =
     walk_item:
     let
@@ -496,6 +515,8 @@ let
     in
     if list_port_presence walk_item.tree_node then
       list_selection_errors walk_item
+    else if selection == null && required_selection_presence walk_item then
+      [ (error.absence.adapter_selection { inherit path key; }) ]
     else if selection == null then
       [ ]
     else if !(isString selection) then
@@ -564,33 +585,48 @@ let
     ++ selection_errors walk_item
     ++ selection_field_errors walk_item
     ++ adapters_errors walk_item;
-  entry_field_presence =
-    field:
-    let
-      option_entry_presence =
-        field.type.variant == "option" && field.type.element.variant == "entry";
-    in
-    field.type.variant == "entry" || option_entry_presence;
   entry_absence_errors =
     walk_item:
     let
       inherit (walk_item.tree_node) port key;
       names = entry_names walk_item;
-      inherit (port.collection) fields;
-      stated_text = name: isString (walk_item.value.${name} or null);
-      stated_entry_field =
-        name: entry_field_presence fields.${name} && stated_text name;
-      unknown_entry_presence = name: !(elem walk_item.value.${name} names);
-      entry_fields = filter stated_entry_field (attrNames fields);
+      unknown_entry_presence = walked_item: !(elem walked_item.value names);
+      entry_items = typed_name_items "entry" walk_item port.collection;
       absence_error =
-        field_name:
+        walked_item:
         error.absence.entry {
-          path = walk_item.path ++ [ field_name ];
+          inherit (walked_item) path;
           inherit key;
-          entry_name = walk_item.value.${field_name};
+          entry_name = walked_item.value;
         };
     in
-    map absence_error (filter unknown_entry_presence entry_fields);
+    map absence_error (filter unknown_entry_presence entry_items);
+  separator_presence = name: match ".*[.].*" name != null;
+  entry_name_error =
+    path: key: entry_name:
+    error.mismatch.entry_name {
+      path = path ++ [ entry_name ];
+      inherit key entry_name;
+    };
+  entry_name_errors =
+    walk_item:
+    let
+      inherit (walk_item.tree_node) key;
+      separated_names = filter separator_presence (entry_names walk_item);
+    in
+    map (entry_name_error walk_item.path key) separated_names;
+  admitted_name_errors =
+    binding_node:
+    let
+      inherit (binding_node) port key;
+      inherit (port) admission;
+      setting_path = admission.port.path ++ [ admission.setting ];
+      separated_names = filter separator_presence (admitted_names port);
+    in
+    if admission == null then
+      [ ]
+    else
+      map (entry_name_error setting_path key) separated_names;
   admission_errors =
     walk_item:
     let
@@ -651,6 +687,7 @@ let
           entry_absence_errors walk_item ++ empty_collection_errors walk_item;
     in
     structure_errors extent collection_structure stated_settings path
+    ++ entry_name_errors walk_item
     ++ entry_collision_errors walk_item
     ++ admission_errors walk_item
     ++ entry_errors;
@@ -767,7 +804,9 @@ let
     entry_names = entry_name_record walk_item.entries;
   };
   realized_items = walk_items ++ binding_items;
-  configuration_errors = concatMap item_errors walk_items;
+  configuration_errors =
+    concatMap item_errors walk_items
+    ++ concatMap admitted_name_errors admitted_binding_nodes;
   binding_errors = concatMap item_errors binding_items;
 in
 {

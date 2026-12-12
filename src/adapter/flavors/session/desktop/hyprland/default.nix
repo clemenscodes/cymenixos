@@ -3,6 +3,10 @@ let
   inherit (builtins)
     any
     concatStringsSep
+    filter
+    groupBy
+    lessThan
+    sort
     readFile
     replaceStrings
     toJSON
@@ -21,7 +25,9 @@ let
     writeText
     ;
   inherit (lib)
+    attrNames
     defaultTo
+    length
     optional
     optionals
     optionalString
@@ -66,6 +72,20 @@ let
     position = field positions { default = "free_position"; };
     opacity = field (type.option type.text) { default = null; };
   };
+  image_extensions = [
+    "bmp"
+    "gif"
+    "jpeg"
+    "jpg"
+    "png"
+    "pnm"
+    "tga"
+    "tif"
+    "tiff"
+    "webp"
+  ];
+  image_name = extension: "-iname '*.${extension}'";
+  image_names = concatStringsSep " -o " (map image_name image_extensions);
   wallpaper_program =
     wallpaper_directory: collection:
     writeShellApplication {
@@ -78,16 +98,32 @@ let
       text = ''
         wallpapers="$HOME/${wallpaper_directory}"
         mkdir --parents "$wallpapers"
+        attempts=0
         until awww query > /dev/null; do
+          attempts=$((attempts + 1))
+          if [ "$attempts" -ge 100 ]; then
+            echo "error: random-wallpaper: awww-daemon not ready after 10s" >&2
+            exit 1
+          fi
           sleep 0.1
         done
-        wallpaper="$(find "$wallpapers" ${collection} -mindepth 1 -maxdepth 1 \
-          -not -name random -not -name README.md \( -type f -o -type l \) -printf '%p\n' |
-          shuf --head-count 1)"
-        if [ -n "$wallpaper" ]; then
+        candidates="$(find "$wallpapers" ${collection} -mindepth 1 -maxdepth 1 \
+          \( -type f -o -type l \) \( ${image_names} \) \
+          -printf '%p\n' | shuf)"
+        while IFS= read -r wallpaper; do
+          if [ -z "$wallpaper" ]; then
+            continue
+          fi
           ln --symbolic --force "$wallpaper" "$wallpapers/random"
-          awww img "$wallpapers/random"
-          echo "random-wallpaper: set $wallpaper"
+          if awww img "$wallpapers/random"; then
+            echo "random-wallpaper: set $wallpaper"
+            exit 0
+          fi
+          echo "error: random-wallpaper: $wallpaper not shown" >&2
+        done <<< "$candidates"
+        if [ -n "$candidates" ]; then
+          echo "error: random-wallpaper: no wallpaper shown" >&2
+          exit 1
         fi
       '';
     };
@@ -101,7 +137,9 @@ let
       ];
       text = ''
         while true; do
-          random-wallpaper
+          if ! random-wallpaper; then
+            echo "error: wallpaper: random-wallpaper exited with an error" >&2
+          fi
           sleep 3600
         done
       '';
@@ -177,6 +215,27 @@ let
       properties = concatStringsSep "" (rule_properties rule);
     in
     "hl.window_rule({ ${match}${properties} })";
+  chord_text =
+    binding:
+    let
+      inherit (binding) chord;
+      modifiers = sort lessThan chord.modifiers;
+    in
+    concatStringsSep " + " (modifiers ++ [ (lib.toUpper chord.key) ]);
+  collision_error =
+    chord:
+    cymenixos.error.mismatch.type {
+      path = [ "key_bindings" ];
+      expectation = "one binding for each chord, since Hyprland runs every binding of a chord";
+      finding = "several bindings of ${chord}";
+    };
+  collision_errors =
+    bindings:
+    let
+      chord_groups = groupBy chord_text bindings;
+      collision_presence = chord: length chord_groups.${chord} > 1;
+    in
+    map collision_error (filter collision_presence (attrNames chord_groups));
   binding_flags =
     binding:
     optional (binding.repetition == "repeated_activation") "repeating = true"
@@ -218,10 +277,6 @@ let
   hypr_file = name: source: {
     path = ".config/hypr/${name}";
     inherit source;
-  };
-  portal_file = name: {
-    path = ".config/xdg-desktop-portal/${name}";
-    source = "${./foreign_code + "/${name}"}";
   };
 in
 adapter {
@@ -389,6 +444,7 @@ adapter {
         workspace.library = [ "${package}/share/hypr/stubs" ];
       });
       programs = [
+        package
         brightnessctl
         hyprsunset
         awww
@@ -401,12 +457,11 @@ adapter {
       files = [
         (hypr_file "hyprland.lua" "${configuration}")
         (hypr_file ".luarc.json" "${language_server_configuration}")
-        (portal_file "hyprland-portals.conf")
-        (portal_file "portals.conf")
       ];
     in
     {
-      errors = cursor_concern.errors ++ theme_concern.errors;
+      errors =
+        cursor_concern.errors ++ theme_concern.errors ++ collision_errors bindings;
       interface = {
         application = {
           command = "${package}/bin/Hyprland";

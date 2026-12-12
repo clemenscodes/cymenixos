@@ -5,7 +5,9 @@ group of LVM, named by the `name` of the subpool, on a partition or on a volume,
 volumes `lvm vgchange` activates in the initramfs as the block device step `subpool <place>`, once
 the device below it is there: after the step `implementation.subpool` of `src/core/storage` hands
 it, the step that opens its partition, the step `volume <place>` of the volume it lives on, or else
-the marker `device_preparation`, which follows the device manager. For every volume it adds the step
+the marker `device_preparation`, which follows the device manager. The activation is retried
+while a device of the group has not appeared yet, as the import of a pool of ZFS and the unlocking
+are. For every volume it adds the step
 `volume <place>`, which waits for the device of the volume, opened where the volume is
 `ciphertext`, so a subpool on that volume follows it, and it contributes every `ciphertext` volume
 to the unlocking with its device below `/dev/mapper`.
@@ -36,13 +38,17 @@ The group keeps its `overhead`, the first megabyte and one extent, for itself, s
 file fills the rest of the file always fits. The identifiers of the group, its physical volume and
 its volumes are random.
 
-A volume without a size takes the rest of the group, so a second one is an error at its `size`. A
+A volume without a size takes the rest of the group, so a second one is an error at its `size`, and
+so is one beside a volume with a rule of `growth`, which would find no free extent to grow into. A
 size that ends in `%`, such as `80%`, is that share of the whole group, `lvcreate --extents 80%VG`,
 so one declaration fits disks of every size and leaves the rest free for the growth of the volumes.
 
 Its `installation` states `lvm-probe`, which finds a physical volume of LVM on every device it
-receives through `signature-probe`, refuses one of another group, and lists every volume of the
-group, `lvm-creation`, which creates the physical volumes, the group and every missing volume,
+receives through `signature-probe`, refuses one of another group, finds one of no group
+incomplete, and lists every volume of the
+group, `lvm-creation`, which creates the physical volumes, the group, adds every physical volume
+of no group to an existing group with `vgextend` and prints `lvm-creation: <device> added to group
+<group>`, and creates every missing volume,
 every volume with a size first and the rest of the group last, `lvm-opening`, which activates the
 group, `lvm-closing`, which deactivates it where it exists and prints `lvm-closing: <group>
 deactivated`, and `lvm-growth`, which grows every

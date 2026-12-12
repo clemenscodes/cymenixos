@@ -4,7 +4,16 @@ The check of a configuration against a tree. A configuration is a set nested by 
 tree. A node states the settings of its port, `adapter`, the name of the adapter it selects among
 the adapters beneath its port, `adapters`, the settings of each adapter under its name, and the
 keys below it. A collection, the key of a port with an entry, states its settings and its entries
-by their names, and a setting of the type `type.entry` names one of them. The settings of a port,
+by their names, and a setting of the type `type.entry` names one of them, wherever it is in the
+settings of the collection and also where it keeps its default. The name of an entry contains no
+dot, since the text of the path of an instance joins its keys with dots, so `pools."a.b"` and
+`pools.a.b` would be one instance; such a name is an `entry_name_mismatch`, and so is a name the
+setting of an admission states. A node of a port whose cardinality is `required` selects its
+adapter, and a node that selects none is an `adapter_selection_absence` at its `adapter`. A node of
+a port of a list of adapters names every adapter once, and a name it repeats is a
+`selection_collision` at its index. A setting of the type `type.selection` names one of the adapters
+the node selects, wherever it is in the settings of the port and also where it keeps its default.
+The settings of a port,
 of a collection and of every adapter the node states or selects meet their structure and every
 specification of it, so the adapter a node selects is checked even where the node states no
 settings for it.

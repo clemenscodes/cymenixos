@@ -14,4 +14,7 @@ refuses such a change. A secret, such as a key file, is copied with the mode 040
 directories the adapter creates with the mode 0700. A copy, such as the repository of a flake,
 keeps every directory, file and link of its source with its mode, and a link stays a link; its
 ownership is either the owner and the group of the source, or the identifier of an account as
-owner and as group, which every entry of the copy receives.
+owner and as group, which every entry of the copy receives, together with the home of that account:
+every directory that the copy creates on its way to its target and that is within that home,
+the home itself among them with the mode 0700, belongs to the account as well, so a copy into a
+home on a fresh disk never leaves a directory of that home to root.

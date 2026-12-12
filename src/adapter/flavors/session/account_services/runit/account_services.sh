@@ -15,12 +15,9 @@ if [ -d "$account_home/$home_services" ]; then
   account_directory="$account_home/$home_services"
 fi
 session_environment=""
-for service in "$session_dir"/*/; do
-  if [ -d "$service/env" ]; then
-    session_environment="$service/env"
-    break
-  fi
-done
+if [ -d "$XDG_RUNTIME_DIR/session_environment" ]; then
+  session_environment="$XDG_RUNTIME_DIR/session_environment"
+fi
 declared_login_names=" "
 declared_session_names=" "
 for definition in "$machine_root"/* "$account_directory"/* \
@@ -69,7 +66,11 @@ for definition in "$machine_root"/* "$account_directory"/* \
   elif [ -n "$previous_revision" ] && [ "$previous_revision" != "$revision" ] &&
     [ -p "$service/supervise/ok" ]; then
     case "$(sv status "$service")" in
-      run:*) sv -w 10 force-restart "$service" ;;
+      run:*)
+        if ! sv -w 10 force-restart "$service"; then
+          echo "account-services: $name did not restart within 10 seconds" >&2
+        fi
+        ;;
     esac
   fi
 done

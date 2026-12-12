@@ -22,6 +22,7 @@ let
   enrollment = structure "unlocking enrollment" {
     cards = structure.field (type.list enrollment_card) { };
     passphrase_source = structure.field (type.option type.text) { default = null; };
+    firmware_source = structure.field (type.option type.text) { default = null; };
     addition = structure.field type.text { };
   };
   installation = structure "unlocking installation" {

@@ -23,9 +23,12 @@ let
 in
 [
   {
-    name = "hyprpicker installs itself for its user";
+    name = "hyprpicker installs itself and the clipboard it copies into for its user";
     outcome = map fixture.program_name (values [ "programs" ]);
-    expectation = [ "hyprpicker" ];
+    expectation = [
+      "hyprpicker"
+      "wl-clipboard"
+    ];
   }
   {
     name = "hyprpicker picks a color with the super key and U";
@@ -34,7 +37,7 @@ in
       {
         modifiers = [ "SUPER" ];
         key = "U";
-        command = "hyprpicker";
+        command = "hyprpicker --autocopy";
       }
     ];
   }

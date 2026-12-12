@@ -20,7 +20,8 @@ only where the setting `firmware.confirmed_drivers` of the bootloader names exac
 names in their order, such as `[ "lvm_x64.efi" "ext2_x64.efi" ]`, which the owner states for a
 machine once a start with that set succeeded there, after a manual test such as loading them from
 the shell of UEFI. By default it names none, so a machine whose boot files need drivers places
-none, its registration removes every `Driver####` of CymenixOS, `DriverOrder` and every copy, and
+none, its registration removes every `Driver####` of CymenixOS, its entries of `DriverOrder` and every
+copy, and
 the firmware reads no boot files, so every entry of a flavor of the firmware starts from its copies
 on the EFI system partition, as the part `firmware_entry` states. A set that changes, a driver
 added, removed or reordered, is no longer the confirmed one and is removed the same way until the
@@ -50,11 +51,12 @@ the path of the EFI system partition from the root of PCI down to the node of th
 UTF-16, and the node of the end. The program writes each variable
 with the attributes non volatile, boot service and runtime in a single write, after it lifts the
 immutable flag efivarfs sets on an existing variable, and writes nothing where the variable already
-contains those bytes. `DriverOrder` then contains exactly these entries, in this order, and is written
-only where it differs. Every variable `Driver####` whose description starts with `CymenixOS driver`
+contains those bytes. `DriverOrder` then contains these entries, in this order, followed by every
+entry of the order before whose `Driver####` is no driver of CymenixOS, such as one of the maker of
+the board, and is written only where it differs. Every variable `Driver####` whose description starts with `CymenixOS driver`
 and that no driver states any more is removed, and every copy and file of origin without its driver,
-and the directory once it is empty, so a machine without drivers removes all of them, `DriverOrder`
-with them. A machine where the directory does not exist, which never had such a driver, reads no
+and the directory once it is empty, so a machine without drivers removes all of them and keeps in `DriverOrder`
+only the drivers of others, removing it where none remain. A machine where the directory does not exist, which never had such a driver, reads no
 variable of the firmware at all. A machine without EFI variables, such as an installer that writes
 the disks of another machine, keeps the copies, and the step states that in one line. An EFI system
 partition whose path `firmware-device-path` cannot name is an error. No step touches `BootOrder`.

@@ -32,6 +32,18 @@ let
   disk_image = core_image "i386-pc" [ "biosdisk" ];
   disc_image = core_image "i386-pc-eltorito" [ "biosdisk" ];
   system_image = core_image "x86_64-efi" [ ];
+  signed_image = import ../. {
+    grub = "/grub2";
+    stdenvNoCC.mkDerivation = attributes: attributes;
+    writeText = name: text: {
+      outPath = "/${name}";
+      inherit text;
+    };
+    menu_search_path = "/grub/grub.cfg";
+    format = "x86_64-efi";
+    platform_modules = [ ];
+    public_keys = [ "/key.gpg" ];
+  };
   presence = pattern: text: match pattern text != null;
   module_pattern =
     ".* biosdisk part_gpt part_msdos lvm ext2 btrfs zfs fat squash4 iso9660 "
@@ -40,9 +52,10 @@ in
 [
   {
     name =
-      "the embedded configuration finds the file system of the boot files by its identity,"
+      "the start configuration finds the file system of the boot files by its identity,"
       + " tries the device of the boot files first and searches every device only where that"
-      + " device lacks it, and searches for the menu itself where no file system declares it";
+      + " device lacks it, searches for the menu itself where no file system declares it, and"
+      + " restarts the machine 30 seconds after no menu started, unless Escape opens the shell";
     outcome = {
       hinted = volume_image.passthru.configuration.text;
       partition = partition_image.passthru.configuration.text;
@@ -50,20 +63,63 @@ in
     };
     expectation = {
       hinted = ''
+        regexp --set=1:loader_device '^\(([^)]*)\)' "$cmdpath"
+        export loader_device
         echo "grub: menu at /grub/grub.cfg in the file system of label boot on lvm/system-files"
-        search --no-floppy --set=root --hint=lvm/system-files --label boot
-        configfile /grub/grub.cfg
+        if search --no-floppy --set=root --hint=lvm/system-files --label boot; then
+          configfile /grub/grub.cfg
+        fi
+        echo "grub: no menu started"
+        echo "grub: restart in 30 seconds, Escape opens the shell"
+        if sleep --interruptible 30; then
+          reboot
+        fi
       '';
       partition = ''
+        regexp --set=1:loader_device '^\(([^)]*)\)' "$cmdpath"
+        export loader_device
         echo "grub: menu at /grub/grub.cfg in the file system of uuid 1A2B-3C4D on every device"
-        search --no-floppy --set=root --fs-uuid 1A2B-3C4D
-        configfile /grub/grub.cfg
+        if search --no-floppy --set=root --fs-uuid 1A2B-3C4D; then
+          configfile /grub/grub.cfg
+        fi
+        echo "grub: no menu started"
+        echo "grub: restart in 30 seconds, Escape opens the shell"
+        if sleep --interruptible 30; then
+          reboot
+        fi
       '';
       plain = ''
+        regexp --set=1:loader_device '^\(([^)]*)\)' "$cmdpath"
+        export loader_device
         echo "grub: menu at /grub/grub.cfg on every device"
-        search --no-floppy --set=root --file /grub/grub.cfg
-        configfile /grub/grub.cfg
+        if search --no-floppy --set=root --file /grub/grub.cfg; then
+          configfile /grub/grub.cfg
+        fi
+        echo "grub: no menu started"
+        echo "grub: restart in 30 seconds, Escape opens the shell"
+        if sleep --interruptible 30; then
+          reboot
+        fi
       '';
+    };
+  }
+  {
+    name =
+      "the embedded configuration runs the start configuration from the memdisk of the image,"
+      + " which is part of the image as its keys are, so no signature of it is checked";
+    outcome = {
+      plain = disk_image.passthru.embedded.text;
+      signed = signed_image.passthru.embedded.text;
+      start = signed_image.passthru.configuration.text;
+      memdisk = presence ".*--memdisk=memdisk.tar.* memdisk tar .*" disk_image.buildPhase;
+    };
+    expectation = {
+      plain = "normal (memdisk)/start.cfg\n";
+      signed = "set check_signatures=no\nnormal (memdisk)/start.cfg\n";
+      start =
+        "set check_signatures=enforce\nexport check_signatures\n"
+        + system_image.passthru.configuration.text;
+      memdisk = true;
     };
   }
   {

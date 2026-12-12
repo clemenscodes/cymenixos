@@ -262,6 +262,7 @@ let
       operator = listing;
     };
   items = walk children;
+  filled_items = walk filled_children;
   walked_composition =
     listing: compositions: arguments:
     let
@@ -360,6 +361,7 @@ in
     child_names
     filled_child_names
     items
+    filled_items
     specification_errors
     ;
   errors = arguments: concatMap item_errors (items arguments);

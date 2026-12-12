@@ -23,6 +23,7 @@ let
   inherit (cymenixos)
     adapter
     contribution
+    plan_file
     ports
     process
     structure
@@ -80,33 +81,58 @@ let
     "--"
     "${colord}/libexec/colord"
   ];
-  server_start = writeShellApplication {
-    name = "cups-start";
-    runtimeInputs = [
-      cymenixos.packages.dbus
-      coreutils
-    ];
+  color_presence = writeShellApplication {
+    name = "color-manager-presence";
+    runtimeInputs = [ cymenixos.packages.dbus ];
     text = ''
-      color_presence() {
-        owner_reply=$(dbus-send --system --print-reply --dest=org.freedesktop.DBus \
-          /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner \
-          string:org.freedesktop.ColorManager)
-        case "$owner_reply" in
-          *"boolean true"*) return 0 ;;
-        esac
-        return 1
-      }
-      until color_presence; do
-        sleep 0.1
-      done
-      exec ${cups}/sbin/cupsd -f -c /etc/cups/cupsd.conf -s /etc/cups/cups-files.conf
+      owner_reply=$(dbus-send --system --print-reply --dest=org.freedesktop.DBus \
+        /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner \
+        string:org.freedesktop.ColorManager)
+      case "$owner_reply" in
+        *"boolean true"*) exit 0 ;;
+      esac
+      exit 1
     '';
+  };
+  presence_retry = {
+    interval.milliseconds = 100;
+    time_bound.milliseconds = 10000;
+  };
+  color_check =
+    process.invocation "${color_presence}/bin/color-manager-presence"
+      [ ];
+  color_step = process.step "color_manager" color_check {
+    retry = presence_retry;
+  };
+  server_invocation = process.invocation "${cups}/sbin/cupsd" [
+    "-f"
+    "-c"
+    "/etc/cups/cupsd.conf"
+    "-s"
+    "/etc/cups/cups-files.conf"
+  ];
+  server_plan = plan_file.executable "cups-start" {
+    steps = [ color_step ];
+    handoff = server_invocation;
+    rescue = server_invocation;
+  };
+  socket_check = process.invocation "${coreutils}/bin/test" [
+    "-S"
+    "/run/cups/cups.sock"
+  ];
+  socket_step = process.step "server_socket" socket_check {
+    retry = presence_retry;
+  };
+  helper_program = "${cups-pk-helper}/libexec/cups-pk-helper-mechanism";
+  helper_plan = plan_file.executable "cups-pk-helper-start" {
+    steps = [ socket_step ];
+    handoff = process.invocation helper_program [ ];
   };
   server_services = [
     {
       name = "cups";
       log.name = "cups";
-      invocation = process.invocation "${server_start}/bin/cups-start" [ ];
+      invocation = process.invocation "${server_plan}" [ ];
       dependencies = [ ports.flavors.services.message_bus ];
     }
     {
@@ -118,20 +144,10 @@ let
     {
       name = "cups-pk-helper";
       log.name = "cups-pk-helper";
-      invocation = process.invocation "${helper_start}/bin/cups-pk-helper-start" [ ];
+      invocation = process.invocation "${helper_plan}" [ ];
       dependencies = [ ports.flavors.services.message_bus ];
     }
   ];
-  helper_start = writeShellApplication {
-    name = "cups-pk-helper-start";
-    runtimeInputs = [ coreutils ];
-    text = ''
-      until [ -S /run/cups/cups.sock ]; do
-        sleep 0.1
-      done
-      exec ${cups-pk-helper}/libexec/cups-pk-helper-mechanism
-    '';
-  };
   discovery_invocation =
     process.invocation "${cups-browsed}/bin/cups-browsed"
       [ ];

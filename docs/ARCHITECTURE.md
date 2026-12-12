@@ -934,6 +934,7 @@ partitions.disk = {
         filesystem = {adapter = "vfat"; mount_point = "/boot";};
       };
       vault = {
+        size = "80%";
         encryption = "ciphertext";
         growth = {reserve = "8G"; step = "8G";};
         subpool = {
@@ -950,6 +951,10 @@ partitions.disk = {
   };
 };
 ```
+
+Every volume of a group where a volume grows states its size, since a volume without one takes
+every free extent and leaves its sibling no room to grow, and the evaluation refuses it. A volume
+without a size grows only alone in its group.
 
 Every place of the storage, a partition or a volume, is named by the path of its names, such as
 `system.disk.vault`, and the core decides what follows from it: the opened device of an encrypted
@@ -974,8 +979,9 @@ reads on LVM.
 2. Before a transition writes boot files, it computes the space they need. Boot files are named
    by their digest, so a kernel is on the volume once, however many generations use it. Where
    the space is short, the transition grows the volume by its rule `growth`, then removes the
-   oldest generations that its rule `retention` does not keep, and refuses before it writes
-   anything where the space is still short.
+   oldest generations that its rule `retention` does not keep, but never the generation before
+   the new one, which still starts the machine where the write of the new one fails, and refuses
+   before it writes anything where the space is still short.
 3. Every layer states its growth: the volume `lvextend` within its group, the opening
    `cryptsetup resize`, a subpool of ZFS `zpool online -e`, and the file system `resize2fs`,
    `btrfs filesystem resize max`, or for vfat, which grows only while unmounted, an unmount,
@@ -1053,12 +1059,12 @@ and no request accepts an unknown host key instead.
 one request, as the owner decided on 2026-12-04. It builds the generation, its closure and its
 system in memory, starts that system through kexec from the running machine, or continues in it
 where a stick of `memory_stick` or an earlier deployment started it, sends the closure, installs,
-and restarts. A machine with an interface of `system.hardware.network_interfaces` that wakes by
-`magic_packet` starts the installed system from a cold start instead: the system in memory, which
-arms the wake of the interfaces of the machine, powers off, and the deployment waits until it stops
-answering and sends the magic packet to the hardware address of each such interface, as
-`cymenixos wake` does, since a warm restart after a system that kexec started may leave a device
-that no longer answers. Where the unlocking of the generation enrolls cards, it decrypts the passphrase from
+and restarts. With `--cold-start` it starts the installed system from a cold start instead: the
+system in memory, which arms the wake of the interfaces of the machine, powers off, and the
+deployment waits until it stops answering and sends the magic packet to the hardware address of
+each interface of `system.hardware.network_interfaces` that wakes by `magic_packet`, as
+`cymenixos wake` does. Where the machine declares no such interface, `--cold-start` fails before the
+installation, since nothing could wake the machine. Where the unlocking of the generation enrolls cards, it decrypts the passphrase from
 the file of age the factor of the passphrase names with the PIV of a card of the person, which
 `cymenixos seal` wrote once for the recipients of the cards, enrolls the relying party of the
 machine on every plugged card, installs with the key of each card as a slot of its own, waits for

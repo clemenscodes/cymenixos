@@ -124,6 +124,48 @@ let
     adapter = instance.adapter.name;
   };
   browser_views = browsers: map browser_view (browser_check browsers).instances;
+  player_port = port {
+    adapters = cardinality.list;
+    adapter_cost = cost.activation;
+    settings = structure "players" {
+      default_player = structure.field type.selection { default = "mpv"; };
+      association = structure.field (structure "association" {
+        video = structure.field (type.option type.selection) { default = null; };
+      }) { default = { }; };
+    };
+  };
+  profile_port = port {
+    adapters = cardinality.multiple "profile";
+    adapter_cost = cost.activation;
+    collection = structure "profiles" {
+      default_profile = structure.field type.entry { default = "main"; };
+      fallback = structure.field (structure "fallback" {
+        profile = structure.field (type.option type.entry) { default = null; };
+      }) { default = { }; };
+    };
+  };
+  plain_adapter =
+    port_view: name:
+    adapter {
+      port = port_view;
+      inherit name;
+      implementation = _: { };
+    };
+  name_tree = module_system.tree (scope {
+    players = directory player_port {
+      mpv = directory (plain_adapter name_tree.ports.players "mpv") { };
+      vlc = directory (plain_adapter name_tree.ports.players "vlc") { };
+    };
+    profiles = directory profile_port {
+      plain = directory (plain_adapter name_tree.ports.profiles "plain") { };
+    };
+  });
+  name_errors =
+    value:
+    (module_system.configuration {
+      tree = name_tree;
+      inherit value;
+    }).errors;
   browser_errors = browsers: (browser_check browsers).errors;
   binding_fixture = import ./fixture { inherit module_system; };
   binding_machine = binding_fixture.machine;
@@ -507,6 +549,144 @@ in
     ];
   }
   {
+    name = "a port of a list of adapters refuses a name it selects twice, at its index";
+    outcome = browser_errors {
+      adapter = [
+        "brave"
+        "brave"
+      ];
+    };
+    expectation = [
+      {
+        variant = "selection_collision";
+        path = [
+          "browsers"
+          "adapter"
+          1
+        ];
+        key = "browsers";
+        adapter_name = "brave";
+      }
+    ];
+  }
+  {
+    name = "the default of a selection names one of the adapters its port selects";
+    outcome = name_errors { players.adapter = [ "vlc" ]; };
+    expectation = [
+      {
+        variant = "selection_absence";
+        path = [
+          "players"
+          "default_player"
+        ];
+        key = "players";
+        adapter_name = "mpv";
+      }
+    ];
+  }
+  {
+    name = "a selection inside a structure of the settings is checked at its path";
+    outcome = name_errors {
+      players = {
+        adapter = [ "mpv" ];
+        association.video = "vlc";
+      };
+    };
+    expectation = [
+      {
+        variant = "selection_absence";
+        path = [
+          "players"
+          "association"
+          "video"
+        ];
+        key = "players";
+        adapter_name = "vlc";
+      }
+    ];
+  }
+  {
+    name = "the default of an entry setting names an entry of its collection";
+    outcome = name_errors { profiles.work.adapter = "plain"; };
+    expectation = [
+      {
+        variant = "entry_absence";
+        path = [
+          "profiles"
+          "default_profile"
+        ];
+        key = "profiles.(profile)";
+        entry_name = "main";
+      }
+    ];
+  }
+  {
+    name = "an entry setting inside a structure of the collection is checked at its path";
+    outcome = name_errors {
+      profiles = {
+        main.adapter = "plain";
+        fallback.profile = "spare";
+      };
+    };
+    expectation = [
+      {
+        variant = "entry_absence";
+        path = [
+          "profiles"
+          "fallback"
+          "profile"
+        ];
+        key = "profiles.(profile)";
+        entry_name = "spare";
+      }
+    ];
+  }
+  {
+    name = "an entry whose name contains a dot is an entry name mismatch";
+    outcome = name_errors {
+      profiles = {
+        main.adapter = "plain";
+        "main.spare".adapter = "plain";
+      };
+    };
+    expectation = [
+      {
+        variant = "entry_name_mismatch";
+        path = [
+          "profiles"
+          "main.spare"
+        ];
+        key = "profiles.(profile)";
+        entry_name = "main.spare";
+      }
+    ];
+  }
+  {
+    name = "a required port stated without an adapter is an adapter selection absence";
+    outcome = machine_errors {
+      flavors = flavors // {
+        desktop = desktop // {
+          startup = desktop.startup // {
+            kernel = { };
+          };
+        };
+      };
+    };
+    expectation = [
+      {
+        variant = "adapter_selection_absence";
+        path = [
+          "flavors"
+          "desktop"
+          "startup"
+          "kernel"
+          "adapter"
+        ];
+        key = "flavors.(flavor).startup.kernel";
+      }
+    ];
+  }
+  {
     name = "a port of multiple adapters left out entirely takes none and evaluates";
     outcome = machine_errors { };
     expectation = [ ];
@@ -827,6 +1007,16 @@ in
         + "system.users.accounts, not bob"
       )
     ];
+  }
+  {
+    name = "an account the admission names with a dot is an entry name mismatch";
+    outcome = map (found_error: found_error.variant) (
+      binding_errors (accounts_machine {
+        alice = { };
+        "first.last" = { };
+      })
+    );
+    expectation = [ "entry_name_mismatch" ];
   }
   {
     name = "a port of the machine in the entry of a user is a marker absence";

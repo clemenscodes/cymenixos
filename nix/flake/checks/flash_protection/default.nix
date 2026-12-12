@@ -82,10 +82,20 @@ stdenvNoCC.mkDerivation {
       exit 1
     fi
     cbfstool flash.rom print | grep --quiet '^fallback/payload '
-    cbfstool flash.rom print | grep --quiet '^rescue/initramfs.sig '
-    cbfstool flash.rom print | grep --quiet '^rescue/font.pf2 '
-    cbfstool flash.rom print | grep --quiet '^rescue/font.pf2.sig '
-    echo "flash_protection: the lock is off by default and on with lock, the BIOS is replaced"
+    for name in grub.cfg kernel initramfs font.pf2; do
+      cbfstool flash.rom extract -n "rescue/$name" -f "rescue-$name"
+      cbfstool flash.rom extract -n "rescue/$name.sig" -f "rescue-$name.sig"
+      if [ ! -s "rescue-$name" ]; then
+        echo "error: flash_protection: rescue/$name of the flash is empty" >&2
+        exit 1
+      fi
+      if ! gpg --batch --verify "rescue-$name.sig" "rescue-$name" 2> /dev/null; then
+        echo "error: flash_protection: rescue/$name.sig does not verify rescue/$name" >&2
+        exit 1
+      fi
+    done
+    echo "flash_protection: the lock is off by default and on with lock, the BIOS is replaced," \
+      "and every file of the rescue verifies"
   '';
   installPhase = ''
     touch "$out"

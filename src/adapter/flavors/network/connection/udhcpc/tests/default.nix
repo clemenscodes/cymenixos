@@ -8,6 +8,7 @@ let
       node = {
         wifi.networks = networks;
         ethernet.networks = { };
+        managed_device_kinds = [ "ethernet" ];
       };
       dependencies.network_interfaces = null;
     };
@@ -16,6 +17,7 @@ let
     node = {
       wifi.networks = { };
       ethernet.networks = { };
+      managed_device_kinds = [ "ethernet" ];
     };
     dependencies.network_interfaces.entries.wired = {
       hardware_address = "52:54:00:12:34:56";
@@ -42,6 +44,21 @@ in
   {
     name = "without an interface that wakes, there is no step of the wake";
     outcome = (head (outcome { }).contributions).value.shutdown_steps;
+    expectation = [ ];
+  }
+  {
+    name = "udhcpc starts no client where the port manages no ethernet";
+    outcome =
+      (head
+        (udhcpc.implementation {
+          node = {
+            wifi.networks = { };
+            ethernet.networks = { };
+            managed_device_kinds = [ "wifi" ];
+          };
+          dependencies.network_interfaces = null;
+        }).contributions
+      ).value.services;
     expectation = [ ];
   }
   {
@@ -75,6 +92,7 @@ in
           node = {
             wifi.networks = { };
             ethernet.networks.wired = { };
+            managed_device_kinds = [ "ethernet" ];
           };
           dependencies.network_interfaces = null;
         }).errors;

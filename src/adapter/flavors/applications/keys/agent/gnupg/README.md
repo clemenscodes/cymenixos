@@ -44,9 +44,10 @@ The agent signs with a key of a card only once it knows the stub of that key in
 one that another machine requests through the forwarded agent, would end with `No secret key`. The
 service `gpg_card_learning` of every login, the program `card_learning.sh`, therefore reads every
 two seconds the interfaces of USB of the class of smart cards, `0b`, from `/sys/bus/usb/devices`,
-and runs `gpg --card-status` once whenever that set changes and is not empty, until it succeeds, so
-every card plugged in teaches the agent its keys, and the card is never addressed while nothing
-changes.
+and runs `gpg --no-autostart --card-status` whenever that set changes and is not empty, until it
+succeeds or five times, so every card plugged in teaches the agent its keys, a card without a
+key of OpenPGP, such as one of PIV alone, is not asked every two seconds without end, no agent
+starts before the one of the login, and the card is never addressed while nothing changes.
 
 For every trusted key of the node, the activation of the home imports the public key from its
 file, then gives every such key ultimate trust and checks the trust database with `--yes`, so a

@@ -12,7 +12,8 @@ shortcut names below the home, such as `D` with `y "$HOME/Downloads"`. A default
 port that names no directory of the person is left out, and a shortcut the person states that names
 no directory of the person is an error at its key; a shortcut is a default while its name and its
 directory are those of a default of the port. The program `y` of `foreign_code/y.sh` in the profile
-does the same for a caller outside zsh. Both texts are files of the person kept as they are, so the
+runs yazi the same way for a caller outside zsh, such as `yazi.desktop`, but changes no directory of
+its caller, since a program cannot change the directory of the process that started it. Both texts are files of the person kept as they are, so the
 program keeps the options of bash its text was made for, and shellcheck skips the two warnings its
 text raises.
 
@@ -57,5 +58,9 @@ file chooser portal of the terminal is in the profile, and
 `.config/xdg-desktop-portal-termfilechooser/config` makes it run
 `foreign_code/termfilechooser_wrapper.sh`, which opens yazi in the terminal that `TERMCMD` names,
 else in the default terminal of the person, to pick a file, several files, a directory or the place
-to save a file, starting in the home. A person without a default terminal has no file chooser of
-yazi.
+to save a file, starting in the home. It hands yazi the path the portal suggests as an argument of
+its own, never inside the text of a shell, so no name of a file runs as a command. A person
+without a default terminal has no file chooser of yazi. The frontend of the portals asks it only
+where the `preferences` of `flavors.(flavor).display.portals` name the backend `termfilechooser`
+for the interface `org.freedesktop.impl.portal.FileChooser` and its `backends` contain
+`xdg-desktop-portal-termfilechooser`.

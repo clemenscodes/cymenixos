@@ -144,13 +144,13 @@ let
   group_record = name: { inherit name; };
   membership_group = membership: membership.group;
   shell_line = path: "${path}\n";
-  program_line = program: "\"${program}\"\n";
+  program_line = program: "\"${program}\" &\n";
   graphical_session_name = baseNameOf cymenixos.linux.paths.graphical_session_program;
   graphical_session =
     programs:
     writeShellApplication {
       name = graphical_session_name;
-      text = concatMapStrings program_line programs;
+      text = concatMapStrings program_line programs + "wait\n";
     };
   generation_entry = name: path: {
     inherit name;
@@ -291,7 +291,9 @@ adapter {
         record // { groups = unique (record.groups ++ member_groups); };
       stated_records = account_attributes ++ service_account_records;
       account_records = map member_record stated_records;
-      start_steps = values [ "steps" "start" ] contributions;
+      start_steps = cymenixos.storage.mount_order (
+        values [ "steps" "start" ] contributions
+      );
       preparation_steps = values [ "steps" "preparation" ] contributions;
       ldconfig = "${glibc_loader.bin}/bin/ldconfig";
       library_cache_arguments = [

@@ -157,6 +157,7 @@ in
         format = "zfs";
         device = dataset;
         inherit mount_point installation;
+        mount_plan = "initramfs";
         pool_compatibility = dependencies.subpool.compatibility;
       };
       contributions = [

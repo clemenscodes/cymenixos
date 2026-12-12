@@ -2,45 +2,52 @@
 let
   inherit (builtins) baseNameOf match;
   inherit (cymenixos.tree.nodes."system/startup/bootloader".adapters) limine;
-  outcome =
-    start: mount_point:
-    limine.implementation {
-      node = {
-        files = {
-          directory = "${mount_point}/cymenixos";
-          inherit mount_point;
-        };
-        menu.timeout = 0;
+  arguments = start: mount_point: {
+    node = {
+      files = {
+        directory = "${mount_point}/cymenixos";
+        inherit mount_point;
       };
-      settings = {
-        efi_system = {
-          pool = "system";
-          partition = "boot";
-        };
-        bios_boot = {
-          pool = "system";
-          partition = "bios_boot";
-        };
-      };
-      contributions = [
-        {
-          file_systems = [
-            {
-              inherit mount_point;
-              root = "";
-              mount_plan = "start";
-              firmware_drivers = [ ];
-              entries = {
-                pool = "system";
-                partition = "boot";
-              };
-            }
-          ];
-        }
-      ];
-      dependencies.firmware = { inherit start; };
+      menu.timeout = 0;
     };
+    settings = {
+      efi_system = {
+        pool = "system";
+        partition = "boot";
+      };
+      bios_boot = {
+        pool = "system";
+        partition = "bios_boot";
+      };
+    };
+    contributions = [
+      {
+        file_systems = [
+          {
+            inherit mount_point;
+            root = "";
+            mount_plan = "start";
+            firmware_drivers = [ ];
+            entries = {
+              pool = "system";
+              partition = "boot";
+            };
+          }
+        ];
+      }
+    ];
+    dependencies.firmware = { inherit start; };
+  };
+  outcome =
+    start: mount_point: limine.implementation (arguments start mount_point);
+  efi_arguments = arguments "efi_application" "/boot";
   efi_outcome = outcome "efi_application" "/boot";
+  measured_outcome = limine.implementation {
+    inherit (efi_arguments) node settings dependencies;
+    contributions = efi_arguments.contributions ++ [
+      { measured_programs = [ "/sealing" ]; }
+    ];
+  };
   inherit (efi_outcome.interface) installation menu;
 in
 [
@@ -54,6 +61,13 @@ in
       [ ]
       [ ]
     ];
+  }
+  {
+    name =
+      "a program that seals to the measurements of the start is an error, since limine predicts"
+      + " none and nothing would be sealed";
+    outcome = map (stated_error: stated_error.path) measured_outcome.errors;
+    expectation = [ [ "measured_programs" ] ];
   }
   {
     name = "a firmware that reads a menu of GRUB is an error";

@@ -68,6 +68,13 @@ let
       session_process=$(pgrep --uid alice --oldest Hyprland)
       pkcheck --action-id org.freedesktop.login1.reboot --process "$session_process"
       if pkcheck --action-id org.freedesktop.login1.power-off --process "$session_process"; then
+        echo "probe: power-off allowed for alice"
+        exit 1
+      else
+        refusal_status=$?
+      fi
+      if [ "$refusal_status" != 1 ]; then
+        echo "probe: pkcheck of power-off status $refusal_status"
         exit 1
       fi
     '';

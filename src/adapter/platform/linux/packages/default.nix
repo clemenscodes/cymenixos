@@ -29,7 +29,9 @@ let
     ffmpeg
     ffmpeg-headless
     freerdp
+    grub2
     grub2_efi
+    gvfs
     gcr_4
     gjs
     glibc
@@ -419,7 +421,6 @@ let
   unit_free_device_mapper = unit_absence lvm2;
   kernel_patch_names = [
     "acpi-dsm-without-handle"
-    "amdgpu-kexec-reset"
     "aspm-disable-without-control"
     "ata-quirk-information"
     "blacklist-duplicate-hash"
@@ -576,8 +577,19 @@ let
           previous.postFixup;
     });
     openssh = openssh.override { isNixos = false; };
+    gvfs = gvfs.overrideAttrs (previous: {
+      buildInputs = previous.buildInputs ++ [ login_manager ];
+    });
+    grub2 = grub2.overrideAttrs (previous: {
+      patches = (previous.patches or [ ]) ++ [
+        ./foreign_code/grub-fallback-entry-presence.patch
+        ./foreign_code/grub-linear-volume-write.patch
+      ];
+    });
     grub2_efi = grub2_efi.overrideAttrs (previous: {
-      patches = (previous.patches or [ ]) ++ [ ./foreign_code/grub-bootnext.patch ];
+      patches = (previous.patches or [ ]) ++ [
+        ./foreign_code/grub-bootnext.patch
+      ];
     });
     efifs = callPackage ./efifs {
       patches = [ ./foreign_code/efifs-device-iterate.patch ];

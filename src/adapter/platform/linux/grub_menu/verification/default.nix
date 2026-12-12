@@ -28,13 +28,19 @@ let
       if [ ! -e /dev/tpmrm0 ]; then
         exit 0
       fi
-      prediction=$(${measurement_path} start)
+      if ! prediction=$(${measurement_path} start); then
+        echo "boot-verification: no prediction of this start could be made"
+        exit 0
+      fi
       read -r kind predicted_pcr4 predicted_pcr9 _ <<< "$prediction"
       if [ "$predicted_pcr4" = unpredicted ]; then
         echo "boot-verification: no prediction for this $kind start"
         exit 0
       fi
-      registers=$(tpm2_pcrread sha256:4,9)
+      if ! registers=$(tpm2_pcrread sha256:4,9); then
+        echo "boot-verification: the TPM gave no registers to compare"
+        exit 0
+      fi
       actual_pcr4=$(awk '$1 == "4" { print tolower(substr($3, 3)) }' <<< "$registers")
       actual_pcr9=$(awk '$1 == "9" { print tolower(substr($3, 3)) }' <<< "$registers")
       if [ "$predicted_pcr4" = "$actual_pcr4" ] && [ "$predicted_pcr9" = "$actual_pcr9" ]; then

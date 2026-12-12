@@ -101,8 +101,11 @@ let
         account_side
       ];
       admitted_marking = filter (marker_presence node) (admitted_sides node);
+      double_marking = length stated_sides > 1;
     in
-    if admitted_marking != [ ] then
+    if double_marking then
+      [ (mismatch node stated_sides) ]
+    else if admitted_marking != [ ] then
       [ ]
     else if stated_sides != [ ] then
       [ (mismatch node stated_sides) ]

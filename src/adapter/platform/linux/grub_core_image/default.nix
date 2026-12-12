@@ -39,10 +39,30 @@ let
       ""
     else
       " in the file system of ${menu_search_identity.kind} ${menu_search_identity.value}";
+  restart_seconds = 30;
+  start_name = "start.cfg";
+  start_configuration = writeText start_name ''
+    ${verification_text}regexp --set=1:loader_device '^\(([^)]*)\)' "$cmdpath"
+    export loader_device
+    echo "grub: menu at ${menu_search_path}${identity_place} on ${hint_place}"
+    if search --no-floppy --set=root ${hint_option}${search_key}; then
+      configfile ${menu_search_path}
+    fi
+    echo "grub: no menu started"
+    echo "grub: restart in ${toString restart_seconds} seconds, Escape opens the shell"
+    if sleep --interruptible ${toString restart_seconds}; then
+      reboot
+    fi
+  '';
+  memdisk_verification_text =
+    if verification_presence then
+      ''
+        set check_signatures=no
+      ''
+    else
+      "";
   embedded_configuration = writeText "embedded.cfg" ''
-    ${verification_text}echo "grub: menu at ${menu_search_path}${identity_place} on ${hint_place}"
-    search --no-floppy --set=root ${hint_option}${search_key}
-    configfile ${menu_search_path}
+    ${memdisk_verification_text}normal (memdisk)/${start_name}
   '';
   verification_modules =
     if verification_presence then
@@ -76,6 +96,9 @@ let
       "fat"
       "squash4"
       "iso9660"
+      "memdisk"
+      "tar"
+      "regexp"
       "search"
       "search_fs_file"
       "search_fs_uuid"
@@ -86,6 +109,8 @@ let
       "linux"
       "echo"
       "test"
+      "sleep"
+      "reboot"
       "all_video"
       "gfxterm"
       "gfxterm_background"
@@ -100,6 +125,7 @@ let
       "--output=$out"
       "--config=${embedded_configuration}"
       "--prefix=/boot/grub"
+      "--memdisk=memdisk.tar"
     ]
     ++ key_options
     ++ shim_options
@@ -110,8 +136,14 @@ stdenvNoCC.mkDerivation {
   dontUnpack = true;
   nativeBuildInputs = [ grub ];
   buildPhase = ''
+    mkdir memdisk
+    cp ${start_configuration} memdisk/${start_name}
+    tar --create --format=ustar --file=memdisk.tar --directory=memdisk ${start_name}
     grub-mkimage ${image_options} ${concatStringsSep " " modules}
   '';
   dontInstall = true;
-  passthru.configuration = embedded_configuration;
+  passthru = {
+    configuration = start_configuration;
+    embedded = embedded_configuration;
+  };
 }

@@ -235,6 +235,7 @@ in
           format = "vfat";
           device = device.path;
           inherit mount_point;
+          mount_plan = "start";
           subvolumes = { };
           writer = "${writer}/bin/vfat-writer";
           installation = {

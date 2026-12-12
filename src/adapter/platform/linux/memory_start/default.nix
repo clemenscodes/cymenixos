@@ -106,6 +106,20 @@ writeShellApplication {
         fi
       fi
     fi
+    device_path=""
+    if [ -n "$target_directory" ]; then
+      target_source=$(findmnt --noheadings --first-only --nofsroot --output SOURCE \
+        --mountpoint "$target_directory")
+      target_name=$(basename "$(readlink --canonicalize "$target_source")")
+      if ! device_path=$(firmware-device-path "/sys/class/block/$target_name"); then
+        path_status=$?
+        if [ "$path_status" -ne 3 ]; then
+          exit "$path_status"
+        fi
+        log_event "no device path of the firmware for $target_name, so kexec starts it"
+        target_directory=""
+      fi
+    fi
     if [ -z "$target_directory" ]; then
       "$deployment/kexec" --load "$deployment/kernel" --initrd="$initrd" \
         --command-line="$parameters"
@@ -140,12 +154,8 @@ writeShellApplication {
             log_event "kernel of the system in memory signed"
           ''
       }fi
-    target_source=$(findmnt --noheadings --first-only --nofsroot --output SOURCE \
-      --mountpoint "$target_directory")
     target_root=$(findmnt --noheadings --first-only --output FSROOT \
       --mountpoint "$target_directory")
-    target_name=$(basename "$(readlink --canonicalize "$target_source")")
-    device_path=$(firmware-device-path "/sys/class/block/$target_name")
     kernel_path=$(efi_path "$target_root" "/${memory_location}/kernel.efi")
     initrd_path=$(efi_path "$target_root" "/${memory_location}/initrd.img")
     option=$(load_option 1 "${label}" "$device_path$(file_node "$kernel_path")7FFF0400" \

@@ -7,7 +7,6 @@ let
     lib
     libnotify
     playerctl
-    ripgrep
     writeShellApplication
     writeText
     ;
@@ -30,12 +29,10 @@ let
     suspension:
     writeShellApplication {
       name = "suspension";
-      runtimeInputs = [
-        playerctl
-        ripgrep
-      ];
+      runtimeInputs = [ playerctl ];
       text = ''
-        if ! playerctl --all-players status | rg --quiet Playing; then
+        player_states=$(playerctl --all-players status 2> /dev/null || true)
+        if [[ "$player_states" != *Playing* ]]; then
           exec ${suspension}
         fi
       '';

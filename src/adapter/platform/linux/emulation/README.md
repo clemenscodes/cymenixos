@@ -14,8 +14,10 @@ generation of the machine and the size of 1 GiB and names no paths of the store,
 the root has the boot files and the menu of the bootloader but no store, and attaches every disk
 the interface names by its file and its serial, a fixed disk on virtio and an optical disc as a
 CD-ROM on the controller of IDE. It boots the machine through GRUB as the payload of Libreboot,
-with the modules `part_gpt`, `ext2` and `btrfs`, as its `boot_source` `payload` states by
-default, from the disk through the BIOS of QEMU with `disk`, from the optical disc through the
+with the modules `part_gpt`, `lvm`, `ext2` and `btrfs`, which searches `/boot/grub/grub.cfg` as
+the GRUB in the flash does and keeps its own menu and modules under `/payload` of its CD-ROM, so
+the search never finds the payload itself before a menu on a volume of LVM, the last devices GRUB
+searches, as its `boot_source` `payload` states by default, from the disk through the BIOS of QEMU with `disk`, from the optical disc through the
 BIOS of QEMU with `optical_disc`, from the disk through UEFI with OVMF with `uefi`, or directly
 with the kernel and the initramfs of its default flavor with `kernel`, and attaches the closure
 of the generation to the machine as an image of EROFS on virtio with the label `store`, through
@@ -24,8 +26,10 @@ floppy disks, as no machine of CymenixOS has one, so the search for the label of
 reads an empty drive. No image of a disk ever reaches
 the store, and a machine with errors, its disks among them, ends the evaluation with their
 descriptions. It reads the serial console twenty times a second and ends the machine at once, on
-the report of success once the console states every report of `prerequisite_reports` as well, on
-the first report of a step in error, a panic of the kernel or a check in error, or at its bound of
+the first report of a step in error, a panic or an oops of the kernel (`BUG:`, `Oops:`, a general
+protection fault) or a check in error, which it looks for before success, so an error in the same
+reading as the last report still fails, on the report of success once the console states every
+report of `prerequisite_reports` as well, or at its bound of
 20 seconds from the start of QEMU, and shows the reports of the console and, on an error, the
 lines around the first one.
 
@@ -200,7 +204,8 @@ generation by the first 12 characters of its hash, such as `nani-machine: copyin
 A boot may state `host_inputs`, each with a `prompt` and a `command`: once the console states the
 prompt, the gate runs the command with bash on its own side, in the background, in the order of
 the list, such as `ssh` through a port QEMU forwards into the machine, so a gate unlocks a machine
-from afar as its owner does. `openssh` is among the programs of every gate. A command that fails fails the gate at once.
+from afar as its owner does. `openssh` is among the programs of every gate. A command that fails fails the gate at once, and one that fails after the machine reported
+success fails it once the machine ends.
 
 `test_pinentry` is a function of a passphrase that yields the pinentry of a gate, which answers
 every request of a PIN with that passphrase, so a probe that enrolls a card in a machine without an

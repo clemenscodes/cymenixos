@@ -117,6 +117,7 @@ mod tests {
         let enrollment = Enrollment::from(EnrollmentParts {
             cards: Vec::new(),
             passphrase_source: None,
+            firmware_source: None,
             addition: Tool::from(ADDITION),
         });
         let journal = Rc::new(RefCell::new(StorageJournal::default()));

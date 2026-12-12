@@ -19,8 +19,10 @@ one namespace. Every constructor comes from `error_value` of the module system.
   names on a partition without a subpool;
 - `mismatch` of an authority, an `account`, where a configuration of an account states an entry
   of `preferences` beside its own, an ownership, where a grantor grants a resource of another owner, a
-  `member_count`, where a combination states a count of members its variant does not take, and a
-  `threshold` outside the count of its policies;
+  `member_count`, where a combination states a count of members its variant does not take, a
+  `threshold` outside the count of its policies, and a `mapper_name`, where the name of a pool, a
+  partition, a volume or a role of a disk contains a dash, which joins the names of the device
+  mapper;
 - `collision` of the `root`, the mount point `/` on a file system that is not the root, and of
   the `notification_service`, a center of the notifications beside a panel that serves the
   notifications of the same user itself.

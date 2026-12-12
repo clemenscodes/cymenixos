@@ -26,6 +26,7 @@ impl From<Arguments> for Program {
             kernel_parameter_reader: ().into(),
             error_report: ().into(),
             pause: ().into(),
+            clock: ().into(),
             plan_source: plan_path.into(),
         };
         let conductor = Conductor::from(parts);

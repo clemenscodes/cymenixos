@@ -37,6 +37,7 @@ let
     startup.bootloader = {
       adapter = "grub_libreboot";
       menu.timeout = 0;
+      files.mount_point = "/boot";
     };
     storage = {
       adapter = "linux";
@@ -47,10 +48,25 @@ let
       pools.system = {
         adapter = "gpt";
         disks = [ "target" ];
-        partitions.root = {
-          position = 1;
-          type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
-          filesystem.adapter = "ext4";
+        partitions = {
+          boot = {
+            position = 1;
+            type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
+            size = "1G";
+            subpool = {
+              adapter = "lvm";
+              name = "boot";
+              volumes.boot.filesystem = {
+                adapter = "ext4";
+                mount_point = "/boot";
+              };
+            };
+          };
+          root = {
+            position = 2;
+            type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
+            filesystem.adapter = "ext4";
+          };
         };
       };
       disks.adapter = "device";
@@ -64,4 +80,5 @@ emulation.installation {
   stick_serial = "cymenixos-stick";
   board = "q35";
   controller = "ahci";
+  environment_volume = "/dev/mapper/boot-boot";
 }

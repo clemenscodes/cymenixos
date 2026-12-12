@@ -185,9 +185,18 @@ in
     expectation = "/boot/grub/grub.cfg";
   }
   {
-    name = "the header of the menu names the timeout alone for a minimal menu";
+    name =
+      "the header of a minimal menu names the timeout, the entry Restart and the entry after it"
+      + " as the default";
     outcome = (outcome { }).interface.menu.header;
-    expectation = "set timeout=5\nset fallback=\"1 2 3 4 5 6 7 8 9\"\n";
+    expectation = ''
+      set timeout=5
+      set fallback="2 3 4 5 6 7 8 9 10 0"
+      set default=1
+      menuentry "Restart" --id restart {
+        reboot
+      }
+    '';
   }
   {
     name = "an entry keeps the graphics mode, loads the kernel and the initramfs";
@@ -228,10 +237,13 @@ in
     outcome = (outcome { settings.submenus = [ submenu ]; }).interface.menu.header;
     expectation = ''
       set timeout=5
-      set fallback="2 3 4 5 6 7 8 9 10"
-      set default=1
+      set fallback="3 4 5 6 7 8 9 10 11 1"
+      set default=2
       submenu "Archive" {
         configfile /boot/archive/grub.cfg
+      }
+      menuentry "Restart" --id restart {
+        reboot
       }
     '';
   }
@@ -246,13 +258,16 @@ in
       }).interface.menu.header;
     expectation = ''
       set timeout=5
-      set fallback="3 4 5 6 7 8 9 10 11"
-      set default=2
+      set fallback="4 5 6 7 8 9 10 11 12 2"
+      set default=3
       submenu "Archive" {
         configfile /boot/archive/grub.cfg
       }
       submenu "Rescue" {
         configfile /boot/archive/grub.cfg
+      }
+      menuentry "Restart" --id restart {
+        reboot
       }
     '';
   }

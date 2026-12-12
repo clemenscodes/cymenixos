@@ -4,7 +4,7 @@ The first cases fill the settings of the adapter, check a value against them, or
 dependency, its receivers, the home and the shell, and the alias the shell receives. Every other case assembles the machine of the cases of the roles,
 `src/adapter/flavors/tests/fixture`, with nix as the package manager of the flavor `console` and
 the store of packages of nix, and reads the instance of a user: its interface names the command
-`nix`, its home receives `.config/nix/nix.conf` and `.config/nixpkgs`, a step removes the profile
+`nix`, its home receives `.config/nix/nix.conf` and `.config/nixpkgs/config.nix`, a step removes the profile
 of the old ways after the placement, and `.cache/nix` survives a boot.
 
 The settings name no file to include, no flake of the machine and no name of the machine, since

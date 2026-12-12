@@ -25,8 +25,8 @@ hardware needs:
   default, types the commands of the stick at its prompt, and then boots the target alone the way
   its firmware boots, through OVMF, the BIOS of QEMU or the GRUB of the payload.
 
-`/run/installation` links the commands of the stick, each with nix, kmod, efibootmgr, util-linux
-and coreutils in its `PATH`:
+`/run/installation` links the commands of the stick, each with nix, kmod, efibootmgr, lvm2,
+util-linux and coreutils in its `PATH`:
 
 | Command | What it does |
 |---|---|
@@ -34,7 +34,10 @@ and coreutils in its `PATH`:
 | `plan` | `cymenixos install --plan` of the target |
 | `install` | `cymenixos install` of the target with its closure, with every argument it receives, such as `--overwrite <serial>` |
 | `boot_entry` | only for `uefi`: mounts `efivarfs` where it is not mounted and writes the entry `cymenixos` for `\EFI\BOOT\BOOTX64.EFI` on the EFI system partition of every disk of the machine into the variables of the firmware, for a firmware that boots no fallback path |
+| `next_entry` | only with `environment_volume`: activates the groups of LVM, mounts that volume of the boot files and writes into the bytes of its `grub/grubenv` the block with `next_entry=default`, so the GRUB of the first start of the target spends the entry with `save_env` on that volume |
 
 The rehearsal types `/run/installation/modules`, `/run/installation/install --overwrite` with the
-first serial, `/run/installation/plan`, and for `uefi` `/run/installation/boot_entry`, and fails on
-every `error: cymenixos:` and `error: cymenixos installation:`.
+first serial, `/run/installation/plan`, for `uefi` `/run/installation/boot_entry` and with
+`environment_volume` `/run/installation/next_entry`, and fails on every `error: cymenixos:` and
+`error: cymenixos installation:`, and the boot of the target fails on `diskfilter writes`, the
+error of a GRUB that cannot write onto a volume of LVM.

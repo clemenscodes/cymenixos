@@ -17,10 +17,4 @@ else
     set -- --chooser-file="$out" "$path"
 fi
 
-command="$termcmd $cmd"
-for arg in "$@"; do
-    escaped="$(printf "%s" "$arg" | sed 's/"/\\"/g')"
-    command="$command \"$escaped\""
-done
-
-sh -c "$command"
+sh -c "$termcmd \"\$@\"" termfilechooser "$cmd" "$@"

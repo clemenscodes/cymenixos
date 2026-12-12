@@ -16,6 +16,7 @@ let
   inherit (builtins)
     attrNames
     attrValues
+    concatMap
     concatStringsSep
     elem
     replaceStrings
@@ -39,7 +40,16 @@ let
   ini = formats.ini { };
   connection_directory = "/run/NetworkManager/system-connections";
   state_directory = "/var/lib/NetworkManager";
-  device_exception = kind: "except:type:${kind}";
+  device_types = {
+    ethernet = [ "ethernet" ];
+    wifi = [ "wifi" ];
+    wwan = [
+      "gsm"
+      "cdma"
+      "modem"
+    ];
+  };
+  device_exception = type: "except:type:${type}";
   supplicant_configuration_path = "/etc/wpa_supplicant/wpa_supplicant.conf";
   supplicant_capabilities = "+net_admin,+net_raw";
   supplicant_lines = [
@@ -257,7 +267,9 @@ adapter {
     let
       inherit (node) managed_device_kinds wifi ethernet;
       wake = cymenixos.linux.network_wake dependencies.network_interfaces;
-      device_exceptions = map device_exception managed_device_kinds;
+      device_exceptions = map device_exception (
+        concatMap (kind: device_types.${kind}) managed_device_kinds
+      );
       unmanaged_devices = concatStringsSep ";" ([ "*" ] ++ device_exceptions);
       resolution_manager =
         if dependencies.name_resolution == null then "file" else "resolvconf";
@@ -303,7 +315,7 @@ adapter {
           ""
         else
           ''
-            while IFS='=' read -r name value; do
+            while IFS='=' read -r name value || [ -n "$name" ]; do
               if [ -n "$name" ]; then
                 export "$name=$value"
               fi

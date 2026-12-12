@@ -269,6 +269,10 @@ let
     format = field type.text { };
     device = field type.text { };
     mount_point = field (type.option type.text) { default = null; };
+    mount_plan = field (type.enumeration [
+      "start"
+      "initramfs"
+    ]) { default = "start"; };
     subvolumes = field (type.map subvolume_mount) { default = { }; };
     pool_compatibility = field (type.option type.text) { default = null; };
     writer = field (type.option type.text) { default = null; };
@@ -308,10 +312,39 @@ let
       contributions = [ ];
     };
   step_name = step: step.name;
+  mount_step_name =
+    mount_point: if mount_point == "/" then "root" else "mount ${mount_point}";
+  mount_order =
+    steps:
+    let
+      names = map step_name steps;
+      enclosing_names =
+        step:
+        let
+          mount_points = match "mount (/.*)" step.name;
+          ancestors =
+            if mount_points == null then [ ] else ancestor_directories (head mount_points);
+          ancestor_names = map mount_step_name ancestors;
+          predecessors = step.predecessors or [ ];
+          addition_presence = name: elem name names && !(elem name predecessors);
+        in
+        filter addition_presence ancestor_names;
+      ordered_step =
+        step:
+        let
+          additions = enclosing_names step;
+        in
+        if additions == [ ] then
+          step
+        else
+          step // { predecessors = (step.predecessors or [ ]) ++ additions; };
+    in
+    map ordered_step steps;
   record_name = record: record.name;
   place_names = entry_path: map step_name entry_path;
   place_key = names: concatStringsSep "." names;
   mapper_name = names: concatStringsSep "-" names;
+  copy_mapper_name = names: role: "${mapper_name names}--${role}";
   opened_device =
     names:
     let
@@ -444,7 +477,11 @@ let
         volume_settings = volumes;
       };
       dataset_presence = interface.volume_kind == "dataset";
-      errors = if dataset_presence then dataset_errors volumes else [ ];
+      volume_name_errors = name_errors (
+        entry_placements "volumes" dependencies.volumes
+      );
+      kind_errors = if dataset_presence then dataset_errors volumes else [ ];
+      errors = volume_name_errors ++ kind_errors;
       encrypted_names = ciphertext_names volumes;
       volume_place = name: {
         place = place ++ [ name ];
@@ -483,15 +520,66 @@ let
         };
     in
     map role_error (filter role_absence positions);
+  dash_presence = name: match ".*-.*" name != null;
+  name_errors =
+    placements:
+    let
+      name_error =
+        placement:
+        error.mismatch.mapper_name {
+          inherit (placement) path;
+          entry_name = placement.name;
+        };
+      dashed_presence = placement: dash_presence placement.name;
+      dashed_placements = filter dashed_presence placements;
+    in
+    map name_error dashed_placements;
+  entry_placement = level: name: {
+    inherit name;
+    path = [
+      level
+      name
+    ];
+  };
+  entry_placements =
+    level: collection:
+    let
+      collection_entries = if collection == null then { } else collection.entries;
+    in
+    map (entry_placement level) (attrNames collection_entries);
+  pool_name_errors =
+    arguments:
+    let
+      roles = arguments.node.disks;
+      role_placement = position: {
+        name = elemAt roles position;
+        path = [
+          "disks"
+          position
+        ];
+      };
+      pool_placement = {
+        name = arguments.entries.pool;
+        path = [ ];
+      };
+      partitions = arguments.dependencies.partitions or null;
+    in
+    name_errors (
+      [ pool_placement ]
+      ++ entry_placements "partitions" partitions
+      ++ genList role_placement (length roles)
+    );
   pool_implementation =
     { implementation, key }:
     arguments:
     let
-      errors = role_errors {
-        roles = arguments.node.disks;
-        inherit (arguments.dependencies) disks;
-        inherit key;
-      };
+      errors =
+        pool_name_errors arguments
+        ++ role_errors {
+          roles = arguments.node.disks;
+          inherit (arguments.dependencies) disks;
+          inherit key;
+        };
       outcome = implementation arguments;
     in
     if errors == [ ] then outcome else error_outcome outcome errors;
@@ -989,6 +1077,7 @@ in
   inherit
     ancestor_directories
     container_device
+    copy_mapper_name
     device_retry
     error_outcome
     file_system_label
@@ -997,6 +1086,8 @@ in
     growth_status
     installation_status
     mapper_name
+    mount_order
+    mount_step_name
     opened_device
     place_key
     place_names
@@ -1006,6 +1097,4 @@ in
     volume_places
     volume_step_name
     ;
-  mount_step_name =
-    mount_point: if mount_point == "/" then "root" else "mount ${mount_point}";
 }

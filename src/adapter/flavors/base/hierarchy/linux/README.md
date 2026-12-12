@@ -32,8 +32,8 @@ of the userland as its shell.
 
 The program of the graphical session at the path of the platform,
 `cymenixos.linux.paths.graphical_session_program`, belongs to the hierarchy: it runs every program the
-hierarchy receives as `graphical_session_programs`, in their order, and does nothing where it
-receives none, so a desktop always runs it and never names the adapter that fills it.
+hierarchy receives as `graphical_session_programs`, side by side, since each of them runs as long
+as the session, and waits for all of them, and does nothing where it receives none, so a desktop always runs it and never names the adapter that fills it.
 
 The accounts of the generation are the records it receives, root among them from the port
 `system.users`.
@@ -70,7 +70,9 @@ lines of the kernel before a crash, which the firmware keeps, are readable after
 the state of the lockdown of the kernel, which an anti-cheat such as EAC reads, and the event log of
 the TPM are readable, lets `cymenixos activate` place every entry, realize the accounts and mark the generation as the
 current one, creates `/run/lock` with the command `directory_creation`, writes the cache of the
-loader with `ldconfig`, follows every step of `steps.start` and every step of `steps.transition`,
+loader with `ldconfig`, follows every step of `steps.start`, every mount among them after the
+mount of every mount point above it, as the `mount_order` of the core states, so `/boot/efi`
+waits for `/boot`, and every step of `steps.transition`,
 then every step of `steps.completion`, which follows every other step of the plan, and hands off
 to the program of the init of its flavor. After the activation, which places the modules of the
 kernel, the step `firmware_variables` mounts efivarfs at `/sys/firmware/efi/efivars` where the

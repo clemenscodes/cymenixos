@@ -1,3 +1,6 @@
+if pidof hyprlock > /dev/null; then
+  exit 0
+fi
 wallpapers="@wallpapers@"
 wallpaper=""
 if [ -n "$wallpapers" ]; then

@@ -59,11 +59,32 @@ let
 in
 [
   {
-    name = "mesa contributes to the hierarchy alone";
+    name = "mesa without a kernel driver contributes to the hierarchy alone";
     outcome =
       map (contribution: contribution.receiver.key)
         (outcome { }).contributions;
     expectation = [ "flavors.(flavor).base.hierarchy" ];
+  }
+  {
+    name =
+      "the kernel driver of the graphics starts in the initramfs, so the console of the start"
+      + " shows the prompts of the unlocking where no firmware hands over its picture";
+    outcome =
+      let
+        inherit (outcome { kernel_driver = "amdgpu"; }) contributions;
+        initramfs = builtins.elemAt contributions 1;
+      in
+      {
+        receivers = map (contribution: contribution.receiver.key) contributions;
+        modules = initramfs.value.modules.start;
+      };
+    expectation = {
+      receivers = [
+        "flavors.(flavor).base.hierarchy"
+        "flavors.(flavor).startup.initramfs"
+      ];
+      modules = [ "amdgpu" ];
+    };
   }
   {
     name = "the hierarchy installs the package mesa by default";

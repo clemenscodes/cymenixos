@@ -256,6 +256,7 @@ in
         format = "ext4";
         device = device.path;
         inherit mount_point;
+        mount_plan = if root_presence then "initramfs" else "start";
         subvolumes = { };
         writer = "${writer}/bin/ext4-writer";
         installation = {

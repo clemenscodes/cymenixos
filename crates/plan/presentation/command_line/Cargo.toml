@@ -9,6 +9,7 @@ path = "src/lib.rs"
 
 [dependencies]
 clap.workspace = true
+plan_adapter_clock_instant.workspace = true
 plan_adapter_error_report_standard_error.workspace = true
 plan_adapter_kernel_parameter_reader_proc_file_system.workspace = true
 plan_adapter_pause_thread.workspace = true

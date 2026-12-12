@@ -33,7 +33,7 @@ let
     writeShellApplication
     yubico-piv-tool
     ;
-  inherit (builtins) filter head;
+  inherit (builtins) filter head replaceStrings;
   inherit (lib)
     concatMapStringsSep
     escapeShellArg
@@ -79,7 +79,7 @@ let
   signer_certificate = escapeShellArg efi_signer.certificate;
   key_attributes = splitString ";" (removePrefix "pkcs11:" efi_signer.key);
   identifier_attributes = filter (hasPrefix "id=") key_attributes;
-  card_key_identifier = removePrefix "%" (
+  card_key_identifier = replaceStrings [ "%" ] [ "" ] (
     removePrefix "id=" (head identifier_attributes)
   );
   engine_flag = optionalString (
@@ -107,6 +107,7 @@ let
     efi_directory=${home}/efi
     rm --recursive --force "$efi_directory"
     install --directory --mode 0700 "$efi_directory"
+    trap 'rm --recursive --force "$efi_directory"' EXIT
     efi_pending="$efi_directory/pending"
     : > "$efi_pending"
     {

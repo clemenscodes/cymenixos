@@ -5,6 +5,7 @@ let
   inherit (packages)
     coreutils
     gawk
+    glibc
     gnused
     stdenvNoCC
     util-linux
@@ -26,13 +27,8 @@ let
       done
     }
     text_bytes() {
-      local text="$1"
-      local position
-      local character
-      for ((position = 0; position < ''${#text}; position++)); do
-        character="''${text:position:1}"
-        printf '%02X00' "'$character"
-      done
+      printf '%s' "$1" | ${glibc.bin}/bin/iconv --from-code UTF-8 --to-code UTF-16LE |
+        od --address-radix=n --format=x1 --output-duplicates | tr --delete ' \n' | tr a-f A-F
     }
     character_bytes() {
       local text="$1"

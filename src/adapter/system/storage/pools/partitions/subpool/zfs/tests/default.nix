@@ -130,4 +130,34 @@ in
       configuration = [ ];
     };
   }
+  {
+    name =
+      "the probe imports a pool only from the devices it receives "
+      + "and refuses one whose devices differ from them";
+    outcome =
+      let
+        inherit (plain.interface.installation) probe;
+        presence = pattern: match pattern probe != null;
+      in
+      {
+        search = presence (
+          ".*search_arguments[+]=[(]-d \"[$]device\"[)].*"
+          + "zpool import -N -f \"[$][{]search_arguments[[]@[]][}]\" \"[$]pool_name\".*"
+        );
+        listing = presence ".*zpool list -v -H -P -L -o name \"[$]pool_name\".*";
+        comparison = presence (
+          ".*if [[] \"[$]stated_text\" != \"[$]pool_text\" []]; then\n"
+          + "[^\n]*\n"
+          + " *if [[] \"[$]probe_import\" -eq 1 []]; then\n"
+          + " *zpool export \"[$]pool_name\"\n"
+          + " *fi\n"
+          + " *exit 5\n.*"
+        );
+      };
+    expectation = {
+      search = true;
+      listing = true;
+      comparison = true;
+    };
+  }
 ]

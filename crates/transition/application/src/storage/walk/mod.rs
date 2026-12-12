@@ -279,14 +279,21 @@ impl<C: StorageComposition> Walk<'_, C> {
     }
 
     fn try_close_openings(&mut self) -> Result<(), Error> {
+        let mut first_error = None;
         while let Some(closing) = self.closings.pop() {
             let Closing { tool, arguments } = closing;
-            self.service
+            let closing_result = self
+                .service
                 .layer_tool()
                 .try_run_tool(&tool, &arguments)
-                .map_err(|error| storage_error("layer tool", &error))?;
+                .map_err(|error| storage_error("layer tool", &error));
+            if let Err(error) = closing_result {
+                let line = format!("error: {error}");
+                self.service.report_sink().record_line(&line);
+                first_error.get_or_insert(error);
+            }
         }
-        Ok(())
+        first_error.map_or(Ok(()), Err)
     }
 
     fn record(&mut self, subject: &str, serial: &Serial, report: Report) {

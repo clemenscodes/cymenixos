@@ -18,14 +18,17 @@ if [ -f "$supervisor_file" ]; then
     done
   fi
 fi
+session_environment="$XDG_RUNTIME_DIR/session_environment"
+rm --recursive --force "$session_environment"
+mkdir --parents "$session_environment"
+while IFS= read -r -d '' entry; do
+  printf '%s' "${entry#*=}" > "$session_environment/${entry%%=*}"
+done < <(env --null)
 for service in "$services_directory"/*/; do
   if [ -d "$service" ]; then
     environment="$service/env"
     rm --recursive --force "$environment"
-    mkdir --parents "$environment"
-    while IFS= read -r -d '' entry; do
-      printf '%s' "${entry#*=}" > "$environment/${entry%%=*}"
-    done < <(env --null)
+    cp --recursive "$session_environment" "$environment"
   fi
 done
 runsvdir -P "$services_directory" &

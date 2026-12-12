@@ -79,7 +79,16 @@ let
             system_source=$(findmnt --noheadings --first-only --nofsroot --output SOURCE \
               --target "${efi_system_directory}")
             system_name=$(basename "$(readlink --canonicalize "$system_source")")
-            system_location=$(firmware-device-path "/sys/class/block/$system_name")
+            if ! system_location=$(firmware-device-path "/sys/class/block/$system_name"); then
+              path_status=$?
+              if [ "$path_status" -ne 3 ]; then
+                exit "$path_status"
+              fi
+              echo "firmware-entry: no device path of the firmware for $system_name," \
+                "so $flavor starts through GRUB alone"
+              system_location=""
+              variable_state=""
+            fi
           fi
           declare -A kept_files=()
           declare -A kept_numbers=()
@@ -141,6 +150,11 @@ let
               continue
             fi
             option=$(load_option ${option_attributes} "$label" "$loader_path" "$options")
+            present_label="''${firmware_labels["$number"]-}"
+            if [ -n "$present_label" ] && [ "''${present_label%% *}" != ${label_prefix} ]; then
+              echo "firmware-entry: $label left out, Boot$number is $present_label of another"
+              continue
+            fi
             if [ "$(variable_bytes "Boot$number")" != "$option" ]; then
               if ! write_variable "Boot$number" "$option"; then
                 echo "firmware-entry: $label left out, the firmware refused Boot$number"

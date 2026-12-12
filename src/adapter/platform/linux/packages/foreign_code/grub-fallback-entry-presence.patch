@@ -1,0 +1,13 @@
+--- a/grub-core/normal/menu.c	1970-01-01 01:00:00.000000000 +0100
++++ b/grub-core/normal/menu.c	1970-01-01 01:00:00.000000000 +0100
+@@ -354,6 +354,10 @@
+       grub_errno = GRUB_ERR_NONE;
+ 
+       entry = grub_menu_get_entry (menu, fallback_entry);
++      /* A number past the last entry names no entry, and a submenu starts
++	 nothing by itself but waits for a choice, so skip both.  */
++      if (! entry || entry->submenu)
++	continue;
+       callback->notify_fallback (entry, callback_data);
+       grub_menu_execute_entry (entry, 1);
+       /* If the function call to execute the entry returns at all, then this is

@@ -16,7 +16,8 @@ server runs its filters and backends as the service account `cups` in the group 
 rules of the devices give the printers. Its authentication is the service `cups`, and the mechanism
 of `cups-pk-helper`, a service of the init and a provider of the bus and of the authorization,
 which starts once the system bus runs and the socket `/run/cups/cups.sock` of the server exists,
-since the mechanism connects to both at its start, administers the printers through polkit for whom the authorization admits. The server writes its
+since the mechanism connects to both at its start, and ends with an error where the socket is still
+absent after ten seconds, so the init starts it again later, administers the printers through polkit for whom the authorization admits. The server writes its
 access, error and page logs to its standard error, which the log of its service keeps. The device
 manager receives the rules of the drivers, and the kernel never loads `usblp` by itself, since the
 server reaches a printer on USB through libusb.
@@ -25,9 +26,11 @@ The server registers every printer and its profiles of color with the color mana
 bus, `org.freedesktop.ColorManager`, and the bus of CymenixOS starts no service on demand, so the
 adapter runs `colord` as a service of the init, as the service account `colord` through `setpriv`,
 with its state below `/var/lib/colord`, which a step of every activation creates for that account,
-and hands its policies to the bus and to the authorization. The server starts only once the
-system bus runs and the color manager owns its name there, so no printer is registered before the
-color manager responds.
+and hands its policies to the bus and to the authorization. The server starts once the system bus
+runs and the color manager owns its name there, so it registers its printers with the color
+manager, and after ten seconds without the color manager it starts all the same, since the server
+needs no color manager to print. Each of these waits is a step of a plan with a bounded retry, the
+plans `cups-start` and `cups-pk-helper-start`, never a loop of a shell.
 
 The state of the server, its printers and its certificates, lives below `/var/lib/cups`, which
 `cups-files.conf` names as its `ServerRoot`. At every activation, the program of `server_root.sh`

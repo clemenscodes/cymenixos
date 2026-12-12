@@ -50,8 +50,12 @@ fn unlock_error(description: &impl ToString) -> Error {
 }
 
 #[must_use]
-pub fn derived_key(passphrase: &str, secret: &str) -> String {
-    digest::digest_text(format!("{passphrase}\n{secret}").as_bytes())
+pub fn derived_key(passphrase: &str, secret: &str, maybe_firmware_digest: Option<&str>) -> String {
+    let text = match maybe_firmware_digest {
+        Some(firmware_digest) => format!("{passphrase}\n{secret}\n{firmware_digest}"),
+        None => format!("{passphrase}\n{secret}"),
+    };
+    digest::digest_text(text.as_bytes())
 }
 
 fn challenges(text: &str) -> Vec<CardChallenge> {
@@ -76,7 +80,11 @@ fn try_derive_keys<K: CardReader>(
         let secrets = card_reader
             .try_read_secrets(challenge, absence, gathering)
             .map_err(|error| unlock_error(&error))?;
-        keys.extend(secrets.iter().map(|secret| derived_key(passphrase, secret)));
+        keys.extend(
+            secrets
+                .iter()
+                .map(|secret| derived_key(passphrase, secret, None)),
+        );
     }
     if keys.is_empty() {
         return Err(unlock_error(&"no card answers the challenge"));
@@ -146,6 +154,7 @@ impl<C: Composition> RemoteUnlock<C> {
         encrypted_passphrase: Option<&str>,
         card_fingerprints: &BTreeMap<String, String>,
         coverage: CardCoverage,
+        maybe_firmware_digest: Option<&str>,
     ) -> Result<EnrollmentOutcome, Error> {
         let passphrase = match encrypted_passphrase {
             Some(encrypted_file) => self
@@ -171,7 +180,7 @@ impl<C: Composition> RemoteUnlock<C> {
         }
         let keys = secrets
             .iter()
-            .map(|secret| derived_key(&passphrase, secret))
+            .map(|secret| derived_key(&passphrase, secret, maybe_firmware_digest))
             .collect();
         Ok(EnrollmentOutcome { keys, notes })
     }
@@ -211,7 +220,18 @@ mod tests {
 
     #[test]
     fn a_derived_key_is_the_digest_of_the_passphrase_a_newline_and_the_secret() {
-        assert_eq!(derived_key("abc", "def"), digest::digest_text(b"abc\ndef"));
+        assert_eq!(
+            derived_key("abc", "def", None),
+            digest::digest_text(b"abc\ndef")
+        );
+    }
+
+    #[test]
+    fn a_derived_key_with_the_firmware_appends_a_newline_and_its_digest() {
+        assert_eq!(
+            derived_key("abc", "def", Some("0123")),
+            digest::digest_text(b"abc\ndef\n0123")
+        );
     }
 
     #[test]
@@ -223,8 +243,8 @@ mod tests {
         assert_eq!(outcome, Ok(()));
         let expectation = format!(
             "key:{} {}",
-            derived_key("test-passphrase", "first"),
-            derived_key("test-passphrase", "second")
+            derived_key("test-passphrase", "first", None),
+            derived_key("test-passphrase", "second", None)
         );
         assert_eq!(unlock.remote_host.unlock_lines(), vec![expectation]);
         let challenge = CardChallenge {
@@ -259,11 +279,12 @@ mod tests {
             Some("/nix/store/a-passphrase.age"),
             &BTreeMap::new(),
             CardCoverage::Every,
+            None,
         );
 
         let keys = vec![
-            derived_key("sealed-passphrase", "first"),
-            derived_key("sealed-passphrase", "second"),
+            derived_key("sealed-passphrase", "first", None),
+            derived_key("sealed-passphrase", "second", None),
         ];
         assert_eq!(outcome.map(|enrollment| enrollment.keys), Ok(keys));
         assert_eq!(
@@ -280,9 +301,15 @@ mod tests {
             salt: SALT.to_owned(),
         };
 
-        let outcome = unlock.try_enroll(&challenge, None, &BTreeMap::new(), CardCoverage::Every);
+        let outcome = unlock.try_enroll(
+            &challenge,
+            None,
+            &BTreeMap::new(),
+            CardCoverage::Every,
+            None,
+        );
 
-        let keys = vec![derived_key("test-passphrase", "first")];
+        let keys = vec![derived_key("test-passphrase", "first", None)];
         assert_eq!(outcome.map(|enrollment| enrollment.keys), Ok(keys));
         assert_eq!(
             unlock.card_reader.credentials(),
@@ -306,9 +333,20 @@ mod tests {
             ("sequwitie".to_owned(), card_fingerprint("absent")),
         ]);
 
-        let every = unlock.try_enroll(&challenge, None, &card_fingerprints, CardCoverage::Every);
-        let partial =
-            unlock.try_enroll(&challenge, None, &card_fingerprints, CardCoverage::Partial);
+        let every = unlock.try_enroll(
+            &challenge,
+            None,
+            &card_fingerprints,
+            CardCoverage::Every,
+            None,
+        );
+        let partial = unlock.try_enroll(
+            &challenge,
+            None,
+            &card_fingerprints,
+            CardCoverage::Partial,
+            None,
+        );
 
         assert!(every.is_err());
         let notes = vec![

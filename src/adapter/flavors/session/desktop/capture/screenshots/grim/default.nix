@@ -27,8 +27,9 @@ let
         wl-clipboard
       ];
       text = ''
+        geometry=$(slurp) || exit 0
         file="$HOME/${directory}/$(date +%s).png"
-        grim -g "$(slurp)" - | convert - -shave 1x1 PNG:- \
+        grim -g "$geometry" - | convert - -shave 1x1 PNG:- \
           | tee "$file" | wl-copy
       '';
     };

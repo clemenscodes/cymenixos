@@ -171,7 +171,7 @@ let
   profile_text = (managed_entry [ ] "/etc/profile").source;
   start_program = "/nix/store/a-start/bin/start";
   start_line_presence =
-    text: match "(.*\n)?\"${start_program}\"\n.*" text != null;
+    text: match "(.*\n)?\"${start_program}\" &\nwait\n.*" text != null;
 in
 [
   {
@@ -344,5 +344,43 @@ in
         . "$HOME/.local/state/cymenixos/home/environment"
       fi
     '';
+  }
+  {
+    name = "the activation mounts a mount point of the start after every mount point above it";
+    outcome =
+      let
+        mount_step =
+          mount_point:
+          process.step "mount ${mount_point}"
+            (process.invocation "/nix/store/a-mount/bin/mount" [ mount_point ])
+            {
+              predecessors = [ "activation" ];
+            };
+        mount_contribution.steps.start = [
+          (mount_step "/boot/efi")
+          (mount_step "/boot")
+        ];
+        steps = plan_steps (text_outcome null [ mount_contribution ]) "activation";
+        mount_presence =
+          step:
+          elem step.name [
+            "mount /boot/efi"
+            "mount /boot"
+          ];
+      in
+      map step_order (filter mount_presence steps);
+    expectation = [
+      {
+        name = "mount /boot/efi";
+        predecessors = [
+          "activation"
+          "mount /boot"
+        ];
+      }
+      {
+        name = "mount /boot";
+        predecessors = [ "activation" ];
+      }
+    ];
   }
 ]

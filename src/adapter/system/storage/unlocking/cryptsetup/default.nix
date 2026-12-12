@@ -249,7 +249,7 @@ let
   installation_programs =
     {
       stated_format,
-      discard_arguments,
+      opening_arguments,
       key_source,
     }:
     let
@@ -335,7 +335,7 @@ let
             key_arguments=(--key-file "$key_file")
           fi
           DM_DISABLE_UDEV=1 cryptsetup open --type luks \
-            ${concatStringsSep " " discard_arguments} "''${key_arguments[@]}" \
+            ${concatStringsSep " " opening_arguments} "''${key_arguments[@]}" \
             "$device" "$name"
         '';
       };
@@ -484,7 +484,9 @@ adapter {
         stated:
         error.mismatch.type {
           inherit (stated) path;
-          expectation = "a factor, a disjunction of factors, or a passphrase together with cards";
+          expectation =
+            "a factor, a disjunction of factors, or a passphrase together with cards and at most"
+            + " one firmware";
           finding = "a ${stated.policy.variant}";
         };
       stated_key =
@@ -509,7 +511,12 @@ adapter {
         let
           members = policy.policies;
           phrase_members = filter (origin_presence "console") members;
-          card_members = filter (member: !(origin_presence "console" member)) members;
+          firmware_members = filter (origin_presence "firmware") members;
+          card_members = filter (
+            member:
+            !(origin_presence "console" member) && !(origin_presence "firmware" member)
+          ) members;
+          firmware_names = map (member: member.factor) firmware_members;
           names =
             if length card_members == 1 then card_names (head card_members) else [ ];
           card_presence =
@@ -517,17 +524,22 @@ adapter {
         in
         if
           policy.variant == "conjunction"
-          && length members == 2
+          && length firmware_members <= 1
+          && length members == 2 + length firmware_members
           && length phrase_members == 1
           && card_presence
         then
           {
-            name = concatStringsSep "+" ([ (head phrase_members).factor ] ++ names);
+            name = concatStringsSep "+" (
+              [ (head phrase_members).factor ] ++ names ++ firmware_names
+            );
             key = {
               origin = "card_phrase";
               path = null;
               cards = map stated_key names;
               passphrase_source = (stated_key (head phrase_members).factor).source or null;
+              firmware =
+                if firmware_members == [ ] then null else stated_key (head firmware_names);
             };
           }
         else
@@ -560,10 +572,32 @@ adapter {
         else
           dependencies.factors.${factor_name}.key;
       card_presence_of_machine = conjunction_records != [ ];
+      firmware_modules = concatMap (
+        record: if record.key.firmware == null then [ ] else record.key.firmware.modules
+      ) conjunction_records;
       realization_absence = stated: policy_alternatives stated == null;
       unrealized_policies = filter realization_absence policies;
       factor_errors = concatMap name_errors policies;
       realization_errors = map realization_error unrealized_policies;
+      card_alternative = factor_name: (stated_key factor_name).origin == "card";
+      card_errors =
+        stated:
+        let
+          stated_alternatives = policy_alternatives stated;
+          card_alternatives =
+            if stated_alternatives == null then
+              [ ]
+            else
+              filter card_alternative stated_alternatives;
+          card_error =
+            factor_name:
+            error.mismatch.type {
+              inherit (stated) path;
+              expectation = "a card together with a passphrase, since a card alone opens no volume";
+              finding = "the card ${factor_name} alone";
+            };
+        in
+        map card_error card_alternatives;
       identifier_errors =
         optional (settings.format.identifier != null && length places > 1)
           (
@@ -576,7 +610,11 @@ adapter {
               finding = "${toString (length places)} encrypted places";
             }
           );
-      errors = factor_errors ++ realization_errors ++ identifier_errors;
+      errors =
+        factor_errors
+        ++ realization_errors
+        ++ concatMap card_errors policies
+        ++ identifier_errors;
       enrollment_card = card: {
         inherit (card) relying_party salt;
         card_fingerprints = card.card_fingerprints or { };
@@ -591,9 +629,17 @@ adapter {
           {
             cards = map enrollment_card conjunction_key.cards;
             inherit (conjunction_key) passphrase_source;
+            firmware_source =
+              if conjunction_key.firmware == null then
+                null
+              else
+                conjunction_key.firmware.source;
             addition = addition_program settings.format;
           };
-      alternatives = concatMap policy_alternatives policies;
+      opening_alternative = factor_name: !(card_alternative factor_name);
+      alternatives = filter opening_alternative (
+        concatMap policy_alternatives policies
+      );
       file_factor =
         factor_name:
         let
@@ -610,9 +656,10 @@ adapter {
         overhead = overhead_mebibytes * 1048576;
         key_source = if key_sources == [ ] then null else head key_sources;
       };
-      discard_arguments = optional (
-        settings.discard_requests == "forwarding"
-      ) "--allow-discards";
+      opening_arguments = [
+        "--disable-keyring"
+      ]
+      ++ optional (settings.discard_requests == "forwarding") "--allow-discards";
       places = contribution.values [ "places" ] contributions;
       place_unlocking =
         encrypted_place:
@@ -625,7 +672,11 @@ adapter {
           copy_record =
             index: copy:
             let
-              name = if index == 0 then base_name else "${base_name}-${copy.role}";
+              name =
+                if index == 0 then
+                  base_name
+                else
+                  cymenixos.storage.copy_mapper_name place copy.role;
             in
             {
               inherit name;
@@ -645,7 +696,7 @@ adapter {
                 "--type"
                 "luks"
               ]
-              ++ discard_arguments
+              ++ opening_arguments
               ++ factor_arguments.${stated_factor_key.origin} stated_factor_key
               ++ [
                 first_copy.device
@@ -663,7 +714,7 @@ adapter {
                   "--type"
                   "luks"
                 ]
-                ++ discard_arguments
+                ++ opening_arguments
                 ++ key_arguments
                 ++ [
                   copy.device
@@ -683,10 +734,28 @@ adapter {
               let
                 card_line = card: "${card.relying_party} ${card.salt}\n";
                 challenge_text = concatMapStrings card_line stated_key.cards;
+                firmware = stated_key.firmware or null;
+                firmware_text = optionalString (firmware != null) ''
+                  firmware_digest=""
+                  if firmware_image=$(sha256sum < ${escapeShellArg firmware.source}); then
+                    firmware_digest=''${firmware_image%% *}
+                  else
+                    printf 'The firmware %s is unreadable.\n' ${escapeShellArg firmware.source} \
+                      > /dev/console
+                  fi
+                '';
+                key_text =
+                  if firmware == null then
+                    ''printf '%s\n%s' "$1" "$secret"''
+                  else
+                    ''printf '%s\n%s\n%s' "$1" "$secret" "$firmware_digest"'';
                 card_preparation = ''
                   export PATH=${busybox}/bin:${lib.getBin libfido2}/bin
                   mkdir -p "$(dirname ${unlocking_challenge})"
                   printf '%s' ${escapeShellArg challenge_text} > ${unlocking_challenge}
+                ''
+                + firmware_text
+                + ''
                   fido_devices() {
                     for card_path in /sys/class/hidraw/*; do
                       descriptor="$card_path/device/report_descriptor"
@@ -698,11 +767,14 @@ adapter {
                   }
                   card_devices() {
                     card_wait=0
-                    while [ "$card_wait" -lt 10 ]; do
+                    while [ "$card_wait" -lt 120 ]; do
                       card_list=$(fido_devices)
                       if [ -n "$card_list" ]; then
                         printf '%s\n' "$card_list"
                         return 0
+                      fi
+                      if [ "$card_wait" -eq 0 ]; then
+                        printf 'Plug a card into the machine.\n' > /dev/console
                       fi
                       card_wait=$((card_wait + 1))
                       sleep 0.5
@@ -717,7 +789,7 @@ adapter {
                         answer=$(printf '%s\n' ${client_data_hash} "$relying_party" "$salt" \
                           | fido2-assert -G -r -h "$card_device") || continue
                         printf '%s\n' "$answer" | awk 'NR % 6 == 0' | while read -r secret; do
-                          printf '%s\n%s' "$1" "$secret" | sha256sum | cut -d " " -f 1
+                          ${key_text} | sha256sum | cut -d " " -f 1
                         done
                       done < ${unlocking_challenge}
                     done
@@ -935,7 +1007,7 @@ adapter {
           installation =
             installation_programs {
               stated_format = settings.format;
-              inherit discard_arguments;
+              inherit opening_arguments;
               inherit (writer) key_source;
             }
             // {
@@ -956,7 +1028,8 @@ adapter {
               "dm_crypt"
             ]
             ++ settings.cipher_modules
-            ++ optionals card_presence_of_machine card_modules;
+            ++ optionals card_presence_of_machine card_modules
+            ++ firmware_modules;
             steps.block_device = [ lock_step ] ++ partition_steps;
             contents = [
               cryptsetup_program

@@ -74,5 +74,7 @@ of vi. Since VS Code keeps the order of the activity bar in its database of stat
 of `foreign_code/view_order.sh`, a script of the person kept as it is, sorts it at every
 activation: the explorer, search, tests, the debugger, source control and the containers first,
 the console of moon and the extensions last, and it moves a view of files that was dragged out of
-the explorer back into it. VS Code overwrites the order on exit when it runs during the
-activation.
+the explorer back into it. It doubles every single quote of a value it writes, so no value ends
+the text of its statement, waits up to five seconds for a database another program locks, and
+leaves the order as it is with an error where the database stays locked, so the activation goes
+on. VS Code overwrites the order on exit when it runs during the activation.

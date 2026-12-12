@@ -123,7 +123,9 @@ let
 in
 [
   {
-    name = "bluez contributes to six ports of the flavor";
+    name =
+      "bluez contributes to six ports of the flavor and keeps its pairings in the persistence of"
+      + " the system";
     outcome =
       map (contribution: contribution.receiver.key)
         (outcome { } { }).contributions;
@@ -134,6 +136,7 @@ in
       "flavors.(flavor).hardware.devices"
       "flavors.(flavor).startup.kernel"
       "flavors.(flavor).base.hierarchy"
+      "system.storage.persistence"
     ];
   }
   {

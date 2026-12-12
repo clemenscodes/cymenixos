@@ -331,6 +331,26 @@ in
     ];
   }
   {
+    name = "isync reads a relative password file below the home of its user";
+    outcome =
+      let
+        relative_account = private_account // {
+          login = private_account.login // {
+            password_file = ".config/secrets/mail";
+          };
+        };
+        text = file_source ".config/isyncrc" (text_contributions {
+          accounts = {
+            default_account = "private";
+            private = relative_account;
+          };
+        });
+      in
+      match ".*\nPassCmd \"[^\n]* /home/alice/.config/secrets/mail\"\n.*" text
+      != null;
+    expectation = true;
+  }
+  {
     name = "isync reads the password of an account with cat, never with a viewer of text";
     outcome =
       match "${storeDir}/[^/]*-coreutils-[^/]*/bin/cat /run/secrets/mail" password_command

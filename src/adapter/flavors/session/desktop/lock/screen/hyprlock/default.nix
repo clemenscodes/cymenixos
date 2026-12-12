@@ -6,6 +6,7 @@ let
     findutils
     gnused
     hyprlock
+    procps
     lib
     writeShellApplication
     writeText
@@ -136,6 +137,7 @@ adapter {
           findutils
           gnused
           hyprlock
+          procps
         ];
         text = lock_text;
       };

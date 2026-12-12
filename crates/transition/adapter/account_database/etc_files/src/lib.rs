@@ -3,6 +3,9 @@ mod subordinate_range;
 
 use std::fs;
 use std::io::ErrorKind;
+use std::io::Write;
+use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::OpenOptionsExt;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::fs::chown;
 use std::path::Path;
@@ -17,6 +20,8 @@ pub use error::Error;
 use error::parts::ErrorParts;
 use subordinate_range::FIRST_PERSON_IDENTIFIER;
 use subordinate_range::SubordinateRange;
+
+const ROOT_IDENTIFIER: u32 = 0;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AccountDatabase {
@@ -47,7 +52,20 @@ impl AccountDatabase {
     fn try_write_file(&self, name: &str, text: &str, mode: u32) -> Result<(), Error> {
         let path = self.directory.join(name);
         let temporary_path = self.directory.join(format!("{name}.cymenixos-accounts"));
-        fs::write(&temporary_path, text).map_err(|source| path_error(&temporary_path, &source))?;
+        match fs::remove_file(&temporary_path) {
+            Ok(()) => {}
+            Err(source) if source.kind() == ErrorKind::NotFound => {}
+            Err(source) => return Err(path_error(&temporary_path, &source)),
+        }
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(mode)
+            .open(&temporary_path)
+            .map_err(|source| path_error(&temporary_path, &source))?;
+        file.write_all(text.as_bytes())
+            .and_then(|()| file.sync_all())
+            .map_err(|source| path_error(&temporary_path, &source))?;
         let permissions = fs::Permissions::from_mode(mode);
         fs::set_permissions(&temporary_path, permissions)
             .map_err(|source| path_error(&temporary_path, &source))?;
@@ -60,12 +78,17 @@ fn try_create_home(account: &DatabaseAccount) -> Result<(), Error> {
     if let Some(parent) = home.parent() {
         fs::create_dir_all(parent).map_err(|source| path_error(parent, &source))?;
     }
+    let identifier = account.identifier();
     match fs::create_dir(home) {
         Ok(()) => {}
-        Err(source) if source.kind() == ErrorKind::AlreadyExists => return Ok(()),
+        Err(source) if source.kind() == ErrorKind::AlreadyExists => {
+            let metadata = fs::metadata(home).map_err(|source| path_error(home, &source))?;
+            if metadata.uid() != ROOT_IDENTIFIER || identifier == ROOT_IDENTIFIER {
+                return Ok(());
+            }
+        }
         Err(source) => return Err(path_error(home, &source)),
     }
-    let identifier = account.identifier();
     chown(home, Some(identifier), Some(identifier)).map_err(|source| path_error(home, &source))?;
     let permissions = fs::Permissions::from_mode(0o700);
     fs::set_permissions(home, permissions).map_err(|source| path_error(home, &source))

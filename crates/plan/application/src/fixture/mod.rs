@@ -1,3 +1,4 @@
+pub mod clock;
 pub mod composition;
 pub mod error;
 pub mod error_report;
@@ -8,6 +9,7 @@ pub mod process_replacement;
 pub mod program_runner;
 
 use core::cell::RefCell;
+use core::time::Duration;
 use std::rc::Rc;
 
 use plan_core_plan::argument::Argument;
@@ -23,6 +25,7 @@ use plan_core_plan::step::parts::StepParts;
 use crate::command::Command;
 use crate::conductor::Conductor;
 use crate::conductor::parts::ConductorParts;
+use clock::ClockFixture;
 use composition::CompositionFixture;
 use error_report::ErrorReportFixture;
 use kernel_parameter_reader::KernelParameterReaderFixture;
@@ -84,13 +87,16 @@ pub fn conductor_factory(
 ) -> Conductor<CompositionFixture> {
     let reports = Rc::new(RefCell::new(Vec::new()));
     let replacement_reports = Rc::clone(&reports);
+    let time = Rc::new(RefCell::new(Duration::ZERO));
+    let clock_time = Rc::clone(&time);
     let command_line = "console=ttyS0 init=/nix/store/generation/activation";
     let parts = ConductorParts {
         program_runner: ProgramRunnerFixture::from(erroneous_programs),
         process_replacement: ProcessReplacementFixture::from(replacement_reports),
         error_report: ErrorReportFixture::from(reports),
         kernel_parameter_reader: KernelParameterReaderFixture::from(command_line),
-        pause: PauseFixture::default(),
+        pause: PauseFixture::from(time),
+        clock: ClockFixture::from(clock_time),
         plan_source: PlanSourceFixture::from(plan),
     };
     Conductor::from(parts)

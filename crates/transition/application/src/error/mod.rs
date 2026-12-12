@@ -28,6 +28,9 @@ pub enum Error {
     CostExcess {
         cost: String,
     },
+    AccountAllocation {
+        description: String,
+    },
     IdentifierAbsence {
         account_name: String,
     },
@@ -41,6 +44,11 @@ pub enum Error {
         ordinal: usize,
     },
     EnvironmentAbsence,
+    EnvironmentSize {
+        path: String,
+        size: usize,
+        length: usize,
+    },
     PreviousHomeAbsence,
     HomeAbsence {
         path: String,
@@ -190,6 +198,9 @@ impl fmt::Display for Error {
             Self::Card { description } => write!(formatter, "card: {description}"),
             Self::MachineUpdate { step, description } => write!(formatter, "{step}: {description}"),
             Self::Explanation { description } => write!(formatter, "explain: {description}"),
+            Self::AccountAllocation { description } => {
+                write!(formatter, "allocation: {description}")
+            }
             Self::IdentifierAbsence { account_name } => {
                 write!(formatter, "account {account_name}: no identifier")
             }
@@ -207,6 +218,10 @@ impl fmt::Display for Error {
             Self::EnvironmentAbsence => {
                 formatter.write_str("the bootloader keeps no environment for the next start")
             }
+            Self::EnvironmentSize { path, size, length } => write!(
+                formatter,
+                "{path}: environment of {length} bytes fills no block of {size} bytes"
+            ),
             Self::PreviousHomeAbsence => formatter.write_str("no previous home generation"),
             Self::HomeAbsence { path } => write!(formatter, "{path}: no home generation"),
             Self::PackageStore {
@@ -282,11 +297,13 @@ impl Error {
             | Self::Profile { .. }
             | Self::Plan { .. }
             | Self::CostExcess { .. }
+            | Self::AccountAllocation { .. }
             | Self::IdentifierAbsence { .. }
             | Self::PreviousGenerationAbsence
             | Self::GenerationAbsence { .. }
             | Self::FlavorAbsence { .. }
             | Self::EnvironmentAbsence
+            | Self::EnvironmentSize { .. }
             | Self::PreviousHomeAbsence
             | Self::HomeAbsence { .. }
             | Self::PackageStore { .. }

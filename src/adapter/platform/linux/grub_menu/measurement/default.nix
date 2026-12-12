@@ -115,6 +115,7 @@ writeShellApplication {
     declare -A firmware_flavors=(${flavor_entries})
     declare -A measured_flavors=()
     firmware_lines=""
+    older_firmware_lines=""
     firmware_list="${mount_point}${firmware_list_path}"
     if [ "''${#firmware_flavors[@]}" -gt 0 ] && [ -f "$firmware_list" ]; then
       boot_location=""
@@ -131,12 +132,13 @@ writeShellApplication {
         if [ -z "''${firmware_flavors["$list_flavor"]-}" ]; then
           continue
         fi
+        older_presence=""
         if [ -n "$start_mode" ]; then
           if [ "$start_kind" != firmware ] || ! init_presence "$list_parameters"; then
             continue
           fi
         elif [ -n "''${measured_flavors["$list_flavor"]-}" ]; then
-          continue
+          older_presence=yes
         fi
         measured_flavors["$list_flavor"]=1
         list_kernel_file="${mount_point}$list_kernel"
@@ -153,7 +155,11 @@ writeShellApplication {
         )
         firmware_pcr4=$(extend "$firmware_pcr" "$(authenticode "$list_kernel_file")")
         firmware_pcr9=$(extend "$(extend "$zero" "$firmware_options")" "$list_image_digest")
-        firmware_lines+="$firmware_pcr4 $firmware_pcr9 $list_kernel"$'\n'
+        if [ -n "$older_presence" ]; then
+          older_firmware_lines+="$firmware_pcr4 $firmware_pcr9 $list_kernel"$'\n'
+        else
+          firmware_lines+="$firmware_pcr4 $firmware_pcr9 $list_kernel"$'\n'
+        fi
         if [ -n "$start_mode" ]; then
           start_prediction="$firmware_pcr4 $firmware_pcr9 $list_kernel"
         fi
@@ -236,6 +242,7 @@ writeShellApplication {
     if [ -n "''${group_starts[top]-}" ]; then
       printf '%s' "''${group_starts[top]}"
     fi
+    printf '%s' "$older_firmware_lines"
     round=1
     remaining=1
     while [ "$remaining" -eq 1 ]; do

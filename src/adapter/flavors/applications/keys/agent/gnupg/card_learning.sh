@@ -6,11 +6,15 @@ card_interfaces() {
   done
 }
 learned_cards=""
+learning_attempts=0
 while true; do
   present_cards=$(card_interfaces)
   if [ "$present_cards" != "$learned_cards" ]; then
-    if [ -z "$present_cards" ] || gpg --batch --card-status > /dev/null; then
+    learning_attempts=$((learning_attempts + 1))
+    if [ -z "$present_cards" ] || gpg --batch --no-autostart --card-status > /dev/null ||
+      [ "$learning_attempts" -ge 5 ]; then
       learned_cards=$present_cards
+      learning_attempts=0
     fi
   fi
   sleep 2

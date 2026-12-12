@@ -69,7 +69,7 @@ adapter {
         {
           chord = chord [
             "SUPER"
-            "CTRL"
+            "SHIFT"
           ] "T";
           command = "${program} record cancel";
         }
@@ -86,7 +86,7 @@ adapter {
               source = "${configuration}";
             }
           ];
-          session.services.login = [
+          session.services.graphical_session = [
             {
               name = "voxtype";
               invocation = invocation program [ "daemon" ];

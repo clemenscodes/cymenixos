@@ -1,9 +1,9 @@
 use domain_driven_design_core::port::DrivenPort;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CopyOwnership {
     Source,
-    Account { identifier: u32 },
+    Account { identifier: u32, home: String },
 }
 
 pub trait TreePlacement: DrivenPort {
@@ -17,6 +17,6 @@ pub trait TreePlacement: DrivenPort {
         &self,
         source: &str,
         target: &str,
-        ownership: CopyOwnership,
+        ownership: &CopyOwnership,
     ) -> Result<(), Self::Error>;
 }

@@ -122,14 +122,20 @@ in
     ];
   }
   {
-    name = "a vfat states its format, device and mount point";
+    name = "a vfat states its format, device, mount point and the plan that mounts it";
     outcome = {
-      inherit (system_partition.interface) format device mount_point;
+      inherit (system_partition.interface)
+        format
+        device
+        mount_point
+        mount_plan
+        ;
     };
     expectation = {
       format = "vfat";
       device = "PARTUUID=5f39a1fb";
       mount_point = "/efi";
+      mount_plan = "start";
     };
   }
   {

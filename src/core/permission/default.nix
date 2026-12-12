@@ -5,17 +5,21 @@
 }:
 let
   inherit (builtins)
+    add
     all
-    any
     attrNames
     concatMap
     concatStringsSep
     elem
     elemAt
     filter
+    foldl'
     genList
+    head
     length
+    lessThan
     listToAttrs
+    sort
     toJSON
     ;
   inherit (module_system) structure table type;
@@ -539,7 +543,7 @@ let
       action_entries = indexed_entries placed_grant.grant.actions;
     in
     concatMap placement_errors action_entries;
-  grant_errors =
+  ownership_errors =
     grantor: placed_grant:
     let
       granted_resource = placed_grant.grant.resource;
@@ -551,9 +555,12 @@ let
         inherit grantor;
       };
       ownership_presence = same_owner_presence resource_owner grantor;
-      ownership_errors = if ownership_presence then [ ] else [ ownership_error ];
     in
-    action_errors grant_acknowledgement_error placed_grant ++ ownership_errors;
+    if ownership_presence then [ ] else [ ownership_error ];
+  grant_errors =
+    grantor: placed_grant:
+    action_errors grant_acknowledgement_error placed_grant
+    ++ ownership_errors grantor placed_grant;
   authorization_errors =
     {
       authorization,
@@ -569,12 +576,17 @@ let
     {
       authorization,
       needs,
+      grantor,
     }:
     let
       identity_needs = filter identity_need_presence needs;
       placed_needs = map (placed_need authorization) identity_needs;
+      placed_need_errors =
+        placed_need_value:
+        action_errors need_acknowledgement_error placed_need_value
+        ++ ownership_errors grantor placed_need_value;
     in
-    concatMap (action_errors need_acknowledgement_error) placed_needs;
+    concatMap placed_need_errors placed_needs;
   account_need_errors =
     {
       grants,
@@ -626,10 +638,13 @@ let
     {
       authorization,
       needs,
+      grantor ? machine_owner,
     }:
     let
       grants = effective_grants { inherit authorization; };
-      identity_errors = identity_need_errors { inherit authorization needs; };
+      identity_errors = identity_need_errors {
+        inherit authorization needs grantor;
+      };
       account_errors = account_need_errors { inherit grants needs; };
     in
     identity_errors ++ account_errors;
@@ -763,6 +778,24 @@ let
         };
     in
     map absence_error absent_items;
+  leaf_value = _: _: null;
+  list_value = _: child_values: child_values;
+  option_value =
+    _: child_values: if child_values == [ ] then null else elemAt child_values 0;
+  structure_compositions = structure_value: {
+    text = leaf_value;
+    integer = leaf_value;
+    boolean = leaf_value;
+    derivation = leaf_value;
+    enumeration = leaf_value;
+    entry = leaf_value;
+    adapter = leaf_value;
+    collection = leaf_value;
+    list = list_value;
+    map = leaf_value;
+    option = option_value;
+    structure = structure_value;
+  };
   condition_composition =
     composers: condition:
     let
@@ -825,26 +858,8 @@ let
           policy_value item children
         else
           null;
-      leaf_value = _: _: null;
-      list_value = _: child_values: child_values;
-      option_value =
-        _: child_values: if child_values == [ ] then null else elemAt child_values 0;
-      compositions = {
-        text = leaf_value;
-        integer = leaf_value;
-        boolean = leaf_value;
-        derivation = leaf_value;
-        enumeration = leaf_value;
-        entry = leaf_value;
-        adapter = leaf_value;
-        collection = leaf_value;
-        list = list_value;
-        map = leaf_value;
-        option = option_value;
-        structure = structure_value;
-      };
     in
-    type.composition compositions {
+    type.composition (structure_compositions structure_value) {
       type = condition_structure;
       value = condition;
     };
@@ -868,35 +883,78 @@ let
       };
     in
     if condition == null then [ ] else map item_variant_name items;
-  policy_item_presence =
-    item: (item.type.name or null) == authentication.policy.name;
-  joint_policy_presence =
-    item:
+  present_counts = filter (count: count != null);
+  count_sum =
+    counts:
     let
-      inherit (item.value) variant;
-      threshold_presence = variant == "threshold" && item.value.count >= 2;
+      present = present_counts counts;
     in
-    variant == "conjunction" || threshold_presence;
-  joint_authentication_presence =
-    item:
+    if present == [ ] then null else foldl' add 0 present;
+  count_minimum =
+    counts:
     let
-      walked_items = type.items {
-        type = authentication.policy;
-        value = item.value.policy;
-      };
-      policy_items = filter policy_item_presence walked_items;
+      present = present_counts counts;
     in
-    any joint_policy_presence policy_items;
+    if present == [ ] then null else head (sort lessThan present);
+  threshold_count =
+    count: counts:
+    let
+      ascending_counts = sort lessThan counts;
+    in
+    foldl' add 0 (genList (elemAt ascending_counts) count);
+  factor_count =
+    condition:
+    let
+      condition_count =
+        item: children:
+        let
+          inherit (item.value) variant;
+          member_counts = children.conditions or [ ];
+        in
+        if variant == "authentication" then
+          children.policy
+        else if variant == "conjunction" then
+          count_sum member_counts
+        else if variant == "disjunction" then
+          count_minimum member_counts
+        else
+          null;
+      policy_count =
+        item: children:
+        let
+          inherit (item.value) variant;
+          member_counts = children.policies or [ ];
+        in
+        if variant == "factor" then
+          1
+        else if variant == "conjunction" then
+          count_sum member_counts
+        else if variant == "disjunction" then
+          count_minimum member_counts
+        else
+          threshold_count item.value.count member_counts;
+      structure_value =
+        item: child_values:
+        let
+          children = named_values (type.child_names item) child_values;
+          structure_name = item.type.name;
+        in
+        if structure_name == condition_structure.name then
+          condition_count item children
+        else if structure_name == authentication.policy.name then
+          policy_count item children
+        else
+          null;
+    in
+    type.composition (structure_compositions structure_value) {
+      type = condition_structure;
+      value = condition;
+    };
   factor_combination =
     condition:
     let
-      items = condition_items {
-        inherit condition;
-        path = [ ];
-      };
-      authentication_items = filter authentication_presence items;
-      joint_items = filter joint_authentication_presence authentication_items;
-      conjunction_presence = condition != null && joint_items != [ ];
+      count = if condition == null then null else factor_count condition;
+      conjunction_presence = count != null && count >= 2;
     in
     if conjunction_presence then "conjunction" else "alternative";
   grant_value =

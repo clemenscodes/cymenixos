@@ -27,7 +27,6 @@ let
     file
     fzf
     glow
-    gnused
     hexyl
     jq
     lib
@@ -168,10 +167,7 @@ let
     let
       wrapper = writeShellApplication {
         name = "yazi-termfilechooser-wrapper";
-        runtimeInputs = [
-          package
-          gnused
-        ];
+        runtimeInputs = [ package ];
         text = role_text "termfilechooser_wrapper.sh" "@terminal@" application;
       };
       configuration_text = replaceStrings [ "@wrapper@" ] [ (getExe wrapper) ] (

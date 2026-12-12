@@ -82,10 +82,15 @@ let
       ]
       [ "runtime" ];
   socket_path = "/run/dbus/system_bus_socket";
-  socket_probe = process.invocation "${coreutils}/bin/test" [
-    "-S"
-    socket_path
-  ];
+  readiness_program = writeShellApplication {
+    name = "bus-readiness";
+    runtimeInputs = [ dbus ];
+    text = ''
+      dbus-send --system --dest=org.freedesktop.DBus --type=method_call --print-reply \
+        /org/freedesktop/DBus org.freedesktop.DBus.GetId > /dev/null 2>&1
+    '';
+  };
+  socket_probe = process.invocation "${readiness_program}/bin/bus-readiness" [ ];
   configuration_path = "/etc/dbus-1/system.conf";
   reload_program = writeShellApplication {
     name = "bus-reload";

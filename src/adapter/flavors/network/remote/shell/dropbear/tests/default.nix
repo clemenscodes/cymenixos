@@ -3,16 +3,18 @@ let
   inherit (builtins) head;
   dropbear =
     cymenixos.tree.nodes."flavors/network/remote/shell".adapters.dropbear;
-  forwarding_outcome =
-    remote_forwarding: authorized_keys:
+  login_outcome =
+    password: remote_forwarding: authorized_keys:
     dropbear.implementation {
       node = {
         inherit authorized_keys;
         ports = [ 22 ];
         host_key.file = "/etc/dropbear/host_key";
+        login = { inherit password; };
       };
       settings = { inherit remote_forwarding; };
     };
+  forwarding_outcome = login_outcome "refusal";
   outcome = forwarding_outcome "refusal";
   forwarding_service =
     remote_forwarding:
@@ -52,6 +54,23 @@ in
       "-E"
       "-s"
       "-j"
+      "-r"
+      "/etc/dropbear/host_key"
+      "-p"
+      "22"
+    ];
+  }
+  {
+    name = "dropbear admits passwords where the login of the port accepts them";
+    outcome = service_arguments (
+      head
+        (head (login_outcome "acceptance" "refusal" { }).contributions).value.services
+    );
+    expectation = [
+      "-F"
+      "-E"
+      "-j"
+      "-k"
       "-r"
       "/etc/dropbear/host_key"
       "-p"

@@ -1,0 +1,93 @@
+--- a/grub-core/disk/diskfilter.c
++++ b/grub-core/disk/diskfilter.c
+@@ -946,13 +946,84 @@
+ }
+ 
+ static grub_err_t
+-grub_diskfilter_write (grub_disk_t disk __attribute ((unused)),
+-		 grub_disk_addr_t sector __attribute ((unused)),
+-		 grub_size_t size __attribute ((unused)),
+-		 const char *buf __attribute ((unused)))
++write_lv (struct grub_diskfilter_lv *lv, grub_disk_addr_t sector,
++	  grub_size_t size, const char *buf);
++
++/* A linear segment maps its sectors onto one node in order, so a write
++   reaches exactly the sectors a read of it reads.  Every other layout keeps
++   copies or parity that a write would have to update as well, so it stays
++   refused.  */
++static grub_err_t
++write_node (const struct grub_diskfilter_node *node,
++	    grub_disk_addr_t sector, grub_size_t size, const char *buf)
++{
++  if (node->pv)
++    {
++      if (node->pv->disk)
++	return grub_disk_write (node->pv->disk, sector + node->start
++				+ node->pv->start_sector,
++				0, size << GRUB_DISK_SECTOR_BITS, buf);
++      return grub_error (GRUB_ERR_UNKNOWN_DEVICE,
++			 N_("physical volume %s not found"), node->pv->name);
++    }
++  if (node->lv)
++    return write_lv (node->lv, sector + node->start, size, buf);
++  return grub_error (GRUB_ERR_UNKNOWN_DEVICE, "unknown node '%s'", node->name);
++}
++
++static grub_err_t
++write_lv (struct grub_diskfilter_lv *lv, grub_disk_addr_t sector,
++	  grub_size_t size, const char *buf)
++{
++  if (!lv)
++    return grub_error (GRUB_ERR_UNKNOWN_DEVICE, "unknown volume");
++
++  while (size)
++    {
++      grub_err_t err;
++      struct grub_diskfilter_vg *vg = lv->vg;
++      struct grub_diskfilter_segment *seg = lv->segments;
++      grub_uint64_t extent;
++      grub_uint64_t to_write;
++      unsigned int i;
++
++      extent = grub_divmod64 (sector, vg->extent_size, NULL);
++      for (i = 0; i < lv->segment_count; i++)
++	{
++	  if ((seg->start_extent <= extent)
++	      && ((seg->start_extent + seg->extent_count) > extent))
++	    break;
++	  seg++;
++	}
++      if (i == lv->segment_count)
++	return grub_error (GRUB_ERR_WRITE_ERROR, "incorrect segment");
++      if (seg->type != GRUB_DISKFILTER_STRIPED || seg->node_count != 1)
++	return grub_error (GRUB_ERR_NOT_IMPLEMENTED_YET,
++			   "diskfilter writes reach only linear volumes");
++
++      to_write = ((seg->start_extent + seg->extent_count)
++		  * vg->extent_size) - sector;
++      if (to_write > size)
++	to_write = size;
++
++      err = write_node (&seg->nodes[0],
++			sector - seg->start_extent * vg->extent_size,
++			to_write, buf);
++      if (err)
++	return err;
++
++      size -= to_write;
++      sector += to_write;
++      buf += to_write << GRUB_DISK_SECTOR_BITS;
++    }
++  return GRUB_ERR_NONE;
++}
++
++static grub_err_t
++grub_diskfilter_write (grub_disk_t disk, grub_disk_addr_t sector,
++		       grub_size_t size, const char *buf)
+ {
+-  return grub_error (GRUB_ERR_NOT_IMPLEMENTED_YET,
+-		     "diskfilter writes are not supported");
++  return write_lv (disk->data, sector, size, buf);
+ }
+ 
+ struct grub_diskfilter_vg *

@@ -39,6 +39,20 @@ let
     token = field type.text { };
     encryption = field encryption_files { };
   };
+  cache_modes = type.enumeration [
+    "off"
+    "minimal"
+    "writes"
+    "full"
+  ];
+  cache = structure "rclone cache" {
+    mode = field cache_modes { default = "full"; };
+    size = field type.text { default = "256M"; };
+  };
+  polling = structure "rclone polling" {
+    interval = field duration { default.milliseconds = 600000; };
+  };
+  inherit (cymenixos.process.structures) duration;
   service_types.google_drive = readFile ./foreign_code/google_drive.conf;
   configuration_directory = "\${XDG_CONFIG_HOME:-$HOME/.config}/rclone";
   inherit (cymenixos.services) service;
@@ -56,6 +70,8 @@ adapter {
   };
   settings = structure "rclone" {
     secret_files = field secret_files { };
+    cache = field cache { default = { }; };
+    polling = field polling { default = { }; };
   };
   implementation =
     {
@@ -133,8 +149,19 @@ adapter {
           if fuser --ismountpoint --kill -SIGTERM --mount "$storage"; then
             echo "unmount-${name}: processes on $storage terminated"
           fi
+          seconds=0
           while fuser --mount "$storage"; do
+            if [ "$seconds" -ge 15 ]; then
+              echo "error: unmount-${name}: $storage busy after 15s" >&2
+              exit 1
+            fi
+            if [ "$seconds" -eq 10 ]; then
+              if fuser --kill --mount "$storage"; then
+                echo "unmount-${name}: processes on $storage killed after 10s"
+              fi
+            fi
             echo "unmount-${name}: $storage busy"
+            seconds=$((seconds + 1))
             sleep 1
           done
           if ! fusermount3 --unmount "$storage"; then
@@ -165,7 +192,11 @@ adapter {
             sleep 30
           done
           exec rclone --config "${configuration_file}" \
-            mount ${name}_mount: "$storage"
+            mount ${name}_mount: "$storage" \
+            --vfs-cache-mode ${settings.cache.mode} \
+            --vfs-cache-max-size ${settings.cache.size} \
+            --poll-interval ${toString settings.polling.interval.milliseconds}ms \
+            --cache-dir "$XDG_RUNTIME_DIR"
         '';
       };
       synchronization_program = writeShellApplication {

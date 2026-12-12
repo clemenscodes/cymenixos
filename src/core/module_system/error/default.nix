@@ -78,6 +78,23 @@ let
         inherit (error) key adapter_name;
       in
       "${place error}: port ${key} selects no adapter ${adapter_name}";
+    adapter_selection_absence =
+      error:
+      "${place error}: port ${error.key} takes exactly one adapter, "
+      + "node selects none";
+    selection_collision =
+      error:
+      let
+        inherit (error) key adapter_name;
+      in
+      "${place error}: port ${key} selects adapter ${adapter_name} twice";
+    entry_name_mismatch =
+      error:
+      let
+        inherit (error) key entry_name;
+      in
+      "${place error}: entry ${entry_name} of port ${key} "
+      + "contains a dot, the separator of keys";
     entry_collision =
       error:
       let
@@ -217,6 +234,10 @@ in
       "key"
       "adapter_name"
     ];
+    adapter_selection = error_value "adapter_selection_absence" [
+      "path"
+      "key"
+    ];
     entry = error_value "entry_absence" [
       "path"
       "key"
@@ -276,6 +297,11 @@ in
       "directory"
       "key"
     ];
+    selection = error_value "selection_collision" [
+      "path"
+      "key"
+      "adapter_name"
+    ];
   };
   mismatch = {
     type = error_value "type_mismatch" [
@@ -287,6 +313,11 @@ in
     name = error_value "name_mismatch" [
       "directory"
       "adapter_name"
+    ];
+    entry_name = error_value "entry_name_mismatch" [
+      "path"
+      "key"
+      "entry_name"
     ];
   };
   excess = {

@@ -21,6 +21,7 @@ members = [
   "crates/lighting/presentation/command_line",
   "crates/plan/core/plan",
   "crates/plan/application",
+  "crates/plan/adapter/clock/instant",
   "crates/plan/adapter/error_report/standard_error",
   "crates/plan/adapter/kernel_parameter_reader/proc_file_system",
   "crates/plan/adapter/pause/thread",
@@ -103,6 +104,7 @@ lighting_core_lighting = { path = "crates/lighting/core/lighting" }
 lighting_presentation_command_line = { path = "crates/lighting/presentation/command_line" }
 plan_presentation_command_line = { path = "crates/plan/presentation/command_line" }
 wrapper_presentation_command_line = { path = "crates/wrapper/presentation/command_line" }
+plan_adapter_clock_instant = { path = "crates/plan/adapter/clock/instant" }
 plan_adapter_error_report_standard_error = { path = "crates/plan/adapter/error_report/standard_error" }
 plan_adapter_kernel_parameter_reader_proc_file_system = { path = "crates/plan/adapter/kernel_parameter_reader/proc_file_system" }
 plan_adapter_pause_thread = { path = "crates/plan/adapter/pause/thread" }

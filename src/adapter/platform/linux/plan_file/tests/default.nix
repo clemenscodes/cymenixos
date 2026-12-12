@@ -20,8 +20,35 @@ let
   };
   executable = plan_file.executable "init" plan;
   parts = match "#!([^\n]*)\n(.*)" executable.text;
+  refusal =
+    steps:
+    (builtins.tryEval
+      (plan_file.executable "init" {
+        inherit steps;
+        handoff = null;
+      }).text
+    ).success;
+  later_step = process.program_step "later" "/bin/true" [ ] [ "absent" ];
 in
 [
+  {
+    name =
+      "a plan that names a step twice or a predecessor of no step fails its evaluation, instead"
+      + " of a start that ends in a panic of the kernel";
+    outcome = {
+      twice = refusal [
+        root_step
+        root_step
+      ];
+      absent = refusal [ later_step ];
+      whole = refusal [ root_step ];
+    };
+    expectation = {
+      twice = false;
+      absent = false;
+      whole = true;
+    };
+  }
   {
     name = "a plan file names the command line with its request plan as its interpreter";
     outcome = head parts;

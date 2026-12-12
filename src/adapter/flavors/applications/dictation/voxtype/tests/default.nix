@@ -28,7 +28,7 @@ let
   preferences = received_value "preferences.(user)";
   desktop = received_value "flavors.(flavor).session.desktop";
   argument_text = argument: argument.text;
-  service = head preferences.session.services.login;
+  service = head preferences.session.services.graphical_session;
   binding_chord = binding: binding.chord;
 in
 [
@@ -54,7 +54,7 @@ in
     };
   }
   {
-    name = "voxtype runs its daemon as a service of the login of the person";
+    name = "voxtype runs its daemon as a service of the graphical session, which names the display";
     outcome = {
       inherit (service) name;
       arguments = map argument_text service.invocation.arguments;
@@ -63,6 +63,11 @@ in
       name = "voxtype";
       arguments = [ "daemon" ];
     };
+  }
+  {
+    name = "voxtype runs no service of the login, which knows no display";
+    outcome = preferences.session.services.login or [ ];
+    expectation = [ ];
   }
   {
     name = "voxtype binds the start and the end of a recording and its cancellation";
@@ -75,7 +80,7 @@ in
       {
         modifiers = [
           "SUPER"
-          "CTRL"
+          "SHIFT"
         ];
         key = "T";
       }

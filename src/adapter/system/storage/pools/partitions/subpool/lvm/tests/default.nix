@@ -372,4 +372,79 @@ in
       match probe_pattern plain.interface.installation.probe != null;
     expectation = true;
   }
+  {
+    name = "the activation of a subpool is retried while its devices have not appeared yet";
+    outcome = (head (activation_steps plain)).retry;
+    expectation = cymenixos.storage.device_retry;
+  }
+  {
+    name = "a volume without a size beside a volume that grows is a mismatch at its size";
+    outcome =
+      let
+        result = outcome {
+          volumes = {
+            files = volume_setting "4G" "plaintext" // {
+              growth = {
+                reserve = "1G";
+                step = "1G";
+                limit = null;
+              };
+            };
+            vault = volume_setting null "plaintext";
+          };
+        };
+        error_record = entry: {
+          inherit (entry) variant path;
+        };
+      in
+      map error_record result.errors;
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "volumes"
+          "vault"
+          "size"
+        ];
+      }
+    ];
+  }
+  {
+    name = "a volume without a size that grows alone in its group conforms";
+    outcome =
+      (outcome {
+        volumes = {
+          vault = volume_setting null "plaintext" // {
+            growth = {
+              reserve = "1G";
+              step = "1G";
+              limit = null;
+            };
+          };
+          files = volume_setting "4G" "plaintext";
+        };
+      }).errors or [ ];
+    expectation = [ ];
+  }
+  {
+    name = "the creation of a subpool adds every device outside the group to it";
+    outcome =
+      match (
+        ".*vgcreate .*for device in \"[$]@\"; do\n"
+        + " *owner=[$][(]lvm_listing pvs vg_name \"[$]device\"[)]\n"
+        + " *if [[] -z \"[$]owner\" []]; then\n"
+        + " *lvm vgextend [^\n]* \"[$]group_name\" \"[$]device\"\n.*"
+      ) plain.interface.installation.creation != null;
+    expectation = true;
+  }
+  {
+    name = "the probe of a subpool finds a member outside the group incomplete";
+    outcome =
+      match (
+        ".*if [[] -z \"[$]owner\" []]; then\n"
+        + " *echo \"lvm-probe: [$]device belongs to no group\"\n"
+        + " *probe_status=6\n.*"
+      ) plain.interface.installation.probe != null;
+    expectation = true;
+  }
 ]

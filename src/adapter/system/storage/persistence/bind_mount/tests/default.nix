@@ -45,6 +45,7 @@ let
   };
   file_system = {
     mount_point = "/persist";
+    mount_plan = "initramfs";
     subvolumes.keep.mount_point = "/keep";
   };
   outcome =
@@ -319,7 +320,10 @@ in
           };
           directories = [ persisted_directory ];
           partition_file_systems = { };
-          volume_file_systems."system.data.home".mount_point = "/home";
+          volume_file_systems."system.data.home" = {
+            mount_point = "/home";
+            mount_plan = "initramfs";
+          };
         }
       )).predecessors;
     expectation = [ "mount /home" ];
@@ -332,6 +336,43 @@ in
           directories = [ persisted_directory ];
         }).contributions;
     expectation = [ "flavors.(flavor).startup.initramfs" ];
+  }
+  {
+    name =
+      "a location on a file system that the start mounts, such as an ext4 or a vfat beside the"
+      + " root, is a type mismatch of the location, since the initramfs binds before the start";
+    outcome =
+      let
+        result = outcome {
+          partition_file_systems."system.data" = {
+            mount_point = "/persist";
+            mount_plan = "start";
+          };
+          directories = [ persisted_directory ];
+        };
+      in
+      {
+        errors = map error_place result.errors;
+        contributions = result.contributions or [ ];
+      };
+    expectation = {
+      errors = [
+        {
+          variant = "type_mismatch";
+          path = [ "location" ];
+        }
+      ];
+      contributions = [ ];
+    };
+  }
+  {
+    name = "a location on the root binds in the initramfs whatever the plan of its file system";
+    outcome =
+      (outcome {
+        partition_file_systems."system.data".mount_point = "/";
+        directories = [ persisted_directory ];
+      }).errors or [ ];
+    expectation = [ ];
   }
   {
     name = "a location without its file system is a type mismatch of the location";

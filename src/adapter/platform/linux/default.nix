@@ -277,6 +277,25 @@ let
       machine_value (configuration location)
     else
       (platform_extension extensions).load location;
+  machine_failure =
+    errors:
+    let
+      failure = throw (concatStringsSep "\n" (map core.error.description errors));
+    in
+    {
+      inherit errors;
+      outcome = failure;
+      reference = failure;
+      generation = failure;
+      default_flavor = failure;
+      flavors = failure;
+      pools = failure;
+      file_systems = failure;
+      flavor_order = failure;
+      homes = failure;
+      manifests = failure;
+      bootloader = failure;
+    };
   machine_value =
     configuration:
     let
@@ -504,11 +523,11 @@ let
         concatMap flavor_errors flavor_names;
     in
     if outcome.errors != [ ] then
-      { inherit (outcome) errors; }
+      machine_failure outcome.errors
     else if hierarchy_errors != [ ] then
-      { errors = hierarchy_errors; }
+      machine_failure hierarchy_errors
     else if home_errors != [ ] then
-      { errors = home_errors; }
+      machine_failure home_errors
     else
       {
         errors = [ ];

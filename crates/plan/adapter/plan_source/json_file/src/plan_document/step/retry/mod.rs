@@ -30,6 +30,7 @@ impl From<RetryDocument> for Retry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use core::time::Duration;
 
     #[test]
     fn a_retry_decodes_its_interval_and_its_time_bound_as_durations() {
@@ -38,8 +39,10 @@ mod tests {
         let document: Result<RetryDocument, serde_json::Error> = serde_json::from_str(text);
 
         let retry = document.map(Retry::from).map_err(|error| error.to_string());
-        let attempt_count = retry.as_ref().map(Retry::attempt_count);
-        assert_eq!(attempt_count, Ok(20));
+        let interval = retry.as_ref().map(Retry::interval);
+        let time_bound = retry.as_ref().map(Retry::time_bound);
+        assert_eq!(interval, Ok(Duration::from_millis(100)));
+        assert_eq!(time_bound, Ok(Duration::from_secs(2)));
     }
 
     #[test]

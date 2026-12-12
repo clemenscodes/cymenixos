@@ -13,6 +13,7 @@ use parts::EnrollmentParts;
 pub struct Enrollment {
     cards: Vec<Card>,
     passphrase_source: Option<String>,
+    firmware_source: Option<String>,
     addition: Tool,
 }
 
@@ -27,11 +28,13 @@ impl From<EnrollmentParts> for Enrollment {
         let EnrollmentParts {
             cards,
             passphrase_source,
+            firmware_source,
             addition,
         } = parts;
         Self {
             cards,
             passphrase_source,
+            firmware_source,
             addition,
         }
     }
@@ -46,6 +49,11 @@ impl Enrollment {
     #[must_use]
     pub fn maybe_passphrase_source(&self) -> Option<&str> {
         self.passphrase_source.as_deref()
+    }
+
+    #[must_use]
+    pub fn maybe_firmware_source(&self) -> Option<&str> {
+        self.firmware_source.as_deref()
     }
 
     #[must_use]
@@ -69,6 +77,7 @@ mod tests {
         let parts = EnrollmentParts {
             cards: vec![card.clone()],
             passphrase_source: Some("/nix/store/a-passphrase.age".to_owned()),
+            firmware_source: Some("/dev/mtd0".to_owned()),
             addition: Tool::from("/nix/store/a-luks-addition/bin/luks-addition"),
         };
 

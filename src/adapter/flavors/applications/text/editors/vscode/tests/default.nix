@@ -11,10 +11,13 @@ let
     length
     head
     match
+    readFile
     unsafeDiscardStringContext
     ;
   inherit (packages.lib) recursiveUpdate;
   fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
+  view_order_text = readFile ../foreign_code/view_order.sh;
+  view_order_presence = pattern: match pattern view_order_text != null;
   inherit (fixture)
     instance
     shell_work
@@ -629,5 +632,20 @@ in
       accent = null;
       error = null;
     };
+  }
+  {
+    name = "the order of the views quotes every value it writes and waits for a locked database";
+    outcome = map view_order_presence [
+      ".*printf \"'%s'\" \"[$][{]1//[\\]'/[\\]'[\\]'[}]\".*"
+      ".*set value = '[$]updated'.*"
+      ".*sqlite3 -cmd \"[.]timeout 5000\".*"
+      ".*locked, order unchanged\" >&2\n *exit 0\n.*"
+    ];
+    expectation = [
+      true
+      false
+      true
+      true
+    ];
   }
 ]

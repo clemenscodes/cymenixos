@@ -8,6 +8,7 @@
   kmod,
   lib,
   linkFarm,
+  lvm2,
   nix,
   rest_invocation,
   shadow,
@@ -24,6 +25,7 @@
   sector_size ? 512,
   board ? "pc",
   disk_size ? "8G",
+  environment_volume ? null,
 }:
 let
   inherit (builtins) attrValues concatStringsSep head;
@@ -133,9 +135,11 @@ let
     coreutils
     efibootmgr
     kmod
+    lvm2
     nix
     util-linux
   ];
+  environment_presence = environment_volume != null;
   disk_links = ''
     disk_links=()
     serials=(${serial_arguments})
@@ -241,6 +245,22 @@ let
         done
         efibootmgr
       '';
+      next_entry_command = command "next_entry" ''
+        lvm_configuration='activation { udev_sync = 0 udev_rules = 0 } '
+        lvm_configuration+='devices { obtain_device_list_from_udev = 0 }'
+        lvm vgchange --quiet --config "$lvm_configuration" --activate y
+        lvm vgmknodes --quiet --config "$lvm_configuration"
+        mkdir --parents /run/next_entry
+        mount ${escapeShellArg environment_volume} /run/next_entry
+        text=$'# GRUB Environment Block\nnext_entry=default\n'
+        {
+          printf '%s' "$text"
+          head --bytes $((1024 - ''${#text})) /dev/zero | tr '\0' '#'
+        } | dd of=/run/next_entry/grub/grubenv conv=notrunc status=none
+        umount /run/next_entry
+        lvm vgchange --quiet --config "$lvm_configuration" --activate n
+        echo "cymenixos installation: next_entry names default"
+      '';
       command_entry = derivation: {
         inherit (derivation) name;
         path = getExe derivation;
@@ -250,7 +270,8 @@ let
         install_command
         modules_command
       ]
-      ++ optional uefi_presence entry_command;
+      ++ optional uefi_presence entry_command
+      ++ optional environment_presence next_entry_command;
     in
     linkFarm "installation" (map command_entry command_set);
   stick_machine =
@@ -315,16 +336,19 @@ let
   };
   first_serial = head disk_serials;
   entry_line = if uefi_presence then " && /run/installation/boot_entry" else "";
+  next_entry_line =
+    if environment_presence then " && /run/installation/next_entry" else "";
   installation_line = concatStringsSep " && " [
     "/run/installation/modules"
     "/run/installation/install --overwrite ${first_serial}"
-    "/run/installation/plan${entry_line}"
+    "/run/installation/plan${entry_line}${next_entry_line}"
   ];
   entry_reports = optional uefi_presence "Boot[0-9A-F]{4}\\* cymenixos";
   target_boot = {
     attachment = "blank_disks";
     inherit (stick_firmware) boot_source;
     success_report = " login:";
+    error_reports = [ "diskfilter writes" ];
   };
 in
 {
@@ -350,7 +374,11 @@ in
       "cymenixos installation: every driver is in the initramfs"
     ]
     ++ entry_reports;
-    success_report = "cymenixos: present file system";
+    success_report =
+      if environment_presence then
+        "cymenixos installation: next_entry names default"
+      else
+        "cymenixos: present file system";
     error_reports = [
       "error: cymenixos: "
       "error: cymenixos installation: "

@@ -89,6 +89,7 @@ adapter {
             { path = data_directory; }
             { path = "${data_directory}/playlists"; }
           ];
+          persistence.directories = [ data_directory ];
           session = {
             variables = [
               {

@@ -20,3 +20,7 @@ names without a mounted file system is an error at `efi_system`.
 
 Its menu reads the archive of the early files that `platform.early_archive` writes, whose writer it
 contributes to the hierarchy as a step of every transition and of the boot.
+
+Limine predicts no measurement of its start, so a program that seals a key to those measurements,
+such as the host key of an endpoint in the TPM, is an error at `measured_programs`: nothing would
+be sealed, and a start whose key the TPM never releases would restart without end.

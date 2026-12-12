@@ -77,6 +77,18 @@ impl ProfileStore {
         profile_links.sort();
         Ok(profile_links)
     }
+
+    fn try_remove_links(&self, profile_links: &[ProfileLink], path: &str) -> Result<(), Error> {
+        for profile_link in profile_links {
+            if profile_link.target() != path {
+                continue;
+            }
+            let link_name = format!("machine-{}-link", profile_link.ordinal());
+            let link_path = self.directory.join(link_name);
+            fs::remove_file(&link_path).map_err(|source| self.directory_error(&source))?;
+        }
+        Ok(())
+    }
 }
 
 impl profile_store::ProfileStore for ProfileStore {
@@ -105,16 +117,19 @@ impl profile_store::ProfileStore for ProfileStore {
         }
         symlink(&link_name, &temporary_path).map_err(|source| self.directory_error(&source))?;
         let profile_path = self.directory.join("machine");
-        fs::rename(&temporary_path, &profile_path).map_err(|source| self.directory_error(&source))
+        fs::rename(&temporary_path, &profile_path)
+            .map_err(|source| self.directory_error(&source))?;
+        self.try_remove_links(&profile_links, path)
     }
 
     fn try_list_generations(&self) -> Result<Vec<String>, Self::Error> {
         let profile_links = self.try_read_profile_links()?;
-        let generations = profile_links
-            .iter()
-            .map(ProfileLink::target)
-            .map(str::to_owned)
-            .collect();
+        let mut generations: Vec<String> = Vec::new();
+        for profile_link in &profile_links {
+            let target = profile_link.target();
+            generations.retain(|generation| generation != target);
+            generations.push(target.to_owned());
+        }
         Ok(generations)
     }
 
@@ -123,15 +138,10 @@ impl profile_store::ProfileStore for ProfileStore {
         let Some((newest, older)) = profile_links.split_last() else {
             return Ok(());
         };
-        for profile_link in older {
-            if profile_link.target() != path || newest.target() == path {
-                continue;
-            }
-            let link_name = format!("machine-{}-link", profile_link.ordinal());
-            let link_path = self.directory.join(link_name);
-            fs::remove_file(&link_path).map_err(|source| self.directory_error(&source))?;
+        if newest.target() == path {
+            return Ok(());
         }
-        Ok(())
+        self.try_remove_links(older, path)
     }
 }
 
@@ -244,6 +254,77 @@ mod tests {
         let expectation = Err(store.directory_error(&description));
         assert_eq!(first, Ok(()));
         assert_eq!(generations, expectation);
+        Ok(())
+    }
+
+    #[test]
+    fn an_older_generation_added_again_becomes_the_newest_with_one_link() -> Result<(), Error> {
+        let store = try_create_store("return")?;
+        let first = store.try_add_generation("/nix/store/a-generation");
+        let second = store.try_add_generation("/nix/store/b-generation");
+
+        let third = store.try_add_generation("/nix/store/a-generation");
+
+        let first_link_path = store.directory.join("machine-1-link");
+        let third_link_path = store.directory.join("machine-3-link");
+        let profile_path = store.directory.join("machine");
+        let third_link =
+            fs::read_link(&third_link_path).map_err(|source| store.directory_error(&source))?;
+        let profile =
+            fs::read_link(&profile_path).map_err(|source| store.directory_error(&source))?;
+        let expectation = vec![
+            "/nix/store/b-generation".to_owned(),
+            "/nix/store/a-generation".to_owned(),
+        ];
+        assert_eq!(first, Ok(()));
+        assert_eq!(second, Ok(()));
+        assert_eq!(third, Ok(()));
+        assert_eq!(store.try_list_generations(), Ok(expectation));
+        assert!(
+            !first_link_path.is_symlink(),
+            "{}",
+            first_link_path.display()
+        );
+        assert_eq!(third_link, PathBuf::from("/nix/store/a-generation"));
+        assert_eq!(profile, PathBuf::from("machine-3-link"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_generation_linked_twice_is_listed_at_its_newest_link_and_a_release_before_it_keeps_that_link()
+    -> Result<(), Error> {
+        let store = try_create_store("copy")?;
+        fs::create_dir_all(&store.directory).map_err(|source| store.directory_error(&source))?;
+        let links = [
+            ("machine-1-link", "/nix/store/a-generation"),
+            ("machine-2-link", "/nix/store/b-generation"),
+            ("machine-3-link", "/nix/store/a-generation"),
+            ("machine-4-link", "/nix/store/c-generation"),
+        ];
+        for (link_name, target) in links {
+            let link_path = store.directory.join(link_name);
+            symlink(target, &link_path).map_err(|source| store.directory_error(&source))?;
+        }
+        let listing = store.try_list_generations();
+
+        let removal = store.try_remove_generation("/nix/store/b-generation");
+
+        let listing_expectation = vec![
+            "/nix/store/b-generation".to_owned(),
+            "/nix/store/a-generation".to_owned(),
+            "/nix/store/c-generation".to_owned(),
+        ];
+        let expectation = vec![
+            "/nix/store/a-generation".to_owned(),
+            "/nix/store/c-generation".to_owned(),
+        ];
+        let later_link_path = store.directory.join("machine-3-link");
+        let later_link =
+            fs::read_link(&later_link_path).map_err(|source| store.directory_error(&source))?;
+        assert_eq!(listing, Ok(listing_expectation));
+        assert_eq!(removal, Ok(()));
+        assert_eq!(store.try_list_generations(), Ok(expectation));
+        assert_eq!(later_link, PathBuf::from("/nix/store/a-generation"));
         Ok(())
     }
 }

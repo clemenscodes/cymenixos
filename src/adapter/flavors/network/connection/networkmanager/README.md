@@ -2,7 +2,8 @@
 
 The adapter `networkmanager` of the port `flavors.(flavor).network.connection`: NetworkManager with
 the plugin `keyfile` and its own DHCP client. It manages the `managed_device_kinds` of the port,
-wwan, wifi and ethernet, and no other. Where the machine has a name resolution, NetworkManager
+wwan, wifi and ethernet, and no other, by the types NetworkManager names its devices with: a
+modem of wwan is of the type `gsm`, `cdma` or `modem`, never `wwan`. Where the machine has a name resolution, NetworkManager
 hands it the nameservers of every network as a record through `resolvconf`; otherwise it writes
 `/etc/resolv.conf` itself. Its configuration is `/etc/NetworkManager/NetworkManager.conf`.
 

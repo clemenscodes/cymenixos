@@ -8,6 +8,9 @@ use crate::port::remote_host::RemoteHost;
 use crate::port::remote_host::RemoteInstallation;
 use crate::storage::secret_placement::SecretPlacement;
 
+pub const FIRMWARE_DIGEST: &str =
+    "0000000000000000000000000000000000000000000000000000000000000000";
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct RemoteHostFixture {
     failing_step: RefCell<Option<String>>,
@@ -149,6 +152,18 @@ impl RemoteHost for RemoteHostFixture {
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error> {
         self.try_record("challenge", format!("challenge {}", address_text(address)))?;
         Ok(self.challenge.borrow().clone())
+    }
+
+    fn try_read_firmware_digest(
+        &self,
+        address: &RemoteAddress,
+        image: &str,
+    ) -> Result<String, Self::Error> {
+        self.try_record(
+            "firmware",
+            format!("firmware {} {image}", address_text(address)),
+        )?;
+        Ok(FIRMWARE_DIGEST.to_owned())
     }
 
     fn try_await_endpoint(&self, address: &RemoteAddress) -> Result<String, Self::Error> {

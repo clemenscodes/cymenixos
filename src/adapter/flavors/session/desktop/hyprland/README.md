@@ -26,13 +26,16 @@ services, so the desktop names no other adapter. At its start, it also starts `a
 rotation of the wallpapers, which shows a random wallpaper every
 hour from the directory `wallpapers` of the directories of the user and from the collection of
 the `wallpapers` of the port, then every start command
-its roles contribute, and then every start command of the node.
+its roles contribute, and then every start command of the node. The rotation picks only images,
+by the extension of their names, waits up to ten seconds for `awww-daemon`, tries the next image
+where `awww` cannot show one, and goes on after an hour where it showed none.
 
 It states every rule of its `window_rules`, each with its `class`, its `arrangement`,
 `tiled_window` or `floating_window`, its `position`, `free_position` or `centered_position`,
 and its `opacity`, the submap `passthru`, the key bindings of cymenix for windows, workspaces,
 focus and the special workspace `magic`, `SUPER + W` for the program `BROWSER` names, and
-every key binding its roles contribute and the node states. Where the node names the display of
+every key binding its roles contribute and the node states. Two of those bindings of one chord,
+whatever the order of their modifiers, are an error, since Hyprland would run both. Where the node names the display of
 the `lid`, closing the lid while that display is the only one locks the session through the
 command of the lock screen, or switches the display off where the user has no lock screen, and
 closing it beside further displays disables the display of the lid. Opening the lid brings that
@@ -49,12 +52,11 @@ monitor shows HDR, the rendering keeps an unmodified copy of every frame, scans 
 directly, leaves the automatic HDR of a fullscreen window off and forces the transfer `gamma22` on
 content of standard range, so a window of standard range keeps its colours on that monitor.
 
-The files `.config/xdg-desktop-portal/hyprland-portals.conf` and `portals.conf` prefer the
-portal of Hyprland and then that of GTK in this session, and that of GTK for choosing files
-and opening addresses.
+It writes no preference of the portals: the `preferences` of `flavors.(flavor).display.portals`
+decide which backend serves which interface, so no file in the home outranks them.
 
 Its texts in the formats of their tools are in `foreign_code` beside this file:
-`colors.lua`, `hyprland-portals.conf`, `hyprland.lua`, `portals.conf`.
+`colors.lua`, `hyprland.lua`.
 
 Its interface names the program `Hyprland` of its package as the command of its application that
 starts the session and `hyprland.desktop` as its desktop entry, the session file the package

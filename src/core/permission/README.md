@@ -53,10 +53,15 @@ is not a single factor inside another policy, in parentheses; `condition.descrip
 a person reads, such as `from a seat of the machine and after an authentication through phrase and
 token`, `condition.variant_names` the variants of every condition inside one, and
 `condition.factor_combination` the combination of factors a stack of authentication needs for a
-condition: `conjunction` where an `authentication` inside it names a policy that requires two
-factors or more, through a conjunction or a threshold of two or more, so the stack requires a
-factor beside the password, and `alternative` where either suffices. They walk the condition
-through its type, so no function recurses.
+condition: `conjunction` where every way through the condition that authenticates needs two
+factors or more, so the stack requires a factor beside the password, and `alternative` where a
+single factor suffices. It counts the fewest factors each condition needs: a factor needs one, a
+conjunction the sum of its members, a disjunction its member with the fewest, and a threshold the
+sum of its members with the fewest, so a conjunction of two authentications needs both factors,
+and a disjunction where one branch authenticates with a single factor lets it suffice. A condition
+without an authentication, a negation among them, adds nothing to a conjunction and is no branch
+of a disjunction, since the stack is only reached through an authentication. They walk the
+condition through its type, so no function recurses.
 
 A `principal` is an `account` or a `service_identity`. `need` states what a principal needs: a
 resource and some of its actions. The need of a service identity also states the mechanisms
@@ -69,9 +74,11 @@ grants of the account realize it, and it is no grant. A need of an account witho
 need of an account with mechanisms and a need of a service with a role are a
 `variant_field_absence` or a `variant_field_excess` of its specification. The adapter of a role
 contributes the needs of its account to the authorization, as the adapter of a service
-contributes those of its identity. `need.errors` refuses an action its kind lacks and an
-escalation whose service identity has no acknowledgement, at the path of that acknowledgement,
-and for a need of an account every action the kind lacks, as an action absence, and every action
+contributes those of its identity. `need.errors` refuses an action its kind lacks, an
+escalation whose service identity has no acknowledgement, at the path of that acknowledgement, and
+the need of a service identity of a resource whose owner is not its `grantor`, the machine unless
+it names an account, as an `ownership_mismatch`, the same check `errors` applies to a grant, and
+for a need of an account every action the kind lacks, as an action absence, and every action
 that no effective grant of that account states for that resource, whatever its condition, as a
 grant absence at the grants of the account, which names the account, the role and the resource
 with the action. Both checks of an action, for a grant and for a need, are one function.

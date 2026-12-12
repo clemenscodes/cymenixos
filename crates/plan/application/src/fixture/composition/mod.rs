@@ -1,4 +1,5 @@
 use crate::composition::Composition;
+use crate::fixture::clock::ClockFixture;
 use crate::fixture::error_report::ErrorReportFixture;
 use crate::fixture::kernel_parameter_reader::KernelParameterReaderFixture;
 use crate::fixture::pause::PauseFixture;
@@ -15,5 +16,6 @@ impl Composition for CompositionFixture {
     type ErrorReport = ErrorReportFixture;
     type KernelParameterReader = KernelParameterReaderFixture;
     type Pause = PauseFixture;
+    type Clock = ClockFixture;
     type PlanSource = PlanSourceFixture;
 }

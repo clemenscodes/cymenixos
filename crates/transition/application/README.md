@@ -25,16 +25,23 @@ new machine generation, such as the archive of the early files its menu loads, w
 the bootloader and follows the plan `signature`. Where any of them fails, such as a signature
 without the card, it restores both directories from the snapshot, so the previous menu with its
 valid signatures and the previous archive stay, and ends with the error. Only once all of them
-succeeded does it remove the snapshot and the files no entry names, where a file
+succeeded does it add the new machine generation to the profile, so no menu ever names a generation
+the profile does not root, then remove the snapshot and the files no entry names, where a file
 `<boot file>.<suffix>`, such as the signature of a kernel, belongs to its boot file and stays or
-goes with it, add the new machine generation
-to the profile and remove the generations it left out from it. The menu lists the machine generations newest
+goes with it, and remove the generations it left out from the profile. The new machine generation
+is always the newest: one the profile already lists, as after a roll-back, moves to the end, so
+the menu names every machine generation once, with an ordinal of its own, and the one booted
+last is the default. The menu lists the machine generations newest
 first and the default flavor first inside every machine generation, every entry titled with its
 generation and its flavor, such as `cymenixos 3 of 5 gaming`, with the parameters of its record and
 `init`, the activation of its flavor generation. Where the menu has a `firmware`, an entry of a flavor it
 starts takes the entry template of the firmware and starts its entry `Boot####` instead, and
 `boot` writes the list of firmware generations at the `list_path` of the firmware, every entry of
-such a flavor with its boot number, at the same moment and in the same way as the menu. The header
+such a flavor with its boot number, at the same moment and in the same way as the menu. Where the
+menu names an `environment` of the bootloader, `boot` writes it empty and `next` writes the entry
+for the next start into it: its template filled with the entry and then with its filler, exactly
+the bytes of its size, and a template longer than that size, or a filler that cannot reach it
+exactly, is an error that leaves the environment as it was. The header
 and the template of the menu come from
 the default flavor of the newest machine generation, so its entry is the first one and the one the
 bootloader starts where nobody chooses. A transition receives the `machine_root`: the root of the
@@ -44,7 +51,9 @@ menu, while the entries of the menu name every path as the machine sees it once 
 machine generation has it and the default flavor of that generation where it does not, refuses a
 change that costs more than an activation, installs the boot entries, activates the flavor
 generation and follows its plan `switch`. `roll_back` switches to the machine generation before the
-current one, with the same choice of flavor. `rights` reads the grants the manifest of the current flavor generation records and lists the
+current one in the profile, with the same choice of flavor; where the current one is not in the
+profile, as after a switch whose boot failed once it had activated, it switches to the newest
+machine generation of the profile, the one the bootloader starts. `rights` reads the grants the manifest of the current flavor generation records and lists the
 grants of an account or the grants that reach a resource, and a machine without a current
 generation is an error. `home_placement` places the generation of a home with the rights of
 whoever follows it: it reads the managed entries the record `configuration.json` of the home

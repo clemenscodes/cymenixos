@@ -24,3 +24,7 @@ so, and where no start of that kind ran with this measurement yet, such as after
 or after a change of the measurement, it states that the prediction is unverified on this machine
 and lets the transition complete, since a start of the firmware that the TPM releases no host key
 for restarts once through GRUB, as the README of the endpoint `dropbear` states.
+
+The step at the start only reports: where no prediction can be made, such as without an event log
+of the firmware, or the TPM gives no registers, it says so and the start goes on, since a report
+must never end a start in the rescue.

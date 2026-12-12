@@ -977,6 +977,8 @@ impl remote_host::RemoteHost for RemoteHost {
         let start = Instant::now();
         let card_socket = &self.card_socket;
         let card_access = if card_socket.exists() {
+            let removal = format!("rm --force {CARD_SOCKET}");
+            self.try_run(address, HostKind::Image, &removal, Stdio::null())?;
             CardAccess::Forwarded
         } else {
             CardAccess::Absent
@@ -1041,6 +1043,41 @@ impl remote_host::RemoteHost for RemoteHost {
             ));
         }
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    }
+
+    fn try_read_firmware_digest(
+        &self,
+        address: &RemoteAddress,
+        image: &str,
+    ) -> Result<String, Self::Error> {
+        self.try_create_control_directory()?;
+        let remote_command = format!("sha256sum < {}", quoted_word(image));
+        let output = self
+            .session(address, HostKind::Source)
+            .arg(&remote_command)
+            .stdin(Stdio::null())
+            .stderr(Stdio::inherit())
+            .output()
+            .map_err(|error| command_error("ssh", &error))?;
+        if !output.status.success() {
+            return Err(command_error(
+                "ssh",
+                &format!("{remote_command}: {}", output.status),
+            ));
+        }
+        let text = String::from_utf8_lossy(&output.stdout);
+        let digest = text.split_whitespace().next().unwrap_or_default();
+        if digest.len() != 64
+            || !digest
+                .chars()
+                .all(|character| character.is_ascii_hexdigit())
+        {
+            return Err(command_error(
+                "ssh",
+                &format!("{remote_command}: no digest of SHA-256"),
+            ));
+        }
+        Ok(digest.to_owned())
     }
 
     fn try_await_endpoint(&self, address: &RemoteAddress) -> Result<String, Self::Error> {

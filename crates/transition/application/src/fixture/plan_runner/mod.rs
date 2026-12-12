@@ -18,6 +18,10 @@ impl PlanRunnerFixture {
         let owned_plan_name = plan_name.to_owned();
         self.failing_plan_names.borrow_mut().push(owned_plan_name);
     }
+
+    pub fn clear_failing_plan_names(&self) {
+        self.failing_plan_names.borrow_mut().clear();
+    }
 }
 
 impl PlanRunner for PlanRunnerFixture {

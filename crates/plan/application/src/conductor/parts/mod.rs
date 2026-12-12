@@ -6,5 +6,6 @@ pub struct ConductorParts<C: Composition> {
     pub error_report: C::ErrorReport,
     pub kernel_parameter_reader: C::KernelParameterReader,
     pub pause: C::Pause,
+    pub clock: C::Clock,
     pub plan_source: C::PlanSource,
 }

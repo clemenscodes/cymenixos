@@ -18,23 +18,34 @@ the disks name every boot file the same way.
 
 Where its caller asks for the `firmware_setup`, as `grub_efi` does, the header states the entry
 `Firmware setup` after the submenus, which opens the setup of a firmware of UEFI through `fwsetup`
-and otherwise says that the firmware offers none and returns to the menu. Every index of `default`
-and `fallback` counts the submenus and that entry, so the first entry of a generation stays the
-default, and the setup is reachable on every machine whose firmware takes no key during its start.
+and otherwise says that the firmware offers none and returns to the menu. After them the header
+states the entry `Restart`, which restarts the machine. Every index of `default` and `fallback`
+counts the submenus, the setup and `Restart`, so the first entry of a generation stays the default,
+and the setup is reachable on every machine whose firmware takes no key during its start.
+`fallback` names the nine entries after the default and `Restart` last, and the GRUB of the
+packages skips a number past the last entry and a submenu, so a start whose entries all fail ends
+in a restart instead of the menu, which GRUB shows without its timeout after a failed start, and a
+machine never waits there unreachable.
 
 The menu of a machine nests its entries: the entry `default` starts the newest generation of the
 default flavor, and the submenu `Flavors` contains a submenu for every flavor with every generation of
 that flavor, newest first, each with the identifier `<flavor>-<ordinal>`. The selection after the
-header sets `default` to that entry and clears `fallback`, since GRUB falls back only to entries
-of the top level by their number, then reads `next_entry` from the environment block `grubenv`
-beside the menu with `load_env --skip-sig`, which takes that one variable even where GRUB checks
+header sets `default` to that entry and keeps `fallback`, whose numbers reach the newest entry of
+every other flavor at the top level and then `Restart`, then reads `next_entry` from the environment block `grubenv`
+beside the menu, or on a machine with an EFI system partition at `EFI/cymenixos/grubenv` there,
+on the device GRUB started from, which `start.cfg` of the core image names `loader_device`, with
+`load_env --skip-sig`, which takes that one variable even where GRUB checks
 signatures, so an unsigned block lets choose only among the signed entries. Where `next_entry`
 names an entry, such as `flavors>eac>eac-16`, which `cymenixos next eac 16` writes, GRUB starts
-that entry once, empties `next_entry` and writes the block back with `save_env`, where its disk
-admits the write of GRUB, so the start after it is the default again. GRUB writes onto no volume of
-LVM, so the step `boot_environment` of the start of the machine, the program `boot-environment`,
-writes the empty block over the file as well, which makes the entry of `cymenixos next` last for
-one start everywhere. It writes only where the directory of the menu exists, so a machine without
+that entry once, falling back to the entry `default` first, empties `next_entry` and writes the block back with `save_env`, where its disk
+admits the write of GRUB, so the start after it is the default again. GRUB writes FAT, ext4 and,
+through `foreign_code/grub-linear-volume-write.patch` of the packages, a linear volume of LVM, so
+on a machine with an EFI system partition, and on a machine of Libreboot whose `/boot` is ext4 on
+a volume of LVM, GRUB itself spends the entry before it starts it, and an entry whose kernel never
+reaches its system is not started again. GRUB writes onto no pool of ZFS, no subvolume of btrfs
+and no volume of LVM with copies or stripes, so the step `boot_environment` of the start of the machine, the program
+`boot-environment`, writes the empty block over the file as well, which makes the entry of
+`cymenixos next` last for one start wherever the system starts. It writes only where the directory of the menu exists, so a machine without
 boot files, such as the system in memory of a deployment, whose writer removes them, starts all the
 same instead of ending its start in the rescue at that step. It follows
 the mount of the boot files in the start, or the activation alone where the `mount_plan` of the
@@ -73,7 +84,10 @@ measurement predicts that start through GRUB as well. The number of a generation
 its flavor, 192 plus the first byte of the sha256 of the name of the flavor modulo 48, followed by
 the number of the generation modulo 256, and two flavors in one block are an error at
 `firmware_entries`. A GRUB without that partition, as `grub_bios` and `grub_libreboot`, refuses
-every firmware entry with an error at `firmware_entries.<flavor>`.
+every firmware entry with an error at `firmware_entries.<flavor>`. A machine with early files
+refuses every firmware entry as well: the firmware hands the kernel one initramfs through
+`initrd=`, never the archive of early files, so a firmware start would lack every early file, such
+as a key of the unlocking, without a word.
 
 Where it receives `measured_programs`, its part `verification` adds the step `boot_verification`
 to every start, which compares the PCRs of the start with their prediction and records the
@@ -109,7 +123,9 @@ firmware is in Setup Mode.
 
 Where the boot files live on a file system of their own, a step of the transition and of the boot
 links `boot` in that file system to `.`, so a GRUB that looks for `/boot/grub/grub.cfg` on every
-disk, such as the GRUB of a flash, finds the menu there as well.
+disk, such as the GRUB of a flash, finds the menu there as well. FAT knows no link, so on vfat the
+step leaves the link out and says so, and GRUB finds the menu through the identity of the file
+system.
 
 With a `signature`, only the boot packs the archive of the early files, where the plan `signature`
 signs it right after, and an activation leaves it as it is, so no start of the machine changes a

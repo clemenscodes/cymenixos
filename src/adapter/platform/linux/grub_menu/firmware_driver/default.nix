@@ -107,6 +107,16 @@ let
               echo "firmware-driver: Driver$listed_number removed"
             fi
           done
+          existing_order=$(variable_bytes DriverOrder)
+          for ((offset = 0; offset + 4 <= ''${#existing_order}; offset += 4)); do
+            order_entry="''${existing_order:$offset:4}"
+            listed_number="''${order_entry:2:2}''${order_entry:0:2}"
+            listed_bytes=$(variable_bytes "Driver$listed_number")
+            if [ -n "$listed_bytes" ] &&
+              [ "''${listed_bytes:12:''${#label_prefix_bytes}}" != "$label_prefix_bytes" ]; then
+              driver_order+="$order_entry"
+            fi
+          done
           if [ "$(variable_bytes DriverOrder)" != "$driver_order" ]; then
             if [ -z "$driver_order" ]; then
               remove_variable DriverOrder

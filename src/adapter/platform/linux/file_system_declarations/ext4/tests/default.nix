@@ -183,6 +183,7 @@ in
       format = "ext4";
       device = "PARTUUID=5f39a1fb";
       mount_point = "/data";
+      mount_plan = "start";
       subvolumes = { };
       writer = "/ext4-writer/bin/ext4-writer";
       installation = {

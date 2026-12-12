@@ -243,7 +243,7 @@ in
     outcome = fixture.entry_paths "files" default_manager.contributions;
     expectation = [
       configuration_path
-      ".config/nixpkgs"
+      ".config/nixpkgs/config.nix"
     ];
   }
   {

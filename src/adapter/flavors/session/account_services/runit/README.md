@@ -67,7 +67,8 @@ a `finish` that waits five seconds before runit restarts a service that exited w
 service that cannot start, such as a mount without the network, never restarts every second; a
 service that a signal ended, such as one that `sv force-restart` stops, starts again at once; a
 switch restarts a changed service with `sv force-restart`, which kills a service that still runs
-after ten seconds. Every service starts in the home of its account, as the database of accounts
+after ten seconds; a service that is not running again by then is named on the standard error, and
+the switch goes on with every other service. Every service starts in the home of its account, as the database of accounts
 names it, through
 `account-home-entry`, never in its
 directory below the runtime directory, which is new at every login: a program the
@@ -86,7 +87,8 @@ has started, waits where the flavor has a bus until the socket of the bus of the
 names it in `DBUS_SESSION_BUS_ADDRESS`, since the desktop may have started before the bus and
 without its address, runs the plan `bus-activation`, which hands off to the `activation` of the interface
 of the bus where the flavor has one, so the adapter knows no program of the bus, then writes the
-variables of the session into the directory `env` of every session service and runs a `runsvdir`
+variables of the session into `session_environment` of the runtime directory, copies it into the
+directory `env` of every session service and runs a `runsvdir`
 of its own over that directory. Since the desktop starts the program, that `runsvdir` and every
 session service belong to the session of the login, as elogind knows it, so a service such as the
 watcher of idleness finds its session and takes an inhibitor of the sleep. Once the socket of the
@@ -110,8 +112,9 @@ of every transition, the step `account_services_<user>` runs it as that user, wh
 directory of services in its runtime directory, and does nothing where the user has no session, as
 during a start. A service the new generation adds is prepared in a hidden directory and renamed
 into place, so `runsvdir` starts it whole; a session service it adds receives the environment of
-the running graphical session from the `env` of another session service, so the `runsvdir` of the
-session starts it, and waits for the next graphical session where none runs; a service changes its
+the running graphical session from `session_environment`, also where it is the first session
+service, so the `runsvdir` of the session starts it, and waits for the next graphical session where
+none runs; a service changes its
 directory where it changes between the login and the graphical session. Every service records the
 digest of its `run` without the line of its interpreter and of its `finish` in the file
 `revision`, and a running service whose plan changed restarts with the new one where a supervision

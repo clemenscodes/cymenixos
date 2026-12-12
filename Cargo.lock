@@ -1160,6 +1160,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "plan_adapter_clock_instant"
+version = "0.1.0"
+dependencies = [
+ "plan_application",
+]
+
+[[package]]
 name = "plan_adapter_error_report_standard_error"
 version = "0.1.0"
 dependencies = [
@@ -1220,6 +1227,7 @@ name = "plan_presentation_command_line"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "plan_adapter_clock_instant",
  "plan_adapter_error_report_standard_error",
  "plan_adapter_kernel_parameter_reader_proc_file_system",
  "plan_adapter_pause_thread",

@@ -28,7 +28,7 @@ at every boot, switch and installation, after the provisioning placed the host k
 key into the format of dropbear in a directory below `/run` it removes again, removes every index of
 NV from `sealing_index` to the eighth after it, and defines one index per start the measurement
 predicts, for the first eight, the start of every flavor the firmware starts itself first and then
-the entries of the menu, with the attributes `ownerwrite|policyread` and the policy of the PCRs 4
+the entries of the menu, with the attributes `ownerwrite|policyread|read_stclear` and the policy of the PCRs 4
 and 9 the measurement predicts for that entry, and writes the key there. No index admits a read
 through the hierarchy of the owner, so only a start that the firmware, GRUB, the kernel, its command
 line and its initramfs measured as predicted reads it. Where the host key is missing, the sealing
@@ -37,7 +37,9 @@ key, so a provisioned key is never replaced; without a TPM it seals nothing. The
 session` computes the policy of the current PCRs 4 and 9 in a trial session, compares it with the
 authorization policy `tpm2 nvreadpublic` states for every index, and reads only an index whose
 policy matches, with its size and a policy session of the same PCRs, so no read fails and no error
-of the TPM reaches the console. It runs `tpm2` of tpm2-tools, which the initramfs contains as
+of the TPM reaches the console. Once it has read the key, it locks that index against every
+further read with `tpm2 nvreadlock` until the TPM starts anew, since the PCRs 4 and 9 keep their
+values while the system runs, and the running system could read the key with the same policy. It runs `tpm2` of tpm2-tools, which the initramfs contains as
 `/bin/tpm2` with the TCTI of tpm2-tss for `/dev/tpmrm0`, writes the key it reads as the host key of
 dropbear and starts `tcpsvd`; where the machine has no TPM or no index releases a key for a start
 of GRUB, whose command line names `BOOT_IMAGE`, it reports so on the console and starts no

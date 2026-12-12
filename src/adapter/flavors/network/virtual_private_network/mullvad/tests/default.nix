@@ -114,7 +114,7 @@ let
         account="$(cat "/run/secrets/account")"
         current_account="$(mullvad account get | ${account_filter})"
         if [ "$current_account" != "$account" ]; then
-          mullvad account login "$account"
+          printf '%s\n' "$account" | mullvad account login
         fi
         if [ -e /run/mullvad-vpn-device-placed ]; then
           mullvad tunnel set rotate-key

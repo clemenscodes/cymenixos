@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (packages) hyprpicker;
+  inherit (packages) hyprpicker wl-clipboard;
   inherit (cymenixos)
     adapter
     contribution
@@ -14,7 +14,7 @@ let
         modifiers = [ "SUPER" ];
         key = "U";
       };
-      command = "hyprpicker";
+      command = "hyprpicker --autocopy";
     }
   ];
 in
@@ -28,7 +28,12 @@ adapter {
   implementation = _: {
     contributions = [
       (contribution desktop { inherit key_bindings; })
-      (contribution ports.preferences { programs = [ hyprpicker ]; })
+      (contribution ports.preferences {
+        programs = [
+          hyprpicker
+          wl-clipboard
+        ];
+      })
     ];
   };
 }

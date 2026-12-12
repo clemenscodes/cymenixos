@@ -7,7 +7,11 @@ image the BIOS loads from an optical disc through El Torito, or `x86_64-efi` for
 starts from the EFI system partition. Its caller adds the `platform_modules` of its firmware, such
 as `biosdisk` for the BIOS, to the modules every menu of the bootloader needs: the reading of GPT,
 MBR, the volumes of LVM, such as a `/boot` that grows, ext4, btrfs, ZFS, FAT, squashfs and ISO 9660, the search, the menu, the start of Linux and the
-graphics of an appearance. Its embedded configuration prints one line, `grub: menu at <path> in
+graphics of an appearance. Its embedded configuration only runs `start.cfg` from the memdisk of the
+image with `normal`, since the embedded configuration itself runs in the parser of the rescue mode,
+which knows no `if`. The memdisk is part of the image as its keys are, so the embedded
+configuration reads it with `check_signatures` off, and `start.cfg` turns the check on again as its
+first step. `start.cfg` prints one line, `grub: menu at <path> in
 the file system of <kind> <value> on <device>`, so a start that hangs names the step, then searches
 the file system of the boot files and reads the menu at `menu_search_path` there, so the image
 needs no module and no file of its own on the disk. Where its caller states
@@ -21,7 +25,11 @@ files, such as `lvm/system-files` for a volume of LVM or the volume beneath a po
 search tries that device first with `--hint` and stops there once it matches, so no other device
 is read, and searches every device only where the hinted one does not match. Opening a volume of
 LVM scans the disks for the group until the volume is readable, so a disk after the disk of the
-group is not read.
+group is not read. Where no menu starts, since the search found nothing or the menu returned
+without starting a system, it prints `grub: no menu started` and restarts the machine
+after 30 seconds, so a machine never stays at the prompt of GRUB, unreachable, as oro did after a
+deployment until its owner restarted it by hand and GRUB found its menu. Escape during these 30
+seconds opens the shell of GRUB instead.
 
 Under Secure Boot, GRUB hands every kernel to the verifier `shim_lock`, which asks shim and refuses
 the kernel with `shim protocols not found` where no shim started GRUB. Where its caller states

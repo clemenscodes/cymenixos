@@ -7,7 +7,10 @@ innermost name of the volume, as the root of the storage does, and a name that s
 below the partition share is an error at `location.volume`. For every persisted directory, the initramfs creates the
 directory with its mode below that mount point and mounts it at its path in the root, once the root
 and that file system are mounted, so the activation already finds the state of the machine in
-place. For every persisted file, it creates the directory of the file with its mode below that
+place. A location on a file system whose `mount_plan` is `start`, such as an ext4 or a vfat beside
+the root, which a step of the start mounts after the initramfs, is therefore an error at
+`location`, while the root and every file system the initramfs mounts, such as btrfs and ZFS,
+serve as its location. For every persisted file, it creates the directory of the file with its mode below that
 mount point, the file itself on both sides where it is missing, without touching its content, and
 mounts the kept file over the file in the root. A directory or a file below another persisted
 directory is mounted after it, so the outer mount never hides the inner one.

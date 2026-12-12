@@ -117,7 +117,7 @@ adapter {
               source = "${configuration}";
             }
             {
-              path = ".config/nixpkgs";
+              path = ".config/nixpkgs/config.nix";
               source = "${./foreign_code/nixpkgs}";
             }
           ];

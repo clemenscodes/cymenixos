@@ -353,13 +353,17 @@ impl<C: StorageComposition> StorageService<C> {
             let target = format!("{INSTALLATION_ROOT}{}", copy.target);
             let ownership = owners
                 .iter()
-                .filter(|owner| copy.target.starts_with(&format!("{}/", owner.home)))
+                .filter(|owner| {
+                    copy.target == owner.home
+                        || copy.target.starts_with(&format!("{}/", owner.home))
+                })
                 .max_by_key(|owner| owner.home.len())
                 .map_or(CopyOwnership::Source, |owner| CopyOwnership::Account {
                     identifier: owner.identifier,
+                    home: format!("{INSTALLATION_ROOT}{}", owner.home),
                 });
             self.tree_placement
-                .try_copy_tree(&copy.source, &target, ownership)
+                .try_copy_tree(&copy.source, &target, &ownership)
                 .map_err(|error| storage_error("tree placement", &error))?;
             let line = format!("copy placed at {}", copy.target);
             self.report_sink.record_line(&line);

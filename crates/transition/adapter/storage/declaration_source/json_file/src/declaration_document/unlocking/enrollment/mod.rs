@@ -13,6 +13,7 @@ use card::CardDocument;
 pub struct EnrollmentDocument {
     cards: Vec<CardDocument>,
     passphrase_source: Option<String>,
+    firmware_source: Option<String>,
     addition: String,
 }
 
@@ -21,11 +22,13 @@ impl From<EnrollmentDocument> for Enrollment {
         let EnrollmentDocument {
             cards,
             passphrase_source,
+            firmware_source,
             addition,
         } = document;
         let parts = EnrollmentParts {
             cards: cards.into_iter().map(Card::from).collect(),
             passphrase_source,
+            firmware_source,
             addition: Tool::from(addition),
         };
         Self::from(parts)

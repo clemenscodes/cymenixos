@@ -124,6 +124,7 @@ let
         format = "squashfs";
         device = device.path;
         inherit mount_point;
+        mount_plan = "initramfs";
         subvolumes = { };
         writer = "${writer}/bin/squashfs-writer";
       };

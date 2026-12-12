@@ -25,8 +25,9 @@ and lacks the line that includes `/etc/dbus-1/session.conf`, since that line wou
 file in itself. Its programs, `dbus-daemon`, `dbus-run-session` and `dbus-send` among them, appear
 below `/usr/bin`, so a session without account services still starts its own bus.
 
-The service of the bus is ready once its socket exists: its readiness is a probe that tests the
-socket, so a service that depends on the bus starts only once the bus listens. Its interface states
+The service of the bus is ready once the bus answers: its readiness is a probe that asks the bus
+for its identifier with `dbus-send`, so a service that depends on the bus starts only once the bus
+listens, also where a socket a crashed bus left behind still exists. Its interface states
 `dbus-update-activation-environment` of its package with `--all` as the `activation`.
 
 Its texts in the format of D-Bus are in `foreign_code` beside this file: `system.conf`, the

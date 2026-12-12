@@ -5,4 +5,7 @@ password and the groups it is a member of, and the allocation of their identifie
 allocated once and kept, so a new allocation keeps the identifier of every account the previous one
 knows, gives every new account of a person the lowest free identifier from 1000 on, and every new
 account of a service, then every new group that is not the personal group of an account, the highest
-free identifier below 1000.
+free identifier below 1000 and above 0, which belongs to root alone. A fixed identifier that another
+account already has, in the previous allocation or as a fixed identifier of its own, is an error, so the
+files of an existing home never change their owner, and so is an account of a service or a group
+once no identifier below 1000 is free.

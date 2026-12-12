@@ -313,7 +313,7 @@ impl TreePlacement for StorageFake {
         Ok(())
     }
 
-    fn try_copy_tree(&self, _: &str, _: &str, _: CopyOwnership) -> Result<(), Self::Error> {
+    fn try_copy_tree(&self, _: &str, _: &str, _: &CopyOwnership) -> Result<(), Self::Error> {
         Ok(())
     }
 }

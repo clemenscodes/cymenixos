@@ -36,15 +36,7 @@ requested state on, since r8169 asks for it on every board whose FADT denies the
 as the MSI B460M of oro, whose firmware left ASPM off, and still receives `-EPERM`, so the driver
 never takes over ASPM it does not control; and `blacklist-duplicate-hash` reports at the level debug
 a hash the list of forbidden signatures of the firmware names twice, since the kernel forbids it
-once all the same; and `amdgpu-kexec-reset` resets a discrete GPU of AMD at a kexec. At a reboot the
-firmware hits every PCI device with a reset, and at a kexec only the driver prepares the device, as
-`pci_device_shutdown` states, which for amdgpu means `amdgpu_pci_shutdown`: it suspends the IP
-blocks and asks the firmware of the SMU to prepare for its unload, `PP_MP1_STATE_UNLOAD`, which
-expects that reset. oro, with a Radeon RX 7900 XTX, Navi 31 with SMU 13.0.0, ran the system in
-memory after such a kexec and then refused to POST at every reset until its power was cut. The
-patch exports `kexec_in_progress` and lets `amdgpu_pci_shutdown` suspend the IP blocks and reset
-the ASIC with its default method during a kexec instead, mode 1 on SMU 13.0.0, as the reset on init
-of the driver does, so the next kernel and the firmware find the GPU as a reset leaves it. `discord` runs without the environment of bubblewrap that nixpkgs wraps around
+once all the same. `discord` runs without the environment of bubblewrap that nixpkgs wraps around
 it, whose paths are those of NixOS, and its wrapper names the drivers of Vulkan below
 `/usr/share/vulkan/icd.d`, where the graphics of the hierarchy places them, and leaves the libraries
 of the drivers to the `LD_LIBRARY_PATH` of the session, which names them in the store.
@@ -84,6 +76,16 @@ neither prints as an error nor answers with a wait for a key, so the commands af
 run at once. Before it sets `BootNext`, it writes the number into `CymenixOSBootNext` of the vendor
 `6c2f5d1e-8a3b-4c7d-9e2f-1a5b7c9d3e4f`, and where that variable still names the same entry at its
 next run, the firmware did not start the entry: it removes the variable and fails the same way.
+`grub2` and `grub2_efi` take `foreign_code/grub-fallback-entry-presence.patch`: where the entry
+that GRUB started by itself fails, it tries the entries that `fallback` numbers, and it skips a
+number past the last entry, which names no entry and which GRUB read without a check, and a
+submenu, which starts nothing by itself and waits for a choice without end, so a menu whose entries
+all fail reaches its last fallback, the entry `Restart`, instead of a wait. They also take
+`foreign_code/grub-linear-volume-write.patch`: GRUB refused every write onto a volume of LVM, so
+`save_env` could not spend `next_entry` on a machine whose `/boot` is a volume of LVM, and an entry
+whose kernel never reaches its system started again at every start. A segment of one stripe maps
+its sectors onto one physical volume in order, so the patch writes it as its read reads it, and
+refuses a write onto any other segment, whose copies or parity it would leave stale.
 `efifs` and `volume_driver` are packages of the platform of their own, not fixes of nixpkgs: the
 drivers of UEFI of EfiFs and of the repository `volume-driver`, through which the firmware reads the
 file system of the boot files and the volume of LVM below it, as their own READMEs state; `efifs`

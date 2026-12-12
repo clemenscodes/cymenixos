@@ -13,7 +13,12 @@ the firmware reads itself. Its part `boot_file_system` hands the bootloader ever
 file system with its root in the syntax of GRUB, that driver after the drivers of the device
 below it, and the `entries` of its place, its pool, its partition and its volume, so a bootloader
 finds the file system of the partition it names, such as its EFI system partition. The declaration of zfs states as well the compatibility of its pool, which the check of
-the boot files reads.
+the boot files reads. Its interface states its `mount_plan`: `initramfs` for btrfs and zfs and
+for the root of ext4, whose mounts are steps of the initramfs, and `start` for every other ext4
+and every vfat, which a step of the start mounts, so the persistence knows where its location is
+mounted, and btrfs and zfs hand the plan `initramfs` to the bootloader through
+`boot_file_system` as well, so nothing of the start
+waits for a mount of the initramfs.
 
 Every file system declares its identity, by which GRUB finds it on any disk: ext4 and btrfs their
 setting `uuid`, vfat its setting `volume_identifier`, each checked by the part `identity`, and zfs

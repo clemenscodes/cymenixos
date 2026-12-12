@@ -13,6 +13,9 @@ does, so `dmesg` keeps what the start printed, a line never breaks into pieces, 
 informs never appears as a warning; it splits a line longer than one record of the kernel takes into
 several records. The plan waits for the relay at most 200 milliseconds after its program ends: a
 daemon that a program leaves behind keeps the pipe as long as it runs, its relay keeps reading, and
-the plan collects that relay once it ends, at a later program. A program that asks the person,
-such as the unlocking of the storage, reads and writes `/dev/console` itself and stays a terminal.
-Every other plan, such as the `run` of a service, leaves the output of its programs as it is.
+the plan collects that relay once it ends, at the next program. A relay that fails never changes
+the outcome of its program: the plan writes its error into the log of the kernel at the level
+error, and where the relay cannot start, it runs the program with the output it inherits. A
+program that asks the person, such as the unlocking of the storage, reads and writes
+`/dev/console` itself and stays a terminal. Every other plan, such as the `run` of a service,
+leaves the output of its programs as it is.

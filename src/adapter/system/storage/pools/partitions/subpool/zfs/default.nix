@@ -97,8 +97,36 @@ let
             echo "zfs-probe: $absent_count of $# devices lack a member of $pool_name"
             exit ${toString status.contradiction}
           fi
-          if ! pool_presence "$pool_name" && ! zpool import -N -f "$pool_name" >&2; then
-            echo "zfs-probe: the members on $* form no pool $pool_name"
+          probe_import=0
+          if ! pool_presence "$pool_name"; then
+            search_arguments=()
+            for device in "$@"; do
+              search_arguments+=(-d "$device")
+            done
+            if ! zpool import -N -f "''${search_arguments[@]}" "$pool_name" >&2; then
+              echo "zfs-probe: the members on $* form no pool $pool_name"
+              exit ${toString status.contradiction}
+            fi
+            probe_import=1
+          fi
+          stated_devices=()
+          for device in "$@"; do
+            stated_devices+=("$(readlink --canonicalize "$device")")
+          done
+          pool_listing=$(zpool list -v -H -P -L -o name "$pool_name")
+          pool_devices=()
+          while read -r vdev_name; do
+            case "$vdev_name" in
+            /*) pool_devices+=("$vdev_name") ;;
+            esac
+          done <<< "$pool_listing"
+          stated_text=$(printf '%s\n' "''${stated_devices[@]}" | sort)
+          pool_text=$(printf '%s\n' "''${pool_devices[@]}" | sort)
+          if [ "$stated_text" != "$pool_text" ]; then
+            echo "zfs-probe: pool $pool_name on ''${pool_devices[*]}, not on ''${stated_devices[*]}"
+            if [ "$probe_import" -eq 1 ]; then
+              zpool export "$pool_name"
+            fi
             exit ${toString status.contradiction}
           fi
           exit ${toString status.presence}

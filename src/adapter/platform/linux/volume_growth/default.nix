@@ -11,24 +11,31 @@ let
   inherit (lib) escapeShellArg escapeShellArgs;
   status = cymenixos.storage.growth_status;
   layer_text = layer: escapeShellArgs ([ layer.tool ] ++ layer.arguments);
+  record_directory = "/run/cymenixos/volume_growth";
   chain_program =
     { name, layers }:
     let
       first_layer = head layers;
-      later_layers = concatStringsSep "\n" (map layer_text (tail layers));
+      upper_layers = concatStringsSep "\n" (map layer_text (tail layers));
     in
     writeShellApplication {
       name = "volume-chain-${name}";
+      runtimeInputs = [ coreutils ];
       text = ''
-        if ${layer_text first_layer}; then
-          growth_status=0
-        else
-          growth_status=$?
+        record=${escapeShellArg "${record_directory}/${name}"}
+        if [ ! -e "$record" ]; then
+          if ${layer_text first_layer}; then
+            growth_status=0
+          else
+            growth_status=$?
+          fi
+          if [ "$growth_status" -ne 0 ]; then
+            exit "$growth_status"
+          fi
+          install -D --mode=0600 /dev/null "$record"
         fi
-        if [ "$growth_status" -ne 0 ]; then
-          exit "$growth_status"
-        fi
-        ${later_layers}
+        ${upper_layers}
+        rm "$record"
       '';
     };
   growth_program =

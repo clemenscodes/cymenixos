@@ -2,6 +2,7 @@
 let
   inherit (builtins) concatStringsSep;
   inherit (packages)
+    coreutils
     greetd
     lib
     tuigreet
@@ -19,6 +20,17 @@ let
     type
     ;
   inherit (structure) field;
+  cache_directory = "/var/cache/tuigreet";
+  cache_step =
+    process.program_step "tuigreet_cache" "${coreutils}/bin/install"
+      [
+        "--directory"
+        "--owner=greeter"
+        "--group=greeter"
+        "--mode=0755"
+        cache_directory
+      ]
+      [ "activation" ];
   greeting_command = concatStringsSep " " [
     "${tuigreet}/bin/tuigreet"
     "--time"
@@ -109,6 +121,7 @@ adapter {
               home = "/var/lib/greeter";
             }
           ];
+          steps.transition = [ cache_step ];
         })
       ];
     };

@@ -9,6 +9,7 @@ use crate::card_roll::CardCoverage;
 use crate::card_roll::try_call_roll;
 use crate::network_wake::WakeRequest;
 use crate::network_wake::try_send_wake;
+use crate::port::broadcast_source::BroadcastSource;
 use crate::port::card_reader::CardChallenge;
 use crate::port::card_reader::CardGathering;
 use crate::port::card_reader::CardReader;
@@ -50,6 +51,13 @@ const WAKE_SETTING: &str = "wake";
 const MAGIC_PACKET_TEXT: &str = "\"magic_packet\"";
 const WAKE_REPETITIONS: usize = 3;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum RestartKind {
+    #[default]
+    Warm,
+    Cold,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DeploymentRequest {
     pub address: RemoteAddress,
@@ -60,6 +68,7 @@ pub struct DeploymentRequest {
     pub secrets: Vec<SecretPlacement>,
     pub copies: Vec<String>,
     pub card_coverage: CardCoverage,
+    pub restart_kind: RestartKind,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -256,11 +265,20 @@ impl<C: StorageComposition> RemoteDeployment<C> {
 
     fn try_derive_card_keys(
         &self,
+        address: &RemoteAddress,
         enrollment: &Enrollment,
         passphrase: &str,
         absence: CredentialAbsence,
         coverage: CardCoverage,
     ) -> Result<String, Error> {
+        let maybe_firmware_digest = match enrollment.maybe_firmware_source() {
+            Some(image) => Some(
+                self.remote_host
+                    .try_read_firmware_digest(address, image)
+                    .map_err(|error| remote_error("firmware", &error))?,
+            ),
+            None => None,
+        };
         let mut keys = Vec::new();
         for card in enrollment.cards() {
             let challenge = CardChallenge {
@@ -277,7 +295,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
                 self.report_sink.record_line(note);
             }
             for secret in &secrets {
-                let key = derived_key(passphrase, secret);
+                let key = derived_key(passphrase, secret, maybe_firmware_digest.as_deref());
                 if !keys.contains(&key) {
                     keys.push(key);
                 }
@@ -294,11 +312,13 @@ impl<C: StorageComposition> RemoteDeployment<C> {
 
     fn try_enroll_cards(
         &self,
+        address: &RemoteAddress,
         enrollment: &Enrollment,
         coverage: CardCoverage,
     ) -> Result<String, Error> {
         let passphrase = self.try_read_enrollment_passphrase(enrollment)?;
         self.try_derive_card_keys(
+            address,
             enrollment,
             &passphrase,
             CredentialAbsence::Creation,
@@ -320,7 +340,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         let Some(enrollment) = maybe_declaration.and_then(declared_enrollment) else {
             return Ok(None);
         };
-        let text = self.try_enroll_cards(enrollment, request.card_coverage)?;
+        let text = self.try_enroll_cards(&request.address, enrollment, request.card_coverage)?;
         Ok(Some(InstallationPassphrase::Keys { text }))
     }
 
@@ -351,6 +371,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         };
         let passphrase = self.try_read_enrollment_passphrase(enrollment)?;
         let keys = self.try_derive_card_keys(
+            &request.address,
             enrollment,
             &passphrase,
             CredentialAbsence::Creation,
@@ -372,10 +393,11 @@ impl<C: StorageComposition> RemoteDeployment<C> {
     fn try_start_installation(
         &self,
         address: &RemoteAddress,
+        restart_kind: RestartKind,
         hardware_addresses: &[String],
     ) -> Result<(), Error> {
         let host = &self.remote_host;
-        if hardware_addresses.is_empty() {
+        if restart_kind == RestartKind::Warm {
             return host
                 .try_restart(address)
                 .map_err(|error| remote_error("restart", &error));
@@ -397,7 +419,30 @@ impl<C: StorageComposition> RemoteDeployment<C> {
     pub fn try_deploy(&self, request: &DeploymentRequest) -> Result<(), Error> {
         let artifacts = self.try_realise_machine(&request.machine)?;
         let maybe_declaration = self.try_read_declaration(&artifacts.generation)?;
-        let hardware_addresses = self.try_read_wake_addresses(&artifacts.generation)?;
+        let hardware_addresses = match request.restart_kind {
+            RestartKind::Warm => Vec::new(),
+            RestartKind::Cold => self.try_read_wake_addresses(&artifacts.generation)?,
+        };
+        if request.restart_kind == RestartKind::Cold && hardware_addresses.is_empty() {
+            return Err(remote_error(
+                "cold start",
+                &"--cold-start wakes the machine by a magic packet, \
+                  which no network interface of the machine declares",
+            ));
+        }
+        if request.restart_kind == RestartKind::Cold {
+            let broadcasts = self
+                .broadcast_source
+                .try_read_broadcasts()
+                .map_err(|error| remote_error("cold start", &error))?;
+            if broadcasts.is_empty() {
+                return Err(remote_error(
+                    "cold start",
+                    &"--cold-start sends its magic packet to a broadcast address, \
+                      which no network of this machine has",
+                ));
+            }
+        }
         let passphrase = self.try_choose_passphrase(request, maybe_declaration.as_ref())?;
         let card_unlock = matches!(passphrase, Some(InstallationPassphrase::Keys { .. }));
         let overwrites = maybe_declaration
@@ -422,10 +467,10 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             ImagePresence::Presence => {}
             ImagePresence::Staleness | ImagePresence::Absence => {
                 self.try_start_image(request, &artifacts.image)?;
+                host.try_await_image(address)
+                    .map_err(|error| remote_error("image session", &error))?;
             }
         }
-        host.try_await_image(address)
-            .map_err(|error| remote_error("image session", &error))?;
         host.try_send_closure(address, &installation.closure)
             .map_err(|error| remote_error("closure transfer", &error))?;
         let mut installation = installation;
@@ -440,7 +485,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         }
         host.try_install(address, &installation)
             .map_err(|error| remote_error("installation", &error))?;
-        self.try_start_installation(address, &hardware_addresses)?;
+        self.try_start_installation(address, request.restart_kind, &hardware_addresses)?;
         if !card_unlock {
             return Ok(());
         }
@@ -551,6 +596,7 @@ mod tests {
             secrets: Vec::new(),
             copies: Vec::new(),
             card_coverage: CardCoverage::Every,
+            restart_kind: RestartKind::Warm,
         }
     }
 
@@ -577,6 +623,7 @@ mod tests {
         let enrollment = Enrollment::from(EnrollmentParts {
             cards: vec![card],
             passphrase_source: Some("/nix/store/a-passphrase.age".to_owned()),
+            firmware_source: None,
             addition: Tool::from("/nix/store/a-luks-addition/bin/luks-addition"),
         });
         enrolled_declaration_factory(enrollment)
@@ -685,12 +732,19 @@ mod tests {
         assert_eq!(deployment.remote_host.steps(), Vec::<String>::new());
     }
 
+    fn cold_request() -> DeploymentRequest {
+        DeploymentRequest {
+            restart_kind: RestartKind::Cold,
+            ..realised_request()
+        }
+    }
+
     #[test]
-    fn a_deployment_of_a_machine_that_wakes_by_magic_packet_powers_it_off_and_wakes_it() {
+    fn a_cold_start_of_a_machine_that_wakes_by_magic_packet_powers_it_off_and_wakes_it() {
         let reference = interface_reference("[\"magic_packet\"]");
         let deployment = referenced_deployment_factory(None, declaration_factory(), reference);
 
-        let outcome = deployment.try_deploy(&realised_request());
+        let outcome = deployment.try_deploy(&cold_request());
 
         assert_eq!(outcome, Ok(()));
         let steps = deployment.remote_host.steps();
@@ -709,8 +763,8 @@ mod tests {
     }
 
     #[test]
-    fn a_deployment_of_a_machine_that_wakes_by_no_magic_packet_restarts_it() {
-        let reference = interface_reference("[\"unicast\"]");
+    fn a_deployment_without_a_cold_start_restarts_a_machine_that_wakes_by_magic_packet() {
+        let reference = interface_reference("[\"magic_packet\"]");
         let deployment = referenced_deployment_factory(None, declaration_factory(), reference);
 
         let outcome = deployment.try_deploy(&realised_request());
@@ -721,6 +775,30 @@ mod tests {
             steps.last().map(String::as_str),
             Some("restart 192.0.2.1:22")
         );
+        assert_eq!(deployment.wake_sender.packets(), Vec::new());
+    }
+
+    #[test]
+    fn a_cold_start_from_a_machine_without_a_broadcast_address_fails_before_it_installs() {
+        let reference = interface_reference("[\"magic_packet\"]");
+        let mut deployment = referenced_deployment_factory(None, declaration_factory(), reference);
+        deployment.broadcast_source = BroadcastSourceFixture::from(&[] as &[&str]);
+
+        let outcome = deployment.try_deploy(&cold_request());
+
+        assert!(outcome.is_err());
+        assert_eq!(deployment.remote_host.steps(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_cold_start_of_a_machine_that_wakes_by_no_magic_packet_fails_before_it_installs() {
+        let reference = interface_reference("[\"unicast\"]");
+        let deployment = referenced_deployment_factory(None, declaration_factory(), reference);
+
+        let outcome = deployment.try_deploy(&cold_request());
+
+        assert!(outcome.is_err());
+        assert_eq!(deployment.remote_host.steps(), Vec::<String>::new());
         assert_eq!(deployment.wake_sender.packets(), Vec::new());
     }
 
@@ -793,8 +871,8 @@ mod tests {
         assert_eq!(outcome, Ok(()));
         let keys = format!(
             "{}\n{}",
-            derived_key("sealed-passphrase", "first"),
-            derived_key("sealed-passphrase", "second")
+            derived_key("sealed-passphrase", "first", None),
+            derived_key("sealed-passphrase", "second", None)
         );
         let installation = format!(
             "installation /nix/store/a-generation over S6B0NL0W000001 on 192.0.2.1:22 with keys {keys}"
@@ -835,8 +913,8 @@ mod tests {
         assert_eq!(outcome, Ok(()));
         let keys = format!(
             "{}\n{}",
-            derived_key("sealed-passphrase", "first"),
-            derived_key("sealed-passphrase", "second")
+            derived_key("sealed-passphrase", "first", None),
+            derived_key("sealed-passphrase", "second", None)
         );
         assert_eq!(
             deployment.remote_host.steps(),
@@ -916,7 +994,6 @@ mod tests {
 
         assert_eq!(outcome, Ok(()));
         let expectation = vec![
-            "session 192.0.2.1:22",
             "closure /nix/store/a-closure to 192.0.2.1:22",
             "installation /nix/store/a-generation over S6B0NL0W000001 on 192.0.2.1:22",
             "restart 192.0.2.1:22",

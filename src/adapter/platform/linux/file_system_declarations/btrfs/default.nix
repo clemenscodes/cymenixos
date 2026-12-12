@@ -520,6 +520,7 @@ in
         format = "btrfs";
         device = device.path;
         mount_point = top_level_mount_point;
+        mount_plan = "initramfs";
         subvolumes = mapAttrs (_: subvolume_mount) settings.subvolumes;
         writer = "${writer}/bin/btrfs-writer";
         inherit installation;
@@ -535,6 +536,7 @@ in
       ++ boot_file_system {
         image_name = firmware_driver;
         inherit device entries;
+        mount_plan = "initramfs";
         identity = identity.boot_identity settings.uuid;
         mounts = boot_mounts;
       };

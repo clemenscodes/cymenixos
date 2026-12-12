@@ -3,8 +3,8 @@
 The adapter `dropbear` of the port `flavors.(flavor).network.remote.shell`: dropbear as one
 service `dropbear-<port>` for every port of `ports`, in the foreground, for a system that lives in
 memory and only serves its owner, such as the system of a deployment over SSH. It admits root
-alone, with the keys of `authorized_keys.root` in `/root/.ssh/authorized_keys`, without passwords
-and, by default, without the forwarding of ports and agents. Its setting `remote_forwarding` is `refusal` by
+alone, with the keys of `authorized_keys.root` in `/root/.ssh/authorized_keys`, with `-s` and so
+without passwords where the `login` of the port refuses them, its default, and, by default, without the forwarding of ports and agents. Its setting `remote_forwarding` is `refusal` by
 default, `-j -k`, or `admission`, `-j` alone, so a client may forward a socket of its own to the
 system, such as the socket of pcscd through which a deployment decrypts the keys of a machine
 with the card of its person, while the system forwards nothing to the client. The keys of any

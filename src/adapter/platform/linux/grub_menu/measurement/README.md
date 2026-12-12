@@ -33,7 +33,9 @@ extends the
 SHA-256 of the command line `<parameters> initrd=<location>` in UTF-16LE without a terminating zero,
 as the firmware hands it to the stub, and the SHA-256 of the initramfs. On oro, on 2026-12-10, both
 equalled the PCRs of a start through the entry of the firmware, so a sealing that takes the first
-lines covers that start as well.
+lines covers that start as well. The older generations of such a flavor follow the entries of the top
+level of the menu, so a sealing with room for them covers a firmware start of an older generation as
+well, which a person chooses to go back to, and never displaces a start through GRUB.
 
 The place of the kernel changes neither PCR 4 nor its prediction. The firmware extends PCR 4 with
 the Authenticode hash of the image it starts, whatever device and file system it reads it from, and

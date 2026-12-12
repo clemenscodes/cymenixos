@@ -24,6 +24,7 @@ let
     ;
   inherit (packages)
     abook
+    file
     gnupg
     lib
     lynx
@@ -98,6 +99,7 @@ let
     "@account_registrations@"
     "@primary_account_file@"
     "@abook@"
+    "@file@"
   ];
   theme_template = readFile ./foreign_code/theme.neomuttrc;
   theme_configuration =
@@ -200,6 +202,7 @@ adapter {
         (concatStringsSep "\n" registrations)
         "$HOME/${account_file primary_account}"
         "${abook}"
+        "${file}/bin/file"
       ] (readFile ./foreign_code/neomuttrc);
       configuration_text = template_text + theme_source;
       configuration = writeText "neomuttrc" configuration_text;

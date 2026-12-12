@@ -88,6 +88,15 @@ let
       fi
       /bin/tpm2 flushcontext /run/sealing.session
       rm -f /run/sealing.session
+      if [ -e ${host_key_path} ]; then
+        /bin/tpm2 startauthsession --policy-session -S /run/sealing.session
+        /bin/tpm2 policypcr -S /run/sealing.session -l sha256:4,9 > /dev/null
+        if ! /bin/tpm2 nvreadlock "$index" -P session:/run/sealing.session; then
+          echo "endpoint: the TPM keeps slot $slot readable until the next start"
+        fi
+        /bin/tpm2 flushcontext /run/sealing.session
+        rm -f /run/sealing.session
+      fi
     done
     if [ ! -e ${host_key_path} ]; then
       if grep -q "BOOT_IMAGE=" /proc/cmdline; then
@@ -222,12 +231,12 @@ let
         fi
         "$1" > "$work/measurements"
         handles=$(tpm2_getcap handles-nv-index | tr '[:upper:]' '[:lower:]')
-        for slot in $(seq 0 ${toString (sealing_slots - 1)}); do
-          index=$(( ${toString sealing_index} + slot ))
-          if grep --quiet "$(printf '0x%x' "$index")" <<< "$handles"; then
+        slot_release() {
+          local index=$(( ${toString sealing_index} + $1 ))
+          if grep --quiet --word-regexp "$(printf '0x%x' "$index")" <<< "$handles"; then
             tpm2_nvundefine --hierarchy o "$index"
           fi
-        done
+        }
         slot=0
         while read -r pcr4 pcr9 kernel; do
           if [ "$slot" -ge ${toString sealing_slots} ]; then
@@ -235,15 +244,20 @@ let
             break
           fi
           index=$(( ${toString sealing_index} + slot ))
+          slot_release "$slot"
           printf '%s%s' "$pcr4" "$pcr9" | tr a-f A-F | basenc --base16 --decode > "$work/values"
           tpm2_createpolicy --policy-pcr --pcr-list sha256:4,9 --pcr "$work/values" \
             --policy "$work/policy" > /dev/null
           tpm2_nvdefine "$index" --hierarchy o --size "$(stat --format %s "$work/key")" \
-            --attributes "ownerwrite|policyread" --policy "$work/policy"
+            --attributes "ownerwrite|policyread|read_stclear" --policy "$work/policy"
           tpm2_nvwrite "$index" --hierarchy o --input "$work/key"
           echo "endpoint-sealing: slot $slot seals the host key for $kernel"
           slot=$(( slot + 1 ))
         done < "$work/measurements"
+        while [ "$slot" -lt ${toString sealing_slots} ]; do
+          slot_release "$slot"
+          slot=$(( slot + 1 ))
+        done
       '';
     };
   host_key_program =

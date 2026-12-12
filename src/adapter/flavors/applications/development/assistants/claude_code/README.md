@@ -7,7 +7,9 @@ its own, `.config/claude` for the base account and `.config/claude2` for the acc
 accounts share credentials or sessions. Every account has its program among the programs of the
 person, `claude` and `claude2`, `foreign_code/claude.sh`, which runs Claude Code on its directory
 without prompts for permissions, with an empty list of servers of the Model Context Protocol, and
-with bash as `SHELL`, since the login shell zsh splits no words.
+with bash as `SHELL`, since the login shell zsh splits no words. Its own flags come before the
+arguments of the person, the list of servers joined to its flag by `=`, so a subcommand such as
+`claude mcp add` receives those arguments unchanged.
 
 Every directory receives `CLAUDE.md` with the `instructions` of the role, where the role states
 them, and the skills of superpowers 6.0.3, whose references to the namespace `superpowers:` resolve
@@ -51,7 +53,7 @@ Its other settings are options, none by default:
   `claude-desktop` and `claude-desktop2`, with a profile of its own in `.config/Claude` and
   `.config/Claude2`, whose Code tab runs the program of its account and whose Cowork receives
   superpowers as a plugin at every launch. A link `claude://` opens in the account launched last,
-  the one whose login is in progress. A step of every activation empties the list of servers in
+  the one whose login is in progress, or in the base account while no launcher has run yet. A step of every activation empties the list of servers in
   `claude_desktop_config.json` of every profile, through `foreign_code/claude-desktop-servers.sh`.
 - `token_file` names the file of a token, with which `claude-headless` runs Claude Code without a
   login in the browser.
