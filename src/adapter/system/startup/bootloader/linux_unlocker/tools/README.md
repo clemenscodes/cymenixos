@@ -1,9 +1,7 @@
 # Tools of the unlocker
 
-The part `tools` of the adapter `linux_unlocker`: the programs of its initramfs, every one linked
-statically against musl, so the image contains no C library and no shared library, and the flash
-keeps room for it: busybox, cryptsetup with the cryptography of the kernel as its backend instead of
-OpenSSL, lvm, kexec, `fido2-assert` of libfido2, built without pcsclite, with libudev-zero in place
-of a device manager, since the unlocker names the device of hidraw itself, and with a libcbor without
-link-time optimization, whose slim objects a static link cannot read, and `gpg` of a minimal GnuPG,
-which the unlocker takes only where boot files are signed.
+The part `tools` of the adapter `linux_unlocker`: the programs of its initramfs that belong to the
+unlocker itself, `busybox` and `kexec`, each linked statically against musl through `early_program`
+of the platform, so the image contains no C library and no shared library and the flash keeps room
+for it. Every other program of the image comes from the part of the start that calls it, the
+opening of the unlocking, a layer below the boot files or the verification of the signature.

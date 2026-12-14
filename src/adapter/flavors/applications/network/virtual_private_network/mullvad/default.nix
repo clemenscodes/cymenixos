@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
@@ -18,25 +17,13 @@ let
     ;
   inherit (packages) coreutils jq writeShellApplication;
   inherit (structure) option_field;
-  inherit (packages.lib) optional;
-  palettes = type.enumeration [
-    "single_color"
-    "multiple_colors"
-  ];
+  inherit (packages.lib) boolToString optional;
   icon = structure "mullvad icon" {
-    palette = option_field palettes;
+    single_color = option_field type.boolean;
   };
-  switch_values = {
-    presence = "true";
-    absence = "false";
-  };
-  palette_values = {
-    single_color = "true";
-    multiple_colors = "false";
-  };
-  assignment =
-    key: value_table: value:
-    if value == null then null else ".${key} = ${value_table.${value}}";
+  switch_assignment =
+    key: activation:
+    if activation == null then null else ".${key} = ${boolToString activation}";
   assignment_presence = stated_assignment: stated_assignment != null;
   panel_service_presence = panel: panel.notifications != null;
   service_presence =
@@ -49,7 +36,7 @@ let
     else if service_presence dependencies then
       null
     else
-      "absence";
+      false;
   locale_assignment =
     region:
     if region == null then
@@ -82,7 +69,8 @@ in
 adapter {
   port = ports.flavors.applications.network.virtual_private_network;
   name = "mullvad";
-  receivers = [ ports.preferences ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "mullvad" {
     package = structure.field type.derivation {
       default = packages.mullvad-vpn;
@@ -108,9 +96,9 @@ adapter {
         inherit (dependencies) notifications panels;
       };
       stated_assignments = [
-        (assignment "startMinimized" switch_values node.startup.minimization)
-        (assignment "monochromaticIcon" palette_values settings.icon.palette)
-        (assignment "enableSystemNotifications" switch_values notifications)
+        (switch_assignment "startMinimized" node.startup.minimization)
+        (switch_assignment "monochromaticIcon" settings.icon.single_color)
+        (switch_assignment "enableSystemNotifications" notifications)
         (locale_assignment region_concern.value)
       ];
       assignments = filter assignment_presence stated_assignments;
@@ -125,12 +113,14 @@ adapter {
     in
     {
       inherit (region_concern) errors;
-      contributions = [
-        (contribution ports.preferences {
-          programs = [ package ];
-          session.services.graphical_session = [ application_service ];
-          persistence.directories = [ ".config/Mullvad VPN" ];
-        })
-      ];
+      interface.realization = {
+        home = [
+          {
+            programs = [ package ];
+            session.services.graphical_session = [ application_service ];
+            persistence.directories = [ ".config/Mullvad VPN" ];
+          }
+        ];
+      };
     };
 }

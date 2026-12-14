@@ -39,12 +39,11 @@ let
     toUpper
     ;
   inherit (lib.generators) toINI;
-  inherit (cymenixos.process) program_step;
+  inherit (cymenixos.process) invocation;
   inherit (cymenixos.process.structures) duration;
   inherit (cymenixos)
     account_home
     adapter
-    contribution
     packages
     ports
     structure
@@ -83,18 +82,14 @@ let
   ];
   programs_directory = ./foreign_code/programs;
   program_text = name: readFile (programs_directory + "/${name}.sh");
-  features = type.enumeration [
-    "feature_absence"
-    "feature_presence"
-  ];
   encoder_parameters = structure "obs encoder parameters" {
     rate_control = option_field type.text;
     bitrate = option_field type.integer;
     quantization = option_field type.integer;
     preset = option_field type.text;
     multipass = option_field type.text;
-    lookahead = option_field features;
-    adaptive_quantization = option_field features;
+    lookahead = option_field type.boolean;
+    adaptive_quantization = option_field type.boolean;
     bidirectional_frames = option_field type.integer;
   };
   parameters = structure "obs encoders parameters" {
@@ -110,14 +105,10 @@ let
     audio = field (type.enumeration audio_encoders) { default = "ffmpeg_aac"; };
     parameters = field parameters { default = { }; };
   };
-  alerts = type.enumeration [
-    "alert_absence"
-    "alert_presence"
-  ];
   websocket = structure "obs websocket" {
-    password_file = field type.text { };
+    password = field cymenixos.secrets.structures.secret { };
     port = field type.integer { default = 4455; };
-    alerts = field alerts { default = "alert_absence"; };
+    alerts = field type.boolean { default = false; };
   };
   color_formats = type.enumeration [
     "NV12"
@@ -169,14 +160,10 @@ let
   replay = structure "obs replay" {
     size = option_field size;
   };
-  memberships = type.enumeration [
-    "recording_exclusion"
-    "recording_inclusion"
-  ];
   track = structure "obs audio track" {
     name = option_field type.text;
     bitrate = option_field type.integer;
-    recording = field memberships { default = "recording_exclusion"; };
+    recording = field type.boolean { default = false; };
   };
   channel_setups = type.enumeration [
     "Mono"
@@ -205,10 +192,6 @@ let
     reconnection = option_field reconnection;
     address_family = option_field address_families;
   };
-  windows = type.enumeration [
-    "window_presence"
-    "tray_minimization"
-  ];
   plugins = list_field type.derivation;
   codecs = list_field type.derivation;
   seconds =
@@ -218,7 +201,6 @@ let
     else
       (duration_value.milliseconds + 999) / 1000;
   present_entries = filterAttrs (_: value: value != null);
-  feature = value: if value == null then null else value == "feature_presence";
   encoder_file =
     name: encoder:
     writeText name (
@@ -230,8 +212,7 @@ let
           multipass
           ;
         cqp = encoder.quantization;
-        lookahead = feature encoder.lookahead;
-        adaptive_quantization = feature encoder.adaptive_quantization;
+        inherit (encoder) lookahead adaptive_quantization;
         bf = encoder.bidirectional_frames;
       })
     );
@@ -239,7 +220,7 @@ let
     settings:
     let
       fields = concatStringsSep ", " [
-        "alerts_enabled: ${toJSON (settings.alerts == "alert_presence")}"
+        "alerts_enabled: ${toJSON settings.alerts}"
         "server_enabled: true"
         "server_port: ${toString settings.port}"
         "server_password: ($password | rtrimstr(\"\\n\"))"
@@ -423,10 +404,7 @@ let
   doubling = product: _: product * 2;
   track_weight =
     position: track:
-    if track.recording == "recording_inclusion" then
-      foldl' doubling 1 (range 1 position)
-    else
-      0;
+    if track.recording then foldl' doubling 1 (range 1 position) else 0;
   track_section =
     tracks:
     let
@@ -531,15 +509,20 @@ in
 adapter {
   port = desktop.capture.recording;
   name = "obs";
-  receivers = [
-    desktop
-    ports.preferences
+  dependencies.directories = type.adapter ports.flavors.applications.files.directories;
+  dependencies.secrets = type.required_map (
+    type.adapter ports.flavors.security.secrets
+  );
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "applications"
+    "home"
   ];
   settings = structure "obs" {
     package = field type.derivation { default = packages.obs-studio; };
     inherit plugins codecs;
     profile = field type.text { default = "Untitled"; };
-    window = field windows { default = "window_presence"; };
+    window = field type.boolean { default = true; };
     patience = option_field duration;
     encoders = field encoders { default = { }; };
     video = field video { default = { }; };
@@ -558,6 +541,18 @@ adapter {
       ...
     }:
     let
+      password_secret = cymenixos.secrets.reading {
+        placements = dependencies.secrets;
+        path = [
+          "adapters"
+          "obs"
+          "websocket"
+          "password"
+        ];
+        owner = entries.user;
+        name = "obs/websocket_password";
+        source = settings.websocket.password;
+      };
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
@@ -586,13 +581,10 @@ adapter {
         source = "${theme_file}";
       };
       theme_selection = if theme_presence then "presence" else "absence";
-      theme_step =
-        program_step "obs_theme_configuration" (getExe theme_program)
-          [
-            theme_identity
-            theme_selection
-          ]
-          [ ];
+      theme_invocation = invocation (getExe theme_program) [
+        theme_identity
+        theme_selection
+      ];
       home = account_home entries.user;
       directory = "${home}/${dependencies.directories.paths.videos}";
       profile_directory = ".config/obs-studio/basic/profiles/${settings.profile}";
@@ -604,7 +596,7 @@ adapter {
         "--disable-missing-files-check"
         "--disable-updater"
       ]
-      ++ optional (settings.window == "tray_minimization") "--minimize-to-tray"
+      ++ optional (!settings.window) "--minimize-to-tray"
       ++ map start_argument outputs;
       placeholders = {
         "@launch_arguments@" = escapeShellArgs launch_arguments;
@@ -644,6 +636,7 @@ adapter {
           text = script_text name;
         };
       studio_toggle = control_program "obs-toggle" coreutils;
+      command = getExe studio_toggle;
       opening_program = control_program "obs-ensure-open" gnugrep;
       closing_program = control_program "obs-ensure-closed" coreutils;
       websocket_text = program_text "websocket";
@@ -693,20 +686,17 @@ adapter {
       ]
       ++ theme_files;
       directories = [ { path = ".config/obs-studio/basic/scenes"; } ];
-      directory_step =
-        program_step "recording_directory" "${coreutils}/bin/mkdir"
-          [
-            "--parents"
-            directory
-          ]
-          [ ];
-      websocket_step = program_step "obs_websocket_configuration" (getExe (
+      directory_invocation = invocation "${coreutils}/bin/mkdir" [
+        "--parents"
+        directory
+      ];
+      websocket_invocation = invocation (getExe (
         websocket_program settings.websocket
-      )) [ settings.websocket.password_file ] [ ];
-      activation.steps = [
-        directory_step
-        websocket_step
-        theme_step
+      )) [ password_secret.path ];
+      activation = [
+        directory_invocation
+        websocket_invocation
+        theme_invocation
       ];
       key_bindings =
         chord_bindings node.chords.application (getExe studio_toggle)
@@ -733,23 +723,29 @@ adapter {
       ];
     in
     {
-      errors = theme_concern.errors ++ text_font_concern.errors;
+      errors =
+        theme_concern.errors ++ text_font_concern.errors ++ password_secret.errors;
       interface = {
-        command = getExe studio_toggle;
-        desktop_entry = desktop_entry_name;
+        inherit command key_bindings;
         media_types = [ ];
+        realization = {
+          applications = {
+            inherit command;
+            desktop_entry = desktop_entry_name;
+          };
+          home = [
+            {
+              inherit
+                programs
+                files
+                directories
+                activation
+                persistence
+                ;
+              secrets = [ password_secret.offer ];
+            }
+          ];
+        };
       };
-      contributions = [
-        (contribution desktop { inherit key_bindings; })
-        (contribution ports.preferences {
-          inherit
-            programs
-            files
-            directories
-            activation
-            persistence
-            ;
-        })
-      ];
     };
 }

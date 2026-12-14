@@ -3,7 +3,6 @@ let
   inherit (cymenixos)
     cost
     filling
-    presence
     type
     ;
   ports = cymenixos.tree.ports;
@@ -39,8 +38,18 @@ in
   }
   {
     name = "a flavor may leave out the agent of the keys";
-    outcome = agent.presence;
-    expectation = presence.option;
+    outcome = agent.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the agents of the keys are a list of adapters side by side";
+    outcome = agent.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the agent of the keys names no default agent by default";
+    outcome = agent.settings.fields.default_agent.default;
+    expectation = null;
   }
   {
     name = "the agent of the keys has no entry";
@@ -80,7 +89,7 @@ in
         encryption = "/usr/bin/gpg";
       };
       sockets = {
-        local = "gnupg/S.gpg-agent";
+        local_path = "gnupg/S.gpg-agent";
         forwarding_directory = "gnupg-remote";
       };
     };
@@ -91,7 +100,7 @@ in
     outcome = interface_errors {
       programs.signature = "/usr/bin/gpg2";
       sockets = {
-        local = "gnupg/S.gpg-agent";
+        local_path = "gnupg/S.gpg-agent";
         forwarding_directory = "gnupg-remote";
       };
     };
@@ -111,29 +120,32 @@ in
       value = { };
     };
     expectation = {
+      default_agent = null;
       trusted_keys = [ ];
-      smart_card.presence = null;
+      smart_card = { };
       forwardings.origins = [ ];
     };
   }
   {
     name = "the agent declines the smart card by its absence";
-    outcome = settings_errors { smart_card.presence = "absence"; };
+    outcome = settings_errors { smart_card = null; };
     expectation = [ ];
   }
   {
-    name = "the interface of the agent without its programs and its sockets misses both fields";
-    outcome = interface_errors { };
-    expectation = [
-      "field_absence"
-      "field_absence"
-    ];
+    name = "an agent without programs and sockets offers neither to other roles";
+    outcome = filling {
+      type = agent.interface;
+      value = { };
+    };
+    expectation = {
+      programs = null;
+      sockets = null;
+      default_selection = false;
+    };
   }
   {
-    name = "the agent reads the authentication agent of the flavor where it has one";
-    outcome =
-      agent.dependencies.authentication
-      == type.option (type.adapter ports.flavors.session.desktop.authentication);
-    expectation = true;
+    name = "the agent reads no authentication agent of the flavor";
+    outcome = agent.dependencies ? authentication;
+    expectation = false;
   }
 ]

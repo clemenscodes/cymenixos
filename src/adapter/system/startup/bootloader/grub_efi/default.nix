@@ -1,18 +1,19 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (cymenixos)
     adapter
-    contribution
     error
-    linux
     ports
     structure
     type
     ;
   inherit (cymenixos.packages.lib) optional;
   inherit (cymenixos.storage.structures) disk_place partition_place;
-  menu = linux.grub_menu { inherit cymenixos; };
-  grub_installation = linux.grub_installation { inherit cymenixos; };
+  grub = cymenixos.tree.families."system/startup/bootloader/grub";
+  inherit (grub) menu;
+  grub_installation = grub.installation;
   start_error =
     start:
     error.mismatch.type {
@@ -33,10 +34,20 @@ in
 adapter {
   port = ports.system.startup.bootloader;
   name = "grub_efi";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "bootloader"
+    "boot_partitions"
+    "emulation"
+  ];
   dependencies = {
+    realizations.boot = type.realizations "boot" channels.boot;
     firmware = type.adapter ports.system.hardware.firmware.platform;
     signature = type.option (type.adapter ports.system.startup.signature);
+    themes = type.map (type.adapter ports.flavors.appearance.theme);
+    fonts.monospace = type.map (
+      type.adapter ports.flavors.appearance.fonts.monospace
+    );
   };
   settings = structure "grub_efi" (
     menu.settings_fields
@@ -50,14 +61,14 @@ adapter {
     {
       node,
       settings,
-      contributions,
       dependencies,
       ...
     }:
     let
+      receptions = cymenixos.linux.offer_values dependencies.realizations.boot;
       inherit (dependencies.firmware) start;
       system_place = settings.efi_system;
-      file_systems = contribution.values [ "file_systems" ] contributions;
+      file_systems = field_values [ "file_systems" ] receptions;
       stated_mount_point = cymenixos.storage.place_mount_point {
         place = system_place;
         inherit file_systems;
@@ -72,16 +83,15 @@ adapter {
         inherit
           node
           settings
-          contributions
           dependencies
           ;
+        boot_values = receptions;
         efi_loader = "${installation_code.efi_system}/EFI/BOOT/BOOTX64.EFI";
         firmware_setup = true;
         inherit (settings.firmware) confirmed_drivers;
-        efi_signer =
-          if startup_signature == null then null else startup_signature.signer;
-        efi_certificates =
-          if startup_signature == null then [ ] else startup_signature.certificates;
+        inherit startup_signature;
+        image_signing =
+          if startup_signature == null then null else startup_signature.signing.image;
         efi_system_directory = system_mount_point;
         efi_enrollment = startup_signature;
       };
@@ -110,18 +120,23 @@ adapter {
         };
         boot_tree = null;
       };
-      outcome = {
-        interface = menu_outcome.interface // {
-          inherit installation;
+      outcome.interface.realization = {
+        emulation = [ { settings.adapters.grub_efi.signature = null; } ];
+        boot_partitions = {
+          inherit (settings) efi_system bios_boot;
         };
-        inherit (menu_outcome) contributions;
+        bootloader = [
+          (
+            menu_outcome.work
+            // {
+              inherit installation;
+            }
+          )
+        ];
       };
     in
-    if errors ++ menu_outcome.errors ++ menu_outcome.menu_search_errors == [ ] then
-      outcome
-    else
-      {
-        inherit (outcome) interface;
-        errors = errors ++ menu_outcome.errors ++ menu_outcome.menu_search_errors;
-      };
+    {
+      inherit (outcome) interface;
+      errors = errors ++ menu_outcome.errors ++ menu_outcome.menu_search_errors;
+    };
 }

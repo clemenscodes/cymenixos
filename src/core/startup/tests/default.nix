@@ -2,7 +2,7 @@
 let
   inherit (builtins) attrNames;
   inherit (core.startup) structures;
-  inherit (structures) work;
+  inherit (structures) work early_kernel;
   inherit (core.module_system) filling;
   early_fields = work.early.fields;
   file_system_fields = work.boot.fields.file_systems.type.element.fields;
@@ -10,7 +10,7 @@ in
 [
   {
     name =
-      "the early work of an initramfs states its modules, its steps, "
+      "the early work of an initramfs states its modules, its phases, "
       + "its contents, its files, its prepended archives and its firmware";
     outcome = attrNames early_fields;
     expectation = [
@@ -18,8 +18,8 @@ in
       "files"
       "firmware"
       "modules"
+      "phases"
       "prepended_archives"
-      "steps"
     ];
   }
   {
@@ -34,30 +34,35 @@ in
   }
   {
     name =
-      "an initramfs receives the steps of the console, of the devices, of the block "
-      + "devices, of the resumption, of the root and of its completion";
-    outcome = attrNames early_fields.steps.type.fields;
+      "an initramfs receives the phases of the console, of the devices, of the block "
+      + "devices, of the resumption, of the root, of the mounts, of the persistence and of "
+      + "its completion";
+    outcome = attrNames early_fields.phases.type.fields;
     expectation = [
       "block_device"
       "completion"
       "console"
       "devices"
+      "mounts"
+      "persistence"
       "resumption"
       "root"
     ];
   }
   {
-    name = "early work that states no steps fills every list of steps";
+    name = "early work that states no phases fills every list of invocations";
     outcome =
       (filling {
         type = work.early;
         value = { };
-      }).steps;
+      }).phases;
     expectation = {
       block_device = [ ];
       console = [ ];
       resumption = [ ];
       root = [ ];
+      mounts = [ ];
+      persistence = [ ];
       devices = [ ];
       completion = [ ];
     };
@@ -74,7 +79,7 @@ in
   {
     name =
       "the modules of a kernel are its sets, the modules to start, the refused modules"
-      + " and lines of the configuration of modprobe";
+      + " and lines of the configuration of the loader of the modules";
     outcome = attrNames work.kernel.fields.modules.type.fields;
     expectation = [
       "configuration"
@@ -113,19 +118,50 @@ in
   {
     name =
       "a file system of the boot files states its mount point, its root in the syntax of the "
-      + "readers, the plan that mounts it, the drivers through which the firmware reads it and"
+      + "readers, the stage at which it mounts, the drivers through which the firmware reads it"
+      + " and"
       + " the entries of its place, its pool and its partition, the name a bootloader gives"
-      + " its device and the identity by which a bootloader finds it";
+      + " its device, the identity by which a bootloader finds it, the early layers below it"
+      + " and its early mount";
     outcome = attrNames work.boot.fields.file_systems.type.element.fields;
     expectation = [
       "boot_device"
+      "early_mount"
       "entries"
       "firmware_drivers"
       "identity"
-      "mount_plan"
+      "layers"
       "mount_point"
+      "mount_stage"
       "root"
     ];
+  }
+  {
+    name =
+      "an early layer states its opening, its closing, its programs and the kernel it needs,"
+      + " and a measured program its sealing and its verification";
+    outcome = {
+      layer = attrNames file_system_fields.layers.type.element.fields;
+      kernel = attrNames early_kernel.fields;
+      measured_fields = attrNames work.boot.fields.measured_programs.type.element.fields;
+    };
+    expectation = {
+      layer = [
+        "closing"
+        "kernel"
+        "opening"
+        "programs"
+      ];
+      kernel = [
+        "inputs"
+        "integrations"
+        "options"
+      ];
+      measured_fields = [
+        "sealing"
+        "verification"
+      ];
+    };
   }
   {
     name = "the identity of a file system is a UUID or a label, with its value";

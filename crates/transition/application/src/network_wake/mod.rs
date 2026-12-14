@@ -2,7 +2,7 @@ pub mod parts;
 
 use crate::Error;
 use crate::composition::Composition;
-use crate::port::broadcast_source::BroadcastSource;
+use crate::port::source::broadcast::BroadcastSource;
 use crate::port::wake_sender::WakeSender;
 use parts::NetworkWakeParts;
 
@@ -105,8 +105,8 @@ impl<C: Composition> NetworkWake<C> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fixture::broadcast_source::BroadcastSourceFixture;
     use crate::fixture::composition::CompositionFixture;
+    use crate::fixture::source::broadcast::BroadcastSourceFixture;
     use crate::fixture::wake_sender::WakeSenderFixture;
 
     const ATTACHED_BROADCASTS: [&str; 2] = ["192.0.2.255", "198.51.100.255"];

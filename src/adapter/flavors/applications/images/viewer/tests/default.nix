@@ -19,8 +19,8 @@ in
 [
   {
     name = "the viewer of images is an option of a flavor";
-    outcome = viewer.presence.name;
-    expectation = "option";
+    outcome = viewer.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the viewer of images needs an activation";
@@ -57,14 +57,9 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "the viewer of images has no entry and no media type by default";
-    outcome = {
-      inherit (filled_interface.application) desktop_entry media_types;
-    };
-    expectation = {
-      desktop_entry = null;
-      media_types = [ ];
-    };
+    name = "the viewer of images opens no media type by default";
+    outcome = filled_interface.application.media_types;
+    expectation = [ ];
   }
   {
     name = "the viewers of images keep the keys of the program by default";
@@ -97,7 +92,7 @@ in
     outcome = map (stated_error: stated_error.variant) (
       type.errors {
         type = viewer.settings;
-        value.appearance.fonts.text.presence = "absence";
+        value.appearance.fonts.text = null;
       }
     );
     expectation = [ ];

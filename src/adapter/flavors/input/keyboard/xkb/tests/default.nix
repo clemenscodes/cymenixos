@@ -1,4 +1,8 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (cymenixos.tree) nodes;
   inherit (builtins) elemAt removeAttrs;
@@ -24,8 +28,8 @@ let
       node = keyboard value;
       settings = xkb_settings;
     };
-  contribution = value: elemAt (outcome value).contributions 0;
-  variables = value: (contribution value).value.session.variables;
+  home_value = value: elemAt (outcome value).interface.realization.home 0;
+  variables = value: (home_value value).session.variables;
   german_keyboard = {
     model = "pc105";
     layout = "de";
@@ -40,8 +44,7 @@ let
     };
   };
   us_keyboard.layout = "us";
-  german_contribution = contribution german_keyboard;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
+  german_offer = home_value german_keyboard;
   keyboard_flavor.input.keyboard = {
     adapter = "xkb";
     layout = "us";
@@ -69,7 +72,8 @@ in
     name = "xkb offers the keyboard of its port";
     outcome = removeAttrs (outcome german_keyboard).interface [
       "bindings"
-      "registry"
+      "session_variables"
+      "realization"
     ];
     expectation = german_keyboard;
   }
@@ -86,15 +90,17 @@ in
     expectation.style = null;
   }
   {
-    name = "xkb offers the directory of the registry of keyboard layouts of its package";
-    outcome = (outcome us_keyboard).interface.registry.directory;
-    expectation = "${packages.xkeyboard_config}/share/X11/xkb";
+    name = "xkb offers the directory of its keyboard layouts as XKB_CONFIG_ROOT";
+    outcome =
+      map (variable: variable.value)
+        (outcome us_keyboard).interface.session_variables;
+    expectation = [ "${packages.xkeyboard_config}/share/X11/xkb" ];
   }
   {
     name = "the interface of xkb conforms to the port of the keyboard";
     outcome = type.errors {
       type = xkb.port.interface;
-      value = (outcome us_keyboard).interface;
+      value = removeAttrs (outcome us_keyboard).interface [ "realization" ];
     };
     expectation = [ ];
   }
@@ -139,10 +145,10 @@ in
     ];
   }
   {
-    name = "the contribution of xkb conforms to the home of its user";
+    name = "the realization of xkb conforms to the home of its user";
     outcome = type.errors {
-      type = german_contribution.receiver.reception.structure;
-      inherit (german_contribution) value;
+      type = cymenixos.linux.structures.channels.home;
+      value = german_offer;
     };
     expectation = [ ];
   }

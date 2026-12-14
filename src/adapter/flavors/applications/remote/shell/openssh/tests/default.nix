@@ -1,9 +1,10 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution;
   inherit (builtins) filter;
   inherit (cymenixos.packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     file_source
@@ -11,6 +12,7 @@ let
     session_variables
     ;
   server.address = "192.0.2.1";
+  identity_key = fixture.secret;
   shell_instance =
     {
       shell ? { },
@@ -28,15 +30,9 @@ let
       inherit alice user;
     };
   default_instance = shell_instance { };
-  inherit (default_instance) contributions;
+  homes = default_instance.realization.home;
   session_values =
-    path: contribution.values ([ "session" ] ++ path) contributions;
-  service_name = service: service.name;
-  argument_text = argument: argument.text;
-  service_arguments = service: map argument_text service.invocation.arguments;
-  agent_instance = shell_instance { shell.agent = { }; };
-  agent_values =
-    path: contribution.values ([ "session" ] ++ path) agent_instance.contributions;
+    path: cymenixos.linux.field_values ([ "session" ] ++ path) homes;
   defaults_configuration =
     defaults:
     file_source ".ssh/config"
@@ -45,11 +41,11 @@ let
           hosts = { inherit server; };
           inherit defaults;
         };
-      }).contributions;
+      }).realization.home;
   private_presence = directory: directory.mode == "0700";
   private_paths =
     let
-      directories = contribution.values [ "directories" ] contributions;
+      directories = cymenixos.linux.field_values [ "directories" ] homes;
       private_directories = filter private_presence directories;
       directory_path = directory: directory.path;
     in
@@ -58,10 +54,10 @@ let
   configuration =
     hosts:
     file_source ".ssh/config"
-      (shell_instance { shell = { inherit hosts; }; }).contributions;
+      (shell_instance { shell = { inherit hosts; }; }).realization.home;
   key_applications = {
-    agent.adapter = "gnupg";
-    card.adapter = "p11_kit";
+    agent.adapter = [ "gnupg" ];
+    card.adapter = [ "p11_kit" ];
   };
   key_configuration =
     keys: forwardings:
@@ -71,7 +67,7 @@ let
         shell.hosts.server = server // {
           forwardings.keys = forwardings;
         };
-      }).contributions;
+      }).realization.home;
   key_error_path = stated_error: {
     inherit (stated_error) variant path;
   };
@@ -95,7 +91,7 @@ let
     ];
   };
   exclusive_server = server // {
-    identity.offering = "exclusivity";
+    identity.exclusivity = true;
   };
   fallback_server = server // {
     fallback = {
@@ -112,7 +108,7 @@ let
         inherit user;
       };
     in
-    file_source ".ssh/config" role_instance.contributions;
+    file_source ".ssh/config" role_instance.realization.home;
   server_text = ''
     Host server
       HostName 192.0.2.1
@@ -147,7 +143,7 @@ in
   }
   {
     name = "openssh installs its client";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "openssh" ];
   }
   {
@@ -156,12 +152,12 @@ in
       program_names
         (shell_instance {
           shell.adapters.openssh.package = cymenixos.packages.hello;
-        }).contributions;
+        }).realization.home;
     expectation = [ "hello" ];
   }
   {
     name = "openssh places the configuration of its client in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [ ".ssh/config" ];
   }
   {
@@ -174,63 +170,22 @@ in
   }
   {
     name = "the machine keeps the directory of the keys of openssh across starts";
-    outcome = contribution.values [ "persistence" "directories" ] contributions;
+    outcome = cymenixos.linux.field_values [ "persistence" "directories" ] homes;
     expectation = [ ".ssh" ];
   }
   {
-    name = "openssh starts no agent by default";
+    name = "openssh starts no agent and names no socket of an agent";
     outcome = {
       services = session_values [
         "services"
         "login"
       ];
-      variables = session_variables contributions;
+      variables = session_variables homes;
     };
     expectation = {
       services = [ ];
       variables = [ ];
     };
-  }
-  {
-    name = "openssh starts its declared agent with the first login of its user";
-    outcome = map service_name (agent_values [
-      "services"
-      "login"
-    ]);
-    expectation = [ "ssh_agent" ];
-  }
-  {
-    name = "an agent without a key lifetime keeps its keys";
-    outcome = map service_arguments (agent_values [
-      "services"
-      "login"
-    ]);
-    expectation = [ [ ] ];
-  }
-  {
-    name = "the key lifetime of the agent reaches ssh-agent in seconds";
-    outcome = map service_arguments (
-      contribution.values [ "session" "services" "login" ]
-        (shell_instance { shell.agent.key_lifetime.milliseconds = 3600000; })
-        .contributions
-    );
-    expectation = [
-      [
-        "-t"
-        "3600"
-      ]
-    ];
-  }
-  {
-    name = "every session of the user finds the socket of the agent through pam_env";
-    outcome = session_variables agent_instance.contributions;
-    expectation = [
-      {
-        name = "SSH_AUTH_SOCK";
-        value = "\${XDG_RUNTIME_DIR}/ssh-agent";
-        separator = null;
-      }
-    ];
   }
   {
     name = "a host is a block Host with its address as HostName";
@@ -245,6 +200,41 @@ in
         HostName 192.0.2.1
         IdentitiesOnly yes
     '';
+  }
+  {
+    name = "the key of an identity is a secret named by the host or the defaults that state it";
+    outcome =
+      let
+        homes =
+          (shell_instance {
+            shell = {
+              hosts.server = server // {
+                identity.key = identity_key;
+              };
+              defaults.identity.key = identity_key;
+            };
+          }).realization.home;
+      in
+      {
+        secrets = map (secret: secret.name) (
+          cymenixos.linux.field_values [ "secrets" ] homes
+        );
+        configuration = file_source ".ssh/config" homes;
+      };
+    expectation = {
+      secrets = [
+        "openssh/hosts/server/identity"
+        "openssh/identity"
+      ];
+      configuration = configuration_file ''
+        Host server
+          HostName 192.0.2.1
+          IdentityFile ${fixture.placed_secret "alice" "openssh/hosts/server/identity"}
+
+        Host *
+          IdentityFile ${fixture.placed_secret "alice" "openssh/identity"}
+      '';
+    };
   }
   {
     name = "a fallback is a block Match before the block of its host";
@@ -272,7 +262,7 @@ in
     name = "a remote forwarding is a line RemoteForward of its host";
     outcome = configuration {
       server = server // {
-        forwardings.remote = [
+        forwardings.remote_sockets = [
           {
             host_socket = "/run/remote/S.gpg-agent";
             local_socket = "/run/local/S.gpg-agent.extra";
@@ -292,8 +282,8 @@ in
       server = server // {
         port = 2222;
         jump = "gateway";
-        keep_alive.interval.milliseconds = 30000;
-        forwardings.agent = "presence";
+        keepalive_interval.milliseconds = 30000;
+        forwardings.agent = true;
       };
     };
     expectation = configuration_file ''
@@ -309,7 +299,7 @@ in
     name = "the defaults are a block Host * after every host";
     outcome = defaults_configuration {
       account = "alice";
-      keep_alive.interval.milliseconds = 60000;
+      keepalive_interval.milliseconds = 60000;
     };
     expectation = configuration_file ''
       Host server
@@ -328,8 +318,8 @@ in
   {
     name = "a host that reaches the agent and the card forwards the sockets their ports name";
     outcome = key_configuration key_applications {
-      agent = "presence";
-      card = "presence";
+      agent = true;
+      card = true;
     };
     expectation = configuration_file ''
       Host server
@@ -341,8 +331,8 @@ in
   {
     name = "a host that declines the card forwards the agent alone";
     outcome = key_configuration key_applications {
-      agent = "presence";
-      card = "absence";
+      agent = true;
+      card = false;
     };
     expectation = configuration_file ''
       Host server
@@ -351,14 +341,43 @@ in
     '';
   }
   {
+    name = "an agent of the keys without sockets reaches no forwarding of a host";
+    outcome = key_configuration {
+      agent.adapter = [
+        "gnupg"
+        "openssh"
+      ];
+    } { agent = true; };
+    expectation = configuration_file ''
+      Host server
+        HostName 192.0.2.1
+        RemoteForward /run/user/%i/gnupg-remote/%L/S.gpg-agent /run/user/%i/gnupg/S.gpg-agent
+    '';
+  }
+  {
+    name = "a forwarding of the agent whose agents state no sockets is an error";
+    outcome =
+      map key_error_path
+        (shell_instance {
+          keys.agent.adapter = [ "openssh" ];
+          shell.hosts.server = server // {
+            forwardings.keys.agent = true;
+          };
+        }).errors;
+    expectation = [
+      (forwarding_error "alice" "agent")
+      (forwarding_error "bob" "agent")
+    ];
+  }
+  {
     name = "a forwarding of the keys without an agent and a card of the flavor is an error";
     outcome =
       map key_error_path
         (shell_instance {
           shell.hosts.server = server // {
             forwardings.keys = {
-              agent = "presence";
-              card = "presence";
+              agent = true;
+              card = true;
             };
           };
         }).errors;
@@ -374,7 +393,7 @@ in
     outcome =
       (shell_instance {
         shell.hosts.server = server // {
-          forwardings.keys.agent = "absence";
+          forwardings.keys.agent = false;
         };
       }).errors;
     expectation = [ ];

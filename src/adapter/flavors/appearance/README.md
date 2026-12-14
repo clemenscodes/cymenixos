@@ -1,6 +1,6 @@
 # Appearance
 
-How every program of a person looks, defined once, so a person who changes the theme or a font
+How every program of an account looks, defined once, so an account that changes the theme or a font
 changes it for every program and states an exception only where a program differs: the `theme`
 with its palette, the `cursor`, the `icons`, the `fonts` of every use, and the `toolkits`, which
 bring the appearance to every program built with them.

@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    concatMap
     concatStringsSep
     dirOf
     readFile
@@ -8,7 +9,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     structure
@@ -28,63 +28,48 @@ let
     host_names = field (type.list type.text) { };
     public_key = field type.text { };
   };
-  admission = type.enumeration [
-    "admission"
-    "refusal"
-  ];
   login = structure "openssh login" {
-    root = field (type.enumeration [
-      "refusal"
-      "key"
-      "acceptance"
-    ]) { default = "refusal"; };
-    keyboard_interaction = field (type.enumeration [
-      "refusal"
-      "acceptance"
-    ]) { default = "refusal"; };
+    root = field (type.option (
+      type.enumeration [
+        "key"
+        "password"
+      ]
+    )) { default = null; };
+    keyboard_interaction = field type.boolean { default = false; };
   };
   authorized_keys_settings = structure "openssh authorized keys" {
-    home_files = field (type.enumeration [
-      "acceptance"
-      "refusal"
-    ]) { default = "acceptance"; };
+    home_files = field type.boolean { default = true; };
   };
   socket = structure "openssh forwarded socket" {
-    leftover = field (type.enumeration [
-      "preservation"
-      "removal"
-    ]) { default = "preservation"; };
+    removal = field type.boolean { default = false; };
   };
   forwarding_settings = structure "openssh forwarding" {
-    local = field admission { default = "admission"; };
-    remote = field admission { default = "admission"; };
-    gateway = field admission { default = "refusal"; };
-    agent = field admission { default = "admission"; };
-    display = field admission { default = "refusal"; };
+    local_ports = field type.boolean { default = true; };
+    remote_ports = field type.boolean { default = true; };
+    gateway = field type.boolean { default = false; };
+    agent = field type.boolean { default = true; };
+    display = field type.boolean { default = false; };
     socket = field socket { default = { }; };
   };
-  answer_values = {
-    refusal = "no";
-    acceptance = "yes";
-    admission = "yes";
-    preservation = "no";
-    removal = "yes";
-  };
+  answer = admission: if admission then "yes" else "no";
   root_login_values = {
-    refusal = "no";
     key = "prohibit-password";
-    acceptance = "yes";
+    password = "yes";
   };
-  port_forwarding_values = {
-    admission.admission = "yes";
-    admission.refusal = "local";
-    refusal.admission = "remote";
-    refusal.refusal = "no";
-  };
-  home_key_files = {
-    acceptance = [ "%h/.ssh/authorized_keys" ];
-    refusal = [ ];
-  };
+  root_login_value =
+    root: if root == null then "no" else root_login_values.${root};
+  port_forwarding_value =
+    local: remote:
+    if local && remote then
+      "yes"
+    else if local then
+      "local"
+    else if remote then
+      "remote"
+    else
+      "no";
+  home_key_files =
+    home_files: if home_files then [ "%h/.ssh/authorized_keys" ] else [ ];
   port_line = port: "Port ${toString port}";
   known_host_line =
     _: host: "${concatStringsSep "," host.host_names} ${host.public_key}";
@@ -118,18 +103,30 @@ let
     "-f"
     "/etc/ssh/sshd_config"
   ];
-  daemon_invocation = process.invocation "${openssh}/bin/sshd" daemon_arguments;
 in
 adapter {
   port = ports.flavors.network.remote.shell;
   name = "openssh";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.security.authentication.stack
-    ports.flavors.network.protection.firewall
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "probes"
+    "services"
+    "authentication"
+    "firewall"
+    "root"
+    "secrets"
+  ];
+  dependencies.secrets = type.required_map (
+    type.adapter ports.flavors.security.secrets
+  );
+  required_realizations = [
+    "authentication"
+    "root"
   ];
   settings = structure "openssh" {
+    private_host_key = field (type.option cymenixos.secrets.structures.secret) {
+      default = null;
+    };
     known_hosts = field (type.map known_host) { default = { }; };
     minimum_modulus_bits = field type.integer { default = 3071; };
     login = field login { default = { }; };
@@ -140,19 +137,38 @@ adapter {
     {
       node,
       settings,
+      dependencies,
       ...
     }:
     let
       inherit (node) authorized_keys host_key;
       inherit (settings) forwarding login;
-      host_key_file = host_key.file;
-      root_refusal = login.root == "refusal";
+      host_key_file =
+        if host_key.file == null then
+          "/etc/ssh/ssh_host_ed25519_key"
+        else
+          host_key.file;
+      host_key_readings = optional (settings.private_host_key != null) (
+        cymenixos.secrets.reading {
+          placements = dependencies.secrets;
+          path = [
+            "adapters"
+            "openssh"
+            "private_host_key"
+          ];
+          name = "remote_shell/host_key";
+          source = settings.private_host_key;
+        }
+      );
+      host_key_offer = reading: reading.offer // { provision_path = host_key_file; };
+      host_key_secrets = map host_key_offer host_key_readings;
+      secret_errors = concatMap (reading: reading.errors) host_key_readings;
+      root_refusal = login.root == null;
       port_lines = concatStringsSep "\n" (map port_line node.ports);
-      key_files = home_key_files.${settings.authorized_keys.home_files} ++ [
+      key_files = home_key_files settings.authorized_keys.home_files ++ [
         "/etc/ssh/authorized_keys.d/%u"
       ];
-      port_forwarding =
-        port_forwarding_values.${forwarding.local}.${forwarding.remote};
+      port_forwarding = port_forwarding_value forwarding.local_ports forwarding.remote_ports;
       configuration_text =
         replaceStrings
           [
@@ -170,14 +186,14 @@ adapter {
             "@host_key_file@"
           ]
           [
-            answer_values.${node.login.password}
-            answer_values.${login.keyboard_interaction}
-            root_login_values.${login.root}
-            answer_values.${forwarding.agent}
+            (answer node.login.password)
+            (answer login.keyboard_interaction)
+            (root_login_value login.root)
+            (answer forwarding.agent)
             port_forwarding
-            answer_values.${forwarding.gateway}
-            answer_values.${forwarding.display}
-            answer_values.${forwarding.socket.leftover}
+            (answer forwarding.gateway)
+            (answer forwarding.display)
+            (answer forwarding.socket.removal)
             (concatStringsSep " " key_files)
             port_lines
             "${openssh}/libexec/sftp-server"
@@ -203,64 +219,122 @@ adapter {
         ];
         text = ''
           if [ ! -s "${host_key_file}" ]; then
-            if [ ! -h "${host_key_file}" ]; then
-              rm --force "${host_key_file}"
-            fi
-            mkdir --parents "${host_key_directory}"
-            chmod 0755 "${host_key_directory}"
-            ssh-keygen -q -t ed25519 ${comment_option} -f "${host_key_file}" -N ""
-            sync --file-system "${host_key_file}"
+            ${key_absence_text}
           fi
           awk '$5 >= ${minimum_bits}' "${package_moduli}" > /etc/ssh/moduli.new
           mv /etc/ssh/moduli.new /etc/ssh/moduli
         '';
       };
+      key_generation_text = ''
+        if [ ! -h "${host_key_file}" ]; then
+          rm --force "${host_key_file}"
+        fi
+        mkdir --parents "${host_key_directory}"
+        chmod 0755 "${host_key_directory}"
+        ssh-keygen -q -t ed25519 ${comment_option} -f "${host_key_file}" -N ""
+        sync --file-system "${host_key_file}"
+      '';
+      key_refusal_text = ''
+        echo "error: prepare-ssh: no provisioned host key at ${host_key_file}" >&2
+        exit 1
+      '';
+      key_absence_text =
+        if settings.private_host_key == null then
+          key_generation_text
+        else
+          key_refusal_text;
+      daemon_script = writeShellApplication {
+        name = "sshd-start";
+        runtimeInputs = [ coreutils ];
+        text = ''
+          if [ ! -s "${host_key_file}" ]; then
+            echo "error: sshd-start: no host key at ${host_key_file}" >&2
+            exec sleep infinity
+          fi
+          exec ${openssh}/bin/sshd ${concatStringsSep " " daemon_arguments}
+        '';
+      };
+      started_daemon = process.invocation "${daemon_script}/bin/sshd-start" [ ];
       preparation_program = "${key_script}/bin/prepare-ssh";
       preparation_invocation = process.invocation preparation_program [ ];
-      preparation_step = process.step "ssh_preparation" preparation_invocation {
-        predecessors = [ "activation" ];
+      host_key_probe = cymenixos.linux.probe {
+        name = "host_key";
+        expectation = "host key unchanged";
+        runtime_inputs = [ openssh ];
+        text = ''
+          host_key=${host_key_file}
+          public_key=$(ssh-keygen -y -f "$host_key")
+          key_text=$(echo "$public_key" | cut --delimiter " " --fields 2)
+          record="$host_key.probe"
+          if [ ! -e "$record" ]; then
+            echo "$key_text" > "$record"
+            sync --file-system "$record"
+          fi
+          if [ "$(cat "$record")" != "$key_text" ]; then
+            echo "probe: host key changed since first start"
+            exit 1
+          fi
+        '';
       };
     in
     {
-      errors = optional (root_refusal && authorized_keys ? root) root_key_error;
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = [
-            {
-              name = "sshd";
-              log.name = "sshd";
-              invocation = daemon_invocation;
-            }
-          ];
-        })
-        (contribution ports.flavors.security.authentication.stack {
-          services = [ { name = "sshd"; } ];
-        })
-        (contribution ports.flavors.network.protection.firewall {
-          openings = map tcp_opening node.ports;
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ openssh ];
-          service_accounts = [ { name = "sshd"; } ];
-          directories = [
-            {
-              path = "/etc/ssh";
-              mode = "0755";
-            }
-          ];
-          configuration_files = [
-            {
-              path = "/etc/ssh/sshd_config";
-              source = "${configuration}";
-            }
-            {
-              path = "/etc/ssh/ssh_known_hosts";
-              source = "${known_hosts_file}";
-            }
-          ]
-          ++ account_key_files;
-          steps.transition = [ preparation_step ];
-        })
-      ];
+      errors =
+        optional (root_refusal && authorized_keys ? root) root_key_error
+        ++ secret_errors;
+      interface.authorized_keys = node.authorized_keys;
+      interface.realization = {
+        probes = [ { probes = [ host_key_probe ]; } ];
+        secrets = [ { secrets = host_key_secrets; } ];
+        services = [
+          {
+            services = [
+              {
+                name = "sshd";
+                log.name = "sshd";
+                invocation = started_daemon;
+              }
+            ];
+          }
+        ];
+        authentication = [
+          {
+            services = [
+              {
+                name = "sshd";
+                purpose = "remote_login";
+              }
+            ];
+          }
+        ];
+        firewall = [
+          {
+            openings = map tcp_opening node.ports;
+          }
+        ];
+        root = [
+          {
+            programs = [ openssh ];
+            service_accounts = [ { name = "sshd"; } ];
+            directories = [
+              {
+                path = "/etc/ssh";
+                mode = "0755";
+              }
+            ];
+            configuration_files = [
+              {
+                path = "/etc/ssh/sshd_config";
+                source = "${configuration}";
+              }
+              {
+                path = "/etc/ssh/ssh_known_hosts";
+                source = "${known_hosts_file}";
+              }
+            ]
+            ++ account_key_files;
+            phases.transition = [ preparation_invocation ];
+          }
+        ];
+      };
     };
 }

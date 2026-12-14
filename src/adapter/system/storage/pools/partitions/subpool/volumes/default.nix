@@ -20,7 +20,7 @@ port {
       cost = cost.installation;
     };
     encryption = field encryption {
-      default = "plaintext";
+      default = false;
       cost = cost.installation;
     };
     growth = field (type.option growth) {

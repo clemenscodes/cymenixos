@@ -1,9 +1,11 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos) filling type;
-  inherit (builtins) readFile replaceStrings;
+  inherit (builtins) head readFile replaceStrings;
   inherit (cymenixos.packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     program_names
@@ -70,7 +72,7 @@ let
     );
   theme_source = file_source ".config/btop/themes/palette.theme";
   configuration_source =
-    assembly: file_source ".config/btop/btop.conf" assembly.contributions;
+    assembly: file_source ".config/btop/btop.conf" assembly.realization.home;
   theme_adapter =
     cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
   theme_settings = filling {
@@ -93,7 +95,7 @@ let
         flavor.appearance.theme.adapter = "catppuccin";
         alice = alice_exception;
         inherit key user;
-      }).contributions;
+      }).realization.home;
   settings_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -110,18 +112,18 @@ in
     expectation = [ ];
   }
   {
-    name = "btop is a program of the person";
-    outcome = program_names plain_instance.contributions;
+    name = "btop is a program of the account";
+    outcome = program_names plain_instance.realization.home;
     expectation = [ "btop" ];
   }
   {
     name = "btop places its configuration in the home";
-    outcome = entry_paths "files" plain_instance.contributions;
+    outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [ ".config/btop/btop.conf" ];
   }
   {
     name = "btop places the file of the theme beside its configuration";
-    outcome = entry_paths "files" themed_instance.contributions;
+    outcome = entry_paths "files" themed_instance.realization.home;
     expectation = [
       ".config/btop/btop.conf"
       ".config/btop/themes/palette.theme"
@@ -155,7 +157,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "btop moves with the keys of vim only where the person states it";
+    name = "btop moves with the keys of vim only where the account states it";
     outcome = {
       plain = configuration_source plain_instance;
       vim = configuration_source vim_instance;
@@ -180,7 +182,7 @@ in
   {
     name = "btop keeps its own keys where the node declines the keyboard";
     outcome = configuration_source (keyboard_instance {
-      input.keyboard.presence = "absence";
+      input.keyboard = null;
     });
     expectation = "${configuration_file "Default"}";
   }
@@ -195,12 +197,12 @@ in
   {
     name = "btop offers its desktop entry and is the default monitor only where the node names it";
     outcome = {
-      inherit (plain_instance.interface.application) desktop_entry;
-      inherit (plain_instance.interface) default;
+      inherit (head plain_instance.realization.applications) desktop_entry;
+      inherit (plain_instance.interface) default_selection;
     };
     expectation = {
       desktop_entry = "btop.desktop";
-      default = false;
+      default_selection = false;
     };
   }
 ]

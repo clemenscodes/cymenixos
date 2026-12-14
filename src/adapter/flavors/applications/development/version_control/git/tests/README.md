@@ -5,7 +5,8 @@ version control of the flavor and reads what the home of a user receives: the pr
 configuration and the attributes, the configuration without any setting, how the branch, the
 strategies of pulling, the pushing, the text, the credentials, the prompt and the backup of the
 comparison, the conversion of PDF files, the author, the signature with and without subjects and
-with and without an agent of keys, a forge, the comparison of the default editor and the accounts of
+with and without an agent of keys, with an agent that offers no program and with a default agent
+among several, a forge, the comparison of the default editor and the accounts of
 mail change the configuration, the author alice prefers against the flavor bob receives, and the
 defaults and the values its settings refuse.
 

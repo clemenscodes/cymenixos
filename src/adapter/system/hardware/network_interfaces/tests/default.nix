@@ -26,13 +26,13 @@ in
     name = "an interface is an entry of the machine that it may leave out";
     outcome = {
       inherit (interfaces) entry;
-      presence = interfaces.presence.name;
+      adapters = interfaces.adapters.name;
       cost = interfaces.adapter_cost.name;
       markers = map (marker: marker.name) interfaces.markers;
     };
     expectation = {
       entry = "interface";
-      presence = "option";
+      adapters = "multiple";
       cost = "reboot";
       markers = [ cymenixos.authority.machine_marker.name ];
     };

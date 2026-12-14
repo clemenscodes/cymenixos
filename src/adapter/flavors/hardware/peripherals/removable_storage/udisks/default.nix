@@ -3,7 +3,6 @@ let
   inherit (cymenixos.packages) udisks2;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     ;
@@ -34,39 +33,47 @@ in
 adapter {
   port = ports.flavors.hardware.peripherals.removable_storage;
   name = "udisks";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.services.message_bus
-    ports.flavors.hardware.devices
-    ports.flavors.security.authorization
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "bus"
+    "devices"
+    "authorization"
+    "root"
+  ];
+  required_realizations = [
+    "bus"
+    "authorization"
+    "root"
   ];
   implementation = _: {
-    contributions = [
-      (contribution ports.flavors.startup.init { services = [ service ]; })
-      (contribution ports.flavors.services.message_bus {
-        providers = [ udisks2 ];
-      })
-      (contribution ports.flavors.hardware.devices {
-        rules.files = [ "${udisks2}/lib/udev/rules.d/80-udisks2.rules" ];
-      })
-      (contribution ports.flavors.security.authorization {
-        providers = [ udisks2 ];
-        realizations = storage_realizations;
-      })
-      (contribution ports.flavors.base.hierarchy {
-        programs = [ udisks2 ];
-        directories = [
-          { path = "/var/lib/udisks2"; }
-          { path = "/run/udisks2"; }
-        ];
-        configuration_files = [
-          {
-            path = "/etc/udisks2/udisks2.conf";
-            source = "${udisks2}/etc/udisks2/udisks2.conf";
-          }
-        ];
-      })
-    ];
+    interface.realization = {
+      services = [ { services = [ service ]; } ];
+      bus = [ { providers = [ udisks2 ]; } ];
+      devices = [
+        { rules.files = [ "${udisks2}/lib/udev/rules.d/80-udisks2.rules" ]; }
+      ];
+      authorization = [
+        {
+          providers = [ udisks2 ];
+          realizations = storage_realizations;
+        }
+      ];
+      root = [
+        {
+          programs = [ udisks2 ];
+          directories = [
+            { path = "/var/lib/udisks2"; }
+            { path = "/run/udisks2"; }
+          ];
+          configuration_files = [
+            {
+              path = "/etc/udisks2/udisks2.conf";
+              source = "${udisks2}/etc/udisks2/udisks2.conf";
+            }
+          ];
+        }
+      ];
+    };
   };
 }

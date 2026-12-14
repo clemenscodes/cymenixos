@@ -1,9 +1,10 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    concatStringsSep
     elemAt
+    head
     map
     match
     parseDrvName
@@ -42,24 +43,20 @@ let
   outcome = catalog: described_outcome catalog { };
   keymap_arguments =
     keyboard: value:
-    (describe_step (
+    (describe_invocation (
       elemAt
-        (elemAt (keyboard_outcome "kbd" keyboard value).contributions 0)
-        .value.start_steps
+        (head (keyboard_outcome "kbd" keyboard value).interface.realization.services)
+        .phases.start
         0
     )).arguments;
-  declined_outcome = keyboard_outcome "kbd" flavor_keyboard {
-    presence = "absence";
-  };
+  declined_outcome = keyboard_outcome "kbd" flavor_keyboard null;
   bare_outcome = keyboard_outcome "kbd" null { };
-  contribution_value =
-    stated_outcome: position: (elemAt stated_outcome.contributions position).value;
-  contributed =
-    catalog: position: (elemAt (outcome catalog).contributions position).value;
-  describe_step = step: {
-    inherit (step) name;
-    program = baseNameOf step.invocation.program;
-    arguments = map (argument: argument.text) step.invocation.arguments;
+  realization_value =
+    stated_outcome: channel: head stated_outcome.interface.realization.${channel};
+  offered_value = catalog: realization_value (outcome catalog);
+  describe_invocation = invocation: {
+    program = baseNameOf invocation.program;
+    arguments = map (argument: argument.text) invocation.arguments;
   };
   settings_errors =
     value:
@@ -69,8 +66,8 @@ let
         inherit value;
       }
     );
-  xkb_start_step = elemAt (contributed "xkb" 0).start_steps 0;
-  xkb_start_arguments = (describe_step xkb_start_step).arguments;
+  xkb_start_invocation = elemAt (offered_value "xkb" "services").phases.start 0;
+  xkb_start_arguments = (describe_invocation xkb_start_invocation).arguments;
 in
 [
   {
@@ -89,32 +86,34 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the console contributes to four receivers";
-    outcome = map (
-      contribution: concatStringsSep "." contribution.receiver.path
-    ) (outcome "kbd").contributions;
+    name = "the console offers its realization in four channels";
+    outcome = attrNames (outcome "kbd").interface.realization;
     expectation = [
-      "flavors.startup.init"
-      "flavors.startup.initramfs"
-      "flavors.security.authentication.stack"
-      "flavors.base.hierarchy"
+      "authentication"
+      "early"
+      "root"
+      "services"
     ];
   }
   {
     name = "the init loads the layout of kbd with loadkeys";
-    outcome = map describe_step (contributed "kbd" 0).start_steps;
+    outcome = map describe_invocation (offered_value "kbd" "services").phases.start;
     expectation = [
       {
-        name = "console_keyboard";
         program = "loadkeys";
         arguments = [ "de" ];
       }
     ];
   }
   {
-    name = "the initramfs loads the layout after the devices exist";
-    outcome = map (step: step.predecessors) (contributed "kbd" 1).steps.console;
-    expectation = [ [ "devices" ] ];
+    name = "the initramfs loads the layout in its phase console with loadkeys";
+    outcome = map describe_invocation (offered_value "kbd" "early").phases.console;
+    expectation = [
+      {
+        program = "loadkeys";
+        arguments = [ "de" ];
+      }
+    ];
   }
   {
     name = "the keymap of xkb is the console keymap of the translation";
@@ -126,8 +125,9 @@ in
   {
     name = "the initramfs contains the console keymap of xkb, which it loads before the store";
     outcome = {
-      xkb = (contributed "xkb" 1).contents == [ (elemAt xkb_start_arguments 1) ];
-      kbd = (contributed "kbd" 1).contents;
+      xkb =
+        (offered_value "xkb" "early").contents == [ (elemAt xkb_start_arguments 1) ];
+      kbd = (offered_value "kbd" "early").contents;
     };
     expectation = {
       xkb = true;
@@ -141,21 +141,22 @@ in
   }
   {
     name = "vlock authenticates without a session";
-    outcome = (contributed "kbd" 2).services;
+    outcome = (offered_value "kbd" "authentication").services;
     expectation = [
       {
         name = "vlock";
+        purpose = "screen_unlock";
         session = null;
       }
     ];
   }
   {
-    name = "the hierarchy receives the program kbd and the file of the console";
+    name = "the root receives the program kbd and the file of the console";
     outcome = {
-      programs =
-        map (program: (parseDrvName program.name).name)
-          (contributed "kbd" 3).programs;
-      files = map (file: file.path) (contributed "kbd" 3).configuration_files;
+      programs = map (
+        program: (parseDrvName program.name).name
+      ) (offered_value "kbd" "root").programs;
+      files = map (file: file.path) (offered_value "kbd" "root").configuration_files;
     };
     expectation = {
       programs = [ "kbd" ];
@@ -165,8 +166,8 @@ in
   {
     name = "a catalog of xkb changes the file of the console";
     outcome =
-      (elemAt (contributed "kbd" 3).configuration_files 0).source
-      == (elemAt (contributed "xkb" 3).configuration_files 0).source;
+      (elemAt (offered_value "kbd" "root").configuration_files 0).source
+      == (elemAt (offered_value "xkb" "root").configuration_files 0).source;
     expectation = false;
   }
   {
@@ -207,9 +208,9 @@ in
   {
     name = "a console that declines the keyboard loads no keymap and writes no file";
     outcome = {
-      init = (contribution_value declined_outcome 0).start_steps;
-      initramfs = (contribution_value declined_outcome 1).steps.console;
-      files = (contribution_value declined_outcome 3).configuration_files;
+      init = (realization_value declined_outcome "services").phases.start;
+      initramfs = (realization_value declined_outcome "early").phases.console;
+      files = (realization_value declined_outcome "root").configuration_files;
     };
     expectation = {
       init = [ ];
@@ -219,13 +220,13 @@ in
   }
   {
     name = "a console without any layout loads no keymap";
-    outcome = (contribution_value bare_outcome 0).start_steps;
+    outcome = (realization_value bare_outcome "services").phases.start;
     expectation = [ ];
   }
   {
     name = "users whose keyboards differ leave the console without a keymap of theirs";
     outcome =
-      (elemAt
+      (head
         (adapter.implementation {
           settings = settings_for { layout_catalog = "kbd"; };
           node = exception { };
@@ -235,9 +236,8 @@ in
               layout = "us";
             };
           };
-        }).contributions
-        0
-      ).value.start_steps;
+        }).interface.realization.services
+      ).phases.start;
     expectation = [ ];
   }
 ]

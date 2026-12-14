@@ -6,15 +6,10 @@ let
     cost
     port
     ports
-    startup
     structure
     type
     ;
-  inherit (structure) field list_field;
-  module_settings = structure "initramfs modules" {
-    start = list_field type.text;
-    demand = list_field type.text;
-  };
+  inherit (structure) field;
 in
 port {
   adapters = cardinality.required;
@@ -23,16 +18,13 @@ port {
   dependencies = {
     kernel = type.adapter ports.flavors.startup.kernel;
   };
-  reception.structure = startup.structures.work.early;
   settings = structure "initramfs" {
-    modules = field module_settings { default = { }; };
-    rescue = field (type.enumeration [
-      "omission"
-      "shell"
-    ]) { default = "omission"; };
+    rescue = field (type.option (type.enumeration [ "shell" ])) {
+      default = null;
+    };
   };
   interface = structure "initramfs interface" {
     image = field type.text { };
-    modules = field type.text { };
+    modules = field (type.list type.text) { default = [ ]; };
   };
 }

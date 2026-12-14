@@ -9,7 +9,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -37,17 +36,16 @@ let
     protocol = "transmission_control_protocol";
     inherit port;
   };
-  forwarding_arguments = {
-    refusal = [
-      "-j"
-      "-k"
-    ];
-    admission = [ "-j" ];
-  };
-  password_arguments = {
-    refusal = [ "-s" ];
-    acceptance = [ ];
-  };
+  forwarding_arguments =
+    remote_forwarding:
+    if remote_forwarding then
+      [ "-j" ]
+    else
+      [
+        "-j"
+        "-k"
+      ];
+  password_arguments = password: if password then [ ] else [ "-s" ];
   daemon_invocation =
     password: remote_forwarding: host_key_file: port:
     process.invocation "${dropbear}/bin/dropbear" (
@@ -55,8 +53,8 @@ let
         "-F"
         "-E"
       ]
-      ++ password_arguments.${password}
-      ++ forwarding_arguments.${remote_forwarding}
+      ++ password_arguments password
+      ++ forwarding_arguments remote_forwarding
       ++ [
         "-r"
         host_key_file
@@ -77,21 +75,24 @@ in
 adapter {
   port = ports.flavors.network.remote.shell;
   name = "dropbear";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.network.protection.firewall
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "firewall"
+    "root"
   ];
+  required_realizations = [ "root" ];
   settings = structure "dropbear" {
-    remote_forwarding = structure.field (type.enumeration [
-      "refusal"
-      "admission"
-    ]) { default = "refusal"; };
+    remote_forwarding = structure.field type.boolean { default = false; };
   };
   implementation =
     { node, settings, ... }:
     let
-      host_key_file = node.host_key.file;
+      host_key_file =
+        if node.host_key.file == null then
+          "/etc/dropbear/dropbear_ed25519_host_key"
+        else
+          node.host_key.file;
       root_keys = node.authorized_keys.root or [ ];
       keys_file = writeText "authorized_keys-root" (
         concatStringsSep "\n" root_keys + "\n"
@@ -117,37 +118,41 @@ adapter {
       preparation_invocation =
         process.invocation "${key_script}/bin/prepare-dropbear"
           [ ];
-      preparation_step = process.step "dropbear_preparation" preparation_invocation {
-        predecessors = [ "activation" ];
-      };
     in
     {
       errors = map account_error unserved_accounts;
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = map (daemon_service node.login.password settings.remote_forwarding
-            host_key_file
-          ) node.ports;
-        })
-        (contribution ports.flavors.network.protection.firewall {
-          openings = map tcp_opening node.ports;
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ dropbear ];
-          directories = [
-            {
-              path = "/root/.ssh";
-              mode = "0700";
-            }
-          ];
-          configuration_files = [
-            {
-              path = "/root/.ssh/authorized_keys";
-              source = "${keys_file}";
-            }
-          ];
-          steps.transition = [ preparation_step ];
-        })
-      ];
+      interface.authorized_keys = node.authorized_keys;
+      interface.realization = {
+        services = [
+          {
+            services = map (daemon_service node.login.password settings.remote_forwarding
+              host_key_file
+            ) node.ports;
+          }
+        ];
+        firewall = [
+          {
+            openings = map tcp_opening node.ports;
+          }
+        ];
+        root = [
+          {
+            programs = [ dropbear ];
+            directories = [
+              {
+                path = "/root/.ssh";
+                mode = "0700";
+              }
+            ];
+            configuration_files = [
+              {
+                path = "/root/.ssh/authorized_keys";
+                source = "${keys_file}";
+              }
+            ];
+            phases.transition = [ preparation_invocation ];
+          }
+        ];
+      };
     };
 }

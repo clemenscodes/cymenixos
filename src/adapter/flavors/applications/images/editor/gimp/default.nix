@@ -2,14 +2,12 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
     type
     ;
   inherit (packages) makeWrapper symlinkJoin writeText;
-  inherit (ports) preferences;
   inherit (structure) field;
   dark_preferences = {
     dark_mode = "yes";
@@ -33,11 +31,16 @@ let
         done
       '';
     };
+  command = "gimp";
 in
 adapter {
   port = ports.flavors.applications.images.editor;
   name = "gimp";
-  receivers = [ preferences ];
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "gimp" {
     package = field type.derivation { default = packages.gimp; };
   };
@@ -68,14 +71,19 @@ adapter {
     in
     {
       inherit (theme_concern) errors;
-      interface.default = node.default_editor == entries.adapter;
-      interface.application = {
-        command = "gimp";
-        desktop_entry = "gimp.desktop";
-        media_types = [ ];
+      interface = {
+        default_selection = node.default_editor == entries.adapter;
+        application = {
+          inherit command;
+          media_types = [ ];
+        };
+        realization = {
+          applications = {
+            inherit command;
+            desktop_entry = "gimp.desktop";
+          };
+          home = [ { programs = [ package ]; } ];
+        };
       };
-      contributions = [
-        (contribution preferences { programs = [ package ]; })
-      ];
     };
 }

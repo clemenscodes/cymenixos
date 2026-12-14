@@ -379,6 +379,96 @@ Every machine is a flake of its own that consumes CymenixOS and sets its own set
   with its fingerprint. `enroll`, which reads no declaration, takes the named cards as
   `--card <name>=<fingerprint>`. Without named cards nothing is compared, and every card that
   answers is printed with its fingerprint, so the first enrollment names the cards.
+- (owner, 2026-12-12) A laptop encrypts its whole disk and never unlocks from afar: "ich wollte
+  nanis disk immer komplett verschlüsseln und dann als faktor noch nen rom integrity hash check
+  einbauen. nani soll weiterhin passphrase + card benötigen für disk unlock. kein remote unlock,
+  nani is ein laptop." Its disk has no table of partitions, the unlocker in its flash opens it
+  with the passphrase, a card and the hash of the flash, and its boot files are a dataset of ZFS
+  on a volume of LVM that grows up to the whole disk: "das maximum sollte theoretisch 100% der
+  disksize sein."
+- (owner, 2026-12-13) The rescue of a machine whose flash contains the unlocker is the shell of the
+  unlocker, which it offers only once the passphrase and a card opened the disk, so a broken boot
+  file system is repaired without a stick.
+- (owner, 2026-12-13) Every secret is encrypted for the cards alone, never for a key of a machine:
+  "nur karten, aber remote unlock geht trotzdem durch forwarded karte". A machine that starts
+  from afar decrypts its secrets with a card forwarded to it. The start decrypts every secret
+  once, in the same session as the unlock of the disk and with the card that unlocks it, into
+  memory alone, and a switch decrypts with the card of the person.
+- (owner, 2026-12-13) The theme reaches every tool by default, and every tool overrides it for
+  itself: "by default alles folgen, und jedes tool erlaubt ja tool lokale overrides durch adapter
+  settings".
+- (owner, 2026-12-13) A port may be optional, and an adapter that depends on an optional port still
+  states that the port is required for it, as a dependency of its own, or, where it contributes
+  to that port and a dependency would be a cycle, through the requirement of the reception of
+  that port, never through a dependency the port declares for it:
+  "ein port darf optional sein. von einem optionalen port abhängige adapter müssen trotzdem sagen
+  können dass der port für sie required ist".
+- (owner, 2026-12-13) The only required ports are those a minimal system that a person can reach
+  needs: the bootloader, the kernel, the initramfs and the init. Every other port is optional, every
+  adapter of every port is removable and replaceable without complications, the system stays
+  consistent, and no port notices that another port changed its adapter: "die einzigen required
+  ports müssten die sein, die man braucht, um bis zu einem interagierbaren minimalen system zu
+  kommen. also boot, kernel, initramfs, init system".
+- (owner, 2026-12-13) A port defines the interface of its concept, and an adapter yields nothing
+  but the interface of its own port: "ein port definiert sein interface für das konzept. adapter
+  tragen nichts bei ausser das verdammte interface des ports." What an adapter needs at run time has
+  exactly one form, the ports it depends on and their interfaces: "was ein adapter zur laufzeit
+  braucht hat genau eine ausdrucksform. ports." So no adapter contributes to another port, and no
+  adapter knows a step, a plan or any other detail of another adapter: "dass adapter hier interne
+  details von anderen adaptern kennen wtf". The owner approved neither plans nor steps: "ich hab
+  weder plan noch sonst was approved. auch diese steps nicht."
+- (owner, 2026-12-13) The platform is a port like every other, and its adapter `linux` wires the
+  selected adapters into a running Linux: "das macht der linux adapter". Replacing it with an
+  adapter for Windows or macOS keeps everything else working, and that adapter wires the adapters
+  for Windows into a running Windows: "wenn man den adapter linux mit dem windows oder mac adapter
+  ersetzt muss das alles weiter funktionieren. der verdrahtet dann die windows adapter zu nem
+  laufenden windows". So no port builds a hierarchy and no port knows the FHS or Linux: "ports
+  machen bestimmt keine hierarchie. ports kennen kein FHS und auch kein linux". The port
+  `flavors.(flavor).base.hierarchy` goes: "hierarchie fliegt raus".
+- (owner, 2026-12-13) An adapter may be built for another adapter, but only explicitly, as
+  `age_nitrokey` is built for age with a Nitrokey: "es ist in ordnung adapter zu schreiben die für
+  andere adapter gedacht sind, aber das muss explizit sein". An adapter that is not explicitly built
+  for the platform adapter `linux` works with every adapter of the platform port: "wenn man nicht
+  direkt für einen linux adapter baut, muss der adapter für jeden beliebigen plattform port
+  funktionieren".
+- (owner, 2026-12-13) The platform, its place in the tree and the way the machine is composed
+  follow igris: "so wie igris das regelt". The port of the kernel states the interface of the
+  system every program is built for as a value, such as `Linux`, an adapter whose program depends
+  on the kernel states the interfaces it supports, and a kernel whose interface a selected adapter
+  does not support is an error at that adapter, as `docs/plans/ports.md` of igris states with the
+  approval of 2026-10-13. The machine is composed by pull: every port depends on the ports it
+  needs and reads their interfaces, and nothing is contributed. Plans, steps and the executor
+  `cymenixos plan` leave entirely: "weg".
+- (owner, 2026-12-14) A setting that switches something on or off is a boolean, never an
+  enumeration of `presence` and `absence`, `acceptance` and `refusal` or any other pair of a yes and
+  a no of one thing; a value meaning nothing, such as `omission`, is never a value of an
+  enumeration, whose field is an option that is `null` then; and a structure that may be left out
+  is an option whose absence is `null`, never a field `presence`. An initramfs is a concept of the
+  start of every machine, not knowledge of Linux, so a port may name it.
+- (owner, 2026-12-14) An encrypted file lives beside the setting that uses it, never flat in a
+  directory of secrets, of identities or of the unlocking that every user reaches with a relative
+  path deep back: the setting that needs a secret states its encrypted file, such as
+  `password = ./password.age`, and the adapter of that setting offers the secret to the adapter of
+  the secrets, which places it.
+- (owner, 2026-12-14) There is no person in the domain, only accounts: "person is garkein
+  etablierter begriff. ich kenne nur accounts." A human logs in with an account, a service runs
+  as a service account, and a card belongs to the owner of the machine.
+- (owner, 2026-12-14) An adapter that needs a secret either declares a hard dependency on the
+  port of the secrets, whose adapter decrypts it, or takes plain text: "entweder man erklärt die
+  harte abhängigkeit an secrets oder man übergibt klartext". A secret offered without that
+  dependency, which nothing must decrypt, is neither and wrong.
+- (owner, 2026-12-14) A partition states no role: "keine rolle". The adapter of the pool reads
+  from the bootloader which partitions it needs as the system partition of EFI or for the boot of
+  a BIOS and writes their type there; every other partition contains data. Reading a channel orders
+  no instances, so such a pull is no cycle.
+- (owner, 2026-12-14) Everything a machine needs at run time is in the FHS, and what is in the
+  store is irrelevant: "es is scheiß egal was im store liegt weil alles was zur laufzeit relevant
+  ist im FHS liegen muss", and "wenn man zur laufzeit den [store] aushängt muss das system davon
+  nichts mitbekommen weil alles im fhs liegt". A message names a thing by its place in the FHS or
+  by its name, never by a path of the store. "arch oder ubuntu nennen auch nichts im store."
+- (owner, 2026-12-14) Everything in the FHS is writable, and the system behaves like every normal
+  Linux of the FHS: "alles was im fhs liegt ist auch schreibbar. das system verhält sich wie jedes
+  normale fhs linux. der einzige schreibschutz is das permission system. kein readonly mount".
 
 ## Open
 

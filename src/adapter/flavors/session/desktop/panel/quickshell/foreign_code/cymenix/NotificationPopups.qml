@@ -224,7 +224,7 @@ PanelWindow {
                                 wrapMode: Text.WordWrap
                                 maximumLineCount: 6
                                 elide: Text.ElideRight
-                                onLinkActivated: (link) => Quickshell.execDetached([Settings.panel.links.program, link])
+                                onLinkActivated: (link) => { if (Settings.panel.links.program) Quickshell.execDetached([Settings.panel.links.program, link]) }
                             }
                         }
 

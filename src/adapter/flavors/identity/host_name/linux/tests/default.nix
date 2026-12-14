@@ -1,39 +1,48 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    concatStringsSep
     elemAt
+    head
     length
     map
     ;
   adapter = cymenixos.tree.nodes."flavors/identity/host_name".adapters.linux;
   outcome = adapter.implementation { node.name = "workstation"; };
-  hierarchy = (elemAt outcome.contributions 0).value;
-  step = elemAt hierarchy.steps.transition 0;
-  loopback_step = elemAt hierarchy.steps.transition 1;
-  contributions_for =
-    name: (adapter.implementation { node = { inherit name; }; }).contributions;
-  hierarchy_for = name: (elemAt (contributions_for name) 0).value;
-  name_file = name: (elemAt (hierarchy_for name).configuration_files 0).source;
-  host_tables = name: (hierarchy_for name).host_names.tables;
+  root_work = head outcome.interface.realization.root;
+  host_name_invocation = elemAt root_work.phases.transition 0;
+  realization_for =
+    name:
+    (adapter.implementation { node = { inherit name; }; }).interface.realization;
+  root_work_for = name: head (realization_for name).root;
+  name_file = name: (elemAt (root_work_for name).configuration_files 0).source;
+  host_tables = name: (root_work_for name).host_names.tables;
 in
 [
   {
-    name = "the host name contributes to the hierarchy alone";
+    name = "the host name offers its realization in the channels probes and root";
+    outcome = attrNames outcome.interface.realization;
+    expectation = [
+      "probes"
+      "root"
+    ];
+  }
+  {
+    name = "the host name offers a probe that expects its name";
     outcome = map (
-      contribution: concatStringsSep "." contribution.receiver.path
-    ) outcome.contributions;
-    expectation = [ "flavors.base.hierarchy" ];
+      probe: probe.expectation
+    ) (head outcome.interface.realization.probes).probes;
+    expectation = [ "host name workstation" ];
   }
   {
     name = "the host name places its name below the etc";
-    outcome = map (file: file.path) hierarchy.configuration_files;
+    outcome = map (file: file.path) root_work.configuration_files;
     expectation = [ "/etc/hostname" ];
   }
   {
-    name = "the host name hands the hierarchy one table of hosts";
-    outcome = length hierarchy.host_names.tables;
+    name = "the host name offers the root one table of hosts";
+    outcome = length root_work.host_names.tables;
     expectation = 1;
   }
   {
@@ -42,41 +51,19 @@ in
     expectation = false;
   }
   {
-    name = "the host name sets itself and its loopback in the transition";
-    outcome = map (
-      transition_step: transition_step.name
-    ) hierarchy.steps.transition;
-    expectation = [
-      "host_name"
-      "loopback"
-    ];
+    name = "the host name sets itself in the transition and leaves the loopback to the root";
+    outcome = length root_work.phases.transition;
+    expectation = 1;
   }
   {
-    name = "the step of the host name runs hostname with the name";
+    name = "the invocation of the host name runs hostname with the name";
     outcome = {
-      program = baseNameOf step.invocation.program;
-      arguments = map (argument: argument.text) step.invocation.arguments;
+      program = baseNameOf host_name_invocation.program;
+      arguments = map (argument: argument.text) host_name_invocation.arguments;
     };
     expectation = {
       program = "hostname";
       arguments = [ "workstation" ];
-    };
-  }
-  {
-    name = "the loopback step raises the interface of the addresses of the table";
-    outcome = {
-      program = baseNameOf loopback_step.invocation.program;
-      arguments = map (argument: argument.text) loopback_step.invocation.arguments;
-    };
-    expectation = {
-      program = "ip";
-      arguments = [
-        "link"
-        "set"
-        "dev"
-        "lo"
-        "up"
-      ];
     };
   }
   {

@@ -1,14 +1,15 @@
 { cymenixos, ... }:
 let
-  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos) adapter ports;
 in
 adapter {
   port = ports.system.hardware.model;
   name = "bios_board";
-  receivers = [ ports.flavors.startup.initramfs ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "early" ];
   implementation = _: {
-    contributions = [
-      (contribution ports.flavors.startup.initramfs {
+    interface.realization.early = [
+      {
         modules.demand = [
           "xhci_pci"
           "usb_storage"
@@ -18,7 +19,7 @@ adapter {
           "i8042"
           "atkbd"
         ];
-      })
+      }
     ];
   };
 }

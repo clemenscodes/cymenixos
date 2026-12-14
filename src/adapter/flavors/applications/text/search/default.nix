@@ -9,26 +9,18 @@ let
     type
     ;
   inherit (structure) field;
-  inclusions = type.enumeration [
-    "inclusion"
-    "exclusion"
-  ];
   case_matchings = type.enumeration [
     "distinction"
     "indifference"
     "capital_distinction"
   ];
-  overflows = type.enumeration [
-    "preview"
-    "omission"
-  ];
   paths = structure "search paths" {
-    hidden_files = field inclusions { default = "inclusion"; };
-    exclusions = field (type.list type.text) { default = [ ".git/*" ]; };
+    hidden_files = field type.boolean { default = true; };
+    exclusions = field (type.list type.text) { default = [ ]; };
   };
   lines = structure "search lines" {
-    width = field (type.option type.integer) { default = 150; };
-    overflow = field overflows { default = "preview"; };
+    width = field (type.option type.integer) { default = null; };
+    preview = field (type.option type.boolean) { default = null; };
   };
 in
 port {
@@ -41,5 +33,9 @@ port {
     case = field case_matchings { default = "capital_distinction"; };
     lines = field lines { default = { }; };
     appearance = field cymenixos.appearance.structures.exception { default = { }; };
+  };
+  interface = structure "search interface" {
+    program = field type.text { };
+    line_listing = field type.text { };
   };
 }

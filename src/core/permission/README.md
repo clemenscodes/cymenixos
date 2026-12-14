@@ -37,7 +37,7 @@ the variant `account` names its account, and the machine names none; the specifi
 
 `grant` gives a resource and some of its actions under a `condition`; an escalation needs its
 `acknowledgement`. `role` is a named bundle of grants, and an `authorization` gives every account
-its roles and its own grants, and every service identity the acknowledgement of the escalations
+its roles and its own grants, and every service account the acknowledgement of the escalations
 its service needs.
 
 `condition` contains the conditions `presence`, `origin_seat` and `origin_network`, and the
@@ -50,7 +50,7 @@ condition, and a `conjunction` and a `disjunction` at least two conditions and n
 `condition.composition` composes a result from every condition, through a composer for every
 variant, and groups a conjunction or a disjunction inside another condition, and every policy that
 is not a single factor inside another policy, in parentheses; `condition.description` is the text
-a person reads, such as `from a seat of the machine and after an authentication through phrase and
+an account reads, such as `from a seat of the machine and after an authentication through phrase and
 token`, `condition.variant_names` the variants of every condition inside one, and
 `condition.factor_combination` the combination of factors a stack of authentication needs for a
 condition: `conjunction` where every way through the condition that authenticates needs two
@@ -63,20 +63,20 @@ without an authentication, a negation among them, adds nothing to a conjunction 
 of a disjunction, since the stack is only reached through an authentication. They walk the
 condition through its type, so no function recurses.
 
-A `principal` is an `account` or a `service_identity`. `need` states what a principal needs: a
-resource and some of its actions. The need of a service identity also states the mechanisms
+A `principal` is an `account` or a `service_account`. `need` states what a principal needs: a
+resource and some of its actions. The need of a service account also states the mechanisms
 through which the adapter of its service realizes it, such as a capability, a group, a device rule
-or an opening of the firewall, none unless it names some; an adapter of a service contributes it
-to the authorization, and it is an effective grant of that service identity with its mechanisms.
+or an opening of the firewall, none unless it names some; an adapter of a service offers it in the
+channel `authorization`, and it is an effective grant of that service account with its mechanisms.
 The need of an account states its `role_key`, the key of the role of the account that needs it,
 such as `flavors.(flavor).session.desktop`, which needs `graphics.use`, and no mechanism, since the
 grants of the account realize it, and it is no grant. A need of an account without its role, a
 need of an account with mechanisms and a need of a service with a role are a
 `variant_field_absence` or a `variant_field_excess` of its specification. The adapter of a role
-contributes the needs of its account to the authorization, as the adapter of a service
-contributes those of its identity. `need.errors` refuses an action its kind lacks, an
-escalation whose service identity has no acknowledgement, at the path of that acknowledgement, and
-the need of a service identity of a resource whose owner is not its `grantor`, the machine unless
+offers the needs of its account in the channel `authorization`, as the adapter of a service
+offers those of its identity. `need.errors` refuses an action its kind lacks, an
+escalation whose service account has no acknowledgement, at the path of that acknowledgement, and
+the need of a service account of a resource whose owner is not its `grantor`, the machine unless
 it names an account, as an `ownership_mismatch`, the same check `errors` applies to a grant, and
 for a need of an account every action the kind lacks, as an action absence, and every action
 that no effective grant of that account states for that resource, whatever its condition, as a
@@ -87,7 +87,7 @@ with the action. Both checks of an action, for a grant and for a need, are one f
 resource whose owner is not its `grantor`, the machine unless it names an account: only the owner
 of a resource grants it, so the machine grants nothing of the tree of files of alice, and alice
 nothing of the machine, each an `ownership_mismatch`. `grant.effective_records` lists every grant
-of every account, with the role it comes from, and every need of a service identity, each with its
+of every account, with the role it comes from, and every need of a service account, each with its
 principal, its resource, its kind, its actions, its condition, its mechanisms and its path.
 
 `mechanism` is how a platform enforces conditions: its `predicates`, the conditions it tests
@@ -99,7 +99,7 @@ the mechanism cannot enforce in its position, such as `presence` through a stati
 
 `structures.realization` is how a platform realizes some `actions` of a resource by its
 `resource_name`, and `structures.work` what the authorization receives: the providers whose actions
-and rules it knows, the needs of the service identities and the realizations of the endpoints.
+and rules it knows, the needs of the service accounts and the realizations of the endpoints.
 A platform extends the realization with its mechanisms, as Linux does with a group or the messages
 of its bus.
 

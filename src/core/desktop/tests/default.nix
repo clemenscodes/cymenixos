@@ -39,7 +39,7 @@ in
           command = "true";
         };
       }).repetition;
-    expectation = "single_activation";
+    expectation = false;
   }
   {
     name = "notifications appear at the top right and a critical one never expires by default";
@@ -52,14 +52,14 @@ in
       in
       {
         inherit (filled) position;
-        inherit (filled.expiry) critical;
+        inherit (filled.expiry) critical_urgency;
       };
     expectation = {
       position = {
-        horizontal = "right";
-        vertical = "top";
+        horizontal_alignment = "right";
+        vertical_alignment = "top";
       };
-      critical = null;
+      critical_urgency = null;
     };
   }
   {

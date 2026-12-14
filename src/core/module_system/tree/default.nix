@@ -46,6 +46,7 @@ let
     "port"
     "adapter"
     "recursion"
+    "family"
   ];
   ancestor_presence =
     ancestor_path: path:
@@ -187,6 +188,9 @@ let
         inherit (item.directory) description;
       };
       nodes = table item_key node key_items;
+      family_presence = item: item.variant == "family";
+      family_declaration = item: item.directory.declaration;
+      families = table item_key family_declaration (filter family_presence items);
       parent_item = item: item_table.${identifier item.parent_path};
       parent_port = item: (parent_item item).directory.declaration;
       parent_key = item: key_text (parent_item item).segments;
@@ -291,8 +295,8 @@ let
         in
         elem variant [
           "adapter"
+          "realizations"
           "collection"
-          "reception"
           "enclosing"
         ]
         || element_shape_presence
@@ -345,13 +349,18 @@ let
     in
     {
       ports = views."";
-      inherit nodes;
+      inherit families nodes;
       errors = concatMap item_errors items;
     };
+  walk = import ./walk {
+    inherit error identifier table;
+    tree = tree_value;
+  };
 in
 {
   __functor = _: tree_value;
   inherit
+    walk
     identifier
     node_keys
     key_text

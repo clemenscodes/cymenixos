@@ -17,8 +17,8 @@ in
 [
   {
     name = "the settings of a flavor are an option";
-    outcome = settings.presence.name;
-    expectation = "option";
+    outcome = settings.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the settings needs an activation";

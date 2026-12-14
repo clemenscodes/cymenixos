@@ -1056,13 +1056,13 @@ impl ProfileStore {
         for entry in entries {
             let entry = entry.map_err(|source| self.directory_error(&source))?;
             let file_name = entry.file_name().to_string_lossy().to_string();
-            let Some(number_text) = file_name
+            let Some(index_text) = file_name
                 .strip_prefix("machine-")
                 .and_then(|remainder| remainder.strip_suffix("-link"))
             else {
                 continue;
             };
-            let Ok(number) = number_text.parse::<u64>() else {
+            let Ok(number) = index_text.parse::<u64>() else {
                 continue;
             };
             let entry_path = entry.path();
@@ -1090,11 +1090,11 @@ impl profile_store::ProfileStore for ProfileStore {
         if newest_presence {
             return Ok(());
         }
-        let next_number = profile_links
+        let next_index = profile_links
             .last()
             .map_or(1, |profile_link| profile_link.number + 1);
         fs::create_dir_all(&self.directory).map_err(|source| self.directory_error(&source))?;
-        let link_path = self.directory.join(format!("machine-{next_number}-link"));
+        let link_path = self.directory.join(format!("machine-{next_index}-link"));
         symlink(path, &link_path).map_err(|source| self.directory_error(&source))?;
         let temporary_path = self.directory.join("machine.cymenixos-link");
         match fs::remove_file(&temporary_path) {
@@ -1102,7 +1102,7 @@ impl profile_store::ProfileStore for ProfileStore {
             Err(source) if source.kind() == ErrorKind::NotFound => {}
             Err(source) => return Err(self.directory_error(&source)),
         }
-        let link_name = format!("machine-{next_number}-link");
+        let link_name = format!("machine-{next_index}-link");
         symlink(&link_name, &temporary_path).map_err(|source| self.directory_error(&source))?;
         let profile_path = self.directory.join("machine");
         fs::rename(&temporary_path, &profile_path).map_err(|source| self.directory_error(&source))
@@ -4438,7 +4438,7 @@ Replace the whole content of `core/composition/default.nix` with:
   authority_errors = {
     structure_name,
     expected_marker,
-    other_marker,
+    excluded_marker,
     expectation,
     finding,
   }: fields:
@@ -4446,7 +4446,7 @@ Replace the whole content of `core/composition/default.nix` with:
       builtins.concatMap (port:
         if builtins.elem expected_marker.name (marker_names port)
         then []
-        else if builtins.elem other_marker.name (marker_names port)
+        else if builtins.elem excluded_marker.name (marker_names port)
         then [
           (error.authority_mismatch {
             inherit structure_name field_name expectation finding;
@@ -4479,7 +4479,7 @@ Replace the whole content of `core/composition/default.nix` with:
     authority_errors {
       structure_name = "environment";
       expected_marker = authority.account_marker;
-      other_marker = authority.machine_marker;
+      excluded_marker = authority.machine_marker;
       expectation = "an account";
       finding = "the machine";
     }
@@ -4489,7 +4489,7 @@ Replace the whole content of `core/composition/default.nix` with:
     authority_errors {
       structure_name = "machine";
       expected_marker = authority.machine_marker;
-      other_marker = authority.account_marker;
+      excluded_marker = authority.account_marker;
       expectation = "the machine";
       finding = "an account";
     }
@@ -5516,13 +5516,13 @@ Replace the whole content of `platform/linux/disk_image/default.nix` with:
   generation_name = baseNameOf generation.path;
   boot_directory = "${bootloader.boot_directory}/${generation_name}";
   mount_point = lib.removeSuffix "/" bootloader.boot_mount_point;
-  menu_path_of = system_path: let
+  menu_path = system_path: let
     relative_path = lib.removePrefix mount_point system_path;
   in
     if lib.hasPrefix "/" relative_path
     then relative_path
     else "/${relative_path}";
-  entry = lib.replaceStrings ["@title@" "@kernel@" "@initramfs@" "@parameters@"] ["cymenixos 1" (menu_path_of "${boot_directory}/kernel") (menu_path_of "${boot_directory}/initramfs") (builtins.concatStringsSep " " generation.parameters)] bootloader.entry_template;
+  entry = lib.replaceStrings ["@title@" "@kernel@" "@initramfs@" "@parameters@"] ["cymenixos 1" (menu_path "${boot_directory}/kernel") (menu_path "${boot_directory}/initramfs") (builtins.concatStringsSep " " generation.parameters)] bootloader.entry_template;
   menu = bootloader.menu_header + entry;
   closure = closureInfo {rootPaths = [generation.path] ++ extra_paths;};
 in

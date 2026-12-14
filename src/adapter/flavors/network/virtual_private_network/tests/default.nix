@@ -13,58 +13,35 @@ let
         inherit value;
       }
     );
+  filled_settings = filling {
+    type = port.settings;
+    value = { };
+  };
 in
 [
   {
-    name = "a virtual private network names the file of its account";
-    outcome =
-      (filling {
-        type = port.settings;
-        value.account_file = "/run/secrets/account";
-      }).account_file;
-    expectation = "/run/secrets/account";
-  }
-  {
-    name = "a virtual private network without its account file misses a field";
+    name = "an empty virtual private network conforms";
     outcome = errors { };
-    expectation = [ "field_absence" ];
+    expectation = [ ];
   }
   {
-    name = "an account file that is a number is no text";
-    outcome = errors { account_file = 1; };
-    expectation = [ "type_mismatch" ];
-  }
-  {
-    name = "a virtual private network names the account, never its number";
-    outcome = errors {
-      account_file = "/run/secrets/account";
-      account = "1234";
-    };
+    name = "the file of the account belongs to the adapter of the provider, never the port";
+    outcome = errors { account_file = "/run/secrets/account"; };
     expectation = [ "field_excess" ];
   }
   {
     name = "a virtual private network isolates the local network by default";
-    outcome =
-      (filling {
-        type = port.settings;
-        value.account_file = "/run/secrets/account";
-      }).local_network;
-    expectation = "isolation";
+    outcome = filled_settings.local_network;
+    expectation.access = false;
   }
   {
     name = "a virtual private network that keeps the local network reachable conforms";
-    outcome = errors {
-      account_file = "/run/secrets/account";
-      local_network = "access";
-    };
+    outcome = errors { local_network.access = true; };
     expectation = [ ];
   }
   {
-    name = "an access to the local network that the port does not name is refused";
-    outcome = errors {
-      account_file = "/run/secrets/account";
-      local_network = "partial";
-    };
+    name = "an access to the local network is a boolean, never a text";
+    outcome = errors { local_network.access = "partial"; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -74,24 +51,14 @@ in
   }
   {
     name = "a virtual private network starts its connection by hand by default";
-    outcome =
-      (filling {
-        type = port.settings;
-        value.account_file = "/run/secrets/account";
-      }).connection.start;
-    expectation = "manual";
+    outcome = filled_settings.connection.automation;
+    expectation = false;
   }
   {
-    name = "a start of the connection that the port does not name is refused";
+    name = "the automation of the connection is a boolean, never a text";
     outcome = map errors [
-      {
-        account_file = "/run/secrets/account";
-        connection.start = "automatic";
-      }
-      {
-        account_file = "/run/secrets/account";
-        connection.start = "eager";
-      }
+      { connection.automation = true; }
+      { connection.automation = "eager"; }
     ];
     expectation = [
       [ ]

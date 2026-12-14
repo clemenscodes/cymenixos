@@ -348,7 +348,7 @@ Steps:
 ## Task 8: the adapter of the record
 
 **Files:**
-- Create: `crates/transition/adapter/reference_source/json_file` with `Cargo.toml`,
+- Create: `crates/transition/adapter/source/reference/json_file` with `Cargo.toml`,
   `README.md` and `src` with `lib.rs`, `error` and one document module for each of node,
   adapter, setting, instance and value
 - Modify: `Cargo.toml`, `Cargo.lock`, the composition of the presentation

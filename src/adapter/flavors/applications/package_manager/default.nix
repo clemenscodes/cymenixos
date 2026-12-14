@@ -7,6 +7,11 @@ let
     structure
     type
     ;
+  inherit (structure) field list_field;
+  collection = structure "package manager collection" {
+    name = field type.text { };
+    path = field type.text { };
+  };
 in
 port {
   adapters = cardinality.list;
@@ -17,5 +22,10 @@ port {
       default = null;
     };
   };
-  interface = cymenixos.linux.structures.applications.tool_interface;
+  interface = structure "package manager interface" (
+    cymenixos.applications.structures.tool_interface.fields
+    // {
+      collections = list_field collection;
+    }
+  );
 }

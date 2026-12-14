@@ -20,7 +20,7 @@ let
     "wayland"
     "x11"
   ];
-  inherit (cymenixos.desktop.structures) chord key_binding;
+  inherit (cymenixos.desktop.structures) chord key_binding window_rule;
   compositor_chord = structure "desktop compositor chord" (
     chord.fields // { inherit (key_binding.fields) repetition; }
   );
@@ -58,7 +58,7 @@ let
     resizing = chord_option;
   };
   session_chords = structure "desktop session chords" {
-    reload = chord_option;
+    reloading = chord_option;
     exit = chord_option;
   };
   chords = structure "desktop chords" {
@@ -91,12 +91,8 @@ let
     border = field border { default = { }; };
     rounding = integer_option;
   };
-  pointer_focuses = type.enumeration [
-    "pointer_independence"
-    "pointer_following"
-  ];
   focus = structure "desktop focus" {
-    pointer = option_field pointer_focuses;
+    pointer_following = option_field type.boolean;
   };
   wake_event = type.enumeration [
     "key_press"
@@ -106,7 +102,7 @@ let
     wake_events = list_field wake_event;
   };
   resizing = structure "desktop window resizing" {
-    step = integer_option;
+    increment = integer_option;
   };
   window = structure "desktop window" {
     resizing = field resizing { default = { }; };
@@ -128,20 +124,6 @@ let
   display_interface = structure "desktop display interface" {
     power = option_field display_power;
   };
-  window_arrangements = type.enumeration [
-    "tiled_window"
-    "floating_window"
-  ];
-  window_positions = type.enumeration [
-    "free_position"
-    "centered_position"
-  ];
-  window_rule = structure "desktop window rule" {
-    class = field type.text { };
-    arrangement = field window_arrangements { default = "tiled_window"; };
-    position = field window_positions { default = "free_position"; };
-    opacity = option_field type.text;
-  };
   key_bindings = list_field key_binding;
   start_commands = list_field type.text;
   window_rules = list_field window_rule;
@@ -152,13 +134,21 @@ port {
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {
     lock = type.option (type.adapter session.desktop.lock.screen);
-    directories = type.adapter applications.files.directories;
     keyboard = type.adapter input.keyboard;
     pointer = type.option (type.adapter input.pointer);
     cursor = type.option (type.adapter appearance.cursor);
     theme = type.option (type.adapter appearance.theme);
     fonts.text = type.option (type.adapter appearance.fonts.text);
     terminals = type.map (type.adapter applications.terminal);
+    dictation = type.option (type.adapter applications.dictation);
+    mail.clients = type.map (type.adapter applications.mail.clients);
+    authentication = type.option (type.adapter session.desktop.authentication);
+    capture = {
+      colors = type.map (type.adapter session.desktop.capture.colors);
+      recording = type.map (type.adapter session.desktop.capture.recording);
+      screenshots = type.map (type.adapter session.desktop.capture.screenshots);
+    };
+    panels = type.map (type.adapter session.desktop.panel);
   };
   settings = structure "desktop" {
     inherit key_bindings start_commands window_rules;
@@ -173,11 +163,8 @@ port {
     appearance = field cymenixos.appearance.structures.exception { default = { }; };
     input = field cymenixos.input.structures.exception { default = { }; };
   };
-  reception.structure = structure "desktop reception" {
-    inherit key_bindings start_commands window_rules;
-  };
   interface = structure "desktop interface" {
-    application = field cymenixos.linux.structures.applications.application { };
+    application = field cymenixos.applications.structures.application { };
     display_protocol = field display_protocols { };
     display = field display_interface { default = { }; };
   };

@@ -1,14 +1,7 @@
 { cymenixos, ... }:
 let
-  ports.system.storage.unlocking.factors = {
-    key = "system.storage.unlocking.factors.(factor)";
-    dependencies = { };
-  };
-  fido2 = import ../. {
-    cymenixos = cymenixos // {
-      inherit ports;
-    };
-  };
+  inherit (builtins) match;
+  fido2 = cymenixos.tree.nodes."system/storage/unlocking/factors".adapters.fido2;
   salt = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
   named_outcome =
     cards: stated_salt:
@@ -20,10 +13,11 @@ let
       };
     };
   outcome = named_outcome { };
+  inherit ((outcome salt).interface) assertion;
 in
 [
   {
-    name = "a card states its relying party and its salt as the key of a card";
+    name = "a card states its relying party, its salt and the modules of its bus as its key";
     outcome = (outcome salt).interface.key;
     expectation = {
       origin = "card";
@@ -31,6 +25,12 @@ in
       relying_party = "cymenixos";
       inherit salt;
       card_fingerprints = { };
+      modules = [
+        "usbhid"
+        "hid_generic"
+        "xhci_pci"
+        "ehci_pci"
+      ];
     };
   }
   {
@@ -60,5 +60,40 @@ in
     expectation = [
       "salt: expected 32 bytes in base64, found c2FsdA=="
     ];
+  }
+  {
+    name = "a card hands the command of the machine the programs of libfido2";
+    outcome = {
+      inherit (fido2) realizations kernel_interfaces;
+      programs = map (
+        stated: map (program: program.pname) stated.command.programs
+      ) (outcome salt).interface.realization.root;
+    };
+    expectation = {
+      realizations = [ "root" ];
+      kernel_interfaces = [ "linux" ];
+      programs = [ [ "libfido2" ] ];
+    };
+  }
+  {
+    name =
+      "the assertion asks every card for the hmac-secret of the line of its relying party and"
+      + " its salt, with fido2-assert in the initramfs and in an image of its own";
+    outcome = {
+      inherit (assertion) challenge;
+      secrets =
+        match ".*card_secrets[(][)].*fido2-assert -G -r -h \"[$]card_device\".*" assertion.text
+        != null;
+      contents = map baseNameOf assertion.contents;
+      programs = map baseNameOf assertion.programs;
+      kernel = (outcome salt).interface.kernel;
+    };
+    expectation = {
+      challenge = "cymenixos ${salt}\n";
+      secrets = true;
+      contents = [ "fido2-assert" ];
+      programs = [ "fido2-assert" ];
+      kernel.options = [ "HIDRAW" ];
+    };
   }
 ]

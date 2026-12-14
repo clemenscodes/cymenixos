@@ -28,13 +28,15 @@ let
     type = server.interface;
     value = interface;
   };
-  inherit (server.dependencies) directories;
+  mpd =
+    cymenixos.tree.nodes."flavors/applications/media/music/server".adapters.mpd;
+  inherit (mpd.dependencies) directories;
 in
 [
   {
     name = "the server of music is an option of a flavor";
-    outcome = server.presence.name;
-    expectation = "option";
+    outcome = server.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the server of music needs an activation";
@@ -47,7 +49,7 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "the server of music requires the directories of the person";
+    name = "mpd requires the directories of the account, which the port leaves optional";
     outcome = {
       dependencies = attrNames server.dependencies;
       inherit (directories) variant;
@@ -56,7 +58,6 @@ in
     expectation = {
       dependencies = [
         "audio"
-        "directories"
         "discovery"
       ];
       variant = "adapter";
@@ -104,13 +105,8 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a server of music feeds no visualizer by default";
-    outcome = filled_interface.visualizer;
-    expectation = null;
-  }
-  {
-    name = "a visualizer of the server of music names its pipe";
-    outcome = interface_errors (interface // { visualizer = { }; });
-    expectation = [ "field_absence" ];
+    name = "the interface of a server of music names no visualizer";
+    outcome = filled_interface ? visualizer;
+    expectation = false;
   }
 ]

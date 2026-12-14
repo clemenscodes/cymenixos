@@ -21,7 +21,11 @@ through a parameter of the kernel and creates the state directory `/var/lib/blue
 machine activates, which it hands to `system.storage.persistence`, so the pairings and their keys
 stay on a machine whose root starts empty.
 
-The `manager` of the settings, such as blueman, is a program of the hierarchy whose actions the
-authorization knows and whose services the bus knows. Its mechanism, `blueman-mechanism`, runs as
-the service `bluetooth_manager` of the init without a time after which it ends, since the bus of the
-machine starts no service itself.
+The adapter knows no manager of bluetooth: a manager, such as blueman, is an adapter of the port
+`flavors.(flavor).hardware.radio.bluetooth.manager`, which brings its own mechanism and policies.
+
+It is built for the interface `linux` of the system, which it states in its `kernel_interfaces`, and
+offers its realization in the channels `services`, `bus`, `authorization`, `devices`, `drivers`,
+`root` and `persistence` of that interface, each a list of values in the structure of its channel.
+
+It offers the probe `bluez` in the channel `probes`, which expects bluetoothd to run.

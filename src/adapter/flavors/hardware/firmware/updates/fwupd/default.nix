@@ -3,7 +3,6 @@ let
   inherit (cymenixos.packages) coreutils fwupd-efi;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     structure
@@ -36,20 +35,23 @@ let
     "${fwupd-efi}/libexec/fwupd/efi"
     "/run/fwupd-efi"
   ];
-  capsule_installer_step =
-    process.program_step "firmware_capsule_installer" "${coreutils}/bin/cp"
-      capsule_installer_arguments
-      [ "activation" ];
+  capsule_invocation = process.invocation "${coreutils}/bin/cp" capsule_installer_arguments;
 in
 adapter {
   port = ports.flavors.hardware.firmware.updates;
   name = "fwupd";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.services.message_bus
-    ports.flavors.security.authorization
-    ports.flavors.services.task_scheduler
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "bus"
+    "authorization"
+    "tasks"
+    "root"
+  ];
+  required_realizations = [
+    "bus"
+    "authorization"
+    "root"
   ];
   settings = structure "fwupd" {
     package = field type.derivation { default = cymenixos.packages.fwupd; };
@@ -69,13 +71,13 @@ adapter {
       daemon_configuration = configuration_file daemon_configuration_file // {
         mode = "0640";
       };
-      testing_sources = {
-        stable_release = "${fwupd}/etc/${testing_remote_file}";
-        testing_release = testing_remote;
-      };
       testing_configuration = {
         path = "/etc/${testing_remote_file}";
-        source = testing_sources.${node.catalog.stage};
+        source =
+          if node.catalog.testing_release then
+            testing_remote
+          else
+            "${fwupd}/etc/${testing_remote_file}";
       };
       package_configuration = map configuration_file package_files;
       configuration_files = [
@@ -99,25 +101,19 @@ adapter {
       };
     in
     {
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = [ daemon_service ];
-        })
-        (contribution ports.flavors.services.message_bus {
-          providers = [ fwupd ];
-        })
-        (contribution ports.flavors.security.authorization {
-          providers = [ fwupd ];
-        })
-        (contribution ports.flavors.services.task_scheduler {
-          tasks = [ refresh_task ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ fwupd ];
-          inherit configuration_files;
-          directories = state_directories;
-          steps.transition = [ capsule_installer_step ];
-        })
-      ];
+      interface.realization = {
+        services = [ { services = [ daemon_service ]; } ];
+        bus = [ { providers = [ fwupd ]; } ];
+        authorization = [ { providers = [ fwupd ]; } ];
+        tasks = [ { tasks = [ refresh_task ]; } ];
+        root = [
+          {
+            programs = [ fwupd ];
+            inherit configuration_files;
+            directories = state_directories;
+            phases.transition = [ capsule_invocation ];
+          }
+        ];
+      };
     };
 }

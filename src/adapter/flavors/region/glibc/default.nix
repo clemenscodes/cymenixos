@@ -17,7 +17,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -25,7 +24,6 @@ let
     type
     ;
   inherit (structure) field;
-  inherit (ports) preferences;
   language_categories = [
     "LANG"
     "LC_CTYPE"
@@ -47,7 +45,8 @@ in
 adapter {
   port = ports.flavors.region;
   name = "glibc";
-  receivers = [ preferences ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   settings = structure "glibc" {
     locale_archive = field type.derivation { default = glibcLocales; };
     zone_database = field type.derivation { default = tzdata; };
@@ -129,11 +128,11 @@ adapter {
           time_zone
           clock
           ;
+        realization.home = [
+          {
+            session = { inherit variables; };
+          }
+        ];
       };
-      contributions = [
-        (contribution preferences {
-          session = { inherit variables; };
-        })
-      ];
     };
 }

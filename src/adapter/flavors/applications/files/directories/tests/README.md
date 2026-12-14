@@ -1,7 +1,8 @@
 # The cases of the directories
 
-Every case reads the port of the directories of the home: its presence, its cost, its marker, its
-entry, the defaults of its places, its collections and its contents, the values its settings
+Every case reads the port of the directories of the home: its cardinality, its cost, its marker, its
+entry, the defaults of its places, its collections, whose programs and sources have no path, and
+its contents, the values its settings
 refuse, and the rules of its interface, the map of the paths of every directory.
 
-It also reads the reception of the port, the directories other roles contribute by name and path.
+It also reads its dependency on the package managers of the account, whose collections it names.

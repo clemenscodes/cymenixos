@@ -9,9 +9,14 @@ let
 in
 [
   {
-    name = "the card serves every token by default";
+    name = "the servers of the card are a list of adapters side by side";
+    outcome = card.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the card names no token by default, so its adapter picks every token";
     outcome = settings.token;
-    expectation = "pkcs11:";
+    expectation = null;
   }
   {
     name = "the card forwards from no origin by default";
@@ -23,7 +28,7 @@ in
     outcome = type.errors {
       type = card.interface;
       value.sockets = {
-        local = "p11-kit/pkcs11";
+        local_path = "p11-kit/pkcs11";
         forwarding_directory = "p11-kit-remote";
       };
     };

@@ -1,8 +1,13 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (cymenixos) type;
   inherit (builtins)
     elemAt
+    head
     length
     match
     split
@@ -29,14 +34,13 @@ let
   text_family = "Iosevka Nerd Font";
   monospace_family = "Iosevka Nerd Font Mono";
   symbol_family = "Noto Color Emoji";
-  contribution =
+  home =
     dependencies:
     let
       outcome = fontconfig.implementation { inherit dependencies; };
     in
-    elemAt outcome.contributions 0;
-  home = dependencies: (contribution dependencies).value;
-  every_contribution = contribution every_use;
+    head outcome.interface.realization.home;
+  home_structure = cymenixos.linux.structures.channels.home;
   every_use.fonts = {
     text = font text_family iosevka;
     monospace = font monospace_family iosevka;
@@ -81,7 +85,6 @@ let
   directory_presence =
     package: match ".*<dir>${package}/share/fonts</dir>.*" every_text != null;
   directory_count = (length (split "<dir>" every_text) - 1) / 2;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   fonts_flavor.appearance.fonts = {
     adapter = "fontconfig";
     monospace.adapter = "iosevka_nerd_font";
@@ -103,8 +106,7 @@ let
     arguments:
     let
       stated_instance = fonts_instance arguments;
-      inherit (stated_instance) records;
-      stated_home = fixture.receiver_work "preferences.(user)" records;
+      stated_home = head stated_instance.realization.home;
     in
     (elemAt stated_home.files 0).source;
   symbol_rules = rules_source { flavor = symbol_flavor; };
@@ -183,7 +185,7 @@ in
   }
   {
     name = "fontconfig builds no cache while the home is placed";
-    outcome = (home every_use).activation.steps or [ ];
+    outcome = (home every_use).activation or [ ];
     expectation = [ ];
   }
   {
@@ -192,10 +194,10 @@ in
     expectation = true;
   }
   {
-    name = "the contribution of fontconfig conforms to the home of its user";
+    name = "the realization of fontconfig in the channel home conforms to the home of its user";
     outcome = type.errors {
-      type = every_contribution.receiver.reception.structure;
-      inherit (every_contribution) value;
+      type = home_structure;
+      value = home every_use;
     };
     expectation = [ ];
   }

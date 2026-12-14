@@ -155,14 +155,14 @@ let
     roles = list_field role_structure;
     grants = list_field grant_structure;
   };
-  service_identity_structure = structure "service identity authorization" {
+  service_account_structure = structure "service account authorization" {
     acknowledgement = field acknowledgement_type { default = null; };
   };
   plain_authorization_structure = structure "authorization" {
     accounts = field (type.map account_authorization_structure) {
       default = { };
     };
-    service_identities = field (type.map service_identity_structure) {
+    service_accounts = field (type.map service_account_structure) {
       default = { };
     };
   };
@@ -180,7 +180,7 @@ let
   principal_structure = structure "principal" {
     variant = field (type.enumeration [
       "account"
-      "service_identity"
+      "service_account"
     ]) { };
     name = field type.text { };
   };
@@ -417,7 +417,7 @@ let
     inherit name;
   };
   service_principal = name: {
-    variant = "service_identity";
+    variant = "service_account";
     inherit name;
   };
   indexed_entries =
@@ -477,11 +477,11 @@ let
   identity_acknowledgement =
     authorization_value: identity:
     let
-      identities = authorization_value.service_identities or { };
+      identities = authorization_value.service_accounts or { };
       identity_value = identities.${identity} or { };
     in
     identity_value.acknowledgement or null;
-  identity_need_presence = need: need.principal.variant == "service_identity";
+  identity_need_presence = need: need.principal.variant == "service_account";
   account_need_presence = need: need.principal.variant == "account";
   placed_need =
     authorization_value: need:
@@ -499,7 +499,7 @@ let
         acknowledgement = identity_acknowledgement authorization_value identity;
       };
       path = [
-        "service_identities"
+        "service_accounts"
         identity
       ];
     };
@@ -1010,7 +1010,7 @@ in
   };
   principal = {
     account = account_principal;
-    service_identity = service_principal;
+    service_account = service_principal;
   };
   condition = {
     presence = {

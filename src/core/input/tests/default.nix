@@ -20,11 +20,10 @@ in
   {
     name = "an exception of the input leaves every field out by default";
     outcome = {
-      inherit (empty_exception.keyboard) presence layout options;
+      inherit (empty_exception.keyboard) layout options;
       inherit (empty_exception.pointer) acceleration;
     };
     expectation = {
-      presence = null;
       layout = null;
       options = null;
       acceleration = null;
@@ -54,8 +53,8 @@ in
     expectation.style = null;
   }
   {
-    name = "an exception declines the pointer by its absence";
-    outcome = exception_errors { pointer.presence = "absence"; };
+    name = "an exception declines the pointer by its absence, null";
+    outcome = exception_errors { pointer = null; };
     expectation = [ ];
   }
   {
@@ -65,7 +64,7 @@ in
   }
   {
     name = "an exception names no third concern of the input";
-    outcome = exception_errors { touch.gestures = "presence"; };
+    outcome = exception_errors { touch.gestures = true; };
     expectation = [ "field_excess" ];
   }
 ]

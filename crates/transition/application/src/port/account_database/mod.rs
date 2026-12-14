@@ -1,5 +1,5 @@
-use crate::database_account::DatabaseAccount;
-use crate::database_group::DatabaseGroup;
+use crate::database::account::DatabaseAccount;
+use crate::database::group::DatabaseGroup;
 
 pub trait AccountDatabase {
     type Error: core::error::Error;

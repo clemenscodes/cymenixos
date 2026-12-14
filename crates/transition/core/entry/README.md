@@ -7,7 +7,7 @@ capabilities, a directory with its mode, or a mirror of a source directory. A mi
 a directory and one link for every entry name of its source, and an entry stated below a mirror
 replaces the link of the mirror at that path. A synchronization decides which entries to place and
 which to remove, and it never fails: a switch replaces every managed path completely, whatever a
-person changed by hand, and removes every link and file the new generation no longer manages. A
+account changed by hand, and removes every link and file the new generation no longer manages. A
 directory is never removed, since its content is state.
 
 The capabilities of a file are read from the text that `cap_from_text` of libcap reads, such as

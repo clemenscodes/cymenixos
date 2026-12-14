@@ -26,33 +26,33 @@ let
 in
 [
   {
-    name = "the sound server of a person is an option of the flavor";
-    outcome = audio.presence.name;
-    expectation = "option";
+    name = "the sound server of an account is an option of the flavor";
+    outcome = audio.adapters.name;
+    expectation = "optional";
   }
   {
-    name = "a change of the sound server of a person needs an activation";
+    name = "a change of the sound server of an account needs an activation";
     outcome = audio.adapter_cost.name;
     expectation = "activation";
   }
   {
-    name = "the sound server of a person is a role of an account";
+    name = "the sound server of an account is a role of an account";
     outcome = map marker_name audio.markers;
     expectation = [ "authority.account" ];
   }
   {
-    name = "a person has one sound server and no entries";
+    name = "an account has one sound server and no entries";
     outcome = audio.entry;
     expectation = null;
   }
   {
     name =
       "a sound server left out keeps the clock of pipewire itself, "
-      + "a quantum of 1024 between 32 and 2048 and the rate 48000";
+      + "a period of 1024 frames between 32 and 2048 and the rate 48000";
     outcome = (filled_settings { }).clock;
     expectation = {
       rate = 48000;
-      quantum = {
+      period = {
         size = 1024;
         minimum = 32;
         maximum = 2048;
@@ -62,10 +62,10 @@ in
   }
   {
     name = "the clock of a sound server keeps the values it leaves out";
-    outcome = (filled_settings { clock.quantum.size = 256; }).clock;
+    outcome = (filled_settings { clock.period.size = 256; }).clock;
     expectation = {
       rate = 48000;
-      quantum = {
+      period = {
         size = 256;
         minimum = 32;
         maximum = 2048;
@@ -84,15 +84,15 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a flat quantum beside its bounds is refused";
-    outcome = errors { clock.quantum = 256; };
+    name = "a flat period beside its bounds is refused";
+    outcome = errors { clock.period = 256; };
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a clock with a quantum and a list of rates conforms";
+    name = "a clock with a period and a list of rates conforms";
     outcome = errors {
       clock = {
-        quantum.size = 512;
+        period.size = 512;
         allowed_rates = [
           44100
           48000
@@ -102,12 +102,12 @@ in
     expectation = [ ];
   }
   {
-    name = "a quantum that is text is no setting of the clock";
-    outcome = error_paths { clock.quantum.minimum = "low"; };
+    name = "a period that is text is no setting of the clock";
+    outcome = error_paths { clock.period.minimum = "low"; };
     expectation = [
       [
         "clock"
-        "quantum"
+        "period"
         "minimum"
       ]
     ];
@@ -123,35 +123,13 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the sound server offers its socket by its protocol and its path";
-    outcome = attrNames audio.interface.fields.socket.type.fields;
-    expectation = [
-      "path"
-      "protocol"
-    ];
-  }
-  {
-    name = "a socket of a protocol the port does not know is refused";
-    outcome = map error_variant (
-      type.errors {
-        type = audio.interface.fields.socket.type;
-        value = {
-          protocol = "jack";
-          path = "jack/default";
-        };
-      }
-    );
-    expectation = [ "type_mismatch" ];
-  }
-  {
     name =
-      "the sound server offers its socket, its mixer, the switch of its outputs "
-      + "and the actions of its volume";
+      "the sound server offers its mixer, the switch of its outputs and the actions of its"
+      + " volume, and never a socket, which only a system knows";
     outcome = attrNames audio.interface.fields;
     expectation = [
       "mixer"
       "output_switch"
-      "socket"
       "volume"
     ];
   }
@@ -159,7 +137,7 @@ in
     name = "the volume of the sound server changes by five percent without a limit by default";
     outcome = (filled_settings { }).volume;
     expectation = {
-      step = 5;
+      increment = 5;
       limit = null;
     };
   }

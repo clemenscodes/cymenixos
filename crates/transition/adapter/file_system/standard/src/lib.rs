@@ -549,7 +549,7 @@ mod tests {
 
     #[test]
     fn a_link_replaces_another_link() -> Result<(), Box<dyn core::error::Error>> {
-        let root = fixture::try_create_root("link_over_link")?;
+        let root = fixture::try_create_root("link_replacing_link")?;
         let path = format!("{root}/bin");
         symlink("old", &path)?;
         let entry = fixture::link_factory(&path, "new");
@@ -569,7 +569,7 @@ mod tests {
 
     #[test]
     fn a_link_replaces_a_file() -> Result<(), Box<dyn core::error::Error>> {
-        let root = fixture::try_create_root("link_over_file")?;
+        let root = fixture::try_create_root("link_replacing_file")?;
         let path = format!("{root}/hostname");
         fixture::try_place_text(&path, "edited")?;
         let entry = fixture::link_factory(&path, "target");
@@ -589,7 +589,7 @@ mod tests {
 
     #[test]
     fn a_link_replaces_a_real_directory_with_its_tree() -> Result<(), Box<dyn core::error::Error>> {
-        let root = fixture::try_create_root("link_over_directory")?;
+        let root = fixture::try_create_root("link_replacing_directory")?;
         let path = format!("{root}/bin");
         let inner_path = format!("{path}/inner/file");
         fixture::try_place_text(&inner_path, "content")?;
@@ -629,7 +629,7 @@ mod tests {
     #[test]
     fn a_file_replaces_a_link_without_touching_its_target()
     -> Result<(), Box<dyn core::error::Error>> {
-        let root = fixture::try_create_root("file_over_link")?;
+        let root = fixture::try_create_root("file_replacing_link")?;
         let source = format!("{root}/store/hostname");
         fixture::try_place_text(&source, "new")?;
         let path = format!("{root}/etc/hostname");
@@ -648,8 +648,8 @@ mod tests {
     }
 
     #[test]
-    fn a_file_replaces_a_file_that_a_person_edited() -> Result<(), Box<dyn core::error::Error>> {
-        let root = fixture::try_create_root("file_over_file")?;
+    fn a_file_replaces_a_file_that_an_account_edited() -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("file_replacing_file")?;
         let source = format!("{root}/store/hostname");
         fixture::try_place_text(&source, "generated")?;
         let path = format!("{root}/etc/hostname");
@@ -666,7 +666,7 @@ mod tests {
     #[test]
     fn a_file_is_written_beside_its_path_and_renamed_over_it()
     -> Result<(), Box<dyn core::error::Error>> {
-        let root = fixture::try_create_root("file_renamed_over")?;
+        let root = fixture::try_create_root("file_renamed_in_place")?;
         let source = format!("{root}/store/kitty.conf");
         fixture::try_place_text(&source, "generated")?;
         let path = format!("{root}/home/alice/.config/kitty/kitty.conf");
@@ -892,7 +892,7 @@ mod tests {
 
     #[test]
     fn a_directory_replaces_a_link() -> Result<(), Box<dyn core::error::Error>> {
-        let root = fixture::try_create_root("directory_over_link")?;
+        let root = fixture::try_create_root("directory_replacing_link")?;
         let path = format!("{root}/usr/bin");
         try_create_parent(&path)?;
         symlink("elsewhere", &path)?;

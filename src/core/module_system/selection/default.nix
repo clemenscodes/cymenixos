@@ -5,21 +5,22 @@ let
     head
     length
     ;
-  default_presence = interface: interface.default or false;
-  default_interface =
-    interfaces:
+  designated_interface =
+    field: interfaces:
     let
+      designation_presence = interface: interface.${field} or false;
       selected_interfaces = attrValues interfaces;
-      default_interfaces = filter default_presence selected_interfaces;
+      designated_interfaces = filter designation_presence selected_interfaces;
       single_presence = length selected_interfaces == 1;
     in
-    if default_interfaces != [ ] then
-      head default_interfaces
+    if designated_interfaces != [ ] then
+      head designated_interfaces
     else if single_presence then
       head selected_interfaces
     else
       null;
+  default_interface = designated_interface "default_selection";
 in
 {
-  inherit default_interface;
+  inherit designated_interface default_interface;
 }

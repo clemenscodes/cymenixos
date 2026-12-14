@@ -133,6 +133,15 @@ impl profile_store::ProfileStore for ProfileStore {
         Ok(generations)
     }
 
+    fn try_read_generation_ordinal(&self, path: &str) -> Result<Option<u64>, Self::Error> {
+        let profile_links = self.try_read_profile_links()?;
+        Ok(profile_links
+            .iter()
+            .rev()
+            .find(|profile_link| profile_link.target() == path)
+            .map(ProfileLink::ordinal))
+    }
+
     fn try_remove_generation(&self, path: &str) -> Result<(), Self::Error> {
         let profile_links = self.try_read_profile_links()?;
         let Some((newest, older)) = profile_links.split_last() else {
@@ -318,13 +327,13 @@ mod tests {
             "/nix/store/a-generation".to_owned(),
             "/nix/store/c-generation".to_owned(),
         ];
-        let later_link_path = store.directory.join("machine-3-link");
-        let later_link =
-            fs::read_link(&later_link_path).map_err(|source| store.directory_error(&source))?;
+        let following_link_path = store.directory.join("machine-3-link");
+        let following_link =
+            fs::read_link(&following_link_path).map_err(|source| store.directory_error(&source))?;
         assert_eq!(listing, Ok(listing_expectation));
         assert_eq!(removal, Ok(()));
         assert_eq!(store.try_list_generations(), Ok(expectation));
-        assert_eq!(later_link, PathBuf::from("/nix/store/a-generation"));
+        assert_eq!(following_link, PathBuf::from("/nix/store/a-generation"));
         Ok(())
     }
 }

@@ -11,7 +11,6 @@ let
     };
     flavors = {
       startup.initramfs.key = "flavors.(flavor).startup.initramfs";
-      base.hierarchy.key = "flavors.(flavor).base.hierarchy";
     };
   };
   lib = {
@@ -28,18 +27,18 @@ let
       };
     };
   };
-  identifier = cymenixos.storage.identifiers.partition {
-    serial = "S6B0NL0W000001";
-    pool = "system";
-    partition = "root";
-  };
+  identifier =
+    cymenixos.tree.families."system/storage/pools/disk_identifiers".partition
+      {
+        serial = "S6B0NL0W000001";
+        pool = "system";
+        partition = "root";
+      };
   plain_device = {
     path = "PARTUUID=${identifier}";
-    step = null;
   };
   opened_device = {
     path = "/dev/mapper/system-root";
-    step = "unlocking system-root";
   };
   outcome =
     encryption:
@@ -80,22 +79,22 @@ in
   }
   {
     name = "the ext4 the root of the storage names mounts at /";
-    outcome = (outcome "plaintext").interface.mount_point;
+    outcome = (outcome false).interface.mount_point;
     expectation = "/";
   }
   {
     name = "a plaintext partition is formatted ext4 on the device of its pool";
-    outcome = (outcome "plaintext").interface.device;
+    outcome = (outcome false).interface.device;
     expectation = "PARTUUID=${identifier}";
   }
   {
     name = "a ciphertext partition is formatted ext4 on the device the unlocking opens";
-    outcome = (outcome "ciphertext").interface.device;
+    outcome = (outcome true).interface.device;
     expectation = opened_device.path;
   }
   {
     name = "a plaintext partition yields no error";
-    outcome = (outcome "plaintext").errors or [ ];
+    outcome = (outcome false).errors or [ ];
     expectation = [ ];
   }
 ]

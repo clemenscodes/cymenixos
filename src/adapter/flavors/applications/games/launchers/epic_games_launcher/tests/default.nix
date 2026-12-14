@@ -1,9 +1,15 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling packages;
+  inherit (cymenixos)
+    filling
+    packages
+    type
+    ;
   inherit (builtins) head match unsafeDiscardStringContext;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
-  inherit (fixture) implementation_values program_names;
+  inherit (fixture) program_names;
   launcher =
     cymenixos.tree.nodes."flavors/applications/games/launchers".adapters.epic_games_launcher;
   settings =
@@ -18,41 +24,53 @@ let
       settings = settings value;
       dependencies = { inherit keyboard; };
     };
-  contributions = value: implementation_values (outcome value null);
-  registry.registry.directory = "/keyboard/xkb";
+  homes = value: (outcome value null).interface.realization.home;
+  layouts.session_variables = [
+    {
+      name = "XKB_CONFIG_ROOT";
+      value = "/keyboard/xkb";
+    }
+  ];
   wrapper_text =
     keyboard:
     let
-      inherit (head (implementation_values (outcome { } keyboard))) programs;
+      inherit (head (outcome { } keyboard).interface.realization.home) programs;
     in
     unsafeDiscardStringContext (head programs).installPhase;
 in
 [
   {
+    name = "the launcher reads the keyboard of the flavor where it has one";
+    outcome =
+      launcher.dependencies.keyboard
+      == type.option (type.adapter cymenixos.tree.ports.flavors.input.keyboard);
+    expectation = true;
+  }
+  {
     name = "the launcher of Epic Games comes from its own package by default";
-    outcome = program_names (contributions { });
+    outcome = program_names (homes { });
     expectation = [ "epic-games-launcher" ];
   }
   {
-    name = "the declared package of the launcher reaches the programs of the person";
-    outcome = program_names (contributions {
+    name = "the declared package of the launcher reaches the programs of the account";
+    outcome = program_names (homes {
       package = packages.hello;
     });
     expectation = [ "hello" ];
   }
   {
     name = "the library of the launcher persists across starts";
-    outcome = contribution.values [
+    outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] (contributions { });
+    ] (homes { });
     expectation = [ ".local/share/com.epicgames.eglv2" ];
   }
   {
-    name = "the launcher reads the layouts of the keyboard from the registry of the keyboard";
+    name = "the launcher reads the layouts of the keyboard from the variables of the keyboard";
     outcome = {
       keyboard =
-        match ".*--set-default XKB_CONFIG_ROOT /keyboard/xkb.*" (wrapper_text registry)
+        match ".*--set-default XKB_CONFIG_ROOT /keyboard/xkb.*" (wrapper_text layouts)
         != null;
       plain = match ".*XKB_CONFIG_ROOT.*" (wrapper_text null) != null;
     };

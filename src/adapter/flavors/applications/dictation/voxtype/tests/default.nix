@@ -1,15 +1,15 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) elem filter head;
-  inherit (cymenixos) filling;
+  inherit (builtins) attrNames elem head;
+  inherit (cymenixos) filling type;
   node = cymenixos.tree.nodes."flavors/applications/dictation";
   inherit (node.adapters) voxtype;
   settings = filling {
     type = voxtype.settings;
     value = { };
   };
-  vulkan_graphics.discrete.vulkan = "presence";
-  plain_graphics.integrated.vulkan = "absence";
+  vulkan_graphics.discrete.vulkan = true;
+  plain_graphics.integrated.vulkan = false;
   dependent_implementation =
     {
       port_value ? { },
@@ -26,7 +26,6 @@ let
         type = voxtype.settings;
         value = settings_value;
       };
-      contributions = [ ];
       dependencies = {
         inherit region graphics;
       };
@@ -39,8 +38,7 @@ let
   outcome = implementation { };
   program_package =
     arguments:
-    head (received_value "preferences.(user)" (dependent_implementation arguments))
-      .programs;
+    head (received_value "home" (dependent_implementation arguments)).programs;
   german_region.language = {
     tag = "de-DE";
     code = "de";
@@ -59,30 +57,26 @@ let
   };
   declared_outcome = implementation {
     chords = {
-      toggle = toggle_chord;
+      toggling = toggle_chord;
       cancellation = cancellation_chord;
     };
     output.target = "clipboard";
     notifications = {
-      start = "absence";
-      stop = "absence";
-      transcription = "absence";
+      start = false;
+      stop = false;
+      transcription = false;
     };
     transcription = {
-      punctuation = "presence";
-      translation = "absence";
+      punctuation = true;
+      translation = false;
     };
     language = "de";
   };
-  receiver_key = contribution: contribution.receiver.key;
   received_value =
-    key: implementation_outcome:
-    let
-      receiver_match = contribution: receiver_key contribution == key;
-    in
-    (head (filter receiver_match implementation_outcome.contributions)).value;
-  preferences = received_value "preferences.(user)" outcome;
-  desktop = received_value "flavors.(flavor).session.desktop";
+    channel: implementation_outcome:
+    head implementation_outcome.interface.realization.${channel};
+  preferences = received_value "home" outcome;
+  desktop = implementation_outcome: implementation_outcome.interface;
   argument_text = argument: argument.text;
   service = head preferences.session.services.graphical_session;
   binding_chord = binding: binding.chord;
@@ -116,17 +110,22 @@ let
     value: "${(formats.toml { }).generate "config.toml" value}";
   configuration_source =
     implementation_outcome:
-    (head (received_value "preferences.(user)" implementation_outcome).files)
-    .source;
+    (head (received_value "home" implementation_outcome).files).source;
 in
 [
   {
-    name = "voxtype contributes bindings to the desktop and its daemon to the person";
-    outcome = map receiver_key outcome.contributions;
-    expectation = [
-      "flavors.(flavor).session.desktop"
-      "preferences.(user)"
-    ];
+    name =
+      "voxtype offers its daemon to the account, and its bindings to the desktop through its"
+      + " interface";
+    outcome = attrNames outcome.interface.realization;
+    expectation = [ "home" ];
+  }
+  {
+    name = "voxtype reads every device of the graphics of the flavor";
+    outcome =
+      voxtype.dependencies.graphics
+      == type.map (type.adapter cymenixos.tree.ports.flavors.hardware.graphics);
+    expectation = true;
   }
   {
     name = "voxtype transcribes with large-v3-turbo, built with Vulkan where the graphics offer it";
@@ -182,7 +181,7 @@ in
     };
   }
   {
-    name = "voxtype leaves every choice of the person to its own defaults";
+    name = "voxtype leaves every choice of the account to its own defaults";
     outcome = configuration_source outcome;
     expectation = configuration_file plain_configuration;
   }
@@ -192,7 +191,7 @@ in
     expectation = configuration_file declared_configuration;
   }
   {
-    name = "voxtype places its configuration below the configuration of the person";
+    name = "voxtype places its configuration below the configuration of the account";
     outcome = map (file: file.path) preferences.files;
     expectation = [ ".config/voxtype/config.toml" ];
   }
@@ -239,7 +238,7 @@ in
     name = "voxtype keeps its own language where the node declines the region";
     outcome = configuration_source (dependent_implementation {
       region = german_region;
-      port_value.region.presence = "absence";
+      port_value.region = null;
     });
     expectation = configuration_file plain_configuration;
   }

@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -11,7 +10,6 @@ let
   inherit (builtins) readFile replaceStrings;
   inherit (packages) lib writeText;
   inherit (lib) optional;
-  inherit (ports) preferences;
   template = readFile ./foreign_code/btop.conf;
   palette_template = readFile ./foreign_code/palette.theme;
   default_theme_name = "Default";
@@ -31,7 +29,11 @@ in
 adapter {
   port = ports.flavors.applications.monitoring.resources;
   name = "btop";
-  receivers = [ preferences ];
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "btop" {
     package = structure.field type.derivation { default = packages.btop; };
   };
@@ -72,6 +74,7 @@ adapter {
       ];
       configuration_text = replaceStrings placeholders replacements template;
       configuration = writeText "btop.conf" configuration_text;
+      command = "${settings.package}/bin/btop";
       configuration_entry = {
         path = ".config/btop/btop.conf";
         source = "${configuration}";
@@ -87,17 +90,20 @@ adapter {
     {
       errors = theme_concern.errors ++ keyboard_concern.errors;
       interface = {
-        application = {
-          command = "${settings.package}/bin/btop";
+        application = { inherit command; };
+        default_selection = node.default_monitor == entries.adapter;
+      };
+      interface.realization = {
+        applications = {
+          inherit command;
           desktop_entry = "btop.desktop";
         };
-        default = node.default_monitor == entries.adapter;
+        home = [
+          {
+            programs = [ settings.package ];
+            files = [ configuration_entry ] ++ theme_entries;
+          }
+        ];
       };
-      contributions = [
-        (contribution preferences {
-          programs = [ settings.package ];
-          files = [ configuration_entry ] ++ theme_entries;
-        })
-      ];
     };
 }

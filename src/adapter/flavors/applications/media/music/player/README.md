@@ -1,6 +1,6 @@
 # Player
 
-The port `flavors.(flavor).applications.media.music.player`: the programs with which a person
+The port `flavors.(flavor).applications.media.music.player`: the programs with which an account
 browses the music library and controls the server that plays it, a list of adapters side by side:
 its node selects them by their names in `adapter`, such as `adapter = [ "ncmpcpp" ];`, and keeps the
 settings of each under `adapters.<name>`, and every adapter it selects is an instance of its own at

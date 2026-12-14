@@ -1,114 +1,125 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) catAttrs;
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values invocation_program;
+  inherit (builtins)
+    concatMap
+    head
+    length
+    sort
+    ;
   inherit (cymenixos)
     adapter
-    contribution
-    plan_file
     ports
     process
+    structure
+    type
     ;
+  module_settings = structure "cpio modules" {
+    start = structure.list_field type.text;
+    demand = structure.list_field type.text;
+  };
   inherit (cymenixos.packages)
+    runtimeShellPackage
     busybox
+    callPackage
     coreutils
     emptyDirectory
     kmod
     lib
     makeInitrdNG
     makeModulesClosure
-    runCommand
     symlinkJoin
     util-linux
     ;
   inherit (lib) unique;
-  inherit (process) program_step;
-  inherit (contribution) values;
-  step_names = catAttrs "name";
-  marker = process.marker_step "${coreutils}/bin/true";
-  device_mount_arguments = [
-    "--types"
-    "devtmpfs"
-    "devtmpfs"
-    "/dev"
+  mount = arguments: process.invocation "${util-linux}/bin/mount" arguments;
+  directory_invocation =
+    arguments: process.invocation "${coreutils}/bin/mkdir" arguments;
+  base_invocations = [
+    (directory_invocation [
+      "--parents"
+      "/dev"
+      "/proc"
+      "/sys"
+      "/run"
+      "/mnt-root"
+    ])
+    (mount [
+      "--types"
+      "devtmpfs"
+      "devtmpfs"
+      "/dev"
+    ])
+    (mount [
+      "--types"
+      "proc"
+      "proc"
+      "/proc"
+    ])
+    (mount [
+      "--types"
+      "sysfs"
+      "sysfs"
+      "/sys"
+    ])
   ];
-  proc_mount_arguments = [
-    "--types"
-    "proc"
-    "proc"
-    "/proc"
-  ];
-  sysfs_mount_arguments = [
-    "--types"
-    "sysfs"
-    "sysfs"
-    "/sys"
-  ];
-  mount_predecessors = [ "mount_points" ];
-  mount_point_arguments = [
-    "--parents"
-    "/dev"
-    "/proc"
-    "/sys"
-    "/run"
-    "/mnt-root"
-  ];
-  mount =
-    name: arguments: predecessors:
-    program_step name "${util-linux}/bin/mount" arguments predecessors;
-  module_program = "${kmod}/bin/modprobe";
-  directory_program = "${coreutils}/bin/mkdir";
-  root_mount_point_arguments = [
+  root_mount_point_invocation = directory_invocation [
     "--parents"
     "/mnt-root/dev"
     "/mnt-root/proc"
     "/mnt-root/sys"
     "/mnt-root/run"
   ];
+  module_program = "${kmod}/bin/modprobe";
+  stage_ranks = {
+    presence = 0;
+    opening = 1;
+    assembly = 2;
+  };
+  work_rank = work: length work.place * 3 + stage_ranks.${work.stage};
+  enclosing_order = first: second: work_rank first < work_rank second;
+  work_invocations = work: work.invocations;
   content_source = content: { source = content; };
   file_content = file: {
     inherit (file) source;
     target = file.path;
   };
   rescue_shell = cymenixos.linux.rescue_shell.program;
-  rescue_invocations = {
-    omission = null;
-    shell = process.invocation rescue_shell [ ];
-  };
-  rescue_contents = {
-    omission = [ ];
-    shell = [ { source = rescue_shell; } ];
-  };
+  rescue_invocation =
+    rescue: if rescue == null then null else process.invocation rescue_shell [ ];
+  rescue_contents =
+    rescue: if rescue == null then [ ] else [ { source = rescue_shell; } ];
 in
 adapter {
   port = ports.flavors.startup.initramfs;
   name = "cpio";
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "initramfs" ];
+  dependencies.realizations = {
+    early = type.realizations "early" channels.early;
+    kernel = type.realizations "kernel" channels.kernel;
+  };
+  settings = structure "cpio" {
+    modules = structure.field module_settings { default = { }; };
+  };
   implementation =
     {
       node,
+      settings,
       dependencies,
-      contributions,
       ...
     }:
     let
-      contributed_modules = kind: values [ "modules" kind ] contributions;
-      start_modules = node.modules.start ++ contributed_modules "start";
-      demand_modules = node.modules.demand ++ contributed_modules "demand";
+      receptions = cymenixos.linux.offer_values dependencies.realizations.early;
+      offered_modules = kind: field_values [ "modules" kind ] receptions;
+      start_modules = settings.modules.start ++ offered_modules "start";
+      demand_modules = settings.modules.demand ++ offered_modules "demand";
+      kernel_work = head dependencies.realizations.kernel;
       module_names = unique start_modules;
       demand_module_names = unique demand_modules;
-      early_steps = kind: values [ "steps" kind ] contributions;
-      console_steps = early_steps "console";
-      block_device_steps = early_steps "block_device";
-      resumption_steps = early_steps "resumption";
-      device_steps = early_steps "devices";
-      completion_steps = early_steps "completion";
-      root_steps = early_steps "root";
-      contributed_steps =
-        console_steps
-        ++ device_steps
-        ++ block_device_steps
-        ++ resumption_steps
-        ++ root_steps;
-      firmware_packages = values [ "firmware" ] contributions;
+      early_invocations = phase: field_values [ "phases" phase ] receptions;
+      firmware_packages = field_values [ "firmware" ] receptions;
       firmware_source =
         if firmware_packages == [ ] then
           emptyDirectory
@@ -118,57 +129,43 @@ adapter {
             paths = firmware_packages;
           };
       modules_closure = makeModulesClosure {
-        kernel = dependencies.kernel.modules;
+        kernel = kernel_work.value.modules;
         rootModules = module_names ++ demand_module_names;
         firmware = firmware_source;
         allowMissing = false;
       };
-      firmware_directory = runCommand "initramfs-firmware" { } ''
-        mkdir "$out"
-        if [ -d ${modules_closure}/lib/firmware ]; then
-          cp --recursive ${modules_closure}/lib/firmware/. "$out/"
-        fi
-      '';
-      module_step =
+      firmware_directory = callPackage ./firmware_directory {
+        inherit modules_closure;
+      };
+      module_invocation =
         module_name:
-        let
-          arguments = [
-            "--dirname"
-            "${modules_closure}"
-            module_name
-          ];
-        in
-        program_step "module ${module_name}" module_program arguments [ "system" ];
-      module_steps = map module_step module_names;
-      resumption_names = step_names resumption_steps;
-      resumption_predecessors = [ "block_devices" ] ++ resumption_names;
-      base_steps = [
-        (program_step "mount_points" directory_program mount_point_arguments [ ])
-        (mount "devices" device_mount_arguments mount_predecessors)
-        (mount "processes" proc_mount_arguments mount_predecessors)
-        (mount "system" sysfs_mount_arguments mount_predecessors)
-        (marker "modules" ([ "system" ] ++ step_names module_steps))
-        (marker "console" ([ "devices" ] ++ step_names console_steps))
-        (marker "device_preparation" ([ "modules" ] ++ step_names device_steps))
-        (marker "block_devices" (
-          [ "device_preparation" ] ++ step_names block_device_steps
-        ))
-        (marker "resumption" resumption_predecessors)
-      ];
-      root_mount_point_step =
-        program_step "root_mount_points" directory_program root_mount_point_arguments
-          ([ "resumption" ] ++ step_names root_steps);
-      steps_before_exit =
-        base_steps ++ module_steps ++ contributed_steps ++ [ root_mount_point_step ];
-      exit_predecessors = step_names steps_before_exit;
-      completion_step =
-        completing_step:
-        completing_step
-        // {
-          predecessors = completing_step.predecessors ++ exit_predecessors;
-        };
-      plan = {
-        steps = steps_before_exit ++ map completion_step completion_steps;
+        process.invocation module_program [
+          "--dirname"
+          "${modules_closure}"
+          module_name
+        ];
+      module_invocations = map module_invocation module_names;
+      block_device_works = sort enclosing_order (
+        field_values [ "phases" "block_device" ] receptions
+      );
+      block_device_invocations = concatMap work_invocations block_device_works;
+      offered_invocations =
+        early_invocations "console"
+        ++ early_invocations "devices"
+        ++ block_device_invocations
+        ++ early_invocations "resumption"
+        ++ early_invocations "root"
+        ++ early_invocations "mounts"
+        ++ early_invocations "persistence";
+      completion_invocations = early_invocations "completion";
+      init = invocation_program.executable {
+        name = "init";
+        invocations =
+          base_invocations
+          ++ module_invocations
+          ++ offered_invocations
+          ++ [ root_mount_point_invocation ]
+          ++ completion_invocations;
         handoff = {
           program = "${util-linux}/bin/switch_root";
           arguments = [
@@ -176,20 +173,20 @@ adapter {
             (process.argument.kernel_parameter "init")
           ];
         };
-        rescue = rescue_invocations.${node.rescue};
+        rescue = rescue_invocation node.rescue;
       };
       fixed_contents = [
         {
-          source = plan_file.executable "init" plan;
+          source = init;
           target = "/init";
         }
-        { source = plan_file.program; }
+        { source = runtimeShellPackage; }
         { source = coreutils; }
         { source = util-linux; }
         { source = kmod; }
         { source = busybox; }
       ]
-      ++ rescue_contents.${node.rescue}
+      ++ rescue_contents node.rescue
       ++ [
         { source = modules_closure; }
         {
@@ -205,24 +202,25 @@ adapter {
           target = "/sbin/modprobe";
         }
       ];
-      step_content = contributed_step: {
-        source = contributed_step.invocation.program;
-      };
-      step_contents = map step_content (contributed_steps ++ completion_steps);
-      content_paths = values [ "contents" ] contributions;
-      contributed_files = map file_content (values [ "files" ] contributions);
-      contributed_contents = map content_source content_paths;
+      invocation_content = invocation: { source = invocation.program; };
+      invocation_contents = map invocation_content (
+        offered_invocations ++ completion_invocations
+      );
+      content_paths = field_values [ "contents" ] receptions;
+      offered_files = map file_content (field_values [ "files" ] receptions);
+      offered_contents = map content_source content_paths;
       initrd = makeInitrdNG {
         compressor = "zstd";
-        prepend = values [ "prepended_archives" ] contributions;
+        prepend = field_values [ "prepended_archives" ] receptions;
         contents =
-          fixed_contents ++ step_contents ++ contributed_contents ++ contributed_files;
+          fixed_contents ++ invocation_contents ++ offered_contents ++ offered_files;
       };
     in
     {
       interface = {
         image = "${initrd}/initrd";
-        modules = "${modules_closure}";
+        modules = unique (module_names ++ demand_module_names);
+        realization.initramfs = [ { modules = "${modules_closure}"; } ];
       };
     };
 }

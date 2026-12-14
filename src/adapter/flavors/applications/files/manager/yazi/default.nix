@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -12,8 +11,11 @@ let
   inherit (builtins)
     attrNames
     attrValues
+    concatMap
     concatStringsSep
+    dirOf
     hasAttr
+    intersectAttrs
     mapAttrs
     readFile
     removeAttrs
@@ -21,19 +23,23 @@ let
     toJSON
     ;
   inherit (packages)
+    _7zz
+    chafa
     eza
     exiftool
     fd
+    ffmpeg-headless
     ffmpegthumbnailer
     file
-    fzf
     glow
     hexyl
+    imagemagick
     jq
     lib
     mediainfo
     poppler
-    ripgrep
+    poppler-utils
+    resvg
     rsync
     substitute
     unar
@@ -42,9 +48,9 @@ let
     writeText
     xdg-desktop-portal-termfilechooser
     yaziPlugins
-    zoxide
     ;
   inherit (lib)
+    boolToString
     concatStrings
     filterAttrs
     getExe
@@ -55,7 +61,6 @@ let
   inherit (cymenixos.selection) default_interface;
   inherit (structure) field list_field option_field;
   inherit (cymenixos.process.structures) duration;
-  inherit (ports) preferences;
   inherit (ports.flavors.session) desktop shell;
   inherit (ports.flavors.applications)
     development
@@ -81,27 +86,19 @@ let
     delay = field duration { default.milliseconds = 30; };
     size = field image_size { default = { }; };
   };
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
   preview = structure "yazi preview" {
     image = field image_preview { default = { }; };
-    table = field presences { default = "presence"; };
+    table = field type.boolean { default = true; };
   };
   openers = structure "yazi openers" {
-    editor = field presences { default = "presence"; };
-    documents = field presences { default = "presence"; };
-    videos = field presences { default = "presence"; };
-    images = field presences { default = "presence"; };
+    editor = field type.boolean { default = true; };
+    documents = field type.boolean { default = true; };
+    videos = field type.boolean { default = true; };
+    images = field type.boolean { default = true; };
   };
   plugins = structure "yazi plugins" {
-    version_control = field presences { default = "presence"; };
-    prompt = field presences { default = "presence"; };
-  };
-  visibility_values = {
-    display = "true";
-    concealment = "false";
+    version_control = field type.boolean { default = true; };
+    prompt = field type.boolean { default = true; };
   };
   glow_styles = {
     dark_mode = "dark";
@@ -153,9 +150,6 @@ let
     poppler
     jq
     fd
-    ripgrep
-    fzf
-    zoxide
     exiftool
     mediainfo
     glow
@@ -163,6 +157,36 @@ let
     eza
     rsync
   ];
+  runtime_dependencies = [
+    jq
+    poppler-utils
+    _7zz
+    ffmpeg-headless
+    fd
+    imagemagick
+    chafa
+    resvg
+  ];
+  program_directory = interface: dirOf (dirOf interface.program);
+  tool_directories = interfaces: map program_directory (attrValues interfaces);
+  tool_absence = _: interfaces: interfaces == { };
+  tool_bindings = {
+    selectors = {
+      keys = [ "z" ];
+      commands = [ "noop" ];
+      description = null;
+    };
+    navigators = {
+      keys = [ "Z" ];
+      commands = [ "noop" ];
+      description = null;
+    };
+    searchers = {
+      keys = [ "S" ];
+      commands = [ "noop" ];
+      description = null;
+    };
+  };
   configuration_file = cymenixos.generation.directory_file configuration_directory;
   foreign_text = name: readFile (./foreign_code + "/${name}");
   plugin_file =
@@ -246,7 +270,11 @@ let
       (configuration_file "${directory}/LICENSE" "${plugin}/LICENSE")
     ];
   file_chooser_path = ".config/xdg-desktop-portal-termfilechooser/config";
-  file_chooser_portal = xdg-desktop-portal-termfilechooser;
+  file_chooser_backend = {
+    package = xdg-desktop-portal-termfilechooser;
+    name = "termfilechooser";
+    interfaces = [ "org.freedesktop.impl.portal.FileChooser" ];
+  };
   file_chooser_entry =
     package: application:
     let
@@ -268,10 +296,13 @@ in
 adapter {
   port = ports.flavors.applications.files.manager;
   name = "yazi";
-  receivers = [
-    preferences
-    shell
+  realizations = [
+    "applications"
+    "home"
+    "shell"
+    "portals"
   ];
+  kernel_interfaces = [ "linux" ];
   dependencies = {
     players = type.map (type.adapter media.player);
     viewers = type.map (type.adapter images.viewer);
@@ -282,6 +313,9 @@ adapter {
     desktop = type.option (type.adapter desktop);
     prompt = type.option (type.adapter shell.prompt);
     clients = type.map (type.adapter clients);
+    selectors = type.map (type.adapter shell.selection);
+    navigators = type.map (type.adapter shell.navigation);
+    searchers = type.map (type.adapter text.search);
   };
   settings = structure "yazi" {
     package = field type.derivation { default = packages.yazi; };
@@ -289,7 +323,7 @@ adapter {
     preview = field preview { default = { }; };
     openers = field openers { default = { }; };
     plugins = field plugins { default = { }; };
-    file_chooser = field presences { default = "presence"; };
+    file_chooser = field type.boolean { default = true; };
   };
   implementation =
     {
@@ -300,8 +334,17 @@ adapter {
       ...
     }:
     let
-      inherit (settings) package openers plugins;
-      accepted_role = presence: value: if presence == "presence" then value else null;
+      inherit (settings) openers plugins;
+      tools = {
+        inherit (dependencies) selectors navigators searchers;
+      };
+      absent_tools = filterAttrs tool_absence tools;
+      absent_bindings = attrValues (intersectAttrs absent_tools tool_bindings);
+      package = settings.package.override {
+        optionalDeps = runtime_dependencies;
+        extraPackages = concatMap tool_directories (attrValues tools);
+      };
+      accepted_role = acceptance: value: if acceptance then value else null;
       prompt = accepted_role plugins.prompt dependencies.prompt;
       player = accepted_role openers.videos (
         default_application dependencies.players
@@ -352,7 +395,7 @@ adapter {
             "shortcuts"
             alias
           ];
-          expectation = "the name of a directory of the person";
+          expectation = "the name of a directory of the account";
           finding = directory_name;
         };
       shortcut_errors = attrValues (mapAttrs shortcut_error unknown_shortcuts);
@@ -375,8 +418,8 @@ adapter {
       );
       setting_text = ''
         [mgr]
-        show_hidden = ${visibility_values.${listing.hidden_files}}
-        show_symlink = ${visibility_values.${listing.link_targets}}
+        show_hidden = ${boolToString listing.hidden_files}
+        show_symlink = ${boolToString listing.link_targets}
 
         [preview]
         image_delay = ${toString image.delay.milliseconds}
@@ -391,7 +434,7 @@ adapter {
       ++ fragments;
       configuration = writeText "yazi.toml" (concatStrings configuration_texts);
       erasure_bindings = optional (node.deletion == "erasure") erasure_binding;
-      stated_bindings = settings.bindings ++ erasure_bindings;
+      stated_bindings = settings.bindings ++ erasure_bindings ++ absent_bindings;
       binding_texts =
         map binding_text stated_bindings
         ++ role_fragments "client_binding.toml" "@client@" client;
@@ -422,39 +465,46 @@ adapter {
       file_chooser_files = optional terminal_presence (
         file_chooser_entry package terminal
       );
-      file_chooser_programs = optional terminal_presence file_chooser_portal;
+      file_chooser_backends = optional terminal_presence file_chooser_backend;
     in
     {
       errors = theme_concern.errors ++ directory_errors;
-      interface.default = node.default_manager == entries.adapter;
-      interface.application = {
-        inherit command;
-        desktop_entry = "yazi.desktop";
-        media_types = [ "inode/directory" ];
+      interface = {
+        default_selection = node.default_manager == entries.adapter;
+        inherit aliases;
+        application = {
+          inherit command;
+          media_types = [ "inode/directory" ];
+        };
+        realization = {
+          applications = {
+            inherit command;
+            desktop_entry = "yazi.desktop";
+          };
+          home = [
+            {
+              programs = [
+                package
+                explorer_program
+              ]
+              ++ helper_programs
+              ++ clipboard_programs;
+              files = [
+                (configuration_file "yazi.toml" "${configuration}")
+                (configuration_file "keymap.toml" "${bindings}")
+                (configuration_file "init.lua" "${initialization}")
+              ]
+              ++ file_chooser_files
+              ++ plugin_files
+              ++ role_plugins
+              ++ theme_files;
+            }
+          ];
+          shell = [
+            { initialization.body.z_shell = shell_initialization; }
+          ];
+          portals = [ { backends = file_chooser_backends; } ];
+        };
       };
-      contributions = [
-        (contribution preferences {
-          programs = [
-            package
-            explorer_program
-          ]
-          ++ helper_programs
-          ++ clipboard_programs
-          ++ file_chooser_programs;
-          files = [
-            (configuration_file "yazi.toml" "${configuration}")
-            (configuration_file "keymap.toml" "${bindings}")
-            (configuration_file "init.lua" "${initialization}")
-          ]
-          ++ file_chooser_files
-          ++ plugin_files
-          ++ role_plugins
-          ++ theme_files;
-        })
-        (contribution shell {
-          inherit aliases;
-          initialization.body.zsh = shell_initialization;
-        })
-      ];
     };
 }

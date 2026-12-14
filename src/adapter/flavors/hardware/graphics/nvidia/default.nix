@@ -15,7 +15,6 @@ let
   inherit (lib) getExe optional;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     structure
@@ -25,18 +24,11 @@ let
   kernel_module = structure "nvidia kernel module" {
     patches = list_field type.derivation;
   };
-  activation_states = type.enumeration [
-    "activation"
-    "omission"
-  ];
   display = structure "nvidia display" {
-    modesetting = field activation_states { default = "activation"; };
-    framebuffer = field activation_states { default = "activation"; };
+    modesetting = field type.boolean { default = true; };
+    framebuffer = field type.boolean { default = true; };
   };
-  parameter_values = {
-    activation = "1";
-    omission = "0";
-  };
+  parameter_value = state: if state then "1" else "0";
   device_rules = callPackage ./devices { };
   external_platforms = [
     egl-gbm
@@ -64,11 +56,13 @@ in
 adapter {
   port = ports.flavors.hardware.graphics;
   name = "nvidia";
-  receivers = [
-    ports.flavors.startup.kernel
-    ports.flavors.hardware.devices
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "drivers"
+    "devices"
+    "root"
   ];
+  required_realizations = [ "root" ];
   settings = structure "nvidia" {
     branch = field type.text { default = "latest"; };
     kernel_module = field kernel_module { default = { }; };
@@ -111,11 +105,7 @@ adapter {
       persistence_invocation = process.invocation "${driver.bin}/bin/nvidia-smi" [
         "--persistence-mode=1"
       ];
-      persistence_steps = optional persistence (
-        process.step "nvidia_persistence" persistence_invocation {
-          predecessors = [ "kernel_modules" ];
-        }
-      );
+      persistence_invocations = optional persistence persistence_invocation;
       module_set = {
         path = [
           "nvidiaPackages"
@@ -128,41 +118,43 @@ adapter {
     {
       interface = {
         inherit session_variables;
-        vulkan = "presence";
+        vulkan = true;
         commands.load = getExe load_program;
-      };
-      contributions = [
-        (contribution ports.flavors.startup.kernel {
-          parameters = [
-            "nvidia-drm.modeset=${parameter_values.${display.modesetting}}"
-            "nvidia-drm.fbdev=${parameter_values.${display.framebuffer}}"
-          ];
-          modules = {
-            sets = [ module_set ];
-            start = module_names;
-            refusals = refused_modules;
-            configuration = [ "softdep nvidia post: nvidia-uvm" ];
-          };
-        })
-        (contribution ports.flavors.hardware.devices {
-          rules.derivations = [ device_rules ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ driver ] ++ external_platforms ++ i686_programs;
-          package_outputs = [
-            "out"
-            "bin"
-            "firmware"
-          ];
-          inherit session_variables;
-          configuration_files = [
+        realization = {
+          drivers = [
             {
-              path = "/etc/OpenCL/vendors/nvidia.icd";
-              source = "${driver}/etc/OpenCL/vendors/nvidia.icd";
+              parameters = [
+                "nvidia-drm.modeset=${parameter_value display.modesetting}"
+                "nvidia-drm.fbdev=${parameter_value display.framebuffer}"
+              ];
+              modules = {
+                sets = [ module_set ];
+                start = module_names;
+                refusals = refused_modules;
+                configuration = [ "softdep nvidia post: nvidia-uvm" ];
+              };
             }
           ];
-          steps.start = persistence_steps;
-        })
-      ];
+          devices = [ { rules.derivations = [ device_rules ]; } ];
+          root = [
+            {
+              programs = [ driver ] ++ external_platforms ++ i686_programs;
+              package_outputs = [
+                "out"
+                "bin"
+                "firmware"
+              ];
+              inherit session_variables;
+              configuration_files = [
+                {
+                  path = "/etc/OpenCL/vendors/nvidia.icd";
+                  source = "${driver}/etc/OpenCL/vendors/nvidia.icd";
+                }
+              ];
+              phases.transition = persistence_invocations;
+            }
+          ];
+        };
+      };
     };
 }

@@ -14,11 +14,12 @@ each passed as `-O` and inherited by every dataset, such as `compression = "zstd
 mount point `none` and `canmount` off itself, since neither the pool nor a dataset mounts itself,
 and a pool keeps the properties of its creation, so a change of the setting costs an installation.
 
-The adapter contributes the module set of ZFS of nixpkgs, `zfs.kernelModuleAttribute`, to the
-kernel of every flavor, which builds it for its own kernel, the module `zfs` to the start of the
-initramfs and the step `subpool <place>`, which imports the pool without mounting a dataset once
-the devices are ready, retried while a disk has not appeared yet, and `zfs` to the programs of the
-hierarchy.
+The adapter offers its realization in the channels `drivers`, `early`, `root` and `unlocking` of
+the interface linux, the last for every encrypted volume through `src/core/storage`: the module set of ZFS of nixpkgs, `zfs.kernelModuleAttribute`, for the kernel of every
+flavor, which builds it for its own kernel, the module `zfs` for the start of the initramfs and the
+work of the phase `block_device` at the stage `assembly` of its place, which imports the pool
+without mounting a dataset once the devices of the place are present and open, retried while a
+disk has not appeared yet, and `zfs` among the programs of the root.
 
 Its `installation` states `zfs-probe`, which ends with absence where no partition has a member of
 ZFS, with a contradiction where only some have one, where the members form no pool of its name or
@@ -32,7 +33,7 @@ creates the pool where it does not exist and
 refuses a partition that is not empty, `zfs-opening`, which imports the pool where it is not
 imported, and `zfs-closing`, which exports it unless a dataset of it is mounted, such as the root
 or the data at `/mnt/data` of the running system, since a running system never lets go of a pool it
-uses, so `cymenixos install --plan` reads a running machine without disturbing it, and prints
+uses, so `cymenixos install --report` reads a running machine without disturbing it, and prints
 `zfs-closing: <pool> exported` where it exports. For every volume it states `zfs-volume-probe` and
 `zfs-volume-creation`, which find and create the dataset. Every program loads the module `zfs`
 where the running kernel has not loaded it, from the modules of the running system or else from
@@ -40,7 +41,7 @@ the module set of ZFS built for the kernel of nixpkgs, so an installer of Cymeni
 flavor with ZFS.
 
 Its volumes are datasets, so its interface states the `volume_kind` `dataset`, and a volume that
-is `ciphertext`, states a rule of growth or has a subpool below it is an error. Its `growth`, `zfs-growth`,
+is encrypted, states a rule of growth or has a subpool below it is an error. Its `growth`, `zfs-growth`,
 expands every device it receives into the pool with `zpool online -e`, so a pool of ZFS on an
 encrypted volume of LVM grows once the volume and its opening grew, and its `free_space`,
 `zfs-free-space`, prints the free bytes of the pool, by which the reserve of the volume below the
@@ -63,3 +64,19 @@ pool with features beyond it. A pool keeps the compatibility of its creation, so
 setting costs an installation. Its interface states as well its `label`, the name of the pool, which
 GRUB reads as the label of every member of the pool, so GRUB finds boot files on a dataset of the
 pool by the name the machine declares.
+
+Every dataset states its `layers`: those of the device below the pool, followed by the layer of the
+pool for an image without the store, such as the unlocker of `linux_unlocker`, which imports the
+pool from that device with `zpool import -N -f -d`, exports it before the image hands over, and
+calls `zpool` and `zfs` of its part `early_programs`. Its kernel builds ZFS in through
+`copy-builtin` of OpenZFS, with `CRYPTO_DEFLATE`, `EFI_PARTITION` and `PARTITION_ADVANCED`, and the
+programs of autoconf, automake and libtool in the build.
+
+An encrypted place that no selected adapter of the channel `unlocking` reads is an error, since the
+adapter states that channel in `required_realizations`.
+
+It offers in the channel `probes` of the interface `linux` the probe `pool`, the program
+`zfs-pool-probe`, which finds the pool imported with the device of its container among its members,
+`/dev/disk/by-label/<pool>` linked to a member and the link of every member below
+`/dev/disk/by-uuid` linked to that member, so the bootloader finds a pool of boot files by its label
+and its identifier.

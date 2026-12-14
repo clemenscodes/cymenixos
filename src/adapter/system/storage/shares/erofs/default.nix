@@ -2,12 +2,12 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
     storage
     structure
+    type
     ;
   share_invocation =
     tag: directory:
@@ -29,17 +29,14 @@ in
 adapter {
   port = ports.system.storage.shares;
   name = "erofs";
-  receivers = [ ports.flavors.startup.initramfs ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "early" ];
   settings = structure "erofs" {
-    writes = structure.field layers.write_modes { default = "refusal"; };
+    memory_writes = structure.field type.boolean { default = false; };
   };
   implementation =
     { node, settings, ... }:
     {
-      contributions = [
-        (contribution ports.flavors.startup.initramfs (
-          layers.works.${settings.writes} node
-        ))
-      ];
+      interface.realization.early = [ (layers.work settings.memory_writes node) ];
     };
 }

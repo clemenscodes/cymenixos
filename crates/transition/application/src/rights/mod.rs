@@ -5,7 +5,7 @@ use transition_core_permission::principal::Principal;
 
 use crate::Error;
 use crate::composition::Composition;
-use crate::current_generation::CurrentGeneration;
+use crate::current::generation::CurrentGeneration;
 use crate::error::record_error;
 use crate::error::state_error;
 use crate::port::record_reader::RecordReader;
@@ -61,7 +61,7 @@ impl<C: Composition> Rights<C> {
         let CurrentGeneration::Presence { path } = current else {
             return Err(Error::CurrentGenerationAbsence);
         };
-        let manifest_path = record_path(&path, "manifest.json");
+        let manifest_path = record_path(&path, "manifest");
         let manifest = self
             .record_reader
             .try_read_manifest(&manifest_path)
@@ -116,7 +116,7 @@ mod tests {
         };
         let manifest = Manifest::from(manifest_parts);
         let mut records = RecordReaderFixture::default();
-        let manifest_path = format!("{GENERATION}/manifest.json");
+        let manifest_path = format!("{GENERATION}/manifest");
         records.insert_manifest(&manifest_path, manifest);
         let state_store = StateStoreFixture::default();
         if let Some(path) = current_generation {

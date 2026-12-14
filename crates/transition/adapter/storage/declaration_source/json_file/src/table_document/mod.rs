@@ -58,6 +58,7 @@ mod tests {
     use transition_core_storage_size::share::Share;
     use transition_core_storage_size::size::Size;
     use transition_core_storage_table::designation::Designation;
+    use transition_core_storage_table::scheme::carrier::Carrier;
 
     #[test]
     fn a_description_decodes_into_its_table() -> Result<(), Box<dyn core::error::Error>> {
@@ -104,6 +105,20 @@ mod tests {
         let table = Table::try_from(document)?;
 
         assert_eq!(table.reference(), Reference::Label);
+        Ok(())
+    }
+
+    #[test]
+    fn a_description_of_an_entire_disk_decodes_into_the_disk_as_its_carrier()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let text = r#"{"table": "entire_disk", "identifier": "S6B0NL0W000001", "partitions": []}"#;
+        let document: TableDocument = serde_json::from_str(text)?;
+
+        let table = Table::try_from(document)?;
+
+        let carrier = table.scheme().carrier();
+        assert_eq!(carrier, Carrier::Disk);
+        assert_eq!(table.partitions(), []);
         Ok(())
     }
 

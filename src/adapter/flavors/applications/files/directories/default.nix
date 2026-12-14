@@ -7,9 +7,11 @@ let
     structure
     type
     ;
+  inherit (cymenixos.ports.flavors.applications) package_manager;
   inherit (structure) field list_field;
-  inherit (cymenixos.linux.structures.generation) configuration_file;
+  inherit (cymenixos.generation.structures) configuration_file;
   paths = type.map type.text;
+  collection_paths = type.map (type.option type.text);
   default_places = {
     desktop = "Desktop";
     documents = "Documents";
@@ -27,25 +29,19 @@ let
     vector_graphics = "Pictures/svg";
     disk_images = "Public/isos";
     notes = "Documents/notes";
-    programs = ".local/bin";
-    sources = ".local/src";
-  };
-  collection = structure "directory collection" {
-    name = field type.text { };
-    path = field type.text { };
+    programs = null;
+    sources = null;
   };
 in
 port {
   adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
+  dependencies.package_managers = type.map (type.adapter package_manager);
   settings = structure "directories" {
     places = field paths { default = default_places; };
-    collections = field paths { default = default_collections; };
+    collections = field collection_paths { default = default_collections; };
     contents = list_field configuration_file;
-  };
-  reception.structure = structure "directories work" {
-    collections = list_field collection;
   };
   interface = structure "directories interface" {
     paths = field paths { };

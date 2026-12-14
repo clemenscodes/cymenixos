@@ -4,7 +4,7 @@ Every case assembles the shared machine of `src/adapter/flavors/tests/fixture` w
 monitor of the resources of the flavor, with and without a theme, and reads what the home of alice
 receives: the program, the configuration and the theme of btop, the exception of the appearance
 alice states against the flavor bob receives, a value its settings refuse, and no line of the keys
-by default, the keys of vim where the person states them or the keyboard states their style, a
+by default, the keys of vim where the account states them or the keyboard states their style, a
 stated style that wins over the keyboard, the declined keyboard, the error of a style without a
 keyboard, and the desktop entry and the default of its interface.
 

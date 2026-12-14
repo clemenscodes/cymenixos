@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     derivation
-    elemAt
     head
     match
     ;
@@ -22,16 +22,15 @@ let
         type = linux_firmware.settings;
         inherit value;
       };
-      contributions = [ ];
       dependencies = { };
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
-  programs = value: (head (outcome value).contributions).value.programs;
-  initramfs_firmware =
-    value: (elemAt (outcome value).contributions 1).value.firmware;
+  realization = value: (outcome value).interface.realization;
+  programs = value: (head (realization value).root).programs;
+  initramfs_firmware = value: (head (realization value).early).firmware;
   package_name =
     path: head (match "/nix/store/[a-z0-9]+-(.*)-[0-9][^/-]*" "${path}");
   setting_variants =
@@ -45,17 +44,15 @@ let
 in
 [
   {
-    name = "linux_firmware contributes to the hierarchy and to the initramfs";
-    outcome =
-      map (contribution: contribution.receiver.key)
-        (outcome { }).contributions;
+    name = "linux_firmware offers its realization in the channels root and early";
+    outcome = attrNames (realization { });
     expectation = [
-      "flavors.(flavor).base.hierarchy"
-      "flavors.(flavor).startup.initramfs"
+      "early"
+      "root"
     ];
   }
   {
-    name = "the initramfs receives the same packages of firmware as the hierarchy";
+    name = "the initramfs receives the same packages of firmware as the root";
     outcome = initramfs_firmware { packages = [ firmware ]; };
     expectation = [ "${firmware}" ];
   }

@@ -4,12 +4,12 @@ use domain_driven_design_core::value_object::ValueObject;
 
 use crate::container::Container;
 use crate::layer_name::LayerName;
-use crate::partition_number::PartitionNumber;
+use crate::partition_index::PartitionIndex;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PartitionLayerParts {
     pub name: LayerName,
-    pub number: PartitionNumber,
+    pub index: PartitionIndex,
     pub container: Container,
 }
 

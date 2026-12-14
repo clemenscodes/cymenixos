@@ -42,8 +42,8 @@ in
 [
   {
     name = "the region of a flavor is an option";
-    outcome = region.presence.name;
-    expectation = "option";
+    outcome = region.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the adapter of the region costs an activation";

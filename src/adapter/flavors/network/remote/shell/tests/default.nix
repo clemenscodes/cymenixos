@@ -23,10 +23,10 @@ in
     expectation = [ 22 ];
   }
   {
-    name = "a remote shell keeps the host key of Ed25519 by default";
+    name = "a remote shell leaves the place of its host key to its adapter by default";
     outcome = filled.host_key;
     expectation = {
-      file = "/etc/ssh/ssh_host_ed25519_key";
+      file = null;
       comment = null;
     };
   }
@@ -38,16 +38,16 @@ in
   {
     name = "a remote shell refuses every password by default";
     outcome = filled.login;
-    expectation.password = "refusal";
+    expectation.password = false;
   }
   {
     name = "a remote shell that accepts passwords conforms";
-    outcome = errors { login.password = "acceptance"; };
+    outcome = errors { login.password = true; };
     expectation = [ ];
   }
   {
-    name = "a password policy that the port does not name is refused";
-    outcome = errors { login.password = "tolerance"; };
+    name = "a password policy is a boolean, never a text";
+    outcome = errors { login.password = "acceptance"; };
     expectation = [ "type_mismatch" ];
   }
   {

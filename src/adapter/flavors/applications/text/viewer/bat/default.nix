@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -11,8 +10,7 @@ let
   inherit (builtins) readFile;
   inherit (packages) lib writeShellApplication writeText;
   inherit (lib) optionals;
-  inherit (cymenixos.process) program_step;
-  inherit (ports) preferences;
+  inherit (cymenixos.process) invocation;
   palette_template = readFile ./foreign_code/palette.tmTheme;
   theme_files =
     palette:
@@ -35,7 +33,8 @@ in
 adapter {
   port = ports.flavors.applications.text.viewer;
   name = "bat";
-  receivers = [ preferences ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "bat" {
     package = structure.field type.derivation { default = packages.bat; };
   };
@@ -65,22 +64,25 @@ adapter {
         runtimeInputs = [ package ];
         text = "bat cache --build > /dev/null";
       };
-      cache_step = program_step "bat_cache" "${cache_program}/bin/bat-cache" [ ] [ ];
+      cache_invocation = invocation "${cache_program}/bin/bat-cache" [ ];
     in
     {
       inherit (bound_theme_concern) errors;
-      interface.default = node.default_viewer == entries.adapter;
-      interface.application = {
-        command = "bat --color=always";
-        desktop_entry = null;
-        media_types = [ "text/plain" ];
+      interface = {
+        default_selection = node.default_viewer == entries.adapter;
+        application = {
+          command = "bat --color=always";
+          media_types = [ "text/plain" ];
+        };
+        realization = {
+          home = [
+            {
+              programs = [ package ];
+              inherit files;
+              activation = [ cache_invocation ];
+            }
+          ];
+        };
       };
-      contributions = [
-        (contribution preferences {
-          programs = [ package ];
-          inherit files;
-          activation.steps = [ cache_step ];
-        })
-      ];
     };
 }

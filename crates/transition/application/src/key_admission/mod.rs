@@ -1,7 +1,7 @@
 pub mod parts;
 
 use crate::Error;
-use crate::current_generation::CurrentGeneration;
+use crate::current::generation::CurrentGeneration;
 use crate::port::state_store::StateStore;
 use crate::port::storage::declaration_source::DeclarationSource;
 use crate::port::storage::layer_tool::LayerTool;
@@ -116,7 +116,7 @@ mod tests {
     fn an_admission_runs_the_addition_of_the_current_generation() {
         let enrollment = Enrollment::from(EnrollmentParts {
             cards: Vec::new(),
-            passphrase_source: None,
+            passphrase: None,
             firmware_source: None,
             addition: Tool::from(ADDITION),
         });

@@ -9,13 +9,13 @@ let
     ;
 in
 port {
-  adapters = cardinality.required;
+  adapters = cardinality.optional;
   adapter_cost = cost.installation;
   markers = [ cymenixos.authority.machine_marker ];
   interface = structure "firmware platform" {
     start = structure.field (type.enumeration [
       "boot_sector"
-      "grub_configuration"
+      "menu_file"
       "efi_application"
       "kernel_payload"
     ]) { };

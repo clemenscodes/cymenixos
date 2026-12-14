@@ -1,9 +1,8 @@
-{ module_system }:
+{ module_system, tree_fixture }:
 let
   inherit (builtins) filter head;
   inherit (module_system) reference structure type;
   inherit (structure) field;
-  fixture = import ../../tree/tests/fixture { inherit module_system; };
   host = structure "host" { };
   package_manager = structure "package manager" {
     included_files = structure.list_field type.text;
@@ -13,7 +12,9 @@ let
     }) { default = { }; };
   };
   bootloader_presence = node: node.key == "system.startup.bootloader";
-  bootloader = head (filter bootloader_presence (reference.offer fixture.tree));
+  bootloader = head (
+    filter bootloader_presence (reference.offer tree_fixture.tree)
+  );
   setting_path = setting: setting.path;
   adapter_name = adapter: adapter.name;
   grub = head bootloader.adapters;
@@ -93,9 +94,9 @@ in
     };
   }
   {
-    name = "an adapter of the offer names its description, the ports it needs and those it feeds";
+    name = "an adapter of the offer names its description, the ports it needs and its channels";
     outcome = {
-      inherit (grub) description dependencies receivers;
+      inherit (grub) description dependencies realizations;
     };
     expectation = {
       description = "GRUB.";
@@ -103,19 +104,43 @@ in
         "flavors.(flavor)"
         "flavors.(flavor).startup.kernel"
       ];
-      receivers = [ "flavors.(flavor).startup.init" ];
+      realizations = [ "init" ];
     };
   }
   {
+    name = "an adapter of the offer names no port for a dependency on realizations";
+    outcome =
+      let
+        reader = {
+          description = null;
+          settings = structure "reader" { };
+          dependencies = {
+            kernel = type.adapter bootloader;
+            realizations.root = type.realizations "root" host;
+          };
+          realizations = [ ];
+        };
+        reader_tree.nodes.reader = {
+          key = "reader";
+          path = [ "reader" ];
+          variant = "scope";
+          description = null;
+          adapters = { inherit reader; };
+        };
+      in
+      (head (head (reference.offer reader_tree)).adapters).dependencies;
+    expectation = [ "system.startup.bootloader" ];
+  }
+  {
     name = "the offer leaves out the root of the tree";
-    outcome = filter (node: node.path == [ ]) (reference.offer fixture.tree);
+    outcome = filter (node: node.path == [ ]) (reference.offer tree_fixture.tree);
     expectation = [ ];
   }
   {
     name = "a machine names every instance of a node with its adapter and the origin of its values";
     outcome =
       let
-        bootloader_node = fixture.tree.nodes."system/startup/bootloader";
+        bootloader_node = tree_fixture.tree.nodes."system/startup/bootloader";
         instance = menu_timeout: entry: {
           path = [
             "system"
@@ -135,7 +160,7 @@ in
         machine_bootloader = head (
           filter bootloader_presence (
             reference.machine {
-              inherit (fixture) tree;
+              inherit (tree_fixture) tree;
               inherit instances;
             }
           )
@@ -166,6 +191,56 @@ in
             origin = "default";
           }
         ];
+      }
+    ];
+  }
+  {
+    name = "a machine describes only the nodes it uses, their scopes and their selected adapters";
+    outcome =
+      let
+        bootloader_node = tree_fixture.tree.nodes."system/startup/bootloader";
+        machine_nodes = reference.machine {
+          inherit (tree_fixture) tree;
+          instances = [
+            {
+              path = [
+                "system"
+                "startup"
+                "bootloader"
+              ];
+              entry_names = { };
+              inherit (bootloader_node) port;
+              adapter = bootloader_node.adapters.grub;
+              node = { };
+              settings = { };
+            }
+          ];
+        };
+        node_summary = node: {
+          inherit (node) path;
+          adapters = map adapter_name node.adapters;
+        };
+      in
+      map node_summary machine_nodes;
+    expectation = [
+      {
+        path = [ "system" ];
+        adapters = [ ];
+      }
+      {
+        path = [
+          "system"
+          "startup"
+        ];
+        adapters = [ ];
+      }
+      {
+        path = [
+          "system"
+          "startup"
+          "bootloader"
+        ];
+        adapters = [ "grub" ];
       }
     ];
   }

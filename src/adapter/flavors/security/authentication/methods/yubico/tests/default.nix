@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    filter
     head
     match
     parseDrvName
@@ -29,21 +29,14 @@ let
   yielded =
     settings:
     yubico.implementation {
-      node = {
-        services = [ "login" ];
-        position = 2;
-      };
+      node.purposes = [ "elevation" ];
       settings = fill settings;
-      contributions = [ ];
     };
-  receiver_key = contribution: contribution.receiver.key;
-  receiving = key: contribution: receiver_key contribution == key;
   value_for =
-    settings: key:
-    (head (filter (receiving key) (yielded settings).contributions)).value;
-  stack_key = "flavors.(flavor).security.authentication.stack";
-  hierarchy_key = "flavors.(flavor).base.hierarchy";
-  stack_factor = settings: head (value_for settings stack_key).factors;
+    settings: channel: head (yielded settings).interface.realization.${channel};
+  stack_channel = "authentication";
+  root_channel = "root";
+  stack_factor = settings: head (value_for settings stack_channel).factors;
   client = {
     identifier = "16";
     registrations = [
@@ -65,8 +58,8 @@ let
   response_factor = stack_factor { mode = "challenge_response"; };
   store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
   package_name = package: (parseDrvName (store_name "${package}")).name;
-  hierarchy = value_for { } hierarchy_key;
-  client_hierarchy = value_for client_settings hierarchy_key;
+  root_work = value_for { } root_channel;
+  client_root_work = value_for client_settings root_channel;
 in
 [
   {
@@ -97,33 +90,41 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "yubico contributes to the stack and the hierarchy";
-    outcome = map receiver_key (yielded { }).contributions;
+    name = "yubico offers its realization in the channels authentication and root";
+    outcome = attrNames (yielded { }).interface.realization;
     expectation = [
-      stack_key
-      hierarchy_key
+      stack_channel
+      root_channel
     ];
   }
   {
-    name = "the factor of a client of yubico names its client, its servers and its file of keys";
-    outcome = {
-      inherit (client_factor) kind kinds;
-    };
-    expectation = {
-      kind = "yubico_otp";
-      kinds.yubico_otp = {
-        mode = "client";
-        client = {
-          identifier = "16";
-          inherit (client) servers;
-          key_file = "/etc/yubikey_mappings";
-        };
-      };
-    };
+    name = "the module of a client of yubico names its client, its file of keys and its servers";
+    outcome = client_factor.modules.pam.arguments;
+    expectation = [
+      "mode=client"
+      "id=16"
+      "authfile=/etc/yubikey_mappings"
+      "urllist=https://verification.example/wsapi/2.0/verify"
+    ];
   }
   {
-    name = "the factor of yubico names pam_yubico of its package as its module";
-    outcome = baseNameOf (stack_factor client_settings).module;
+    name = "a client of yubico that names no servers leaves those of yubico";
+    outcome =
+      (stack_factor {
+        mode = "client";
+        client = client // {
+          servers = [ ];
+        };
+      }).modules.pam.arguments;
+    expectation = [
+      "mode=client"
+      "id=16"
+      "authfile=/etc/yubikey_mappings"
+    ];
+  }
+  {
+    name = "the factor of yubico offers pam_yubico of its package as its module of pam";
+    outcome = baseNameOf client_factor.modules.pam.path;
     expectation = "pam_yubico.so";
   }
   {
@@ -155,36 +156,28 @@ in
   }
   {
     name = "a client places the identifiers of the keys of every account in its file";
-    outcome = map (file: file.path) client_hierarchy.configuration_files;
+    outcome = map (file: file.path) client_root_work.configuration_files;
     expectation = [ "/etc/yubikey_mappings" ];
   }
   {
     name = "a challenge response places no file of keys";
     outcome =
-      (value_for { mode = "challenge_response"; } hierarchy_key).configuration_files;
+      (value_for { mode = "challenge_response"; } root_channel).configuration_files;
     expectation = [ ];
   }
   {
-    name = "the factor of a challenge response of yubico states its mode and no client";
-    outcome = response_factor.kinds.yubico_otp;
-    expectation = {
-      mode = "challenge_response";
-      client = null;
-    };
+    name = "the module of a challenge response of yubico states its mode and no client";
+    outcome = response_factor.modules.pam.arguments;
+    expectation = [ "mode=challenge-response" ];
   }
   {
-    name = "the factor of yubico takes the services and the position of its node";
-    outcome = {
-      inherit (client_factor) services position;
-    };
-    expectation = {
-      services = [ "login" ];
-      position = 2;
-    };
+    name = "the factor of yubico takes the purposes of its node";
+    outcome = client_factor.purposes;
+    expectation = [ "elevation" ];
   }
   {
-    name = "yubico hands the hierarchy the package yubico-pam";
-    outcome = map package_name hierarchy.programs;
+    name = "yubico offers the root the package yubico-pam";
+    outcome = map package_name root_work.programs;
     expectation = [ "yubico-pam" ];
   }
 ]

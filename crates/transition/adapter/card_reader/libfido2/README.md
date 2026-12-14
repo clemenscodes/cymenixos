@@ -1,7 +1,7 @@
 # libfido2
 
 The adapter `libfido2` of the port `CardReader` of the family `transition`: it asks the cards of
-FIDO2 of the person through the programs of libfido2, the cards plugged into this machine and the
+FIDO2 of the owner through the programs of libfido2, the cards plugged into this machine and the
 cards plugged into every machine that forwards its cards here.
 
 ## The cards here
@@ -10,7 +10,7 @@ cards plugged into every machine that forwards its cards here.
 card at the same time, one program for each card, for the hmac-secret of the resident credential of
 the relying party for the salt of the challenge, with a client data hash of 32 zero bytes, since the
 assertion only serves its hmac-secret; the sixth line of every assertion is that secret. So the
-person touches the cards in any order, and a card that is not touched ends its own assertion once
+owner touches the cards in any order, and a card that is not touched ends its own assertion once
 its window for the touch closes. A card that does not answer is skipped. With the gathering `Race`,
 the first card that yields a secret ends the assertions of every other card, since any one card
 opens the disks, and with `Collection` the adapter waits for every card and takes the secret of
@@ -48,9 +48,9 @@ With the reach `Everywhere`, every other request, the adapter races the cards he
 of every machine that forwards its cards to this one: a machine is every name below
 `$XDG_RUNTIME_DIR/gnupg-remote` whose `S.gpg-agent` is a socket and every name below
 `$XDG_RUNTIME_DIR/p11-kit-remote` whose `pkcs11` is a socket, the sockets that the session of the
-person on that machine forwards while it reaches this one. The adapter reaches the machine as `ssh
+account on that machine forwards while it reaches this one. The adapter reaches the machine as `ssh
 <name>`, the name of the directory as the host, with `BatchMode=yes`, the configuration of SSH of
-the person and the account it names, and runs `cymenixos card secret --relying-party <relying party>
+the account and the account it names, and runs `cymenixos card secret --relying-party <relying party>
 --salt <salt>`, with `--creation` where the absence is `Creation` and `--collection` where the
 gathering is `Collection`, or `cymenixos card credential
 --relying-party <relying party>` there, which needs `cymenixos` in the path of that session. A word
@@ -59,13 +59,13 @@ is an error, since the request reaches the machine unquoted. The machine prints 
 line `cymenixos: secret <secret>`.
 
 The cards here answer in a thread of the request itself, so `fido2-cred` keeps the terminal of the
-person. With the gathering `Race`, which the unlocking uses, the first place that yields at least
+account. With the gathering `Race`, which the unlocking uses, the first place that yields at least
 one secret wins. The adapter then stops the others: it
 sends `SIGTERM` to every program of libfido2 it runs here and stops every request of the port
 `PassphraseSource` that still waits for a PIN here, and it closes the standard input of every
 session of SSH that has not ended, which ends the request on that machine. With the gathering
 `Collection`, which the enrollment, the deployment and the admission use, and for every request for
 a credential, it waits for every place and takes the secrets of every place that answers, in the
-order of the places and each secret once, so every card reachable from the person receives the
+order of the places and each secret once, so every card reachable from the owner receives the
 credential and yields its key. Where only the cards here are reachable, nothing races. Where no
 place answers, the error names every place.

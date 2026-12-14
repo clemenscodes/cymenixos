@@ -1,10 +1,10 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins) match;
-  inherit (cymenixos)
-    contribution
-    ;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   desktop = {
     adapter = "hyprland";
     authentication.adapter = "polkit_kde_agent";
@@ -14,25 +14,21 @@ let
     key = "desktop.authentication";
     flavor = fixture.desktop_flavor desktop;
   };
-  values = path: contribution.values path agent.contributions;
-  prompt_name = agent.interface.passphrase_prompt.pname;
+  agent_adapter =
+    cymenixos.tree.nodes."flavors/session/desktop/authentication".adapters.polkit_kde_agent;
   program_pattern = ".*-polkit-kde-agent-1-.*/libexec/polkit-kde-authentication-agent-1";
   program_presence = command: match program_pattern command != null;
 in
 [
   {
-    name = "the agent of KDE starts with the desktop of alice";
-    outcome = map program_presence (values [ "start_commands" ]);
-    expectation = [ true ];
+    name = "the agent of KDE is the agent its interface offers the desktop of alice";
+    outcome = program_presence agent.interface.agent;
+    expectation = true;
   }
   {
-    name = "the agent of KDE is no service of the account services";
-    outcome = values [
-      "session"
-      "services"
-      "graphical_session"
-    ];
-    expectation = [ ];
+    name = "the agent of KDE offers Linux nothing, so it is no service of the account services";
+    outcome = agent.realization;
+    expectation = null;
   }
   {
     name = "an instance of the agent of KDE has no errors";
@@ -40,8 +36,8 @@ in
     expectation = [ ];
   }
   {
-    name = "the agent of KDE offers the pinentry of Qt as the prompt of a passphrase";
-    outcome = prompt_name;
-    expectation = "pinentry-qt";
+    name = "the agent of KDE declares no settings of its own";
+    outcome = agent_adapter.settings.fields;
+    expectation = { };
   }
 ]

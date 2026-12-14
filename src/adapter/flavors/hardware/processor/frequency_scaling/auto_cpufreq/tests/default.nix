@@ -1,9 +1,9 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     concatStringsSep
     elemAt
-    filter
     head
     match
     ;
@@ -17,28 +17,20 @@ let
   outcome = auto_cpufreq.implementation {
     node = { };
     inherit settings;
-    contributions = [ ];
     dependencies = { };
     collection = { };
     entries = { };
     manifest = { };
     context = { };
   };
-  receiver_key = contribution: contribution.receiver.key;
-  receiver_match = key: contribution: receiver_key contribution == key;
-  port_key = key: "flavors.(flavor).${key}";
-  received_value =
-    key:
-    let
-      matches = filter (receiver_match (port_key key)) outcome.contributions;
-    in
-    (head matches).value;
+  inherit (outcome.interface) realization;
+  received_value = channel: head realization.${channel};
   store_parts =
     path: match "/nix/store/[a-z0-9]+-(.*)-[0-9][^/-]*(/.*)?" "${path}";
   package_file = path: elemAt (store_parts path) 1;
   package_root = path: head (match "(/nix/store/[a-z0-9]+-[^/]+).*" "${path}");
   argument_text = argument: argument.text;
-  service = head (received_value "startup.init").services;
+  service = head (received_value "services").services;
   bin_pattern = package: "/nix/store/[a-z0-9]+-${package}-[^/]+/bin";
   path_pattern = concatStringsSep ":" (
     map bin_pattern [
@@ -59,11 +51,12 @@ let
 in
 [
   {
-    name = "auto_cpufreq contributes to the init and the hierarchy";
-    outcome = map receiver_key outcome.contributions;
+    name = "auto_cpufreq offers its realization in the channels probes, services and root";
+    outcome = attrNames realization;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).base.hierarchy"
+      "probes"
+      "root"
+      "services"
     ];
   }
   {
@@ -82,7 +75,7 @@ in
     outcome = {
       same_package =
         package_root service.invocation.program
-        == package_root (head (received_value "base.hierarchy").programs);
+        == package_root (head (received_value "root").programs);
       file = package_file service.invocation.program;
     };
     expectation = {
@@ -102,7 +95,7 @@ in
   }
   {
     name = "auto_cpufreq writes no configuration by default";
-    outcome = (received_value "base.hierarchy").configuration_files;
+    outcome = (received_value "root").configuration_files;
     expectation = [ ];
   }
   {
@@ -115,23 +108,22 @@ in
             type = auto_cpufreq.settings;
             value.power_sources.battery = {
               governor = "powersave";
-              turbo = "omission";
+              turbo = false;
             };
           };
-          contributions = [ ];
           dependencies = { };
           collection = { };
           entries = { };
           manifest = { };
           context = { };
         };
-        hierarchy = (elemAt declared.contributions 1).value;
+        root_work = head declared.interface.realization.root;
       in
-      map (file: file.path) hierarchy.configuration_files;
+      map (file: file.path) root_work.configuration_files;
     expectation = [ "/etc/auto-cpufreq.conf" ];
   }
   {
-    name = "a turbo that auto_cpufreq guesses is no mode";
+    name = "a turbo that is no boolean is a type mismatch";
     outcome = setting_variants { power_sources.charger.turbo = "guess"; };
     expectation = [ "type_mismatch" ];
   }

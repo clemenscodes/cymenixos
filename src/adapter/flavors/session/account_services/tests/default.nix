@@ -5,6 +5,7 @@ let
     type
     ;
   account_services = import ../. { inherit cymenixos; };
+  runit = import ../runit { inherit cymenixos; };
   marker_name = marker: marker.name;
   errors =
     stated_type: value:
@@ -22,8 +23,8 @@ in
 [
   {
     name = "the services of the accounts are an option";
-    outcome = account_services.presence.name;
-    expectation = "option";
+    outcome = account_services.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the services of the accounts needs a reboot";
@@ -37,15 +38,14 @@ in
   }
   {
     name =
-      "the services of the accounts read the home of every user through the"
-      + " contributions to the preferences";
+      "the services of the accounts of runit read the home of every user from the"
+      + " channel home";
     outcome = {
-      inherit (account_services.dependencies.preferences) variant;
-      port = account_services.dependencies.preferences.port.key;
+      inherit (runit.dependencies.realizations.home) variant channel;
     };
     expectation = {
-      variant = "reception";
-      port = "preferences.(user)";
+      variant = "realizations";
+      channel = "home";
     };
   }
   {
@@ -55,12 +55,12 @@ in
   }
   {
     name = "the services of the accounts need no work to receive";
-    outcome = errors account_services.reception.structure { };
+    outcome = errors cymenixos.linux.structures.channels.account_services { };
     expectation = [ ];
   }
   {
     name = "the services of accounts receive a login and a graphical session";
-    outcome = errors account_services.reception.structure {
+    outcome = errors cymenixos.linux.structures.channels.account_services {
       services = {
         login = [ service ];
         graphical_session = [ service ];
@@ -70,21 +70,21 @@ in
   }
   {
     name = "a service of an account without its invocation misses a field";
-    outcome = errors account_services.reception.structure {
+    outcome = errors cymenixos.linux.structures.channels.account_services {
       services.login = [ { name = "agent"; } ];
     };
     expectation = [ "field_absence" ];
   }
   {
     name = "a service of the graphical session that is no map is a mismatch";
-    outcome = errors account_services.reception.structure {
+    outcome = errors cymenixos.linux.structures.channels.account_services {
       services.graphical_session = [ "agent" ];
     };
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the account services depend on the login, which may be absent";
+    name = "the account services depend on no login, whose runtime directories a system knows";
     outcome = account_services.dependencies ? login;
-    expectation = true;
+    expectation = false;
   }
 ]

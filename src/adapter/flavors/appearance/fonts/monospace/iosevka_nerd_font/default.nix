@@ -9,7 +9,7 @@ appearance.font_adapter {
   package = packages.nerd-fonts.iosevka;
   file = "share/fonts/truetype/NerdFonts/Iosevka/IosevkaNerdFontMono-Regular.ttf";
   features = {
-    ligatures = "presence";
-    icons = "presence";
+    ligatures = true;
+    icons = true;
   };
 }

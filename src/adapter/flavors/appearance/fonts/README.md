@@ -1,7 +1,7 @@
 # Fonts
 
 The port `flavors.(flavor).appearance.fonts`: the fonts every program of a flavor shows, defined
-once, so a person who changes a font changes it for every program. A font serves a use, and every
+once, so an account that changes a font changes it for every program. A font serves a use, and every
 use is a port of its own below this one, whose adapter is the family of the font: `text`, the
 font of text, `monospace`, the font of code and of terminals, `symbols`, the font of symbols
 and emoji, and `serif`, the font of text with serifs. A program names the use it needs and reads its family and its size there.

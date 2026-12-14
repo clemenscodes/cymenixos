@@ -22,8 +22,8 @@ let
     size = field size { default = { }; };
   };
   region = structure "android region" {
-    locale = field locale_exception { default = { }; };
-    time_zone = field time_zone_exception { default = { }; };
+    locale = field (type.option locale_exception) { default = { }; };
+    time_zone = field (type.option time_zone_exception) { default = { }; };
   };
 in
 port {

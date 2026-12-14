@@ -1,10 +1,5 @@
-recognition="$1"
-start="$2"
-stop="$3"
-case "$recognition" in
-  firmware) modprobe thinkpad_acpi ;;
-  assertion) modprobe thinkpad_acpi force_load=1 ;;
-esac
+start="$1"
+stop="$2"
 battery_count=0
 for battery in /sys/class/power_supply/BAT*; do
   if [ ! -e "$battery" ]; then

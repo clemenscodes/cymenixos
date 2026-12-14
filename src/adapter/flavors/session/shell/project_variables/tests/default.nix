@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     cost
-    presence
     type
     ;
   port = import ../. { inherit cymenixos; };
@@ -28,8 +27,8 @@ in
   }
   {
     name = "a flavor may leave the loading of project variables out";
-    outcome = port.presence;
-    expectation = presence.option;
+    outcome = port.adapters.name;
+    expectation = "optional";
   }
   {
     name = "the loading of project variables has no entries";
@@ -42,14 +41,8 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the loading of project variables receives and offers nothing";
-    outcome = {
-      inherit (port) reception;
-      inherit (port.interface) fields;
-    };
-    expectation = {
-      reception = null;
-      fields = { };
-    };
+    name = "the loading of project variables offers nothing";
+    outcome = port.interface.fields;
+    expectation = { };
   }
 ]

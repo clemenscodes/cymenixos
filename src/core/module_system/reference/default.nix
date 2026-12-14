@@ -2,17 +2,20 @@
 let
   inherit (builtins)
     attrNames
+    concatMap
     concatStringsSep
     elem
     elemAt
     filter
     foldl'
+    genList
     genericClosure
     groupBy
     hasAttr
     isAttrs
     length
     lessThan
+    listToAttrs
     map
     sort
     ;
@@ -24,7 +27,6 @@ let
   port_variants = [
     "adapter"
     "collection"
-    "reception"
     "enclosing"
   ];
   chain_item = depth: stated_type: {
@@ -79,7 +81,7 @@ let
     else
       null;
   presence_step =
-    found: name: if found == null then null else value_step found.inner name;
+    lookup: name: if lookup == null then null else value_step lookup.inner name;
   value_lookup = value: path: foldl' presence_step { inner = value; } path;
   field_item = parent_path: fields: name: {
     key = concatStringsSep "." (parent_path ++ [ name ]);
@@ -112,13 +114,13 @@ let
       record =
         item:
         let
-          found = value_lookup defaults item.path;
+          lookup = value_lookup defaults item.path;
         in
         {
           inherit (item) path;
           type = type_text item.field.type;
-          default = if found == null then null else found.inner;
-          required = found == null;
+          default = if lookup == null then null else lookup.inner;
+          required = lookup == null;
         };
     in
     map record leaves;
@@ -141,7 +143,9 @@ let
         startSet = map (dependency_item [ ] dependencies) (attrNames dependencies);
         operator = dependency_children;
       };
-      leaves = sort key_order (filter type_presence items);
+      port_place_presence =
+        item: type_presence item && elem (last_type item.value).variant port_variants;
+      leaves = sort key_order (filter port_place_presence items);
       leaf_key = item: dependency_key item.value;
     in
     map leaf_key leaves;
@@ -150,17 +154,16 @@ let
     node: name:
     let
       adapter = node.adapters.${name};
-      receiver_key = receiver: receiver.key;
     in
     {
       inherit name;
       inherit (adapter) description;
       settings = setting_records adapter.settings;
       dependencies = dependency_keys adapter.dependencies;
-      receivers = map receiver_key adapter.receivers;
+      inherit (adapter) realizations;
     };
   node_record =
-    node:
+    node: adapter_names:
     let
       port_settings =
         if port_presence node then setting_records node.port.settings else [ ];
@@ -178,20 +181,27 @@ let
       cost = if port_presence node then node.port.adapter_cost.name else null;
       settings = port_settings;
       collection = collection_settings;
-      adapters = map (adapter_record node) (attrNames node.adapters);
+      adapters = map (adapter_record node) adapter_names;
     };
   root_absence = node: node.path != [ ];
   path_order =
     left: right:
     lessThan (concatStringsSep "/" left.path) (concatStringsSep "/" right.path);
-  offer =
+  tree_nodes =
     tree:
-    let
-      nodes = filter root_absence (
-        map (name: tree.nodes.${name}) (attrNames tree.nodes)
-      );
-    in
-    map node_record (sort path_order nodes);
+    sort path_order (
+      filter root_absence (map (name: tree.nodes.${name}) (attrNames tree.nodes))
+    );
+  offered_record = node: node_record node (attrNames node.adapters);
+  offer = tree: map offered_record (tree_nodes tree);
+  name_set =
+    names:
+    listToAttrs (
+      map (name: {
+        inherit name;
+        value = true;
+      }) names
+    );
   origin_text =
     record: value:
     if !record.required && value == record.default then
@@ -201,8 +211,8 @@ let
   value_record =
     owner: values: record:
     let
-      found = value_lookup values record.path;
-      value = if found == null then null else found.inner;
+      lookup = value_lookup values record.path;
+      value = if lookup == null then null else lookup.inner;
     in
     {
       inherit (record) path;
@@ -232,10 +242,33 @@ let
     let
       port_key = instance: instance.port.key;
       groups = groupBy port_key instances;
-      node_instances = node: map instance_record (groups.${node.key} or [ ]);
-      described = node: node // { instances = node_instances node; };
+      nodes = tree_nodes tree;
+      node_instances = node: groups.${node.key} or [ ];
+      instance_presence = node: hasAttr node.key groups;
+      path_text = concatStringsSep "/";
+      prefix_texts =
+        node:
+        let
+          prefix_text = count: path_text (genList (elemAt node.path) (count + 1));
+        in
+        genList prefix_text (length node.path);
+      used_paths = name_set (concatMap prefix_texts (filter instance_presence nodes));
+      use_presence = node: hasAttr (path_text node.path) used_paths;
+      selected_name = instance: instance.adapter.name;
+      selection_presence = instance: instance.adapter != null;
+      selected_names =
+        node:
+        attrNames (
+          name_set (map selected_name (filter selection_presence (node_instances node)))
+        );
+      used_record =
+        node:
+        node_record node (selected_names node)
+        // {
+          instances = map instance_record (node_instances node);
+        };
     in
-    map described (offer tree);
+    map used_record (filter use_presence nodes);
 in
 {
   inherit

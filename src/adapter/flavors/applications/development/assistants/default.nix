@@ -4,33 +4,26 @@ let
     cardinality
     cost
     port
-    ports
     structure
     type
     ;
-  inherit (structure) field option_field;
+  inherit (structure) field list_field;
   inherit (cymenixos.process.structures) invocation;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
+  label = structure "assistant label" {
+    name = field type.text { };
+    agent = field type.text { };
+    program = field type.text { };
+  };
 in
 port {
   adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
-  dependencies = {
-    theme = type.option (type.adapter ports.flavors.appearance.theme);
-    notifications = type.option (
-      type.adapter ports.flavors.session.desktop.notifications
-    );
-  };
   settings = structure "assistant" {
-    appearance = field cymenixos.appearance.structures.exception { default = { }; };
     instructions = field (type.option type.text) { default = null; };
-    notifications = option_field presences;
   };
   interface = structure "assistant interface" {
     agent_server = field (type.option invocation) { default = null; };
+    labels = list_field label;
   };
 }

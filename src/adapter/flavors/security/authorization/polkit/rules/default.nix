@@ -29,17 +29,16 @@ let
       "true"
     else
       permission.condition.composition predicate_composers condition;
-  confirmation_results = {
-    omission = "polkit.Result.AUTH_SELF";
-    retention = "polkit.Result.AUTH_SELF_KEEP";
-  };
+  confirmation_result =
+    retention:
+    if retention then "polkit.Result.AUTH_SELF_KEEP" else "polkit.Result.AUTH_SELF";
   result_text =
     retention: condition:
     let
       variant_names = permission.condition.variant_names condition;
       confirmation = elem "authentication" variant_names;
     in
-    if confirmation then confirmation_results.${retention} else "polkit.Result.YES";
+    if confirmation then confirmation_result retention else "polkit.Result.YES";
   identity_test =
     identities:
     if identities == null then

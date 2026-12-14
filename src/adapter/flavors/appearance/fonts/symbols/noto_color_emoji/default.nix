@@ -9,7 +9,7 @@ appearance.font_adapter {
   package = packages.noto-fonts-color-emoji;
   file = "share/fonts/noto/NotoColorEmoji.ttf";
   features = {
-    ligatures = "absence";
-    icons = "absence";
+    ligatures = false;
+    icons = false;
   };
 }

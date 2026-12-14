@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) filter head match;
+  inherit (builtins) head match;
   zfs = import ../. {
     cymenixos = cymenixos // {
       packages = cymenixos.packages // {
@@ -16,13 +16,12 @@ let
     };
   plain_device = {
     path = "PARTUUID=5f39a1fb";
-    step = null;
     firmware_drivers = [ ];
   };
-  path_step = entry: name: { inherit entry name; };
+  path_segment = entry: name: { inherit entry name; };
   outcome =
     {
-      encryption ? "plaintext",
+      encryption ? false,
       setting_values ? { },
       container_device ? plain_device,
     }:
@@ -34,8 +33,8 @@ let
         partition = "vault";
       };
       entry_path = [
-        (path_step "pool" "system")
-        (path_step "partition" "vault")
+        (path_segment "pool" "system")
+        (path_segment "partition" "vault")
       ];
       dependencies = {
         pool.devices.vault = container_device;
@@ -43,7 +42,7 @@ let
         volumes.entries.boot = {
           size = null;
           growth = null;
-          encryption = "plaintext";
+          encryption = false;
         };
         enclosing = null;
       };
@@ -62,16 +61,31 @@ let
         };
       };
     }).interface.installation.creation;
-  hierarchy_value =
-    result:
-    let
-      hierarchy_presence =
-        contribution: contribution.receiver.key == "flavors.(flavor).base.hierarchy";
-    in
-    (head (filter hierarchy_presence result.contributions)).value;
+  root_value = result: head result.interface.realization.root;
   presence = pattern: text: match pattern text != null;
 in
 [
+  {
+    name = "a zfs offers the channels drivers, root, early, unlocking and probes of linux";
+    outcome = {
+      inherit (zfs) realizations kernel_interfaces;
+      inherit (zfs) required_realizations;
+    };
+    expectation = {
+      realizations = [
+        "drivers"
+        "root"
+        "early"
+        "unlocking"
+        "probes"
+      ];
+      kernel_interfaces = [ "linux" ];
+      required_realizations = [
+        "root"
+        "unlocking"
+      ];
+    };
+  }
   {
     name =
       "a dataset of a pool on a plaintext partition is seen by the firmware through the drivers "
@@ -105,8 +119,7 @@ in
   {
     name = "a dataset of a pool on a ciphertext partition is seen by no firmware";
     outcome =
-      (outcome { encryption = "ciphertext"; })
-      .interface.devices.boot.firmware_drivers;
+      (outcome { encryption = true; }).interface.devices.boot.firmware_drivers;
     expectation = null;
   }
   {
@@ -117,9 +130,7 @@ in
       inherit (grub.interface) compatibility;
       creation = presence ".*zpool create .*-o compatibility=grub .*" grub_creation;
       file = presence ".*install -D --mode=0644 .*/etc/zfs/compatibility.d/grub.*" grub_creation;
-      configuration =
-        map (file: file.path)
-          (hierarchy_value grub).configuration_files;
+      configuration = map (file: file.path) (root_value grub).configuration_files;
     };
     expectation = {
       compatibility = "grub";
@@ -157,7 +168,7 @@ in
     outcome = {
       inherit (plain.interface) compatibility;
       creation = presence ".*compatibility.*" plain.interface.installation.creation;
-      configuration = (hierarchy_value plain).configuration_files;
+      configuration = (root_value plain).configuration_files;
     };
     expectation = {
       compatibility = null;
@@ -193,6 +204,73 @@ in
       search = true;
       listing = true;
       comparison = true;
+    };
+  }
+  {
+    name =
+      "every dataset names the layers below its device and the import of its pool from that"
+      + " device in an image without the store, whose kernel builds ZFS in";
+    outcome =
+      let
+        layers =
+          (outcome {
+            container_device = plain_device // {
+              layers = [ { opening = "below"; } ];
+            };
+          }).interface.devices.boot.layers;
+        layer = builtins.elemAt layers 1;
+      in
+      {
+        lower_opening = (head layers).opening;
+        inherit (layer) opening closing;
+        programs = map baseNameOf layer.programs;
+        inherit (layer.kernel) options;
+        integration =
+          match ".*copy-builtin \"[$]kernel_tree\".*" (head layer.kernel.integrations)
+          != null;
+      };
+    expectation = {
+      lower_opening = "below";
+      opening = "zpool import -N -f -d 'PARTUUID=5f39a1fb' system\n";
+      closing = "zpool export system\n";
+      programs = [
+        "zpool"
+        "zfs"
+      ];
+      options = [
+        "CRYPTO_DEFLATE"
+        "EFI_PARTITION"
+        "PARTITION_ADVANCED"
+        "ZFS"
+      ];
+      integration = true;
+    };
+  }
+  {
+    name = "the import of a pool is the assembly at the place of its partition, retried";
+    outcome =
+      let
+        work = head (head plain.interface.realization.early).phases.block_device;
+        invocation = head work.invocations;
+      in
+      {
+        inherit (work) place stage;
+        inherit (invocation) retry;
+        arguments = map (argument: argument.text) invocation.arguments;
+      };
+    expectation = {
+      place = [
+        "system"
+        "vault"
+      ];
+      stage = "assembly";
+      retry = cymenixos.storage.device_retry;
+      arguments = [
+        "import"
+        "-N"
+        "-f"
+        "system"
+      ];
     };
   }
 ]

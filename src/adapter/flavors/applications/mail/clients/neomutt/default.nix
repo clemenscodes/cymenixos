@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -25,18 +24,17 @@ let
   inherit (packages)
     abook
     file
-    gnupg
     lib
     lynx
     neomutt
     util-linux
-    xdg-utils
     writeText
     ;
   inherit (lib)
     concatMapStrings
     defaultTo
     hasInfix
+    mapNullable
     optional
     optionalString
     optionals
@@ -46,8 +44,10 @@ let
   inherit (structure) field option_field;
   inherit (cymenixos.desktop.structures) chord;
   inherit (cymenixos.process.structures) duration;
-  inherit (ports) preferences;
   inherit (cymenixos.selection) default_interface;
+  agent_programs = agent: agent.programs;
+  encryption_program = programs: programs.encryption;
+  opening_program = opening: opening.program;
   inherit (cymenixos.region) time_pattern;
   inherit (ports.flavors.applications)
     documents
@@ -55,8 +55,7 @@ let
     media
     terminal
     ;
-  inherit (ports.flavors.applications.mail) clients synchronization;
-  inherit (ports.flavors.session) desktop;
+  inherit (ports.flavors.applications.mail) clients submission synchronization;
   default_command =
     interfaces: (default_interface interfaces).application.command or null;
   synchronizer_absence = error.mismatch.type {
@@ -67,14 +66,10 @@ let
   tool_placeholders = [
     "@lynx@"
     "@setsid@"
-    "@gpg@"
-    "@xdg_open@"
   ];
   tool_programs = [
     "${lynx}/bin/lynx"
     "${util-linux}/bin/setsid"
-    "${gnupg}/bin/gpg"
-    "${xdg-utils}/bin/xdg-open"
   ];
   region_date_lines =
     region:
@@ -106,7 +101,6 @@ let
     in
     {
       command = "${command_prefix}neomutt";
-      desktop_entry = null;
       media_types = [ ];
     };
   mailcap_lines = splitString "\n" (readFile ./foreign_code/mailcap);
@@ -149,7 +143,7 @@ let
     "@account_directory@"
     "@account_file@"
     "@mailbox_directory@"
-    "@submission_program@"
+    "@submission@"
     "@sidebar_visibility@"
     "@sidebar_width@"
   ];
@@ -177,6 +171,15 @@ let
     source = "${theme_configuration theme.palette}";
   };
   account_file = account: ".config/neomutt/${account.address}";
+  submission_template = readFile ./foreign_code/submission.neomuttrc;
+  submission_text =
+    submitter: account:
+    optionalString (submitter != null) (
+      replaceStrings
+        [ "@submission_program@" "@address@" ]
+        [ submitter.program account.address ]
+        submission_template
+    );
   mail_binding = launch_chord: terminal_command: {
     chord = launch_chord;
     command = "${terminal_command} neomutt";
@@ -184,7 +187,7 @@ let
   lynx_width_argument =
     width: optionalString (width != null) " -width=${toString width}";
   chords = structure "neomutt chords" {
-    launch = option_field chord;
+    launching = option_field chord;
   };
   html = structure "neomutt html" {
     width = option_field type.integer;
@@ -206,16 +209,19 @@ in
 adapter {
   port = clients;
   name = "neomutt";
-  receivers = [
-    desktop
-    preferences
-  ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   dependencies = {
     synchronizers = type.map (type.adapter synchronization);
+    submitters = type.map (type.adapter submission);
     terminals = type.map (type.adapter terminal);
     documents.viewers = type.map (type.adapter documents.viewer);
     media.players = type.map (type.adapter media.player);
     images.viewers = type.map (type.adapter images.viewer);
+    key_agents = type.map (type.adapter ports.flavors.applications.keys.agent);
+    opening = type.option (
+      type.adapter ports.flavors.applications.associations.opening
+    );
   };
   settings = structure "neomutt" {
     package = field type.derivation { default = neomutt; };
@@ -239,7 +245,8 @@ adapter {
     let
       synchronizer = default_interface dependencies.synchronizers;
       synchronizer_presence = synchronizer != null;
-      inherit (synchronizer) mailbox_directory submission_program;
+      inherit (synchronizer) mailbox_directory;
+      submitter = default_interface dependencies.submitters;
       mail_entries = dependencies.accounts.entries;
       inherit (dependencies.accounts.settings) default_account;
       accounts = attrValues mail_entries;
@@ -248,10 +255,15 @@ adapter {
       terminal_program = default_command dependencies.terminals;
       document_viewers = dependencies.documents.viewers;
       media_players = dependencies.media.players;
+      key_programs = mapNullable agent_programs (
+        default_interface dependencies.key_agents
+      );
       role_commands = {
         "@document_viewer@" = default_command document_viewers;
         "@media_player@" = default_command media_players;
         "@image_viewer@" = default_command dependencies.images.viewers;
+        "@gpg@" = mapNullable encryption_program key_programs;
+        "@opener@" = mapNullable opening_program dependencies.opening;
       };
       editor = defaultTo "$EDITOR" settings.editor_command;
       region_concern = cymenixos.concern {
@@ -263,7 +275,7 @@ adapter {
       date_text = line_text (date_lines settings.date_format region_concern.value);
       lynx_width = lynx_width_argument settings.html.width;
       terminal_command = defaultTo terminal_program settings.terminal_command;
-      launch_chord = settings.chords.launch;
+      launch_chord = settings.chords.launching;
       binding_presence = terminal_command != null && launch_chord != null;
       mail_bindings = optional binding_presence (
         mail_binding launch_chord terminal_command
@@ -277,7 +289,7 @@ adapter {
           "${mailbox_directory}/${account.address}"
           (account_file account)
           mailbox_directory
-          submission_program
+          (submission_text submitter account)
           (switch settings.sidebar.visibility)
           (toString settings.sidebar.width)
         ] (readFile template);
@@ -351,11 +363,13 @@ adapter {
         ++ optional (!synchronizer_presence) synchronizer_absence;
       interface = {
         application = application terminal_command;
-        default = node.default_client == entries.adapter;
+        default_selection = node.default_client == entries.adapter;
+        key_bindings = optionals synchronizer_presence mail_bindings;
       };
-      contributions = optionals synchronizer_presence [
-        (contribution desktop { key_bindings = mail_bindings; })
-        (contribution preferences home)
-      ];
+      interface.realization = {
+        home = optionals synchronizer_presence [
+          home
+        ];
+      };
     };
 }

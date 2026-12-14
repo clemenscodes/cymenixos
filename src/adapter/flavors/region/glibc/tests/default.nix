@@ -1,4 +1,8 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (cymenixos.tree) nodes;
   inherit (builtins)
@@ -6,6 +10,7 @@ let
     filter
     listToAttrs
     match
+    removeAttrs
     storeDir
     ;
   inherit (cymenixos)
@@ -50,7 +55,8 @@ let
     time_zone.name = "Europe/Berlin";
   };
   machine_variables =
-    value: (elemAt (machine_region value).contributions 0).value.session.variables;
+    value:
+    (elemAt (machine_region value).interface.realization.home 0).session.variables;
   machine_table = value: listToAttrs (machine_variables value);
   clock_region = {
     language = "de_DE.UTF-8";
@@ -62,8 +68,9 @@ let
       };
     };
   };
-  contribution = value: elemAt (outcome value).contributions 0;
-  variables = value: (contribution value).value.session.variables;
+  home_value = value: elemAt (outcome value).interface.realization.home 0;
+  port_interface = result: removeAttrs result.interface [ "realization" ];
+  variables = value: (home_value value).session.variables;
   variable_table = value: listToAttrs (variables value);
   mixed_region = {
     language = "en_US.UTF-8";
@@ -95,10 +102,9 @@ let
   separate_table = variable_table separate_region;
   variable_name = variable: variable.name;
   zone_presence = variable: variable.name == "TZ";
-  mixed_contribution = contribution mixed_region;
+  mixed_offer = home_value mixed_region;
   zone_pattern = ":${storeDir}/.*-tzdata-.*/share/zoneinfo/Europe/Berlin";
   archive_pattern = "${storeDir}/.*-glibc-locales-.*/lib/locale/locale-archive";
-  fixture = import ../../../tests/fixture { inherit cymenixos platform; };
   region_flavor.region = {
     adapter = "glibc";
     language = "en_US.UTF-8";
@@ -154,7 +160,7 @@ in
   }
   {
     name = "glibc offers the language for every format the region leaves out";
-    outcome = (outcome mixed_region).interface;
+    outcome = port_interface (outcome mixed_region);
     expectation = {
       language = {
         locale = "en_US.UTF-8";
@@ -187,7 +193,7 @@ in
     name = "the interface of glibc conforms to the port of the region";
     outcome = type.errors {
       type = glibc.port.interface;
-      value = (outcome language_region).interface;
+      value = port_interface (outcome language_region);
     };
     expectation = [ ];
   }
@@ -244,10 +250,10 @@ in
     expectation = true;
   }
   {
-    name = "the contribution of glibc conforms to the home of its user";
+    name = "the offer of glibc conforms to the home of its user";
     outcome = type.errors {
-      type = mixed_contribution.receiver.reception.structure;
-      inherit (mixed_contribution) value;
+      type = cymenixos.linux.structures.channels.home;
+      value = mixed_offer;
     };
     expectation = [ ];
   }
@@ -365,9 +371,9 @@ in
     name = "the interface of glibc with a clock and fallback languages conforms to the port";
     outcome = type.errors {
       type = glibc.port.interface;
-      value =
-        (outcome (clock_region // { inherit (fallback_region) fallback_languages; }))
-        .interface;
+      value = port_interface (
+        outcome (clock_region // { inherit (fallback_region) fallback_languages; })
+      );
     };
     expectation = [ ];
   }

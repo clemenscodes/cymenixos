@@ -1,13 +1,16 @@
 # Accounts
 
 The port `flavors.(flavor).applications.mail.accounts.(account)`, an `Option`: every account of
-mail of a person, an entry without an adapter, which the synchronization and every client of the
+mail of an account, an entry without an adapter, which the synchronization and every client of the
 mail read. An account states its `address`, the `display_name` its mail is sent under, its
 `login` and its `servers`. The collection names the `default_account`, the account mail is sent
-from where the person names none.
+from where the account names none.
 
-The `login` names the `name` of the person at the servers and the `password_file`, the file the
-password is read from while the session runs, so no password enters the store.
+The `login` names the `name` of the account at the servers and the `password`, the secret
+of the password, such as `password = ./password;` beside the setting. Every adapter that
+reads the account offers it as the secret `mail/(account)/password` of the account, which the
+adapter of the secrets that claims it places below the directory of the account, and reads it
+there while the session runs, so no password enters the store.
 
 The `servers` are the server of the `submission`, port 465 unless it states another, and of the
 `retrieval`, port 993 unless it states another. Each server states its `encryption`:

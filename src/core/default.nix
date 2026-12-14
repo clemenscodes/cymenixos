@@ -12,11 +12,11 @@ let
     inherit module_system authority error;
   };
   startup = import ./startup { inherit module_system process; };
-  storage = import ./storage { inherit module_system error; };
+  storage = import ./storage { inherit module_system error startup; };
   generation = import ./generation { inherit module_system process; };
   login = import ./login { inherit module_system; };
   security = import ./security { inherit module_system error; };
-  network = import ./network { inherit module_system; };
+  network = import ./network { inherit module_system secrets; };
   applications = import ./applications { inherit module_system; };
   secrets = import ./secrets { inherit module_system; };
   appearance = import ./appearance { inherit module_system; };

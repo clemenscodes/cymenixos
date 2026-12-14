@@ -1,14 +1,15 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling type;
+  inherit (cymenixos) filling type;
   inherit (cymenixos.packages) writeText;
   inherit (cymenixos.packages.lib) concatMapStrings;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
     file_source
-    implementation_values
     program_names
     ;
   client_node = cymenixos.tree.nodes."flavors/applications/chat/clients";
@@ -23,7 +24,8 @@ let
       key = "chat.clients.adapters.irssi";
     };
   default_assembly = client { nick = "alice"; };
-  inherit (default_assembly) contributions interface;
+  inherit (default_assembly) interface;
+  homes = default_assembly.realization.home;
   configuration_path = ".irssi/config";
   file_text = _: text: text;
   text_cymenixos = cymenixos // {
@@ -37,23 +39,15 @@ let
       value,
       theme ? null,
       region ? null,
-      node ? { },
     }:
-    file_source configuration_path (
-      implementation_values (
-        text_irssi.implementation {
-          node = filling {
-            type = cymenixos.tree.ports.flavors.applications.chat.clients.settings;
-            value = node;
-          };
-          settings = filling {
-            type = adapter.settings;
-            inherit value;
-          };
-          dependencies = { inherit theme region; };
-        }
-      )
-    );
+    file_source configuration_path
+      (text_irssi.implementation {
+        settings = filling {
+          type = adapter.settings;
+          inherit value;
+        };
+        dependencies = { inherit theme region; };
+      }).interface.realization.home;
   configuration_text = value: concern_text { inherit value; };
   setting_line = line: "    ${line}\n";
   interface_settings_text = lines: ''
@@ -84,18 +78,20 @@ let
     };
   };
   themed_client =
-    node:
+    settings:
     instance {
       applications.chat.clients = {
         adapter = [ "irssi" ];
-        adapters.irssi.nick = "alice";
-      }
-      // node;
+        adapters.irssi = {
+          nick = "alice";
+        }
+        // settings;
+      };
       flavor.appearance.theme.adapter = "catppuccin";
       key = "chat.clients.adapters.irssi";
     };
   theme_path = ".irssi/cymenixos.theme";
-  theme_source = assembly: file_source theme_path assembly.contributions;
+  theme_source = assembly: file_source theme_path assembly.realization.home;
   settings_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -177,7 +173,7 @@ in
   }
   {
     name = "irssi installs irssi for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "irssi" ];
   }
   {
@@ -187,17 +183,17 @@ in
         (client {
           nick = "alice";
           package = cymenixos.packages.weechat;
-        }).contributions;
+        }).realization.home;
     expectation = [ "weechat-bin-env" ];
   }
   {
     name = "irssi places its configuration in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [ configuration_path ];
   }
   {
     name = "the configuration of irssi in the machine is the text of its implementation";
-    outcome = file_source configuration_path contributions;
+    outcome = file_source configuration_path homes;
     expectation = "${writeText "irssi-config" (configuration_text {
       nick = "alice";
     })}";
@@ -242,25 +238,31 @@ in
   }
   {
     name = "irssi keeps no directory";
-    outcome = contribution.values [
+    outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] contributions;
+    ] homes;
     expectation = [ ];
   }
   {
     name = "irssi names its command and no desktop entry";
     outcome = interface;
-    expectation.application = {
-      command = "irssi";
-      desktop_entry = null;
-      media_types = [ ];
-      window_class = null;
+    expectation = {
+      aliases = { };
+      application = {
+        command = "irssi";
+        media_types = [ ];
+      };
     };
   }
   {
+    name = "irssi offers Linux no desktop entry and no class of a window";
+    outcome = default_assembly.realization ? applications;
+    expectation = false;
+  }
+  {
     name = "a theme of its user gives irssi a theme of its palette";
-    outcome = entry_paths "files" (themed_client { }).contributions;
+    outcome = entry_paths "files" (themed_client { }).realization.home;
     expectation = [
       configuration_path
       theme_path
@@ -289,7 +291,7 @@ in
     name = "an absence of the theme in its exception keeps the colors of irssi";
     outcome =
       entry_paths "files"
-        (themed_client { appearance.theme.presence = "absence"; }).contributions;
+        (themed_client { appearance.theme = null; }).realization.home;
     expectation = [ configuration_path ];
   }
   {
@@ -312,9 +314,11 @@ in
   {
     name = "an absence of the region in its exception keeps the timestamps of irssi";
     outcome = concern_text {
-      value.nick = "alice";
+      value = {
+        nick = "alice";
+        region = null;
+      };
       region = clock "twelve_hour_cycle";
-      node.region.presence = "absence";
     };
     expectation = network_free_text;
   }

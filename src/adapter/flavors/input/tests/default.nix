@@ -2,7 +2,7 @@
 let
   inherit (cymenixos.tree) nodes;
   input = nodes."flavors/input";
-  presence_name = name: nodes."flavors/input/${name}".port.presence.name;
+  cardinality_name = name: nodes."flavors/input/${name}".port.adapters.name;
 in
 [
   {
@@ -20,10 +20,10 @@ in
   }
   {
     name = "the keyboard and the pointer are options";
-    outcome = map presence_name input.children;
+    outcome = map cardinality_name input.children;
     expectation = [
-      "option"
-      "option"
+      "optional"
+      "optional"
     ];
   }
 ]

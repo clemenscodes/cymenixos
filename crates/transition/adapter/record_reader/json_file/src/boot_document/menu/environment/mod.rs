@@ -1,6 +1,6 @@
 use serde::Deserialize;
-use transition_application::boot_record::menu::environment::Environment;
-use transition_application::boot_record::menu::environment::parts::EnvironmentParts;
+use transition_application::boot::record::menu::environment::Environment;
+use transition_application::boot::record::menu::environment::parts::EnvironmentParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]

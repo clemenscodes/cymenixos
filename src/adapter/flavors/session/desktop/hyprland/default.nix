@@ -1,16 +1,21 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (builtins)
     any
     attrValues
+    concatMap
     concatLists
     concatStringsSep
     elem
     filter
     genList
     groupBy
+    head
     lessThan
     sort
+    substring
     readFile
     replaceStrings
     toJSON
@@ -21,14 +26,17 @@ let
     coreutils
     findutils
     gnugrep
-    hyprsunset
     lib
+    procps
+    util-linux
     writeShellApplication
     writeText
     ;
   inherit (lib)
     attrNames
     defaultTo
+    escapeShellArg
+    getExe
     elemAt
     fixedWidthNumber
     foldr
@@ -42,15 +50,125 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     permission
     ports
+    process
     structure
     type
     ;
   inherit (structure) field list_field option_field;
   inherit (ports.flavors.session) desktop;
+  probe = name: program: expectation: {
+    inherit name expectation;
+    invocation = process.invocation (getExe program) [ process_pattern ];
+  };
+  process_name = "Hyprland";
+  command_length = 15;
+  wrapped_name = substring 0 command_length ".${process_name}-wrapped";
+  process_pattern = "^(${process_name}|[.]${
+    substring 1 command_length wrapped_name
+  })$";
+  session_probes =
+    {
+      account,
+      terminal_command,
+      wallpaper_presence,
+    }:
+    let
+      account_text = escapeShellArg account;
+      setpriv_prefix = "setpriv --reuid=${account_text} --regid=${account_text} --init-groups";
+      display_socket = ''
+        account_identifier=$(id --user ${account_text})
+        runtime="/run/user/$account_identifier"
+        socket=$(${setpriv_prefix} \
+          find "$runtime" -maxdepth 1 -type s -regextype posix-extended \
+          -regex '.*/wayland-[0-9]+' -printf '%f\n' | head --lines 1)
+      '';
+      session_program = writeShellApplication {
+        name = "hyprland-session-probe";
+        runtimeInputs = [
+          coreutils
+          procps
+        ];
+        text = ''
+          if ! pgrep --quiet --uid ${account_text} "$1"; then
+            processes=$(ps --user ${account_text} --format comm= | sort --unique | tr '\n' ' ')
+            echo "probe: no hyprland for ${account}, its processes: $processes"
+            exit 1
+          fi
+        '';
+      };
+      terminal_program = writeShellApplication {
+        name = "hyprland-terminal-probe";
+        runtimeInputs = [
+          coreutils
+          findutils
+          procps
+          util-linux
+        ];
+        text = ''
+          ${display_socket}
+          session_process=$(pgrep --uid ${account_text} --oldest "$1")
+          mapfile -d "" variables < "/proc/$session_process/environ"
+          terminal_log=$(mktemp)
+          cd "$(readlink "/proc/$session_process/cwd")"
+          status=0
+          ${setpriv_prefix} \
+            env --ignore-environment "''${variables[@]}" WAYLAND_DISPLAY="$socket" \
+            timeout --foreground --signal KILL 2 ${terminal_command} sh -c "sleep 10" \
+            > "$terminal_log" 2>&1 || status=$?
+          if [ "$status" != 124 ] && [ "$status" != 137 ]; then
+            echo "probe: ${terminal_command} of ${account} exited with status $status:"
+            tail --lines 4 "$terminal_log"
+            exit 1
+          fi
+        '';
+      };
+      wallpaper_program = writeShellApplication {
+        name = "hyprland-wallpaper-probe";
+        runtimeInputs = [
+          awww
+          coreutils
+          findutils
+          gnugrep
+          util-linux
+        ];
+        text = ''
+          ${display_socket}
+          daemon_socket=$(${setpriv_prefix} \
+            find "$runtime" -maxdepth 2 -type s -name "$socket-awww*" -printf '%p\n')
+          if [ -z "$daemon_socket" ]; then
+            exit 1
+          fi
+          query_status=0
+          answer=$(${setpriv_prefix} \
+            env XDG_RUNTIME_DIR="$runtime" WAYLAND_DISPLAY="$socket" awww query 2>&1) ||
+            query_status=$?
+          if [ "$query_status" != 0 ]; then
+            echo "probe: awww of ${account} answered with status $query_status: $answer"
+            exit 1
+          fi
+          if ! grep --quiet "image:" <<< "$answer"; then
+            exit 1
+          fi
+        '';
+      };
+    in
+    [
+      (
+        probe "session" session_program "hyprland running for ${account}"
+        // {
+          readiness = true;
+        }
+      )
+    ]
+    ++ optional (terminal_command != null) (
+      probe "terminal" terminal_program "${terminal_command} running for ${account}"
+    )
+    ++ optional wallpaper_presence (
+      probe "wallpaper" wallpaper_program "wallpaper shown for ${account}"
+    );
   graphics_need =
     account_name:
     permission.need {
@@ -67,11 +185,7 @@ let
   };
   colors_template = readFile ./foreign_code/colors.lua;
   inherit (cymenixos.selection) default_interface;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
-  presence_option = option_field presences;
+  switch_option = option_field type.boolean;
   text_option = option_field type.text;
   integer_option = option_field type.integer;
   vibrancy = structure "hyprland blur vibrancy" {
@@ -79,14 +193,14 @@ let
     darkness = text_option;
   };
   blur = structure "hyprland blur" {
-    presence = presence_option;
+    visibility = switch_option;
     passes = integer_option;
     size = integer_option;
     noise = text_option;
     contrast = text_option;
     brightness = text_option;
     vibrancy = field vibrancy { default = { }; };
-    special_workspaces = presence_option;
+    special_workspaces = switch_option;
   };
   gradient = structure "hyprland border gradient" {
     angle = field type.integer { default = 0; };
@@ -99,17 +213,16 @@ let
     border = field border { default = { }; };
   };
   branding = structure "hyprland branding" {
-    logo = presence_option;
-    splash = presence_option;
+    logo = switch_option;
+    splash = switch_option;
   };
   ecosystem = structure "hyprland ecosystem" {
-    news = presence_option;
+    news = switch_option;
   };
   workspaces = structure "hyprland workspaces" {
-    cycling = presence_option;
+    cycling = switch_option;
   };
   swallowing = structure "hyprland swallowing" {
-    presence = presence_option;
     class = text_option;
   };
   placement = structure "hyprland monitor placement" {
@@ -206,8 +319,8 @@ let
       key = "switch:${state}:Lid Switch";
     };
     command = "lidhandle ${state}";
-    repetition = "single_activation";
-    validity = "lock_inclusion";
+    repetition = false;
+    lock_validity = true;
   };
   high_range = structure "hyprland high range" {
     bit_depth = field type.integer { default = 10; };
@@ -280,7 +393,7 @@ let
   rule_properties =
     rule:
     optional (rule.arrangement == "floating_window") ", float = true"
-    ++ optional (rule.position == "centered_position") ", center = true"
+    ++ optional rule.centering ", center = true"
     ++ optional (rule.opacity != null) ", opacity = ${rule.opacity}";
   rule_line =
     rule:
@@ -311,8 +424,8 @@ let
     map collision_error (filter collision_presence (attrNames chord_groups));
   binding_flags =
     binding:
-    optional (binding.repetition == "repeated_activation") "repeating = true"
-    ++ optional (binding.validity == "lock_inclusion") "locked = true";
+    optional binding.repetition "repeating = true"
+    ++ optional binding.lock_validity "locked = true";
   flag_text =
     flags: optionalString (flags != [ ]) ", { ${concatStringsSep ", " flags} }";
   keys_text =
@@ -324,8 +437,7 @@ let
       flags = flag_text (binding_flags binding);
     in
     "hl.bind(${keys_text binding.chord}, ${command}${flags})";
-  chord_flags =
-    chord: optional (chord.repetition == "repeated_activation") "repeating = true";
+  chord_flags = chord: optional chord.repetition "repeating = true";
   chord_line =
     flags: chord: dispatcher:
     "hl.bind(${keys_text chord}, ${dispatcher}${
@@ -351,16 +463,16 @@ let
     map direction_entry direction_names;
   direction_dispatcher =
     dispatcher: direction: "${dispatcher}({ direction = ${lua_text direction} })";
-  resizing_offsets = step: {
-    left = "x = ${toString (0 - step)}, y = 0";
-    right = "x = ${toString step}, y = 0";
-    up = "x = 0, y = ${toString (0 - step)}";
-    down = "x = 0, y = ${toString step}";
+  resizing_offsets = increment: {
+    left = "x = ${toString (0 - increment)}, y = 0";
+    right = "x = ${toString increment}, y = 0";
+    up = "x = 0, y = ${toString (0 - increment)}";
+    down = "x = 0, y = ${toString increment}";
   };
   resizing_dispatcher =
-    step: direction:
+    increment: direction:
     "hl.dsp.window.resize({ ${
-      (resizing_offsets step).${direction}
+      (resizing_offsets increment).${direction}
     }, relative = true })";
   neighbour_entries = neighbours: dispatcher: [
     (chord_entry neighbours.previous "${dispatcher}({ workspace = \"e-1\" })")
@@ -402,19 +514,13 @@ let
   config_presence = entry: entry.value != null;
   option_value =
     conversion: value: if value == null then null else conversion value;
-  number_value = option_value toString;
+  integer_value = option_value toString;
   text_value = option_value lua_text;
-  presence_text = value: lua_text (value == "presence");
-  absence_text = value: lua_text (value == "absence");
-  presence_value = option_value presence_text;
-  absence_value = option_value absence_text;
+  switch_value = option_value lua_text;
+  inverse_value = option_value (value: lua_text (!value));
   arrangement_names = {
     master_arrangement = "master";
     dwindle_arrangement = "dwindle";
-  };
-  pointer_focus_values = {
-    pointer_independence = "0";
-    pointer_following = "1";
   };
   enumeration_value = names: option_value (value: names.${value});
   wake_value = events: event: if elem event events then lua_text true else null;
@@ -464,23 +570,32 @@ let
     path = ".config/hypr/${name}";
     inherit source;
   };
-  step_error = cymenixos.error.mismatch.type {
+  increment_error = cymenixos.error.mismatch.type {
     path = [
       "window"
       "resizing"
-      "step"
+      "increment"
     ];
-    expectation = "a step of the resizing, since a chord of the resizing is stated";
+    expectation = "an increment of the resizing, since a chord of the resizing is stated";
     finding = "nothing";
   };
 in
 adapter {
   port = desktop;
   name = "hyprland";
-  receivers = [
-    ports.preferences
-    ports.flavors.security.authorization
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    directories = type.option (
+      type.adapter ports.flavors.applications.files.directories
+    );
+    realizations.desktop = type.realizations "desktop" channels.desktop;
+  };
+  realizations = [
+    "applications"
+    "home"
+    "authorization"
   ];
+  required_realizations = [ "authorization" ];
   settings = structure "hyprland" {
     package = field type.derivation { default = packages.hyprland; };
     monitors = field monitors { default = { }; };
@@ -488,7 +603,7 @@ adapter {
     branding = field branding { default = { }; };
     ecosystem = field ecosystem { default = { }; };
     workspaces = field workspaces { default = { }; };
-    swallowing = field swallowing { default = { }; };
+    swallowing = option_field swallowing;
     lid = field lid { default = { }; };
     programs = list_field type.derivation;
   };
@@ -497,14 +612,24 @@ adapter {
       node,
       settings,
       dependencies,
-      contributions,
       entries,
       ...
     }:
     let
       inherit (settings) package;
+      command = "${package}/bin/Hyprland";
       account_need = graphics_need entries.user;
       inherit (dependencies) lock directories;
+      receptions = cymenixos.linux.offer_values dependencies.realizations.desktop;
+      inherit (dependencies) authentication capture dictation;
+      role_interfaces =
+        optional (dictation != null) dictation
+        ++ attrValues dependencies.mail.clients
+        ++ attrValues capture.colors
+        ++ attrValues capture.recording
+        ++ attrValues capture.screenshots
+        ++ attrValues dependencies.panels;
+      role_bindings = role_interface: role_interface.key_bindings;
       cursor_concern = cymenixos.concern {
         port = ports.flavors.appearance.cursor;
         interface = dependencies.cursor;
@@ -558,17 +683,25 @@ adapter {
       pointer = pointer_concern.value;
       keyboard_presence = keyboard != null;
       terminal = default_interface dependencies.terminals;
-      terminal_class = terminal.application.window_class or null;
-      swallowing_presence = settings.swallowing.presence == "presence";
-      terminal_swallowing = swallowing_presence && settings.swallowing.class == null;
+      terminal_command = terminal.application.command or null;
+      terminal_presence =
+        stated_terminal: stated_terminal.command == terminal_command;
+      terminal_offers = filter terminal_presence (
+        field_values [ "terminals" ] receptions
+      );
+      terminal_class =
+        if terminal_offers == [ ] then null else (head terminal_offers).window_class;
+      inherit (settings) swallowing;
+      swallowing_presence = swallowing != null;
+      terminal_swallowing = swallowing_presence && swallowing.class == null;
       terminal_errors = optional (
         terminal_swallowing && terminal_class == null
       ) terminal_absence;
       swallowing_class =
-        if settings.swallowing.presence == "absence" then
+        if !swallowing_presence then
           null
-        else if settings.swallowing.class != null then
-          settings.swallowing.class
+        else if swallowing.class != null then
+          swallowing.class
         else if terminal_swallowing && terminal_class != null then
           class_expression terminal_class
         else
@@ -593,8 +726,8 @@ adapter {
       pointer_acceleration = optionalString (acceleration != null) (
         input_line "accel_profile" acceleration_profile
       );
-      scrolling = pointer.scrolling or null;
-      natural_scrolling = lua_text (scrolling == "natural_scrolling");
+      scrolling = pointer.natural_scrolling or null;
+      natural_scrolling = lua_text scrolling;
       scrolling_presence = scrolling != null;
       pointer_scrolling = optionalString scrolling_presence (
         input_line "natural_scroll" natural_scrolling
@@ -608,16 +741,18 @@ adapter {
         (config_entry [ "general" "layout" ] (
           text_value (enumeration_value arrangement_names node.layout.arrangement)
         ))
-        (config_entry [ "general" "gaps_in" ] (number_value node.layout.gaps.inner))
-        (config_entry [ "general" "gaps_out" ] (number_value node.layout.gaps.outer))
+        (config_entry [ "general" "gaps_in" ] (integer_value node.layout.gaps.inner))
+        (config_entry [ "general" "gaps_out" ] (integer_value node.layout.gaps.outer))
         (config_entry [ "general" "border_size" ] (
-          number_value node.decoration.border.size
+          integer_value node.decoration.border.size
         ))
         (config_entry [ "decoration" "rounding" ] (
-          number_value node.decoration.rounding
+          integer_value node.decoration.rounding
         ))
         (config_entry [ "input" "follow_mouse" ] (
-          enumeration_value pointer_focus_values node.focus.pointer
+          option_value (
+            following: if following then "1" else "0"
+          ) node.focus.pointer_following
         ))
         (config_entry [ "misc" "key_press_enables_dpms" ] (
           wake_value wake_events "key_press"
@@ -625,9 +760,9 @@ adapter {
         (config_entry [ "misc" "mouse_move_enables_dpms" ] (
           wake_value wake_events "pointer_motion"
         ))
-        (config_entry [ "decoration" "blur" "enabled" ] (presence_value blur.presence))
-        (config_entry [ "decoration" "blur" "passes" ] (number_value blur.passes))
-        (config_entry [ "decoration" "blur" "size" ] (number_value blur.size))
+        (config_entry [ "decoration" "blur" "enabled" ] (switch_value blur.visibility))
+        (config_entry [ "decoration" "blur" "passes" ] (integer_value blur.passes))
+        (config_entry [ "decoration" "blur" "size" ] (integer_value blur.size))
         (config_entry [ "decoration" "blur" "noise" ] blur.noise)
         (config_entry [ "decoration" "blur" "contrast" ] blur.contrast)
         (config_entry [ "decoration" "blur" "brightness" ] blur.brightness)
@@ -638,19 +773,19 @@ adapter {
           "vibrancy_darkness"
         ] blur.vibrancy.darkness)
         (config_entry [ "decoration" "blur" "special" ] (
-          presence_value blur.special_workspaces
+          switch_value blur.special_workspaces
         ))
         (config_entry [ "misc" "disable_hyprland_logo" ] (
-          absence_value settings.branding.logo
+          inverse_value settings.branding.logo
         ))
         (config_entry [ "misc" "disable_splash_rendering" ] (
-          absence_value settings.branding.splash
+          inverse_value settings.branding.splash
         ))
         (config_entry [ "ecosystem" "no_update_news" ] (
-          absence_value settings.ecosystem.news
+          inverse_value settings.ecosystem.news
         ))
         (config_entry [ "binds" "allow_workspace_cycles" ] (
-          presence_value settings.workspaces.cycling
+          switch_value settings.workspaces.cycling
         ))
       ]
       ++ swallowing_entries swallowing_class
@@ -667,6 +802,7 @@ adapter {
         ]
       );
       lid_monitor = node.lid.display;
+      wallpaper_presence = directories != null;
       wallpaper_directory = directories.paths.wallpapers;
       inherit (node.wallpapers) collection rotation;
       wallpaper_collection = if collection == null then "" else "${collection}";
@@ -676,6 +812,15 @@ adapter {
       );
       wallpaper_command =
         if rotation == null then "random-wallpaper" else "wallpaper";
+      wallpaper_start_commands = optionals wallpaper_presence [
+        "${awww}/bin/awww-daemon"
+        wallpaper_command
+      ];
+      wallpaper_daemons = optional wallpaper_presence awww;
+      wallpaper_programs = optionals wallpaper_presence (
+        [ random_wallpaper ] ++ wallpaper_rotations
+      );
+      wallpaper_chord = if wallpaper_presence then chords.wallpaper else null;
       hyprctl = "${package}/bin/hyprctl";
       display_power =
         state: "${hyprctl} dispatch 'hl.dsp.dpms({ action = \"${state}\" })'";
@@ -727,39 +872,33 @@ adapter {
         (lid_binding "on")
         (lid_binding "off")
       ];
-      contributed_start_commands = contribution.values [
-        "start_commands"
-      ] contributions;
-      start_commands = [
-        "${awww}/bin/awww-daemon"
-        wallpaper_command
-      ]
-      ++ cursor_commands
-      ++ contributed_start_commands
-      ++ node.start_commands;
+      offered_start_commands = optional (authentication != null) authentication.agent;
+      start_commands =
+        wallpaper_start_commands
+        ++ cursor_commands
+        ++ offered_start_commands
+        ++ node.start_commands;
       start_lines = concatStringsSep "\n" (map start_line start_commands);
-      contributed_window_rules = contribution.values [
-        "window_rules"
-      ] contributions;
-      window_rules = contributed_window_rules ++ node.window_rules;
-      rule_lines = concatStringsSep "\n" (map rule_line window_rules);
+      rule_lines = concatStringsSep "\n" (map rule_line node.window_rules);
       inherit (node) chords;
-      inherit (node.window.resizing) step;
+      inherit (node.window.resizing) increment;
       resizing_chords = attrValues chords.window.resizing;
       resizing_presence = any chord_presence resizing_chords;
-      step_errors = optional (resizing_presence && step == null) step_error;
-      resizing_entries = optionals (step != null) (
-        direction_entries chords.window.resizing (resizing_dispatcher step)
+      increment_errors = optional (
+        resizing_presence && increment == null
+      ) increment_error;
+      resizing_entries = optionals (increment != null) (
+        direction_entries chords.window.resizing (resizing_dispatcher increment)
       );
       reload_dispatcher = command_dispatcher "${hyprctl} reload";
       wallpaper_dispatcher = command_dispatcher "${random_wallpaper}/bin/random-wallpaper";
       key_entries = [
         (chord_entry chords.window.fullscreen "hl.dsp.window.fullscreen()")
         (chord_entry chords.window.closure "hl.dsp.window.close()")
-        (chord_entry chords.session.reload reload_dispatcher)
+        (chord_entry chords.session.reloading reload_dispatcher)
         (chord_entry chords.session.exit "hl.dsp.exit()")
         (chord_entry chords.window.floating "hl.dsp.window.float({ action = \"toggle\" })")
-        (chord_entry chords.wallpaper wallpaper_dispatcher)
+        (chord_entry wallpaper_chord wallpaper_dispatcher)
         (chord_entry chords.passthrough "hl.dsp.submap(\"passthru\")")
         (chord_entry chords.window.promotion "hl.dsp.layout(\"swapwithmaster\")")
       ]
@@ -790,8 +929,9 @@ adapter {
       );
       entry_chord = entry: entry.chord;
       binding_chord = binding: binding.chord;
-      contributed_bindings = contribution.values [ "key_bindings" ] contributions;
-      bindings = lid_bindings ++ contributed_bindings ++ node.key_bindings;
+      offered_bindings = concatMap role_bindings role_interfaces;
+      control_protocol = "hyprland_socket";
+      bindings = lid_bindings ++ offered_bindings ++ node.key_bindings;
       binding_lines = concatStringsSep "\n" (map binding_line bindings);
       stated_chords = concatLists [
         (map entry_chord stated_key_entries)
@@ -822,12 +962,10 @@ adapter {
       });
       programs = [
         package
-        hyprsunset
-        awww
-        at-spi2-core
-        random_wallpaper
       ]
-      ++ wallpaper_rotations
+      ++ wallpaper_daemons
+      ++ [ at-spi2-core ]
+      ++ wallpaper_programs
       ++ settings.programs
       ++ lid_programs;
       files = [
@@ -843,12 +981,15 @@ adapter {
         ++ keyboard_concern.errors
         ++ pointer_concern.errors
         ++ terminal_errors
-        ++ step_errors
-        ++ collision_errors stated_chords;
+        ++ increment_errors
+        ++ collision_errors stated_chords
+        ++ cymenixos.linux.structures.desktop.control_protocol_errors {
+          inherit control_protocol;
+          requirements = field_values [ "control_protocols" ] receptions;
+        };
       interface = {
         application = {
-          command = "${package}/bin/Hyprland";
-          desktop_entry = "hyprland.desktop";
+          inherit command;
           media_types = [ ];
         };
         display_protocol = "wayland";
@@ -856,12 +997,23 @@ adapter {
           deactivation = display_off;
           activation = display_power "on";
         };
+        realization = {
+          applications = {
+            inherit command;
+            desktop_entry = "hyprland.desktop";
+          };
+          home = [
+            {
+              inherit programs files;
+              probes = session_probes {
+                account = entries.user;
+                inherit terminal_command;
+                wallpaper_presence = wallpaper_presence && collection != null;
+              };
+            }
+          ];
+          authorization = [ { needs = [ account_need ]; } ];
+        };
       };
-      contributions = [
-        (contribution ports.preferences { inherit programs files; })
-        (contribution ports.flavors.security.authorization {
-          needs = [ account_need ];
-        })
-      ];
     };
 }

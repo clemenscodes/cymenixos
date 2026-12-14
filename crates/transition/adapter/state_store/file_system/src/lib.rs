@@ -10,7 +10,7 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 use serde::Serialize;
-use transition_application::current_generation::CurrentGeneration;
+use transition_application::current::generation::CurrentGeneration;
 use transition_application::port::state_store;
 use transition_core_account::allocation::Allocation;
 use transition_core_entry::entry::Entry;

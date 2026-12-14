@@ -1,15 +1,14 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    concatStringsSep
-    elemAt
+    head
     map
     parseDrvName
     ;
   inherit (cymenixos) filling;
   adapter = cymenixos.tree.nodes."flavors/base/manual_pages".adapters.man_db;
   outcome = adapter.implementation { };
-  hierarchy = (elemAt outcome.contributions 0).value;
+  root_work = head outcome.interface.realization.root;
   program_name = program: (parseDrvName program.name).name;
 in
 [
@@ -22,25 +21,23 @@ in
     expectation = { };
   }
   {
-    name = "man db contributes to the hierarchy alone";
-    outcome = map (
-      contribution: concatStringsSep "." contribution.receiver.path
-    ) outcome.contributions;
-    expectation = [ "flavors.base.hierarchy" ];
+    name = "man db offers the channel root alone";
+    outcome = adapter.realizations;
+    expectation = [ "root" ];
   }
   {
-    name = "man db is a program of the hierarchy";
-    outcome = map program_name hierarchy.programs;
+    name = "man db is a program of the root";
+    outcome = map program_name root_work.programs;
     expectation = [ "man-db" ];
   }
   {
-    name = "the hierarchy installs the manual output of every program";
-    outcome = hierarchy.package_outputs;
+    name = "the root installs the manual output of every program";
+    outcome = root_work.package_outputs;
     expectation = [ "man" ];
   }
   {
     name = "man db places its configuration at the etc of the flavor";
-    outcome = map (file: file.path) hierarchy.configuration_files;
+    outcome = map (file: file.path) root_work.configuration_files;
     expectation = [ "/etc/man_db.conf" ];
   }
 ]

@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     structure
@@ -14,10 +13,12 @@ in
 adapter {
   port = ports.flavors.audio.speech_synthesizer;
   name = "speech_dispatcher";
-  receivers = [
-    ports.flavors.session.account_services
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "account_services"
+    "root"
   ];
+  required_realizations = [ "root" ];
   settings = structure "speech_dispatcher" {
     package = field type.derivation { default = speechd; };
   };
@@ -35,19 +36,19 @@ adapter {
       };
     in
     {
-      contributions = [
-        (contribution ports.flavors.session.account_services {
-          services.login = [ service ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ package ];
-          configuration_files = [
-            {
-              path = "/etc/speech-dispatcher";
-              source = "${package}/etc/speech-dispatcher";
-            }
-          ];
-        })
-      ];
+      interface.realization = {
+        account_services = [ { services.login = [ service ]; } ];
+        root = [
+          {
+            programs = [ package ];
+            configuration_files = [
+              {
+                path = "/etc/speech-dispatcher";
+                source = "${package}/etc/speech-dispatcher";
+              }
+            ];
+          }
+        ];
+      };
     };
 }

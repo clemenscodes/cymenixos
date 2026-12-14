@@ -11,3 +11,7 @@ the authorization knows no action of udisks itself. Its tools, such as
 `udisksctl`, appear below `/usr/bin`. The adapter creates the state directories of the daemon
 while the machine activates and places the configuration of its package at
 `/etc/udisks2/udisks2.conf`, where the daemon looks for it.
+
+It is built for the interface `linux` of the system, which it states in its `kernel_interfaces`, and
+offers its realization in the channels `services`, `bus`, `devices`, `authorization` and `root` of
+that interface, each a list of values in the structure of its channel.

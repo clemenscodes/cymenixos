@@ -13,9 +13,9 @@ let
 in
 [
   {
-    name = "every flavor requires a host name";
-    outcome = host_name.presence.name;
-    expectation = "requirement";
+    name = "a flavor may leave its host name out";
+    outcome = host_name.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the host name costs an activation";

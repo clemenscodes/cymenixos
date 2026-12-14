@@ -1,7 +1,9 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos)
-    contribution
     filling
     packages
     type
@@ -12,11 +14,9 @@ let
     length
     match
     ;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
-    implementation_values
     program_names
     session_variables
     ;
@@ -70,18 +70,20 @@ let
   home_paths =
     settings: name:
     let
-      inherit (browser settings) contributions;
+      homes = (browser settings).realization.home;
     in
-    entry_paths name contributions;
+    entry_paths name homes;
   persistent_paths =
     settings:
-    contribution.values [
+    cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] (browser settings).contributions;
+    ] (browser settings).realization.home;
   program =
     settings:
-    head (contribution.values [ "programs" ] (browser settings).contributions);
+    head (
+      cymenixos.linux.field_values [ "programs" ] (browser settings).realization.home
+    );
   browser_command_line =
     browser_program:
     let
@@ -117,7 +119,9 @@ let
         };
       };
     in
-    head (contribution.values [ "programs" ] (implementation_values outcome));
+    head (
+      cymenixos.linux.field_values [ "programs" ] outcome.interface.realization.home
+    );
   command_line =
     settings: desktop: browser_command_line (direct_program settings desktop);
   wayland_desktop.display_protocol = "wayland";
@@ -126,7 +130,9 @@ let
     exception:
     browser_command_line (
       head (
-        contribution.values [ "programs" ] (themed_browser exception).contributions
+        cymenixos.linux.field_values [
+          "programs"
+        ] (themed_browser exception).realization.home
       )
     );
   no_extensions = {
@@ -208,14 +214,14 @@ in
   }
   {
     name = "chromium takes the dictionary of the language of its region";
-    outcome = entry_paths "files" regional_browser.contributions;
+    outcome = entry_paths "files" regional_browser.realization.home;
     expectation = map extension_path default_settings.extensions ++ [
       "${dictionary_directory}/de-DE-3-0.bdic"
     ];
   }
   {
     name = "the default browser chromium states its command in BROWSER";
-    outcome = session_variables (browser { }).contributions;
+    outcome = session_variables (browser { }).realization.home;
     expectation = [
       {
         name = "BROWSER";
@@ -226,7 +232,7 @@ in
   }
   {
     name = "a browser the node does not name default states no BROWSER";
-    outcome = session_variables (themed_browser { }).contributions;
+    outcome = session_variables (themed_browser { }).realization.home;
     expectation = [ ];
   }
   {
@@ -247,7 +253,7 @@ in
   }
   {
     name = "chromium installs the browser chromium for its user";
-    outcome = program_names (browser { }).contributions;
+    outcome = program_names (browser { }).realization.home;
     expectation = [ "chromium" ];
   }
   {
@@ -261,24 +267,36 @@ in
   {
     name = "chromium names its command, its desktop entry and its media types";
     outcome = (browser { }).interface;
-    expectation.default = true;
-    expectation.application = {
-      command = "chromium";
-      desktop_entry = "chromium-browser.desktop";
-      window_class = "chromium-browser";
-      media_types = [
-        "x-scheme-handler/http"
-        "x-scheme-handler/https"
-        "x-scheme-handler/chrome"
-        "text/html"
-        "application/x-extension-htm"
-        "application/x-extension-html"
-        "application/x-extension-shtml"
-        "application/xhtml+xml"
-        "application/x-extension-xhtml"
-        "application/x-extension-xht"
-      ];
+    expectation = {
+      default_selection = true;
+      aliases = { };
+      application = {
+        command = "chromium";
+        media_types = [
+          "x-scheme-handler/http"
+          "x-scheme-handler/https"
+          "x-scheme-handler/chrome"
+          "text/html"
+          "application/x-extension-htm"
+          "application/x-extension-html"
+          "application/x-extension-shtml"
+          "application/xhtml+xml"
+          "application/x-extension-xhtml"
+          "application/x-extension-xht"
+        ];
+      };
     };
+  }
+  {
+    name = "chromium offers Linux its desktop entry and the class of its window";
+    outcome = (browser { }).realization.applications;
+    expectation = [
+      {
+        command = "chromium";
+        desktop_entry = "chromium-browser.desktop";
+        window_class = "chromium-browser";
+      }
+    ];
   }
   {
     name = "chromium states the features it turns on in exactly one switch";

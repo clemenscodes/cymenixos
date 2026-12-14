@@ -11,9 +11,9 @@ let
 in
 [
   {
-    name = "the dictation of a person is an option";
-    outcome = dictation.presence.name;
-    expectation = "option";
+    name = "the dictation of an account is an option";
+    outcome = dictation.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the dictation needs an activation";
@@ -35,7 +35,7 @@ in
     outcome = settings;
     expectation = {
       chords = {
-        toggle = null;
+        toggling = null;
         cancellation = null;
       };
       output.target = null;
@@ -63,11 +63,9 @@ in
     expectation = true;
   }
   {
-    name = "the dictation reads the graphics of the flavor";
-    outcome =
-      dictation.dependencies.graphics
-      == type.map (type.adapter cymenixos.tree.ports.flavors.hardware.graphics);
-    expectation = true;
+    name = "the port of the dictation leaves the graphics of the flavor to its adapters";
+    outcome = dictation.dependencies ? graphics;
+    expectation = false;
   }
   {
     name = "the interface of the dictation states the program that streams its state";

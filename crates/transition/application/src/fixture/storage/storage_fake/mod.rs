@@ -9,7 +9,7 @@ use domain_driven_design_core::port::Port;
 use transition_core_storage_declaration::declaration::Declaration;
 use transition_core_storage_declaration::device_path::DevicePath;
 use transition_core_storage_declaration::disk_declaration::DiskDeclaration;
-use transition_core_storage_declaration::partition_number::PartitionNumber;
+use transition_core_storage_declaration::partition_index::PartitionIndex;
 use transition_core_storage_declaration::tool::Tool;
 use transition_core_storage_disk::disk::Disk;
 use transition_core_storage_disk::disk::parts::DiskParts;
@@ -24,8 +24,8 @@ use transition_core_storage_loss::format::Format;
 use transition_core_storage_loss::loss::Loss;
 use transition_core_storage_loss::signature::Signature;
 use transition_core_storage_placement::layout::Layout;
-use transition_core_storage_plan::plan_entry::PlanEntry;
-use transition_core_storage_plan::storage_plan::StoragePlan;
+use transition_core_storage_report::report_entry::ReportEntry;
+use transition_core_storage_report::storage_report::StorageReport;
 use transition_core_storage_size::quantity::Quantity;
 use transition_core_storage_table::table::Table;
 
@@ -135,7 +135,7 @@ impl DiskFinder for StorageFake {
     fn try_read_partition_presence(
         &self,
         _: &DevicePath,
-        _: PartitionNumber,
+        _: PartitionIndex,
     ) -> Result<DevicePresence, Self::Error> {
         Ok(DevicePresence::Presence)
     }
@@ -143,9 +143,9 @@ impl DiskFinder for StorageFake {
     fn try_find_partition(
         &self,
         disk: &DevicePath,
-        number: PartitionNumber,
+        index: PartitionIndex,
     ) -> Result<DevicePath, Self::Error> {
-        let path = format!("{disk}{number}");
+        let path = format!("{disk}{index}");
         Ok(DevicePath::from(path))
     }
 
@@ -181,7 +181,7 @@ impl PartitionTable for StorageFake {
         Ok(())
     }
 
-    fn try_read_extent(&self, _: &DevicePath, _: PartitionNumber) -> Result<Extent, Self::Error> {
+    fn try_read_extent(&self, _: &DevicePath, _: PartitionIndex) -> Result<Extent, Self::Error> {
         let parts = ExtentParts {
             start: 2048,
             sector_count: 2048,
@@ -246,7 +246,7 @@ impl ConsentSource for StorageFake {
         Ok(self.world.consent)
     }
 
-    fn try_request_confirmation(&self, _: &StoragePlan) -> Result<Consent, Self::Error> {
+    fn try_request_confirmation(&self, _: &StorageReport) -> Result<Consent, Self::Error> {
         Ok(self.world.consent)
     }
 }
@@ -319,7 +319,7 @@ impl TreePlacement for StorageFake {
 }
 
 impl ReportSink for StorageFake {
-    fn record_entry(&self, entry: &PlanEntry) {
+    fn record_entry(&self, entry: &ReportEntry) {
         self.journal.borrow_mut().entries.push(entry.to_string());
     }
 

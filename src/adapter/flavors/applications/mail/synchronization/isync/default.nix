@@ -3,12 +3,13 @@ let
   inherit (cymenixos)
     account_home
     adapter
-    contribution
     packages
     ports
+    type
     ;
   inherit (builtins)
     attrValues
+    concatLists
     concatStringsSep
     div
     filter
@@ -24,9 +25,7 @@ let
     goimapnotify
     isync
     lib
-    libnotify
     mailcap
-    msmtp
     notmuch
     openssl
     writeShellApplication
@@ -35,17 +34,17 @@ let
   inherit (lib)
     escapeShellArg
     getExe
-    hasPrefix
+    mapAttrsToList
     nameValuePair
     optionalString
     optionals
     ;
   inherit (cymenixos.process) invocation;
-  inherit (ports) preferences;
   inherit (ports.flavors.applications.mail) synchronization;
+  inherit (ports.flavors.session.desktop) notifications;
   password_arguments = account: [
     "${coreutils}/bin/cat"
-    account.login.password_file
+    account.password_path
   ];
   password_command =
     account:
@@ -77,40 +76,28 @@ let
     "@retrieval_port@"
     "@retrieval_encryption@"
     "@authentication_mechanisms@"
-    "@submission_host@"
-    "@submission_port@"
-    "@submission_starttls@"
-    "@authentication@"
     "@account_directory@"
     "@message_limit@"
   ];
-  synchronization_mechanisms = {
+  mechanism_names = {
     login = "LOGIN";
     plain = "PLAIN";
-  };
-  submission_mechanisms = {
-    login = "login";
-    plain = "plain";
   };
   retrieval_encryptions = {
     implicit_tls = "IMAPS";
     starttls = "STARTTLS";
   };
-  submission_starttls_switches = {
-    implicit_tls = "off";
-    starttls = "on";
-  };
   mechanism_name =
-    names: negotiation: server:
+    server:
     let
       inherit (server.authentication) mechanism;
     in
-    if mechanism == null then negotiation else names.${mechanism};
+    if mechanism == null then "*" else mechanism_names.${mechanism};
   message_limit = messages: if messages == null then "0" else toString messages;
   index_placeholders = [
     "@mailbox_directory@"
     "@real_name@"
-    "@other_addresses@"
+    "@secondary_addresses@"
     "@primary_address@"
   ];
   account_address = account: account.address;
@@ -118,22 +105,19 @@ let
   notification_text =
     notification:
     let
-      inherit (notification) summary body;
+      inherit (notification) summary body sender;
       texts = filter (text: text != null) [
         summary
         body
       ];
       arguments = concatStringsSep " " (map escapeShellArg texts);
     in
-    optionalString (summary != null) "notify-send ${arguments}\n";
+    optionalString (summary != null && sender != null) "${sender} ${arguments}\n";
   arrival =
     notification:
     writeShellApplication {
       name = "mail_arrival";
-      runtimeInputs = [
-        notmuch
-        libnotify
-      ];
+      runtimeInputs = [ notmuch ];
       text = "notmuch new\n" + notification_text notification;
     };
   notification_configuration =
@@ -172,14 +156,18 @@ let
   };
   index_path = ".config/notmuch/default/config";
   synchronization_template = readFile ./foreign_code/account.isyncrc;
-  submission_template = readFile ./foreign_code/account.msmtprc;
   index_template = readFile ./foreign_code/notmuch.ini;
   configuration_file = cymenixos.generation.directory_file ".config";
 in
 adapter {
   port = synchronization;
   name = "isync";
-  receivers = [ preferences ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
+  dependencies.notifications = type.option (type.adapter notifications);
+  dependencies.secrets = type.required_map (
+    type.adapter ports.flavors.security.secrets
+  );
   implementation =
     {
       node,
@@ -188,19 +176,57 @@ adapter {
       ...
     }:
     let
-      inherit (node) mailbox_directory push;
+      mailbox_directory =
+        if node.mailbox_directory == null then
+          ".local/share/mail"
+        else
+          node.mailbox_directory;
+      sender =
+        if dependencies.notifications == null then
+          null
+        else
+          dependencies.notifications.sender;
+      notification = node.push.notification // {
+        inherit sender;
+      };
+      push = node.push // {
+        inherit notification;
+      };
       push_accounts = optionals (push.folders != [ ]) accounts;
+      announcement_presence =
+        sender == null && push_accounts != [ ] && notification.summary != null;
+      announcement =
+        if announcement_presence then
+          { inherit (notification) summary body; }
+        else
+          null;
       home_path = account_home entries.user;
-      home_file = path: if hasPrefix "/" path then path else "${home_path}/${path}";
-      home_account =
-        _: account:
-        account
-        // {
-          login = account.login // {
-            password_file = home_file account.login.password_file;
-          };
+      password_secret =
+        name: account:
+        cymenixos.secrets.reading {
+          placements = dependencies.secrets;
+          path = [
+            "accounts"
+            name
+            "login"
+            "password"
+          ];
+          name = "mail/${name}/password";
+          source = account.login.password;
+          owner = entries.user;
         };
+      home_account =
+        name: account:
+        account // { password_path = (password_secret name account).path; };
       mail_entries = mapAttrs home_account dependencies.accounts.entries;
+      password_errors = concatLists (
+        mapAttrsToList (
+          name: account: (password_secret name account).errors
+        ) dependencies.accounts.entries
+      );
+      password_secrets = mapAttrsToList (
+        name: account: (password_secret name account).offer
+      ) dependencies.accounts.entries;
       inherit (dependencies.accounts.settings) default_account;
       accounts = attrValues mail_entries;
       primary_account = mail_entries.${default_account};
@@ -210,9 +236,9 @@ adapter {
       interval = toString seconds;
       account_directory = account: "${mailbox_directory}/${account.address}";
       account_text =
-        template: account:
+        account:
         let
-          inherit (account.servers) retrieval submission;
+          inherit (account.servers) retrieval;
         in
         replaceStrings account_placeholders [
           account.address
@@ -221,32 +247,12 @@ adapter {
           retrieval.host
           (toString retrieval.port)
           retrieval_encryptions.${retrieval.encryption}
-          (mechanism_name synchronization_mechanisms "*" retrieval)
-          submission.host
-          (toString submission.port)
-          submission_starttls_switches.${submission.encryption}
-          (mechanism_name submission_mechanisms "on" submission)
+          (mechanism_name retrieval)
           (account_directory account)
           (message_limit node.retention.messages)
-        ] template;
-      synchronization_text = concatStringsSep "\n\n" (
-        map (account_text synchronization_template) accounts
-      );
+        ] synchronization_template;
+      synchronization_text = concatStringsSep "\n\n" (map account_text accounts);
       synchronization_configuration = writeText "isyncrc" synchronization_text;
-      default_line =
-        account:
-        optionalString (
-          account.address == primary_account.address
-        ) "account default : ${account.address}";
-      submission_text =
-        account:
-        let
-          account_lines = account_text submission_template account;
-        in
-        account_lines + default_line account;
-      submission_configuration = writeText "msmtp-config" (
-        concatStringsSep "\n" (map submission_text accounts)
-      );
       secondary_addresses = map account_address secondary_accounts;
       index_text = replaceStrings index_placeholders [
         mailbox_directory
@@ -279,9 +285,9 @@ adapter {
         invocation = invocation synchronization_path [ ];
       };
       home = {
+        secrets = password_secrets;
         programs = [
           isync
-          msmtp
           notmuch
           openssl
           mailcap
@@ -292,7 +298,6 @@ adapter {
         ++ map account_private_directory accounts;
         files = [
           (configuration_file "isyncrc" "${synchronization_configuration}")
-          (configuration_file "msmtp/config" "${submission_configuration}")
           {
             path = index_path;
             source = "${index_file}";
@@ -301,8 +306,6 @@ adapter {
         ++ map (notification_file push) push_accounts;
         session = {
           variables = [
-            (nameValuePair "MSMTPQ_Q" "${home_path}/.local/share/msmtp/queue")
-            (nameValuePair "MSMTPQ_LOG" "${home_path}/.local/share/msmtp/queue.log")
             (nameValuePair "NOTMUCH_CONFIG" "${home_path}/${index_path}")
             (nameValuePair "NMBGIT" "${home_path}/.local/share/notmuch/nmbug")
           ];
@@ -315,11 +318,11 @@ adapter {
       };
     in
     {
+      errors = password_errors;
       interface = {
-        default = node.default_synchronizer == entries.adapter;
-        inherit mailbox_directory;
-        submission_program = "${msmtp}/bin/msmtp";
+        default_selection = node.default_synchronizer == entries.adapter;
+        inherit mailbox_directory announcement;
       };
-      contributions = [ (contribution preferences home) ];
+      interface.realization.home = [ home ];
     };
 }

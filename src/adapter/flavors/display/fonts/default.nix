@@ -48,10 +48,7 @@ let
       "medium_hinting"
       "full_hinting"
     ];
-    antialiasing = option [
-      "presence"
-      "absence"
-    ];
+    antialiasing = field (type.option type.boolean) { default = null; };
     subpixel = field subpixel { default = { }; };
     bitmaps = option [
       "every_bitmap"

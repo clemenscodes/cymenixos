@@ -34,18 +34,8 @@ let
     };
   };
   empty_exception = role_exception { };
-  declined_exception = role_exception {
-    theme = {
-      presence = "absence";
-      palette.accent = "#ffffff";
-    };
-  };
-  affirmed_exception = role_exception {
-    theme = {
-      presence = "presence";
-      palette.accent = "#ffffff";
-    };
-  };
+  declined_exception = role_exception { theme = null; };
+  affirmed_exception = role_exception { theme.palette.accent = "#ffffff"; };
   monospace_port.key = "flavors.(flavor).appearance.fonts.monospace";
   theme_port.key = "flavors.(flavor).appearance.theme";
   theme_path = [
@@ -132,19 +122,17 @@ in
     expectation = [ ];
   }
   {
-    name = "an exception that states the absence of its concern declines it";
+    name = "an exception that states its concern as null declines it";
     outcome = (theme_concern theme declined_exception.theme).value;
     expectation = null;
   }
   {
     name = "a declined concern the flavor lacks is no error";
-    outcome =
-      (theme_concern null (role_exception { theme.presence = "absence"; }).theme)
-      .errors;
+    outcome = (theme_concern null (role_exception { theme = null; }).theme).errors;
     expectation = [ ];
   }
   {
-    name = "an exception that states the presence lays its values over the concern";
+    name = "an exception that states its values lays them over the concern";
     outcome = (theme_concern theme affirmed_exception.theme).value;
     expectation = theme // {
       palette = theme.palette // {

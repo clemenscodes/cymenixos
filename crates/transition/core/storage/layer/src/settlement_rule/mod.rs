@@ -10,6 +10,7 @@ use crate::consent::Consent;
 use crate::finding::Finding;
 use crate::growth_mode::GrowthMode;
 use crate::layer_state::LayerState;
+use crate::migration_admission::MigrationAdmission;
 use crate::phase::Phase;
 use crate::report::Report;
 use crate::settlement::Settlement;
@@ -79,8 +80,10 @@ impl SettlementRule {
             finding,
             consent,
             growth_mode,
+            migration_admission,
         } = parts;
-        match finding {
+        let admitted_finding = Self::admit_migration(finding, migration_admission);
+        match admitted_finding {
             Finding::Presence => Self::settle_presence(parent, phase, growth_mode),
             Finding::Migration => match phase {
                 Phase::Migration => {
@@ -134,6 +137,20 @@ impl SettlementRule {
         }
     }
 
+    fn admit_migration(finding: Finding, migration_admission: MigrationAdmission) -> Finding {
+        match (finding, migration_admission) {
+            (Finding::Migration, MigrationAdmission::Refusal) => Finding::Contradiction,
+            (Finding::Migration, MigrationAdmission::Acceptance)
+            | (
+                Finding::Presence
+                | Finding::Absence
+                | Finding::Incompleteness
+                | Finding::Contradiction,
+                MigrationAdmission::Acceptance | MigrationAdmission::Refusal,
+            ) => finding,
+        }
+    }
+
     fn settle_presence(parent: LayerState, phase: Phase, growth_mode: GrowthMode) -> Settlement {
         let growth_presence = parent == LayerState::Grown && phase == Phase::Migration;
         if !growth_presence {
@@ -167,10 +184,51 @@ mod tests {
             finding,
             consent,
             growth_mode: GrowthMode::Program,
+            migration_admission: MigrationAdmission::Acceptance,
         };
         SettlementRule.settle_finding(parts)
     }
 
+    #[test]
+    fn a_migration_the_walk_refuses_is_a_contradiction_in_every_phase() {
+        let phases = [Phase::Inspection, Phase::Creation, Phase::Migration];
+
+        let settlements = phases.map(|phase| {
+            let parts = FindingParts {
+                parent: LayerState::Present,
+                phase,
+                finding: Finding::Migration,
+                consent: Consent::Refusal,
+                growth_mode: GrowthMode::Program,
+                migration_admission: MigrationAdmission::Refusal,
+            };
+            SettlementRule.settle_finding(parts)
+        });
+
+        let refusal = settlement(
+            Action::Inaction,
+            LayerState::Contradiction,
+            Some(Report::Contradiction),
+        );
+        assert_eq!(settlements, [refusal; 3]);
+    }
+
+    #[test]
+    fn a_migration_the_walk_accepts_migrates_while_the_storage_migrates() {
+        let parts = FindingParts {
+            parent: LayerState::Present,
+            phase: Phase::Migration,
+            finding: Finding::Migration,
+            consent: Consent::Refusal,
+            growth_mode: GrowthMode::Program,
+            migration_admission: MigrationAdmission::Acceptance,
+        };
+
+        let migration = SettlementRule.settle_finding(parts);
+
+        let expectation = settlement(Action::Migration, LayerState::Grown, Some(Report::Migrated));
+        assert_eq!(migration, expectation);
+    }
     #[test]
     fn a_layer_below_a_fresh_layer_is_created_without_a_probe_while_the_storage_is_created() {
         let approach = SettlementRule.decide_approach(LayerState::Fresh, Phase::Creation);
@@ -357,6 +415,7 @@ mod tests {
                 finding: Finding::Presence,
                 consent: Consent::Refusal,
                 growth_mode,
+                migration_admission: MigrationAdmission::Acceptance,
             };
             SettlementRule.settle_finding(parts)
         });

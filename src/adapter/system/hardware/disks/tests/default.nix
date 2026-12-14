@@ -36,6 +36,7 @@ in
     expectation = {
       serial = "S6B0NL0W000001";
       namespace = null;
+      bus = "sata";
     };
   }
   {
@@ -71,5 +72,22 @@ in
     name = "a change of the serial of a disk needs an installation";
     outcome = disks.settings.fields.serial.cost.name;
     expectation = "installation";
+  }
+  {
+    name = "a disk states its bus, and a bus the port does not name is refused";
+    outcome = map errors [
+      {
+        serial = "S6B0NL0W000001";
+        bus = "virtio";
+      }
+      {
+        serial = "S6B0NL0W000001";
+        bus = "scsi";
+      }
+    ];
+    expectation = [
+      [ ]
+      [ "type_mismatch" ]
+    ];
   }
 ]

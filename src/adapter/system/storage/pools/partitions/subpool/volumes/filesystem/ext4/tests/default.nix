@@ -15,7 +15,6 @@ let
     flavors = {
       startup.init.key = "flavors.(flavor).startup.init";
       startup.initramfs.key = "flavors.(flavor).startup.initramfs";
-      base.hierarchy.key = "flavors.(flavor).base.hierarchy";
     };
   };
   lib = {
@@ -62,18 +61,16 @@ let
       ];
       dependencies = {
         volumes.entries.${volume} = {
-          encryption = "plaintext";
+          encryption = false;
           growth = null;
         };
         unlocking = null;
         subpool.devices = {
           root = {
             path = "/dev/mapper/vault-root";
-            step = "subpool vault";
           };
           home = {
             path = "/dev/mapper/vault-home";
-            step = "subpool vault";
           };
         };
         storage.root = {

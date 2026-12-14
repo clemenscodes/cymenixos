@@ -8,13 +8,14 @@ in
 adapter {
   port = ports.flavors.input.pointer;
   name = "libinput";
+  kernel_interfaces = [ "linux" ];
   implementation =
     { node, ... }:
     {
       interface = {
         inherit (node)
           acceleration
-          scrolling
+          natural_scrolling
           tapping
           handedness
           typing

@@ -6,7 +6,7 @@ the target on its controller of AHCI, the stick behind a controller of xHCI, and
 payload in place of the flash. The stick and the target state `grub_libreboot`, and the target
 brings the adapter `libreboot_board` of `system.hardware.model` in its own `src`. The gate types
 `/run/installation/modules`, `/run/installation/install --overwrite cymenixos-target`,
-`/run/installation/plan` and `/run/installation/next_entry`, and the target must then boot alone
+`/run/installation/storage_report` and `/run/installation/next_entry`, and the target must then boot alone
 through the payload to its login prompt. Its disk has the layout of a machine of Libreboot without
 an EFI system partition: `/boot` is ext4 on the volume `boot` of the group of LVM `boot` in the
 first partition, and the root ext4 in the second. `next_entry` names the entry `default` in the

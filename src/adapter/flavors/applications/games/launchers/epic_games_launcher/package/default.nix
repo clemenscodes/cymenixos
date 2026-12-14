@@ -44,12 +44,12 @@
   vulkan_loader,
   wayland,
   web_engine,
-  keyboard_registry ? null,
+  keyboard_variables ? [ ],
 }:
 let
-  registry_argument = lib.optionalString (
-    keyboard_registry != null
-  ) " \\\n  --set-default XKB_CONFIG_ROOT ${keyboard_registry}";
+  registry_argument = lib.concatMapStrings (
+    variable: " \\\n  --set-default ${variable.name} ${variable.value}"
+  ) keyboard_variables;
   installer_host = "https://launcher-public-service-prod06.ol.epicgames.com";
   installer_location = "${installer_host}/launcher/api/installer/download";
   wine_libraries = [

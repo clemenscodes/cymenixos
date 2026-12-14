@@ -1,8 +1,12 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (cymenixos) filling type;
   inherit (cymenixos.tree) nodes;
-  inherit (builtins) elemAt;
+  inherit (builtins) head;
   bibata = nodes."flavors/appearance/cursor".adapters.bibata;
   error_variant = stated_error: stated_error.variant;
   settings_errors =
@@ -25,18 +29,11 @@ let
       node = { inherit size; };
       settings = filled_settings value;
     };
-  contribution =
-    size: value:
-    let
-      cursor_outcome = outcome size value;
-    in
-    elemAt cursor_outcome.contributions 0;
-  home = size: value: (contribution size value).value;
-  default_contribution = contribution 16 { };
+  home = size: value: head (outcome size value).interface.realization.home;
+  home_structure = cymenixos.linux.structures.channels.home;
   entry_path = entry: entry.path;
   link_paths = value: map entry_path (home 16 value).links;
   ice_variables = (home 24 { name = "Bibata-Modern-Ice"; }).session.variables;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   cursor_flavor.appearance.cursor = {
     adapter = "bibata";
     size = 24;
@@ -72,11 +69,31 @@ in
   }
   {
     name = "bibata states the name of its theme and the size of the port";
-    outcome = removeAttrs (outcome 32 { }).interface [ "package" ];
+    outcome = removeAttrs (outcome 32 { }).interface [
+      "package"
+      "session_variables"
+      "realization"
+    ];
     expectation = {
       name = "Bibata-Modern-Classic";
       size = 32;
     };
+  }
+  {
+    name = "bibata offers the variables of the session that name its theme and size";
+    outcome = (outcome 32 { }).interface.session_variables;
+    expectation = [
+      {
+        name = "XCURSOR_THEME";
+        value = "Bibata-Modern-Classic";
+        separator = null;
+      }
+      {
+        name = "XCURSOR_SIZE";
+        value = "32";
+        separator = null;
+      }
+    ];
   }
   {
     name = "bibata offers the package of its theme";
@@ -87,7 +104,7 @@ in
     name = "the interface of bibata conforms to the port of the cursor";
     outcome = type.errors {
       type = bibata.port.interface;
-      value = (outcome 16 { }).interface;
+      value = removeAttrs (outcome 16 { }).interface [ "realization" ];
     };
     expectation = [ ];
   }
@@ -114,18 +131,20 @@ in
       {
         name = "XCURSOR_THEME";
         value = "Bibata-Modern-Ice";
+        separator = null;
       }
       {
         name = "XCURSOR_SIZE";
         value = "24";
+        separator = null;
       }
     ];
   }
   {
-    name = "the contribution of bibata conforms to the home of its user";
+    name = "the realization of bibata in the channel home conforms to the home of its user";
     outcome = type.errors {
-      type = default_contribution.receiver.reception.structure;
-      inherit (default_contribution) value;
+      type = home_structure;
+      value = home 16 { };
     };
     expectation = [ ];
   }

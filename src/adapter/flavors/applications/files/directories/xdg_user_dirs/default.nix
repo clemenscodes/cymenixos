@@ -3,7 +3,6 @@ let
   inherit (cymenixos)
     account_home
     adapter
-    contribution
     packages
     ports
     ;
@@ -13,12 +12,12 @@ let
     concatMap
     elem
     filter
+    hasAttr
     head
     listToAttrs
     ;
   inherit (packages) lib writeText xdg-user-dirs;
   inherit (lib) concatMapStrings toUpper unique;
-  inherit (ports) preferences;
   directory_variables = {
     desktop = [ "XDG_DESKTOP_DIR" ];
     documents = [ "XDG_DOCUMENTS_DIR" ];
@@ -38,6 +37,10 @@ let
     disk_images = [ "XDG_ISO_DIR" ];
     notes = [ "XDG_NOTE_DIR" ];
     programs = [ "XDG_BIN_HOME" ];
+  };
+  base_collections = {
+    programs = ".local/bin";
+    sources = ".local/src";
   };
   base_directories = {
     XDG_CACHE_HOME = ".cache";
@@ -63,6 +66,23 @@ let
     in
     session_variable home name path;
   base_variables = home: map (base_variable home) (attrNames base_directories);
+  base_collection_entries =
+    stated_collections:
+    let
+      collection_path =
+        name:
+        if stated_collections.${name} == null then
+          base_collections.${name}
+        else
+          stated_collections.${name};
+      path_presence =
+        name: stated_collections.${name} != null || hasAttr name base_collections;
+      entry = name: {
+        inherit name;
+        value = collection_path name;
+      };
+    in
+    listToAttrs (map entry (filter path_presence (attrNames stated_collections)));
   collection_entry = collection: {
     inherit (collection) name;
     value = collection.path;
@@ -71,23 +91,26 @@ in
 adapter {
   port = ports.flavors.applications.files.directories;
   name = "xdg_user_dirs";
-  receivers = [ preferences ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
   implementation =
     {
       node,
       entries,
-      contributions,
+      dependencies,
       ...
     }:
     let
-      inherit (node) places collections contents;
+      inherit (node) places contents;
+      collections = base_collection_entries node.collections;
       home = account_home entries.user;
       paths = places // collections;
-      contributed_collections = contribution.values [
-        "collections"
-      ] contributions;
-      contributed_paths = listToAttrs (map collection_entry contributed_collections);
-      interface_paths = contributed_paths // paths;
+      manager_collections = manager: manager.collections;
+      offered_collections = concatMap manager_collections (
+        attrValues dependencies.package_managers
+      );
+      offered_paths = listToAttrs (map collection_entry offered_collections);
+      interface_paths = offered_paths // paths;
       content_paths = map content_path contents;
       place_line =
         place_name:
@@ -114,24 +137,26 @@ adapter {
     in
     {
       interface.paths = interface_paths;
-      contributions = [
-        (contribution preferences {
-          programs = [ xdg-user-dirs ];
-          files = [
-            {
-              path = ".config/user-dirs.dirs";
-              source = "${user_directory_file}";
-            }
-            {
-              path = ".config/user-dirs.conf";
-              source = "${user_directory_configuration}";
-            }
-          ]
-          ++ contents;
-          directories = map home_directory created_paths;
-          session = { inherit variables; };
-          persistence.directories = attrValues places;
-        })
-      ];
+      interface.realization = {
+        home = [
+          {
+            programs = [ xdg-user-dirs ];
+            files = [
+              {
+                path = ".config/user-dirs.dirs";
+                source = "${user_directory_file}";
+              }
+              {
+                path = ".config/user-dirs.conf";
+                source = "${user_directory_configuration}";
+              }
+            ]
+            ++ contents;
+            directories = map home_directory created_paths;
+            session = { inherit variables; };
+            persistence.directories = attrValues places;
+          }
+        ];
+      };
     };
 }

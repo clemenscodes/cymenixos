@@ -1,4 +1,8 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
     baseNameOf
@@ -10,19 +14,33 @@ let
     replaceStrings
     toJSON
     ;
-  inherit (cymenixos.packages) writeText;
+  inherit (cymenixos.packages) lib writeText;
+  inherit (lib) last;
   inherit (cymenixos)
-    contribution
     filling
     type
     ;
-  fixture = import ../../../../../../tests/fixture {
-    inherit cymenixos platform;
-  };
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        channel: structure:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) (realization.${channel} or [ ]);
+    in
+    [ stated_instance.interface ]
+    ++ channel_values "desktop" cymenixos.linux.structures.channels.desktop
+    ++ channel_values "home" cymenixos.linux.structures.channels.home;
   obs =
     cymenixos.tree.nodes."flavors/session/desktop/capture/recording".adapters.obs;
   required_settings = {
-    websocket.password_file = "/run/secrets/obs";
+    websocket.password = fixture.secret;
   };
   recording = recording_settings: adapter_settings: {
     adapter = "hyprland";
@@ -47,7 +65,8 @@ let
   };
   plain_recorder = recorder (videos { });
   values =
-    desktop: path: contribution.values path (recorder desktop).contributions;
+    desktop: path:
+    cymenixos.linux.field_values path (offered_values (recorder desktop));
   plain_values = values (videos { });
   entry_path = entry: entry.path;
   inherit (fixture) program_name;
@@ -98,36 +117,31 @@ let
         };
         entries.user = "alice";
       };
-      files = contribution.values [ "files" ] (fixture.implementation_values outcome);
+      files = cymenixos.linux.field_values [
+        "files"
+      ] outcome.interface.realization.home;
       theme_presence = file: file.path == theme_path;
     in
     (head (filter theme_presence files)).source;
   themed_values =
     extension: path:
-    contribution.values path
-      (recorder_instance (videos { }) extension).contributions;
-  theme_step_arguments =
-    steps:
-    let
-      theme_step_presence = step: step.name == "obs_theme_configuration";
-    in
-    map argument_text (head (filter theme_step_presence steps))
-    .invocation.arguments;
+    cymenixos.linux.field_values path (
+      offered_values (recorder_instance (videos { }) extension)
+    );
+  theme_invocation_arguments =
+    invocations: map argument_text (last invocations).arguments;
   accent_exception.appearance.theme.palette.accent = "#102030";
   appearance_absence.appearance = {
-    theme.presence = "absence";
-    fonts.text.presence = "absence";
+    theme = null;
+    fonts.text = null;
   };
   argument_text = argument: argument.text;
-  step_summary = step: {
-    inherit (step) name predecessors;
-    arguments = map argument_text step.invocation.arguments;
-  };
+  invocation_arguments = invocation: map argument_text invocation.arguments;
   websocket_path = ".config/obs-studio/plugin_config/obs-websocket/config.json";
   file_source =
     name: assembly:
     let
-      files = contribution.values [ "files" ] assembly.contributions;
+      files = cymenixos.linux.field_values [ "files" ] (offered_values assembly);
       name_presence = file: baseNameOf file.path == name;
     in
     (head (filter name_presence files)).source;
@@ -186,7 +200,7 @@ let
   };
   declared_obs = {
     profile = "Default";
-    window = "tray_minimization";
+    window = false;
     patience.milliseconds = 30000;
     encoders = {
       stream = "hevc_ffmpeg_vaapi";
@@ -197,8 +211,8 @@ let
           preset = "p4";
           multipass = "fullres";
           quantization = 20;
-          lookahead = "feature_presence";
-          adaptive_quantization = "feature_presence";
+          lookahead = true;
+          adaptive_quantization = true;
           bidirectional_frames = 0;
         };
         stream = {
@@ -226,7 +240,7 @@ let
         {
           name = "Desktop";
           bitrate = 320;
-          recording = "recording_inclusion";
+          recording = true;
         }
         {
           name = "Mic";
@@ -428,7 +442,7 @@ in
     };
     expectation = {
       profile = "Untitled";
-      window = "window_presence";
+      window = true;
       patience = null;
       plugins = [ ];
       codecs = [ ];
@@ -436,12 +450,12 @@ in
       file = "obs_x264";
       audio = "ffmpeg_aac";
       port = 4455;
-      alerts = "alert_absence";
+      alerts = false;
       package = "obs-studio";
     };
   }
   {
-    name = "obs without the file of the password of its websocket misses a field";
+    name = "obs without the secret of the password of its websocket misses a field";
     outcome = settings_errors { };
     expectation = [ "field_absence" ];
   }
@@ -479,7 +493,7 @@ in
     expectation = expected_source "basic.ini" default_profile;
   }
   {
-    name = "the place videos of the directories of the person receives the recordings";
+    name = "the place videos of the directories of the account receives the recordings";
     outcome = profile_source (recorder_instance (videos { }) clips);
     expectation = expected_source "basic.ini" clip_profile;
   }
@@ -581,38 +595,36 @@ in
     };
   }
   {
+    name = "obs offers the password of its websocket as a secret of the account";
+    outcome = plain_values [ "secrets" ];
+    expectation = [
+      {
+        name = "obs/websocket_password";
+        source = "${fixture.secret}";
+        owner = "alice";
+        mode = "0400";
+        provision_path = null;
+      }
+    ];
+  }
+  {
     name = "the password of obs-websocket is no file of the store";
     outcome = elem websocket_path (map entry_path (plain_values [ "files" ]));
     expectation = false;
   }
   {
-    name = "a step of the activation reads the password of obs-websocket from its file";
-    outcome = map step_summary (plain_values [
-      "activation"
-      "steps"
-    ]);
+    name = "an invocation of the activation reads the password of obs-websocket from its secret";
+    outcome = map invocation_arguments (plain_values [ "activation" ]);
     expectation = [
-      {
-        name = "recording_directory";
-        predecessors = [ ];
-        arguments = [
-          "--parents"
-          "/home/alice/Videos"
-        ];
-      }
-      {
-        name = "obs_websocket_configuration";
-        predecessors = [ ];
-        arguments = [ "/run/secrets/obs" ];
-      }
-      {
-        name = "obs_theme_configuration";
-        predecessors = [ ];
-        arguments = [
-          "com.cymenixos.Theme"
-          "absence"
-        ];
-      }
+      [
+        "--parents"
+        "/home/alice/Videos"
+      ]
+      [ "${fixture.placed_secret "alice" "obs/websocket_password"}" ]
+      [
+        "com.cymenixos.Theme"
+        "absence"
+      ]
     ];
   }
   {
@@ -632,40 +644,25 @@ in
     expectation = false;
   }
   {
-    name = "obs places its theme and selects it in an activation step once the flavor has a theme";
+    name =
+      "obs places its theme and selects it in an invocation of the activation once the flavor"
+      + " has a theme";
     outcome = {
       files = elem theme_path (map entry_path (themed_values theme [ "files" ]));
-      steps = map step_summary (
-        themed_values theme [
-          "activation"
-          "steps"
-        ]
-      );
+      activation = map invocation_arguments (themed_values theme [ "activation" ]);
     };
     expectation = {
       files = true;
-      steps = [
-        {
-          name = "recording_directory";
-          predecessors = [ ];
-          arguments = [
-            "--parents"
-            "/home/alice/Videos"
-          ];
-        }
-        {
-          name = "obs_websocket_configuration";
-          predecessors = [ ];
-          arguments = [ "/run/secrets/obs" ];
-        }
-        {
-          name = "obs_theme_configuration";
-          predecessors = [ ];
-          arguments = [
-            "com.cymenixos.Theme"
-            "presence"
-          ];
-        }
+      activation = [
+        [
+          "--parents"
+          "/home/alice/Videos"
+        ]
+        [ "${fixture.placed_secret "alice" "obs/websocket_password"}" ]
+        [
+          "com.cymenixos.Theme"
+          "presence"
+        ]
       ];
     };
   }
@@ -702,15 +699,14 @@ in
         declined = recorder_instance (recording appearance_absence
           { }
         ) themed_extension;
-        files = contribution.values [ "files" ] declined.contributions;
-        steps = contribution.values [
+        files = cymenixos.linux.field_values [ "files" ] (offered_values declined);
+        invocations = cymenixos.linux.field_values [
           "activation"
-          "steps"
-        ] declined.contributions;
+        ] (offered_values declined);
       in
       {
         files = elem theme_path (map entry_path files);
-        arguments = theme_step_arguments steps;
+        arguments = theme_invocation_arguments invocations;
       };
     expectation = {
       files = false;
@@ -733,7 +729,8 @@ in
   {
     name = "the interface of obs names its toggle and its desktop entry";
     outcome = {
-      inherit (plain_recorder.interface) desktop_entry media_types;
+      inherit (plain_recorder.interface) media_types;
+      inherit (head plain_recorder.realization.applications) desktop_entry;
       command = baseNameOf plain_recorder.interface.command;
     };
     expectation = {

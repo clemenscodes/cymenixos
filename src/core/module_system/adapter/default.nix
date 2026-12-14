@@ -24,6 +24,8 @@ in
   inherit port name settings;
   dependencies = port.dependencies // own_dependencies;
   inherit (declaration) implementation;
-  receivers = declaration.receivers or [ ];
+  kernel_interfaces = declaration.kernel_interfaces or [ ];
+  realizations = declaration.realizations or [ ];
+  required_realizations = declaration.required_realizations or [ ];
   declaration_errors = map collision_error collision_names;
 }

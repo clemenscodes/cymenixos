@@ -27,19 +27,11 @@ let
         inherit value;
       }
     );
-  u2f_factor = {
-    kind = "u2f";
-    kinds.u2f.key_file = "/etc/u2f_keys";
-  };
   keyring_participant = {
     kind = "keyring";
-    kinds.keyring = { };
     phase = "session";
   };
-  registration = {
-    kind = "session_registration";
-    kinds.session_registration = { };
-  };
+  registration.kind = "session_registration";
 in
 [
   {
@@ -57,9 +49,30 @@ in
     expectation = {
       session = "login";
       machine_authority = "authentication";
-      empty_password = "refusal";
-      login_record = "omission";
+      empty_password = false;
+      login_record = false;
     };
+  }
+  {
+    name = "a service states no purpose by default";
+    outcome = service.purpose;
+    expectation = null;
+  }
+  {
+    name = "a service of the elevation conforms";
+    outcome = error_variants authentication.service {
+      name = "sudo";
+      purpose = "elevation";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a service refuses a purpose the stack does not know";
+    outcome = error_variants authentication.service {
+      name = "sudo";
+      purpose = "sudo";
+    };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a factor of a service suffices in place of its password by default";
@@ -83,10 +96,10 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a service refuses a participle as the record of its login";
+    name = "a service refuses a text as the record of its login";
     outcome = error_variants authentication.service {
       name = "login";
-      login_record = "kept";
+      login_record = "retention";
     };
     expectation = [ "type_mismatch" ];
   }
@@ -100,183 +113,28 @@ in
     ];
   }
   {
-    name = "the kinds of a factor are u2f and yubico otp";
-    outcome = attrNames authentication.kinds.factor;
-    expectation = [
-      "u2f"
-      "yubico_otp"
-    ];
-  }
-  {
-    name =
-      "the kinds of a participant are the keyring, the services, the registration"
-      + " and the environment of the session";
-    outcome = attrNames authentication.kinds.participant;
-    expectation = [
-      "keyring"
-      "runtime_directory"
-      "session_environment"
-      "session_registration"
-    ];
-  }
-  {
-    name = "a factor of u2f with the settings of its kind conforms";
-    outcome = error_variants authentication.factor u2f_factor;
-    expectation = [ ];
-  }
-  {
-    name = "a factor applies to every service at the position 0 by default";
-    outcome =
-      let
-        filled = filling {
-          type = authentication.factor;
-          value = u2f_factor;
-        };
-      in
-      {
-        inherit (filled) services position;
-      };
-    expectation = {
-      services = [ ];
-      position = 0;
-    };
-  }
-  {
-    name = "a factor names no module of a stack";
-    outcome = error_variants authentication.factor (
-      u2f_factor // { module = "/pam_u2f.so"; }
-    );
-    expectation = [ "field_excess" ];
-  }
-  {
-    name = "a factor of a kind the stack does not know is a mismatch";
-    outcome = error_variants authentication.factor {
-      kind = "fingerprint";
-    };
-    expectation = [ "type_mismatch" ];
-  }
-  {
-    name = "a factor without the settings of its kind is an error at those settings";
-    outcome = error_paths authentication.factor { kind = "u2f"; };
-    expectation = [
-      [
-        "kinds"
-        "u2f"
-      ]
-    ];
-  }
-  {
-    name = "a factor with the settings of another kind is an error at those settings";
-    outcome = error_paths authentication.factor (
-      u2f_factor
-      // {
-        kinds = u2f_factor.kinds // {
-          yubico_otp = { };
-        };
-      }
-    );
-    expectation = [
-      [
-        "kinds"
-        "yubico_otp"
-      ]
-      [
-        "kinds"
-        "yubico_otp"
-        "client"
-      ]
-    ];
-  }
-  {
-    name = "a factor of u2f without its key file misses a field";
-    outcome = error_variants authentication.factor {
-      kind = "u2f";
-      kinds.u2f = { };
-    };
-    expectation = [ "field_absence" ];
-  }
-  {
-    name = "a factor of yubico otp works as a client by default";
+    name = "a factor applies to every purpose by default";
     outcome =
       (filling {
-        type = authentication.kinds.factor.yubico_otp;
+        type = authentication.factor;
         value = { };
-      }).mode;
-    expectation = "client";
-  }
-  {
-    name = "a factor of u2f shows no cue and passes nothing beyond its key file by default";
-    outcome = removeAttrs (filling {
-      type = authentication.kinds.factor.u2f;
-      value.key_file = "/etc/u2f_keys";
-    }) [ "key_file" ];
-    expectation = {
-      cue = "omission";
-      verification = {
-        pin = null;
-        user = null;
-      };
-      origin = null;
-      unregistered_account = "refusal";
-    };
-  }
-  {
-    name = "a factor of u2f refuses a cue beside omission and display";
-    outcome = error_variants authentication.factor (
-      u2f_factor
-      // {
-        kinds.u2f = u2f_factor.kinds.u2f // {
-          cue = "sound";
-        };
-      }
-    );
-    expectation = [ "type_mismatch" ];
-  }
-  {
-    name = "a factor of yubico otp as a client without its client is an error at it";
-    outcome = error_paths authentication.factor {
-      kind = "yubico_otp";
-      kinds.yubico_otp = { };
-    };
-    expectation = [
-      [
-        "kinds"
-        "yubico_otp"
-        "client"
-      ]
-    ];
-  }
-  {
-    name = "a factor of yubico otp as a client with its client conforms";
-    outcome = error_variants authentication.factor {
-      kind = "yubico_otp";
-      kinds.yubico_otp.client = {
-        identifier = "16";
-        key_file = "/etc/yubikey_mappings";
-      };
-    };
+      }).purposes;
     expectation = [ ];
   }
   {
-    name = "a challenge response of yubico otp that names a client is an error at it";
+    name = "a factor names neither a tool nor a module of a stack";
     outcome = error_variants authentication.factor {
-      kind = "yubico_otp";
-      kinds.yubico_otp = {
-        mode = "challenge_response";
-        client = {
-          identifier = "16";
-          key_file = "/etc/yubikey_mappings";
-        };
-      };
+      kind = "u2f";
+      module = "/pam_u2f.so";
     };
-    expectation = [ "variant_field_excess" ];
+    expectation = [
+      "field_excess"
+      "field_excess"
+    ];
   }
   {
-    name = "a factor of yubico otp refuses a mode beside its two modes";
-    outcome = error_variants authentication.factor {
-      kind = "yubico_otp";
-      kinds.yubico_otp.mode = "otp";
-    };
+    name = "a factor refuses a purpose the stack does not know";
+    outcome = error_variants authentication.factor { purposes = [ "sudo" ]; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -311,12 +169,9 @@ in
     expectation = [ [ "phase" ] ];
   }
   {
-    name = "a participant of the runtime directory states no settings";
-    outcome = error_variants authentication.participant {
-      kind = "runtime_directory";
-      kinds.runtime_directory = { };
-    };
-    expectation = [ ];
+    name = "a participant of a kind the stack does not know is a mismatch";
+    outcome = error_variants authentication.participant { kind = "fingerprint"; };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a participant names no module of a stack";

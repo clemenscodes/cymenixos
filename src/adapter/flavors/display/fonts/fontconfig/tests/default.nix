@@ -56,12 +56,12 @@ let
       };
       dependencies = stated_dependencies;
     };
-  bound_hierarchy =
+  bound_root_work =
     stated_dependencies: value:
-    (head (bound_outcome stated_dependencies value).contributions).value;
+    head (bound_outcome stated_dependencies value).interface.realization.root;
   bound_text =
     stated_dependencies: value:
-    (head (bound_hierarchy stated_dependencies value).configuration_files).source;
+    (head (bound_root_work stated_dependencies value).configuration_files).source;
   family_presence =
     text: family: generic_family:
     let
@@ -101,13 +101,10 @@ let
     };
   };
   outcome = fontconfig.implementation { inherit node dependencies; };
-  contribution_receivers = map (
-    contribution: contribution.receiver.key
-  ) outcome.contributions;
-  hierarchy = (head outcome.contributions).value;
+  root_work = head outcome.interface.realization.root;
   package_name = package: package.name;
-  configuration_file = head hierarchy.configuration_files;
-  program_names = map package_name hierarchy.programs;
+  configuration_file = head root_work.configuration_files;
+  program_names = map package_name root_work.programs;
   matching_names = pattern: filter (name: match pattern name != null);
   source_pattern = "/nix/store/[a-z0-9]+-fontconfig-configuration";
   file_text = _: text: text;
@@ -122,8 +119,8 @@ let
   };
   text_fontconfig = import ../. { cymenixos = text_cymenixos; };
   text_outcome = text_fontconfig.implementation { inherit node dependencies; };
-  text_hierarchy = (head text_outcome.contributions).value;
-  text_file = head text_hierarchy.configuration_files;
+  text_root_work = head text_outcome.interface.realization.root;
+  text_file = head text_root_work.configuration_files;
   entry_pattern = "fonts[.]conf -> (.*)\nlocal[.]conf -> .*";
   entry_text = head (match entry_pattern text_file.source);
   pattern_presence = pattern: match ".*${pattern}.*" entry_text != null;
@@ -131,7 +128,7 @@ let
     type = fonts.port.settings;
     value.rendering = {
       hinting = "full_hinting";
-      antialiasing = "presence";
+      antialiasing = true;
       subpixel = {
         order = "rgb_order";
         filter = "light_filter";
@@ -156,9 +153,9 @@ let
         node = stated_node;
         inherit dependencies;
       };
-      rendering_hierarchy = (head rendering_outcome.contributions).value;
+      rendering_root_work = head rendering_outcome.interface.realization.root;
     in
-    (head rendering_hierarchy.configuration_files).source;
+    (head rendering_root_work.configuration_files).source;
   rule_presence =
     stated_node: rule:
     match ".*/share/fontconfig/conf[.]avail/${rule}.*" (rendering_text stated_node)
@@ -181,13 +178,13 @@ let
 in
 [
   {
-    name = "fonts.conf reads /usr/share/fonts with the cache the hierarchy built";
+    name = "fonts.conf reads /usr/share/fonts with the cache the root built";
     outcome = {
-      hierarchy = pattern_presence "<dir>/usr/share/fonts</dir>";
+      root_work = pattern_presence "<dir>/usr/share/fonts</dir>";
       cache = pattern_presence "<cachedir>/usr/lib/fontconfig/cache</cachedir>";
     };
     expectation = {
-      hierarchy = true;
+      root_work = true;
       cache = true;
     };
   }
@@ -197,9 +194,12 @@ in
     expectation = false;
   }
   {
-    name = "fontconfig fills the hierarchy of the base and nothing else";
-    outcome = contribution_receivers;
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
+    name = "fontconfig offers the root and the probes of the interface linux";
+    outcome = fontconfig.realizations;
+    expectation = [
+      "root"
+      "probes"
+    ];
   }
   {
     name = "fontconfig installs the fonts of the port, the library and the X11 fonts";
@@ -284,7 +284,7 @@ in
   }
   {
     name = "the serif font of the appearance joins the packages";
-    outcome = map package_name (bound_hierarchy serif_dependencies { }).programs;
+    outcome = map package_name (bound_root_work serif_dependencies { }).programs;
     expectation = [
       "iosevka"
       "noto"
@@ -296,7 +296,7 @@ in
   {
     name = "an exception that declines the serif font gives serif the font of text";
     outcome = family_presence (bound_text serif_dependencies {
-      appearance.fonts.serif.presence = "absence";
+      appearance.fonts.serif = null;
     }) "Iosevka Nerd Font" "serif";
     expectation = true;
   }
@@ -306,10 +306,10 @@ in
       match ".*<prefer>.*" (
         bound_text stated_dependencies {
           appearance.fonts = {
-            text.presence = "absence";
-            monospace.presence = "absence";
-            symbols.presence = "absence";
-            serif.presence = "absence";
+            text = null;
+            monospace = null;
+            symbols = null;
+            serif = null;
           };
         }
       ) != null;
@@ -319,7 +319,7 @@ in
     name = "the packages of the bound fonts join the packages of the port once";
     outcome =
       map package_name
-        (bound_hierarchy stated_dependencies {
+        (bound_root_work stated_dependencies {
           packages = [
             (font_package "iosevka")
             (font_package "lilex")
@@ -358,8 +358,25 @@ in
     ];
   }
   {
+    name = "fontconfig offers the root its program font-cache as a cache of the programs";
+    outcome = map (match ".*/bin/(font-cache)") root_work.program_caches;
+    expectation = [ [ "font-cache" ] ];
+  }
+  {
     name = "without the fonts of the appearance the families stay those of fontconfig";
     outcome = match ".*<prefer>.*" (bound_text dependencies { }) != null;
     expectation = false;
+  }
+  {
+    name = "fontconfig offers the check of a machine the probe of the cache of the generation";
+    outcome = map (stated_probe: {
+      inherit (stated_probe) name expectation;
+    }) (head outcome.interface.realization.probes).probes;
+    expectation = [
+      {
+        name = "font_cache";
+        expectation = "fonts listed from the generation cache";
+      }
+    ];
   }
 ]

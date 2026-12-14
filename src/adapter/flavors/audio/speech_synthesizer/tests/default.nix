@@ -9,8 +9,8 @@ in
 [
   {
     name = "the speech synthesizer is an option of the flavor";
-    outcome = synthesizer.presence.name;
-    expectation = "option";
+    outcome = synthesizer.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the speech synthesizer costs an activation";

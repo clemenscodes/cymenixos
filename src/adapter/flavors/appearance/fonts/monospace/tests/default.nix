@@ -23,15 +23,15 @@ let
   };
   file = "/fonts/Iosevka-Regular.ttf";
   features = {
-    ligatures = "presence";
-    icons = "presence";
+    ligatures = true;
+    icons = true;
   };
 in
 [
   {
     name = "the monospaced font is an option";
-    outcome = font.presence.name;
-    expectation = "option";
+    outcome = font.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the monospaced font costs an activation";

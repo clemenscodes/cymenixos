@@ -1,10 +1,9 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) removeAttrs;
+  inherit (builtins) attrNames removeAttrs;
   inherit (cymenixos)
     cost
     filling
-    presence
     type
     ;
   inherit (cymenixos.ports.flavors.appearance) theme;
@@ -18,7 +17,8 @@ let
       }
     );
   setting_errors = type_errors port.settings;
-  reception_errors = type_errors port.reception.structure;
+  inherit (cymenixos.ports.flavors.applications.development) assistants;
+  label_errors = labels: type_errors assistants.interface { inherit labels; };
   account_label = {
     name = "claude-account-label";
     agent = "claude";
@@ -38,8 +38,8 @@ in
   }
   {
     name = "a flavor may leave the multiplexers of the shell out";
-    outcome = port.presence;
-    expectation = presence.option;
+    outcome = port.adapters.name;
+    expectation = "list";
   }
   {
     name = "a flavor selects its multiplexers side by side as a list of adapters";
@@ -63,48 +63,53 @@ in
       (filling {
         type = port.settings;
         value = { };
-      }).attachment;
-    expectation = "manual_attachment";
+      }).automatic_attachment;
+    expectation = false;
   }
   {
     name = "an attachment the multiplexers do not know is refused";
-    outcome = setting_errors { attachment = "always"; };
+    outcome = setting_errors { automatic_attachment = "always"; };
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a multiplexer receives no label by default";
-    outcome = filling {
-      type = port.reception.structure;
-      value = { };
-    };
-    expectation.labels = [ ];
+    name = "an assistant offers the multiplexer no label by default";
+    outcome =
+      (filling {
+        type = assistants.interface;
+        value = { };
+      }).labels;
+    expectation = [ ];
   }
   {
     name = "a label states its name, its agent and its program alone";
-    outcome = filling {
-      type = port.reception.structure;
-      value.labels = [ account_label ];
-    };
-    expectation.labels = [ account_label ];
+    outcome = label_errors [ account_label ];
+    expectation = [ ];
   }
   {
     name = "a label without the program that yields its text misses a field";
-    outcome = reception_errors {
-      labels = [ (removeAttrs account_label [ "program" ]) ];
-    };
+    outcome = label_errors [ (removeAttrs account_label [ "program" ]) ];
     expectation = [ "field_absence" ];
   }
   {
     name = "a label states no place of the pane";
-    outcome = reception_errors {
-      labels = [ (account_label // { place = "window_title"; }) ];
-    };
+    outcome = label_errors [ (account_label // { place = "window_title"; }) ];
     expectation = [ "field_excess" ];
   }
   {
-    name = "a multiplexer reads the theme of its user where the flavor has one";
-    outcome = port.dependencies.theme == type.option (type.adapter theme);
-    expectation = true;
+    name =
+      "a multiplexer reads the theme of its user where the flavor has one, and the labels"
+      + " of every assistant";
+    outcome = {
+      theme = port.dependencies.theme == type.option (type.adapter theme);
+      assistants =
+        port.dependencies.assistants == type.map (
+          type.adapter cymenixos.ports.flavors.applications.development.assistants
+        );
+    };
+    expectation = {
+      theme = true;
+      assistants = true;
+    };
   }
   {
     name = "a multiplexer states no exception of the theme by default";
@@ -116,8 +121,8 @@ in
     expectation = null;
   }
   {
-    name = "a multiplexer offers nothing";
-    outcome = port.interface.fields;
-    expectation = { };
+    name = "a multiplexer offers the aliases of the shell alone";
+    outcome = attrNames port.interface.fields;
+    expectation = [ "aliases" ];
   }
 ]

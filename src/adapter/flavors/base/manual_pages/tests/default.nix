@@ -9,8 +9,8 @@ in
 [
   {
     name = "the manual pages are an option of the flavor";
-    outcome = manual_pages.presence.name;
-    expectation = "option";
+    outcome = manual_pages.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the manual pages costs an activation";

@@ -42,15 +42,14 @@ let
     memory = memory_absence;
     region = { };
   };
-  sessions.hyprland.start = {
-    desktop_entry = "hyprland.desktop";
-    command = "/usr/bin/Hyprland";
-  };
+  sessions.hyprland.start.command = "/usr/bin/Hyprland";
   seated_outcome =
     seat:
     greetd.implementation {
       inherit node;
-      inherit settings;
+      settings = settings // {
+        inherit (node) region;
+      };
       dependencies = {
         inherit seat sessions;
         login = null;
@@ -62,20 +61,24 @@ let
       (head
         (greetd.implementation {
           inherit node;
-          inherit settings;
+          settings = settings // {
+            inherit (node) region;
+          };
           dependencies = {
             inherit sessions;
             seat = null;
             login = { };
             region = { };
           };
-        }).contributions
-      ).value.services;
+        }).interface.realization.services
+      ).services;
   regional_outcome =
     region: stated_node: stated_settings:
     greetd.implementation {
       node = stated_node;
-      settings = stated_settings;
+      settings = stated_settings // {
+        inherit (stated_node) region;
+      };
       dependencies = {
         inherit sessions;
         region = if region == null then { } else { alice = region; };
@@ -87,35 +90,36 @@ let
   outcome = login_outcome node;
   port_key = port: port.key;
   seated_service =
-    seat: head (head (seated_outcome seat).contributions).value.services;
-  inherit (outcome settings) contributions;
-  contribution_value = contribution: contribution.value;
-  contribution_values = map contribution_value contributions;
-  contribution_receiver = contribution: contribution.receiver.key;
-  contribution_receivers = map contribution_receiver contributions;
+    seat: head (head (seated_outcome seat).interface.realization.services).services;
+  inherit ((outcome settings).interface) realization;
+  realization_values = [
+    (head realization.services)
+    (head realization.authentication)
+    (head realization.root)
+  ];
   argument_text = argument: argument.text;
   service_arguments =
     stated_node: stated_settings:
     let
       stated_outcome = login_outcome stated_node stated_settings;
-      first_value = (head stated_outcome.contributions).value;
+      first_value = head stated_outcome.interface.realization.services;
     in
     (head first_value.services).invocation.arguments;
-  service = head (head contribution_values).services;
+  service = head (head realization_values).services;
   configuration_text =
     stated_node: stated_settings:
     elemAt (map argument_text (service_arguments stated_node stated_settings)) 1;
   automatic_login = {
     account = "alice";
     session = "hyprland";
-    repetition = "single_login";
+    repetition = false;
   };
   login_node = node // {
     inherit automatic_login;
   };
   repeated_node = node // {
     automatic_login = automatic_login // {
-      repetition = "repeated_login";
+      repetition = true;
     };
   };
   terminal_settings = settings // {
@@ -136,7 +140,7 @@ let
     stated_node: stated_settings:
     elemAt (match ''.*command = "([^"]*)".*'' (configuration_text stated_node stated_settings)) 0;
   greeting = greeting_text node;
-  clock_settings = filled { greeter.clock = "presence"; };
+  clock_settings = filled { greeter.clock = true; };
   german_clock = {
     hour_cycle = "twenty_four_hour_cycle";
     patterns = {
@@ -149,7 +153,7 @@ let
     region: stated_node: stated_settings:
     let
       stated_outcome = regional_outcome region stated_node stated_settings;
-      first_value = (head stated_outcome.contributions).value;
+      first_value = head stated_outcome.interface.realization.services;
       arguments = (head first_value.services).invocation.arguments;
       text = argument_text (elemAt arguments 1);
     in
@@ -161,14 +165,14 @@ let
   };
   remembering_node = node // {
     memory = {
-      account = "presence";
-      session = "presence";
+      account = true;
+      session = true;
     };
   };
   forgetting_node = node // {
     memory = {
-      account = "absence";
-      session = "absence";
+      account = false;
+      session = false;
     };
   };
 in
@@ -186,20 +190,20 @@ in
   {
     name = "a stated clock of the greeter and the memory of the port reach tuigreet";
     outcome = greeting_text remembering_node (filled {
-      greeter.clock = "presence";
+      greeter.clock = true;
     });
     expectation =
       "/tuigreet/bin/tuigreet --time --remember --remember-session "
       + "--sessions /usr/share/wayland-sessions";
   }
   {
-    name = "a memory of the port in absence keeps tuigreet without a memory";
+    name = "a memory of the port that is false keeps tuigreet without a memory";
     outcome = greeting_text forgetting_node settings;
     expectation = default_greeting;
   }
   {
     name = "the memory is no setting of greetd but of its port";
-    outcome = errors { greeter.memory.account = "presence"; };
+    outcome = errors { greeter.memory.account = true; };
     expectation = [ "field_excess" ];
   }
   {
@@ -210,8 +214,8 @@ in
     expectation = "/agreety --cmd sh";
   }
   {
-    name = "a clock is a presence or an absence, never a boolean";
-    outcome = errors { greeter.clock = true; };
+    name = "a clock is a boolean, never a text";
+    outcome = errors { greeter.clock = "presence"; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -220,10 +224,10 @@ in
       + " --remember keeps the last account";
     outcome =
       let
-        hierarchy_steps = (elemAt contribution_values 2).steps;
-        step_arguments = step: map argument_text step.invocation.arguments;
+        root_phases = (elemAt realization_values 2).phases;
+        invocation_arguments = invocation: map argument_text invocation.arguments;
       in
-      map step_arguments hierarchy_steps.transition;
+      map invocation_arguments root_phases.transition;
     expectation =
       let
         arguments = [
@@ -237,12 +241,13 @@ in
       [ arguments ];
   }
   {
-    name = "greetd contributes to the init, the stack and the hierarchy";
-    outcome = contribution_receivers;
+    name = "greetd offers the services, the authentication, the root and the probes of linux";
+    outcome = greetd.realizations;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).security.authentication.stack"
-      "flavors.(flavor).base.hierarchy"
+      "services"
+      "authentication"
+      "root"
+      "probes"
     ];
   }
   {
@@ -289,11 +294,18 @@ in
   {
     name = "greetd offers a login to its stack and an account to its greeter";
     outcome = [
-      (elemAt contribution_values 1)
-      (removeAttrs (elemAt contribution_values 2) [ "steps" ])
+      (elemAt realization_values 1)
+      (removeAttrs (elemAt realization_values 2) [ "phases" ])
     ];
     expectation = [
-      { services = [ { name = "greetd"; } ]; }
+      {
+        services = [
+          {
+            name = "greetd";
+            purpose = "display_login";
+          }
+        ];
+      }
       {
         service_accounts = [
           {
@@ -386,7 +398,7 @@ in
   {
     name = "an exception that declines the region keeps the format of tuigreet";
     outcome = regional_greeting (region_clock german_clock) (
-      node // { region.presence = "absence"; }
+      node // { region = null; }
     ) clock_settings;
     expectation = "/tuigreet/bin/tuigreet --time --sessions /usr/share/wayland-sessions";
   }

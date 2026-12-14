@@ -13,7 +13,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     cost
     error
     packages
@@ -36,6 +35,18 @@ let
     ;
   volume_driver_image = "${volume_driver}/lib/volume-driver/volume_driver_x64.efi";
   mapper_text = replaceStrings [ "-" ] [ "--" ];
+  volume_probe = writeShellApplication {
+    name = "lvm-volume-probe";
+    runtimeInputs = [ coreutils ];
+    text = ''
+      for volume_device in "$@"; do
+        if [ ! -b "$volume_device" ]; then
+          echo "probe: no volume at $volume_device"
+          exit 1
+        fi
+      done
+    '';
+  };
   resize_helper = "${lvm2.scripts}/libexec/lvresize_fs_helper";
   configuration = writeText "lvm.conf" ''
     config {}
@@ -63,6 +74,25 @@ let
         + readFile ./writer.sh;
     };
   status = cymenixos.storage.installation_status;
+  early_programs = packages.callPackage ./early_programs {
+    inherit (cymenixos.linux) early_program;
+  };
+  early_layer = group_name: {
+    opening = ''
+      lvm vgchange --quiet --config ${lvm_configuration} --activate y \
+        ${escapeShellArg group_name}
+      lvm vgmknodes --quiet --config ${lvm_configuration}
+    '';
+    closing = ''
+      lvm vgchange --quiet --config ${lvm_configuration} --activate n \
+        ${escapeShellArg group_name}
+    '';
+    programs = [ early_programs.lvm ];
+    kernel.options = [
+      "MD"
+      "BLK_DEV_DM"
+    ];
+  };
   signature_probe = cymenixos.linux.signature_probe { inherit cymenixos; };
   lvm_configuration = escapeShellArg (
     "activation { udev_sync = 0 udev_rules = 0 } "
@@ -84,14 +114,14 @@ let
     ];
     text = ''
       ${lvm_text}device="$1"
-      step="$2"
+      increment="$2"
       limit="''${3-}"
       group_name=$(lvm_listing lvs vg_name "$device")
       extent_bytes=$(lvm_listing vgs vg_extent_size --units b --nosuffix "$group_name")
       free_extents=$(lvm_listing vgs vg_free_count "$group_name")
       volume_bytes=$(lvm_listing lvs lv_size --units b --nosuffix "$device")
-      step_bytes=$(numfmt --from=iec "$step")
-      extents=$(((step_bytes + extent_bytes - 1) / extent_bytes))
+      increment_bytes=$(numfmt --from=iec "$increment")
+      extents=$(((increment_bytes + extent_bytes - 1) / extent_bytes))
       if [ "$extents" -gt "$free_extents" ]; then
         extents="$free_extents"
       fi
@@ -169,16 +199,16 @@ let
             if [ "$device_status" -eq ${toString status.contradiction} ]; then
               exit "$device_status"
             fi
-            if [ "$device_status" -eq ${toString status.absence} ]; then
+            if [ "$device_status" -eq ${toString status.vacancy} ]; then
               absent_count=$((absent_count + 1))
             else
               member_devices+=("$device")
             fi
           done
           if [ "$absent_count" -eq "$#" ]; then
-            exit ${toString status.absence}
+            exit ${toString status.vacancy}
           fi
-          probe_status=${toString status.presence}
+          probe_status=${toString status.conformity}
           if [ "$absent_count" -gt 0 ]; then
             probe_status=${toString status.incompleteness}
           fi
@@ -215,9 +245,9 @@ let
             else
               member_status=$?
             fi
-            if [ "$member_status" -eq ${toString status.absence} ]; then
+            if [ "$member_status" -eq ${toString status.vacancy} ]; then
               lvm pvcreate --quiet --quiet --config "$lvm_configuration" "$device"
-            elif [ "$member_status" -ne ${toString status.presence} ]; then
+            elif [ "$member_status" -ne ${toString status.conformity} ]; then
               echo "error: lvm-creation: $device is not empty, refused" >&2
               exit 1
             fi
@@ -298,14 +328,19 @@ adapter {
       cost = cost.installation;
     };
   };
-  receivers = [
-    ports.flavors.startup.initramfs
-    ports.flavors.hardware.devices
-    ports.flavors.base.hierarchy
-    ports.system.storage.unlocking
+  kernel_interfaces = [ "linux" ];
+  required_realizations = [
+    "root"
+    "unlocking"
   ];
-  implementation = cymenixos.storage.implementation.subpool {
-    inherit (ports.system.storage) unlocking;
+  realizations = [
+    "devices"
+    "root"
+    "early"
+    "unlocking"
+    "probes"
+  ];
+  implementation = cymenixos.linux.place_devices.implementation.subpool {
     implementation =
       {
         node,
@@ -313,8 +348,6 @@ adapter {
         dependencies,
         place,
         device,
-        device_step,
-        step_name,
         ...
       }:
       let
@@ -324,8 +357,6 @@ adapter {
             null
           else
             container_drivers ++ [ volume_driver_image ];
-        device_predecessor =
-          if device_step == null then "device_preparation" else device_step;
         activation_invocation = process.invocation "${lvm2.bin}/bin/lvm" [
           "vgchange"
           "--activate"
@@ -335,39 +366,36 @@ adapter {
           "activation { udev_sync = 0 udev_rules = 0 }"
           node.name
         ];
-        activation_step = process.step step_name activation_invocation {
-          predecessors = [
-            "modules"
-            device_predecessor
+        activation_work = {
+          inherit place;
+          stage = "assembly";
+          invocations = [
+            (activation_invocation // { retry = cymenixos.storage.device_retry; })
           ];
-          retry = cymenixos.storage.device_retry;
         };
+        container_layers = if device == null then [ ] else device.layers or [ ];
         volume_device = volume: _: {
           path = "/dev/mapper/${mapper_text node.name}-${mapper_text volume}";
-          step = step_name;
           firmware_drivers = volume_drivers;
           boot_device = "lvm/${mapper_text node.name}-${mapper_text volume}";
+          layers = container_layers ++ [ (early_layer node.name) ];
         };
         volumes = dependencies.volumes.entries;
         volume_check =
           name:
           let
-            volume_place = place ++ [ name ];
-            device = cymenixos.storage.container_device {
-              place = volume_place;
-              device = volume_device name null;
-              inherit (volumes.${name}) encryption;
-            };
             check_invocation = process.invocation "${coreutils}/bin/test" [
               "-e"
-              device.path
+              (volume_device name null).path
             ];
           in
-          process.step (cymenixos.storage.volume_step_name volume_place) check_invocation
-            {
-              predecessors = [ device.step ];
-              retry = cymenixos.storage.device_retry;
-            };
+          {
+            place = place ++ [ name ];
+            stage = "presence";
+            invocations = [
+              (check_invocation // { retry = cymenixos.storage.device_retry; })
+            ];
+          };
         remainder_presence = name: (volumes.${name}.size or null) == null;
         remainder_names = filter remainder_presence (attrNames volumes);
         remainder_error =
@@ -429,31 +457,46 @@ adapter {
               group_name = node.name;
               inherit settings volumes;
             };
-          };
-          contributions = [
-            (contribution ports.flavors.hardware.devices {
-              rules.derivations = [ device_mapper_rules ];
-            })
-            (contribution ports.flavors.base.hierarchy {
-              programs = [ lvm2 ];
-              configuration_files = [
+            realization = {
+              probes = [
                 {
-                  path = "/etc/lvm/lvm.conf";
-                  source = "${configuration}";
+                  probes = [
+                    {
+                      name = "volumes";
+                      invocation = process.invocation "${volume_probe}/bin/lvm-volume-probe" (
+                        map (volume: (volume_device volume null).path) (attrNames volumes)
+                      );
+                      expectation = "volumes of the group ${node.name} present";
+                    }
+                  ];
                 }
               ];
-            })
-            (contribution ports.flavors.startup.initramfs {
-              modules.start = [
-                "dm_mod"
-                "dm_snapshot"
+              devices = [ { rules.derivations = [ device_mapper_rules ]; } ];
+              root = [
+                {
+                  programs = [ lvm2 ];
+                  configuration_files = [
+                    {
+                      path = "/etc/lvm/lvm.conf";
+                      source = "${configuration}";
+                    }
+                  ];
+                }
               ];
-              steps.block_device = [
-                activation_step
-              ]
-              ++ map volume_check (attrNames volumes);
-            })
-          ];
+              early = [
+                {
+                  modules.start = [
+                    "dm_mod"
+                    "dm_snapshot"
+                  ];
+                  phases.block_device = [
+                    activation_work
+                  ]
+                  ++ map volume_check (attrNames volumes);
+                }
+              ];
+            };
+          };
         };
       in
       if errors == [ ] then

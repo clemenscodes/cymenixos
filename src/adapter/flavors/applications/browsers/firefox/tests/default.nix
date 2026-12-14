@@ -1,6 +1,9 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling type;
+  inherit (cymenixos) filling type;
   inherit (builtins)
     concatStringsSep
     head
@@ -26,7 +29,6 @@ let
     writeText
     ;
   inherit (lib) optionalAttrs;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
@@ -60,7 +62,7 @@ let
       applications.browsers = browser_set settings;
       key = "browsers.adapters.firefox";
     };
-  contributions = settings: (browser settings).contributions;
+  homes = settings: (browser settings).realization.home;
   themed_browser =
     exception:
     instance {
@@ -71,7 +73,7 @@ let
       flavor.appearance.theme.adapter = "catppuccin";
       key = "browsers.adapters.firefox";
     };
-  themed_contributions = exception: (themed_browser exception).contributions;
+  themed_homes = exception: (themed_browser exception).realization.home;
   theme_machine = fixture.machine {
     flavor.appearance.theme.adapter = "catppuccin";
   };
@@ -85,7 +87,7 @@ let
     );
   chrome_path = "${profile_directory}/chrome/userChrome.css";
   chrome_source = file_source chrome_path;
-  fonted_contributions =
+  fonted_homes =
     exception:
     (instance {
       applications.browsers = {
@@ -98,7 +100,7 @@ let
         serif.adapter = "dejavu_serif";
       };
       key = "browsers.adapters.firefox";
-    }).contributions;
+    }).realization.home;
   font_lines = monospace_size: [
     scope_line
     ''user_pref("font.default.x-western", "sans-serif");''
@@ -108,9 +110,7 @@ let
     ''user_pref("font.size.monospace.x-western", ${monospace_size});''
     ''user_pref("font.size.variable.x-western", 16);''
   ];
-  font_absence = {
-    presence = "absence";
-  };
+  font_absence = null;
   regional_instance =
     exception: settings:
     instance {
@@ -124,10 +124,9 @@ let
       key = "browsers.adapters.firefox";
     };
   regional_browser = regional_instance { } { };
-  regional_contributions =
-    exception: settings: (regional_instance exception settings).contributions;
-  preference_source =
-    stated_contributions: file_source preferences_path stated_contributions;
+  regional_homes =
+    exception: settings: (regional_instance exception settings).realization.home;
+  preference_source = stated_homes: file_source preferences_path stated_homes;
   preference_file =
     lines: writeText "user.js" (concatStringsSep "\n" lines + "\n");
   scope_line = ''user_pref("extensions.autoDisableScopes", 0);'';
@@ -164,8 +163,7 @@ let
     ''user_pref("spellchecker.dictionary_path", "${dictionary_tree}/share/hunspell");''
   ];
   browser_program =
-    stated_contributions:
-    head (contribution.values [ "programs" ] stated_contributions);
+    stated_homes: head (cymenixos.linux.field_values [ "programs" ] stated_homes);
   release = head (split "-" firefox.version);
   release_directory =
     "https://releases.mozilla.org/pub/firefox/releases/"
@@ -188,14 +186,12 @@ let
       // pack_policies languages;
   };
   pack_browser =
-    languages: stated_contributions:
-    (browser_program stated_contributions).override (pack_arguments languages);
-  browser_derivation =
-    stated_contributions: (browser_program stated_contributions).drvPath;
+    languages: stated_homes:
+    (browser_program stated_homes).override (pack_arguments languages);
+  browser_derivation = stated_homes: (browser_program stated_homes).drvPath;
   pack_derivation =
-    languages: stated_contributions:
-    (pack_browser languages stated_contributions).drvPath;
-  pack_contributions = contributions { language_packs = [ "fr" ]; };
+    languages: stated_homes: (pack_browser languages stated_homes).drvPath;
+  pack_homes = homes { language_packs = [ "fr" ]; };
   profile_list = name: ''
     [General]
     StartWithLastProfile=1
@@ -216,16 +212,15 @@ let
   host_pattern = ".*${storeDir}/[a-z0-9]{32}-messaging-host.*";
   host_presence =
     settings:
-    match host_pattern (browser_program (contributions settings)).buildCommand
-    != null;
-  home_paths = settings: name: entry_paths name (contributions settings);
+    match host_pattern (browser_program (homes settings)).buildCommand != null;
+  home_paths = settings: name: entry_paths name (homes settings);
   persistent_paths =
     settings:
-    contribution.values [
+    cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] (contributions settings);
-  source = path: settings: file_source path (contributions settings);
+    ] (homes settings);
+  source = path: settings: file_source path (homes settings);
   addon = derivation {
     name = "extension";
     system = "x86_64-linux";
@@ -233,7 +228,7 @@ let
     addonId = "extension@example.org";
   };
   first_link = head (
-    contribution.values [ "links" ] (contributions {
+    cymenixos.linux.field_values [ "links" ] (homes {
       extensions = [ addon ];
     })
   );
@@ -258,7 +253,7 @@ let
     policies: settings:
     let
       policy_path = unsafeDiscardStringContext "${policy_file policies}";
-      build_command = (browser_program (contributions settings)).buildCommand;
+      build_command = (browser_program (homes settings)).buildCommand;
     in
     match ".*${policy_path}.*" build_command != null;
   locked = value: {
@@ -270,12 +265,12 @@ let
     privacy = {
       telemetry = false;
       tracking_protection = {
-        presence = true;
+        activation = true;
         categories = [ "fingerprinting" ];
       };
     };
     name_resolution.encryption = {
-      presence = true;
+      activation = true;
       inherit resolver;
     };
     passwords.manager = false;
@@ -402,7 +397,7 @@ in
   }
   {
     name = "firefox installs the browser firefox for its user";
-    outcome = program_names (contributions { });
+    outcome = program_names (homes { });
     expectation = [ "firefox" ];
   }
   {
@@ -418,8 +413,8 @@ in
   {
     name = "firefox names its command, its desktop entry and its media types";
     outcome = {
-      inherit ((browser { }).interface.application)
-        command
+      inherit ((browser { }).interface.application) command;
+      inherit (head (browser { }).realization.applications)
         desktop_entry
         window_class
         ;
@@ -497,7 +492,7 @@ in
   }
   {
     name = "a bookmark makes firefox import the file of its bookmarks";
-    outcome = preference_source (contributions {
+    outcome = preference_source (homes {
       bookmarks = [ bookmark ];
     });
     expectation = "${preference_file bookmark_lines}";
@@ -510,23 +505,23 @@ in
   {
     name = "firefox installs the language pack of the language of its region";
     outcome = {
-      packs = browser_derivation regional_browser.contributions;
-      locale = preference_source regional_browser.contributions;
+      packs = browser_derivation regional_browser.realization.home;
+      locale = preference_source regional_browser.realization.home;
     };
     expectation = {
-      packs = pack_derivation [ "de" ] pack_contributions;
+      packs = pack_derivation [ "de" ] pack_homes;
       locale = "${preference_file region_lines}";
     };
   }
   {
     name = "the language packs of the settings replace those of the region";
-    outcome = browser_derivation pack_contributions;
-    expectation = pack_derivation [ "fr" ] regional_browser.contributions;
+    outcome = browser_derivation pack_homes;
+    expectation = pack_derivation [ "fr" ] regional_browser.realization.home;
   }
   {
     name = "firefox without a region installs no language pack";
-    outcome = browser_derivation (contributions { });
-    expectation = pack_derivation [ ] regional_browser.contributions;
+    outcome = browser_derivation (homes { });
+    expectation = pack_derivation [ ] regional_browser.realization.home;
   }
   {
     name = "a stated host of native messaging reaches the browser, and none by default";
@@ -541,12 +536,12 @@ in
   }
   {
     name = "the profile alice prefers leaves bob the profile of the flavor";
-    outcome = file_source profile_list_path bob_browser.contributions;
+    outcome = file_source profile_list_path bob_browser.realization.home;
     expectation = "${profile_file "default"}";
   }
   {
     name = "the default browser firefox states firefox in BROWSER";
-    outcome = session_variables (contributions { });
+    outcome = session_variables (homes { });
     expectation = [
       {
         name = "BROWSER";
@@ -557,17 +552,17 @@ in
   }
   {
     name = "a browser the collection does not name default states no BROWSER";
-    outcome = session_variables (themed_contributions { });
+    outcome = session_variables (themed_homes { });
     expectation = [ ];
   }
   {
     name = "a dark theme makes the pages and the toolbar of firefox dark";
-    outcome = preference_source (themed_contributions { });
+    outcome = preference_source (themed_homes { });
     expectation = "${preference_file (theme_lines "0")}";
   }
   {
     name = "a light theme of the exception of its node makes firefox light";
-    outcome = preference_source (themed_contributions {
+    outcome = preference_source (themed_homes {
       theme.mode = "light_mode";
     });
     expectation = "${preference_file (theme_lines "1")}";
@@ -596,7 +591,7 @@ in
     ];
   }
   {
-    name = "categories of tracking protection without its presence are an error";
+    name = "categories of tracking protection without its activation are an error";
     outcome = tracking_errors;
     expectation = [
       "type_mismatch"
@@ -607,7 +602,7 @@ in
     name = "a declared style reaches userContent.css and turns on the style sheets of the profile";
     outcome = {
       style = source style_path style_settings;
-      preferences = preference_source (contributions style_settings);
+      preferences = preference_source (homes style_settings);
     };
     expectation = {
       style = "${writeText "userContent.css" "body { }"}";
@@ -616,12 +611,12 @@ in
   }
   {
     name = "the palette of the theme reaches userChrome.css of the profile";
-    outcome = chrome_source (themed_contributions { });
+    outcome = chrome_source (themed_homes { });
     expectation = "${chrome_file theme_palette}";
   }
   {
     name = "a colour of the exception of its node replaces the colour of the palette";
-    outcome = chrome_source (themed_contributions {
+    outcome = chrome_source (themed_homes {
       theme.palette.accent = "#ff0000";
     });
     expectation = "${chrome_file (theme_palette // { accent = "#ff0000"; })}";
@@ -630,7 +625,7 @@ in
     name = "firefox without a theme writes no userChrome.css and no style sheet preference";
     outcome = {
       files = home_paths { } "files";
-      preferences = preference_source (contributions { });
+      preferences = preference_source (homes { });
     };
     expectation = {
       files = [
@@ -644,11 +639,11 @@ in
     name = "an absence of the theme of its node declines the mode and the palette";
     outcome =
       let
-        absent_contributions = themed_contributions { theme.presence = "absence"; };
+        absent_homes = themed_homes { theme = null; };
       in
       {
-        files = entry_paths "files" absent_contributions;
-        preferences = preference_source absent_contributions;
+        files = entry_paths "files" absent_homes;
+        preferences = preference_source absent_homes;
       };
     expectation = {
       files = [
@@ -660,19 +655,19 @@ in
   }
   {
     name = "the text, monospace and serif fonts reach the families and sizes of user.js";
-    outcome = preference_source (fonted_contributions { });
+    outcome = preference_source (fonted_homes { });
     expectation = "${preference_file (font_lines "16")}";
   }
   {
     name = "a size of the exception of its node replaces the size of the font";
-    outcome = preference_source (fonted_contributions {
+    outcome = preference_source (fonted_homes {
       fonts.monospace.size = 10;
     });
     expectation = "${preference_file (font_lines "13")}";
   }
   {
     name = "an absence of every font of its node declines the font preferences";
-    outcome = preference_source (fonted_contributions {
+    outcome = preference_source (fonted_homes {
       fonts = {
         text = font_absence;
         monospace = font_absence;
@@ -685,18 +680,18 @@ in
     name = "a tag of the exception of the region replaces the language of firefox";
     outcome = {
       packs = browser_derivation (
-        regional_contributions {
+        regional_homes {
           language.tag = "fr-FR";
         } { }
       );
       locale = preference_source (
-        regional_contributions {
+        regional_homes {
           language.tag = "fr-FR";
         } { }
       );
     };
     expectation = {
-      packs = pack_derivation [ "fr" ] regional_browser.contributions;
+      packs = pack_derivation [ "fr" ] regional_browser.realization.home;
       locale = "${preference_file [
         scope_line
         (locale_line "fr-FR")
@@ -706,26 +701,18 @@ in
   {
     name = "an absence of the region declines the language, the packs and the dictionary";
     outcome = {
-      packs = browser_derivation (
-        regional_contributions {
-          presence = "absence";
-        } { }
-      );
-      locale = preference_source (
-        regional_contributions {
-          presence = "absence";
-        } { }
-      );
+      packs = browser_derivation (regional_homes null { });
+      locale = preference_source (regional_homes null { });
     };
     expectation = {
-      packs = pack_derivation [ ] regional_browser.contributions;
+      packs = pack_derivation [ ] regional_browser.realization.home;
       locale = "${preference_file [ scope_line ]}";
     };
   }
   {
     name = "stated dictionaries replace the dictionary of the region, and none states none";
     outcome = preference_source (
-      regional_contributions { } {
+      regional_homes { } {
         dictionaries = [ ];
       }
     );

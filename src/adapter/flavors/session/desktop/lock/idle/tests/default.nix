@@ -29,8 +29,8 @@ in
 [
   {
     name = "the idle timer of a flavor is an option";
-    outcome = idle.presence.name;
-    expectation = "option";
+    outcome = idle.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the adapter of the idle timer needs an activation";
@@ -50,15 +50,16 @@ in
   {
     name =
       "the idle timer locks through the login and its lock screen, "
-      + "switches the display through the desktop and warns through the notifications";
+      + "switches the display through the desktop, warns through the notifications "
+      + "and dims through the backlight";
     outcome = table place_name place_key (dependency.places idle.dependencies);
     expectation = {
       login = {
-        variant = "adapter";
+        variant = "option";
         key = "flavors.(flavor).session.login";
       };
       screen = {
-        variant = "adapter";
+        variant = "option";
         key = "flavors.(flavor).session.desktop.lock.screen";
       };
       desktop = {
@@ -73,6 +74,10 @@ in
         variant = "map";
         key = "flavors.(flavor).session.desktop.panel";
       };
+      backlight = {
+        variant = "option";
+        key = "flavors.(flavor).display.backlight";
+      };
     };
   }
   {
@@ -85,7 +90,7 @@ in
         display = null;
         suspension = null;
       };
-      sleep.lock = "absence";
+      sleep.lock = false;
     };
   }
   {
@@ -120,7 +125,7 @@ in
         type = idle.settings;
         value.stages.suspension.delay.milliseconds = 60000;
       }).stages.suspension.playback_exception;
-    expectation = "absence";
+    expectation = false;
   }
   {
     name = "the idle timer has no timeout beside its stages";

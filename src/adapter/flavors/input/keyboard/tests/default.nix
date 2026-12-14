@@ -23,8 +23,8 @@ in
 [
   {
     name = "the keyboard of a flavor is an option";
-    outcome = keyboard.presence.name;
-    expectation = "option";
+    outcome = keyboard.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the adapter of the keyboard costs an activation";
@@ -118,12 +118,18 @@ in
       options = [ ];
       repetition = null;
       bindings.style = null;
-      registry.directory = "/usr/share/X11/xkb";
+      session_variables = [
+        {
+          name = "XKB_CONFIG_ROOT";
+          value = "/usr/share/X11/xkb";
+          separator = null;
+        }
+      ];
     };
     expectation = [ ];
   }
   {
-    name = "the interface of a keyboard without the directory of its registry misses a field";
+    name = "the interface of a keyboard names no directory of a registry of its own";
     outcome = errors keyboard.interface {
       model = null;
       layout = "de";
@@ -131,8 +137,8 @@ in
       options = [ ];
       repetition = null;
       bindings.style = null;
-      registry = { };
+      registry.directory = "/usr/share/X11/xkb";
     };
-    expectation = [ "field_absence" ];
+    expectation = [ "field_excess" ];
   }
 ]

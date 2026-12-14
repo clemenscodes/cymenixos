@@ -19,15 +19,13 @@ let
   };
 in
 port {
-  adapters = cardinality.required;
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ authority.machine_marker ];
   settings = structure "logging" {
-    directory = field type.text { default = "/var/log"; };
     rotation = field rotation_settings { default = { }; };
   };
   interface = structure "logging interface" {
     recorder = structure.field invocation { };
-    directory = structure.field type.text { };
   };
 }

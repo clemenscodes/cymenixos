@@ -6,7 +6,7 @@ let
     elem
     elemAt
     filter
-    head
+    length
     match
     ;
   own_settings = [
@@ -30,7 +30,7 @@ let
   system_file_system = {
     mount_point = "/efi";
     root = "";
-    mount_plan = "start";
+    mount_stage = "start";
     firmware_drivers = [ ];
     entries = system_place;
   };
@@ -50,16 +50,18 @@ let
     package = "/iosevka";
     file = "/iosevka/share/fonts/truetype/Iosevka-Regular.ttf";
     features = {
-      ligatures = "presence";
-      icons = "absence";
+      ligatures = true;
+      icons = false;
     };
   };
   flavor_dependencies = {
+    realizations.boot = [ ];
     flavors.settings.default_flavor = "desktop";
     themes = { };
     fonts.monospace = { };
   };
   themed_dependencies = {
+    realizations.boot = [ ];
     flavors.settings.default_flavor = "desktop";
     themes.desktop = catppuccin_theme;
     fonts.monospace.desktop = monospace_font;
@@ -74,54 +76,73 @@ let
         }))
           "efi_application";
       inherit (result.interface.menu) header;
-      boot_steps = (head result.contributions).value.steps.boot;
-      step_names = map (step: step.name) boot_steps;
-      font_presence = step: step.name == "appearance_font";
-      font_steps = filter font_presence boot_steps;
-      font_source = step: (elemAt step.invocation.arguments 2).text;
-      font_sources = map font_source font_steps;
+      boot_invocations = result.interface.phases.boot;
+      invocation_target =
+        invocation:
+        let
+          last_index = length invocation.arguments - 1;
+        in
+        baseNameOf (elemAt invocation.arguments last_index).text;
+      appearance_targets = map invocation_target boot_invocations;
+      font_presence = invocation: invocation_target invocation == "font.pf2";
+      font_invocations = filter font_presence boot_invocations;
+      font_source = invocation: (elemAt invocation.arguments 2).text;
+      font_sources = map font_source font_invocations;
       port_font_presence = source: match ".*-grub-font.pf2" source != null;
-      appearance_presence = name: match "appearance_.*" name != null;
     in
     {
       theme =
         match ".*set theme=/boot/cymenixos/grub/theme/theme.txt.*" header != null;
       font = match ".*loadfont /boot/cymenixos/grub/font.pf2.*" header != null;
       font_sources = map port_font_presence font_sources;
-      appearance_steps = filter appearance_presence step_names;
+      inherit appearance_targets;
     };
-  outcome_for =
-    stated_settings: file_systems: start:
-    grub_efi.implementation {
-      node = {
-        files = {
-          directory = "/boot/cymenixos";
-          mount_point = "/";
+  boot_offer = value: {
+    path = [ "provider" ];
+    entry_names = { };
+    inherit value;
+  };
+  bootloader_view =
+    result:
+    result
+    // {
+      interface = builtins.head result.interface.realization.bootloader;
+    };
+  received_outcome_for =
+    boot_values: stated_settings: start:
+    bootloader_view (
+      grub_efi.implementation {
+        node = {
+          files.retention = null;
+          menu.timeout = 0;
         };
-        menu.timeout = 0;
-      };
-      settings = stated_settings;
-      contributions = [ { inherit file_systems; } ];
-      dependencies = flavor_dependencies // {
-        firmware = { inherit start; };
-      };
-    };
+        settings = stated_settings;
+        dependencies = flavor_dependencies // {
+          realizations.boot = map boot_offer boot_values;
+          firmware = { inherit start; };
+        };
+      }
+    );
+  outcome_for =
+    stated_settings: file_systems:
+    received_outcome_for [ { inherit file_systems; } ] stated_settings;
   themed_outcome_for =
     stated_settings: start:
-    grub_efi.implementation {
-      node = {
-        files = {
-          directory = "/boot/cymenixos";
-          mount_point = "/";
+    bootloader_view (
+      grub_efi.implementation {
+        node = {
+          files.retention = null;
+          menu.timeout = 0;
         };
-        menu.timeout = 0;
-      };
-      settings = stated_settings;
-      contributions = [ { file_systems = [ system_file_system ]; } ];
-      dependencies = themed_dependencies // {
-        firmware.start = start;
-      };
-    };
+        settings = stated_settings;
+        dependencies = themed_dependencies // {
+          realizations.boot = map boot_offer [
+            { file_systems = [ system_file_system ]; }
+          ];
+          firmware.start = start;
+        };
+      }
+    );
   outcome = outcome_for settings [ system_file_system ];
   inherit ((outcome "efi_application").interface) installation;
 in
@@ -135,39 +156,39 @@ in
       theme = true;
       font = true;
       font_sources = [ true ];
-      appearance_steps = [
-        "appearance_directory"
-        "appearance_font"
-        "appearance_theme"
+      appearance_targets = [
+        "grub"
+        "font.pf2"
+        "theme"
       ];
     };
   }
   {
     name = "the absence of the theme and the font in the appearance keeps the menu of GRUB";
     outcome = look_for {
-      theme.presence = "absence";
-      fonts.monospace.presence = "absence";
+      theme = null;
+      fonts.monospace = null;
     };
     expectation = {
       theme = false;
       font = false;
       font_sources = [ ];
-      appearance_steps = [ ];
+      appearance_targets = [ ];
     };
   }
   {
     name = "stated colours and a stated font win over the theme and the font of the flavor";
     outcome = look_for {
-      colors.normal = "white/black";
+      colors.text = "white/black";
       font = "/grub/unicode.pf2";
     };
     expectation = {
       theme = false;
       font = true;
       font_sources = [ false ];
-      appearance_steps = [
-        "appearance_directory"
-        "appearance_font"
+      appearance_targets = [
+        "grub"
+        "font.pf2"
       ];
     };
   }

@@ -5,13 +5,11 @@ let
   inherit (lib) optional;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
     type
     ;
-  inherit (ports) preferences;
   configuration_template = readFile ./foreign_code/config.toml;
   configuration_text =
     palette: cymenixos.appearance.palette_text palette configuration_template;
@@ -19,7 +17,8 @@ in
 adapter {
   port = ports.flavors.session.shell.selection;
   name = "television";
-  receivers = [ preferences ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   settings = structure "television" {
     package = structure.field type.derivation { default = packages.television; };
   };
@@ -66,13 +65,14 @@ adapter {
           files = "${file_picker}/bin/television-files";
           lines = "${line_picker}/bin/television-lines";
         };
-        default = node.default_selector == entries.adapter;
+        program = "${television}/bin/tv";
+        default_selector = node.default_selector == entries.adapter;
+        realization.home = [
+          {
+            programs = [ television ];
+            files = configuration_files;
+          }
+        ];
       };
-      contributions = [
-        (contribution preferences {
-          programs = [ television ];
-          files = configuration_files;
-        })
-      ];
     };
 }

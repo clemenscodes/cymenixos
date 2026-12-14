@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
@@ -18,7 +17,6 @@ let
   inherit (builtins) attrNames filter head;
   inherit (lib) getExe optional optionals;
   inherit (structure) option_field;
-  inherit (ports) preferences;
   card_server = writeShellApplication {
     name = "card-server";
     runtimeInputs = [
@@ -61,7 +59,8 @@ in
 adapter {
   port = ports.flavors.applications.keys.card;
   name = "p11_kit";
-  receivers = [ preferences ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "p11_kit" {
     provider = option_field type.text;
   };
@@ -78,7 +77,8 @@ adapter {
           token_provider dependencies.hardware_tokens
         else
           settings.provider;
-      server_arguments = provider_arguments provider ++ [ node.token ];
+      token = if node.token == null then "pkcs11:" else node.token;
+      server_arguments = provider_arguments provider ++ [ token ];
       forwarded_cards = node.forwardings.origins;
       server_service = {
         name = "card_server";
@@ -91,16 +91,18 @@ adapter {
     in
     {
       interface.sockets = {
-        local = "p11-kit/pkcs11";
+        local_path = "p11-kit/pkcs11";
         forwarding_directory = "p11-kit-remote";
       };
-      contributions = [
-        (contribution preferences {
-          session.services.login = [
-            server_service
-          ]
-          ++ optional (forwarded_cards != [ ]) directory_service;
-        })
-      ];
+      interface.realization = {
+        home = [
+          {
+            session.services.login = [
+              server_service
+            ]
+            ++ optional (forwarded_cards != [ ]) directory_service;
+          }
+        ];
+      };
     };
 }

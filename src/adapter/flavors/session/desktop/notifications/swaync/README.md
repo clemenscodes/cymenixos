@@ -19,28 +19,38 @@ swaync ships. Every surface is rounded with the corner radius of the shape of th
 the radii of 5, 7 and 10 pixels of the style where the theme states none, and every element
 animates for the `transition` of the node, the same duration as in `config.json`. The exception of
 the appearance of the node is laid over the theme and the font before swaync reads them, and with
-the `presence` of its theme stated as `absence` swaync keeps its own colors and radii. Nothing starts it: the
-session bus starts it when a program sends a notification and no other center responds, through
-the files of its services of the bus, which it places below `.local/share/dbus-1/services`, where
-the session bus of its user looks for them, since the programs of a user are in no directory of
-the bus.
+its theme stated as `null` swaync keeps its own colors and radii. Nothing starts it: the
+session bus starts it when a program sends a notification and no other center responds. It offers
+the bus, `flavors.(flavor).services.message_bus`, its two services of the session,
+`org.freedesktop.Notifications` and `org.erikreider.swaync.cc`, each started by the program
+`swaync`, as its realization in the channel `bus` of the interface linux, and places no file of
+the bus itself. Its program and its files are its realization in the channel `home`. The bus is
+required for it: it states the channel `bus` in `required_realizations`, so a flavor that chooses
+swaync without a bus is an error at its realization. It states no dependency on the bus beside
+that, since the bus reads its realization.
 
 Its settings state what only swaync knows, and every default is the default of swaync:
 
 - `center`, the control center, with its `size`, a `width` of 500 and a `height` of 600 pixels by
-  default, its `margin` at the `top`, the `bottom`, the `left` and the `right`, 0 pixels each by
+  default, its `margin` at the `top_edge`, the `bottom_edge`, the `left_edge` and the `right_edge`, 0 pixels each by
   default, and its `widgets`, the names of the widgets of swaync in their order, `inhibitors`,
   `title`, `dnd` and `notifications` by default;
 - `images.body`, the `width` and the `height` of the image in the body of a notification, 200 and
   100 pixels by default.
 
-Where a panel of the desktop of its user states a service in its `notifications`, swaync is the
-error `notification_service_collision`, since the panel already owns
-`org.freedesktop.Notifications` and the session bus would otherwise start swaync for whichever
-notification arrives before the panel takes the name.
+Where a panel of the desktop of its user states a service in its `notifications` beside swaync,
+that panel is the error `notification_service_collision`, since the panel owns
+`org.freedesktop.Notifications` itself and the session bus would otherwise start swaync for
+whichever notification arrives before the panel takes the name.
 
 Its interface offers `notify-send` of libnotify as the `sender` of a notification, which reaches
 swaync through `org.freedesktop.Notifications`.
 
 Its texts in the formats of their tools are in `foreign_code` beside this file: `colors.css`,
 `config.json`, the configuration every setting is laid over, `palette.css`, `style.css`.
+
+It offers the `sender` of its notifications in the channel `notifications` of the interface
+`linux`, which a hardware token reads to decide on the notification of a touch.
+
+For the check of a machine, its home offers in its `probes` the probes `notification` and
+`notification_service` of the family `notification_probe`, served by swaync.

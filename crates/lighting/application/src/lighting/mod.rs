@@ -11,7 +11,7 @@ use lighting_core_lighting::check::Check;
 use lighting_core_lighting::configuration::Configuration;
 use lighting_core_lighting::conformity::Conformity;
 use lighting_core_lighting::controller::Controller;
-use lighting_core_lighting::controller_plan::ControllerPlan;
+use lighting_core_lighting::controller_configuration::ControllerConfiguration;
 use lighting_core_lighting::lighting_state::LightingState;
 use lighting_core_lighting::lighting_state::parts::LightingStateParts;
 use lighting_core_lighting::server_address::ServerAddress;
@@ -31,7 +31,7 @@ use parts::LightingParts;
 
 const ATTEMPT_COUNT: usize = 3;
 const FIRST_SETTLEMENT: Duration = Duration::from_millis(300);
-const LATER_SETTLEMENT: Duration = Duration::from_secs(1);
+const FOLLOWING_SETTLEMENT: Duration = Duration::from_secs(1);
 const RECONNECTION_PAUSE: Duration = Duration::from_secs(1);
 
 pub struct Lighting<C: Composition> {
@@ -71,9 +71,10 @@ impl<C: Composition> Lighting<C> {
         let configuration = self.try_read_configuration()?;
         let state = self.try_read_state()?;
         let brightness = state.brightness();
-        let planner =
-            |controller: &Controller| configuration.try_illumination_plan(controller, brightness);
-        let findings = self.realize_plans(&configuration, planner);
+        let configuration_source = |controller: &Controller| {
+            configuration.try_illumination_configuration(controller, brightness)
+        };
+        let findings = self.realize_controller_configurations(&configuration, configuration_source);
         let parts = LightingStateParts {
             appearance: Appearance::Illumination,
             brightness,
@@ -84,8 +85,9 @@ impl<C: Composition> Lighting<C> {
     pub fn try_switch_off(&self) -> Result<Outcome, Error> {
         let configuration = self.try_read_configuration()?;
         let state = self.try_read_state()?;
-        let planner = |controller: &Controller| configuration.try_darkness_plan(controller);
-        let findings = self.realize_plans(&configuration, planner);
+        let configuration_source =
+            |controller: &Controller| configuration.try_darkness_configuration(controller);
+        let findings = self.realize_controller_configurations(&configuration, configuration_source);
         let parts = LightingStateParts {
             appearance: Appearance::Darkness,
             brightness: state.brightness(),
@@ -115,10 +117,10 @@ impl<C: Composition> Lighting<C> {
         let findings = match appearance {
             Appearance::Illumination => {
                 let configuration = self.try_read_configuration()?;
-                let planner = |controller: &Controller| {
-                    configuration.try_dimming_plan(controller, brightness)
+                let configuration_source = |controller: &Controller| {
+                    configuration.try_dimming_configuration(controller, brightness)
                 };
-                self.realize_plans(&configuration, planner)
+                self.realize_controller_configurations(&configuration, configuration_source)
             }
             Appearance::Darkness => Vec::new(),
         };
@@ -147,21 +149,29 @@ impl<C: Composition> Lighting<C> {
         Ok(Outcome::from(parts))
     }
 
-    fn realize_plans<P>(&self, configuration: &Configuration, planner: P) -> Vec<Finding>
+    fn realize_controller_configurations<P>(
+        &self,
+        configuration: &Configuration,
+        configuration_source: P,
+    ) -> Vec<Finding>
     where
-        P: Fn(&Controller) -> Result<ControllerPlan, lighting_core_lighting::Error>,
+        P: Fn(&Controller) -> Result<ControllerConfiguration, lighting_core_lighting::Error>,
     {
         let mut findings = Vec::new();
         for server in configuration.servers() {
-            let server_findings = self.realize_server_plans(server, &planner);
+            let server_findings = self.realize_server_configurations(server, &configuration_source);
             findings.extend(server_findings);
         }
         findings
     }
 
-    fn realize_server_plans<P>(&self, server: &ServerAddress, planner: &P) -> Vec<Finding>
+    fn realize_server_configurations<P>(
+        &self,
+        server: &ServerAddress,
+        configuration_source: &P,
+    ) -> Vec<Finding>
     where
-        P: Fn(&Controller) -> Result<ControllerPlan, lighting_core_lighting::Error>,
+        P: Fn(&Controller) -> Result<ControllerConfiguration, lighting_core_lighting::Error>,
     {
         let server_text = server.to_string();
         let mut findings = Vec::new();
@@ -176,7 +186,7 @@ impl<C: Composition> Lighting<C> {
                         findings: &mut findings,
                         attempt,
                     };
-                    match self.try_realize_round(&mut connection, planner, round) {
+                    match self.try_realize_round(&mut connection, configuration_source, round) {
                         Ok(pending) => maybe_pending = Some(pending),
                         Err(error) => findings.push(Finding::ServerExchange {
                             server: server_text.clone(),
@@ -211,11 +221,11 @@ impl<C: Composition> Lighting<C> {
     fn try_realize_round<P>(
         &self,
         connection: &mut <C::LightingServer as LightingServer>::Connection,
-        planner: &P,
+        configuration_source: &P,
         round: Round<'_>,
     ) -> Result<BTreeSet<usize>, Error>
     where
-        P: Fn(&Controller) -> Result<ControllerPlan, lighting_core_lighting::Error>,
+        P: Fn(&Controller) -> Result<ControllerConfiguration, lighting_core_lighting::Error>,
     {
         let Round {
             maybe_pending,
@@ -237,24 +247,25 @@ impl<C: Composition> Lighting<C> {
                 continue;
             }
             let controller_name = controller.name().to_owned();
-            let plan = match planner(controller) {
-                Ok(plan) => plan,
+            let controller_configuration = match configuration_source(controller) {
+                Ok(controller_configuration) => controller_configuration,
                 Err(error) => {
-                    findings.push(Finding::ControllerPlan {
+                    findings.push(Finding::ControllerConfiguration {
                         controller_name,
                         description: error.to_string(),
                     });
                     continue;
                 }
             };
-            if let Some(mode_name) = plan.maybe_absent_mode_name() {
+            if let Some(mode_name) = controller_configuration.maybe_absent_mode_name() {
                 findings.push(Finding::ModeAbsence {
                     controller_name: controller_name.clone(),
                     mode_name: mode_name.to_owned(),
                 });
             }
-            let realization = self.try_realize_actions(connection, controller_index, &plan);
-            let Some(check) = plan.maybe_check() else {
+            let realization =
+                self.try_realize_actions(connection, controller_index, &controller_configuration);
+            let Some(check) = controller_configuration.maybe_check() else {
                 continue;
             };
             controller_names.insert(controller_index, controller_name.clone());
@@ -274,7 +285,7 @@ impl<C: Composition> Lighting<C> {
         let settlement = if attempt == 0 {
             FIRST_SETTLEMENT
         } else {
-            LATER_SETTLEMENT
+            FOLLOWING_SETTLEMENT
         };
         self.pause.pause(settlement);
         let refreshed_controllers =
@@ -300,9 +311,9 @@ impl<C: Composition> Lighting<C> {
         &self,
         connection: &mut <C::LightingServer as LightingServer>::Connection,
         controller_index: usize,
-        plan: &ControllerPlan,
+        controller_configuration: &ControllerConfiguration,
     ) -> Result<(), Error> {
-        for action in plan.actions() {
+        for action in controller_configuration.actions() {
             let realization = match action {
                 Action::ZoneResize { zone_index, size } => {
                     connection.try_resize_zone(controller_index, *zone_index, *size)

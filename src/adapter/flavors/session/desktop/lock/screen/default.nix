@@ -10,18 +10,12 @@ let
     ;
   inherit (structure) field option_field;
   inherit (ports.flavors) appearance;
-  inherit (ports.flavors.applications.files) directories;
   inherit (cymenixos.process.structures) duration;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
   label_size = option_field type.integer;
   background = structure "lock screen background" {
-    picture = field (type.enumeration [
-      "absence"
-      "random_wallpaper"
-    ]) { default = "absence"; };
+    picture = field (type.option (type.enumeration [ "random_wallpaper" ])) {
+      default = null;
+    };
   };
   clock = structure "lock screen clock" {
     size = label_size;
@@ -35,7 +29,7 @@ let
   };
   placeholder = structure "lock screen placeholder" {
     text = option_field type.text;
-    account_name = field presences { default = "absence"; };
+    account_name = field type.boolean { default = false; };
   };
 in
 port {
@@ -45,14 +39,15 @@ port {
   dependencies = {
     theme = type.option (type.adapter appearance.theme);
     fonts.text = type.option (type.adapter appearance.fonts.text);
-    directories = type.option (type.adapter directories);
     region = type.option (type.adapter ports.flavors.region);
   };
   settings = structure "lock screen" {
     appearance = field cymenixos.appearance.structures.exception { default = { }; };
-    region = field cymenixos.region.structures.exception { default = { }; };
+    region = field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
     grace = field duration { default.milliseconds = 0; };
-    cursor = field presences { default = "presence"; };
+    cursor = field type.boolean { default = true; };
     background = field background { default = { }; };
     clock = option_field clock;
     date = option_field date;

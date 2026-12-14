@@ -3,9 +3,9 @@ mod container;
 use serde::Deserialize;
 use transition_core_storage_declaration::container::Container;
 use transition_core_storage_declaration::layer_name::LayerName;
+use transition_core_storage_declaration::partition_index::PartitionIndex;
 use transition_core_storage_declaration::partition_layer::PartitionLayer;
 use transition_core_storage_declaration::partition_layer::parts::PartitionLayerParts;
-use transition_core_storage_declaration::partition_number::PartitionNumber;
 
 use crate::declaration_document::file_system::FileSystemDocument;
 use container::ContainerDocument;
@@ -16,7 +16,7 @@ use container::subpool::SubpoolDocument;
 #[serde(deny_unknown_fields)]
 pub struct PartitionLayerDocument {
     name: String,
-    number: u64,
+    index: u64,
     #[serde(default)]
     openings: Vec<OpeningDocument>,
     subpool: Option<SubpoolDocument>,
@@ -28,7 +28,7 @@ impl From<PartitionLayerDocument> for PartitionLayer {
     fn from(document: PartitionLayerDocument) -> Self {
         let PartitionLayerDocument {
             name,
-            number,
+            index,
             openings,
             subpool,
             file_system,
@@ -42,7 +42,7 @@ impl From<PartitionLayerDocument> for PartitionLayer {
         };
         let parts = PartitionLayerParts {
             name: LayerName::from(name),
-            number: PartitionNumber::from(number),
+            index: PartitionIndex::from(index),
             container: Container::from(container_document),
         };
         Self::from(parts)
@@ -61,7 +61,7 @@ mod tests {
     use transition_core_storage_declaration::volume::Volume;
 
     const NESTED_PARTITION_TEXT: &str = r#"{
-      "name": "disk", "number": 2, "openings": [], "file_system": null, "shrinkage": null,
+      "name": "disk", "index": 2, "openings": [], "file_system": null, "shrinkage": null,
       "subpool": {"tools": {"creation": "lvm-creation"}, "volumes": [
         {"name": "boot", "device": "/dev/mapper/system-boot", "tools": {}, "openings": [],
          "subpool": null, "shrinkage": null,

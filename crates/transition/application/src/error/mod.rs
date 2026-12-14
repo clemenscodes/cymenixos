@@ -1,6 +1,6 @@
 use core::fmt;
 
-use crate::machine_update::update_step::UpdateStep;
+use crate::machine_update::update_phase::UpdatePhase;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Error {
@@ -21,7 +21,7 @@ pub enum Error {
     Profile {
         description: String,
     },
-    Plan {
+    Program {
         path: String,
         description: String,
     },
@@ -101,7 +101,7 @@ pub enum Error {
         description: String,
     },
     RemoteHost {
-        step: String,
+        phase: String,
         description: String,
     },
     Wake {
@@ -113,8 +113,11 @@ pub enum Error {
     Card {
         description: String,
     },
+    Secret {
+        description: String,
+    },
     MachineUpdate {
-        step: UpdateStep,
+        phase: UpdatePhase,
         description: String,
     },
     Explanation {
@@ -161,10 +164,10 @@ impl fmt::Display for Error {
                 write!(formatter, "account database: {description}")
             }
             Self::Profile { description } => write!(formatter, "profile: {description}"),
-            Self::Plan {
+            Self::Program {
                 path: _,
                 description,
-            } => write!(formatter, "plan failed: {description}"),
+            } => write!(formatter, "program: {description}"),
             Self::CostExcess { cost } => write!(formatter, "change needs {cost}, use boot"),
             Self::StoragePort { .. }
             | Self::StorageDeclaration { .. }
@@ -190,13 +193,16 @@ impl fmt::Display for Error {
                 program,
                 description,
             } => write!(formatter, "growth {program}: {description}"),
-            Self::RemoteHost { step, description } => {
-                write!(formatter, "deployment {step}: {description}")
+            Self::RemoteHost { phase, description } => {
+                write!(formatter, "deployment {phase}: {description}")
             }
             Self::Wake { description } => write!(formatter, "wake {description}"),
             Self::Unlock { description } => write!(formatter, "unlock {description}"),
             Self::Card { description } => write!(formatter, "card: {description}"),
-            Self::MachineUpdate { step, description } => write!(formatter, "{step}: {description}"),
+            Self::Secret { description } => write!(formatter, "secret: {description}"),
+            Self::MachineUpdate { phase, description } => {
+                write!(formatter, "{phase}: {description}")
+            }
             Self::Explanation { description } => write!(formatter, "explain: {description}"),
             Self::AccountAllocation { description } => {
                 write!(formatter, "allocation: {description}")
@@ -295,7 +301,7 @@ impl Error {
             | Self::State { .. }
             | Self::AccountDatabase { .. }
             | Self::Profile { .. }
-            | Self::Plan { .. }
+            | Self::Program { .. }
             | Self::CostExcess { .. }
             | Self::AccountAllocation { .. }
             | Self::IdentifierAbsence { .. }
@@ -316,6 +322,7 @@ impl Error {
             | Self::Wake { .. }
             | Self::Unlock { .. }
             | Self::Card { .. }
+            | Self::Secret { .. }
             | Self::MachineUpdate { .. }
             | Self::Explanation { .. } => Ok(()),
         }

@@ -1,7 +1,9 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos)
-    contribution
     filling
     packages
     type
@@ -15,7 +17,6 @@ let
     ;
   inherit (packages) writeText;
   inherit (packages.lib) getExe;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   key = "development.assistants.adapters.codex";
   port_node = cymenixos.tree.nodes."flavors/applications/development/assistants";
@@ -48,14 +49,16 @@ let
   file_source =
     path: settings:
     fixture.file_source ".config/codex/${path}" (assistant_instance settings)
-    .contributions;
+    .realization.home;
   text_source = name: text: "${writeText name text}";
-  base_text = "";
+  base_text = ''
+    approval_policy = "on-request"
+  '';
   behaviour = {
     model = "gpt-5.5-codex";
     reasoning.effort = "xhigh";
     permissions = {
-      approval = "never";
+      approval = null;
       sandbox = "full_access";
     };
   };
@@ -67,9 +70,9 @@ let
     ""
   ];
   notification_template = readFile ../foreign_code/notification.toml;
-  announced_programs = contribution.values [
+  announced_programs = cymenixos.linux.field_values [
     "programs"
-  ] announced_instance.contributions;
+  ] announced_instance.realization.home;
   notification_program = getExe (elemAt announced_programs 1);
   announced_text =
     base_text
@@ -98,42 +101,36 @@ let
   };
   project = "/home/alice/project";
   variable_name = variable: variable.name;
-  session_variables = contribution.values [
+  session_variables = cymenixos.linux.field_values [
     "session"
     "variables"
-  ] plain_instance.contributions;
+  ] plain_instance.realization.home;
   variable_names = map variable_name session_variables;
-  persistent_directories = contribution.values [
+  persistent_directories = cymenixos.linux.field_values [
     "persistence"
     "directories"
-  ] plain_instance.contributions;
+  ] plain_instance.realization.home;
   stub_server = stub_package "codex-acp";
   server_instance = assistant_instance { agent_server.package = stub_server; };
   inherit (server_instance.interface) agent_server;
   executable_pattern = ".*-codex/bin/codex";
   interface_text = readFile ../foreign_code/interface.toml;
-  notification_dependencies = notifications: {
-    theme = null;
-    inherit notifications;
-  };
+  notification_dependencies = notifications: { inherit notifications; };
   configuration_outcome =
-    node_value: notifications:
-    fixture.file_source ".config/codex/config.toml" (
-      fixture.implementation_values (
-        adapter.implementation {
-          node = filling {
-            type = port_node.port.settings;
-            value = node_value;
-          };
-          settings = filling {
-            type = adapter.settings;
-            value = { };
-          };
-          entries.user = "alice";
-          dependencies = notification_dependencies notifications;
-        }
-      )
-    );
+    settings_value: notifications:
+    fixture.file_source ".config/codex/config.toml"
+      (adapter.implementation {
+        node = filling {
+          type = port_node.port.settings;
+          value = { };
+        };
+        settings = filling {
+          type = adapter.settings;
+          value = settings_value;
+        };
+        entries.user = "alice";
+        dependencies = notification_dependencies notifications;
+      }).interface.realization.home;
   notification_service.sender = "/bin/notify-send";
   server_executable = agent_server.environment.CODEX_PATH;
 in
@@ -144,13 +141,13 @@ in
     expectation = [ ];
   }
   {
-    name = "codex is a program of the person";
-    outcome = program_names plain_instance.contributions;
+    name = "codex is a program of the account";
+    outcome = program_names plain_instance.realization.home;
     expectation = [ "codex" ];
   }
   {
     name = "an announcement adds the program that announces the events";
-    outcome = program_names announced_instance.contributions;
+    outcome = program_names announced_instance.realization.home;
     expectation = [
       "codex"
       "peon-codex-adapter"
@@ -158,7 +155,7 @@ in
   }
   {
     name = "codex places its configuration and its skill, and no instructions by default";
-    outcome = entry_paths "files" plain_instance.contributions;
+    outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [
       ".config/codex/config.toml"
       ".config/codex/skills/karpathy/SKILL.md"
@@ -209,7 +206,7 @@ in
   }
   {
     name = "the instructions of the role are the file AGENTS.md";
-    outcome = fixture.file_source ".config/codex/AGENTS.md" instructed_instance.contributions;
+    outcome = fixture.file_source ".config/codex/AGENTS.md" instructed_instance.realization.home;
     expectation = text_source "AGENTS.md" "Be brief.";
   }
   {
@@ -221,9 +218,9 @@ in
     };
   }
   {
-    name = "codex leaves the model, the reasoning and the permissions to itself";
+    name = "codex asks on request and leaves the model, the reasoning and the sandbox to itself";
     outcome = file_source "config.toml" { };
-    expectation = text_source "config.toml" "";
+    expectation = text_source "config.toml" base_text;
   }
   {
     name = "a declared model, reasoning and permissions reach the configuration";
@@ -251,7 +248,7 @@ in
     expectation = "codex-acp";
   }
   {
-    name = "the agent server of codex runs the program codex of the person";
+    name = "the agent server of codex runs the program codex of the account";
     outcome = {
       inherit (server_instance) errors;
       inherit (agent_server) program arguments;
@@ -267,14 +264,14 @@ in
   {
     name = "codex turns on its notifications where the flavor serves them";
     outcome = configuration_outcome { } notification_service;
-    expectation = text_source "config.toml" interface_text;
+    expectation = text_source "config.toml" (base_text + interface_text);
   }
   {
     name = "codex keeps its notifications off without the port or with the opt-out";
     outcome = [
       (configuration_outcome { } null)
-      (configuration_outcome { notifications = "presence"; } null)
-      (configuration_outcome { notifications = "absence"; } notification_service)
+      (configuration_outcome { notifications = true; } null)
+      (configuration_outcome { notifications = false; } notification_service)
     ];
     expectation = [
       (text_source "config.toml" base_text)

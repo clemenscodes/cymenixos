@@ -8,7 +8,7 @@ let
     structure
     type
     ;
-  inherit (structure) field list_field;
+  inherit (structure) field;
 in
 port {
   adapters = cardinality.optional;
@@ -18,15 +18,14 @@ port {
     unlocking = type.adapter ports.system.storage.unlocking;
   };
   settings = structure "endpoint" {
-    authorized_keys = list_field type.text;
+    account = field (type.option type.text) { default = null; };
     port = field type.integer { default = 22; };
-    host_key_source = field type.text {
-      default = "/var/lib/dropbear/initramfs_host_key";
+    host_key_source = field (type.option type.text) {
+      default = null;
     };
     host_key_store = field (type.enumeration [
       "early_file"
       "trusted_platform_module"
     ]) { default = "early_file"; };
-    sealing_index = field type.integer { default = 20709376; };
   };
 }

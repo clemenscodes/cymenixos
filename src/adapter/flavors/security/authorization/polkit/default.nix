@@ -1,5 +1,8 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  authorization_realizations = type.realizations "authorization" channels.authorization;
+  inherit (cymenixos.linux) field_values;
   inherit (builtins)
     any
     attrNames
@@ -8,6 +11,7 @@ let
     concatMap
     elem
     filter
+    head
     zipAttrsWith
     ;
   inherit (cymenixos.packages)
@@ -28,7 +32,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
     permission
     ports
@@ -37,7 +40,6 @@ let
     type
     ;
   rules = import ./rules { inherit cymenixos lib; };
-  action_table = import ./actions { inherit lib; };
   tree_script = import ./trees { inherit lib; };
   tree_mechanism = permission.mechanism { name = "file_access_control_list"; };
   tree_permissions = {
@@ -46,7 +48,6 @@ let
     execute = "x";
   };
   tree_permission = action: tree_permissions.${action};
-  inherit (action_table) governed_identities;
   factor_key = ports.flavors.security.authentication.factors.key;
   session_predicates = [
     "presence"
@@ -95,23 +96,33 @@ let
   daemon_invocation = process.invocation "${polkit.out}/lib/polkit-1/polkitd" [
     "--no-debug"
   ];
-  daemon_readiness = cymenixos.linux.bus_name_readiness "org.freedesktop.PolicyKit1";
+  daemon_readiness = {
+    variant = "bus_name";
+    bus_name = "org.freedesktop.PolicyKit1";
+  };
   confirmation_settings = structure "polkit confirmation" {
-    retention = structure.field (type.enumeration [
-      "omission"
-      "retention"
-    ]) { default = "omission"; };
+    retention = structure.field type.boolean { default = false; };
   };
 in
 adapter {
   port = ports.flavors.security.authorization;
   name = "polkit";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.services.message_bus
-    ports.flavors.security.authentication.stack
-    ports.flavors.hardware.devices
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations = {
+    authorization = authorization_realizations;
+    login = type.realizations "login" channels.login;
+  };
+  realizations = [
+    "services"
+    "bus"
+    "authentication"
+    "devices"
+    "root"
+  ];
+  required_realizations = [
+    "bus"
+    "authentication"
+    "root"
   ];
   settings = structure "polkit" {
     confirmation = structure.field confirmation_settings { default = { }; };
@@ -121,18 +132,23 @@ adapter {
       node,
       settings,
       dependencies,
-      contributions,
       ...
     }:
     let
       inherit (dependencies) factors login;
+      receptions = cymenixos.linux.offer_values dependencies.realizations.authorization;
       factor_names = optionals (factors != null) (attrNames factors.entries);
-      providers = contribution.values [ "providers" ] contributions;
-      needs = contribution.values [ "needs" ] contributions;
-      realizations = contribution.values [ "realizations" ] contributions;
-      session_presence = login != null && login.presence != null;
-      session_marker =
-        if session_presence then login.presence.device_marker else null;
+      providers = field_values [ "providers" ] receptions;
+      needs = field_values [ "needs" ] receptions;
+      realizations = field_values [ "realizations" ] receptions;
+      offer_marker = offer: offer.value.device_marker;
+      marker_presence = marker: marker != null;
+      offered_markers = filter marker_presence (
+        map offer_marker dependencies.realizations.login
+      );
+      session_presence =
+        login != null && login.presence != null && offered_markers != [ ];
+      session_marker = if session_presence then head offered_markers else null;
       polkit_mechanism = permission.mechanism {
         name = "polkit";
         predicates = optionals session_presence session_predicates;
@@ -156,9 +172,6 @@ adapter {
       rule_translation =
         record: identity_list:
         let
-          rule_presence = authority_presence record || identity_list != [ ];
-          mechanism_name = if rule_presence then "polkit_rule" else "open_service";
-          rule_errors = condition_errors polkit_mechanism record;
           grant_rule = {
             principal_name = record.principal.name;
             identities = if authority_presence record then null else identity_list;
@@ -166,19 +179,13 @@ adapter {
           };
         in
         {
-          mechanisms = [ mechanism_name ];
-          errors = optionals rule_presence rule_errors;
-          rules = optional rule_presence grant_rule;
-          combinations = optional rule_presence (
-            permission.condition.factor_combination record.condition
-          );
+          mechanisms = [ "polkit_rule" ];
+          errors = condition_errors polkit_mechanism record;
+          rules = [ grant_rule ];
+          combinations = [
+            (permission.condition.factor_combination record.condition)
+          ];
         };
-      table_translation =
-        record: identities:
-        let
-          action_identities = action: identities.${action};
-        in
-        rule_translation record (concatMap action_identities record.actions);
       identity_translation =
         record: identity_realizations:
         let
@@ -318,14 +325,12 @@ adapter {
       platform_translation =
         record:
         let
-          identities = action_table.resource_identities record.kind_name;
-          device = elem record.kind_name permission.resource.kind.device_names;
-          rule_presence = authority_presence record || identities != null;
-          device_presence = device && identities == null;
+          rule_presence = authority_presence record;
+          device_presence = elem record.kind_name permission.resource.kind.device_names;
           tree_presence = record.kind_name == "file_tree" && record.resource_path != null;
           absence_presence = !(rule_presence || device_presence || tree_presence);
         in
-        optional rule_presence (table_translation record identities)
+        optional rule_presence (rule_translation record [ ])
         ++ optional device_presence (device_translation record)
         ++ optional tree_presence (tree_translation record)
         ++ optional absence_presence (absence_translation record);
@@ -356,10 +361,10 @@ adapter {
         joined_parts // { inherit record; };
       translations = map translation effective_grants;
       translation_values = name: concatLists (catAttrs name translations);
-      contributed_identities = concatMap realization_identities realizations;
+      offered_identities = concatMap realization_identities realizations;
       rules_text = rules.text {
         grant_rules = translation_values "rules";
-        governed_identities = unique (governed_identities ++ contributed_identities);
+        governed_identities = unique offered_identities;
         inherit (settings.confirmation) retention;
       };
       rules_file = writeText "10-grants.rules" rules_text;
@@ -385,9 +390,6 @@ adapter {
         text = tree_script.text tree_accesses;
       };
       tree_invocation = process.invocation "${tree_program}/bin/file-tree-access" [ ];
-      tree_step = process.step "file_tree_access" tree_invocation {
-        predecessors = [ "activation" ];
-      };
       rule_combinations = translation_values "combinations";
       polkit_conjunction = elem "conjunction" rule_combinations;
       polkit_combination =
@@ -399,56 +401,67 @@ adapter {
         mechanism = polkit_mechanism;
       };
       errors = factor_errors ++ need_errors ++ translation_errors;
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = [
-            {
-              name = "polkit";
-              log.name = "polkit";
-              invocation = daemon_invocation;
-              dependencies = [ ports.flavors.services.message_bus ];
-              readiness = daemon_readiness;
-            }
-          ];
-        })
-        (contribution ports.flavors.services.message_bus {
-          providers = [ polkit.out ];
-          access = translation_values "bus_accesses";
-        })
-        (contribution ports.flavors.security.authentication.stack {
-          services = [
-            {
-              name = "polkit-1";
-              session = null;
-              factor_combination = polkit_combination;
-            }
-          ];
-        })
-        (contribution ports.flavors.hardware.devices {
-          access = translation_values "accesses";
-        })
-        (contribution ports.flavors.base.hierarchy {
-          service_accounts = [ { name = "polkituser"; } ];
-          memberships = translation_values "memberships";
-          steps.transition = [ tree_step ];
-          configuration_files = [
-            {
-              path = "/etc/polkit-1/rules.d/10-grants.rules";
-              source = "${rules_file}";
-            }
-          ];
-          programs = [ polkit.out ] ++ providers;
-          privileged_programs = [
-            {
-              path = "/usr/lib/polkit-1/polkit-agent-helper-1";
-              source = "${polkit.out}/lib/polkit-1/polkit-agent-helper-1";
-            }
-            {
-              path = "/usr/bin/pkexec";
-              source = "${polkit.bin}/bin/pkexec";
-            }
-          ];
-        })
-      ];
+      interface.realization = {
+        services = [
+          {
+            services = [
+              {
+                name = "polkit";
+                log.name = "polkit";
+                invocation = daemon_invocation;
+                dependencies = [ ports.flavors.services.message_bus ];
+                readiness = daemon_readiness;
+              }
+            ];
+          }
+        ];
+        bus = [
+          {
+            providers = [ polkit.out ];
+            access = translation_values "bus_accesses";
+          }
+        ];
+        authentication = [
+          {
+            services = [
+              {
+                name = "polkit-1";
+                purpose = "confirmation";
+                session = null;
+                factor_combination = polkit_combination;
+              }
+            ];
+          }
+        ];
+        devices = [
+          {
+            access = translation_values "accesses";
+          }
+        ];
+        root = [
+          {
+            service_accounts = [ { name = "polkituser"; } ];
+            memberships = translation_values "memberships";
+            phases.transition = [ tree_invocation ];
+            configuration_files = [
+              {
+                path = "/etc/polkit-1/rules.d/10-grants.rules";
+                source = "${rules_file}";
+              }
+            ];
+            programs = [ polkit.out ] ++ providers;
+            privileged_programs = [
+              {
+                path = "/usr/lib/polkit-1/polkit-agent-helper-1";
+                source = "${polkit.out}/lib/polkit-1/polkit-agent-helper-1";
+              }
+              {
+                path = "/usr/bin/pkexec";
+                source = "${polkit.bin}/bin/pkexec";
+              }
+            ];
+          }
+        ];
+      };
     };
 }

@@ -31,7 +31,10 @@ let
       office = role documents.office;
       viewer = role documents.viewer;
     };
-    files.manager = role files.manager;
+    files = {
+      manager = role files.manager;
+      sharing = role files.sharing;
+    };
     games.launchers = role games.launchers;
     images = {
       editor = role images.editor;

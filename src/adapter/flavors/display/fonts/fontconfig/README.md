@@ -1,17 +1,19 @@
 # Fontconfig
 
 The adapter `fontconfig` of the port `flavors.(flavor).display.fonts`. It provides the font
-`packages` of the port and fontconfig as programs of the hierarchy, so the fonts appear below
+`packages` of the port and fontconfig as programs of its realization in the channel `root` of the
+interface linux, so the fonts appear below
 `/usr/share/fonts`, and it writes `/etc/fonts`: the entry point `fonts.conf`, which reads
 `/usr/share/fonts`, the directory of the fonts of its packages and of every other program of the
-generation, finds their cache at `cymenixos.linux.paths.font_cache`, `/usr/lib/fontconfig/cache`,
-which the hierarchy builds with the generation, so no start of the machine scans a font, keeps any
+generation, finds their cache at the `cache_directory` of the family `fontconfig_family`, `/usr/lib/fontconfig/cache`,
+which its program `cache_program` builds into the programs of the root as one of the
+`program_caches` it offers, so no start of the machine scans a font, keeps any
 further cache of the machine below `/var/cache/fontconfig` and the cache of an account below its
 `.cache/fontconfig`, so `fc-cache` of an account writes its own, and every file of `conf.d`, the
 rules of fontconfig itself, each a link to the rule in the package, since the package links its
 rules relative to itself, and the preferred family for `sans-serif`, `serif`, `monospace` and
-`emoji`, each of the `families` the port names, as a preference of
-`cymenixos.linux.font_configuration`. A family the port leaves out is the family of the font of the
+`emoji`, each of the `families` the port names, as a `preference` of the
+family `fontconfig_family`. A family the port leaves out is the family of the font of the
 appearance, bound through `core.concern` with the exception `appearance` of the port: the font of
 text for `sans-serif`, the serif font for `serif`, or else the font of text, the monospaced font
 for `monospace` and the font of symbols for `emoji`, and the package of every bound font joins the
@@ -30,7 +32,10 @@ its sibling below `share/fontconfig/conf.avail` of the package. A value the port
 the rule of fontconfig.
 
 The font directory of X11 of all its font packages, `x11_font_directory`, is a program of the
-hierarchy as well, so it appears at `/usr/share/X11/fonts`.
+root as well, so it appears at `/usr/share/X11/fonts`.
 
 Its texts in the format of fontconfig are in `foreign_code` beside this file: `fonts.conf`,
 `52-default-fonts.conf`, `local.conf` and `replacement.conf`, the rule of one replaced family.
+
+For the check of a machine, it offers in the channel `probes` the probe `font_cache`, which passes
+where `/var/cache/fontconfig` contains no cache that a scan of fonts wrote at run time.

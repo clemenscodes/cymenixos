@@ -1,13 +1,15 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling type;
+  inherit (cymenixos) filling type;
   inherit (builtins)
     filter
     head
     match
     removeAttrs
     ;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     instance
@@ -35,16 +37,21 @@ let
     };
   };
   key = "files.remote_storage.adapters.rclone";
-  secret_files = {
+  secrets = {
     client = {
-      identifier = "/run/secrets/rclone/identifier";
-      secret = "/run/secrets/rclone/secret";
+      identifier = fixture.secret;
+      inherit (fixture) secret;
     };
-    token = "/run/secrets/rclone/token";
+    token = fixture.secret;
     encryption = {
-      password = "/run/secrets/rclone/password";
-      salt = "/run/secrets/rclone/salt";
+      password = fixture.secret;
+      salt = fixture.secret;
     };
+  };
+  offered_secret = secret_name: source: {
+    name = "rclone/gdrive/${secret_name}";
+    source = "${source}";
+    owner = "alice";
   };
   storage_settings = {
     name = "gdrive";
@@ -65,28 +72,27 @@ let
     name = "gdrive";
     service = "google_drive";
   };
-  remote_storage = token_file: {
+  remote_storage = token: {
     adapter = [ "rclone" ];
-    adapters.rclone.secret_files = secret_files // {
-      token = token_file;
+    adapters.rclone.secrets = secrets // {
+      inherit token;
     };
   };
-  storage = token_file: {
+  storage = token: {
     flavor.base.userspace_file_systems.adapter = "fuse";
-    applications.files.remote_storage =
-      remote_storage token_file // storage_settings;
+    applications.files.remote_storage = remote_storage token // storage_settings;
   };
   storage_instance =
     stated_machine: instance (stated_machine // { inherit key; });
-  default_storage = storage_instance (storage secret_files.token);
+  default_storage = storage_instance (storage secrets.token);
   bare_storage = storage_instance {
     flavor.base.userspace_file_systems.adapter = "fuse";
     applications.files.remote_storage =
-      remote_storage secret_files.token // bare_settings;
+      remote_storage secrets.token // bare_settings;
   };
   without_file_systems = storage_instance {
     applications.files.remote_storage =
-      remote_storage secret_files.token // storage_settings;
+      remote_storage secrets.token // storage_settings;
   };
   settings_errors =
     value:
@@ -97,7 +103,6 @@ let
       }
     );
   service_name = service: service.name;
-  receiver_path = record: record.receiver_path;
   variable_name = variable: variable.name;
   variable_value = variable: variable.value;
   input_node =
@@ -115,7 +120,7 @@ let
   input_outcome =
     {
       node_value ? storage_settings,
-      settings_value ? { inherit secret_files; },
+      settings_value ? { inherit secrets; },
     }:
     input_adapter.implementation {
       node = input_node node_value;
@@ -123,17 +128,12 @@ let
       dependencies = {
         file_systems.commands.unmounting = "fixture-unmount";
         managers = { };
+        secrets = fixture.secret_placements;
       };
       entries.user = "alice";
     };
-  input_contributions =
-    arguments: fixture.implementation_values (input_outcome arguments);
-  default_programs = input_contributions { };
-  moved_programs = input_contributions {
-    settings_value.secret_files = secret_files // {
-      token = "/run/secrets/other";
-    };
-  };
+  input_homes = arguments: (input_outcome arguments).interface.realization.home;
+  default_programs = input_homes { };
   named_program =
     name: programs:
     let
@@ -141,20 +141,16 @@ let
     in
     head (filter name_presence programs);
   program_text =
-    contributions: name:
-    (named_program name (contribution.values [ "programs" ] contributions)).text;
-  configuration_text =
-    contributions: program_text contributions "configure-gdrive";
-  token_files =
-    contributions:
-    match ".*token=\"[$][(]cat \"([^\"]*)\"[)]\".*" (
-      configuration_text contributions
-    );
+    homes: name:
+    (named_program name (cymenixos.linux.field_values [ "programs" ] homes)).text;
+  configuration_text = homes: program_text homes "configure-gdrive";
+  token_paths =
+    homes:
+    match ".*token=\"[$][(]cat \"([^\"]*)\"[)]\".*" (configuration_text homes);
   text_match = pattern: text: match ".*${pattern}.*" text != null;
   synchronization_text =
-    arguments: program_text (input_contributions arguments) "sync-gdrive";
-  mount_text =
-    arguments: program_text (input_contributions arguments) "mount-gdrive";
+    arguments: program_text (input_homes arguments) "sync-gdrive";
+  mount_text = arguments: program_text (input_homes arguments) "mount-gdrive";
   file_systems_error =
     user:
     "preferences.${user}.flavors.console.applications.${key}: dependency "
@@ -177,7 +173,7 @@ in
   }
   {
     name = "rclone installs its programs for a mount and a synchronization";
-    outcome = program_names default_storage.contributions;
+    outcome = program_names default_storage.realization.home;
     expectation = [
       "rclone"
       "configure-gdrive"
@@ -189,17 +185,17 @@ in
   {
     name = "a storage without a mount or a synchronization only configures rclone";
     outcome = {
-      programs = program_names bare_storage.contributions;
-      services = contribution.values [
+      programs = program_names bare_storage.realization.home;
+      services = cymenixos.linux.field_values [
         "session"
         "services"
         "login"
-      ] bare_storage.contributions;
-      variables = session_variables bare_storage.contributions;
-      persistence = contribution.values [
+      ] bare_storage.realization.home;
+      variables = session_variables bare_storage.realization.home;
+      persistence = cymenixos.linux.field_values [
         "persistence"
         "directories"
-      ] bare_storage.contributions;
+      ] bare_storage.realization.home;
     };
     expectation = {
       programs = [
@@ -214,10 +210,10 @@ in
   {
     name = "a declared browser installs Rclone Browser";
     outcome = map (program: program.pname or program.name) (
-      contribution.values [ "programs" ] (input_contributions {
+      cymenixos.linux.field_values [ "programs" ] (input_homes {
         settings_value = {
-          inherit secret_files;
-          browser = "presence";
+          inherit secrets;
+          browser = true;
         };
       })
     );
@@ -233,11 +229,11 @@ in
   {
     name = "rclone mounts and copies the drive while alice is logged in";
     outcome = map service_name (
-      contribution.values [
+      cymenixos.linux.field_values [
         "session"
         "services"
         "login"
-      ] default_storage.contributions
+      ] default_storage.realization.home
     );
     expectation = [
       "rclone_gdrive"
@@ -246,7 +242,9 @@ in
   }
   {
     name = "rclone names its directories in variables of the session";
-    outcome = map variable_name (session_variables default_storage.contributions);
+    outcome = map variable_name (
+      session_variables default_storage.realization.home
+    );
     expectation = [
       "GDRIVE_STORAGE"
       "GDRIVE_SYNC"
@@ -254,21 +252,21 @@ in
   }
   {
     name = "the copy of the drive persists across starts";
-    outcome = contribution.values [
+    outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] default_storage.contributions;
+    ] default_storage.realization.home;
     expectation = [ ".local/share/sync/gdrive" ];
   }
   {
     name = "rclone writes no file of the home, so no secret reaches the store";
-    outcome = entry_paths "files" default_storage.contributions;
+    outcome = entry_paths "files" default_storage.realization.home;
     expectation = [ ];
   }
   {
-    name = "a person without a manager of files has no aliases of the drive";
-    outcome = map receiver_path default_storage.records;
-    expectation = [ [ "preferences" ] ];
+    name = "an account without a manager of files has no aliases of the drive";
+    outcome = default_storage.interface.aliases;
+    expectation = { };
   }
   {
     name = "the mount of the storage mounts the files remote of the storage";
@@ -316,7 +314,7 @@ in
       let
         text = mount_text {
           settings_value = {
-            inherit secret_files;
+            inherit secrets;
             cache = {
               mode = "full";
               size = "256M";
@@ -362,7 +360,7 @@ in
       let
         text = synchronization_text {
           settings_value = {
-            inherit secret_files;
+            inherit secrets;
             synchronization = {
               transfers = 8;
               bandwidth = "8.5M";
@@ -423,15 +421,22 @@ in
     expectation = true;
   }
   {
-    name = "the configuration reads the token from its file while it runs";
-    outcome = {
-      default_storage = token_files default_programs;
-      moved_storage = token_files moved_programs;
-    };
-    expectation = {
-      default_storage = [ "/run/secrets/rclone/token" ];
-      moved_storage = [ "/run/secrets/other" ];
-    };
+    name = "the configuration reads the token from its secret while it runs";
+    outcome = token_paths default_programs;
+    expectation = [ "${fixture.placed_secret "alice" "rclone/gdrive/token"}" ];
+  }
+  {
+    name =
+      "rclone offers every secret of the storage and its encryption as a secret of the account"
+      + " ";
+    outcome = cymenixos.linux.field_values [ "secrets" ] default_programs;
+    expectation = [
+      (offered_secret "client_identifier" secrets.client.identifier)
+      (offered_secret "client_secret" secrets.client.secret)
+      (offered_secret "token" secrets.token)
+      (offered_secret "encryption_password" secrets.encryption.password)
+      (offered_secret "encryption_salt" secrets.encryption.salt)
+    ];
   }
   {
     name = "the storage of google_drive is a drive encrypted by its crypt";
@@ -453,11 +458,11 @@ in
       text_match
         "filename_encryption = obfuscate\ndirectory_name_encryption = false\n"
         (
-          configuration_text (input_contributions {
+          configuration_text (input_homes {
             node_value = storage_settings // {
               encryption = {
                 file_names = "obfuscation";
-                directory_names = "absence";
+                directory_names = false;
               };
             };
           })
@@ -468,7 +473,7 @@ in
     name = "a storage without encryption reaches the drive itself";
     outcome =
       let
-        text = configuration_text (input_contributions {
+        text = configuration_text (input_homes {
           node_value = removeAttrs storage_settings [ "encryption" ];
         });
       in
@@ -484,43 +489,45 @@ in
     };
   }
   {
-    name = "an encrypted storage without the files of its encryption is an error";
+    name = "an encrypted storage without the secrets of its encryption is an error";
     outcome =
       map (outcome_error: outcome_error.variant)
         (input_outcome {
-          settings_value.secret_files = removeAttrs secret_files [ "encryption" ];
+          settings_value.secrets = removeAttrs secrets [ "encryption" ];
         }).errors;
     expectation = [ "field_absence" ];
   }
   {
-    name = "rclone conforms with its secret files";
-    outcome = settings_errors { inherit secret_files; };
+    name = "rclone conforms with its secrets";
+    outcome = settings_errors { inherit secrets; };
     expectation = [ ];
   }
   {
-    name = "rclone without its secret files misses a field";
+    name = "rclone without its secrets misses a field";
     outcome = settings_errors { };
     expectation = [ "field_absence" ];
   }
   {
-    name = "rclone without the token among its secret files misses a field";
+    name = "rclone without the token among its secrets misses a field";
     outcome = settings_errors {
-      secret_files = removeAttrs secret_files [ "token" ];
+      secrets = removeAttrs secrets [ "token" ];
     };
     expectation = [ "field_absence" ];
   }
   {
     name = "rclone without the salt of its encryption misses a field";
     outcome = settings_errors {
-      secret_files = secret_files // {
-        encryption = removeAttrs secret_files.encryption [ "salt" ];
+      secrets = secrets // {
+        encryption = removeAttrs secrets.encryption [ "salt" ];
       };
     };
     expectation = [ "field_absence" ];
   }
   {
     name = "the variables of the drive name it below the home of alice";
-    outcome = map variable_value (session_variables default_storage.contributions);
+    outcome = map variable_value (
+      session_variables default_storage.realization.home
+    );
     expectation = [
       "/home/alice/.local/share/storage/gdrive"
       "/home/alice/.local/share/sync/gdrive"

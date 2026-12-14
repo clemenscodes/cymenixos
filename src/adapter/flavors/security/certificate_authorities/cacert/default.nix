@@ -1,7 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos.packages) cacert;
-  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos) adapter ports;
   bundle_paths = [
     "/etc/ssl/certs/ca-certificates.crt"
     "/etc/ssl/certs/ca-bundle.crt"
@@ -11,7 +11,9 @@ in
 adapter {
   port = ports.flavors.security.certificate_authorities;
   name = "cacert";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "root" ];
+  required_realizations = [ "root" ];
   implementation =
     { node, ... }:
     let
@@ -27,10 +29,10 @@ adapter {
       };
     in
     {
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
+      interface.realization.root = [
+        {
           configuration_files = bundle_files ++ [ trust_source ];
-        })
+        }
       ];
     };
 }

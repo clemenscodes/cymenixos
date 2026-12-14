@@ -20,7 +20,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -29,7 +28,6 @@ let
     ;
   inherit (structure) field option_field;
   inherit (ports.flavors.session) desktop;
-  inherit (ports.flavors.security.authentication) stack;
   template = readFile ./foreign_code/hyprlock.conf;
   lock_template = readFile ./foreign_code/lock.sh;
   authentication_service = {
@@ -52,22 +50,10 @@ let
     twenty_four_hour_cycle = "$TIME";
   };
   default_placeholder = "<i>Input Password</i>";
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
-  booleans = {
-    presence = "true";
-    absence = "false";
-  };
-  cursor_absences = {
-    presence = "false";
-    absence = "true";
-  };
-  failure_texts = {
-    presence = "<i>$FAIL <b>($ATTEMPTS)</b></i>";
-    absence = "<i>$FAIL</i>";
-  };
+  boolean_text = value: if value then "true" else "false";
+  failure_text =
+    attempt_count:
+    if attempt_count then "<i>$FAIL <b>($ATTEMPTS)</b></i>" else "<i>$FAIL</i>";
   hex = color: replaceStrings [ "#" ] [ "" ] color;
   hyprlang_text = text: replaceStrings [ "#" ] [ "##" ] text;
   fractional_grace =
@@ -204,8 +190,7 @@ let
     let
       text = if placeholder.text == null then "" else hyprlang_text placeholder.text;
       account_span = "<span foreground=\"##${hex palette.accent}\">$USER</span>";
-      account_presence = placeholder.account_name == "presence";
-      account_name = optionalString account_presence account_span;
+      account_name = optionalString placeholder.account_name account_span;
       foreground = "##${hex palette.foreground}";
     in
     if placeholder.text == null && account_name == "" then
@@ -227,8 +212,8 @@ let
     size = field dimensions { default = { }; };
     outline = field outline { default = { }; };
     dots = field dots { default = { }; };
-    fade = field presences { default = "presence"; };
-    attempt_count = field presences { default = "absence"; };
+    fade = field type.boolean { default = true; };
+    attempt_count = field type.boolean { default = false; };
   };
   avatar = structure "hyprlock avatar" {
     path = field type.text { };
@@ -244,15 +229,20 @@ in
 adapter {
   port = desktop.lock.screen;
   name = "hyprlock";
+  dependencies.directories = type.option (
+    type.adapter ports.flavors.applications.files.directories
+  );
   settings = structure "hyprlock" {
     avatar = option_field avatar;
     background = field background { default = { }; };
     input_field = field input_field { default = { }; };
   };
-  receivers = [
-    stack
-    ports.preferences
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "authentication"
+    "home"
   ];
+  required_realizations = [ "authentication" ];
   implementation =
     {
       node,
@@ -347,7 +337,7 @@ adapter {
             "@yellow@"
           ]
           [
-            cursor_absences.${node.cursor}
+            (boolean_text (!node.cursor))
             (toString settings.background.blur.passes)
             labels
             avatar_block
@@ -357,9 +347,9 @@ adapter {
             (fraction input_field.dots.size)
             (fraction input_field.dots.spacing)
             font
-            booleans.${input_field.fade}
+            (boolean_text input_field.fade)
             (placeholder_text node.placeholder palette)
-            failure_texts.${input_field.attempt_count}
+            (failure_text input_field.attempt_count)
             (hex palette.background)
             (hex palette.foreground)
             (hex palette.accent)
@@ -397,15 +387,19 @@ adapter {
         ++ text_font_concern.errors
         ++ region_concern.errors
         ++ grace_errors;
-      interface.command = getExe lock;
-      contributions = [
-        (contribution stack { services = [ authentication_service ]; })
-        (contribution ports.preferences {
-          programs = [
-            hyprlock
-            lock
+      interface = {
+        command = getExe lock;
+        realization = {
+          authentication = [ { services = [ authentication_service ]; } ];
+          home = [
+            {
+              programs = [
+                hyprlock
+                lock
+              ];
+            }
           ];
-        })
-      ];
+        };
+      };
     };
 }

@@ -12,6 +12,8 @@ let
     integer = leaf_value;
     boolean = leaf_value;
     derivation = leaf_value;
+    opaque = leaf_value;
+    file = item: _: "${item.value}";
     enumeration = leaf_value;
     entry = leaf_value;
     selection = leaf_value;

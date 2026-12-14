@@ -4,10 +4,7 @@ let
   inherit (cymenixos) filling process type;
   logging = import ../. { inherit cymenixos; };
   recorder = process.invocation "/usr/bin/recorder" [ ];
-  interface = {
-    inherit recorder;
-    directory = "/var/log";
-  };
+  interface = { inherit recorder; };
   interface_errors =
     value:
     map (entry: entry.variant) (
@@ -19,9 +16,9 @@ let
 in
 [
   {
-    name = "every flavor with a base requires its logging";
-    outcome = logging.presence.name;
-    expectation = "requirement";
+    name = "a flavor may leave its logging out";
+    outcome = logging.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the logging costs an activation";
@@ -39,19 +36,14 @@ in
     };
   }
   {
-    name =
-      "the logging keeps its logs below /var/log and rotates them as its program does"
-      + " by default";
+    name = "the logging names no directory and rotates its logs as its program does by default";
     outcome = filling {
       type = logging.settings;
       value = { };
     };
-    expectation = {
-      directory = "/var/log";
-      rotation = {
-        size = null;
-        count = null;
-      };
+    expectation.rotation = {
+      size = null;
+      count = null;
     };
   }
   {
@@ -65,22 +57,19 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the logging offers its recorder and the directory of the logs";
+    name = "the logging offers its recorder alone, never a directory of a system";
     outcome = attrNames logging.interface.fields;
-    expectation = [
-      "directory"
-      "recorder"
-    ];
+    expectation = [ "recorder" ];
   }
   {
-    name = "an interface with a recorder and a directory conforms";
+    name = "an interface with a recorder conforms";
     outcome = interface_errors interface;
     expectation = [ ];
   }
   {
-    name = "an interface without its directory misses a field";
-    outcome = interface_errors { inherit recorder; };
-    expectation = [ "field_absence" ];
+    name = "an interface with a directory is refused";
+    outcome = interface_errors (interface // { directory = "/var/log"; });
+    expectation = [ "field_excess" ];
   }
   {
     name = "a recorder that is text is no invocation";

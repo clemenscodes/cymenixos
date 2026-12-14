@@ -10,16 +10,16 @@ let
     ;
   inherit (structure) field list_field;
   inherit (cymenixos.network.structures) firewall;
-  connection_tracking = type.enumeration [
-    "strictness"
-    "tolerance"
-  ];
+  connection_tracking = structure "firewall connection tracking" {
+    strictness = field type.boolean { default = true; };
+  };
   reverse_path = structure "firewall reverse path" {
-    filter = field (type.enumeration [
-      "strictness"
-      "looseness"
-      "absence"
-    ]) { default = "strictness"; };
+    filter = field (type.option (
+      type.enumeration [
+        "strictness"
+        "looseness"
+      ]
+    )) { default = "strictness"; };
   };
   input = structure "firewall input" {
     policy = field (type.enumeration [
@@ -34,10 +34,6 @@ let
       "rejection"
     ]) { default = "acceptance"; };
   };
-  echo_request = type.enumeration [
-    "acceptance"
-    "refusal"
-  ];
 in
 port {
   adapters = cardinality.optional;
@@ -45,14 +41,11 @@ port {
   markers = [ authority.machine_marker ];
   settings = structure "firewall" {
     openings = list_field firewall.opening;
-    connection_tracking = field connection_tracking {
-      default = "strictness";
-    };
+    connection_tracking = field connection_tracking { default = { }; };
     reverse_path = field reverse_path { default = { }; };
     interfaces = field firewall.interfaces { default = { }; };
-    echo_request = field echo_request { default = "acceptance"; };
+    echo_request = field type.boolean { default = true; };
     input = field input { default = { }; };
     forwarding = field forwarding { default = { }; };
   };
-  reception.structure = firewall.work;
 }

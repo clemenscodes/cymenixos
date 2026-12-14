@@ -26,3 +26,7 @@ autosuspend, since a suspended interface drops its audio.
 
 Every audio interface is a device of the resource `audio` of `src/core/permission`, which an
 account reaches through its grant, as every other sound card.
+
+It is built for the interface `linux` of the system, which it states in its `kernel_interfaces`, and
+offers its realization in the channel `devices` of that interface, each a list of values in the
+structure of its channel.

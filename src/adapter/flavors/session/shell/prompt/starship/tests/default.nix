@@ -1,17 +1,38 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
-    attrNames
     match
     readFile
     replaceStrings
     ;
   inherit (cymenixos.packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        structure: values:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) values;
+      shell_structure = cymenixos.linux.structures.channels.shell;
+      home_structure = cymenixos.linux.structures.channels.home;
+    in
+    channel_values shell_structure (realization.shell or [ ])
+    ++ channel_values home_structure realization.home;
   inherit (fixture)
     instance
     machine
     shell_work
+    shell_languages
     program_names
     entry_paths
     session_variables
@@ -31,8 +52,9 @@ let
       inherit flavor;
     };
   starship = starship_instance { session.shell = starship_shell; };
-  inherit (starship) contributions interface;
-  work = shell_work contributions;
+  inherit (starship) interface;
+  realization_values = offered_values starship;
+  work = shell_work realization_values;
   program_pattern = "/nix/store/[a-z0-9]+-starship-[0-9.]+/bin/starship";
   argument_text = argument: argument.text;
   configuration_path = ".config/starship.toml";
@@ -68,7 +90,7 @@ let
   };
   adapter = cymenixos.tree.nodes."flavors/session/shell/prompt".adapters.starship;
   configuration_source =
-    stated_contributions: file_source configuration_path stated_contributions;
+    stated_values: file_source configuration_path stated_values;
   theme_instance = starship_instance {
     session.shell = starship_shell;
     appearance.theme.adapter = "catppuccin";
@@ -80,7 +102,7 @@ let
   prompt_key = "flavors.console.session.shell.prompt";
   prompt_path = user: "preferences.${user}.${prompt_key}";
   prompt_presence =
-    user: preference_machine.outcome.contributions ? ${prompt_path user};
+    user: preference_machine.outcome.realizations ? ${prompt_path user};
 in
 [
   {
@@ -90,17 +112,17 @@ in
   }
   {
     name = "starship places its configuration in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" realization_values;
     expectation = [ configuration_path ];
   }
   {
     name = "starship installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names realization_values;
     expectation = [ "starship" ];
   }
   {
     name = "starship names its configuration by its path in the home in the session";
-    outcome = session_variables contributions;
+    outcome = session_variables realization_values;
     expectation = [
       {
         name = "STARSHIP_CONFIG";
@@ -111,8 +133,8 @@ in
   }
   {
     name = "starship starts in the body of the initialization of zsh";
-    outcome = attrNames work.initialization.body;
-    expectation = [ "zsh" ];
+    outcome = shell_languages work.initialization.body;
+    expectation = [ "z_shell" ];
   }
   {
     name = "starship renders the prompt as the program starship with prompt";
@@ -127,12 +149,12 @@ in
   }
   {
     name = "starship colors its prompt from the colors of the terminal without a theme";
-    outcome = configuration_source contributions;
+    outcome = configuration_source realization_values;
     expectation = configuration_file "" terminal_palette;
   }
   {
     name = "starship colors its prompt from the palette of the theme";
-    outcome = configuration_source theme_instance.contributions;
+    outcome = configuration_source (offered_values theme_instance);
     expectation = configuration_file "" theme_palette;
   }
   {
@@ -141,8 +163,8 @@ in
     expectation = "";
   }
   {
-    name = "the configuration a person states reaches the file of starship";
-    outcome = configuration_source stated_instance.contributions;
+    name = "the configuration an account states reaches the file of starship";
+    outcome = configuration_source (offered_values stated_instance);
     expectation = configuration_file stated_configuration terminal_palette;
   }
   {

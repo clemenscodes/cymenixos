@@ -11,22 +11,23 @@ let
       init.adapter = "runit";
     };
     base = {
-      hierarchy.adapter = "linux";
       userland.adapter = "gnu";
       logging.adapter = "svlogd";
     };
     hardware.devices.adapter = "eudev";
     session.login = {
       adapter = "agetty";
-      terminals = [ "tty1" ];
+      adapters.agetty.terminals = [ "tty1" ];
     };
     security.authentication.stack.adapter = "linux_pam";
+    security.secrets.adapter = [ "age" ];
     identity.host_name = {
       adapter = "linux";
       name = "cymenixos";
     };
   };
   system = {
+    platform.adapter = "linux";
     users.adapter = "account_database";
     hardware = {
       disks.target.serial = "cymenixos-target";
@@ -55,7 +56,6 @@ let
           efi = {
             position = 0;
             size = "300M";
-            type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
             filesystem = {
               adapter = "vfat";
               mount_point = "/efi";
@@ -64,7 +64,6 @@ let
           };
           root = {
             position = 1;
-            type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
             filesystem = {
               adapter = "ext4";
               adapters.ext4.uuid = "5b0e7a1c-3d9f-4c2e-8b6a-1f4d7e9c2a3b";

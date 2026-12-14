@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use transition_application::boot_record::menu::firmware::Firmware;
-use transition_application::boot_record::menu::firmware::parts::FirmwareParts;
+use transition_application::boot::record::menu::firmware::Firmware;
+use transition_application::boot::record::menu::firmware::parts::FirmwareParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]

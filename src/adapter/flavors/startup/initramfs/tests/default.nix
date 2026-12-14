@@ -19,8 +19,8 @@ in
 [
   {
     name = "every flavor requires an initramfs";
-    outcome = initramfs.presence.name;
-    expectation = "requirement";
+    outcome = initramfs.adapters.name;
+    expectation = "required";
   }
   {
     name = "replacing the initramfs costs a reboot";
@@ -33,53 +33,29 @@ in
     expectation = [ "kernel" ];
   }
   {
-    name = "an initramfs starts and demands no module by default";
-    outcome = filled.modules;
-    expectation = {
-      start = [ ];
-      demand = [ ];
-    };
-  }
-  {
-    name = "modules to start and to demand conform";
-    outcome = settings_errors {
-      modules = {
-        start = [ "virtio_pci" ];
-        demand = [ "dm_crypt" ];
-      };
-    };
-    expectation = [ ];
-  }
-  {
-    name = "a module that is a number is no text";
-    outcome = settings_errors { modules.start = [ 1 ]; };
-    expectation = [ "type_mismatch" ];
-  }
-  {
-    name = "a module list the initramfs does not declare is refused";
-    outcome = settings_errors { modules.remove = [ "ahci" ]; };
+    name = "the settings of an initramfs know no modules, which only a system knows";
+    outcome = settings_errors { modules.start = [ "virtio_pci" ]; };
     expectation = [ "field_excess" ];
   }
   {
-    name = "the interface of the initramfs has its image and its modules";
+    name =
+      "the interface of the initramfs needs its image, and the modules it loads are none by"
+      + " default";
     outcome = map (entry: entry.variant) (
       type.errors {
         type = initramfs.interface;
         value = { };
       }
     );
-    expectation = [
-      "field_absence"
-      "field_absence"
-    ];
+    expectation = [ "field_absence" ];
   }
   {
     name = "an error of the start ends the initramfs without a rescue by default";
     outcome = filled.rescue;
-    expectation = "omission";
+    expectation = null;
   }
   {
-    name = "a rescue beside the omission and the shell is a type mismatch";
+    name = "a rescue beside the shell is a type mismatch";
     outcome = settings_errors { rescue = "restart"; };
     expectation = [ "type_mismatch" ];
   }

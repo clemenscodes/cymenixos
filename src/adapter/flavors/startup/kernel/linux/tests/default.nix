@@ -2,9 +2,9 @@
 let
   inherit (builtins)
     baseNameOf
-    concatStringsSep
     elemAt
-    length
+    filter
+    head
     map
     match
     parseDrvName
@@ -37,10 +37,14 @@ let
   node_errors = type_errors kernel_node.port.settings;
   stated = node_for {
     parameters = [ "quiet" ];
-    modules.start = [ "virtio_pci" ];
     tunables."vm.swappiness" = "10";
   };
-  contributions = [
+  driver_offer = value: {
+    path = [ "provider" ];
+    entry_names = { };
+    inherit value;
+  };
+  driver_values = [
     {
       parameters = [ "console=ttyS0" ];
       modules = {
@@ -53,30 +57,33 @@ let
   outcome = adapter.implementation {
     entries.flavor = "desktop";
     node = stated;
-    settings = settings_for { };
-    inherit contributions;
+    settings = settings_for { modules.start = [ "virtio_pci" ]; };
+    dependencies.realizations.drivers = map driver_offer driver_values;
   };
   bare = adapter.implementation {
     entries.flavor = "desktop";
     node = node_for { };
     settings = settings_for { };
-    contributions = [ ];
+    dependencies.realizations.drivers = [ ];
   };
-  hierarchy = result: (elemAt result.contributions 0).value;
-  contributed_tunable = adapter.implementation {
+  root_work = result: head result.interface.realization.root;
+  kernel_work = head outcome.interface.realization.kernel;
+  channel_presence = result: name: result.interface.realization.${name} != [ ];
+  offered_channels =
+    result: filter (channel_presence result) adapter.realizations;
+  offered_tunable = adapter.implementation {
     entries.flavor = "desktop";
     node = node_for { };
     settings = settings_for { };
-    contributions = [
+    dependencies.realizations.drivers = map driver_offer [
       { tunables."net.netfilter.nf_conntrack_tcp_be_liberal" = "1"; }
     ];
   };
   tunable_source =
-    result: (elemAt (hierarchy result).configuration_files 1).source;
-  describe_step = step: {
-    inherit (step) name predecessors;
-    program = baseNameOf step.invocation.program;
-    arguments = map (argument: argument.text) step.invocation.arguments;
+    result: (elemAt (root_work result).configuration_files 1).source;
+  invocation_description = invocation: {
+    program = baseNameOf invocation.program;
+    arguments = map (argument: argument.text) invocation.arguments;
   };
 in
 [
@@ -86,27 +93,32 @@ in
     expectation = "linux";
   }
   {
-    name = "the adapter states no package of modules by default";
+    name = "the adapter states no package of modules and no module to start by default";
     outcome = removeAttrs (settings_for { }) [ "package" ];
-    expectation.modules.packages = [ ];
+    expectation.modules = {
+      packages = [ ];
+      start = [ ];
+      configuration = "";
+      refusals = [ "snd_pcsp" ];
+    };
   }
   {
-    name = "a kernel states no parameter, module, tunable or firmware entry by default";
+    name = "a kernel states no parameter, tunable or firmware entry by default";
     outcome = node_for { };
     expectation = {
       firmware_entry = false;
       parameters = [ ];
-      modules = {
-        start = [ ];
-        configuration = "";
-        refusals = [ "snd_pcsp" ];
-      };
       tunables = { };
     };
   }
   {
-    name = "the parameters, the modules and the tunables belong to the port, never to the adapter";
+    name = "the parameters and the tunables belong to the port, never to the adapter";
     outcome = settings_errors { parameters = [ "quiet" ]; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "the modules of Linux belong to the adapter, never to the port";
+    outcome = node_errors { modules.start = [ "virtio_pci" ]; };
     expectation = [ "field_excess" ];
   }
   {
@@ -116,7 +128,7 @@ in
   }
   {
     name = "a module to start that is a number is no text";
-    outcome = node_errors { modules.start = [ 1 ]; };
+    outcome = settings_errors { modules.start = [ 1 ]; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -130,14 +142,40 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the kernel contributes to the hierarchy alone";
-    outcome = map (
-      contribution: concatStringsSep "." contribution.receiver.path
-    ) outcome.contributions;
-    expectation = [ "flavors.base.hierarchy" ];
+    name = "the kernel offers the channels root, boot and kernel of linux";
+    outcome = {
+      inherit (adapter) realizations kernel_interfaces;
+    };
+    expectation = {
+      realizations = [
+        "root"
+        "boot"
+        "kernel"
+      ];
+      kernel_interfaces = [ "linux" ];
+    };
   }
   {
-    name = "the kernel keeps every line of a program, then follows its settings and contributions";
+    name = "the kernel offers the channels root and kernel without a firmware entry";
+    outcome = offered_channels outcome;
+    expectation = [
+      "root"
+      "kernel"
+    ];
+  }
+  {
+    name = "the kernel offers the tree of its modules in the channel kernel alone";
+    outcome = {
+      interface = outcome.interface ? modules;
+      channel = [ kernel_work.modules ] == (root_work outcome).programs;
+    };
+    expectation = {
+      interface = false;
+      channel = true;
+    };
+  }
+  {
+    name = "the kernel keeps every line of a program, then follows its settings and offers";
     outcome = outcome.interface.parameters;
     expectation = [
       "printk.devkmsg=on"
@@ -154,7 +192,7 @@ in
   }
   {
     name = "the kernel places its two configuration files below the etc";
-    outcome = map (file: file.path) (hierarchy outcome).configuration_files;
+    outcome = map (file: file.path) (root_work outcome).configuration_files;
     expectation = [
       "/etc/modprobe.d/machine.conf"
       "/etc/sysctl.d/machine.conf"
@@ -162,83 +200,78 @@ in
   }
   {
     name =
-      "a kernel loads its modules to start and those of every contributor"
-      + " after the activation";
-    outcome = map describe_step (hierarchy outcome).steps.start;
+      "a kernel loads its modules to start and those of every provider"
+      + " in the start of the activation";
+    outcome = map invocation_description (root_work outcome).phases.start;
     expectation = [
       {
-        name = "kernel_modules";
         program = "modprobe";
         arguments = [
           "--all"
           "virtio_pci"
           "nvidia_uvm"
         ];
-        predecessors = [ "activation" ];
       }
     ];
   }
   {
-    name = "a kernel with a tunable loads the tunables after the activation";
-    outcome = map describe_step (hierarchy outcome).steps.transition;
+    name = "a kernel with a tunable loads the tunables in the transition";
+    outcome = map invocation_description (root_work outcome).phases.transition;
     expectation = [
       {
-        name = "kernel_tunables";
         program = "sysctl";
         arguments = [
           "--quiet"
           "--load=/etc/sysctl.d/machine.conf"
         ];
-        predecessors = [ "activation" ];
       }
     ];
   }
   {
-    name = "a kernel without a module to start has no step to start";
-    outcome = (hierarchy bare).steps.start;
+    name = "a kernel without a module to start invokes nothing in the start";
+    outcome = (root_work bare).phases.start;
     expectation = [ ];
   }
   {
-    name = "a tunable another port contributes loads the tunables as well";
-    outcome = map describe_step (hierarchy contributed_tunable).steps.transition;
+    name = "a tunable another port offers loads the tunables as well";
+    outcome = map invocation_description (root_work offered_tunable)
+    .phases.transition;
     expectation = [
       {
-        name = "kernel_tunables";
         program = "sysctl";
         arguments = [
           "--quiet"
           "--load=/etc/sysctl.d/machine.conf"
         ];
-        predecessors = [ "activation" ];
       }
     ];
   }
   {
-    name = "a contributed tunable changes the file of the tunables";
-    outcome = tunable_source bare != tunable_source contributed_tunable;
+    name = "a offered tunable changes the file of the tunables";
+    outcome = tunable_source bare != tunable_source offered_tunable;
     expectation = true;
   }
   {
-    name = "a kernel without a tunable has no step of the transition";
-    outcome = (hierarchy bare).steps.transition;
+    name = "a kernel without a tunable invokes nothing in the transition";
+    outcome = (root_work bare).phases.transition;
     expectation = [ ];
   }
   {
     name = "the kernel refuses snd_pcsp by default, the second driver of the speaker beside pcspkr";
-    outcome = (node_for { }).modules.refusals;
+    outcome = (settings_for { }).modules.refusals;
     expectation = [ "snd_pcsp" ];
   }
   {
     name = "a blacklisted module changes the file of the modules";
     outcome =
-      (elemAt (hierarchy outcome).configuration_files 0).source
-      == (elemAt (hierarchy bare).configuration_files 0).source;
+      (elemAt (root_work outcome).configuration_files 0).source
+      == (elemAt (root_work bare).configuration_files 0).source;
     expectation = false;
   }
   {
     name = "a kernel without a firmware entry hands nothing to the bootloader";
-    outcome = length bare.contributions;
-    expectation = 1;
+    outcome = bare.interface.realization.boot;
+    expectation = [ ];
   }
   {
     name = "a kernel with a firmware entry hands the name of its flavor to the bootloader";
@@ -248,17 +281,10 @@ in
           entries.flavor = "eac";
           node = node_for { firmware_entry = true; };
           settings = settings_for { };
-          contributions = [ ];
+          dependencies.realizations.drivers = [ ];
         };
-        bootloader_contribution = elemAt entered.contributions 1;
       in
-      {
-        receiver = bootloader_contribution.receiver.key;
-        inherit (bootloader_contribution.value) firmware_entries;
-      };
-    expectation = {
-      receiver = "system.startup.bootloader";
-      firmware_entries = [ "eac" ];
-    };
+      entered.interface.realization.boot;
+    expectation = [ { firmware_entries = [ "eac" ]; } ];
   }
 ]

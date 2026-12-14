@@ -7,3 +7,7 @@ GbE, which stay those of the saved image, and with the protection of the flash: 
 locks the whole flash read only through its protected ranges, sets the lock of its configuration,
 and lets only SMM write the BIOS region. The build fails where the board does not keep one of these
 options, so no image leaves it without its protection.
+
+Its `options`, the `switches` and the `values` of the setting `protection.options` of the adapter
+with the graphics BIOS among them, replace every line of the configuration that names one of them
+before that protection is added, so the protection always comes last.

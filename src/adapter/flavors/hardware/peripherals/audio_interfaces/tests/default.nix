@@ -21,8 +21,8 @@ let
     position = 1;
     controls = {
       gain_decibels = 35;
-      phantom_power = "supply";
-      clip_protection = "activity";
+      phantom_power = true;
+      clip_protection = true;
     };
   };
   studio = {
@@ -51,8 +51,8 @@ in
   }
   {
     name = "the audio interfaces are an option a flavor may leave out";
-    outcome = audio_interfaces.presence.name;
-    expectation = "option";
+    outcome = audio_interfaces.adapters.name;
+    expectation = "list";
   }
   {
     name = "the audio interfaces belong to the authority of the machine";
@@ -116,16 +116,16 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a phantom power beside its absence and its supply is refused";
+    name = "a phantom power that is a text is refused";
     outcome = setting_variants (studio_controls {
       phantom_power = "on";
     });
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a clip protection that is a truth value is refused";
+    name = "a clip protection that is a text is refused";
     outcome = setting_variants (studio_controls {
-      clip_protection = true;
+      clip_protection = "on";
     });
     expectation = [ "type_mismatch" ];
   }

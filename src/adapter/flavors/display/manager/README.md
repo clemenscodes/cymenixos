@@ -6,14 +6,15 @@ and starts its session.
 Its setting `automatic_login`, none by default, starts the session of an `account` without a
 greeting. Its `session` is the name of an entry of `flavors.(flavor).display.sessions`, such as
 `hyprland`, on whose sessions the manager depends, and the manager starts it by the `start` that
-session offers, its `desktop_entry` or its `command`, so no configuration repeats the file or the
+session offers, its `command`, or by the desktop entry its adapter for Linux offers beside that
+command in the channel `applications`, so no configuration repeats the file or the
 command of a session; a name no session of the flavor has is an error at the adapter. Its
-`repetition` is `single_login` by default, a login once after the start of the
-manager, or `repeated_login`, a login again after every logout; a manager that cannot repeat the
-login reports `repeated_login` as an error.
+`repetition` is false by default, a login once after the start of the
+manager, or true, a login again after every logout; a manager that cannot repeat the
+login reports a `repetition` as an error.
 
 Its setting `memory` states whether the greeter selects the last `account` and its last `session`
-again at the next greeting, each `presence` or `absence`, and none by default, so every manager
+again at the next greeting, each true or false, and none by default, so every manager
 keeps the memory it has by itself.
 
 The manager reads the appearance of the flavor: its `theme`, `flavors.(flavor).appearance.theme`,

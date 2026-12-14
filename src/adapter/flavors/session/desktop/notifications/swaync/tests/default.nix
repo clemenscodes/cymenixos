@@ -1,19 +1,40 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
+    baseNameOf
     concatStringsSep
+    dirOf
+    head
     match
     readFile
     replaceStrings
     toJSON
     ;
   inherit (cymenixos)
-    contribution
     packages
     ;
   inherit (cymenixos.appearance) palette_text;
   inherit (packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        channel: structure:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) (realization.${channel} or [ ]);
+    in
+    channel_values "home" cymenixos.linux.structures.channels.home
+    ++ channel_values "bus" cymenixos.linux.structures.channels.bus;
   desktop =
     notifications: panels:
     {
@@ -28,7 +49,7 @@ let
     adapter = [ "quickshell" ];
     adapters.quickshell = panel_settings;
   };
-  absent_service.configuration.notification_service = "absence";
+  absent_service.configuration.notification_service = false;
   center =
     {
       notifications ? { },
@@ -49,11 +70,11 @@ let
   expiry_errors =
     expiry:
     map error_variant (center { notifications = { inherit expiry; }; }).errors;
-  values = path: contribution.values path plain_center.contributions;
+  values = path: cymenixos.linux.field_values path (offered_values plain_center);
   entry_path = entry: entry.path;
   inherit (fixture) program_name;
   file_source =
-    path: arguments: fixture.file_source path (center arguments).contributions;
+    path: arguments: fixture.file_source path (offered_values (center arguments));
   configuration_source = file_source ".config/swaync/config.json";
   style_source = file_source ".config/swaync/style.css";
   style_template = readFile ../foreign_code/style.css;
@@ -109,7 +130,7 @@ let
     ];
   } theme_colors "sans-serif" "";
   radius_exception.appearance.theme.shape.corner_radius = 3;
-  theme_declination.appearance.theme.presence = "absence";
+  theme_declination.appearance.theme = null;
   theme_machine = fixture.machine { flavor = theme; };
   theme_path = "preferences.alice.flavors.console.appearance.theme";
   theme_palette = theme_machine.outcome.interfaces.${theme_path}.palette;
@@ -150,19 +171,19 @@ let
     configuration: "${writeText "config.json" (toJSON configuration)}";
   declared_notifications = {
     position = {
-      horizontal = "left";
-      vertical = "bottom";
+      horizontal_alignment = "left";
+      vertical_alignment = "bottom";
     };
     expiry = {
-      normal.milliseconds = 8000;
-      critical.milliseconds = 30000;
+      normal_urgency.milliseconds = 8000;
+      critical_urgency.milliseconds = 30000;
     };
     popup.width = 400;
     transition.milliseconds = 100;
     adapters.swaync = {
       center = {
         size.height = 900;
-        margin.top = 10;
+        margin.top_edge = 10;
         widgets = [
           "title"
           "mpris"
@@ -189,13 +210,36 @@ let
 in
 [
   {
-    name = "swaync places its configuration, its style and its services of the bus in the home";
+    name = "swaync places its configuration and its style in the home";
     outcome = map entry_path (values [ "files" ]);
     expectation = [
       ".config/swaync/config.json"
       ".config/swaync/style.css"
-      ".local/share/dbus-1/services/org.erikreider.swaync.service"
-      ".local/share/dbus-1/services/org.erikreider.swaync.cc.service"
+    ];
+  }
+  {
+    name = "swaync hands its services to the session bus, which starts swaync for each name";
+    outcome =
+      let
+        work = cymenixos.filling {
+          type = cymenixos.linux.structures.channels.bus;
+          value = head plain_center.realization.bus;
+        };
+        service_value = service: {
+          inherit (service) name;
+          program = service.invocation.program;
+        };
+      in
+      map service_value work.session.services;
+    expectation = [
+      {
+        name = "org.freedesktop.Notifications";
+        program = "${packages.swaynotificationcenter}/bin/swaync";
+      }
+      {
+        name = "org.erikreider.swaync.cc";
+        program = "${packages.swaynotificationcenter}/bin/swaync";
+      }
     ];
   }
   {
@@ -222,9 +266,9 @@ in
   {
     name = "an expiry of swaync that is no whole second, or under one, is an error for every user";
     outcome = map expiry_errors [
-      { normal.milliseconds = 1500; }
-      { low.milliseconds = 500; }
-      { critical.milliseconds = 30000; }
+      { normal_urgency.milliseconds = 1500; }
+      { low_urgency.milliseconds = 500; }
+      { critical_urgency.milliseconds = 30000; }
     ];
     expectation = [
       [
@@ -354,7 +398,7 @@ in
     expectation = style_file default_colors "Lilex Nerd Font" text_size;
   }
   {
-    name = "swaync beside a panel that serves the notifications is a collision of every user";
+    name = "a panel that serves the notifications beside swaync is a collision of every user";
     outcome =
       map error_path
         (center {
@@ -363,11 +407,15 @@ in
     expectation = [
       {
         variant = "notification_service_collision";
-        path = "preferences.alice.flavors.console.session.desktop.notifications.adapter";
+        path =
+          "preferences.alice.flavors.console.session.desktop.panel.adapters.quickshell"
+          + ".configuration.notification_service";
       }
       {
         variant = "notification_service_collision";
-        path = "preferences.bob.flavors.console.session.desktop.notifications.adapter";
+        path =
+          "preferences.bob.flavors.console.session.desktop.panel.adapters.quickshell"
+          + ".configuration.notification_service";
       }
     ];
   }
@@ -388,5 +436,29 @@ in
     name = "swaync offers notify-send as the sender of a notification";
     outcome = baseNameOf plain_center.interface.sender;
     expectation = "notify-send";
+  }
+  {
+    name = "swaync offers the check of a machine the probes of the notifications it serves";
+    outcome = map (stated_probe: stated_probe.expectation) (values [ "probes" ]);
+    expectation = [
+      "notification sent by alice"
+      "notifications served by swaync of alice only"
+    ];
+  }
+  {
+    name = "the probe of the notifications finds swaync by its program and by its wrapper";
+    outcome =
+      let
+        program = packages.lib.getExe packages.swaynotificationcenter;
+        wrapped_program = "${dirOf program}/.${baseNameOf program}-wrapped";
+      in
+      map (command: match ".*swaync.*" command != null) [
+        program
+        wrapped_program
+      ];
+    expectation = [
+      true
+      true
+    ];
   }
 ]

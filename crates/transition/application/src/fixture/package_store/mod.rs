@@ -41,6 +41,10 @@ impl PackageStoreFixture {
 impl PackageStore for PackageStoreFixture {
     type Error = FixtureError;
 
+    fn store_directory(&self) -> &'static str {
+        "/nix/store/"
+    }
+
     fn try_realise_generation(&self, store_path: &str, root: &str) -> Result<String, Self::Error> {
         let generation = self
             .generations

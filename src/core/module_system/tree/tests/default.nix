@@ -260,4 +260,32 @@ in
       scope = null;
     };
   }
+  {
+    name = "a family is no node, the walk never enters it and the tree offers it by its directory";
+    outcome =
+      let
+        family_tree = module_system.tree (scope {
+          system = scope {
+            grub = directory (module_system.family { menu = "grub.cfg"; }) {
+              menu = directory null { };
+            };
+          };
+        });
+      in
+      {
+        inherit (family_tree) errors families;
+        nodes = attrNames family_tree.nodes;
+      };
+    expectation = {
+      errors = [ ];
+      families."system/grub" = {
+        menu = "grub.cfg";
+        module_system_variant = "family";
+      };
+      nodes = [
+        ""
+        "system"
+      ];
+    };
+  }
 ]

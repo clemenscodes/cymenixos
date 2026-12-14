@@ -3,8 +3,8 @@ pub mod parts;
 use core::fmt;
 
 use crate::boot_entry::BootEntry;
-use crate::boot_number::BootNumber;
-use crate::boot_number::parts::BootNumberParts;
+use crate::boot_index::BootIndex;
+use crate::boot_index::parts::BootIndexParts;
 use crate::firmware::Firmware;
 use crate::firmware_entry::FirmwareEntry;
 use crate::firmware_entry::parts::FirmwareEntryParts;
@@ -58,7 +58,7 @@ fn template_text(
     template: &str,
     entry: &BootEntry,
     identifier: &str,
-    boot_number_text: &str,
+    boot_index_text: &str,
 ) -> String {
     let title = entry.title();
     let kernel = entry.kernel();
@@ -67,7 +67,7 @@ fn template_text(
     template
         .replace("@title@", title)
         .replace("@identifier@", identifier)
-        .replace("@boot_number@", boot_number_text)
+        .replace("@boot_index@", boot_index_text)
         .replace("@kernel@", kernel)
         .replace("@initramfs@", initramfs)
         .replace("@parameters@", &parameters)
@@ -86,12 +86,12 @@ impl Menu {
         let mut firmware_entries = Vec::new();
         for flavor in self.flavor_order() {
             for entry in self.flavor_entries(flavor) {
-                let Some(boot_number) = self.maybe_boot_number(entry) else {
+                let Some(boot_index) = self.maybe_boot_index(entry) else {
                     continue;
                 };
                 let boot_entry = entry.clone();
                 let parts = FirmwareEntryParts {
-                    boot_number,
+                    boot_index,
                     boot_entry,
                 };
                 firmware_entries.push(FirmwareEntry::from(parts));
@@ -100,28 +100,28 @@ impl Menu {
         FirmwareList::from(firmware_entries)
     }
 
-    fn maybe_boot_number(&self, entry: &BootEntry) -> Option<BootNumber> {
+    fn maybe_boot_index(&self, entry: &BootEntry) -> Option<BootIndex> {
         let flavor = entry.flavor();
         let flavor_byte = self.firmware.as_ref()?.maybe_flavor_byte(flavor)?;
         let ordinal = entry.ordinal();
-        let parts = BootNumberParts {
+        let parts = BootIndexParts {
             flavor_byte,
             ordinal,
         };
-        Some(BootNumber::from(parts))
+        Some(BootIndex::from(parts))
     }
 
     fn entry_text(&self, entry: &BootEntry, identifier: &str) -> String {
         if let Some(firmware) = &self.firmware
-            && let Some(boot_number) = self.maybe_boot_number(entry)
+            && let Some(boot_index) = self.maybe_boot_index(entry)
         {
             let template = firmware.entry_template();
-            let boot_number_text = boot_number.to_string();
-            return template_text(template, entry, identifier, &boot_number_text);
+            let boot_index_text = boot_index.to_string();
+            return template_text(template, entry, identifier, &boot_index_text);
         }
         let template = self.entry_template.as_str();
-        let boot_number_text = String::new();
-        template_text(template, entry, identifier, &boot_number_text)
+        let boot_index_text = String::new();
+        template_text(template, entry, identifier, &boot_index_text)
     }
 
     fn flavor_order(&self) -> Vec<&str> {
@@ -224,7 +224,7 @@ mod tests {
             return None;
         }
         let parts = FirmwareParts {
-            entry_template: "firmware @identifier@ @title@ @boot_number@\n".to_owned(),
+            entry_template: "firmware @identifier@ @title@ @boot_index@\n".to_owned(),
             flavors,
         };
         Some(Firmware::from(parts))
@@ -343,7 +343,7 @@ mod tests {
         let mut flavors = BTreeMap::new();
         flavors.insert("eac".to_owned(), 0xC3);
         let parts = FirmwareParts {
-            entry_template: "bootnext @boot_number@ or @kernel@ @initramfs@ @parameters@\n"
+            entry_template: "bootnext @boot_index@ or @kernel@ @initramfs@ @parameters@\n"
                 .to_owned(),
             flavors,
         };

@@ -23,7 +23,7 @@ let
   };
 in
 port {
-  adapters = cardinality.required;
+  adapters = cardinality.optional;
   adapter_cost = cost.installation;
   markers = [ cymenixos.authority.machine_marker ];
   dependencies = {
@@ -39,7 +39,8 @@ port {
     swap = type.option (type.adapter ports.system.storage.swap);
     persistence = type.option (type.adapter ports.system.storage.persistence);
     bootloader = type.adapter ports.system.startup.bootloader;
-    hierarchies = type.map (type.adapter ports.flavors.base.hierarchy);
+    kernels = type.map (type.adapter ports.flavors.startup.kernel);
+    initramfs = type.map (type.adapter ports.flavors.startup.initramfs);
     flavors = type.collection ports.flavors;
   };
   interface = structure "disks interface" {

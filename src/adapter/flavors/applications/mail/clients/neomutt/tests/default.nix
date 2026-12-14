@@ -1,8 +1,10 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling type;
+  inherit (cymenixos) filling type;
   inherit (builtins) concatStringsSep filter match;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
@@ -16,13 +18,15 @@ let
     display_name = "Alice";
     login = {
       name = "alice";
-      password_file = "/run/secrets/mail";
+      password = fixture.secret;
     };
     servers = {
       submission.host = "smtp.example.com";
       retrieval.host = "imap.example.com";
     };
   };
+  submission_node =
+    submission: if submission == null then { } else { inherit submission; };
   single_accounts = {
     default_account = "private";
     private = account "alice@example.com";
@@ -40,10 +44,13 @@ let
       flavor ? { },
       exception ? { },
       region ? { },
+      submission ? {
+        adapter = [ "msmtp" ];
+      },
     }:
     instance {
       applications = terminal // {
-        mail = {
+        mail = submission_node submission // {
           inherit accounts;
           synchronization = {
             default_synchronizer = "isync";
@@ -61,26 +68,24 @@ let
       key = "mail.clients.adapters.neomutt";
     };
   catppuccin.appearance.theme.adapter = "catppuccin";
-  themed_contributions =
+  themed_homes =
     exception:
     (client {
       flavor = catppuccin;
       inherit exception;
-    }).contributions;
+    }).realization.home;
   theme_path = ".config/neomutt/theme";
   red_accent.theme.palette.accent = "#ed8796";
   default_assembly = client { };
-  inherit (default_assembly) contributions;
-  double_contributions =
+  homes = default_assembly.realization.home;
+  double_homes =
     default_account:
-    (client { accounts = double_accounts default_account; }).contributions;
+    (client { accounts = double_accounts default_account; }).realization.home;
   kitty.terminal = {
     default_terminal = "kitty";
     adapter = [ "kitty" ];
   };
-  bindings =
-    arguments:
-    contribution.values [ "key_bindings" ] (client arguments).contributions;
+  bindings = arguments: (client arguments).interface.key_bindings;
   binding_command = binding: binding.command;
   account_presence = path: match ".config/neomutt/.*@.*" path != null;
   configuration_path = ".config/neomutt/neomuttrc";
@@ -102,7 +107,7 @@ let
     modifiers = [ "SUPER" ];
     key = "E";
   };
-  launch_settings.chords.launch = launch_chord;
+  launch_settings.chords.launching = launch_chord;
   inherit (cymenixos.packages)
     gnupg
     lynx
@@ -123,9 +128,11 @@ let
   html_dump_line = "text/html; ${lynx_command}; nametemplate=%s.html; copiousoutput;";
   width_command = "${lynx_program} ${lynx_options} -width=1024 %s";
   width_dump_line = "text/html; ${width_command}; nametemplate=%s.html; copiousoutput;";
-  subtitle_lines = editor: [
+  key_agent_lines = [
     "application/pgp-encrypted; ${gpg_program} -d '%s'; copiousoutput;"
     "application/pgp-keys; ${gpg_program} --import '%s'; copiousoutput;"
+  ];
+  subtitle_lines = editor: [
     "application/x-subrip; ${editor} %s ;"
     ""
   ];
@@ -141,33 +148,26 @@ let
   mailcap_file = lines: writeText "mailcap" (concatStringsSep "\n" lines);
   role_mailcap_file = mailcap_file (text_lines ++ role_lines ++ key_lines);
   plain_mailcap_file = mailcap_file (
-    text_lines
-    ++ [
-      open_line
-      html_dump_line
-    ]
-    ++ key_lines
+    text_lines ++ [ html_dump_line ] ++ key_lines
   );
   width_mailcap_file = mailcap_file (
-    text_lines
-    ++ [
-      open_line
-      width_dump_line
-    ]
-    ++ key_lines
+    text_lines ++ [ width_dump_line ] ++ key_lines
   );
   mailcap_source =
-    outcome: file_source ".config/neomutt/mailcap" outcome.contributions;
-  role_mailcap = client { terminal = viewer_roles; };
+    outcome: file_source ".config/neomutt/mailcap" outcome.realization.home;
+  opening_role.associations = {
+    adapter = "xdg_mime";
+    opening.adapter = "xdg_open";
+  };
+  role_mailcap = client { terminal = viewer_roles // opening_role; };
+  agent_mailcap = client { terminal.keys.agent.adapter = [ "gnupg" ]; };
+  agent_mailcap_file = mailcap_file (
+    text_lines ++ [ html_dump_line ] ++ key_agent_lines ++ key_lines
+  );
   editor_mailcap_file =
     editor:
     mailcap_file (
-      editor_lines editor
-      ++ [
-        open_line
-        html_dump_line
-      ]
-      ++ subtitle_lines editor
+      editor_lines editor ++ [ html_dump_line ] ++ subtitle_lines editor
     );
   neovim_role.text.editors = {
     default_editor = "neovim";
@@ -177,9 +177,10 @@ let
     adapter = "glibc";
     language = "de_DE.UTF-8";
   };
-  configuration = outcome: file_source configuration_path outcome.contributions;
+  configuration =
+    outcome: file_source configuration_path outcome.realization.home;
   date_settings.date_format = "%y/%m/%d %I:%M%p";
-  absent_region.presence = "absence";
+  absent_region = null;
   regional_client =
     arguments:
     client (
@@ -190,7 +191,8 @@ let
     );
   account_path = ".config/neomutt/alice@example.com";
   stated_source =
-    path: settings: file_source path (client { inherit settings; }).contributions;
+    path: settings:
+    file_source path (client { inherit settings; }).realization.home;
   default_settings = filling {
     type = adapter.settings;
     value = { };
@@ -204,7 +206,7 @@ in
   }
   {
     name = "neomutt places its configuration and every account in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [
       ".config/neomutt/neomuttrc"
       ".config/neomutt/mailcap"
@@ -213,7 +215,7 @@ in
   }
   {
     name = "neomutt installs itself, abook and lynx";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [
       "neomutt"
       "abook"
@@ -228,6 +230,29 @@ in
         value = { };
       }).terminal_command;
     expectation = null;
+  }
+  {
+    name = "neomutt submits through the submitters of mail";
+    outcome = adapter.dependencies.submitters.element.port.key;
+    expectation = "flavors.(flavor).applications.mail.submission";
+  }
+  {
+    name = "neomutt without a submitter of mail assembles without errors";
+    outcome =
+      map cymenixos.error.description
+        (client {
+          submission = null;
+        }).errors;
+    expectation = [ ];
+  }
+  {
+    name = "the file of an account names the submitter only where the account has one";
+    outcome =
+      file_source account_path homes == file_source account_path
+        (client {
+          submission = null;
+        }).realization.home;
+    expectation = false;
   }
   {
     name = "neomutt without a synchronizer is an error of every user";
@@ -265,8 +290,8 @@ in
       {
         chord = launch_chord;
         command = "kitty neomutt";
-        repetition = "single_activation";
-        validity = "lock_exclusion";
+        repetition = false;
+        lock_validity = false;
       }
     ];
   }
@@ -295,13 +320,13 @@ in
       (filling {
         type = adapter.settings;
         value = { };
-      }).chords.launch;
+      }).chords.launching;
     expectation = null;
   }
   {
     name = "every account gets its file of neomutt";
     outcome = filter account_presence (
-      entry_paths "files" (double_contributions "private")
+      entry_paths "files" (double_homes "private")
     );
     expectation = [
       ".config/neomutt/alice@example.com"
@@ -311,8 +336,8 @@ in
   {
     name = "the default account decides the configuration of neomutt";
     outcome =
-      file_source configuration_path (double_contributions "private")
-      == file_source configuration_path (double_contributions "work");
+      file_source configuration_path (double_homes "private")
+      == file_source configuration_path (double_homes "work");
     expectation = false;
   }
   {
@@ -327,7 +352,7 @@ in
   }
   {
     name = "neomutt builds its colors from the theme of its user";
-    outcome = entry_paths "files" (themed_contributions { });
+    outcome = entry_paths "files" (themed_homes { });
     expectation = [
       ".config/neomutt/neomuttrc"
       ".config/neomutt/mailcap"
@@ -338,27 +363,27 @@ in
   {
     name = "the theme changes the configuration of neomutt";
     outcome =
-      file_source configuration_path contributions
-      == file_source configuration_path (themed_contributions { });
+      file_source configuration_path homes
+      == file_source configuration_path (themed_homes { });
     expectation = false;
   }
   {
     name = "an exception of the accent changes the colors of neomutt";
     outcome =
-      file_source theme_path (themed_contributions { })
-      == file_source theme_path (themed_contributions red_accent);
+      file_source theme_path (themed_homes { })
+      == file_source theme_path (themed_homes red_accent);
     expectation = false;
   }
   {
     name = "an absence of the theme in its exception keeps the colors of neomutt";
     outcome = {
-      paths = entry_paths "files" (themed_contributions {
-        theme.presence = "absence";
+      paths = entry_paths "files" (themed_homes {
+        theme = null;
       });
       configuration =
-        file_source configuration_path contributions == file_source configuration_path
-          (themed_contributions {
-            theme.presence = "absence";
+        file_source configuration_path homes == file_source configuration_path
+          (themed_homes {
+            theme = null;
           });
     };
     expectation = {
@@ -371,9 +396,14 @@ in
     };
   }
   {
-    name = "the mailcap of neomutt opens documents and media in the roles of its user";
+    name = "the mailcap of neomutt opens HTML, documents and media in the roles of its user";
     outcome = mailcap_source role_mailcap;
     expectation = "${role_mailcap_file}";
+  }
+  {
+    name = "the mailcap of neomutt decrypts and imports keys through the agent of keys of its user";
+    outcome = mailcap_source agent_mailcap;
+    expectation = "${agent_mailcap_file}";
   }
   {
     name = "the mailcap of neomutt leaves out a role its user does not have";
@@ -402,7 +432,7 @@ in
           visibility = true;
           width = 22;
         };
-      } == file_source account_path contributions;
+      } == file_source account_path homes;
     expectation = false;
   }
   {
@@ -410,11 +440,11 @@ in
     outcome = {
       deletion =
         stated_source configuration_path { deletion.confirmation = false; }
-        == file_source configuration_path contributions;
+        == file_source configuration_path homes;
       checking =
         stated_source configuration_path {
           checking.interval.milliseconds = 60000;
-        } == file_source configuration_path contributions;
+        } == file_source configuration_path homes;
     };
     expectation = {
       deletion = false;
@@ -482,16 +512,17 @@ in
     name = "neomutt offers its command in the terminal of its user as its application";
     outcome = {
       plain = {
-        inherit (default_assembly.interface) default;
-        inherit (default_assembly.interface.application) command desktop_entry;
+        inherit (default_assembly.interface) default_selection;
+        inherit (default_assembly.interface.application) command;
+        naming = default_assembly.realization ? applications;
       };
       terminal = (client { terminal = kitty; }).interface.application.command;
     };
     expectation = {
       plain = {
         command = "neomutt";
-        desktop_entry = null;
-        default = false;
+        naming = false;
+        default_selection = false;
       };
       terminal = "kitty neomutt";
     };
@@ -512,7 +543,7 @@ in
           };
         };
         key = "mail.clients.adapters.neomutt";
-      }).interface.default;
+      }).interface.default_selection;
     expectation = true;
   }
   {

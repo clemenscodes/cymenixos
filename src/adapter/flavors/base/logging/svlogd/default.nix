@@ -16,13 +16,11 @@ let
     ;
   inherit (lib) optional;
   timestamp_options = {
-    omission = [ ];
     tai64n = [ "-t" ];
     readable_text = [ "-tt" ];
     iso_8601_text = [ "-ttt" ];
   };
   timestamp_type = type.enumeration [
-    "omission"
     "tai64n"
     "readable_text"
     "iso_8601_text"
@@ -58,20 +56,27 @@ in
 adapter {
   port = ports.flavors.base.logging;
   name = "svlogd";
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "logging" ];
   settings = structure "svlogd" {
-    timestamps = structure.field timestamp_type { default = "omission"; };
+    timestamps = structure.field (type.option timestamp_type) { default = null; };
+    directory = structure.field type.text { default = "/var/log"; };
   };
   implementation =
     { node, settings, ... }:
     let
-      options = timestamp_options.${settings.timestamps};
+      options =
+        if settings.timestamps == null then
+          [ ]
+        else
+          timestamp_options.${settings.timestamps};
       lines = configuration_lines node.rotation;
       program = recorder_program options lines;
     in
     {
       interface = {
         recorder = process.invocation "${program}/bin/log-recorder" [ ];
-        inherit (node) directory;
+        realization.logging = [ { inherit (settings) directory; } ];
       };
     };
 }

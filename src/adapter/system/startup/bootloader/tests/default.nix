@@ -8,6 +8,7 @@ let
     type
     ;
   bootloader = import ../. { inherit cymenixos; };
+  work = cymenixos.linux.structures.channels.bootloader;
   place_name = place: place.name;
   place_port = place: place.type.element.port or place.type.port;
   place_key = place: {
@@ -36,18 +37,18 @@ in
   {
     name = "a machine states its bootloader, and the machine marker binds it";
     outcome = {
-      presence = bootloader.presence.name;
+      adapters = bootloader.adapters.name;
       markers = map (marker: marker.name) bootloader.markers;
     };
     expectation = {
-      presence = "requirement";
+      adapters = "required";
       markers = [ cymenixos.authority.machine_marker.name ];
     };
   }
   {
     name =
-      "a bootloader reads the default flavor and the theme and the monospace font of every"
-      + " flavor, so its menu looks as the default flavor";
+      "a bootloader port reads the flavors alone, and each bootloader the theme and the font it"
+      + " draws its menu with";
     outcome = table place_name place_key (
       dependency.places bootloader.dependencies
     );
@@ -55,14 +56,6 @@ in
       flavors = {
         variant = "collection";
         key = "flavors.(flavor)";
-      };
-      themes = {
-        variant = "map";
-        key = "flavors.(flavor).appearance.theme";
-      };
-      "fonts.monospace" = {
-        variant = "map";
-        key = "flavors.(flavor).appearance.fonts.monospace";
       };
     };
   }
@@ -72,26 +65,32 @@ in
     expectation = "migration";
   }
   {
-    name = "a bootloader waits five seconds and keeps its files in /boot and three generations";
+    name = "a bootloader waits five seconds and keeps three generations by default";
     outcome = filling {
       type = bootloader.settings;
       value = { };
     };
     expectation = {
       menu.timeout = 5;
-      files = {
-        directory = "/boot/cymenixos";
-        mount_point = "/";
-        retention = 3;
-      };
+      files.retention = 3;
     };
   }
   {
-    name = "a bootloader with a timeout and a directory conforms";
+    name = "a bootloader with a timeout and a retention conforms";
     outcome = errors bootloader.settings {
       menu.timeout = 0;
-      files.directory = "/efi/cymenixos";
+      files.retention = 5;
     };
+    expectation = [ ];
+  }
+  {
+    name = "the settings of a bootloader know no directory, which only a system knows";
+    outcome = errors bootloader.settings { files.directory = "/efi/cymenixos"; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "a bootloader port states no interface, since its menu and files are paths of a system";
+    outcome = builtins.attrNames bootloader.interface.fields;
     expectation = [ ];
   }
   {
@@ -105,18 +104,18 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the interface of a bootloader conforms with its menu and files";
-    outcome = errors bootloader.interface { inherit menu files; };
+    name = "the work of a bootloader of Linux conforms with its menu and files";
+    outcome = errors work { inherit menu files; };
     expectation = [ ];
   }
   {
-    name = "an interface without its menu misses a field";
-    outcome = errors bootloader.interface { inherit files; };
+    name = "a work of a bootloader without its menu misses a field";
+    outcome = errors work { inherit files; };
     expectation = [ "field_absence" ];
   }
   {
-    name = "an interface whose menu lacks a header misses a field";
-    outcome = errors bootloader.interface {
+    name = "a work whose menu lacks a header misses a field";
+    outcome = errors work {
       menu = removeAttrs menu [ "header" ];
       inherit files;
     };
@@ -125,7 +124,7 @@ in
   {
     name = "a bootloader installs no code on a disk unless it states its installation";
     outcome = filling {
-      type = bootloader.interface;
+      type = work;
       value = { inherit menu files; };
     };
     expectation = {
@@ -151,13 +150,23 @@ in
       firmware_selections = { };
       efi_signature = null;
       payload = null;
+      phases = {
+        preparation = [ ];
+        start = [ ];
+        transition = [ ];
+        home_activation = [ ];
+        completion = [ ];
+        provisioning = [ ];
+        boot = [ ];
+        signature = [ ];
+      };
     };
   }
   {
     name =
-      "an interface with the program of its installation and the pool and partition it fills"
+      "a work with the program of its installation and the pool and partition it fills"
       + " conforms";
-    outcome = errors bootloader.interface {
+    outcome = errors work {
       inherit menu files;
       installation.disk = {
         tool = "/grub/bin/grub-bios-installation";
@@ -169,9 +178,9 @@ in
   }
   {
     name =
-      "an interface with the tree of its EFI system partition names its pool, its partition"
+      "a work with the tree of its EFI system partition names its pool, its partition"
       + " and its mount point";
-    outcome = errors bootloader.interface {
+    outcome = errors work {
       inherit menu files;
       installation.efi_system = {
         tree = "/grub/efi_system";
@@ -184,15 +193,15 @@ in
   }
   {
     name = "a program of the installation without the place it fills is a type mismatch";
-    outcome = errors bootloader.interface {
+    outcome = errors work {
       inherit menu files;
       installation.disk = "/grub/bin/grub-bios-installation";
     };
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "an interface with the image of its optical disc conforms";
-    outcome = errors bootloader.interface {
+    name = "a work with the image of its optical disc conforms";
+    outcome = errors work {
       inherit menu files;
       installation.optical_disc = "/grub/grub-optical-disc.img";
     };
@@ -200,7 +209,7 @@ in
   }
   {
     name = "an installation that is the text of one program is a type mismatch";
-    outcome = errors bootloader.interface {
+    outcome = errors work {
       inherit menu files;
       installation = "/grub/bin/grub-bios-installation";
     };

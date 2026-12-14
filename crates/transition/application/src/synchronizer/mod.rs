@@ -10,15 +10,15 @@ use transition_core_generation::cost::Cost;
 
 use crate::Error;
 use crate::composition::Composition;
-use crate::current_generation::CurrentGeneration;
+use crate::current::generation::CurrentGeneration;
 use crate::entry_placement::EntryPlacement;
 use crate::error::file_system_error;
 use crate::error::profile_error;
 use crate::error::record_error;
 use crate::error::state_error;
 use crate::port::file_system::FileSystem;
-use crate::port::plan_runner::PlanRunner;
 use crate::port::profile_store::ProfileStore;
+use crate::port::program_runner::ProgramRunner;
 use crate::port::record_reader::RecordReader;
 use crate::port::state_store::StateStore;
 use parts::SynchronizerParts;
@@ -28,7 +28,7 @@ pub(crate) struct Synchronizer<'ports, C: Composition> {
     record_reader: &'ports C::RecordReader,
     state_store: &'ports C::StateStore,
     profile_store: &'ports C::ProfileStore,
-    plan_runner: &'ports C::PlanRunner,
+    program_runner: &'ports C::ProgramRunner,
 }
 
 impl<'ports, C: Composition> From<SynchronizerParts<'ports, C>> for Synchronizer<'ports, C> {
@@ -38,14 +38,14 @@ impl<'ports, C: Composition> From<SynchronizerParts<'ports, C>> for Synchronizer
             record_reader,
             state_store,
             profile_store,
-            plan_runner,
+            program_runner,
         } = parts;
         Self {
             file_system,
             record_reader,
             state_store,
             profile_store,
-            plan_runner,
+            program_runner,
         }
     }
 }
@@ -56,7 +56,7 @@ pub(crate) fn record_path(generation: &str, record_name: &str) -> String {
 
 impl<C: Composition> Synchronizer<'_, C> {
     pub(crate) fn try_read_stated_entries(&self, generation: &str) -> Result<Vec<Entry>, Error> {
-        let path = record_path(generation, "configuration.json");
+        let path = record_path(generation, "configuration");
         self.record_reader
             .try_read_entries(&path)
             .map_err(|error| record_error(&path, &error))
@@ -83,7 +83,7 @@ impl<C: Composition> Synchronizer<'_, C> {
     }
 
     pub(crate) fn try_read_change_cost(&self, generation: &str) -> Result<Cost, Error> {
-        let next_manifest_path = record_path(generation, "manifest.json");
+        let next_manifest_path = record_path(generation, "manifest");
         let next_manifest = self
             .record_reader
             .try_read_manifest(&next_manifest_path)
@@ -92,7 +92,7 @@ impl<C: Composition> Synchronizer<'_, C> {
         match current {
             CurrentGeneration::Absence => Ok(Cost::Activation),
             CurrentGeneration::Presence { path } => {
-                let current_manifest_path = record_path(&path, "manifest.json");
+                let current_manifest_path = record_path(&path, "manifest");
                 let current_manifest = self
                     .record_reader
                     .try_read_manifest(&current_manifest_path)
@@ -102,13 +102,17 @@ impl<C: Composition> Synchronizer<'_, C> {
         }
     }
 
-    pub(crate) fn try_follow_plan(&self, generation: &str, plan_name: &str) -> Result<(), Error> {
-        let plan_path = record_path(generation, plan_name);
+    pub(crate) fn try_complete_program(
+        &self,
+        generation: &str,
+        program_name: &str,
+    ) -> Result<(), Error> {
+        let program_path = record_path(generation, program_name);
         let arguments = Vec::new();
-        self.plan_runner
-            .try_follow_plan(&plan_path, &arguments)
-            .map_err(|error| Error::Plan {
-                path: plan_path.clone(),
+        self.program_runner
+            .try_complete_program(&program_path, &arguments)
+            .map_err(|error| Error::Program {
+                path: program_path.clone(),
                 description: error.to_string(),
             })
     }

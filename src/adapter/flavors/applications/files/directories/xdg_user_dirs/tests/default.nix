@@ -1,8 +1,9 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution;
   inherit (builtins) attrNames;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     instance
@@ -25,12 +26,12 @@ let
   default_assembly = stated { };
   variable_name = variable: variable.name;
   variable_value = variable: variable.value;
-  home_variables = settings: session_variables (stated settings).contributions;
-  plain_variables = session_variables default_assembly.contributions;
-  persistent_directories = contribution.values [
+  home_variables = settings: session_variables (stated settings).realization.home;
+  plain_variables = session_variables default_assembly.realization.home;
+  persistent_directories = cymenixos.linux.field_values [
     "persistence"
     "directories"
-  ] default_assembly.contributions;
+  ] default_assembly.realization.home;
   chosen = instance {
     applications = directories { };
     inherit key;
@@ -48,21 +49,25 @@ let
     type = xdg_user_dirs.port.settings;
     value.collections.sources = ".local/src";
   };
-  contributed =
+  offered_value =
     collections:
     xdg_user_dirs.implementation {
       node = directories_node;
       settings = { };
       entries.user = "alice";
-      contributions = [ { inherit collections; } ];
+      dependencies.package_managers.nix = {
+        application.command = "nix";
+        default = true;
+        inherit collections;
+      };
     };
   machine_collection = {
     name = "machine_configuration";
     path = ".local/src/machine";
   };
-  machine_directories = contributed [ machine_collection ];
-  machine_contributions = fixture.implementation_values machine_directories;
-  sources_directories = contributed [
+  machine_directories = offered_value [ machine_collection ];
+  machine_homes = machine_directories.interface.realization.home;
+  sources_directories = offered_value [
     {
       name = "sources";
       path = "Sources";
@@ -77,7 +82,7 @@ in
   }
   {
     name = "xdg_user_dirs places its files in the home";
-    outcome = entry_paths "files" default_assembly.contributions;
+    outcome = entry_paths "files" default_assembly.realization.home;
     expectation = [
       ".config/user-dirs.dirs"
       ".config/user-dirs.conf"
@@ -85,12 +90,12 @@ in
   }
   {
     name = "xdg_user_dirs installs its program";
-    outcome = program_names default_assembly.contributions;
+    outcome = program_names default_assembly.realization.home;
     expectation = [ "xdg-user-dirs" ];
   }
   {
     name = "xdg_user_dirs creates every place and every collection";
-    outcome = entry_paths "directories" default_assembly.contributions;
+    outcome = entry_paths "directories" default_assembly.realization.home;
     expectation = [
       "Desktop"
       "Public/isos"
@@ -167,6 +172,23 @@ in
     ];
   }
   {
+    name = "a collection without a path takes the path of xdg_user_dirs, or none it does not know";
+    outcome = map variable_value (home_variables {
+      places = { };
+      collections = {
+        games = null;
+        sources = null;
+      };
+    });
+    expectation = [
+      "/home/alice/.local/src"
+      "/home/alice/.cache"
+      "/home/alice/.config"
+      "/home/alice/.local/share"
+      "/home/alice/.local/state"
+    ];
+  }
+  {
     name = "every variable of a directory names it below the home";
     outcome = map variable_value (home_variables {
       places.downloads = "Downloads";
@@ -209,7 +231,7 @@ in
         (stated {
           places.public_share = "Public";
           collections.disk_images = "Public";
-        }).contributions;
+        }).realization.home;
     expectation = [ "Public" ];
   }
   {
@@ -225,7 +247,7 @@ in
               source = "/nix/store/notes";
             }
           ];
-        }).contributions;
+        }).realization.home;
     expectation = [ ];
   }
   {
@@ -239,7 +261,7 @@ in
               source = "/nix/store/notes";
             }
           ];
-        }).contributions;
+        }).realization.home;
     expectation = [
       ".config/user-dirs.dirs"
       ".config/user-dirs.conf"
@@ -258,15 +280,15 @@ in
     };
   }
   {
-    name = "a directory another role contributes is a path of the interface";
+    name = "a directory another role offers is a path of the interface";
     outcome = machine_directories.interface.paths.machine_configuration;
     expectation = ".local/src/machine";
   }
   {
-    name = "xdg_user_dirs neither creates a contributed directory nor names it in a variable";
+    name = "xdg_user_dirs neither creates a offered directory nor names it in a variable";
     outcome = {
-      directories = entry_paths "directories" machine_contributions;
-      variables = map variable_name (session_variables machine_contributions);
+      directories = entry_paths "directories" machine_homes;
+      variables = map variable_name (session_variables machine_homes);
     };
     expectation = {
       directories = [
@@ -301,7 +323,7 @@ in
     };
   }
   {
-    name = "a directory the person states keeps its path over a contributed one of its name";
+    name = "a directory the account states keeps its path over a offered one of its name";
     outcome = sources_directories.interface.paths.sources;
     expectation = ".local/src";
   }

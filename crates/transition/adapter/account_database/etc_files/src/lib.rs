@@ -12,13 +12,13 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use transition_application::account_kind::AccountKind;
-use transition_application::database_account::DatabaseAccount;
-use transition_application::database_group::DatabaseGroup;
+use transition_application::database::account::DatabaseAccount;
+use transition_application::database::group::DatabaseGroup;
 use transition_application::port::account_database;
 
 pub use error::Error;
 use error::parts::ErrorParts;
-use subordinate_range::FIRST_PERSON_IDENTIFIER;
+use subordinate_range::FIRST_ACCOUNT_IDENTIFIER;
 use subordinate_range::SubordinateRange;
 
 const ROOT_IDENTIFIER: u32 = 0;
@@ -115,8 +115,8 @@ impl account_database::AccountDatabase for AccountDatabase {
                 "{name}:x:{identifier}:{identifier}::{home}:{shell}\n"
             ));
             shadow_lines.push(format!("{name}:{password}:1::::::\n"));
-            let person = account.kind() == AccountKind::Person;
-            if person && identifier >= FIRST_PERSON_IDENTIFIER {
+            let login_account = account.kind() == AccountKind::Account;
+            if login_account && identifier >= FIRST_ACCOUNT_IDENTIFIER {
                 let range = SubordinateRange::from(identifier);
                 subordinate_lines.push(format!("{name}:{range}\n"));
             }
@@ -140,7 +140,7 @@ impl account_database::AccountDatabase for AccountDatabase {
         self.try_write_file("subuid", &subordinate, 0o644)?;
         self.try_write_file("subgid", &subordinate, 0o644)?;
         for account in accounts {
-            if account.kind() == AccountKind::Person {
+            if account.kind() == AccountKind::Account {
                 try_create_home(account)?;
             }
         }

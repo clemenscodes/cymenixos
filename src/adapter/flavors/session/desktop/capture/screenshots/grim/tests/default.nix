@@ -1,4 +1,8 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
     filter
@@ -6,12 +10,25 @@ let
     match
     ;
   inherit (cymenixos)
-    contribution
     filling
     ;
-  fixture = import ../../../../../../tests/fixture {
-    inherit cymenixos platform;
-  };
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        channel: structure:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) (realization.${channel} or [ ]);
+    in
+    [ stated_instance.interface ]
+    ++ channel_values "desktop" cymenixos.linux.structures.channels.desktop
+    ++ channel_values "home" cymenixos.linux.structures.channels.home;
   grim =
     cymenixos.tree.nodes."flavors/session/desktop/capture/screenshots".adapters.grim;
   desktop = screenshots_settings: {
@@ -39,7 +56,9 @@ let
   };
   values =
     screenshots_settings: path:
-    contribution.values path (screenshots screenshots_settings { }).contributions;
+    cymenixos.linux.field_values path (
+      offered_values (screenshots screenshots_settings { })
+    );
   plain_values = values { };
   inherit (fixture) program_name;
   program_text =
@@ -57,9 +76,9 @@ let
   screenshot_directory =
     extension:
     let
-      programs = contribution.values [
+      programs = cymenixos.linux.field_values [
         "programs"
-      ] (screenshots { } extension).contributions;
+      ] (offered_values (screenshots { } extension));
       area_presence = program: program.name == "screenshot";
       program = head (filter area_presence programs);
     in
@@ -81,20 +100,20 @@ let
       key = "D";
     };
   };
-  copied_area.clipboard.area = "clipboard_presence";
+  copied_area.clipboard.area = true;
   theme.appearance.theme.adapter = "catppuccin";
   themed_area_text =
     screenshots_settings:
     let
-      programs = contribution.values [
+      programs = cymenixos.linux.field_values [
         "programs"
-      ] (screenshots screenshots_settings theme).contributions;
+      ] (offered_values (screenshots screenshots_settings theme));
       area_presence = program: program.name == "screenshot";
     in
     (head (filter area_presence programs)).text;
   bare_selection = text_presence "geometry=[$]\\([^ ]*/bin/slurp\\)";
   border_exception.appearance.theme.palette.border = "#102030";
-  theme_absence.appearance.theme.presence = "absence";
+  theme_absence.appearance.theme = null;
   error_variant = stated_error: stated_error.variant;
   filled_settings = filling {
     type = grim.settings;
@@ -148,7 +167,7 @@ in
     ];
   }
   {
-    name = "grim saves into the directory of the screenshots of the person";
+    name = "grim saves into the directory of the screenshots of the account";
     outcome = {
       default_directory = screenshot_directory { };
       own_directory = screenshot_directory (directories "Shots");
@@ -253,15 +272,13 @@ in
     ];
   }
   {
-    name = "grim and the desktop without the directories of the person are errors of their needs";
+    name = "grim without the directories of the account is an error of its need";
     outcome =
       map (stated_error: stated_error.variant)
         (screenshots { } {
           applications = { };
         }).errors;
     expectation = [
-      "dependency_absence"
-      "dependency_absence"
       "dependency_absence"
       "dependency_absence"
     ];

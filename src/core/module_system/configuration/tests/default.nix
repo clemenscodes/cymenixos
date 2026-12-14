@@ -1,11 +1,10 @@
-{ module_system }:
+{ module_system, tree_fixture }:
 let
   inherit (builtins) filter match;
-  fixture = import ../../tree/tests/fixture { inherit module_system; };
   machine_check =
     value:
     module_system.configuration {
-      inherit (fixture) tree;
+      inherit (tree_fixture) tree;
       inherit value;
       keys = [
         "system"
@@ -15,9 +14,9 @@ let
   editor_check =
     editors:
     machine_check (
-      fixture.machine
+      tree_fixture.machine
       // {
-        system = fixture.machine.system // editors;
+        system = tree_fixture.machine.system // editors;
       }
     );
   machine_errors = value: (machine_check value).errors;
@@ -42,7 +41,7 @@ let
     structure
     type
     ;
-  inherit (fixture) directory scope;
+  inherit (tree_fixture) directory scope;
   refusal_error =
     { path, ... }:
     [
@@ -223,8 +222,8 @@ in
   {
     name = "the configuration of the fixture has no errors";
     outcome =
-      (machine_check fixture.machine).errors
-      ++ (editor_check fixture.editors.system).errors;
+      (machine_check tree_fixture.machine).errors
+      ++ (editor_check tree_fixture.editors.system).errors;
     expectation = [ ];
   }
   {
@@ -241,7 +240,7 @@ in
         collection
         ;
       adapter = instance.adapter.name or null;
-    }) (machine_check fixture.machine).instances;
+    }) (machine_check tree_fixture.machine).instances;
     expectation = [
       {
         text = "flavors.desktop";
@@ -334,7 +333,7 @@ in
     name = "an entry receives its collection and an adapter its own settings";
     outcome = map (instance: {
       inherit (instance) text settings collection;
-    }) (editor_instances (editor_check fixture.editors.system).instances);
+    }) (editor_instances (editor_check tree_fixture.editors.system).instances);
     expectation = [
       {
         text = "system.text.editors.neovim";
@@ -360,7 +359,7 @@ in
     name = "a collection states its settings and the names of its entries";
     outcome = map (collection: {
       inherit (collection) path settings names;
-    }) (machine_check fixture.machine).collections;
+    }) (machine_check tree_fixture.machine).collections;
     expectation = [
       {
         path = [ "flavors" ];
@@ -396,7 +395,7 @@ in
     name = "a root outside the keys of the start is a key exclusion";
     outcome =
       (module_system.configuration {
-        inherit (fixture) tree;
+        inherit (tree_fixture) tree;
         value = { inherit flavors; };
         keys = [ "system" ];
       }).errors;
@@ -496,7 +495,7 @@ in
   }
   {
     name = "a port of a list of adapters takes a list of names, never one name alone";
-    outcome = map (found_error: found_error.variant) (browser_errors {
+    outcome = map (stated_error: stated_error.variant) (browser_errors {
       adapter = "brave";
     });
     expectation = [ "type_mismatch" ];
@@ -1010,7 +1009,7 @@ in
   }
   {
     name = "an account the admission names with a dot is an entry name mismatch";
-    outcome = map (found_error: found_error.variant) (
+    outcome = map (stated_error: stated_error.variant) (
       binding_errors (accounts_machine {
         alice = { };
         "first.last" = { };

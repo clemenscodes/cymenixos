@@ -1,6 +1,10 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) elemAt head match;
+  inherit (builtins)
+    head
+    length
+    match
+    ;
   port_key = "system.storage.pools.(pool).partitions.(partition).subpool";
   ports = {
     system.storage = {
@@ -9,13 +13,6 @@ let
         dependencies = { };
       };
       unlocking.key = "system.storage.unlocking";
-    };
-    system.startup.bootloader.key = "system.startup.bootloader";
-    flavors = {
-      startup.initramfs.key = "flavors.(flavor).startup.initramfs";
-      startup.init.key = "flavors.(flavor).startup.init";
-      hardware.devices.key = "flavors.(flavor).hardware.devices";
-      base.hierarchy.key = "flavors.(flavor).base.hierarchy";
     };
   };
   volume_driver_image = "/volume-driver/lib/volume-driver/volume_driver_x64.efi";
@@ -51,33 +48,35 @@ let
               builtins.substring (text_length - suffix_length) suffix_length text == suffix;
         };
         writeShellApplication = program: "/${program.name}\n${program.text}";
+        callPackage = _: _: { lvm = "/early/bin/lvm"; };
       };
     };
   };
-  identifier = cymenixos.storage.identifiers.partition {
-    serial = "S6B0NL0W000001";
-    pool = "system";
-    partition = "vault";
-  };
+  identifier =
+    cymenixos.tree.families."system/storage/pools/disk_identifiers".partition
+      {
+        serial = "S6B0NL0W000001";
+        pool = "system";
+        partition = "vault";
+      };
   plain_device = {
     path = "PARTUUID=${identifier}";
-    step = null;
     firmware_drivers = [ ];
   };
   volume_setting = size: encryption: {
     inherit size encryption;
     growth = null;
   };
-  path_step = entry: name: { inherit entry name; };
+  path_segment = entry: name: { inherit entry name; };
   outcome =
     {
       name ? "vault",
-      encryption ? "plaintext",
+      encryption ? false,
       containers ? [ ],
       setting_values ? { },
       volumes ? {
-        root = volume_setting "8G" "plaintext";
-        home = volume_setting null "plaintext";
+        root = volume_setting "8G" false;
+        home = volume_setting null false;
       },
     }:
     lvm.implementation {
@@ -91,47 +90,57 @@ let
         partition = "vault";
       };
       entry_path = [
-        (path_step "pool" "system")
-        (path_step "partition" "vault")
+        (path_segment "pool" "system")
+        (path_segment "partition" "vault")
       ]
-      ++ map (path_step "volume") containers;
+      ++ map (path_segment "volume") containers;
       dependencies = {
         pool.devices.vault = plain_device;
         partitions.entries.vault = { inherit encryption; };
         volumes.entries = volumes;
       };
     };
-  step_record = step: {
-    inherit (step) name predecessors;
-    inherit (step.invocation) program;
-    arguments = map (argument: argument.text) step.invocation.arguments;
+  invocation_record = invocation: {
+    inherit (invocation) program;
+    arguments = map (argument: argument.text) invocation.arguments;
+  };
+  work_record = work: {
+    inherit (work) place stage;
+    invocations = map invocation_record work.invocations;
   };
   plain = outcome { };
+  device_record = device: removeAttrs device [ "layers" ];
   wide = outcome { setting_values.extent.size.mebibytes = 8; };
   creation_presence =
     pattern: result: match pattern result.interface.installation.creation != null;
-  contribution_value = index: (elemAt plain.contributions index).value;
-  block_device_steps =
-    result: (elemAt result.contributions 2).value.steps.block_device;
-  activation_steps = result: [ (head (block_device_steps result)) ];
-  step_order = step: { inherit (step) name predecessors; };
+  channel_value = channel: head plain.interface.realization.${channel};
+  block_device_works =
+    result: (head result.interface.realization.early).phases.block_device;
+  activation_work = result: head (block_device_works result);
+  work_place = work: { inherit (work) place stage; };
 in
 [
   {
-    name = "a lvm belongs to the subpool and reaches its four receivers";
+    name = "a lvm belongs to the subpool and offers five channels of linux";
     outcome = {
       port = lvm.port.key;
-      inherit (lvm) name;
-      receivers = map (receiver: receiver.key) lvm.receivers;
+      inherit (lvm) name realizations kernel_interfaces;
+      inherit (lvm) required_realizations;
     };
     expectation = {
       port = port_key;
       name = "lvm";
-      receivers = [
-        "flavors.(flavor).startup.initramfs"
-        "flavors.(flavor).hardware.devices"
-        "flavors.(flavor).base.hierarchy"
-        "system.storage.unlocking"
+      realizations = [
+        "devices"
+        "root"
+        "early"
+        "unlocking"
+        "probes"
+      ];
+      kernel_interfaces = [ "linux" ];
+      required_realizations = [
+        "root"
+        "unlocking"
       ];
     };
   }
@@ -178,18 +187,16 @@ in
     name =
       "every volume of a subpool is a device below /dev/mapper, "
       + "which the firmware sees through the volume driver";
-    outcome = plain.interface.devices;
+    outcome = builtins.mapAttrs (_: device_record) plain.interface.devices;
     expectation = {
       root = {
         path = "/dev/mapper/vault-root";
         boot_device = "lvm/vault-root";
-        step = "subpool system.vault";
         firmware_drivers = [ volume_driver_image ];
       };
       home = {
         path = "/dev/mapper/vault-home";
         boot_device = "lvm/vault-home";
-        step = "subpool system.vault";
         firmware_drivers = [ volume_driver_image ];
       };
     };
@@ -200,76 +207,94 @@ in
     expectation = "/dev/mapper/big--vault-root";
   }
   {
-    name = "the activation of a plaintext subpool waits for the device settlement";
-    outcome = map step_record (activation_steps plain);
-    expectation = [
-      {
-        name = "subpool system.vault";
-        predecessors = [
-          "modules"
-          "device_preparation"
-        ];
-        program = "/lvm2-bin/bin/lvm";
-        arguments = [
-          "vgchange"
-          "--activate"
-          "y"
-          "--sysinit"
-          "--config"
-          "activation { udev_sync = 0 udev_rules = 0 }"
-          "vault"
-        ];
-      }
-    ];
+    name = "the activation of a subpool is the assembly at the place of its partition";
+    outcome = work_record (activation_work plain);
+    expectation = {
+      place = [
+        "system"
+        "vault"
+      ];
+      stage = "assembly";
+      invocations = [
+        {
+          program = "/lvm2-bin/bin/lvm";
+          arguments = [
+            "vgchange"
+            "--activate"
+            "y"
+            "--sysinit"
+            "--config"
+            "activation { udev_sync = 0 udev_rules = 0 }"
+            "vault"
+          ];
+        }
+      ];
+    };
   }
   {
-    name = "a subpool on an encrypted partition waits for the step that opens it";
-    outcome =
-      let
-        result = outcome { encryption = "ciphertext"; };
-      in
-      map (step: step.predecessors) (activation_steps result);
-    expectation = [
-      [
-        "modules"
-        "unlocking system-vault"
-      ]
-    ];
-  }
-  {
-    name = "a subpool below a volume waits for the step of that volume";
-    outcome = map (step: step.predecessors) (
-      activation_steps (outcome {
+    name = "a subpool below a volume is the assembly at the place of that volume";
+    outcome = work_place (
+      activation_work (outcome {
         containers = [ "outer" ];
       })
     );
-    expectation = [
-      [
-        "modules"
-        "volume system.vault.outer"
-      ]
-    ];
+    expectation = {
+      place = [
+        "system"
+        "vault"
+        "outer"
+      ];
+      stage = "assembly";
+    };
   }
   {
-    name = "every volume has a step after which its device exists, opened where it is ciphertext";
-    outcome = map step_order (
+    name =
+      "every volume is the presence of its device at its place, "
+      + "which the opening of a ciphertext volume follows";
+    outcome = map work_record (
       builtins.tail (
-        block_device_steps (outcome {
+        block_device_works (outcome {
           volumes = {
-            root = volume_setting "8G" "ciphertext";
-            home = volume_setting null "plaintext";
+            root = volume_setting "8G" true;
+            home = volume_setting null false;
           };
         })
       )
     );
     expectation = [
       {
-        name = "volume system.vault.home";
-        predecessors = [ "subpool system.vault" ];
+        place = [
+          "system"
+          "vault"
+          "home"
+        ];
+        stage = "presence";
+        invocations = [
+          {
+            program = "/coreutils/bin/test";
+            arguments = [
+              "-e"
+              "/dev/mapper/vault-home"
+            ];
+          }
+        ];
       }
       {
-        name = "volume system.vault.root";
-        predecessors = [ "unlocking system-vault-root" ];
+        place = [
+          "system"
+          "vault"
+          "root"
+        ];
+        stage = "presence";
+        invocations = [
+          {
+            program = "/coreutils/bin/test";
+            arguments = [
+              "-e"
+              "/dev/mapper/vault-root"
+            ];
+          }
+        ];
       }
     ];
   }
@@ -279,19 +304,23 @@ in
       let
         result = outcome {
           volumes = {
-            root = volume_setting "8G" "ciphertext";
-            home = volume_setting null "plaintext";
+            root = volume_setting "8G" true;
+            home = volume_setting null false;
           };
         };
-        unlocking_contribution = elemAt result.contributions 3;
+        unlocking_value = head result.interface.realization.unlocking;
       in
       {
-        receiver = unlocking_contribution.receiver.key;
-        inherit (unlocking_contribution) value;
+        places = map (
+          place:
+          place
+          // {
+            copies = map (copy: { device = device_record copy.device; }) place.copies;
+          }
+        ) unlocking_value.places;
       };
     expectation = {
-      receiver = "system.storage.unlocking";
-      value.places = [
+      places = [
         {
           place = [
             "system"
@@ -303,7 +332,6 @@ in
               device = {
                 path = "/dev/mapper/vault-root";
                 boot_device = "lvm/vault-root";
-                step = "subpool system.vault";
                 firmware_drivers = [ volume_driver_image ];
               };
             }
@@ -321,17 +349,17 @@ in
   }
   {
     name = "the devices receive the rules of the logical volume manager";
-    outcome = (head plain.contributions).receiver.key;
-    expectation = "flavors.(flavor).hardware.devices";
+    outcome = length plain.interface.realization.devices;
+    expectation = 1;
   }
   {
     name = "the rules of the devices are those of the device mapper";
-    outcome = (head plain.contributions).value;
+    outcome = channel_value "devices";
     expectation.rules.derivations = [ "/device-mapper-rules" ];
   }
   {
-    name = "the hierarchy provides lvm2 and its configuration at /etc/lvm";
-    outcome = contribution_value 1;
+    name = "the root provides lvm2 and its configuration at /etc/lvm";
+    outcome = channel_value "root";
     expectation = {
       programs = [ lvm2 ];
       configuration_files = [
@@ -344,7 +372,7 @@ in
   }
   {
     name = "the initramfs loads the modules of the device mapper";
-    outcome = (contribution_value 2).modules.start;
+    outcome = (channel_value "early").modules.start;
     expectation = [
       "dm_mod"
       "dm_snapshot"
@@ -356,8 +384,8 @@ in
       let
         result = outcome {
           volumes = {
-            root = volume_setting null "plaintext";
-            home = volume_setting null "plaintext";
+            root = volume_setting null false;
+            home = volume_setting null false;
           };
         };
         error_record = entry: {
@@ -391,8 +419,8 @@ in
       match ".*--name 'vault' --extents '80%VG' \"[$]group_name\".*"
         (outcome {
           volumes = {
-            vault = volume_setting "80%" "plaintext";
-            files = volume_setting "4G" "plaintext";
+            vault = volume_setting "80%" false;
+            files = volume_setting "4G" false;
           };
         }).interface.installation.creation != null;
     expectation = true;
@@ -408,7 +436,7 @@ in
   }
   {
     name = "the activation of a subpool is retried while its devices have not appeared yet";
-    outcome = (head (activation_steps plain)).retry;
+    outcome = (head (activation_work plain).invocations).retry;
     expectation = cymenixos.storage.device_retry;
   }
   {
@@ -417,14 +445,14 @@ in
       let
         result = outcome {
           volumes = {
-            files = volume_setting "4G" "plaintext" // {
+            files = volume_setting "4G" false // {
               growth = {
                 reserve = "1G";
-                step = "1G";
+                increment = "1G";
                 limit = null;
               };
             };
-            vault = volume_setting null "plaintext";
+            vault = volume_setting null false;
           };
         };
         error_record = entry: {
@@ -448,14 +476,14 @@ in
     outcome =
       (outcome {
         volumes = {
-          vault = volume_setting null "plaintext" // {
+          vault = volume_setting null false // {
             growth = {
               reserve = "1G";
-              step = "1G";
+              increment = "1G";
               limit = null;
             };
           };
-          files = volume_setting "4G" "plaintext";
+          files = volume_setting "4G" false;
         };
       }).errors or [ ];
     expectation = [ ];
@@ -480,5 +508,30 @@ in
         + " *probe_status=6\n.*"
       ) plain.interface.installation.probe != null;
     expectation = true;
+  }
+  {
+    name =
+      "every volume of a subpool names the layer that activates its group in an image without"
+      + " the store, after the layers of the device below it";
+    outcome =
+      let
+        layer = head plain.interface.devices.root.layers;
+      in
+      {
+        count = builtins.length plain.interface.devices.root.layers;
+        activation = match ".*--activate y.*'vault'.*vgmknodes.*" layer.opening != null;
+        deactivation = match ".*--activate n.*'vault'.*" layer.closing != null;
+        inherit (layer) programs kernel;
+      };
+    expectation = {
+      count = 1;
+      activation = true;
+      deactivation = true;
+      programs = [ "/early/bin/lvm" ];
+      kernel.options = [
+        "MD"
+        "BLK_DEV_DM"
+      ];
+    };
   }
 ]

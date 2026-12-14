@@ -10,8 +10,8 @@ of another maker.
 Its `devices` name every interface by its role, such as `studio`, with the `serial`
 that distinguishes it from every other device, and its `inputs` by their roles, such as
 `microphone`. Every input states its `position` on the interface, from 1, and its `controls`:
-its `gain_decibels`, its `phantom_power`, `absence` or `supply`, the 48 volts that a condenser
-microphone or an inline preamplifier needs, and its `clip_protection`, `inactivity` or `activity`,
+its `gain_decibels`, its `phantom_power`, true where the input supplies the 48 volts that a condenser
+microphone or an inline preamplifier needs, and its `clip_protection`, true
 where the interface lowers its own gain before a sudden peak clips. A control the configuration
 leaves out keeps the value the interface stored.
 

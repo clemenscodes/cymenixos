@@ -1,24 +1,24 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling type;
+  inherit (cymenixos) filling type;
   inherit (builtins) match readFile;
   inherit (cymenixos.packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     program_names
     entry_paths
     file_source
-    implementation_values
     ;
   adapter = cymenixos.tree.nodes."flavors/applications/text/viewer".adapters.bat;
   applications.text.viewer.adapter = [ "bat" ];
   key = "text.viewer.adapters.bat";
   default_viewer = instance { inherit applications key; };
-  inherit (default_viewer) contributions;
-  step_summary = step: {
-    inherit (step) name;
-    program = builtins.match ".*/bin/bat-cache" step.invocation.program != null;
+  homes = default_viewer.realization.home;
+  invocation_summary = invocation: {
+    program = builtins.match ".*/bin/bat-cache" invocation.program != null;
   };
   filled_settings = filling {
     type = adapter.settings;
@@ -49,8 +49,8 @@ let
       warning = "#ffff00";
     };
   };
-  theme_contributions = implementation_values theme_outcome;
-  theme_source = file_source ".config/bat/themes/palette.tmTheme" theme_contributions;
+  theme_homes = theme_outcome.interface.realization.home;
+  theme_source = file_source ".config/bat/themes/palette.tmTheme" theme_homes;
   theme_template = readFile ../foreign_code/palette.tmTheme;
   theme_text = cymenixos.appearance.palette_text palette theme_template;
   theme_file = writeText "palette.tmTheme" theme_text;
@@ -74,43 +74,45 @@ in
   }
   {
     name = "bat installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "bat" ];
   }
   {
     name = "bat shows a file of text with its syntax in color, also in a pipe";
     outcome = default_viewer.interface;
-    expectation.default = false;
-    expectation.application = {
-      command = "bat --color=always";
-      desktop_entry = null;
-      window_class = null;
-      media_types = [ "text/plain" ];
+    expectation = {
+      default_selection = false;
+      aliases = { };
+      application = {
+        command = "bat --color=always";
+        media_types = [ "text/plain" ];
+      };
     };
   }
   {
-    name = "bat renews its cache in a step of the activation of its user";
-    outcome = map step_summary (
-      contribution.values [
-        "activation"
-        "steps"
-      ] contributions
+    name = "bat offers Linux no desktop entry and no class of a window";
+    outcome = default_viewer.realization ? applications;
+    expectation = false;
+  }
+  {
+    name = "bat renews its cache in an invocation of the activation of its user";
+    outcome = map invocation_summary (
+      cymenixos.linux.field_values [ "activation" ] homes
     );
     expectation = [
       {
-        name = "bat_cache";
         program = true;
       }
     ];
   }
   {
     name = "bat writes no file without a theme";
-    outcome = contribution.values [ "files" ] contributions;
+    outcome = cymenixos.linux.field_values [ "files" ] homes;
     expectation = [ ];
   }
   {
     name = "bat writes its configuration and the theme built from the palette";
-    outcome = entry_paths "files" theme_contributions;
+    outcome = entry_paths "files" theme_homes;
     expectation = [
       ".config/bat/config"
       ".config/bat/themes/palette.tmTheme"
@@ -118,7 +120,7 @@ in
   }
   {
     name = "the configuration of bat names the theme palette";
-    outcome = readFile (file_source ".config/bat/config" theme_contributions);
+    outcome = readFile (file_source ".config/bat/config" theme_homes);
     expectation = "--theme='palette'\n";
   }
   {

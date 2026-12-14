@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     ports
     ;
   products = [
@@ -21,10 +20,9 @@ in
 adapter {
   port = ports.flavors.hardware.peripherals.bus_bridges;
   name = "ftdi";
-  receivers = [ ports.flavors.hardware.devices ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "devices" ];
   implementation = _: {
-    contributions = [
-      (contribution ports.flavors.hardware.devices { kinds = [ bridge_kind ]; })
-    ];
+    interface.realization.devices = [ { kinds = [ bridge_kind ]; } ];
   };
 }

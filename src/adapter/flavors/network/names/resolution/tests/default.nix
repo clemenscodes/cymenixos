@@ -1,5 +1,6 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) attrNames;
   inherit (cymenixos) filling type;
   resolution = import ../. { inherit cymenixos; };
   variant = stated_error: stated_error.variant;
@@ -43,9 +44,12 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the interface of a resolution names the program of its records";
-    outcome = resolution.interface.fields ? record_program;
-    expectation = true;
+    name = "the interface of a resolution names the programs that add and remove a record";
+    outcome = attrNames resolution.interface.fields.record.type.fields;
+    expectation = [
+      "addition"
+      "removal"
+    ];
   }
   {
     name = "the cost of a resolution is its activation";

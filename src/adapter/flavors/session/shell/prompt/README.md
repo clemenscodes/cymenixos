@@ -1,8 +1,8 @@
 # Prompt
 
-The port `flavors.(flavor).session.shell.prompt`: the prompt every interactive shell of a person
+The port `flavors.(flavor).session.shell.prompt`: the prompt every interactive shell of an account
 shows. Its interface offers its `rendering`, the invocation of `core.process`, a program with its
-arguments, that prints the prompt for the working directory, so another program of the person,
+arguments, that prints the prompt for the working directory, so another program of the account,
 such as a manager of files, shows the same prompt in its own header.
 
 It reads the theme of the appearance of its user, `flavors.(flavor).appearance.theme`, where the

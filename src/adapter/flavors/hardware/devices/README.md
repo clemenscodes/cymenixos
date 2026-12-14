@@ -1,10 +1,10 @@
 # Devices
 
 The port `flavors.(flavor).hardware.devices`: the manager of the devices of a flavor, which
-creates the nodes of its devices and applies the rules other ports contribute, and the access to
-the devices of every resource kind that the authorization of the flavor grants. A peripheral whose
-devices only its own vendor identifies, such as a keyboard of Wooting or a bridge of FTDI,
-contributes the `kinds` of its devices: the name of a resource kind and the `matches` of its
+creates the nodes of its devices and applies the rules other adapters offer in the channel
+`devices` of the interface `linux`, and the access to the devices of every resource kind that the
+authorization of the flavor grants. A peripheral whose devices only its own vendor identifies, such
+as a keyboard of Wooting or a bridge of FTDI, offers the `kinds` of its devices there: the name of a resource kind and the `matches` of its
 devices, so the access to that kind reaches exactly them.
 
 Its `rules` are the rules of the flavor itself, none by default, each a text of rules by the name

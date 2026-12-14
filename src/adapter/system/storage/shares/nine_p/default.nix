@@ -2,11 +2,11 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
     structure
+    type
     ;
   share_options = "trans=virtio,version=9p2000.L,ro,msize=1048576,cache=loose";
   share_invocation =
@@ -31,17 +31,14 @@ in
 adapter {
   port = ports.system.storage.shares;
   name = "nine_p";
-  receivers = [ ports.flavors.startup.initramfs ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "early" ];
   settings = structure "nine_p" {
-    writes = structure.field layers.write_modes { default = "refusal"; };
+    memory_writes = structure.field type.boolean { default = false; };
   };
   implementation =
     { node, settings, ... }:
     {
-      contributions = [
-        (contribution ports.flavors.startup.initramfs (
-          layers.works.${settings.writes} node
-        ))
-      ];
+      interface.realization.early = [ (layers.work settings.memory_writes node) ];
     };
 }

@@ -11,8 +11,8 @@ in
 [
   {
     name = "the fonts of a flavor are an option";
-    outcome = fonts.presence.name;
-    expectation = "option";
+    outcome = fonts.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the adapter of the fonts costs an activation";

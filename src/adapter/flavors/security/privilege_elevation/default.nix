@@ -20,8 +20,5 @@ port {
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "privilege elevation" {
     confirmation = field confirmation { default = { }; };
-    search_directories = field (type.option (type.list type.text)) {
-      default = null;
-    };
   };
 }

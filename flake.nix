@@ -210,7 +210,7 @@
       inherit (pkgs) lib;
       system = "x86_64-linux";
       core = import ./src/core;
-      platform = import ./src/adapter/platform/linux {
+      platform = import ./src/adapter/system/platform/linux/library {
         inherit core;
         flake = self;
         nixpkgs = pkgs;

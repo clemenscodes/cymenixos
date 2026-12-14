@@ -5,11 +5,10 @@ pub mod parts;
 use core::fmt;
 
 use crate::Error;
-use crate::card_roll::CardCoverage;
-use crate::card_roll::try_call_roll;
+use crate::card::roll::CardCoverage;
+use crate::card::roll::try_call_roll;
 use crate::network_wake::WakeRequest;
 use crate::network_wake::try_send_wake;
-use crate::port::broadcast_source::BroadcastSource;
 use crate::port::card_reader::CardChallenge;
 use crate::port::card_reader::CardGathering;
 use crate::port::card_reader::CardReader;
@@ -17,14 +16,15 @@ use crate::port::card_reader::CredentialAbsence;
 use crate::port::package_store::ConfigurationOutput;
 use crate::port::package_store::ConfigurationRequest;
 use crate::port::package_store::PackageStore;
-use crate::port::passphrase_source::PassphraseSource;
-use crate::port::reference_source::ReferenceSource;
+use crate::port::program_runner::ProgramRunner;
 use crate::port::remote_host::ImagePresence;
 use crate::port::remote_host::InstallationPassphrase;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
 use crate::port::remote_host::RemoteInstallation;
-use crate::port::secret_decryption::SecretDecryption;
+use crate::port::source::broadcast::BroadcastSource;
+use crate::port::source::passphrase::PassphraseSource;
+use crate::port::source::reference::ReferenceSource;
 use crate::port::storage::declaration_source::DeclarationSource;
 use crate::port::storage::report_sink::ReportSink;
 use crate::remote_unlock::UnlockPorts;
@@ -44,7 +44,7 @@ use transition_core_storage_declaration::enrollment::Enrollment;
 
 const ATTRIBUTE_SEPARATOR: char = '#';
 const IMAGE_FILE: &str = "memory.tar";
-const REFERENCE_FILE: &str = "reference.json";
+const REFERENCE_NAME: &str = "reference";
 const INTERFACE_KEY: &str = "system.hardware.network_interfaces.(interface)";
 const ADDRESS_SETTING: &str = "hardware_address";
 const WAKE_SETTING: &str = "wake";
@@ -86,6 +86,7 @@ pub struct RemoteDeployment<C: StorageComposition> {
     card_reader: C::CardReader,
     passphrase_source: C::PassphraseSource,
     secret_decryption: C::SecretDecryption,
+    program_runner: C::ProgramRunner,
     reference_source: C::ReferenceSource,
     wake_sender: C::WakeSender,
     broadcast_source: C::BroadcastSource,
@@ -101,6 +102,7 @@ impl<C: StorageComposition> From<RemoteDeploymentParts<C>> for RemoteDeployment<
             card_reader,
             passphrase_source,
             secret_decryption,
+            program_runner,
             reference_source,
             wake_sender,
             broadcast_source,
@@ -113,6 +115,7 @@ impl<C: StorageComposition> From<RemoteDeploymentParts<C>> for RemoteDeployment<
             card_reader,
             passphrase_source,
             secret_decryption,
+            program_runner,
             reference_source,
             wake_sender,
             broadcast_source,
@@ -121,9 +124,9 @@ impl<C: StorageComposition> From<RemoteDeploymentParts<C>> for RemoteDeployment<
     }
 }
 
-fn remote_error(step: &str, description: &impl fmt::Display) -> Error {
+fn remote_error(phase: &str, description: &impl fmt::Display) -> Error {
     Error::RemoteHost {
-        step: step.to_owned(),
+        phase: phase.to_owned(),
         description: description.to_string(),
     }
 }
@@ -251,11 +254,17 @@ impl<C: StorageComposition> RemoteDeployment<C> {
     }
 
     fn try_read_enrollment_passphrase(&self, enrollment: &Enrollment) -> Result<String, Error> {
-        match enrollment.maybe_passphrase_source() {
-            Some(encrypted_file) => self
-                .secret_decryption
-                .try_decrypt_secret(encrypted_file)
-                .map_err(|error| remote_error("enrollment", &error)),
+        match enrollment.maybe_passphrase() {
+            Some(secret) => {
+                let content = self
+                    .program_runner
+                    .try_read_program_output(
+                        secret.decryption().text(),
+                        &secret.decryption_arguments(),
+                    )
+                    .map_err(|error| remote_error("enrollment", &error))?;
+                String::from_utf8(content).map_err(|error| remote_error("enrollment", &error))
+            }
             None => self
                 .passphrase_source
                 .try_read_new_passphrase("Passphrase: ")
@@ -383,7 +392,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
     }
 
     fn try_read_wake_addresses(&self, generation: &str) -> Result<Vec<String>, Error> {
-        let path = format!("{generation}/{REFERENCE_FILE}");
+        let path = format!("{generation}/{REFERENCE_NAME}");
         self.reference_source
             .try_read_reference(&path)
             .map(|reference| wake_addresses(&reference))
@@ -416,7 +425,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
         Ok(())
     }
 
-    pub fn try_deploy(&self, request: &DeploymentRequest) -> Result<(), Error> {
+    pub fn try_deploy(&self, request: &DeploymentRequest) -> Result<Vec<String>, Error> {
         let artifacts = self.try_realise_machine(&request.machine)?;
         let maybe_declaration = self.try_read_declaration(&artifacts.generation)?;
         let hardware_addresses = match request.restart_kind {
@@ -487,7 +496,7 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             .map_err(|error| remote_error("installation", &error))?;
         self.try_start_installation(address, request.restart_kind, &hardware_addresses)?;
         if !card_unlock {
-            return Ok(());
+            return Ok(Vec::new());
         }
         let challenge_text = host
             .try_await_endpoint(address)
@@ -496,10 +505,12 @@ impl<C: StorageComposition> RemoteDeployment<C> {
             remote_host: &self.remote_host,
             card_reader: &self.card_reader,
             passphrase_source: &self.passphrase_source,
+            secret_decryption: &self.secret_decryption,
         };
-        try_answer_challenge(&ports, address, &challenge_text)?;
+        let notes = try_answer_challenge(&ports, address, &challenge_text)?;
         host.try_open_shell(address)
-            .map_err(|error| remote_error("shell", &error))
+            .map_err(|error| remote_error("shell", &error))?;
+        Ok(notes)
     }
 }
 
@@ -511,15 +522,16 @@ mod tests {
     use super::*;
     use std::collections::BTreeMap;
 
-    use crate::card_roll::card_fingerprint;
-    use crate::fixture::broadcast_source::BroadcastSourceFixture;
+    use crate::card::roll::card_fingerprint;
     use crate::fixture::card_reader::CardReaderFixture;
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::package_store::PackageStoreFixture;
-    use crate::fixture::passphrase_source::PassphraseSourceFixture;
-    use crate::fixture::reference_source::ReferenceSourceFixture;
+    use crate::fixture::program_runner::ProgramRunnerFixture;
     use crate::fixture::remote_host::RemoteHostFixture;
-    use crate::fixture::secret_decryption::SecretDecryptionFixture;
+    use crate::fixture::secret::decryption::SecretDecryptionFixture;
+    use crate::fixture::source::broadcast::BroadcastSourceFixture;
+    use crate::fixture::source::passphrase::PassphraseSourceFixture;
+    use crate::fixture::source::reference::ReferenceSourceFixture;
     use crate::fixture::storage::declaration_factory::declaration_factory;
     use crate::fixture::storage::declaration_factory::enrolled_declaration_factory;
     use crate::fixture::storage::journal::StorageJournal;
@@ -536,12 +548,15 @@ mod tests {
     use transition_core_storage_declaration::enrollment::card::Card;
     use transition_core_storage_declaration::enrollment::card::parts::CardParts;
     use transition_core_storage_declaration::enrollment::parts::EnrollmentParts;
+    use transition_core_storage_declaration::enrollment::passphrase_secret::PassphraseSecret;
+    use transition_core_storage_declaration::enrollment::passphrase_secret::parts::PassphraseSecretParts;
     use transition_core_storage_declaration::tool::Tool;
 
     const FLAKE: &str = "/home/owner/oro#oro";
     const SALT: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
     const HARDWARE_ADDRESS: &str = "2c:f0:5d:cd:37:1e";
     const BROADCAST: &str = "192.0.2.255";
+    const DECRYPTION: &str = "/nix/store/a-secrets/bin/card_decryption";
 
     fn setting_value(name: &str, value_text: &str) -> SettingValue {
         SettingValue::from(SettingValueParts {
@@ -622,7 +637,11 @@ mod tests {
         });
         let enrollment = Enrollment::from(EnrollmentParts {
             cards: vec![card],
-            passphrase_source: Some("/nix/store/a-passphrase.age".to_owned()),
+            passphrase: Some(PassphraseSecret::from(PassphraseSecretParts {
+                source: "/nix/store/a-passphrase.age".to_owned(),
+                name: "unlocking/passphrase".to_owned(),
+                decryption: Tool::from(DECRYPTION),
+            })),
             firmware_source: None,
             addition: Tool::from("/nix/store/a-luks-addition/bin/luks-addition"),
         });
@@ -630,21 +649,21 @@ mod tests {
     }
 
     fn deployment_factory(
-        failing_step: Option<&str>,
+        error_phase: Option<&str>,
         declaration: Declaration,
     ) -> RemoteDeployment<CompositionFixture> {
-        referenced_deployment_factory(failing_step, declaration, empty_reference())
+        referenced_deployment_factory(error_phase, declaration, empty_reference())
     }
 
     fn referenced_deployment_factory(
-        failing_step: Option<&str>,
+        error_phase: Option<&str>,
         declaration: Declaration,
         reference: Reference,
     ) -> RemoteDeployment<CompositionFixture> {
         let remote_host = RemoteHostFixture::default();
         remote_host.set_challenge(&format!("oro {SALT}"));
-        if let Some(step) = failing_step {
-            remote_host.fail_at(step);
+        if let Some(phase) = error_phase {
+            remote_host.fail_in_phase(phase);
         }
         let mut package_store = PackageStoreFixture::default();
         package_store.insert_configuration(FLAKE, "/nix/store/a-generation");
@@ -662,7 +681,9 @@ mod tests {
             journal,
         });
         let mut reference_source = ReferenceSourceFixture::default();
-        reference_source.insert_reference("/nix/store/a-generation/reference.json", reference);
+        reference_source.insert_reference("/nix/store/a-generation/reference", reference);
+        let program_runner = ProgramRunnerFixture::default();
+        program_runner.insert_output(DECRYPTION, b"sealed-passphrase");
         RemoteDeployment::from(RemoteDeploymentParts {
             remote_host,
             package_store,
@@ -672,6 +693,7 @@ mod tests {
                 passphrase: "typed-passphrase".to_owned(),
             },
             secret_decryption: SecretDecryptionFixture::with_secret("sealed-passphrase"),
+            program_runner,
             reference_source,
             wake_sender: WakeSenderFixture::default(),
             broadcast_source: BroadcastSourceFixture::from(&[BROADCAST][..]),
@@ -696,7 +718,7 @@ mod tests {
                            or admit their absence with --partial-cards"
             .to_owned();
         assert_eq!(outcome, Err(Error::Card { description }));
-        assert_eq!(deployment.remote_host.steps(), Vec::<String>::new());
+        assert_eq!(deployment.remote_host.requests(), Vec::<String>::new());
     }
 
     #[test]
@@ -709,7 +731,7 @@ mod tests {
 
         let outcome = deployment.try_deploy(&request);
 
-        assert_eq!(outcome, Ok(()));
+        assert_eq!(outcome, Ok(Vec::new()));
         let second = card_fingerprint("second");
         let lines = vec![
             "the card matcha answered".to_owned(),
@@ -729,7 +751,7 @@ mod tests {
         let outcome = deployment.try_admit(&admission_request(FLAKE));
 
         assert!(outcome.is_err());
-        assert_eq!(deployment.remote_host.steps(), Vec::<String>::new());
+        assert_eq!(deployment.remote_host.requests(), Vec::<String>::new());
     }
 
     fn cold_request() -> DeploymentRequest {
@@ -746,13 +768,17 @@ mod tests {
 
         let outcome = deployment.try_deploy(&cold_request());
 
-        assert_eq!(outcome, Ok(()));
-        let steps = deployment.remote_host.steps();
+        assert_eq!(outcome, Ok(Vec::new()));
+        let requests = deployment.remote_host.requests();
         assert_eq!(
-            steps.last().map(String::as_str),
+            requests.last().map(String::as_str),
             Some("power off 192.0.2.1:22")
         );
-        assert!(!steps.iter().any(|step| step.starts_with("restart")));
+        assert!(
+            !requests
+                .iter()
+                .any(|request| request.starts_with("restart"))
+        );
         let targets: Vec<String> = deployment
             .wake_sender
             .packets()
@@ -769,10 +795,10 @@ mod tests {
 
         let outcome = deployment.try_deploy(&realised_request());
 
-        assert_eq!(outcome, Ok(()));
-        let steps = deployment.remote_host.steps();
+        assert_eq!(outcome, Ok(Vec::new()));
+        let requests = deployment.remote_host.requests();
         assert_eq!(
-            steps.last().map(String::as_str),
+            requests.last().map(String::as_str),
             Some("restart 192.0.2.1:22")
         );
         assert_eq!(deployment.wake_sender.packets(), Vec::new());
@@ -787,7 +813,7 @@ mod tests {
         let outcome = deployment.try_deploy(&cold_request());
 
         assert!(outcome.is_err());
-        assert_eq!(deployment.remote_host.steps(), Vec::<String>::new());
+        assert_eq!(deployment.remote_host.requests(), Vec::<String>::new());
     }
 
     #[test]
@@ -798,7 +824,7 @@ mod tests {
         let outcome = deployment.try_deploy(&cold_request());
 
         assert!(outcome.is_err());
-        assert_eq!(deployment.remote_host.steps(), Vec::<String>::new());
+        assert_eq!(deployment.remote_host.requests(), Vec::<String>::new());
         assert_eq!(deployment.wake_sender.packets(), Vec::new());
     }
 
@@ -808,7 +834,7 @@ mod tests {
 
         let outcome = deployment.try_deploy(&realised_request());
 
-        assert_eq!(outcome, Ok(()));
+        assert_eq!(outcome, Ok(Vec::new()));
         let expectation = vec![
             "image /nix/store/a-image/memory.tar to 192.0.2.1:22",
             "start /nix/store/a-image/memory.tar on 192.0.2.1:22",
@@ -817,7 +843,7 @@ mod tests {
             "installation /nix/store/a-generation over S6B0NL0W000001 on 192.0.2.1:22",
             "restart 192.0.2.1:22",
         ];
-        assert_eq!(deployment.remote_host.steps(), expectation);
+        assert_eq!(deployment.remote_host.requests(), expectation);
     }
 
     #[test]
@@ -826,14 +852,14 @@ mod tests {
 
         let outcome = deployment.try_deploy(&configured_request(FLAKE));
 
-        assert_eq!(outcome, Ok(()));
-        let steps = deployment.remote_host.steps();
+        assert_eq!(outcome, Ok(Vec::new()));
+        let requests = deployment.remote_host.requests();
         assert_eq!(
-            steps.first().map(String::as_str),
+            requests.first().map(String::as_str),
             Some("image /nix/store/a-generation-memory/memory.tar to 192.0.2.1:22")
         );
         assert_eq!(
-            steps.get(3).map(String::as_str),
+            requests.get(3).map(String::as_str),
             Some("closure /nix/store/a-generation-closure to 192.0.2.1:22")
         );
         let outputs: Vec<ConfigurationOutput> = deployment
@@ -859,7 +885,7 @@ mod tests {
         let outcome = deployment.try_deploy(&configured_request("/home/owner/oro"));
 
         assert!(outcome.is_err());
-        assert_eq!(deployment.remote_host.steps(), Vec::<String>::new());
+        assert_eq!(deployment.remote_host.requests(), Vec::<String>::new());
     }
 
     #[test]
@@ -868,7 +894,7 @@ mod tests {
 
         let outcome = deployment.try_deploy(&realised_request());
 
-        assert_eq!(outcome, Ok(()));
+        assert_eq!(outcome, Ok(Vec::new()));
         let keys = format!(
             "{}\n{}",
             derived_key("sealed-passphrase", "first", None),
@@ -877,7 +903,10 @@ mod tests {
         let installation = format!(
             "installation /nix/store/a-generation over S6B0NL0W000001 on 192.0.2.1:22 with keys {keys}"
         );
-        assert_eq!(deployment.remote_host.steps().get(4), Some(&installation));
+        assert_eq!(
+            deployment.remote_host.requests().get(4),
+            Some(&installation)
+        );
         assert_eq!(
             deployment.card_reader.credentials(),
             vec!["oro where absent".to_owned()]
@@ -887,8 +916,10 @@ mod tests {
             vec![CardGathering::Collection, CardGathering::Race]
         );
         assert_eq!(
-            deployment.secret_decryption.files(),
-            vec!["/nix/store/a-passphrase.age".to_owned()]
+            deployment.program_runner.programs(),
+            vec![format!(
+                "{DECRYPTION} /nix/store/a-passphrase.age unlocking/passphrase"
+            )]
         );
     }
 
@@ -917,7 +948,7 @@ mod tests {
             derived_key("sealed-passphrase", "second", None)
         );
         assert_eq!(
-            deployment.remote_host.steps(),
+            deployment.remote_host.requests(),
             vec![format!("admission {keys} on 192.0.2.1:22")]
         );
         assert_eq!(
@@ -933,7 +964,7 @@ mod tests {
         let outcome = deployment.try_admit(&admission_request(FLAKE));
 
         assert!(outcome.is_err());
-        assert_eq!(deployment.remote_host.steps(), Vec::<String>::new());
+        assert_eq!(deployment.remote_host.requests(), Vec::<String>::new());
     }
 
     #[test]
@@ -942,12 +973,12 @@ mod tests {
 
         let outcome = deployment.try_deploy(&realised_request());
 
-        assert_eq!(outcome, Ok(()));
-        let steps = deployment.remote_host.steps();
-        let tail: Vec<&str> = steps
+        assert_eq!(outcome, Ok(Vec::new()));
+        let requests = deployment.remote_host.requests();
+        let tail: Vec<&str> = requests
             .iter()
             .rev()
-            .take(4)
+            .take(5)
             .rev()
             .map(String::as_str)
             .collect();
@@ -956,6 +987,7 @@ mod tests {
             vec![
                 "restart 192.0.2.1:22",
                 "endpoint 192.0.2.1:22",
+                "sealings 192.0.2.1:22",
                 "unlock 192.0.2.1:22",
                 "shell 192.0.2.1:22"
             ]
@@ -963,7 +995,7 @@ mod tests {
     }
 
     #[test]
-    fn a_passphrase_file_of_the_person_replaces_the_enrollment() {
+    fn a_passphrase_file_of_the_owner_replaces_the_enrollment() {
         let deployment = deployment_factory(None, enrolled_declaration());
         let request = DeploymentRequest {
             passphrase_file: Some("/home/owner/passphrase".to_owned()),
@@ -972,10 +1004,10 @@ mod tests {
 
         let outcome = deployment.try_deploy(&request);
 
-        assert_eq!(outcome, Ok(()));
+        assert_eq!(outcome, Ok(Vec::new()));
         assert_eq!(deployment.card_reader.credentials(), Vec::<String>::new());
         assert_eq!(
-            deployment.remote_host.steps().get(4).map(String::as_str),
+            deployment.remote_host.requests().get(4).map(String::as_str),
             Some(
                 "installation /nix/store/a-generation over S6B0NL0W000001 on 192.0.2.1:22 \
                  with /home/owner/passphrase"
@@ -992,13 +1024,13 @@ mod tests {
 
         let outcome = deployment.try_deploy(&realised_request());
 
-        assert_eq!(outcome, Ok(()));
+        assert_eq!(outcome, Ok(Vec::new()));
         let expectation = vec![
             "closure /nix/store/a-closure to 192.0.2.1:22",
             "installation /nix/store/a-generation over S6B0NL0W000001 on 192.0.2.1:22",
             "restart 192.0.2.1:22",
         ];
-        assert_eq!(deployment.remote_host.steps(), expectation);
+        assert_eq!(deployment.remote_host.requests(), expectation);
     }
 
     #[test]
@@ -1010,15 +1042,19 @@ mod tests {
 
         let outcome = deployment.try_deploy(&realised_request());
 
-        assert_eq!(outcome, Ok(()));
+        assert_eq!(outcome, Ok(Vec::new()));
         assert_eq!(
-            deployment.remote_host.steps().first().map(String::as_str),
+            deployment
+                .remote_host
+                .requests()
+                .first()
+                .map(String::as_str),
             Some("image /nix/store/a-image/memory.tar to 192.0.2.1:22")
         );
     }
 
     #[test]
-    fn a_copy_of_a_directory_of_the_person_reaches_the_installation_after_the_closure() {
+    fn a_copy_of_a_directory_of_the_account_reaches_the_installation_after_the_closure() {
         let deployment = deployment_factory(None, declaration_factory());
         let request = DeploymentRequest {
             copies: vec!["/home/owner/oro".to_owned()],
@@ -1027,10 +1063,10 @@ mod tests {
 
         let outcome = deployment.try_deploy(&request);
 
-        assert_eq!(outcome, Ok(()));
-        let steps = deployment.remote_host.steps();
+        assert_eq!(outcome, Ok(Vec::new()));
+        let requests = deployment.remote_host.requests();
         assert_eq!(
-            steps.get(4).map(String::as_str),
+            requests.get(4).map(String::as_str),
             Some("copy /home/owner/oro to 192.0.2.1:22")
         );
     }
@@ -1049,14 +1085,14 @@ mod tests {
 
         let outcome = deployment.try_deploy(&request);
 
-        assert_eq!(outcome, Ok(()));
-        let steps = deployment.remote_host.steps();
+        assert_eq!(outcome, Ok(Vec::new()));
+        let requests = deployment.remote_host.requests();
         assert_eq!(
-            steps.get(1).map(String::as_str),
+            requests.get(1).map(String::as_str),
             Some("image secrets /etc/ssh/ssh_host_ed25519_key to 192.0.2.1:22")
         );
         assert_eq!(
-            steps.get(2).map(String::as_str),
+            requests.get(2).map(String::as_str),
             Some("start /nix/store/a-image/memory.tar on 192.0.2.1:22")
         );
     }
@@ -1068,13 +1104,17 @@ mod tests {
         let outcome = deployment.try_deploy(&realised_request());
 
         let expectation = Err(Error::RemoteHost {
-            step: "installation".to_owned(),
+            phase: "installation".to_owned(),
             description: "installation refused".to_owned(),
         });
         assert_eq!(outcome, expectation);
-        let steps = deployment.remote_host.steps();
-        assert_eq!(steps.len(), 5);
-        assert!(!steps.iter().any(|step| step.starts_with("restart")));
+        let requests = deployment.remote_host.requests();
+        assert_eq!(requests.len(), 5);
+        assert!(
+            !requests
+                .iter()
+                .any(|request| request.starts_with("restart"))
+        );
     }
 
     #[test]
@@ -1084,10 +1124,10 @@ mod tests {
         let outcome = deployment.try_deploy(&realised_request());
 
         let expectation = Err(Error::RemoteHost {
-            step: "image session".to_owned(),
+            phase: "image session".to_owned(),
             description: "session refused".to_owned(),
         });
         assert_eq!(outcome, expectation);
-        assert_eq!(deployment.remote_host.steps().len(), 3);
+        assert_eq!(deployment.remote_host.requests().len(), 3);
     }
 }

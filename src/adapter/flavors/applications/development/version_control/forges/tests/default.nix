@@ -32,8 +32,8 @@ in
 [
   {
     name = "the forges of the version control are an option";
-    outcome = forges.presence.name;
-    expectation = "option";
+    outcome = forges.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of a forge needs an activation";
@@ -41,7 +41,7 @@ in
     expectation = "activation";
   }
   {
-    name = "the forges belong to a person";
+    name = "the forges belong to an account";
     outcome = map marker_name forges.markers;
     expectation = [ "authority.account" ];
   }

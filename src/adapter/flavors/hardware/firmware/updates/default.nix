@@ -14,12 +14,8 @@ let
     minute = field type.integer { default = 0; };
     delay_bound = field duration { default.milliseconds = 3600000; };
   };
-  stages = type.enumeration [
-    "stable_release"
-    "testing_release"
-  ];
   catalog = structure "firmware catalog" {
-    stage = field stages { default = "stable_release"; };
+    testing_release = field type.boolean { default = false; };
     refresh = field refresh { default = { }; };
   };
 in

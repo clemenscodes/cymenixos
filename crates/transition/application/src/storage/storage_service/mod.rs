@@ -11,8 +11,8 @@ use transition_core_storage_layer::consent::Consent;
 use transition_core_storage_layer::phase::Phase;
 use transition_core_storage_loss::loss::Loss;
 use transition_core_storage_loss::loss::parts::LossParts;
-use transition_core_storage_plan::plan_verdict::PlanVerdict;
-use transition_core_storage_plan::storage_plan::StoragePlan;
+use transition_core_storage_report::report_verdict::ReportVerdict;
+use transition_core_storage_report::storage_report::StorageReport;
 
 use crate::Error;
 use crate::error::storage_error;
@@ -50,6 +50,7 @@ use transition_core_storage_declaration::device_path::DevicePath;
 use transition_core_storage_inventory::inventory::Inventory;
 use transition_core_storage_placement::layout::parts::LayoutParts;
 use transition_core_storage_placement::layout_factory::LayoutFactory;
+use transition_core_storage_table::scheme::carrier::Carrier;
 
 pub const INSTALLATION_ROOT: &str = "/mnt";
 const RUNNING_ROOT: &str = "";
@@ -194,10 +195,10 @@ impl<C: StorageComposition> StorageService<C> {
         let mut walk = self.walk(declaration, key_choice, consents, Phase::Inspection);
         let walk_result = walk.try_walk_layers();
         walk.try_finish(walk_result)?;
-        let plan = walk.plan();
+        let storage_report = walk.storage_report();
         let encryption_creation = walk.encryption_creation();
         Ok(InspectionOutcome {
-            plan,
+            storage_report,
             encryption_creation,
         })
     }
@@ -205,10 +206,10 @@ impl<C: StorageComposition> StorageService<C> {
     fn try_request_consents(
         &self,
         declaration: &Declaration,
-        plan: &StoragePlan,
+        storage_report: &StorageReport,
         consents: &mut Vec<Serial>,
     ) -> Result<(), Error> {
-        let serials = plan.contradicting_serials();
+        let serials = storage_report.contradicting_serials();
         for serial in &serials {
             let maybe_disk = declaration
                 .disks()
@@ -249,32 +250,33 @@ impl<C: StorageComposition> StorageService<C> {
         Ok(())
     }
 
-    fn try_confirm_plan(
+    fn try_confirm_report(
         &self,
         declaration: &Declaration,
         key_choice: &KeyChoice,
         consents: &mut Vec<Serial>,
     ) -> Result<EncryptionCreation, Error> {
-        let InspectionOutcome { plan, .. } = self.try_inspect(declaration, key_choice, consents)?;
-        if plan.verdict() == PlanVerdict::Contradiction {
-            self.try_request_consents(declaration, &plan, consents)?;
+        let InspectionOutcome { storage_report, .. } =
+            self.try_inspect(declaration, key_choice, consents)?;
+        if storage_report.verdict() == ReportVerdict::Contradiction {
+            self.try_request_consents(declaration, &storage_report, consents)?;
         }
         let InspectionOutcome {
-            plan: confirmed_plan,
+            storage_report: confirmed_report,
             encryption_creation,
         } = self.try_inspect(declaration, key_choice, consents)?;
-        match confirmed_plan.verdict() {
-            PlanVerdict::Contradiction => {
-                let serials = confirmed_plan
+        match confirmed_report.verdict() {
+            ReportVerdict::Contradiction => {
+                let serials = confirmed_report
                     .contradicting_serials()
                     .iter()
                     .map(ToString::to_string)
                     .collect();
                 Err(Error::StorageContradiction { serials })
             }
-            PlanVerdict::Lock => Err(Error::StorageLock),
-            PlanVerdict::Migration => Err(Error::StorageMigrationPending),
-            PlanVerdict::Agreement | PlanVerdict::Change => Ok(encryption_creation),
+            ReportVerdict::Lock => Err(Error::StorageLock),
+            ReportVerdict::Migration => Err(Error::StorageMigrationPending),
+            ReportVerdict::Agreement | ReportVerdict::Change => Ok(encryption_creation),
         }
     }
 
@@ -371,11 +373,11 @@ impl<C: StorageComposition> StorageService<C> {
         Ok(())
     }
 
-    fn try_install(&self, request: &InstallationRequest) -> Result<StoragePlan, Error> {
+    fn try_install(&self, request: &InstallationRequest) -> Result<StorageReport, Error> {
         let declaration = self.try_read_declaration(&request.generation)?;
         let mut consents = request.consents.clone();
         let encryption_creation =
-            self.try_confirm_plan(&declaration, &request.key_choice, &mut consents)?;
+            self.try_confirm_report(&declaration, &request.key_choice, &mut consents)?;
         Self::try_confirm_key_persistence(&declaration, &request.key_choice, encryption_creation)?;
         let mut walk = self.walk(
             &declaration,
@@ -385,7 +387,7 @@ impl<C: StorageComposition> StorageService<C> {
         );
         let installation_result = self.try_install_steps(&mut walk, &declaration, request);
         walk.try_finish_installation(installation_result)?;
-        Ok(walk.plan())
+        Ok(walk.storage_report())
     }
 
     fn try_install_steps(
@@ -418,7 +420,7 @@ impl<C: StorageComposition> StorageService<C> {
         walk.try_install_boot_code(INSTALLATION_ROOT)
     }
 
-    fn try_migrate(&self, request: MigrationRequest) -> Result<StoragePlan, Error> {
+    fn try_migrate(&self, request: MigrationRequest) -> Result<StorageReport, Error> {
         let MigrationRequest {
             generation,
             key_choice,
@@ -426,26 +428,26 @@ impl<C: StorageComposition> StorageService<C> {
         } = request;
         let declaration = self.try_read_declaration(&generation)?;
         let consents: Vec<Serial> = Vec::new();
-        let InspectionOutcome { plan, .. } =
+        let InspectionOutcome { storage_report, .. } =
             self.try_inspect(&declaration, &key_choice, &consents)?;
-        match plan.verdict() {
-            PlanVerdict::Contradiction => {
-                let serials = plan
+        match storage_report.verdict() {
+            ReportVerdict::Contradiction => {
+                let serials = storage_report
                     .contradicting_serials()
                     .iter()
                     .map(ToString::to_string)
                     .collect();
                 return Err(Error::StorageContradiction { serials });
             }
-            PlanVerdict::Lock => return Err(Error::StorageLock),
-            PlanVerdict::Agreement | PlanVerdict::Change => return Ok(plan),
-            PlanVerdict::Migration => {}
+            ReportVerdict::Lock => return Err(Error::StorageLock),
+            ReportVerdict::Agreement | ReportVerdict::Change => return Ok(storage_report),
+            ReportVerdict::Migration => {}
         }
         let consent = match confirmation {
             Confirmation::Given => Consent::Overwrite,
             Confirmation::Request => self
                 .consent_source
-                .try_request_confirmation(&plan)
+                .try_request_confirmation(&storage_report)
                 .map_err(|error| storage_error("consent source", &error))?,
         };
         if consent == Consent::Refusal {
@@ -454,12 +456,12 @@ impl<C: StorageComposition> StorageService<C> {
         let mut walk = self.walk(&declaration, &key_choice, &consents, Phase::Migration);
         let migration_result = walk.try_walk_layers();
         walk.try_finish(migration_result)?;
-        Ok(walk.plan())
+        Ok(walk.storage_report())
     }
 }
 
 impl<C: StorageComposition> SynchronousCommandHandler<InstallationRequest> for StorageService<C> {
-    type Outcome = Result<StoragePlan, Error>;
+    type Outcome = Result<StorageReport, Error>;
 
     fn dispatch_command(&self, request: InstallationRequest) -> Self::Outcome {
         self.try_install(&request)
@@ -483,7 +485,7 @@ impl<C: StorageComposition> SynchronousCommandHandler<BootCodeRequest> for Stora
 }
 
 impl<C: StorageComposition> SynchronousCommandHandler<MigrationRequest> for StorageService<C> {
-    type Outcome = Result<StoragePlan, Error>;
+    type Outcome = Result<StorageReport, Error>;
 
     fn dispatch_command(&self, request: MigrationRequest) -> Self::Outcome {
         self.try_migrate(request)
@@ -509,6 +511,9 @@ impl<C: StorageComposition> SynchronousCommandHandler<TableRequest> for StorageS
                 device: device.to_string(),
             });
         }
+        if table.scheme().carrier() == Carrier::Disk {
+            return Ok(());
+        }
         let disk_value = self
             .partition_table
             .try_read_disk(&device)
@@ -532,16 +537,16 @@ impl<C: StorageComposition> SynchronousCommandHandler<TableRequest> for StorageS
 }
 
 impl<C: StorageComposition> SynchronousQueryHandler<InspectionRequest> for StorageService<C> {
-    fn resolve_query(&self, request: InspectionRequest) -> Result<StoragePlan, Error> {
+    fn resolve_query(&self, request: InspectionRequest) -> Result<StorageReport, Error> {
         let InspectionRequest {
             generation,
             key_choice,
             consents,
         } = request;
         let declaration = self.try_read_declaration(&generation)?;
-        let InspectionOutcome { plan, .. } =
+        let InspectionOutcome { storage_report, .. } =
             self.try_inspect(&declaration, &key_choice, &consents)?;
-        Ok(plan)
+        Ok(storage_report)
     }
 }
 
@@ -551,11 +556,14 @@ mod tests {
     use crate::fixture::storage::declaration_factory::STORAGE_SERIAL;
     use crate::fixture::storage::declaration_factory::dataset_declaration_factory;
     use crate::fixture::storage::declaration_factory::declaration_factory;
+    use crate::fixture::storage::declaration_factory::entire_disk_declaration_factory;
+    use crate::fixture::storage::declaration_factory::entire_disk_table_factory;
     use crate::fixture::storage::declaration_factory::table_factory;
     use crate::fixture::storage::service_fixture::STORAGE_GENERATION;
     use crate::fixture::storage::service_fixture::ServiceFixture;
     use crate::fixture::storage::service_fixture::ServiceFixtureParts;
     use crate::fixture::storage::world::StorageWorld;
+    use transition_core_storage_layer::finding::Finding;
 
     fn occupied_world(consent: Consent) -> StorageWorld {
         let mut world = StorageWorld {
@@ -600,10 +608,10 @@ mod tests {
     fn the_inspection_of_a_blank_disk_reports_every_layer_missing_and_changes_nothing() {
         let fixture = fixture_factory(StorageWorld::default());
 
-        let plan = fixture.service.resolve_query(inspection_request());
+        let storage_report = fixture.service.resolve_query(inspection_request());
 
-        let verdict = plan.map(|storage_plan| storage_plan.verdict());
-        assert_eq!(verdict, Ok(PlanVerdict::Change));
+        let verdict = storage_report.map(|storage_report| storage_report.verdict());
+        assert_eq!(verdict, Ok(ReportVerdict::Change));
         let journal = fixture.journal.borrow();
         assert_eq!(
             journal.entries,
@@ -621,10 +629,10 @@ mod tests {
     fn a_disk_with_another_signature_contradicts_and_the_inspection_touches_nothing() {
         let fixture = fixture_factory(occupied_world(Consent::Refusal));
 
-        let plan = fixture.service.resolve_query(inspection_request());
+        let storage_report = fixture.service.resolve_query(inspection_request());
 
-        let verdict = plan.map(|storage_plan| storage_plan.verdict());
-        assert_eq!(verdict, Ok(PlanVerdict::Contradiction));
+        let verdict = storage_report.map(|storage_report| storage_report.verdict());
+        assert_eq!(verdict, Ok(ReportVerdict::Contradiction));
         let journal = fixture.journal.borrow();
         assert_eq!(journal.runs, Vec::<String>::new());
         assert_eq!(journal.layouts, Vec::<String>::new());
@@ -762,8 +770,8 @@ mod tests {
 
         let outcome = fixture.service.dispatch_command(request);
 
-        let verdict = outcome.map(|storage_plan| storage_plan.verdict());
-        assert_eq!(verdict, Ok(PlanVerdict::Change));
+        let verdict = outcome.map(|storage_report| storage_report.verdict());
+        assert_eq!(verdict, Ok(ReportVerdict::Change));
         assert_eq!(fixture.journal.borrow().runs, Vec::<String>::new());
     }
 
@@ -782,6 +790,95 @@ mod tests {
             fixture.journal.borrow().layouts,
             vec![String::from("disk.raw 1")]
         );
+    }
+
+    #[test]
+    fn an_empty_image_of_an_entire_disk_gains_no_table() {
+        let parts = ServiceFixtureParts {
+            declaration: entire_disk_declaration_factory(),
+            table: Some(entire_disk_table_factory()),
+            world: StorageWorld::default(),
+        };
+        let fixture = ServiceFixture::from(parts);
+        let request = TableRequest {
+            description: String::from("table.json"),
+            disk: String::from("disk.raw"),
+        };
+
+        let outcome = fixture.service.dispatch_command(request);
+
+        assert_eq!(outcome, Ok(()));
+        assert_eq!(fixture.journal.borrow().layouts, Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_occupied_image_of_an_entire_disk_is_refused() {
+        let mut world = StorageWorld::default();
+        world
+            .signatures
+            .insert(String::from("disk.raw"), String::from("gpt"));
+        let parts = ServiceFixtureParts {
+            declaration: entire_disk_declaration_factory(),
+            table: Some(entire_disk_table_factory()),
+            world,
+        };
+        let fixture = ServiceFixture::from(parts);
+        let request = TableRequest {
+            description: String::from("table.json"),
+            disk: String::from("disk.raw"),
+        };
+
+        let outcome = fixture.service.dispatch_command(request);
+
+        let refusal = Error::StorageOccupation {
+            device: String::from("disk.raw"),
+        };
+        assert_eq!(outcome, Err(refusal));
+    }
+
+    #[test]
+    fn an_installation_onto_an_entire_disk_writes_no_table_and_creates_its_layer_on_the_disk() {
+        let parts = ServiceFixtureParts {
+            declaration: entire_disk_declaration_factory(),
+            table: None,
+            world: StorageWorld::default(),
+        };
+        let fixture = ServiceFixture::from(parts);
+
+        let outcome = fixture.service.dispatch_command(installation_request());
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        let journal = fixture.journal.borrow();
+        assert_eq!(journal.layouts, Vec::<String>::new());
+        assert_eq!(
+            journal.runs,
+            vec![
+                String::from("ext4-creation /dev/target"),
+                String::from("ext4-mount /dev/target /mnt /"),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_entire_disk_with_another_signature_contradicts_at_its_layer_and_is_erased_with_consent() {
+        let mut world = occupied_world(Consent::Overwrite);
+        world
+            .findings
+            .insert(String::from("ext4-probe"), Finding::Contradiction);
+        let parts = ServiceFixtureParts {
+            declaration: entire_disk_declaration_factory(),
+            table: None,
+            world,
+        };
+        let fixture = ServiceFixture::from(parts);
+
+        let outcome = fixture.service.dispatch_command(installation_request());
+
+        assert!(outcome.is_ok(), "{outcome:?}");
+        let journal = fixture.journal.borrow();
+        assert_eq!(journal.losses, vec![String::from(STORAGE_SERIAL); 2]);
+        assert_eq!(journal.erasures, vec![String::from("/dev/target")]);
+        assert_eq!(journal.layouts, Vec::<String>::new());
     }
 
     #[test]

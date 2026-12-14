@@ -8,7 +8,7 @@ let
   preferences = packages.callPackage ./probes/preferences {
     inherit core emulation;
   };
-  inherit (builtins) concatStringsSep;
+  inherit (builtins) concatStringsSep head;
   inherit (packages)
     coreutils
     dbus
@@ -21,33 +21,19 @@ let
     polkit
     procps
     runit
-    socat
     util-linux
     xdpyinfo
     xwayland
     writeShellApplication
     ;
   inherit (platform.packages) hyprland;
-  inherit (lib) getExe recursiveUpdate;
+  inherit (lib) getExe last recursiveUpdate;
   inherit (core) permission process;
   inherit (permission) condition resources;
   inherit (emulation)
-    account_process_probe
     login_program
-    report_invocation
-    rest_invocation
-    retried_step
     session_output_commands
-    successor_step
     ;
-  report_text = text: report_invocation "probe: ${text}";
-  home_paths = [
-    ".config/kitty/kitty.conf"
-    ".config/starship.toml"
-    ".config/nvim"
-    ".config/yazi/yazi.toml"
-    ".config/mpv/input.conf"
-  ];
   service_programs = [
     "pipewire"
     "wireplumber"
@@ -65,86 +51,6 @@ let
   ];
   quoted_text = text: "\"${text}\"";
   quoted_list = texts: concatStringsSep " " (map quoted_text texts);
-  process_search = arguments: process.invocation "${procps}/bin/pgrep" arguments;
-  alice_process_probe = account_process_probe "alice";
-  session_probe = process_search [
-    "--uid"
-    "alice"
-    "Hyprland"
-  ];
-  panel_probe = process_search [
-    "--uid"
-    "alice"
-    "--full"
-    "quickshell.*cymenix"
-  ];
-  shell_program = writeShellApplication {
-    name = "login-shell-probe";
-    runtimeInputs = [
-      coreutils
-      gnugrep
-    ];
-    text = ''
-      account_record=$(grep '^alice:' /etc/passwd)
-      login_shell=$(cut --delimiter : --fields 7 <<< "$account_record")
-      echo "probe: login shell of alice: $login_shell"
-      if [ "$login_shell" != "/usr/bin/zsh" ]; then
-        exit 1
-      fi
-    '';
-  };
-  home_program = writeShellApplication {
-    name = "home-probe";
-    runtimeInputs = [ coreutils ];
-    text = ''
-      for home_path in ${quoted_list home_paths}; do
-        path="/home/alice/$home_path"
-        if [ ! -e "$path" ]; then
-          echo "probe: $home_path missing in home of alice"
-          exit 1
-        fi
-        owner=$(stat --format %U "$path")
-        if [ "$owner" != alice ]; then
-          echo "probe: $home_path of alice owned by $owner"
-          exit 1
-        fi
-      done
-    '';
-  };
-  editor_program = writeShellApplication {
-    name = "editor-probe";
-    runtimeInputs = [
-      coreutils
-      gnugrep
-      procps
-    ];
-    text = ''
-      session_process=$(pgrep --uid alice --oldest Hyprland)
-      session_environment=$(tr '\0' '\n' < "/proc/$session_process/environ")
-      if ! grep --quiet --line-regexp 'EDITOR=nvim' <<< "$session_environment"
-      then
-        echo "probe: EDITOR missing for alice"
-        exit 1
-      fi
-    '';
-  };
-  realtime_program = writeShellApplication {
-    name = "realtime-probe";
-    runtimeInputs = [
-      coreutils
-      gnugrep
-      procps
-    ];
-    text = ''
-      sound_process=$(pgrep --uid alice --exact --oldest pipewire)
-      scheduling_classes=$(ps -L --pid "$sound_process" --format cls=)
-      if ! grep --quiet --extended-regexp 'FF|RR' <<< "$scheduling_classes"
-      then
-        echo "probe: no realtime thread in pipewire of alice"
-        exit 1
-      fi
-    '';
-  };
   absence_program = writeShellApplication {
     name = "service-absence-probe";
     runtimeInputs = [
@@ -186,41 +92,19 @@ let
       fi
     '';
   };
-  remote_desktop_program = writeShellApplication {
-    name = "remote-desktop-probe";
+  encoder_program = writeShellApplication {
+    name = "encoder-probe";
     runtimeInputs = [
       coreutils
       gnugrep
-      procps
-      socat
-      util-linux
     ];
     text = ''
-      sunshine_process=$(pgrep --uid sunshine --oldest)
-      account_identifier=$(id --user alice)
-      sound_socket="/run/user/$account_identifier/pulse/native"
-      sound_server="PULSE_SERVER=unix:$sound_socket"
-      sunshine_environment=$(tr '\0' '\n' < "/proc/$sunshine_process/environ")
-      if ! grep --quiet --line-regexp --fixed-strings "$sound_server" \
-        <<< "$sunshine_environment"; then
-        echo "probe: sound socket of alice missing for sunshine"
-        exit 1
-      fi
-      while IFS= read -r session_variable; do
-        variable_name=''${session_variable%%=*}
-        if ! grep --quiet "^$variable_name=" <<< "$sunshine_environment"; then
-          echo "probe: $variable_name missing for sunshine"
-          exit 1
-        fi
-      done < /etc/environment
       encoder_report="Found H.264 encoder"
       if ! grep --quiet --fixed-strings "$encoder_report" \
         /var/log/sunshine/current; then
         echo "probe: no encoder for sunshine yet"
         exit 1
       fi
-      setpriv --reuid=sunshine --regid=sunshine --init-groups \
-        socat -u OPEN:/dev/null "UNIX-CONNECT:$sound_socket"
     '';
   };
   keymap_program = writeShellApplication {
@@ -267,13 +151,6 @@ let
         <<< "$font_files"; then
         echo "probe: $font_file missing in fc-list"
         exit 1
-      fi
-      if [ -d /var/cache/fontconfig ]; then
-        scanned_caches=$(find /var/cache/fontconfig -type f -name '*.cache-*')
-        if [ -n "$scanned_caches" ]; then
-          echo "probe: fonts scanned into $scanned_caches"
-          exit 1
-        fi
       fi
     '';
   };
@@ -323,10 +200,10 @@ let
       account_identifier=$(id --user alice)
       bus_address="unix:path=/run/user/$account_identifier/bus"
       setpriv --reuid=alice --regid=alice --init-groups \
-        env DBUS_SESSION_BUS_ADDRESS="$bus_address" \
+        env HOME=/home/alice DBUS_SESSION_BUS_ADDRESS="$bus_address" \
         dconf write /org/cymenixos/probe "'probe'"
       notification_owner=$(setpriv --reuid=alice --regid=alice --init-groups \
-        env DBUS_SESSION_BUS_ADDRESS="$bus_address" \
+        env HOME=/home/alice DBUS_SESSION_BUS_ADDRESS="$bus_address" \
         dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
         org.freedesktop.DBus.NameHasOwner string:org.freedesktop.Notifications)
       if ! grep --quiet "boolean true" <<< "$notification_owner"; then
@@ -346,95 +223,41 @@ let
   recovery_text =
     "services of alice kept through a restart of their supervision,"
     + " the display on a new session bus";
-  service_text = program: "${program} running for alice";
-  absence_text = "services of alice and realtime absent for bob";
-  remote_desktop_text = "sunshine running, sound socket of alice open";
-  font_text = "fonts of /usr/share/fonts listed from generation cache";
-  keymap_text = "Xwayland of alice compiles her keymap without a warning";
-  probe_steps = [
-    (retried_step "session" session_probe [ ])
-    (successor_step "session_report" (report_text "hyprland running for alice") [
-      "session"
-    ])
-    (retried_step "panel" panel_probe [ "session_report" ])
-    (successor_step "panel_report" (report_text "panel running for alice") [
-      "panel"
-    ])
-    (successor_step "shell" (program_invocation shell_program) [
-      "panel_report"
-    ])
-    (successor_step "shell_report" (report_text "login shell zsh for alice") [
-      "shell"
-    ])
-    (successor_step "home" (program_invocation home_program) [
-      "shell_report"
-    ])
-    (successor_step "home_report" (report_text "role files of alice owned by alice")
-      [ "home" ]
+  scenario_probe = name: expectation: program: repetition: {
+    inherit name expectation repetition;
+    readiness = false;
+    invocation = program_invocation program;
+  };
+  scenario_probes = [
+    (scenario_probe "absence" "services of alice and realtime absent for bob"
+      absence_program
+      true
     )
-    (successor_step "editor" (program_invocation editor_program) [
-      "home_report"
-    ])
-    (successor_step "editor_report" (report_text "EDITOR set for alice") [
-      "editor"
-    ])
-    (retried_step "pipewire" (alice_process_probe "pipewire") [
-      "editor_report"
-    ])
-    (successor_step "pipewire_report" (report_text (service_text "pipewire")) [
-      "pipewire"
-    ])
-    (retried_step "realtime" (program_invocation realtime_program) [
-      "pipewire_report"
-    ])
-    (successor_step "realtime_report" (report_text "pipewire of alice in realtime")
-      [ "realtime" ]
+    (scenario_probe "fonts" "fonts of /usr/share/fonts listed" font_program false)
+    (scenario_probe "restart" "supervision of the services of alice restarted"
+      restart_program
+      false
     )
-    (retried_step "wireplumber" (alice_process_probe "wireplumber") [
-      "realtime_report"
-    ])
-    (successor_step "wireplumber_report" (report_text (
-      service_text "wireplumber"
-    )) [ "wireplumber" ])
-    (retried_step "mpd" (alice_process_probe "mpd") [ "wireplumber_report" ])
-    (successor_step "mpd_report" (report_text (service_text "mpd")) [ "mpd" ])
-    (retried_step "gpg_agent" (alice_process_probe "gpg-agent") [
-      "mpd_report"
-    ])
-    (successor_step "gpg_agent_report" (report_text (service_text "gpg-agent")) [
-      "gpg_agent"
-    ])
-    (retried_step "bus" (account_process_probe "bob" "dbus-daemon") [
-      "gpg_agent_report"
-    ])
-    (successor_step "absence" (program_invocation absence_program) [ "bus" ])
-    (successor_step "absence_report" (report_text absence_text) [ "absence" ])
-    (successor_step "font" (program_invocation font_program) [
-      "absence_report"
-    ])
-    (successor_step "font_report" (report_text font_text) [ "font" ])
-    (successor_step "restart" (program_invocation restart_program) [
-      "font_report"
-    ])
-    (retried_step "recovery" (program_invocation recovery_program) [ "restart" ])
-    (successor_step "recovery_report" (report_text recovery_text) [ "recovery" ])
-    (retried_step "keymap" (program_invocation keymap_program) [
-      "recovery_report"
-    ])
-    (successor_step "keymap_report" (report_text keymap_text) [ "keymap" ])
-    (retried_step "remote_desktop" (program_invocation remote_desktop_program) [
-      "keymap_report"
-    ])
-    (successor_step "remote_desktop_report" (report_text remote_desktop_text) [
-      "remote_desktop"
-    ])
+    (scenario_probe "recovery" recovery_text recovery_program true)
+    (scenario_probe "keymap"
+      "Xwayland of alice compiles her keymap without a warning"
+      keymap_program
+      true
+    )
+    (scenario_probe "encoder"
+      "sunshine captures the display through an encoder of H.264"
+      encoder_program
+      true
+    )
   ];
   session_log = "/home/alice/session.log";
-  session_command = concatStringsSep " " [
-    "env LIBGL_ALWAYS_SOFTWARE=1"
-    "${hyprland}/bin/Hyprland"
-    "> ${session_log} 2>&1"
-  ];
+  session_program = writeShellApplication {
+    name = "gate-session";
+    text = ''
+      LIBGL_ALWAYS_SOFTWARE=1 exec ${hyprland}/bin/Hyprland > ${session_log} 2>&1
+    '';
+  };
+  session_command = "${session_program}/bin/gate-session";
   alice_grant = permission.grant resources.graphics [ "use" ] {
     condition = condition.presence;
   };
@@ -442,8 +265,26 @@ let
   reboot_grant = permission.grant resources.power [ "reboot" ] {
     condition = condition.presence;
   };
+  bob_ledger = "/run/login-probe-failures";
+  bob_login_program = login_program "bob" "tty3";
+  bob_step =
+    invocation: expectation: retry_bound:
+    emulation.probe_step {
+      ledger = bob_ledger;
+      inherit invocation expectation retry_bound;
+    };
+  bob_login = bob_login_program // {
+    invocations = [
+      (bob_step (head bob_login_program.invocations) "login service on the bus" 15000)
+      (bob_step (last bob_login_program.invocations)
+        "sessions of the login service listed before bob logs in"
+        0
+      )
+      (emulation.probe_summary bob_ledger)
+    ];
+  };
   desktop_flavor = recursiveUpdate emulation.console_flavor {
-    base.hierarchy.programs = [
+    base.userland.programs = [
       dejavu_fonts.minimal
       dconf
       xwayland
@@ -468,22 +309,16 @@ let
       login.adapter = "elogind";
       account_services.adapter = "runit";
     };
-    network.remote.desktop.adapter = "sunshine";
+    network.remote.desktop.adapter = [ "sunshine" ];
     services = {
       message_bus.adapter = "dbus";
       programs = {
-        desktop_probe = {
-          adapter = "plan";
-          output = "console";
-          steps = probe_steps;
-          handoff = rest_invocation;
-          rescue = rest_invocation;
-        };
-        bob_login = login_program "bob" "tty3";
+        inherit bob_login;
         preferences_probe = preferences.program;
       };
     };
     security = {
+      secrets.adapter = [ "sops" ];
       authentication.stack.adapter = "linux_pam";
       authorization = {
         adapter = "polkit";
@@ -492,12 +327,16 @@ let
           realtime_grant
           reboot_grant
         ];
-        service_identities.sunshine.acknowledgement =
+        service_accounts.sunshine.acknowledgement =
           permission.acknowledgement.machine_authority;
       };
       realtime_priority.adapter = "rtkit";
     };
     display = {
+      sessions.hyprland = {
+        adapter = "hyprland";
+        adapters.hyprland.command = session_command;
+      };
       fonts = {
         adapter = "fontconfig";
         families = {
@@ -514,16 +353,17 @@ let
         adapter = "greetd";
         automatic_login = {
           account = "alice";
-          session = {
-            desktop_entry = "hyprland.desktop";
-            command = session_command;
-          };
+          session = "hyprland";
         };
       };
     };
   };
   alice_preferences = {
     applications = {
+      development.version_control.forges = {
+        adapter = [ "gh" ];
+        adapters.gh.token = ./secret_source.yaml;
+      };
       associations.adapter = "xdg_mime";
       terminal = {
         adapter = [ "kitty" ];
@@ -545,7 +385,7 @@ let
         };
         music.server.adapter = [ "mpd" ];
       };
-      keys.agent.adapter = "gnupg";
+      keys.agent.adapter = [ "gnupg" ];
     };
     session = {
       audio.adapter = "pipewire";
@@ -568,18 +408,40 @@ let
     adapters.kitty.remote_control = { inherit socket; };
   };
   package_store_grant = permission.grant resources.package_store [ "use" ] { };
-  store_share = recursiveUpdate emulation.store_share {
-    adapters.erofs.writes = "memory";
-  };
-  machine_configuration = flavor: {
-    system = recursiveUpdate emulation.system {
-      users.accounts = {
-        alice = { };
-        bob = { };
-        carol = { };
-      };
-      storage.shares.store = store_share;
+  entire_disk_pool = {
+    adapter = "entire_disk";
+    disks = [ "system" ];
+    partitions.root = {
+      position = 1;
+      filesystem.adapter = "ext4";
     };
+  };
+  machine_system =
+    let
+      stated_system = recursiveUpdate emulation.system {
+        users.accounts = {
+          alice = { };
+          bob = { };
+          carol = { };
+        };
+        users.adapters.account_database.accounts.alice.password = ./secret_source.yaml;
+        hardware.disks.system = {
+          serial = "cymenixos-machine";
+          bus = "virtio";
+        };
+      };
+    in
+    stated_system
+    // {
+      storage = removeAttrs stated_system.storage [ "shares" ] // {
+        pools = stated_system.storage.pools // {
+          system = entire_disk_pool;
+        };
+        disks.adapter = "device";
+      };
+    };
+  machine_configuration = flavor: {
+    system = machine_system;
     flavors = {
       default_flavor = "desktop";
       desktop = recursiveUpdate flavor {
@@ -592,15 +454,22 @@ let
       carol.applications.terminal = carol_terminal environment_sockets.machine;
     };
   };
-  flavored_machine = flavor: platform.machine (machine_configuration flavor);
+  inherit
+    (emulation.secret_replacement {
+      configuration = machine_configuration desktop_flavor;
+    })
+    replacement
+    ;
+  flavored_machine =
+    flavor: platform.machine (replacement (machine_configuration flavor));
   carol_account = platform.account {
-    machine = machine_configuration desktop_flavor;
+    machine = replacement (machine_configuration desktop_flavor);
     configuration = {
       authority = core.authority.account "carol";
       preferences.carol.applications = {
         terminal = carol_terminal environment_sockets.account;
         text.search.adapter = [ "ripgrep" ];
-        keys.agent.adapter = "gnupg";
+        keys.agent.adapter = [ "gnupg" ];
       };
     };
   };
@@ -616,30 +485,26 @@ let
     inherit core emulation platform;
     suspension_program = login_interface.actions.suspension;
   };
-  machine = flavored_machine (
-    recursiveUpdate desktop_flavor {
-      services.programs = {
-        session_probe = session.program;
-        environment_probe = environment.program;
-      };
-    }
-  );
-  gate = emulation.gate {
-    name = "machine";
-    prerequisite_reports =
-      preferences.reports ++ session.reports ++ environment.reports;
-    inherit machine;
-    boot_source = "kernel";
-    report_tag = "machine";
-    memory = "2048";
-    display_arguments = "-vga none -device virtio-vga";
-    error_commands = session_output_commands "machine" session_log;
-    success_report = "probe: ${remote_desktop_text}";
-    error_reports = [
-      "error: check_children"
-      "error: authentication error"
-      "unable to start greeter"
-    ];
+  probed_flavor = recursiveUpdate desktop_flavor {
+    services.programs = {
+      session_probe = session.program;
+      environment_probe = environment.program;
+    };
+  };
+  checks = emulation.machine_check {
+    configuration = machine_configuration probed_flavor;
+    scenario = {
+      probes = scenario_probes;
+      prerequisite_reports =
+        preferences.reports ++ session.reports ++ environment.reports;
+      report_tag = "machine";
+      error_commands = session_output_commands "machine" session_log;
+      error_reports = [
+        "error: check_children"
+        "error: authentication error"
+        "unable to start greeter"
+      ];
+    };
   };
 in
-gate // { inherit (machine) generation; }
+checks.machine

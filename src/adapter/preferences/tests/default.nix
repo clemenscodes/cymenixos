@@ -35,14 +35,14 @@ let
     value:
     map (stated_error: stated_error.variant) (
       type.errors {
-        type = preferences.reception.structure;
+        type = cymenixos.linux.structures.channels.home;
         inherit value;
       }
     );
   filled_home =
     value:
     filling {
-      type = preferences.reception.structure;
+      type = cymenixos.linux.structures.channels.home;
       inherit value;
     };
 in
@@ -51,12 +51,12 @@ in
     name = "the preferences belong to an account and are an option";
     outcome = {
       markers = map (marker: marker.name) preferences.markers;
-      presence = preferences.presence.name;
+      adapters = preferences.adapters.name;
       inherit (preferences) entry;
     };
     expectation = {
       markers = [ "authority.account" ];
-      presence = "option";
+      adapters = "multiple";
       entry = "user";
     };
   }
@@ -134,7 +134,7 @@ in
           graphical_session = [ ];
         };
       };
-      activation.steps = [ ];
+      activation = [ ];
       persistence = {
         directories = [ ];
         files = [ ];
@@ -154,10 +154,10 @@ in
     expectation = [ ];
   }
   {
-    name = "a step of the activation of a home is a step of a plan";
+    name = "the activation of a home is a list of invocations";
     outcome = home_errors {
-      activation.steps = [
-        (cymenixos.process.program_step "keys" "/sops" [ "--decrypt" ] [ ])
+      activation = [
+        (cymenixos.process.invocation "/sops" [ "--decrypt" ])
       ];
     };
     expectation = [ ];

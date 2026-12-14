@@ -8,8 +8,8 @@ in
 [
   {
     name = "the player of music is an option of a flavor";
-    outcome = player.presence.name;
-    expectation = "option";
+    outcome = player.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the player of music needs an activation";

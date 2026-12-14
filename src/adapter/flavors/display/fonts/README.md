@@ -21,7 +21,7 @@ which an adapter lays over each through `core.concern`. Each of these roles belo
 so the fonts read them for every user and an adapter takes the font every user shares through
 `core.appearance.shared_interface`, and none where the users differ.
 - `rendering` states how a glyph is drawn: its `hinting`, `no_hinting`, `slight_hinting`,
-  `medium_hinting` or `full_hinting`, its `antialiasing`, `presence` or `absence`, its `subpixel`
+  `medium_hinting` or `full_hinting`, its `antialiasing`, true or false, its `subpixel`
   rendering by the `order` of the subpixels of the screen, `no_order`, `rgb_order`, `bgr_order`,
   `vertical_rgb_order` or `vertical_bgr_order`, and by the `filter` against colored fringes,
   `no_filter`, `default_filter`, `light_filter` or `legacy_filter`, and the `bitmaps` a program

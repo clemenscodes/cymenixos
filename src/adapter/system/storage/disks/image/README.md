@@ -5,7 +5,8 @@ the root, the file `disk.raw`, which its writer writes in the current directory 
 caller states, and which its interface names with the role and the serial of that disk as a fixed
 disk. The disk has the partition table of the pool of the root, which the `creation` its pool
 states for that disk writes onto the file, the same program that writes it onto a real disk, and
-the root partition contains the root, so the adapter knows no tool of a format: every layer
+the root partition contains the root, or, where the description of the table names no partition, the entire file from its first
+sector, since such a pool writes no table, so the adapter knows no pool and no tool of a format: every layer
 between the partition and the root states its writer in its interface, and the image runs them
 from the inside out.
 
@@ -15,7 +16,7 @@ point first, which leaves the mount point empty in the root. Before that, the tr
 system partition of the bootloader lands below the mount point of the partition its `efi_system`
 names, and the tree of its boot files below the mount point of its boot files. The code for the
 BIOS goes into the BIOS boot partition its `disk` names, or into the gap before the first partition
-of a table `mbr` where it names none.
+where it names none, which `boot_errors` admits only on a table that keeps the code there.
 
 The file system of the root is written under `fakeroot` by the `writer` of the interface of that
 file system: ext4 and btrfs state one, and btrfs fills every subvolume with the content of its
@@ -26,7 +27,7 @@ unlocking opens the root partition, the image places a random key of 64 bytes at
 `key_source` of the writer of the unlocking in the tree of the root, so the running machine finds
 it there as the key of its factor, the content fills the partition apart from the `overhead` of
 that writer, and the writer encrypts the partition with that key, and adds the passphrase in the
-file the caller names as the fourth argument, where it names one, such as the passphrase a person
+file the caller names as the fourth argument, where it names one, such as the passphrase an account
 types into the bootloader. Where the caller names a program as the fifth argument, the writer runs
 it with the tree of the root once the tree is complete, the key and the archive of the early files
 among it, and before it writes the file system, so a gate can leave the disk as another system
@@ -38,7 +39,7 @@ the root without a disk, and a bootloader that does not fit
 the boot partitions are errors at the node of the disks, as `boot_errors` of `src/core/storage`
 states them. Where the bootloader states the installation of a disk, the writer runs it on the
 disk with the first sector, the sectors and the number of its BIOS boot partition, or with the gap
-before the first partition of a disk of MBR.
+before the first partition where it names none.
 
 The root contains the generation of the machine as the first generation of the profile
 `/nix/var/nix/profiles/cymenixos`, the kernel and the initramfs of every flavor in the boot
@@ -56,4 +57,4 @@ never enters the store: the writer removes its tree and every file it wrote besi
 `writer` names the programs it needs.
 
 What the writers of an image share, the errors of the root, the record of the disk and the start
-of the writer, is the part `platform.image_writer`, so this adapter keeps only its format.
+of the writer, is the family `image_writer` beside it, so this adapter keeps only its format.

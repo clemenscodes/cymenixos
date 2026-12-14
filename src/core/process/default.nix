@@ -10,11 +10,6 @@ let
     text = field (type.option type.text) { default = null; };
     parameter_name = field (type.option type.text) { default = null; };
   };
-  invocation_structure = structure "invocation" {
-    program = field type.text { };
-    arguments = list_field argument_structure;
-    environment = field (type.map type.text) { default = { }; };
-  };
   duration = structure "duration" {
     milliseconds = field type.integer { };
   };
@@ -22,16 +17,11 @@ let
     interval = field duration { };
     time_bound = field duration { };
   };
-  step_structure = structure "step" {
-    name = field type.text { };
-    invocation = field invocation_structure { };
-    predecessors = list_field type.text;
+  invocation_structure = structure "invocation" {
+    program = field type.text { };
+    arguments = list_field argument_structure;
+    environment = field (type.map type.text) { default = { }; };
     retry = field (type.option retry) { default = null; };
-  };
-  plan = structure "plan" {
-    steps = list_field step_structure;
-    handoff = field (type.option invocation_structure) { default = null; };
-    rescue = field (type.option invocation_structure) { default = null; };
   };
   text_argument = text: {
     variant = "text";
@@ -45,19 +35,6 @@ let
     inherit program;
     arguments = map text_argument arguments;
   };
-  step =
-    name: invocation_value: declaration:
-    {
-      inherit name;
-      invocation = invocation_value;
-    }
-    // declaration;
-  program_step =
-    name: program: arguments: predecessors:
-    step name (invocation program arguments) { inherit predecessors; };
-  marker_step =
-    program: name: predecessors:
-    program_step name program [ ] predecessors;
   fraction_text =
     remainder: unit:
     let
@@ -83,8 +60,7 @@ in
   structures = {
     argument = argument_structure;
     invocation = invocation_structure;
-    step = step_structure;
-    inherit duration retry plan;
+    inherit duration retry;
   };
   argument = {
     text = text_argument;
@@ -92,9 +68,6 @@ in
   };
   inherit
     invocation
-    step
-    program_step
-    marker_step
     seconds_text
     minutes_text
     ;

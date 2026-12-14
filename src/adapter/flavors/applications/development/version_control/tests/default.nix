@@ -25,8 +25,13 @@ in
 [
   {
     name = "the version control of a flavor is an option";
-    outcome = version_control.presence.name;
-    expectation = "option";
+    outcome = version_control.adapters.name;
+    expectation = "list";
+  }
+  {
+    name = "the systems of version control are a list of adapters side by side";
+    outcome = version_control.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the version control needs an activation";
@@ -34,7 +39,7 @@ in
     expectation = "activation";
   }
   {
-    name = "the version control belongs to a person";
+    name = "the version control belongs to an account";
     outcome = map marker_name version_control.markers;
     expectation = [ "authority.account" ];
   }
@@ -54,7 +59,9 @@ in
     };
   }
   {
-    name = "the version control leaves every behaviour to its adapter by default";
+    name =
+      "the version control pushes to the namesake upstream branch and leaves every other"
+      + " behaviour to its adapter by default";
     outcome = {
       inherit (settings)
         branches
@@ -65,11 +72,11 @@ in
         ;
     };
     expectation = {
-      branches.default = null;
+      branches.default_name = null;
       pulling.strategy = null;
       pushing = {
-        target = null;
-        upstream = null;
+        target = "namesake_upstream_branch";
+        upstream_automation = null;
       };
       text = {
         whitespace.errors = [ ];

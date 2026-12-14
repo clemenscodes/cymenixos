@@ -5,5 +5,5 @@ pub(crate) struct SynchronizerParts<'ports, C: Composition> {
     pub record_reader: &'ports C::RecordReader,
     pub state_store: &'ports C::StateStore,
     pub profile_store: &'ports C::ProfileStore,
-    pub plan_runner: &'ports C::PlanRunner,
+    pub program_runner: &'ports C::ProgramRunner,
 }

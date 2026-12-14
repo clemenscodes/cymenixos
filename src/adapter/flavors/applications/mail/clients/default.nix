@@ -8,7 +8,7 @@ let
     structure
     type
     ;
-  inherit (structure) field;
+  inherit (structure) field list_field;
   inherit (ports.flavors) appearance region;
   inherit (ports.flavors.applications.mail) accounts;
 in
@@ -19,10 +19,6 @@ port {
   dependencies = {
     accounts = type.collection accounts;
     theme = type.option (type.adapter appearance.theme);
-    fonts = {
-      text = type.option (type.adapter appearance.fonts.text);
-      monospace = type.option (type.adapter appearance.fonts.monospace);
-    };
     region = type.option (type.adapter region);
   };
   settings = structure "mail client" {
@@ -30,7 +26,14 @@ port {
     appearance = field cymenixos.appearance.structures.exception {
       default = { };
     };
-    region = field cymenixos.region.structures.exception { default = { }; };
+    region = field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
   };
-  interface = cymenixos.linux.structures.applications.tool_interface;
+  interface = structure "mail client interface" (
+    cymenixos.applications.structures.tool_interface.fields
+    // {
+      key_bindings = list_field cymenixos.desktop.structures.key_binding;
+    }
+  );
 }

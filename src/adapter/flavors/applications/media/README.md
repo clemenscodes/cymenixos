@@ -1,4 +1,4 @@
 # Media
 
-The roles of the media of a person: the `players`, which play videos and other files of media, and
-the `music` of a person, a library the person plays and controls.
+The roles of the media of an account: the `players`, which play videos and other files of media, and
+the `music` of an account, a library the account plays and controls.

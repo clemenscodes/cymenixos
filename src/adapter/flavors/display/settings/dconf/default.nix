@@ -9,7 +9,6 @@ let
   inherit (lib) concatStrings concatStringsSep mapAttrsToList;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -24,7 +23,9 @@ in
 adapter {
   port = ports.flavors.display.settings;
   name = "dconf";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "root" ];
+  required_realizations = [ "root" ];
   settings = structure "dconf" {
     default_values = field (type.map (type.map type.text)) { default = { }; };
   };
@@ -40,8 +41,8 @@ adapter {
       '';
     in
     {
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
+      interface.realization.root = [
+        {
           programs = [ dconf ];
           configuration_files = [
             {
@@ -56,7 +57,7 @@ adapter {
               value = "${dconf.lib}/lib/gio/modules";
             }
           ];
-        })
+        }
       ];
     };
 }

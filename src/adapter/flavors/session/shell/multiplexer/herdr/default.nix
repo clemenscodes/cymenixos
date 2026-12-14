@@ -1,6 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrValues
+    concatMap
     concatStringsSep
     readFile
     replaceStrings
@@ -15,7 +17,6 @@ let
   inherit (lib) optional optionalString;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
@@ -24,7 +25,6 @@ let
     ;
   inherit (structure) field list_field;
   inherit (ports.flavors.session) shell;
-  inherit (ports) preferences;
   theme_template = readFile ./foreign_code/theme.toml;
   theme_text =
     stated_theme:
@@ -33,17 +33,17 @@ let
   attachment = readFile ./foreign_code/attachment.zsh;
   conclusion =
     stated_attachment:
-    closing_initialization
-    + optionalString (stated_attachment == "automatic_attachment") attachment;
+    closing_initialization + optionalString stated_attachment attachment;
   registration_template = readFile ./foreign_code/machine_registration.sh;
   registration_placeholders = [ "@machines@" ];
 in
 adapter {
   port = shell.multiplexer;
   name = "herdr";
-  receivers = [
-    shell
-    preferences
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "shell"
+    "home"
   ];
   settings = structure "herdr" {
     package = field type.derivation { default = packages.herdr; };
@@ -55,7 +55,6 @@ adapter {
       node,
       settings,
       dependencies,
-      contributions,
       ...
     }:
     let
@@ -76,7 +75,8 @@ adapter {
           settings.configuration + theme_text theme;
       configuration = writeText "config.toml" configuration_text;
       inherit (settings) package machines;
-      labels = contribution.values [ "labels" ] contributions;
+      assistant_labels = assistant: assistant.labels;
+      labels = concatMap assistant_labels (attrValues dependencies.assistants);
       label_command =
         label:
         writeShellApplication {
@@ -116,34 +116,35 @@ adapter {
       };
       registration_program = "${machine_registration}/bin/herdr-machines";
       registration = process.invocation registration_program [ ];
-      registration_step = process.step "herdr_machines" registration { };
-      machine_steps = optional (machines != [ ]) registration_step;
+      registration_invocations = optional (machines != [ ]) registration;
     in
     {
       inherit (theme_concern) errors;
-      contributions = [
-        (contribution shell {
-          aliases.tls = "herdr-ls";
-          initialization.conclusion.zsh = conclusion node.attachment;
-        })
-        (contribution preferences {
-          programs = [
-            package
-            session_list
-          ]
-          ++ label_commands;
-          files = [
-            {
-              path = ".config/herdr/config.toml";
-              source = "${configuration}";
-            }
-          ];
-          persistence.directories = [
-            ".config/herdr"
-            ".local/state/herdr"
-          ];
-          activation.steps = machine_steps;
-        })
-      ];
+      interface.aliases.tls = "herdr-ls";
+      interface.realization = {
+        shell = [
+          { initialization.conclusion.z_shell = conclusion node.automatic_attachment; }
+        ];
+        home = [
+          {
+            programs = [
+              package
+              session_list
+            ]
+            ++ label_commands;
+            files = [
+              {
+                path = ".config/herdr/config.toml";
+                source = "${configuration}";
+              }
+            ];
+            persistence.directories = [
+              ".config/herdr"
+              ".local/state/herdr"
+            ];
+            activation = registration_invocations;
+          }
+        ];
+      };
     };
 }

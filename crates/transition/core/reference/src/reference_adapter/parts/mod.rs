@@ -6,5 +6,4 @@ pub struct ReferenceAdapterParts {
     pub description: Option<String>,
     pub settings: Vec<SettingRecord>,
     pub dependencies: Vec<String>,
-    pub receivers: Vec<String>,
 }

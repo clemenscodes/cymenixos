@@ -9,10 +9,7 @@ let
     structure
     type
     ;
-  inherit (structure) field list_field option_field;
-  prompt_exception = structure "shell prompt exception" {
-    presence = option_field cymenixos.appearance.presences;
-  };
+  inherit (structure) field list_field;
 in
 port {
   adapters = cardinality.multiple "shell";
@@ -23,6 +20,6 @@ port {
   );
   settings = structure "shell" {
     program_directories = list_field type.text;
-    prompt = field prompt_exception { default = { }; };
+    prompt = field type.boolean { default = true; };
   };
 }

@@ -1,10 +1,10 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     attrValues
     baseNameOf
     concatStringsSep
-    filter
     head
     match
     toJSON
@@ -28,7 +28,6 @@ let
         type = openrgb.settings;
         inherit value;
       };
-      contributions = [ ];
       inherit dependencies;
       collection = { };
       entries = {
@@ -83,8 +82,7 @@ let
   document_source = document: "${writeText "lighting.json" (toJSON document)}";
   configuration_source =
     implementation:
-    (head (received_value implementation "base.hierarchy").configuration_files)
-    .source;
+    (head (received_value implementation "root").configuration_files).source;
   board_value = {
     devices = { inherit board; };
   };
@@ -99,18 +97,8 @@ let
       };
     };
   };
-  declined_board_value = board_value // {
-    appearance.theme.presence = "absence";
-  };
-  receiver_match = key: contribution: contribution.receiver.key == key;
-  port_key = key: "flavors.(flavor).${key}";
   received_value =
-    implementation: key:
-    let
-      inherit (implementation) contributions;
-      received = filter (receiver_match (port_key key)) contributions;
-    in
-    (head received).value;
+    implementation: channel: head implementation.interface.realization.${channel};
   store_name = path: head (match "/nix/store/[a-z0-9]+-([^/]*).*" "${path}");
   package_name =
     path:
@@ -119,7 +107,7 @@ let
       versioned = match "(.*)-[0-9][^-]*" name;
     in
     if versioned == null then name else head versioned;
-  step_name = step: step.name;
+  invocation_package = invocation: package_name invocation.program;
   access_settings = {
     access = {
       universal_serial_bus_devices = [
@@ -137,8 +125,7 @@ let
   access_outcome = outcome { } access_settings;
   rule_text =
     implementation:
-    (head (received_value implementation "hardware.devices").rules.derivations)
-    .text;
+    (head (received_value implementation "devices").rules.derivations).text;
   owner_assignments = [
     ''OWNER="openrgb"''
     ''MODE="0660"''
@@ -164,10 +151,8 @@ let
       ''ATTR{name}=="SMBus PIIX4 adapter port 0 at 0b00"''
     ]
   ];
-  hierarchy = implementation: received_value implementation "base.hierarchy";
-  hooks =
-    implementation:
-    (received_value implementation "virtualization.hypervisor").hooks;
+  root_work = implementation: received_value implementation "root";
+  hooks = implementation: (received_value implementation "hypervisor").hooks;
   passthrough_outcome = outcome { } {
     virtual_machines.devices = [ "0000:03:00.0" ];
   };
@@ -184,17 +169,16 @@ let
       illumination.hour = 8;
     };
   } { };
-  scheduled_tasks =
-    (received_value scheduled_outcome "services.task_scheduler").tasks;
+  scheduled_tasks = (received_value scheduled_outcome "tasks").tasks;
   task_summary = task: {
     inherit (task) name time;
     inherit (task.invocation) environment;
     program = store_name task.invocation.program;
     arguments = map argument_text task.invocation.arguments;
   };
-  access_needs = (received_value access_outcome "security.authorization").needs;
+  access_needs = (received_value access_outcome "authorization").needs;
   need_summary = need: {
-    service_identity = need.principal.name;
+    service_account = need.principal.name;
     inherit (need) mechanisms;
     resource = need.resource.name;
     inherit (need.resource.kind) escalations;
@@ -210,24 +194,23 @@ let
 in
 [
   {
-    name = "openrgb contributes to six ports of the flavor";
-    outcome = map (
-      contribution: contribution.receiver.key
-    ) plain_outcome.contributions;
+    name = "openrgb offers its realization in seven channels of the interface linux";
+    outcome = attrNames plain_outcome.interface.realization;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).virtualization.hypervisor"
-      "flavors.(flavor).services.task_scheduler"
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).base.hierarchy"
+      "authorization"
+      "devices"
+      "drivers"
+      "hypervisor"
+      "root"
+      "services"
+      "tasks"
     ];
   }
   {
-    name = "the init runs the plan of the server of openrgb as its service";
+    name = "the init runs the program of invocations of the server of openrgb as its service";
     outcome =
       let
-        inherit (received_value plain_outcome "startup.init") services;
+        inherit (received_value plain_outcome "services") services;
         service = head services;
       in
       {
@@ -250,17 +233,26 @@ in
     expectation = concatStringsSep "\n" rule_lines + "\n";
   }
   {
-    name = "the activation creates the state and loads i2c-dev for a bus";
+    name = "the activation creates the state and loads no kernel module itself";
     outcome = {
-      plain = map step_name (hierarchy plain_outcome).steps.transition;
-      buses = map step_name (hierarchy access_outcome).steps.transition;
+      plain_value = map invocation_package (root_work plain_outcome)
+      .phases.transition;
+      buses = map invocation_package (root_work access_outcome).phases.transition;
     };
     expectation = {
-      plain = [ "lighting_state" ];
-      buses = [
-        "lighting_state"
-        "lighting_bus_module"
-      ];
+      plain_value = [ "coreutils" ];
+      buses = [ "coreutils" ];
+    };
+  }
+  {
+    name = "the kernel loads i2c-dev at the start where a bus is stated";
+    outcome = {
+      plain_value = (received_value plain_outcome "drivers").modules.start;
+      buses = (received_value access_outcome "drivers").modules.start;
+    };
+    expectation = {
+      plain_value = [ ];
+      buses = [ "i2c-dev" ];
     };
   }
   {
@@ -283,7 +275,7 @@ in
   }
   {
     name = "the server runs as its service account in its state directory";
-    outcome = (hierarchy plain_outcome).service_accounts;
+    outcome = (root_work plain_outcome).service_accounts;
     expectation = [
       {
         name = "openrgb";
@@ -292,13 +284,13 @@ in
     ];
   }
   {
-    name = "the hierarchy installs openrgb, the client and its configuration";
+    name = "the root installs openrgb, the client and its configuration";
     outcome = {
-      programs = map package_name (hierarchy plain_outcome).programs;
+      programs = map package_name (root_work plain_outcome).programs;
       configuration = map (file: {
         inherit (file) path;
         source = store_name file.source;
-      }) (hierarchy plain_outcome).configuration_files;
+      }) (root_work plain_outcome).configuration_files;
     };
     expectation = {
       programs = [
@@ -324,7 +316,7 @@ in
   }
   {
     name = "a flavor without a schedule gives the task scheduler no task";
-    outcome = (received_value plain_outcome "services.task_scheduler").tasks;
+    outcome = (received_value plain_outcome "tasks").tasks;
     expectation = [ ];
   }
   {
@@ -355,7 +347,7 @@ in
   }
   {
     name = "a flavor without access needs nothing of the authorization";
-    outcome = (received_value plain_outcome "security.authorization").needs;
+    outcome = (received_value plain_outcome "authorization").needs;
     expectation = [ ];
   }
   {
@@ -363,13 +355,13 @@ in
     outcome = map need_summary access_needs;
     expectation = [
       {
-        service_identity = "openrgb";
+        service_account = "openrgb";
         resource = "lighting_controller";
         escalations = [ ];
         mechanisms = [ "device_rule" ];
       }
       {
-        service_identity = "openrgb";
+        service_account = "openrgb";
         resource = "inter_integrated_circuit_bus";
         escalations = [ "use" ];
         mechanisms = [
@@ -396,15 +388,16 @@ in
   }
   {
     name = "an exception that declines the theme keeps the looks without colors";
-    outcome = configuration_source (themed_outcome declined_board_value { });
+    outcome = configuration_source (
+      themed_outcome board_value { appearance.theme = null; }
+    );
     expectation = document_source (board_document [ ] [ ]);
   }
   {
     name = "an exception of the theme without a theme is an error";
     outcome =
       map (concern_error: concern_error.variant)
-        (outcome (board_value // { appearance.theme.palette.accent = "#ffffff"; }) { })
-        .errors;
+        (outcome board_value { appearance.theme.palette.accent = "#ffffff"; }).errors;
     expectation = [ "concern_absence" ];
   }
   {

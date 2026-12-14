@@ -18,12 +18,8 @@ and its `brightness_percent` within the range of the device, and its `direction`
 addressable lights that a configuration resizes, by its role, with the `name` its controller reports
 and its `size`, the count of its lights.
 
-The lighting reads the theme of the flavor, `flavors.(flavor).appearance.theme`, when the flavor
-states one: an adapter colors every look that states no `colors` with the theme, so the lit devices
-follow the palette of the desktop. Its setting `appearance` is the exception of the lighting, a
-structure of the core `appearance`: its `theme` replaces the values of the theme it states, and
-`appearance.theme.presence = "absence"` declines the theme, so every look keeps exactly the colors
-it states.
+The port reads nothing of its flavor. An adapter that colors a look that states no `colors`, such
+as with the theme of the flavor, declares that dependency and its exception itself.
 
 Its `schedule` states the time of the day, an `hour` and a `minute`, at which the lighting goes
 dark, `darkness`, and at which it lights up again, `illumination`. A time the configuration leaves
@@ -34,6 +30,6 @@ switches the lighting on and off, dims it and sets the look of a device, and its
 `administer` changes the devices it reaches.
 
 Its interface states the `commands` of every adapter: `status`, which prints the state of the
-lighting, `toggle`, which switches it on or off, and `brightness`, which takes the brightness in
+lighting, `toggling`, which switches it on or off, and `brightness`, which takes the brightness in
 percent, such as `50`, `+25` or `-25`, as its last argument, so a panel or a binding of the desktop
 switches the lighting without knowing the service that drives it.

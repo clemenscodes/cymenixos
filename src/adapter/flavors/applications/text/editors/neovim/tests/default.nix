@@ -1,7 +1,9 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos)
-    contribution
     filling
     packages
     type
@@ -15,7 +17,6 @@ let
     unsafeDiscardStringContext
     ;
   inherit (packages.lib) escapeRegex trim;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     shell_work
@@ -31,7 +32,8 @@ let
   applications.text = { inherit editors; };
   key = "text.editors.adapters.neovim";
   default_assembly = instance { inherit applications key; };
-  inherit (default_assembly) contributions interface;
+  inherit (default_assembly) interface;
+  homes = default_assembly.realization.home;
   inherit (interface.comparison) difference merge;
   second_editors = {
     adapter = [
@@ -40,15 +42,15 @@ let
     ];
     default_editor = "zed";
   };
-  work_contributions =
+  work_homes =
     (instance {
       applications.text.editors = second_editors;
       inherit key;
-    }).contributions;
-  persistence = contribution.values [
+    }).realization.home;
+  persistence = cymenixos.linux.field_values [
     "persistence"
     "directories"
-  ] contributions;
+  ] homes;
   shell_editors = editors // {
     adapters.neovim.shell = {
       aliases = [
@@ -59,13 +61,13 @@ let
       bindings."^n" = "nvim .";
     };
   };
-  shell_contributions =
-    (instance {
-      applications.text.editors = shell_editors;
-      inherit key;
-    }).contributions;
-  shell_aliases = (shell_work shell_contributions).aliases;
-  plain_shell = shell_work contributions;
+  shell_instance = instance {
+    applications.text.editors = shell_editors;
+    inherit key;
+  };
+  shell_realizations = shell_instance.realization.shell;
+  shell_aliases = shell_instance.interface.aliases;
+  plain_shell = shell_work default_assembly.realization.shell;
   program = "${filled_settings.package}/bin/nvim";
   argument_text = argument: argument.text;
   merge_layout = trim (readFile ../foreign_code/merge_layout.vim);
@@ -78,11 +80,11 @@ let
   };
   user_links =
     user:
-    contribution.values [ "links" ]
+    cymenixos.linux.field_values [ "links" ]
       (instance {
         inherit applications key user;
         alice = configuration_preference;
-      }).contributions;
+      }).realization.home;
   source_path = "/nix/store/0000000000000000000000000000000-source";
   source_preference.applications.text.editors = {
     adapters.neovim = {
@@ -93,17 +95,13 @@ let
   bare_source_preference.applications.text.editors = {
     adapters.neovim.configuration_source = source_path;
   };
-  step_summary = step: {
-    inherit (step) name predecessors;
-    arguments = map argument_text step.invocation.arguments;
-  };
-  user_steps =
+  invocation_arguments = invocation: map argument_text invocation.arguments;
+  user_invocations =
     user: alice:
-    map step_summary (
-      contribution.values
+    map invocation_arguments (
+      cymenixos.linux.field_values
         [
           "activation"
-          "steps"
         ]
         (instance {
           inherit
@@ -112,7 +110,7 @@ let
             user
             alice
             ;
-        }).contributions
+        }).realization.home
     );
   settings_errors =
     value:
@@ -164,7 +162,7 @@ let
   outcome_program =
     outcome:
     (head (
-      contribution.values [ "programs" ] (fixture.implementation_values outcome)
+      cymenixos.linux.field_values [ "programs" ] outcome.interface.realization.home
     ));
   runtime_pattern =
     background:
@@ -185,12 +183,12 @@ in
   }
   {
     name = "neovim installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "neovim" ];
   }
   {
     name = "the default editor neovim states nvim in EDITOR without associations";
-    outcome = session_variables contributions;
+    outcome = session_variables homes;
     expectation = [
       {
         name = "EDITOR";
@@ -201,7 +199,7 @@ in
   }
   {
     name = "an editor the node does not name default states no EDITOR";
-    outcome = session_variables work_contributions;
+    outcome = session_variables work_homes;
     expectation = [ ];
   }
   {
@@ -216,8 +214,8 @@ in
   {
     name = "neovim gives the shell no alias and no key by default";
     outcome = {
-      inherit (plain_shell) aliases;
-      initialization = plain_shell.initialization.body.zsh or null;
+      inherit (default_assembly.interface) aliases;
+      initialization = plain_shell.initialization.body.z_shell or null;
     };
     expectation = {
       aliases = { };
@@ -235,7 +233,7 @@ in
   }
   {
     name = "a declared binding of control and n opens the working directory in every zsh";
-    outcome = (shell_work shell_contributions).initialization.body.zsh;
+    outcome = (shell_work shell_realizations).initialization.body.z_shell;
     expectation = "bindkey -s '^n' 'nvim .\\n'\n";
   }
   {
@@ -248,18 +246,27 @@ in
     };
   }
   {
-    name = "neovim names its command, its desktop entry and its media types";
+    name = "neovim names its command and its media types";
     outcome = interface.application;
     expectation = {
       command = "nvim";
-      desktop_entry = "nvim.desktop";
       media_types = [
         "application/x-pie-executable"
         "application/octet-stream"
         "application/x-object"
       ];
-      window_class = null;
     };
+  }
+  {
+    name = "neovim offers Linux its desktop entry";
+    outcome = default_assembly.realization.applications;
+    expectation = [
+      {
+        command = "nvim";
+        desktop_entry = "nvim.desktop";
+        window_class = null;
+      }
+    ];
   }
   {
     name = "neovim shows a text inside a terminal";
@@ -342,19 +349,15 @@ in
   {
     name = "the directory and the source alice prefers copy the source there for her alone";
     outcome = {
-      alice = user_steps "alice" source_preference;
-      bob = user_steps "bob" source_preference;
+      alice = user_invocations "alice" source_preference;
+      bob = user_invocations "bob" source_preference;
     };
     expectation = {
       alice = [
-        {
-          name = "neovim_configuration_checkout";
-          predecessors = [ ];
-          arguments = [
-            "/home/alice/nvim"
-            source_path
-          ];
-        }
+        [
+          "/home/alice/nvim"
+          source_path
+        ]
       ];
       bob = [ ];
     };
@@ -362,8 +365,8 @@ in
   {
     name = "a directory without its source or a source without its directory copies nothing";
     outcome = {
-      directory = user_steps "alice" configuration_preference;
-      source = user_steps "alice" bare_source_preference;
+      directory = user_invocations "alice" configuration_preference;
+      source = user_invocations "alice" bare_source_preference;
     };
     expectation = {
       directory = [ ];
@@ -420,7 +423,7 @@ in
     name = "without a theme or with a declined one neovim runs its own package unchanged";
     outcome = map outcome_program [
       (theme_outcome { } null)
-      (theme_outcome { appearance.theme.presence = "absence"; } machine_theme)
+      (theme_outcome { appearance.theme = null; } machine_theme)
     ];
     expectation = [
       filled_settings.package
@@ -428,7 +431,7 @@ in
     ];
   }
   {
-    name = "the palette applies only where the configuration of the person names no colorscheme";
+    name = "the palette applies only where the configuration of the account names no colorscheme";
     outcome =
       match ".*if vim.g.colors_name == nil then.*" (
         readFile ../foreign_code/activation.lua

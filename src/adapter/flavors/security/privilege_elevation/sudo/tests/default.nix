@@ -1,12 +1,14 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
     elem
     filter
     head
     isString
     match
+    removeAttrs
     split
     ;
   inherit (cymenixos) filling;
@@ -34,29 +36,24 @@ let
         type = sudo.settings;
         value = settings;
       };
-      contributions = [ ];
     };
   yielded = declared sudo {
     node = { };
     settings = { };
   };
-  receiver_key = contribution: contribution.receiver.key;
-  receiving = key: contribution: receiver_key contribution == key;
-  value_for = key: (head (filter (receiving key) yielded.contributions)).value;
-  hierarchy = value_for "flavors.(flavor).base.hierarchy";
-  authorization = value_for "flavors.(flavor).security.authorization";
-  stack = value_for "flavors.(flavor).security.authentication.stack";
+  value_for = channel: head yielded.interface.realization.${channel};
+  root_work = value_for "root";
+  authorization = value_for "authorization";
+  stack = value_for "authentication";
   store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
   entry_path = entry: entry.path;
   sudoers_text =
     declaration:
     let
       stated = declared text_sudo declaration;
-      hierarchy_key = "flavors.(flavor).base.hierarchy";
-      hierarchy_value =
-        (head (filter (receiving hierarchy_key) stated.contributions)).value;
+      root_value = head stated.interface.realization.root;
     in
-    (head hierarchy_value.configuration_files).source;
+    (head root_value.configuration_files).source;
   sudoers_lines =
     declaration: filter isString (split "\n" (sudoers_text declaration));
   line_presence = line: declaration: elem line (sudoers_lines declaration);
@@ -84,11 +81,12 @@ in
         (
           line:
           line_presence line {
-            node.search_directories = [
-              "/usr/bin"
-              "/bin"
-            ];
+            node = { };
             settings = {
+              search_directories = [
+                "/usr/bin"
+                "/bin"
+              ];
               prompt.timeout.milliseconds = 60000;
               timestamp.scope = "account";
               logging.file = "/var/log/sudo.log";
@@ -117,10 +115,10 @@ in
     expectation = true;
   }
   {
-    name = "a declared omission of the lecture reaches the sudoers";
+    name = "a lecture declared as null reaches the sudoers as never";
     outcome = line_presence "Defaults lecture = never" {
       node = { };
-      settings.lecture = "omission";
+      settings.lecture = null;
     };
     expectation = true;
   }
@@ -194,13 +192,22 @@ in
     ];
   }
   {
-    name = "sudo contributes to the authorization, the stack and the hierarchy";
-    outcome = map receiver_key yielded.contributions;
+    name =
+      "sudo offers its realization in the channels authorization, authentication, elevation, "
+      + "probes and root";
+    outcome = attrNames yielded.interface.realization;
     expectation = [
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).security.authentication.stack"
-      "flavors.(flavor).base.hierarchy"
+      "authentication"
+      "authorization"
+      "elevation"
+      "probes"
+      "root"
     ];
+  }
+  {
+    name = "sudo hands a program the account that asked through SUDO_UID";
+    outcome = yielded.interface.realization.elevation;
+    expectation = [ { identifier_variable = "SUDO_UID"; } ];
   }
   {
     name = "the services of sudo open no login session, and one requires a factor";
@@ -208,10 +215,12 @@ in
     expectation = [
       {
         name = "sudo";
+        purpose = "elevation";
         session = null;
       }
       {
         name = "sudo-conjunction";
+        purpose = "elevation";
         session = null;
         factor_combination = "conjunction";
       }
@@ -222,7 +231,7 @@ in
     outcome = map (file: {
       inherit (file) path mode;
       name = store_name file.source;
-    }) hierarchy.configuration_files;
+    }) root_work.configuration_files;
     expectation = [
       {
         path = "/etc/sudoers";
@@ -254,13 +263,13 @@ in
     ];
   }
   {
-    name = "sudo states no interface";
-    outcome = yielded.interface or { };
+    name = "sudo states no interface beside its realization";
+    outcome = removeAttrs yielded.interface [ "realization" ];
     expectation = { };
   }
   {
     name = "the machine has the three groups of sudo";
-    outcome = hierarchy.groups;
+    outcome = root_work.groups;
     expectation = [
       "wheel"
       "sudo_conjunction"
@@ -268,8 +277,8 @@ in
     ];
   }
   {
-    name = "sudo hands the hierarchy the programs sudo and sudoedit";
-    outcome = map entry_path hierarchy.privileged_programs;
+    name = "sudo offers the root the programs sudo and sudoedit";
+    outcome = map entry_path root_work.privileged_programs;
     expectation = [
       "/usr/bin/sudo"
       "/usr/bin/sudoedit"
@@ -277,7 +286,7 @@ in
   }
   {
     name = "the privileged programs of sudo come from the package sudo";
-    outcome = map (entry: baseNameOf entry.source) hierarchy.privileged_programs;
+    outcome = map (entry: baseNameOf entry.source) root_work.privileged_programs;
     expectation = [
       "sudo"
       "sudoedit"

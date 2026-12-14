@@ -1,58 +1,94 @@
 # Startup
 
-The structures that the ports of the start of a machine receive, which the kernel at
-`flavors.(flavor).startup.kernel`, the initramfs at `flavors.(flavor).startup.initramfs` and the
-bootloader at `system.startup.bootloader` declare as their reception: `work.kernel`,
-`work.early` and `work.boot`.
+The structures of the channels `drivers`, `early` and `boot`, which the adapters of the kernel at
+`flavors.(flavor).startup.kernel`, of the initramfs at `flavors.(flavor).startup.initramfs` and
+of the bootloader at `system.startup.bootloader` read: `work.kernel`, `work.early` and
+`work.boot`. They name concepts alone: no bootloader, no file system, no tool and no operating
+system.
 
 The work of a kernel is its `parameters`, its `modules` and its `tunables`, the values of the
 tunables of the kernel by their names. Its `modules` are `modules.sets`, each a `module_set`, the
-`path` of a set of modules in the package set of the kernel, such as `[ "zfs_2_4" ]`, with the
-`patches` added to it; `modules.start`, the modules loaded once the machine started;
-`modules.refusals`, the modules of the kernel that nothing loads by their alias; and
-`modules.configuration`, lines of the configuration of modprobe, such as a `softdep`.
+`path` of a set of modules in the package set of the kernel, such as the modules of a file system
+that the kernel does not contain, with the `patches` added to it; `modules.start`, the modules
+loaded once the machine started; `modules.refusals`, the modules of the kernel that nothing loads
+by their alias; and `modules.configuration`, lines of the configuration of the loader of the
+modules, such as a dependency of one module on another.
 
-The early work of an initramfs is:
+The early work of the initramfs is:
 
 - `modules`, the modules of the kernel: `modules.start`, those it loads at its start, and
   `modules.demand`, those the image contains, which the device manager loads as their hardware
   appears and the kernel loads when it requests them;
-- `steps`, its steps: `steps.devices`, which start the device manager and settle the devices after
-  the modules; `steps.console`, which prepare the console, such as the layout of its
-  keyboard, before any step requests a passphrase; `steps.block_device`, which make block devices
-  present, such as the unlock of an encrypted volume or the activation of a volume group;
-  `steps.resumption`, which resume a hibernation once every block device is present;
-  `steps.root`, which mount the root and its file systems; and `steps.completion`, which follow
-  every other step before the handoff, such as the stop of the device manager;
-- `contents`, the paths the image contains beside the program of every step;
-- `prepended_archives`, the paths of uncompressed archives of cpio that the image starts with,
-  ahead of its own, such as the update of the microcode of the processor;
-- `firmware`, the paths of packages of firmware with their files below `lib/firmware`, of which
-  the image contains what its modules name, such as the firmware of a network card that brings
-  an endpoint of the unlocking into the network.
+- `phases`, its phases, each a list of invocations that the program of the initramfs runs in
+  the order of the list after the modules of the start: `phases.console`, which prepare the
+  console, such as the layout of its keyboard, before any invocation requests a passphrase;
+  `phases.devices`, which start the device manager and settle the devices;
+  `phases.block_device`, which make block devices present, such as the unlock of an encrypted
+  volume or the activation of a volume group, each a `block_device_work`: the `place` of the
+  storage it works on, such as `[ "system" "root" ]`, its `stage` at that place, `presence`,
+  `opening` or `assembly`, and its `invocations`, so the initramfs runs the work of an
+  enclosing place before the work of the places inside it, and at one place the presence of its
+  device before its opening and its opening before the assembly of what it contains. The empty
+  place `[]` is the storage as a whole, before any place opens, so its work at the stage
+  `opening` runs after the devices and before the work of every place of the storage;
+  `phases.resumption`, which resume a hibernation once every block device is present;
+  `phases.root`, which mount the root; `phases.mounts`, which mount the file systems below the
+  root; `phases.persistence`, which bind the durable state onto the root once every file system is
+  mounted; and `phases.completion`, which follow every other phase before the handoff, such as the
+  stop of the device manager;
+- `contents`, the paths the image contains beside the program of every invocation;
+- `prepended_archives`, the paths of uncompressed archives that the image starts with, ahead of
+  its own, such as the update of the microcode of the processor;
+- `firmware`, the paths of packages of firmware, of which the image contains the files its
+  modules name, such as the firmware of a network card that brings an endpoint of the unlocking
+  into the network.
 
-The work of a bootloader is its `early_files`, each an `early_file`, a `path` in the initramfs and a
-`source` on the machine, a file of the machine itself that the initramfs reads, such as a key file
-or the location of the swap to resume from. The bootloader hands them to the initramfs beside its
-image, readable with the authority of the machine alone, since an early file may be a secret, so
-that none enters the store. Its `growths` are the programs that grow the volume of the boot files,
-and its `measured_programs` the programs that receive the measurement of the start, a program of the
-bootloader that prints the predicted PCRs of every entry of its menu, as their only argument, once
-the bootloader has written its menu, such as the program that seals the host key of an endpoint in
-the TPM. Its `firmware_entries` name the flavors whose kernel the firmware starts itself, through an
-entry of its own, beside the menu of the bootloader. Its `file_systems` are the file systems that may
-contain its files, one for every `mount_point` of a file system: its `root`, the path of that mount
-point in the syntax of the readers of GRUB, which the firmware reads through EfiFs as well, empty
-for a file system whose root is mounted, `/<subvolume>` for a subvolume of btrfs and `/<dataset>@`
-for a dataset of ZFS, its `mount_plan`, `start` where a step of the start mounts it and
-`initramfs` where the initramfs mounts it already, as every dataset of ZFS, and its
-`firmware_drivers`, the images of the drivers of UEFI through which
-the firmware reads it, in the order it loads them, the drivers of the device below the file system
-first, none where the firmware reads it on its own, as vfat on a partition, and nothing at all
-where the firmware cannot read it, as on a volume of LUKS. Its `boot_device` is the name GRUB gives
-the device below the file system, such as `lvm/<group>-<volume>` for a volume of LVM, which GRUB
-reads first, and null where GRUB numbers the device by the order of the disks. Its `identity` is
-the `file_system_identity` by which GRUB finds it on any disk: the `kind` `uuid` with the UUID the
-file system declares and its installation creates, such as the UUID of ext4 and btrfs or the volume
-identifier of vfat, or the `kind` `label` with the name of the pool of ZFS, which GRUB reads as its
-label, and null where the file system declares none.
+The work of a bootloader is its `early_files`, each an `early_file`, a `path` in the initramfs
+and a `source` on the machine, a file of the machine itself that the initramfs reads, such as a
+key file or the location of the swap to resume from. The bootloader hands them to the initramfs
+beside the image, readable with the authority of the machine alone, since an early file may be a
+secret, so that none enters the store. Its `growths` are the programs that grow the volume of the
+boot files, and its `measured_programs` the programs that seal something to the measurement of the
+start, each a `measured_program`: its `sealing`, which the bootloader runs once it has written its
+menu, and its `verification`, none or a program the bootloader runs at every start, with the
+argument `start`, and after every sealing, with the argument `check`. Both receive as their first
+argument the program of the starts of the bootloader, which prints one line for every start of
+its menu in the order a sealing with few slots keeps, separated by tabulators: the kind of the
+start, the name of the bootloader or `firmware`, the kernel as the menu names it, the programs of
+the firmware the start loads after the firmware itself, separated by spaces, `zero` or `none`,
+whether the command line the stub of the kernel measures ends with a zero, the initramfs and
+that command line. With the argument `start` it prints the line of the start that runs now, or its
+kind alone where no line of the menu is that start, with `default` the kind of the default start,
+and with `directory` the directory beside the menu where a measured program keeps what it records.
+So the bootloader knows its menu and no register of the trusted platform module, and the measured
+program knows that module and no menu. Its `firmware_entries` name the flavors whose kernel the
+firmware starts itself, through an entry of its own, beside the menu of the bootloader.
+
+Its `file_systems` are the file systems that may contain its files, one for every `mount_point` of
+a file system: its `root`, the path of that mount point as the readers of the bootloader and of
+the firmware name it, empty for a file system whose root is mounted, and the path of a subvolume
+or of a dataset in the syntax of its format where only that part is mounted; its `mount_stage`,
+`start` where the activation mounts it at the start and `initramfs` where the initramfs
+mounts it already, as every dataset of a pool; and its `firmware_drivers`, the images of the
+drivers through which the firmware reads it, in the order it loads them, the drivers of the device
+below the file system first, none where the firmware reads it on its own, as a simple format on a
+partition, and nothing at all where the firmware cannot read it, as on an encrypted volume. Its
+`boot_device` is the name the bootloader gives the device below the file system, such as a volume
+of a volume group, which the bootloader reads first, and null where the bootloader numbers the
+device by the order of the disks. Its `identity` is the `file_system_identity` by which the
+bootloader finds it on any disk: the `kind` `uuid` with the identifier the file system declares
+and its installation creates, or the `kind` `label` with the name of the pool whose dataset it is,
+which the bootloader reads as its label, and null where the file system declares none. Its
+`layers` are the `early_layer` of every layer below the file system that an image without the
+store makes present, such as the activation of a volume group and the import of a pool, in their
+order, and its `early_mount` the layer that mounts it, none where its adapter states none, so a
+bootloader that reads the boot files itself, as a bootloader that is a kernel of its own does,
+knows no tool of the storage.
+
+An `early_layer` states its `opening`, a text of the shell that receives the directory of a mount
+as its first argument, its `closing`, none or the text that undoes the opening before the image
+hands over, the `programs` its texts call, linked statically, which the image places in its
+directory of programs by their names, and the `kernel` of the image, an `early_kernel`: the
+`options` it builds in, the `integrations`, texts of the shell that run in the prepared source
+tree of the kernel, whose path is in `kernel_tree`, and add code to it, such as a file system, and
+the `inputs` those texts need in the build.

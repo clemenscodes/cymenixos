@@ -13,7 +13,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     structure
@@ -84,29 +83,33 @@ let
     "kernel"
     "userspace"
   ];
-  manager_service = manager: {
-    name = "bluetooth_manager";
-    log.name = "bluetooth_manager";
-    invocation = process.invocation "${manager}/libexec/blueman-mechanism" [
-      "--stop-timer"
-    ];
+  process_probe = cymenixos.linux.probe {
+    name = "bluez";
+    expectation = "bluetoothd running";
+    text = "pgrep --quiet --full bluetoothd";
   };
 in
 adapter {
   port = ports.flavors.hardware.radio.bluetooth;
   name = "bluez";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.services.message_bus
-    ports.flavors.hardware.devices
-    ports.flavors.security.authorization
-    ports.flavors.startup.kernel
-    ports.flavors.base.hierarchy
-    ports.system.storage.persistence
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "probes"
+    "services"
+    "bus"
+    "authorization"
+    "devices"
+    "drivers"
+    "root"
+    "persistence"
+  ];
+  required_realizations = [
+    "bus"
+    "authorization"
+    "root"
   ];
   settings = structure "bluez" {
     package = field type.derivation { default = cymenixos.packages.bluez; };
-    manager = field (type.option type.derivation) { default = null; };
     enabled_features = list_field type.text;
     human_interface_devices = field device_handlers { default = "kernel"; };
   };
@@ -119,12 +122,10 @@ adapter {
     let
       inherit (node) controller;
       inherit (settings) enabled_features human_interface_devices;
-      fast_presence = controller.connection == "fast_connection";
-      fast_connection = boolToString fast_presence;
-      automatic_power = boolToString (controller.power == "automation");
+      fast_connection = boolToString controller.fast_connection;
+      automatic_power = boolToString controller.automatic_power;
       controller_mode = controller_modes.${controller.mode};
       bluez = settings.package;
-      managers = optional (settings.manager != null) settings.manager;
       features = concatStringsSep "," enabled_features;
       feature_presence = enabled_features != [ ];
       features_lines = optional feature_presence "Enable=${features}";
@@ -168,49 +169,49 @@ adapter {
       };
     in
     {
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = [ daemon_service ] ++ map manager_service managers;
-        })
-        (contribution ports.flavors.services.message_bus {
-          providers = [ bus_policy ] ++ managers;
-        })
-        (contribution ports.flavors.security.authorization {
-          providers = managers;
-          realizations = [
-            use_realization
-            administration_realization
-          ];
-        })
-        (contribution ports.flavors.hardware.devices {
-          rules.files = [ "${bluez}/lib/udev/rules.d/97-hid2hci.rules" ];
-        })
-        (contribution ports.flavors.startup.kernel {
-          parameters = [ "btusb.enable_autosuspend=n" ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ bluez ] ++ managers;
-          configuration_files = [
-            {
-              path = "/etc/bluetooth";
-              source = "${configuration_directory}";
-            }
-          ];
-          directories = [
-            {
-              path = "/var/lib/bluetooth";
-              mode = "0700";
-            }
-          ];
-        })
-        (contribution ports.system.storage.persistence {
-          directories = [
-            {
-              path = "/var/lib/bluetooth";
-              mode = "0700";
-            }
-          ];
-        })
-      ];
+      interface.realization = {
+        probes = [ { probes = [ process_probe ]; } ];
+        services = [ { services = [ daemon_service ]; } ];
+        bus = [ { providers = [ bus_policy ]; } ];
+        authorization = [
+          {
+            realizations = [
+              use_realization
+              administration_realization
+            ];
+          }
+        ];
+        devices = [
+          { rules.files = [ "${bluez}/lib/udev/rules.d/97-hid2hci.rules" ]; }
+        ];
+        drivers = [ { parameters = [ "btusb.enable_autosuspend=n" ]; } ];
+        root = [
+          {
+            programs = [ bluez ];
+            configuration_files = [
+              {
+                path = "/etc/bluetooth";
+                source = "${configuration_directory}";
+              }
+            ];
+            directories = [
+              {
+                path = "/var/lib/bluetooth";
+                mode = "0700";
+              }
+            ];
+          }
+        ];
+        persistence = [
+          {
+            directories = [
+              {
+                path = "/var/lib/bluetooth";
+                mode = "0700";
+              }
+            ];
+          }
+        ];
+      };
     };
 }

@@ -21,14 +21,10 @@ port {
       cost = cost.installation;
     };
     encryption = field encryption {
-      default = "plaintext";
+      default = false;
       cost = cost.installation;
     };
     preservation = field (type.option preservation) {
-      default = null;
-      cost = cost.installation;
-    };
-    type = field (type.option type.text) {
       default = null;
       cost = cost.installation;
     };

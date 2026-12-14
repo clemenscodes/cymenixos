@@ -2,7 +2,12 @@
 let
   inherit (cymenixos) filling type;
   inherit (cymenixos.tree.ports.flavors.applications.development) assistants;
+  inherit (builtins) attrNames;
   inherit (cymenixos.tree.ports.flavors.session.desktop) notifications;
+  inherit (cymenixos.tree.nodes."flavors/applications/development/assistants")
+    adapters
+    ;
+  adapter_errors = name: structure_errors adapters.${name}.settings;
   error_variant = stated_error: stated_error.variant;
   structure_errors =
     stated_type: value:
@@ -23,8 +28,8 @@ in
 [
   {
     name = "the assistants of development are an option";
-    outcome = assistants.presence.name;
-    expectation = "option";
+    outcome = assistants.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of an assistant needs an activation";
@@ -32,7 +37,7 @@ in
     expectation = "activation";
   }
   {
-    name = "the assistants belong to a person";
+    name = "the assistants belong to an account";
     outcome = map marker_name assistants.markers;
     expectation = [ "authority.account" ];
   }
@@ -50,14 +55,14 @@ in
     name = "the exception of the appearance states no color by default";
     outcome =
       (filling {
-        type = assistants.settings;
+        type = adapters.claude_code.settings;
         value = { };
       }).appearance.theme.palette.accent;
     expectation = null;
   }
   {
     name = "a color of the exception of the appearance is a text, never a number";
-    outcome = errors { appearance.theme.palette.accent = 1; };
+    outcome = adapter_errors "opencode" { appearance.theme.palette.accent = 1; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -80,25 +85,53 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "every assistant reads the notifications where the flavor serves them";
-    outcome =
-      assistants.dependencies.notifications
-      == type.option (type.adapter notifications);
-    expectation = true;
+    name = "the port of the assistants reads no theme and no notifications";
+    outcome = attrNames assistants.dependencies;
+    expectation = [ ];
   }
   {
-    name = "the assistants follow the notifications of the flavor by default";
+    name = "claude_code and opencode read the theme, which codex leaves out";
+    outcome = {
+      claude_code = adapters.claude_code.dependencies ? theme;
+      codex = adapters.codex.dependencies ? theme;
+      opencode = adapters.opencode.dependencies ? theme;
+    };
+    expectation = {
+      claude_code = true;
+      codex = false;
+      opencode = true;
+    };
+  }
+  {
+    name = "claude_code and codex read the notifications where the flavor serves them";
+    outcome = {
+      claude_code =
+        adapters.claude_code.dependencies.notifications
+        == type.option (type.adapter notifications);
+      codex =
+        adapters.codex.dependencies.notifications
+        == type.option (type.adapter notifications);
+      opencode = adapters.opencode.dependencies ? notifications;
+    };
+    expectation = {
+      claude_code = true;
+      codex = true;
+      opencode = false;
+    };
+  }
+  {
+    name = "claude_code follows the notifications of the flavor by default";
     outcome =
       (filling {
-        type = assistants.settings;
+        type = adapters.claude_code.settings;
         value = { };
       }).notifications;
     expectation = null;
   }
   {
-    name = "the assistants decline notifications only by presence or absence";
-    outcome = map errors [
-      { notifications = "absence"; }
+    name = "codex declines notifications only by a boolean";
+    outcome = map (adapter_errors "codex") [
+      { notifications = false; }
       { notifications = "silence"; }
     ];
     expectation = [

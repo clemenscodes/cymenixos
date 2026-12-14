@@ -31,7 +31,7 @@ let
           name_resolution = null;
         };
       };
-      stated_service = head (head stated_outcome.contributions).value.services;
+      stated_service = head (services_value stated_outcome).services;
       client_text = (elemAt stated_service.invocation.arguments 2).text;
     in
     filter isString (split "\n" client_text);
@@ -46,7 +46,8 @@ let
       dependencies.network_interfaces = null;
       settings = filled_settings;
     };
-  service = head (head (outcome { }).contributions).value.services;
+  services_value = stated: head stated.interface.realization.services;
+  service = head (services_value (outcome { })).services;
   waking_outcome = udhcpc.implementation {
     node = {
       wifi.networks = { };
@@ -59,33 +60,36 @@ let
       wake = [ "magic_packet" ];
     };
   };
-  waking_contributions = waking_outcome.contributions;
-  step_names = steps: map (step: step.name) steps;
+  waking_realization = waking_outcome.interface.realization;
+  invocation_programs =
+    invocations: map (invocation: baseNameOf invocation.program) invocations;
 in
 [
   {
     name =
-      "an interface that wakes adds the step network_wake to the activation "
+      "an interface that wakes adds the wake to the transition "
       + "and to the shutdown";
     outcome = {
-      shutdown = step_names (head waking_contributions).value.shutdown_steps;
-      activation = step_names (elemAt waking_contributions 1).value.steps.transition;
+      shutdown = invocation_programs (head waking_realization.services)
+        .phases.shutdown;
+      transition = invocation_programs (head waking_realization.root)
+        .phases.transition;
     };
     expectation = {
-      shutdown = [ "network_wake" ];
-      activation = [ "network_wake" ];
+      shutdown = [ "network-wake" ];
+      transition = [ "network-wake" ];
     };
   }
   {
-    name = "without an interface that wakes, there is no step of the wake";
-    outcome = (head (outcome { }).contributions).value.shutdown_steps;
+    name = "without an interface that wakes, there is no invocation of the wake";
+    outcome = (services_value (outcome { })).phases.shutdown;
     expectation = [ ];
   }
   {
     name = "udhcpc starts no client where the port manages no ethernet";
     outcome =
-      (head
-        (udhcpc.implementation {
+      (services_value (
+        udhcpc.implementation {
           node = {
             wifi.networks = { };
             ethernet.networks = { };
@@ -93,8 +97,8 @@ in
           };
           dependencies.network_interfaces = null;
           settings = filled_settings;
-        }).contributions
-      ).value.services;
+        }
+      )).services;
     expectation = [ ];
   }
   {

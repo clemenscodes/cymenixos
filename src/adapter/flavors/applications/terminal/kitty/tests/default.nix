@@ -1,12 +1,14 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling type;
+  inherit (cymenixos) filling type;
   inherit (builtins)
     attrNames
     attrValues
     concatStringsSep
     elemAt
-    filter
     genList
     head
     length
@@ -17,7 +19,6 @@ let
   inherit (cymenixos.appearance) palette_text;
   inherit (cymenixos.packages) lib writeText;
   inherit (lib) recursiveUpdate take;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   kitty = cymenixos.tree.nodes."flavors/applications/terminal".adapters.kitty;
   terminal_path = "preferences.alice.flavors.console.applications.terminal.adapters.kitty";
   appearance_machine =
@@ -76,16 +77,21 @@ let
     color15 = "#a5adcb";
   };
   flavor_machine = machine "unix:/tmp/kitty" { };
-  terminal_contributions =
-    assembled_machine: assembled_machine.outcome.contributions.${terminal_path};
+  terminal_realization =
+    assembled_machine:
+    assembled_machine.outcome.filled_realizations.${terminal_path};
+  terminal_homes =
+    assembled_machine: (terminal_realization assembled_machine).home;
+  terminal_shells =
+    assembled_machine: (terminal_realization assembled_machine).shell;
   field_values =
-    path: contribution.values path (terminal_contributions flavor_machine);
+    path: cymenixos.linux.field_values path (terminal_homes flavor_machine);
   inherit (fixture) program_name;
   configuration_source =
     assembled_machine:
     let
-      files = contribution.values [ "files" ] (
-        terminal_contributions assembled_machine
+      files = cymenixos.linux.field_values [ "files" ] (
+        terminal_homes assembled_machine
       );
     in
     (head files).source;
@@ -146,28 +152,25 @@ let
       template;
   symbols_source =
     node_value:
-    fixture.file_source ".config/kitty/kitty.conf" (
-      fixture.implementation_values (
-        kitty.implementation {
-          node = filling {
-            type = kitty.port.settings;
-            value = node_value;
+    fixture.file_source ".config/kitty/kitty.conf"
+      (kitty.implementation {
+        node = filling {
+          type = kitty.port.settings;
+          value = node_value;
+        };
+        settings = filling {
+          type = kitty.settings;
+          value = { };
+        };
+        entries.adapter = "kitty";
+        dependencies = {
+          theme = null;
+          fonts = {
+            monospace = null;
+            symbols.family = "Noto Color Emoji";
           };
-          settings = filling {
-            type = kitty.settings;
-            value = { };
-          };
-          entries.adapter = "kitty";
-          dependencies = {
-            theme = null;
-            fonts = {
-              monospace = null;
-              symbols.family = "Noto Color Emoji";
-            };
-          };
-        }
-      )
-    );
+        };
+      }).interface.realization.home;
   symbols_text =
     fonts:
     replaceStrings
@@ -184,12 +187,12 @@ let
   declared_machine = fixture.machine {
     applications.terminal = {
       adapter = [ "kitty" ];
-      bell.audio = "absence";
-      confirmation.closing = "absence";
+      bell.audio = false;
+      confirmation.closing = false;
       scrollback.lines = 10000;
       adapters.kitty = {
-        configuration.reload = "absence";
-        background.opacity.adjustment = "presence";
+        configuration.reloading = false;
+        background.opacity.adjustment = true;
         aliases.kssh = "kitten ssh";
       };
     };
@@ -207,9 +210,9 @@ let
       scrollback_lines 10000
     '';
   };
-  declared_shell_work = head (
-    filter alias_presence (terminal_contributions declared_machine)
-  );
+  terminal_aliases =
+    assembled_machine:
+    assembled_machine.outcome.interfaces.${terminal_path}.aliases;
   catppuccin =
     cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
   catppuccin_settings = filling {
@@ -272,10 +275,7 @@ let
         inherit value;
       }
     );
-  alias_presence = work: work ? aliases;
-  shell_work = head (
-    filter alias_presence (terminal_contributions flavor_machine)
-  );
+  shell_work = head (terminal_shells flavor_machine);
   home_files = map (file: {
     inherit (file) path mode;
   }) (field_values [ "files" ]);
@@ -289,13 +289,39 @@ in
   {
     name = "kitty is the terminal of alice in her flavor";
     outcome = flavor_machine.outcome.interfaces.${terminal_path};
-    expectation.default = false;
-    expectation.application = {
-      command = "kitty";
-      desktop_entry = "kitty.desktop";
-      window_class = "kitty";
-      media_types = [ ];
+    expectation = {
+      default_selection = false;
+      aliases = { };
+      application = {
+        command = "kitty";
+        media_types = [ ];
+      };
     };
+  }
+  {
+    name =
+      "kitty offers Linux its desktop entry and the class of its window, and the desktop"
+      + " its terminal";
+    outcome =
+      let
+        realization = flavor_machine.outcome.filled_realizations.${terminal_path};
+      in
+      {
+        inherit (realization) applications;
+        terminals = cymenixos.linux.field_values [ "terminals" ] realization.desktop;
+      };
+    expectation =
+      let
+        naming = {
+          command = "kitty";
+          desktop_entry = "kitty.desktop";
+          window_class = "kitty";
+        };
+      in
+      {
+        applications = [ naming ];
+        terminals = [ naming ];
+      };
   }
   {
     name = "kitty places its configuration in the home of alice as her file";
@@ -315,17 +341,17 @@ in
   {
     name = "kitty gives her shell its zsh integration and no alias by default";
     outcome = {
-      inherit (shell_work) aliases;
-      shells = attrNames shell_work.initialization.body;
+      aliases = terminal_aliases flavor_machine;
+      shells = fixture.shell_languages shell_work.initialization.body;
     };
     expectation = {
       aliases = { };
-      shells = [ "zsh" ];
+      shells = [ "z_shell" ];
     };
   }
   {
     name = "kitty gives her shell every declared alias";
-    outcome = declared_shell_work.aliases;
+    outcome = terminal_aliases declared_machine;
     expectation.kssh = "kitten ssh";
   }
   {
@@ -492,7 +518,7 @@ in
   }
   {
     name = "kitty keeps the pictographs of its font where the node declines the symbols font";
-    outcome = symbols_source { appearance.fonts.symbols.presence = "absence"; };
+    outcome = symbols_source { appearance.fonts.symbols = null; };
     expectation = symbols_file "";
   }
 ]

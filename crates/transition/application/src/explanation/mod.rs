@@ -9,16 +9,16 @@ use transition_core_reference::reference_node::ReferenceNode;
 
 use crate::Error;
 use crate::composition::Composition;
-use crate::current_generation::CurrentGeneration;
+use crate::current::generation::CurrentGeneration;
 use crate::error::state_error;
-use crate::flavor_generation::FlavorGeneration;
-use crate::port::reference_source::ReferenceSource;
+use crate::flavor::generation::FlavorGeneration;
+use crate::port::source::reference::ReferenceSource;
 use crate::port::state_store::StateStore;
 use explanation_outcome::ExplanationOutcome;
 use explanation_request::ExplanationRequest;
 use parts::ExplanationParts;
 
-const REFERENCE_FILE: &str = "reference.json";
+const REFERENCE_NAME: &str = "reference";
 
 pub struct Explanation<C: Composition> {
     state_store: C::StateStore,
@@ -58,7 +58,7 @@ fn root_presence(node: &ReferenceNode) -> bool {
 impl<C: Composition> Explanation<C> {
     pub fn try_explain(&self, request: &ExplanationRequest) -> Result<ExplanationOutcome, Error> {
         let generation = self.try_resolve_generation(request)?;
-        let path = format!("{generation}/{REFERENCE_FILE}");
+        let path = format!("{generation}/{REFERENCE_NAME}");
         let reference = self
             .reference_source
             .try_read_reference(&path)
@@ -146,7 +146,7 @@ mod tests {
 
     use super::*;
     use crate::fixture::composition::CompositionFixture;
-    use crate::fixture::reference_source::ReferenceSourceFixture;
+    use crate::fixture::source::reference::ReferenceSourceFixture;
     use crate::fixture::state_store::StateStoreFixture;
 
     const MACHINE_GENERATION: &str = "/nix/store/machine-generation";
@@ -165,7 +165,6 @@ mod tests {
             description: None,
             settings: Vec::new(),
             dependencies: Vec::new(),
-            receivers: Vec::new(),
         })
     }
 
@@ -210,7 +209,7 @@ mod tests {
         let current_generation = format!("{MACHINE_GENERATION}/flavors/desktop");
         state_store.insert_current_generation(&current_generation);
         let mut reference_source = ReferenceSourceFixture::default();
-        let path = format!("{MACHINE_GENERATION}/reference.json");
+        let path = format!("{MACHINE_GENERATION}/reference");
         let reference = reference();
         reference_source.insert_reference(&path, reference);
         Explanation::from(ExplanationParts {
@@ -336,8 +335,8 @@ mod tests {
         let outcome = explanation.try_explain(&request);
 
         let expectation = Err(Error::Explanation {
-            description: "/nix/store/other-generation/reference.json: \
-                          /nix/store/other-generation/reference.json is absent"
+            description: "/nix/store/other-generation/reference: \
+                          /nix/store/other-generation/reference is absent"
                 .to_owned(),
         });
         assert_eq!(outcome, expectation);

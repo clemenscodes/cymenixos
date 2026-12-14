@@ -1,15 +1,21 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    concatStringsSep
+    elem
+    elemAt
     filter
     head
+    length
     isString
     match
     readFile
     split
-    tail
     ;
   inherit (cymenixos) permission;
   rule_lines = split "\n" (readFile ../foreign_code/sunshine.rules);
@@ -22,6 +28,7 @@ let
   quiet = {
     graphics = { };
     region = { };
+    secrets = fixture.secret_placements;
   };
   graphics_variables = {
     name = "GBM_BACKENDS_PATH";
@@ -40,7 +47,7 @@ let
   two_graphics = graphics // {
     second.session_variables = [ (library_variables "nvidia") ];
   };
-  region_of = code: {
+  stated_region = code: {
     language = {
       inherit code;
       locale = "${code}_DE.UTF-8";
@@ -50,63 +57,124 @@ let
   region_implementation =
     region: exception:
     text_sunshine.implementation {
-      node.region = exception;
-      settings.state = null;
+      settings = {
+        region = exception;
+        web_interface = null;
+        pairing = null;
+      };
       dependencies = {
         login = session_login;
-        inherit audio region;
+        inherit region;
+        realizations.audio = audio_offers audio;
         graphics = { };
+        secrets = fixture.secret_placements;
       };
-      contributions = [ ];
     };
+  root_service =
+    root_offers:
+    head
+      (head
+        (sunshine.implementation {
+          settings = {
+            region = { };
+            web_interface = null;
+            pairing = null;
+          };
+          dependencies = {
+            login = session_login;
+            realizations = {
+              audio = audio_offers audio;
+              root = root_offers;
+            };
+            inherit graphics;
+            region = { };
+            secrets = fixture.secret_placements;
+          };
+        }).interface.realization.services
+      ).services;
+  root_offer = path: session_variables: {
+    inherit path;
+    entry_names = { };
+    value = { inherit session_variables; };
+  };
+  root_environment =
+    (root_service [
+      (root_offer
+        [ "flavors" "desktop" "hardware" "peripherals" "printing" ]
+        [
+          {
+            name = "CUPS_DATADIR";
+            value = "/usr/share/cups";
+          }
+        ]
+      )
+      (root_offer
+        [ "flavors" "desktop" "hardware" "graphics" "card" ]
+        [ graphics_variables ]
+      )
+    ]).invocation.environment;
   graphics_service =
     stated_graphics:
     head
       (head
         (sunshine.implementation {
-          node.region = { };
-          settings.state = null;
+          settings = {
+            region = { };
+            web_interface = null;
+            pairing = null;
+          };
           dependencies = {
             login = session_login;
-            inherit audio;
+            realizations.audio = audio_offers audio;
             graphics = stated_graphics;
             region = { };
+            secrets = fixture.secret_placements;
           };
-          contributions = [ ];
-        }).contributions
-      ).value.services;
-  configuration_steps =
+        }).interface.realization.services
+      ).services;
+  configuration_target = "/var/lib/sunshine/.config/sunshine/sunshine.conf";
+  configuration_invocations =
     outcome:
     let
-      configuration_presence = step: step.name == "remote_desktop_configuration";
+      configuration_presence =
+        invocation: elem configuration_target (invocation_texts invocation);
     in
-    filter configuration_presence (hierarchy_steps outcome);
+    filter configuration_presence (transition_invocations outcome);
   configuration_text =
     outcome:
     let
-      configuration_step = head (configuration_steps outcome);
-      source = head (
-        tail (tail (tail (tail configuration_step.invocation.arguments)))
-      );
+      configuration_invocation = head (configuration_invocations outcome);
     in
-    source.text;
+    elemAt (invocation_texts configuration_invocation) 4;
+  audio_offer = user: value: {
+    path = [
+      "preferences"
+      user
+      "session"
+      "audio"
+    ];
+    entry_names = { inherit user; };
+    inherit value;
+  };
+  audio_offers =
+    sockets: cymenixos.packages.lib.mapAttrsToList audio_offer sockets;
   audio.alice.socket = {
     protocol = "pulseaudio";
     path = "pulse/native";
   };
-  session_login.presence = {
-    device_marker = "uaccess";
-    inherit account_program;
-  };
+  session_login.presence = { inherit account_program; };
   login_implementation =
     login:
     sunshine.implementation {
-      node.region = { };
-      settings.state = null;
-      dependencies = quiet // {
-        inherit login audio;
+      settings = {
+        region = { };
+        web_interface = null;
+        pairing = null;
       };
-      contributions = [ ];
+      dependencies = quiet // {
+        inherit login;
+        realizations.audio = audio_offers audio;
+      };
       collection = { };
       entries = { };
       manifest = { };
@@ -114,33 +182,77 @@ let
     };
   implementation = login_implementation session_login;
   stated_implementation = sunshine.implementation {
-    node.region = { };
-    settings.state = {
-      state_file = "/run/secrets/sunshine/state";
-      certificate_file = "/run/secrets/sunshine/certificate";
-      key_file = "/run/secrets/sunshine/key";
+    settings = {
+      region = { };
+      web_interface = null;
+    };
+    settings.pairing = {
+      state = fixture.secret;
+      certificate = fixture.secret;
+      key = fixture.secret;
     };
     dependencies = quiet // {
       login = session_login;
-      inherit audio;
+      realizations.audio = audio_offers audio;
     };
-    contributions = [ ];
     collection = { };
     entries = { };
     manifest = { };
     context = { };
   };
-  placement_record = step: {
-    inherit (step) name predecessors;
-    arguments = map (argument: argument.text) step.invocation.arguments;
+  invocation_texts =
+    invocation: map (argument: argument.text) invocation.arguments;
+  invocation_target =
+    invocation:
+    let
+      texts = invocation_texts invocation;
+    in
+    elemAt texts (length texts - 1);
+  secret_placement =
+    invocation:
+    let
+      texts = invocation_texts invocation;
+    in
+    length texts == 6 && match "/run/secrets/.*" (elemAt texts 4) != null;
+  last_invocation = invocations: elemAt invocations (length invocations - 1);
+  transition_invocations =
+    outcome: (head outcome.interface.realization.root).phases.transition;
+  credential_implementation = sunshine.implementation {
+    settings = {
+      region = { };
+      pairing = null;
+    };
+    settings.web_interface = {
+      account = "alice";
+      password = fixture.secret;
+    };
+    dependencies = quiet // {
+      login = session_login;
+      realizations.audio = audio_offers audio;
+    };
+    collection = { };
+    entries = { };
+    manifest = { };
+    context = { };
   };
-  hierarchy_steps =
-    outcome:
-    (head (
-      filter (
-        c: concatStringsSep "." c.receiver.path == "flavors.base.hierarchy"
-      ) outcome.contributions
-    )).value.steps.transition;
+  unclaimed_implementation = sunshine.implementation {
+    settings = {
+      region = { };
+      pairing = null;
+    };
+    settings.web_interface = {
+      account = "alice";
+      password = fixture.unclaimed_secret;
+    };
+    dependencies = quiet // {
+      login = session_login;
+      realizations.audio = audio_offers audio;
+    };
+    collection = { };
+    entries = { };
+    manifest = { };
+    context = { };
+  };
   foreign_audio = audio // {
     bob.socket = {
       protocol = "jack";
@@ -148,13 +260,15 @@ let
     };
   };
   foreign_implementation = sunshine.implementation {
-    node.region = { };
-    settings.state = null;
+    settings = {
+      region = { };
+      web_interface = null;
+      pairing = null;
+    };
     dependencies = quiet // {
       login = session_login;
-      audio = foreign_audio;
+      realizations.audio = audio_offers foreign_audio;
     };
-    contributions = [ ];
     collection = { };
     entries = { };
     manifest = { };
@@ -164,14 +278,17 @@ let
     (head
       (head
         (text_sunshine.implementation {
-          node.region = { };
-          settings.state = null;
+          settings = {
+            region = { };
+            web_interface = null;
+            pairing = null;
+          };
           dependencies = quiet // {
             login = session_login;
-            audio = foreign_audio;
+            realizations.audio = audio_offers foreign_audio;
           };
-        }).contributions
-      ).value.services
+        }).interface.realization.services
+      ).services
     ).invocation.program;
   text_packages = {
     acl = "/acl";
@@ -189,40 +306,38 @@ let
     };
   };
   text_implementation = text_sunshine.implementation {
-    node.region = { };
-    settings.state = null;
+    settings = {
+      region = { };
+      web_interface = null;
+      pairing = null;
+    };
     dependencies = quiet // {
       login = session_login;
-      inherit audio;
+      realizations.audio = audio_offers audio;
     };
   };
-  text_service = head (head text_implementation.contributions).value.services;
+  text_service = head (head text_implementation.interface.realization.services)
+    .services;
   sound_text = text_service.invocation.program;
-  receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  contribution_value =
-    receiver:
-    let
-      receiver_presence = contribution: receiver_name contribution == receiver;
-    in
-    (head (filter receiver_presence implementation.contributions)).value;
-  hierarchy = contribution_value "flavors.base.hierarchy";
-  firewall_work = contribution_value "flavors.network.protection.firewall";
-  service = head (contribution_value "flavors.startup.init").services;
-  inherit (contribution_value "flavors.security.authorization") needs;
-  step = head hierarchy.steps.transition;
+  realization_value =
+    channel: head implementation.interface.realization.${channel};
+  root_work = realization_value "root";
+  firewall_work = realization_value "firewall";
+  service = head (realization_value "services").services;
+  inherit (realization_value "authorization") needs;
+  state_invocation = head root_work.phases.transition;
   argument_text = argument: argument.text;
   need_summary = need: {
-    service_identity = need.principal.name;
+    service_account = need.principal.name;
     inherit (need) actions mechanisms;
     kind_name = need.resource.kind.name;
     inherit (need.resource.kind) escalations;
   };
   need_errors =
     authorization: permission.need.errors { inherit authorization needs; };
-  acknowledged_authorization.service_identities.sunshine.acknowledgement =
+  acknowledged_authorization.service_accounts.sunshine.acknowledgement =
     permission.acknowledgement.machine_authority;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
-  remote_desktop.remote.desktop.adapter = "sunshine";
+  remote_desktop.remote.desktop.adapter = [ "sunshine" ];
   machine_errors =
     security:
     (fixture.machine {
@@ -236,7 +351,7 @@ let
   absence = kind_name: action_name: {
     variant = "acknowledgement_absence";
     path = [
-      "service_identities"
+      "service_accounts"
       "sunshine"
       "acknowledgement"
     ];
@@ -245,50 +360,114 @@ let
 in
 [
   {
-    name = "a sunshine keeps no state of its own unless its settings name one";
-    outcome = map (step: step.name) (hierarchy_steps implementation);
-    expectation = [ "remote_desktop_state" ];
-  }
-  {
-    name = "a stated state of sunshine places its state, its certificate and its key for it";
-    outcome = map placement_record (tail (hierarchy_steps stated_implementation));
+    name = "the state, the certificate and the key of the pairing of a sunshine are its secrets";
+    outcome = (head stated_implementation.interface.realization.secrets).secrets;
     expectation = [
       {
-        name = "remote_desktop_state_file";
-        predecessors = [ "remote_desktop_state" ];
-        arguments = [
-          "-D"
-          "--owner=sunshine"
-          "--group=sunshine"
-          "--mode=0600"
-          "/run/secrets/sunshine/state"
-          "/var/lib/sunshine/.config/sunshine/sunshine_state.json"
-        ];
+        name = "sunshine/state";
+        source = fixture.secret;
+        owner = null;
       }
       {
-        name = "remote_desktop_certificate";
-        predecessors = [ "remote_desktop_state" ];
-        arguments = [
-          "-D"
-          "--owner=sunshine"
-          "--group=sunshine"
-          "--mode=0600"
-          "/run/secrets/sunshine/certificate"
-          "/var/lib/sunshine/.config/sunshine/credentials/cacert.pem"
-        ];
+        name = "sunshine/certificate";
+        source = fixture.secret;
+        owner = null;
       }
       {
-        name = "remote_desktop_key";
-        predecessors = [ "remote_desktop_state" ];
-        arguments = [
-          "-D"
-          "--owner=sunshine"
-          "--group=sunshine"
-          "--mode=0600"
-          "/run/secrets/sunshine/key"
-          "/var/lib/sunshine/.config/sunshine/credentials/cakey.pem"
-        ];
+        name = "sunshine/key";
+        source = fixture.secret;
+        owner = null;
       }
+    ];
+  }
+  {
+    name =
+      "a password of the web interface that no adapter of the secrets claims is an error at its"
+      + " setting";
+    outcome = map (stated_error: stated_error.path) unclaimed_implementation.errors;
+    expectation = [
+      [
+        "adapters"
+        "sunshine"
+        "web_interface"
+        "password"
+      ]
+    ];
+  }
+  {
+    name = "the account of the web interface of sunshine takes its password from its secret";
+    outcome = {
+      inherit (head credential_implementation.interface.realization.secrets) secrets;
+      credentials =
+        let
+          invocation = last_invocation (transition_invocations credential_implementation);
+        in
+        {
+          program = baseNameOf invocation.program;
+          arguments = invocation_texts invocation;
+        };
+    };
+    expectation = {
+      secrets = [
+        {
+          name = "sunshine/web_interface_password";
+          source = fixture.secret;
+          owner = null;
+        }
+      ];
+      credentials = {
+        program = "sunshine-credentials";
+        arguments = [
+          configuration_target
+          "alice"
+        ];
+      };
+    };
+  }
+  {
+    name =
+      "a sunshine owns its writable state and its configuration and keeps no state of its own"
+      + " unless its settings name one";
+    outcome = map invocation_target (transition_invocations implementation);
+    expectation = [
+      "/var/lib/sunshine"
+      "/var/lib/sunshine/.config"
+      "/var/lib/sunshine/.config/sunshine"
+      "/var/lib/sunshine/.config/sunshine/credentials"
+      "/var/lib/sunshine"
+      configuration_target
+    ];
+  }
+  {
+    name = "a stated pairing of sunshine places its state, its certificate and its key for it";
+    outcome = map invocation_texts (
+      filter secret_placement (transition_invocations stated_implementation)
+    );
+    expectation = [
+      [
+        "-D"
+        "--owner=sunshine"
+        "--group=sunshine"
+        "--mode=0600"
+        "/run/secrets/sunshine/state"
+        "/var/lib/sunshine/.config/sunshine/sunshine_state.json"
+      ]
+      [
+        "-D"
+        "--owner=sunshine"
+        "--group=sunshine"
+        "--mode=0600"
+        "/run/secrets/sunshine/certificate"
+        "/var/lib/sunshine/.config/sunshine/credentials/cacert.pem"
+      ]
+      [
+        "-D"
+        "--owner=sunshine"
+        "--group=sunshine"
+        "--mode=0600"
+        "/run/secrets/sunshine/key"
+        "/var/lib/sunshine/.config/sunshine/credentials/cakey.pem"
+      ]
     ];
   }
   {
@@ -376,49 +555,67 @@ in
     expectation = "/mesa/lib:/nvidia/lib";
   }
   {
-    name = "a sunshine reads no file of the hierarchy for its environment";
+    name =
+      "the daemon of a sunshine receives every session variable the root of its flavor offers,"
+      + " such as one of cups, and a variable its graphics offer in the root too only once";
+    outcome = {
+      inherit (root_environment) CUPS_DATADIR GBM_BACKENDS_PATH;
+    };
+    expectation = {
+      CUPS_DATADIR = "/usr/share/cups";
+      GBM_BACKENDS_PATH = "/usr/lib/gbm";
+    };
+  }
+  {
+    name = "a sunshine reads no file of the root for its environment";
     outcome = match ".*/etc/environment.*" sound_text;
     expectation = null;
   }
   {
     name = "a sunshine writes the language of the region of its users into its configuration";
     outcome = configuration_text (
-      region_implementation { alice = region_of "de"; } { }
+      region_implementation { alice = stated_region "de"; } { }
     );
     expectation = "locale = de\n";
   }
   {
     name = "a stated language of the region of a remote desktop reaches its configuration";
     outcome = configuration_text (
-      region_implementation { alice = region_of "de"; } { language.code = "fr"; }
+      region_implementation { alice = stated_region "de"; } { language.code = "fr"; }
     );
     expectation = "locale = fr\n";
   }
   {
     name = "a declined region keeps the language sunshine has by default";
-    outcome = configuration_steps (
-      region_implementation { alice = region_of "de"; } { presence = "absence"; }
+    outcome = configuration_text (
+      region_implementation { alice = stated_region "de"; } null
     );
-    expectation = [ ];
+    expectation = "";
   }
   {
     name = "users of different languages keep the language sunshine has by default";
-    outcome = configuration_steps (
+    outcome = configuration_text (
       region_implementation {
-        alice = region_of "de";
-        bob = region_of "fr";
+        alice = stated_region "de";
+        bob = stated_region "fr";
       } { }
     );
-    expectation = [ ];
+    expectation = "";
   }
   {
-    name = "a sunshine places its configuration before its state";
-    outcome = map (step: step.name) (
-      hierarchy_steps (region_implementation { alice = region_of "de"; } { })
+    name = "a sunshine creates its state before it places its configuration";
+    outcome = map invocation_target (
+      transition_invocations (
+        region_implementation { alice = stated_region "de"; } { }
+      )
     );
     expectation = [
-      "remote_desktop_state"
-      "remote_desktop_configuration"
+      "/var/lib/sunshine"
+      "/var/lib/sunshine/.config"
+      "/var/lib/sunshine/.config/sunshine"
+      "/var/lib/sunshine/.config/sunshine/credentials"
+      "/var/lib/sunshine"
+      configuration_target
     ];
   }
   {
@@ -451,15 +648,17 @@ in
     expectation = [ true ];
   }
   {
-    name = "a sunshine contributes to six receivers";
-    outcome = map receiver_name implementation.contributions;
+    name = "a sunshine offers its realization in eight channels";
+    outcome = attrNames implementation.interface.realization;
     expectation = [
-      "flavors.startup.init"
-      "flavors.security.authorization"
-      "flavors.network.protection.firewall"
-      "flavors.hardware.devices"
-      "flavors.startup.initramfs"
-      "flavors.base.hierarchy"
+      "authorization"
+      "devices"
+      "early"
+      "firewall"
+      "probes"
+      "root"
+      "secrets"
+      "services"
     ];
   }
   {
@@ -467,7 +666,7 @@ in
     outcome = map need_summary needs;
     expectation = [
       {
-        service_identity = "sunshine";
+        service_account = "sunshine";
         kind_name = "graphics";
         actions = [ "capture" ];
         escalations = [ "capture" ];
@@ -477,7 +676,7 @@ in
         ];
       }
       {
-        service_identity = "sunshine";
+        service_account = "sunshine";
         kind_name = "input_devices";
         actions = [ "read" ];
         escalations = [ "read" ];
@@ -487,7 +686,7 @@ in
         ];
       }
       {
-        service_identity = "sunshine";
+        service_account = "sunshine";
         kind_name = "input_device_creation";
         actions = [ "create" ];
         escalations = [ "create" ];
@@ -497,14 +696,14 @@ in
         ];
       }
       {
-        service_identity = "sunshine";
+        service_account = "sunshine";
         kind_name = "network";
         actions = [ "listen" ];
         escalations = [ ];
         mechanisms = [ "firewall_opening" ];
       }
       {
-        service_identity = "sunshine";
+        service_account = "sunshine";
         kind_name = "audio";
         actions = [ "use" ];
         escalations = [ ];
@@ -530,38 +729,44 @@ in
     name = "an absent acknowledgement of sunshine has the text of the rule";
     outcome = cymenixos.error.description (head (need_errors { }));
     expectation =
-      "service_identities.sunshine.acknowledgement: action capture of "
+      "service_accounts.sunshine.acknowledgement: action capture of "
       + "resource kind graphics equals the authority of the machine, no "
       + "acknowledgement";
   }
   {
-    name = "a machine with sunshine and no authorization is a delivery absence";
+    name =
+      "a machine with sunshine and no authorization is an error at the realization of its"
+      + " needs and of those of the login";
     outcome = machine_errors { };
     expectation = [
       {
-        variant = "delivery_absence";
+        variant = "type_mismatch";
         path = [
           "flavors"
           "console"
           "network"
           "remote"
           "desktop"
-          "contributions"
-          1
+          "adapters"
+          "sunshine"
+          "realization"
+          "authorization"
         ];
-        key = "flavors.(flavor).security.authorization";
+        expectation = "a selected adapter that reads the channel authorization";
+        finding = "none";
       }
       {
-        variant = "delivery_absence";
+        variant = "type_mismatch";
         path = [
           "flavors"
           "console"
           "session"
           "login"
-          "contributions"
-          4
+          "realization"
+          "authorization"
         ];
-        key = "flavors.(flavor).security.authorization";
+        expectation = "a selected adapter that reads the channel authorization";
+        finding = "none";
       }
     ];
   }
@@ -570,7 +775,7 @@ in
     outcome = machine_errors {
       authorization = {
         adapter = "polkit";
-        inherit (acknowledged_authorization) service_identities;
+        inherit (acknowledged_authorization) service_accounts;
       };
     };
     expectation = [ ];
@@ -596,6 +801,7 @@ in
         "--ambient-caps=+sys_admin"
         "--"
         "${cymenixos.packages.sunshine}/bin/sunshine"
+        configuration_target
       ];
       environment.HOME = "/var/lib/sunshine";
     };
@@ -649,14 +855,14 @@ in
   }
   {
     name = "a sunshine hands the device manager its rules of uinput and uhid";
-    outcome = map (
-      derivation: derivation.name
-    ) (contribution_value "flavors.hardware.devices").rules.derivations;
+    outcome =
+      map (derivation: derivation.name)
+        (realization_value "devices").rules.derivations;
     expectation = [ "sunshine-udev-rules" ];
   }
   {
     name = "a sunshine loads the modules of uinput and uhid at the start";
-    outcome = (contribution_value "flavors.startup.initramfs").modules.start;
+    outcome = (realization_value "early").modules.start;
     expectation = [
       "uinput"
       "uhid"
@@ -664,7 +870,7 @@ in
   }
   {
     name = "a sunshine keeps its account in the groups of input and graphics";
-    outcome = hierarchy.service_accounts;
+    outcome = root_work.service_accounts;
     expectation = [
       {
         name = "sunshine";
@@ -684,15 +890,12 @@ in
     expectation = [ ];
   }
   {
-    name = "a sunshine creates its home after the activation";
+    name = "a sunshine creates its home in the transition";
     outcome = {
-      inherit (step) name predecessors;
-      program = baseNameOf step.invocation.program;
-      arguments = map argument_text step.invocation.arguments;
+      program = baseNameOf state_invocation.program;
+      arguments = map argument_text state_invocation.arguments;
     };
     expectation = {
-      name = "remote_desktop_state";
-      predecessors = [ "activation" ];
       program = "install";
       arguments = [
         "--directory"
@@ -702,5 +905,37 @@ in
         "/var/lib/sunshine"
       ];
     };
+  }
+  {
+    name =
+      "a sunshine reads the login, the graphics of its flavor, the region of every user of"
+      + " its flavor, the sound every user offers in the channel audio and the secrets";
+    outcome = attrNames sunshine.dependencies;
+    expectation = [
+      "graphics"
+      "login"
+      "realizations"
+      "region"
+      "secrets"
+    ];
+  }
+  {
+    name = "a sunshine states its pairing, its web interface and the exception of the region";
+    outcome = attrNames sunshine.settings.fields;
+    expectation = [
+      "pairing"
+      "region"
+      "web_interface"
+    ];
+  }
+  {
+    name = "a sunshine may decline the region of its users";
+    outcome = map (stated_error: stated_error.variant) (
+      cymenixos.type.errors {
+        type = sunshine.settings;
+        value.region = null;
+      }
+    );
+    expectation = [ ];
   }
 ]

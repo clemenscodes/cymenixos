@@ -5,7 +5,6 @@ let
   inherit (lib) getExe optional;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -17,10 +16,8 @@ in
 adapter {
   port = desktop.capture.colors;
   name = "hyprpicker";
-  receivers = [
-    desktop
-    ports.preferences
-  ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   settings = structure "hyprpicker" {
     package = field type.derivation { default = packages.hyprpicker; };
   };
@@ -29,17 +26,16 @@ adapter {
     let
       inherit (node) chords clipboard format;
       inherit (settings) package;
-      copy_presence = clipboard == "clipboard_presence";
-      arguments = [ "--format=${format}" ] ++ optional copy_presence "--autocopy";
+      arguments = [ "--format=${format}" ] ++ optional clipboard "--autocopy";
       command = concatStringsSep " " ([ (getExe package) ] ++ arguments);
       binding = chord: { inherit chord command; };
       key_bindings = optional (chords.picking != null) (binding chords.picking);
-      programs = [ package ] ++ optional copy_presence wl-clipboard;
+      programs = [ package ] ++ optional clipboard wl-clipboard;
     in
     {
-      contributions = [
-        (contribution desktop { inherit key_bindings; })
-        (contribution ports.preferences { inherit programs; })
-      ];
+      interface = {
+        inherit key_bindings;
+        realization.home = [ { inherit programs; } ];
+      };
     };
 }

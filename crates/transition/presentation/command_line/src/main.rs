@@ -2,6 +2,7 @@ mod arguments;
 mod composition;
 mod explanation_lines;
 mod program;
+mod report_lines;
 
 use std::ffi::OsStr;
 use std::path::Path;
@@ -30,13 +31,6 @@ fn main() -> ExitCode {
     let arguments = Arguments::parse();
     match arguments.command().clone() {
         Command::Transition(request) => program::Program::from(request).exit_code(),
-        Command::Plan(plan_arguments) => {
-            plan_presentation_command_line::program::Program::from(plan_arguments).exit_code()
-        }
-        Command::KernelLog(kernel_log_arguments) => {
-            plan_presentation_command_line::kernel_log::KernelLog::from(kernel_log_arguments)
-                .exit_code()
-        }
         Command::Lighting(lighting_arguments) => {
             lighting_presentation_command_line::program::Program::from(lighting_arguments)
                 .exit_code()

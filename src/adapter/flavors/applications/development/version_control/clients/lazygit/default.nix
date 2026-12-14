@@ -3,7 +3,6 @@ let
   inherit (cymenixos)
     account_home
     adapter
-    contribution
     packages
     ports
     structure
@@ -25,8 +24,6 @@ let
     optional
     ;
   inherit (structure) field list_field;
-  inherit (ports) preferences;
-  inherit (ports.flavors.session) shell;
   configuration_path = ".config/lazygit/config.yml";
   template = readFile ./foreign_code/config.yml;
   theme_template = readFile ./foreign_code/theme.yml;
@@ -99,7 +96,7 @@ let
     else
       default_layouts.time;
   nerd_fonts_version =
-    font: if font != null && font.features.icons == "presence" then "3" else "";
+    font: if font != null && font.features.icons then "3" else "";
   theme_configuration =
     theme:
     writeText "theme.yml" (
@@ -109,10 +106,11 @@ in
 adapter {
   port = ports.flavors.applications.development.version_control.clients;
   name = "lazygit";
-  receivers = [
-    preferences
-    shell
+  realizations = [
+    "home"
+    "shell"
   ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "lazygit" {
     packages = field lazygit_packages { default = { }; };
     shell = field shell_settings { default = { }; };
@@ -179,27 +177,30 @@ adapter {
     {
       errors =
         theme_concern.errors ++ region_concern.errors ++ monospace_concern.errors;
-      interface.default = node.default_client == entries.adapter;
-      interface.application = {
-        command = getExe client;
-        desktop_entry = null;
-        media_types = [ ];
-      };
-      contributions = [
-        (contribution shell {
-          aliases = genAttrs settings.shell.aliases (_: "lazygit");
-          initialization.body.zsh = bindings_text settings.shell.bindings;
-        })
-        (contribution preferences {
-          programs = [ client ];
-          files = [
+      interface = {
+        default_selection = node.default_client == entries.adapter;
+        aliases = genAttrs settings.shell.aliases (_: "lazygit");
+        application = {
+          command = getExe client;
+          media_types = [ ];
+        };
+        realization = {
+          home = [
             {
-              path = configuration_path;
-              source = "${configuration}";
+              programs = [ client ];
+              files = [
+                {
+                  path = configuration_path;
+                  source = "${configuration}";
+                }
+              ];
+              session.variables = configuration_variables;
             }
           ];
-          session.variables = configuration_variables;
-        })
-      ];
+          shell = [
+            { initialization.body.z_shell = bindings_text settings.shell.bindings; }
+          ];
+        };
+      };
     };
 }

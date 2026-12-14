@@ -1,7 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    filter
+    attrNames
+    baseNameOf
     head
     match
     parseDrvName
@@ -12,13 +13,10 @@ let
   yielded = pcscd.implementation {
     node = { };
     settings = { };
-    contributions = [ ];
   };
-  receiver_key = contribution: contribution.receiver.key;
-  receiving = key: contribution: receiver_key contribution == key;
-  value_for = key: (head (filter (receiving key) yielded.contributions)).value;
-  init = value_for "flavors.(flavor).startup.init";
-  hierarchy = value_for "flavors.(flavor).base.hierarchy";
+  value_for = channel: head yielded.interface.realization.${channel};
+  init = value_for "services";
+  root_work = value_for "root";
   store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
   package_name = program: (parseDrvName (store_name "${program}")).name;
   daemon = (head init.services).invocation;
@@ -39,18 +37,23 @@ in
     expectation = [ ];
   }
   {
-    name = "pcscd contributes to the init, the authorization and the hierarchy";
-    outcome = map receiver_key yielded.contributions;
+    name = "pcscd offers its realization in the channels services, authorization and root";
+    outcome = attrNames yielded.interface.realization;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).base.hierarchy"
+      "authorization"
+      "root"
+      "services"
     ];
   }
   {
     name = "pcscd shares every card among the programs as a daemon";
-    outcome = yielded.interface;
-    expectation.access = "shared_daemon";
+    outcome = yielded.interface.access;
+    expectation = "shared_daemon";
+  }
+  {
+    name = "pcscd offers the card server of the package as its standalone server";
+    outcome = baseNameOf yielded.interface.standalone_server;
+    expectation = "card-server";
   }
   {
     name = "pcscd is a service of the init named pcscd";
@@ -68,18 +71,18 @@ in
     expectation = true;
   }
   {
-    name = "pcscd hands the hierarchy its run directory";
-    outcome = hierarchy.directories;
+    name = "pcscd offers the root its run directory";
+    outcome = root_work.directories;
     expectation = [ { path = "/run/pcscd"; } ];
   }
   {
     name = "pcscd leaves the configuration of scdaemon to the key agent";
-    outcome = hierarchy ? configuration_files;
+    outcome = root_work ? configuration_files;
     expectation = false;
   }
   {
     name = "pcscd realizes the use of a smart card through the actions of pcsc-lite";
-    outcome = (value_for "flavors.(flavor).security.authorization").realizations;
+    outcome = (value_for "authorization").realizations;
     expectation = [
       {
         resource_name = "smart_card";
@@ -92,8 +95,8 @@ in
     ];
   }
   {
-    name = "pcscd hands the hierarchy the packages pcsclite and ccid";
-    outcome = map package_name hierarchy.programs;
+    name = "pcscd offers the root the packages pcsclite and ccid";
+    outcome = map package_name root_work.programs;
     expectation = [
       "pcsclite-with-polkit"
       "ccid"
@@ -101,8 +104,7 @@ in
   }
   {
     name = "pcscd queries polkit, whose actions the authorization receives";
-    outcome = map package_name (value_for "flavors.(flavor).security.authorization")
-    .providers;
+    outcome = map package_name (value_for "authorization").providers;
     expectation = [ "pcsclite-with-polkit" ];
   }
 ]

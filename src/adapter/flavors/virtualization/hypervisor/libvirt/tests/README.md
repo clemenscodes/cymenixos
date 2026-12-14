@@ -7,7 +7,7 @@ machine with their path, the providers of its actions, the realizations of the u
 administration of the hypervisor by those actions and the absence of any group that administers
 it, the account of the
 emulator, its files of configuration, the links to the descriptions of the firmware, rewritten for the emulator of its settings, and of
-the backends, the openings of the firewall on `virbr0`, the step
+the backends, the openings of the firewall on `virbr0`, the invocation
 that places its definitions, the hook of QEMU that runs the hooks of other ports and changes with
 them, and the error of a hypervisor of the accounts that receives hooks. It also checks the values
 of the settings that must not be expressible.

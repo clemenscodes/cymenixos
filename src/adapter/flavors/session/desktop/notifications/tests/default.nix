@@ -30,8 +30,8 @@ in
 [
   {
     name = "the center of the notifications of a flavor is an option";
-    outcome = notifications.presence.name;
-    expectation = "option";
+    outcome = notifications.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the adapter of the notifications needs an activation";
@@ -58,13 +58,13 @@ in
     outcome = filled_settings;
     expectation = {
       position = {
-        horizontal = "right";
-        vertical = "top";
+        horizontal_alignment = "right";
+        vertical_alignment = "top";
       };
       expiry = {
-        low.milliseconds = 5000;
-        normal.milliseconds = 10000;
-        critical = null;
+        low_urgency.milliseconds = 5000;
+        normal_urgency.milliseconds = 10000;
+        critical_urgency = null;
       };
       popup.width = 500;
       transition.milliseconds = 200;
@@ -72,12 +72,12 @@ in
   }
   {
     name = "the position of the notifications is a side of the screen, never a corner";
-    outcome = errors { position.horizontal = "top_left"; };
+    outcome = errors { position.horizontal_alignment = "top_left"; };
     expectation = [ "type_mismatch" ];
   }
   {
     name = "an expiry of the notifications is a duration, never a count of seconds";
-    outcome = errors { expiry.normal = 10; };
+    outcome = errors { expiry.normal_urgency = 10; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -98,10 +98,6 @@ in
       "fonts.text" = {
         variant = "option";
         key = "flavors.(flavor).appearance.fonts.text";
-      };
-      panels = {
-        variant = "map";
-        key = "flavors.(flavor).session.desktop.panel";
       };
     };
   }

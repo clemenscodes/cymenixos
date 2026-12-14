@@ -11,7 +11,6 @@ let
     };
     flavors = {
       startup.initramfs.key = "flavors.(flavor).startup.initramfs";
-      base.hierarchy.key = "flavors.(flavor).base.hierarchy";
     };
   };
   lib = {
@@ -28,14 +27,15 @@ let
       };
     };
   };
-  identifier = cymenixos.storage.identifiers.partition {
-    serial = "S6B0NL0W000001";
-    pool = "system";
-    partition = "root";
-  };
+  identifier =
+    cymenixos.tree.families."system/storage/pools/disk_identifiers".partition
+      {
+        serial = "S6B0NL0W000001";
+        pool = "system";
+        partition = "root";
+      };
   plain_device = {
     path = "PARTUUID=${identifier}";
-    step = null;
   };
   outcome =
     encryption:
@@ -79,22 +79,22 @@ in
   }
   {
     name = "the btrfs the root of the storage names mounts at /";
-    outcome = (outcome "plaintext").interface.mount_point;
+    outcome = (outcome false).interface.mount_point;
     expectation = "/";
   }
   {
     name = "a plaintext partition is formatted btrfs on the device of its pool";
-    outcome = (outcome "plaintext").interface.device;
+    outcome = (outcome false).interface.device;
     expectation = "PARTUUID=${identifier}";
   }
   {
     name = "a ciphertext partition is formatted btrfs on the device the unlocking opens";
-    outcome = (outcome "ciphertext").interface.device;
+    outcome = (outcome true).interface.device;
     expectation = "/dev/mapper/system-root";
   }
   {
     name = "a plaintext partition yields no error";
-    outcome = (outcome "plaintext").errors or [ ];
+    outcome = (outcome false).errors or [ ];
     expectation = [ ];
   }
 ]

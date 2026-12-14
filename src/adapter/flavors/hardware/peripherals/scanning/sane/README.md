@@ -11,3 +11,7 @@ read and write every device a backend matches through an ACL. The file `net.conf
 `net` names no host, and the programs of `sane-backends`, such as `scanimage`, appear below
 `/usr/bin`. Every activation creates `/var/lock/sane`, owned by the group `scanner` with mode
 `0770`, where the backends lock their devices.
+
+It is built for the interface `linux` of the system, which it states in its `kernel_interfaces`, and
+offers its realization in the channels `devices` and `root` of that interface, each a list of values
+in the structure of its channel.

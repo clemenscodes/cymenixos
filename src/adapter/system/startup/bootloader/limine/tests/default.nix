@@ -18,20 +18,27 @@ let
         value = { };
       };
     }).interface;
+  boot_offer = value: {
+    path = [ "provider" ];
+    entry_names = { };
+    inherit value;
+  };
   flavor_dependencies = themes: {
+    realizations.boot = [ ];
     flavors.settings.default_flavor = "desktop";
     inherit themes;
     fonts.monospace = { };
   };
   arguments = start: mount_point: {
     node = {
+      files.retention = null;
+      menu.timeout = 0;
+    };
+    settings = {
       files = {
         directory = "${mount_point}/cymenixos";
         inherit mount_point;
       };
-      menu.timeout = 0;
-    };
-    settings = {
       efi_system = {
         pool = "system";
         partition = "boot";
@@ -45,52 +52,65 @@ let
         value = { };
       };
     };
-    contributions = [
-      {
-        file_systems = [
-          {
-            inherit mount_point;
-            root = "";
-            mount_plan = "start";
-            firmware_drivers = [ ];
-            entries = {
-              pool = "system";
-              partition = "boot";
-            };
-          }
-        ];
-      }
-    ];
     dependencies = flavor_dependencies { } // {
       firmware = { inherit start; };
+      realizations.boot = map boot_offer (boot_values mount_point);
     };
   };
+  boot_values = mount_point: [
+    {
+      file_systems = [
+        {
+          inherit mount_point;
+          root = "";
+          mount_stage = "start";
+          firmware_drivers = [ ];
+          entries = {
+            pool = "system";
+            partition = "boot";
+          };
+        }
+      ];
+    }
+  ];
+  bootloader_view =
+    result:
+    result
+    // {
+      interface = builtins.head result.interface.realization.bootloader;
+    };
   outcome =
-    start: mount_point: limine.implementation (arguments start mount_point);
+    start: mount_point:
+    bootloader_view (limine.implementation (arguments start mount_point));
   efi_arguments = arguments "efi_application" "/boot";
   efi_outcome = outcome "efi_application" "/boot";
   measured_outcome = limine.implementation {
-    inherit (efi_arguments) node settings dependencies;
-    contributions = efi_arguments.contributions ++ [
-      { measured_programs = [ "/sealing" ]; }
-    ];
+    inherit (efi_arguments) node settings;
+    dependencies = efi_arguments.dependencies // {
+      realizations.boot = map boot_offer (
+        boot_values "/boot"
+        ++ [ { measured_programs = [ { sealing = "/sealing"; } ]; } ]
+      );
+    };
   };
   inherit (efi_outcome.interface) installation menu;
   theme_header =
     theme: exception:
-    (limine.implementation (
-      efi_arguments
-      // {
-        settings = efi_arguments.settings // {
-          appearance = filling {
-            type = cymenixos.appearance.structures.exception;
-            value = exception;
+    (bootloader_view (
+      limine.implementation (
+        efi_arguments
+        // {
+          settings = efi_arguments.settings // {
+            appearance = filling {
+              type = cymenixos.appearance.structures.exception;
+              value = exception;
+            };
           };
-        };
-        dependencies = efi_arguments.dependencies // {
-          themes.desktop = theme;
-        };
-      }
+          dependencies = efi_arguments.dependencies // {
+            themes.desktop = theme;
+          };
+        }
+      )
     )).interface.menu.header;
   themed_header = theme_header catppuccin_theme;
   translucent_theme = catppuccin_theme // {
@@ -136,12 +156,11 @@ in
   }
   {
     name = "a firmware that reads a menu of GRUB is an error";
-    outcome = map cymenixos.error.description (outcome "grub_configuration" "/boot")
-    .errors;
+    outcome = map cymenixos.error.description (outcome "menu_file" "/boot").errors;
     expectation = [
       (
         "adapter: expected a firmware that starts the boot_sector or an efi_application, "
-        + "found a firmware that starts the grub_configuration"
+        + "found a firmware that starts the menu_file"
       )
     ];
   }
@@ -176,7 +195,7 @@ in
   }
   {
     name = "the absence of the theme in the appearance of limine keeps its own colours";
-    outcome = themed_header { theme.presence = "absence"; };
+    outcome = themed_header { theme = null; };
     expectation = "timeout: 0\n";
   }
   {

@@ -1,15 +1,11 @@
 # Printing
 
 The port `flavors.(flavor).hardware.peripherals.printing`: the print server of a flavor. Its
-`addresses` are those the `server` listens on, `127.0.0.1:631` by default, and those of the
-`clients` it admits, `127.0.0.1` by default. Its `browsing` is `activity`, where the server
-announces its shared printers and finds those of others, as by default, or `inactivity`, and its
-`default_sharing` is the scope of a new printer, the `machine` alone by default or the
-`network`.
+`addresses` are those the `server` listens on and those of the `clients` it admits, each none by
+default, so the adapter keeps the addresses its tool has by default. Its `browsing` is
+true, where the server announces its shared printers and finds those of others, or
+false, and none by default, so the adapter keeps the browsing its tool has by default. Its
+`default_sharing` is the scope of a new printer, the `machine` alone by default or the `network`.
 
-The print server reads the locale of the machine, `flavors.(flavor).identity.locale`, where the
-flavor states one, for the language of its messages and of its web interface and for the size of
-the paper a new printer takes. Its setting `locale` is the exception of the print server, the
-structure `locale_exception` of the core `region`: its `language_tag` and its `paper` replace those
-of the locale, and `locale.presence = "absence"` declines the locale, so the print
-server keeps the defaults of its adapter.
+The port reads nothing of its flavor. What an adapter reads, such as the locale of the machine for
+the language of its messages and the size of its paper, belongs to that adapter.

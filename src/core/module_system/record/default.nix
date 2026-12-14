@@ -56,6 +56,7 @@ let
     integer = item: _: toString item.value;
     boolean = item: _: if item.value then "true" else "false";
     derivation = item: _: text_record item.value.outPath;
+    file = item: _: text_record "${item.value}";
     enumeration = leaf_record;
     entry = leaf_record;
     selection = leaf_record;

@@ -1,14 +1,13 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) attrNames;
   inherit (cymenixos.tree.ports.flavors.session.desktop) authentication;
   marker_name = marker: marker.name;
 in
 [
   {
     name = "the authentication agent of a flavor is an option";
-    outcome = authentication.presence.name;
-    expectation = "option";
+    outcome = authentication.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the adapter of the authentication agent needs an activation";
@@ -31,8 +30,8 @@ in
     expectation = { };
   }
   {
-    name = "the authentication agent offers the prompt of a passphrase";
-    outcome = attrNames authentication.interface.fields;
-    expectation = [ "passphrase_prompt" ];
+    name = "the authentication agent offers its agent, the command a desktop starts";
+    outcome = builtins.attrNames authentication.interface.fields;
+    expectation = [ "agent" ];
   }
 ]

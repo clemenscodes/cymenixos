@@ -1,18 +1,21 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos) filling packages;
   inherit (builtins)
     concatMap
     concatStringsSep
+    head
     lessThan
+    match
     sort
     ;
   inherit (packages) writeText;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     file_source
-    implementation_values
     instance
     machine
     program_names
@@ -73,28 +76,29 @@ let
     '';
   association_file =
     lines: "${writeText "mimeapps.list" (association_text lines)}";
-  assembly_source = assembly: file_source association_path assembly.contributions;
+  assembly_source =
+    assembly: file_source association_path assembly.realization.home;
   outcome_source =
-    outcome: file_source association_path (implementation_values outcome);
+    outcome: file_source association_path outcome.interface.realization.home;
   viewer_machine = machine {
     applications = {
       associations.adapter = "xdg_mime";
     }
     // viewers;
   };
+  role_path = role: "preferences.alice.flavors.console.applications.${role}";
   role_application =
+    role: viewer_machine.outcome.interfaces.${role_path role}.application;
+  role_entry =
     role:
-    let
-      path = "preferences.alice.flavors.console.applications.${role}";
-    in
-    viewer_machine.outcome.interfaces.${path}.application;
+    viewer_machine.outcome.realizations.${role_path role}.applications.desktop_entry;
   claim = desktop_entry: media_type: { inherit desktop_entry media_type; };
   application_claims =
     role:
     let
-      inherit (role_application role) desktop_entry media_types;
+      inherit (role_application role) media_types;
     in
-    map (claim desktop_entry) media_types;
+    map (claim (role_entry role)) media_types;
   viewer_claims = concatMap application_claims [
     "media.player.adapters.mpv"
     "images.viewer.adapters.swayimg"
@@ -127,7 +131,10 @@ let
       office = { };
       viewer = { };
     };
-    files.manager = { };
+    files = {
+      manager = { };
+      sharing = { };
+    };
     games.launchers = { };
     images = {
       editor = { };
@@ -142,21 +149,34 @@ let
       viewer = { };
     };
   };
-  application = desktop_entry: {
-    command = "program";
-    inherit desktop_entry;
+  application = command: {
+    inherit command;
     media_types = [ "image/gif" ];
   };
-  tool = default: desktop_entry: {
-    inherit default;
-    application = application desktop_entry;
+  tool = default_selection: command: {
+    inherit default_selection;
+    application = application command;
   };
-  rivals = absent_roles // {
-    media.player.mpv = tool false "player.desktop";
-    images = absent_roles.images // {
-      viewer.swayimg = tool false "viewer.desktop";
-    };
+  naming = command: desktop_entry: {
+    value = { inherit command desktop_entry; };
   };
+  realized_roles =
+    namings: roles: roles // { realizations.applications = namings; };
+  rivals =
+    realized_roles
+      [
+        (naming "player" "player.desktop")
+        (naming "viewer" "viewer.desktop")
+      ]
+      (
+        absent_roles
+        // {
+          media.player.mpv = tool false "player";
+          images = absent_roles.images // {
+            viewer.swayimg = tool false "viewer";
+          };
+        }
+      );
   node =
     defaults:
     filling {
@@ -175,11 +195,14 @@ let
     default:
     xdg_mime.implementation {
       node = node { };
-      dependencies = absent_roles // {
-        text = absent_roles.text // {
-          editors.neovim = tool default "editor.desktop";
-        };
-      };
+      dependencies = realized_roles [ (naming "editor" "editor.desktop") ] (
+        absent_roles
+        // {
+          text = absent_roles.text // {
+            editors.neovim = tool default "editor";
+          };
+        }
+      );
     };
   editors = editing true;
   undecided = editing false;
@@ -198,11 +221,10 @@ let
     "x-scheme-handler/io.element.desktop=element-desktop.desktop"
     "x-scheme-handler/msteams=teams-for-linux.desktop"
   ];
-  browser = default: desktop_entry: {
-    inherit default;
+  browser = default_selection: command: {
+    inherit default_selection;
     application = {
-      command = "browser";
-      inherit desktop_entry;
+      inherit command;
       media_types = [ "text/html" ];
     };
   };
@@ -210,22 +232,35 @@ let
     default_browser:
     xdg_mime.implementation {
       node = node { };
-      dependencies = absent_roles // {
-        browsers = {
-          firefox = browser (default_browser == "firefox") "firefox.desktop";
-          brave = browser (default_browser == "brave") "brave.desktop";
-        };
-      };
+      dependencies =
+        realized_roles
+          [
+            (naming "firefox" "firefox.desktop")
+            (naming "brave" "brave.desktop")
+          ]
+          (
+            absent_roles
+            // {
+              browsers = {
+                firefox = browser (default_browser == "firefox") "firefox";
+                brave = browser (default_browser == "brave") "brave";
+              };
+            }
+          );
     };
   launching = xdg_mime.implementation {
     node = node { };
-    dependencies = absent_roles // {
-      games.launchers.epic.application = {
-        command = "EpicGamesLauncher";
-        desktop_entry = "epic-games-launcher.desktop";
-        media_types = [ "x-scheme-handler/com.epicgames.launcher" ];
-      };
-    };
+    dependencies =
+      realized_roles [ (naming "EpicGamesLauncher" "epic-games-launcher.desktop") ]
+        (
+          absent_roles
+          // {
+            games.launchers.epic.application = {
+              command = "EpicGamesLauncher";
+              media_types = [ "x-scheme-handler/com.epicgames.launcher" ];
+            };
+          }
+        );
   };
   launching_file = association_file [
     "x-scheme-handler/com.epicgames.launcher=epic-games-launcher.desktop"
@@ -233,7 +268,8 @@ let
   chosen_browsing = browsing "brave";
   undecided_browsing = browsing null;
   error_variant = stated_error: stated_error.variant;
-  variables = outcome: fixture.session_variables (implementation_values outcome);
+  variables =
+    outcome: fixture.session_variables outcome.interface.realization.home;
   daily_editor = stated {
     applications.text.editors = {
       adapter = [ "neovim" ];
@@ -254,14 +290,14 @@ in
     expectation = [ ];
   }
   {
-    name = "xdg_mime places the associations and installs xdg-utils";
+    name = "xdg_mime places the associations and installs no program that opens them";
     outcome = {
-      files = entry_paths "files" default_assembly.contributions;
-      programs = program_names default_assembly.contributions;
+      files = entry_paths "files" default_assembly.realization.home;
+      programs = program_names default_assembly.realization.home;
     };
     expectation = {
       files = [ association_path ];
-      programs = [ "xdg-utils" ];
+      programs = [ ];
     };
   }
   {
@@ -275,8 +311,8 @@ in
     expectation = "${section_file}";
   }
   {
-    name = "a person whose roles claim no media type has no associations";
-    outcome = entry_paths "files" empty.contributions;
+    name = "an account whose roles claim no media type has no associations";
+    outcome = entry_paths "files" empty.realization.home;
     expectation = [ ];
   }
   {
@@ -309,7 +345,7 @@ in
   {
     name = "a media type that two roles claim is an error that names both";
     outcome = map error_variant rivalry.errors;
-    expectation = [ "contribution_collision" ];
+    expectation = [ "offer_collision" ];
   }
   {
     name = "a default decides a media type that two roles claim";
@@ -370,7 +406,7 @@ in
       variables editors
       ++ variables chosen_browsing
       ++ fixture.session_variables (
-        daily_editor.contributions ++ daily_browser.contributions
+        daily_editor.realization.home ++ daily_browser.realization.home
       );
     expectation = [ ];
   }
@@ -378,5 +414,14 @@ in
     name = "a launcher of games opens the links of its scheme";
     outcome = outcome_source launching;
     expectation = launching_file;
+  }
+  {
+    name = "xdg_mime offers the root its program association-cache as a cache of the programs";
+    outcome =
+      let
+        root_work = head default_assembly.realization.root;
+      in
+      map (match ".*/bin/(association-cache)") root_work.program_caches;
+    expectation = [ [ "association-cache" ] ];
   }
 ]

@@ -19,7 +19,6 @@ port {
   dependencies = {
     theme = type.option (type.adapter appearance.theme);
     fonts.text = type.option (type.adapter appearance.fonts.text);
-    panels = type.map (type.adapter ports.flavors.session.desktop.panel);
   };
   settings = structure "notifications settings" (
     notifications.fields

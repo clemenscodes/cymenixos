@@ -43,16 +43,16 @@ in
   {
     name = "libreboot starts grub by default, which reads the configuration of grub";
     outcome = interface { };
-    expectation.start = "grub_configuration";
+    expectation.start = "menu_file";
   }
   {
     name = "libreboot with seabios starts the boot sector, as a bios does";
-    outcome = interface { payload = "seabios"; };
+    outcome = interface { payload = "boot_sector"; };
     expectation.start = "boot_sector";
   }
   {
     name = "libreboot with the unlocker starts the kernel of its flash";
-    outcome = interface { payload = "unlocker"; };
+    outcome = interface { payload = "kernel_payload"; };
     expectation.start = "kernel_payload";
   }
   {

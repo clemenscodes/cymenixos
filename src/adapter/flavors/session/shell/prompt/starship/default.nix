@@ -6,7 +6,6 @@ let
   inherit (cymenixos)
     account_home
     adapter
-    contribution
     packages
     ports
     process
@@ -15,7 +14,6 @@ let
     ;
   inherit (structure) field;
   inherit (ports.flavors.session) shell;
-  inherit (ports) preferences;
   initialization_template = readFile ./foreign_code/initialization.zsh;
   configuration_template = readFile ./foreign_code/starship.toml;
   palette_template = readFile ./foreign_code/palette.toml;
@@ -24,9 +22,10 @@ in
 adapter {
   port = shell.prompt;
   name = "starship";
-  receivers = [
-    shell
-    preferences
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "shell"
+    "home"
   ];
   settings = structure "starship" {
     package = field type.derivation { default = packages.starship; };
@@ -71,24 +70,28 @@ adapter {
     in
     {
       inherit (theme_concern) errors;
-      interface = { inherit rendering; };
-      contributions = [
-        (contribution shell { initialization.body.zsh = initialization; })
-        (contribution preferences {
-          programs = [ starship ];
-          files = [
+      interface = {
+        inherit rendering;
+        realization = {
+          shell = [ { initialization.body.z_shell = initialization; } ];
+          home = [
             {
-              path = ".config/starship.toml";
-              source = "${configuration}";
+              programs = [ starship ];
+              files = [
+                {
+                  path = ".config/starship.toml";
+                  source = "${configuration}";
+                }
+              ];
+              session.variables = [
+                {
+                  name = "STARSHIP_CONFIG";
+                  value = "${home}/.config/starship.toml";
+                }
+              ];
             }
           ];
-          session.variables = [
-            {
-              name = "STARSHIP_CONFIG";
-              value = "${home}/.config/starship.toml";
-            }
-          ];
-        })
-      ];
+        };
+      };
     };
 }

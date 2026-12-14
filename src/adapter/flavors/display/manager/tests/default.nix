@@ -5,7 +5,7 @@ let
     type
     ;
   manager = import ../. { inherit cymenixos; };
-  inherit (cymenixos.ports.flavors) appearance display;
+  inherit (cymenixos.ports.flavors) display;
   automatic_login = {
     account = "alice";
     session = "hyprland";
@@ -23,8 +23,8 @@ in
 [
   {
     name = "the manager of a flavor is an option";
-    outcome = manager.presence.name;
-    expectation = "option";
+    outcome = manager.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the manager needs an activation";
@@ -54,15 +54,15 @@ in
     };
   }
   {
-    name = "a memory of the account and the session is a presence or an absence";
+    name = "a memory of the account and the session is a boolean";
     outcome = [
       (errors {
         memory = {
-          account = "presence";
-          session = "absence";
+          account = true;
+          session = false;
         };
       })
-      (errors { memory.account = true; })
+      (errors { memory.account = "presence"; })
     ];
     expectation = [
       [ ]
@@ -85,7 +85,7 @@ in
         type = manager.settings;
         value.automatic_login = automatic_login;
       }).automatic_login.repetition;
-    expectation = "single_login";
+    expectation = false;
   }
   {
     name = "an automatic login with its account and its session conforms";
@@ -96,10 +96,7 @@ in
     name = "a session of an automatic login is the name of a session, never its files";
     outcome = errors {
       automatic_login = automatic_login // {
-        session = {
-          desktop_entry = "hyprland.desktop";
-          command = "/usr/bin/Hyprland";
-        };
+        session.command = "/usr/bin/Hyprland";
       };
     };
     expectation = [ "type_mismatch" ];
@@ -112,53 +109,12 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "the manager reads the sessions, the appearance and the region";
+    name = "the manager reads the sessions alone, and its adapters read what each needs";
     outcome =
       manager.dependencies == {
         sessions = type.map (type.adapter display.sessions);
-        theme = type.map (type.adapter appearance.theme);
-        cursor = type.map (type.adapter appearance.cursor);
-        fonts.text = type.map (type.adapter appearance.fonts.text);
-        region = type.map (type.adapter cymenixos.ports.flavors.region);
       };
     expectation = true;
-  }
-  {
-    name = "the manager states no exception of the region by default";
-    outcome =
-      (filling {
-        type = manager.settings;
-        value = { };
-      }).region.presence;
-    expectation = null;
-  }
-  {
-    name = "the manager states no exception of the appearance by default";
-    outcome =
-      (filling {
-        type = manager.settings;
-        value = { };
-      }).appearance.theme.presence;
-    expectation = null;
-  }
-  {
-    name = "the manager states no exception of the input by default";
-    outcome =
-      (filling {
-        type = manager.settings;
-        value = { };
-      }).input.keyboard.presence;
-    expectation = null;
-  }
-  {
-    name = "an exception of the input states the model and the options of the keyboard";
-    outcome = errors {
-      input.keyboard = {
-        model = "pc104";
-        options = [ "terminate:ctrl_alt_bksp" ];
-      };
-    };
-    expectation = [ ];
   }
   {
     name = "an automatic login without its account misses a field";
@@ -168,7 +124,7 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a repetition of the login that is unknown is a mismatch";
+    name = "a repetition of the login is a boolean, never a text";
     outcome = errors {
       automatic_login = automatic_login // {
         repetition = "twice";

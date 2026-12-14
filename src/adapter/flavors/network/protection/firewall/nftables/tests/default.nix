@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    concatStringsSep
     elem
     filter
     head
@@ -31,24 +31,27 @@ let
     port = 22;
   };
   outcome_settings =
-    settings: contributions:
+    settings: firewall_values:
     nftables.implementation {
       node = firewall_node settings;
       settings = { };
-      dependencies = { };
-      inherit contributions;
+      dependencies.realizations.firewall = map (value: {
+        path = [ "provider" ];
+        entry_names = { };
+        inherit value;
+      }) firewall_values;
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
   implementation =
-    connection_tracking:
+    strictness:
     outcome_settings {
-      inherit connection_tracking;
+      connection_tracking = { inherit strictness; };
       openings = [ ssh_opening ];
     } [ ];
-  strict = implementation "strictness";
+  strict = implementation true;
   dns_opening = {
     protocol = "user_datagram_protocol";
     port = 53;
@@ -57,44 +60,40 @@ let
     interface = "virbr0";
   };
   ruleset_text =
-    settings: contributions:
-    (head (hierarchy (outcome_settings settings contributions)).configuration_files)
-    .source;
-  ruleset_source_contributed =
-    contributions: ruleset_text { openings = [ ssh_opening ]; } contributions;
-  ruleset_source = openings: ruleset_source_contributed [ { inherit openings; } ];
-  ruleset_lines = settings: contributed_lines settings [ ];
-  contributed_lines =
-    settings: contributions:
+    settings: firewall_values:
+    (head (root_work (outcome_settings settings firewall_values))
+      .configuration_files).source;
+  ruleset_source_offered =
+    firewall_values: ruleset_text { openings = [ ssh_opening ]; } firewall_values;
+  ruleset_source = openings: ruleset_source_offered [ { inherit openings; } ];
+  ruleset_lines = settings: offered_lines settings [ ];
+  offered_lines =
+    settings: firewall_values:
     let
-      lines = filter isString (split "\n" (ruleset_text settings contributions));
+      lines = filter isString (split "\n" (ruleset_text settings firewall_values));
       trimmed_line = line: head (match " *(.*)" line);
     in
     filter text_presence (map trimmed_line lines);
   text_presence = text: text != "";
   line_presence = settings: line: elem line (ruleset_lines settings);
-  tolerant = implementation "tolerance";
-  receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  receiver_contribution =
-    outcome: receiver:
-    let
-      receiver_presence = contribution: receiver_name contribution == receiver;
-    in
-    (head (filter receiver_presence outcome.contributions)).value;
-  hierarchy = outcome: receiver_contribution outcome "flavors.base.hierarchy";
-  kernel_work = outcome: receiver_contribution outcome "flavors.startup.kernel";
-  steps = outcome: (hierarchy outcome).steps.transition;
-  step_name = step: step.name;
+  tolerant = implementation false;
+  realization_value =
+    outcome: channel: head outcome.interface.realization.${channel};
+  root_work = outcome: realization_value outcome "root";
+  kernel_work = outcome: realization_value outcome "drivers";
+  transition_invocations = outcome: (root_work outcome).phases.transition;
+  invocation_program = invocation: baseNameOf invocation.program;
   argument_text = argument: argument.text;
-  load_step = head (steps strict);
+  load_invocation = head (transition_invocations strict);
 in
 [
   {
-    name = "a nftables contributes to the hierarchy and to the kernel";
-    outcome = map receiver_name strict.contributions;
+    name = "a nftables offers its realization in the channels drivers, probes and root";
+    outcome = attrNames strict.interface.realization;
     expectation = [
-      "flavors.startup.kernel"
-      "flavors.base.hierarchy"
+      "drivers"
+      "probes"
+      "root"
     ];
   }
   {
@@ -104,19 +103,16 @@ in
   }
   {
     name = "a nftables installs its ruleset as the file nftables.conf";
-    outcome = map (file: file.path) (hierarchy strict).configuration_files;
+    outcome = map (file: file.path) (root_work strict).configuration_files;
     expectation = [ "/etc/nftables.conf" ];
   }
   {
-    name = "a nftables loads its ruleset after the activation";
+    name = "a nftables loads its ruleset in the transition";
     outcome = {
-      inherit (load_step) name predecessors;
-      program = baseNameOf load_step.invocation.program;
-      arguments = map argument_text load_step.invocation.arguments;
+      program = invocation_program load_invocation;
+      arguments = map argument_text load_invocation.arguments;
     };
     expectation = {
-      name = "firewall_ruleset";
-      predecessors = [ "activation" ];
       program = "nft";
       arguments = [
         "--file"
@@ -126,8 +122,8 @@ in
   }
   {
     name = "a nftables with strictness loads its ruleset and nothing else";
-    outcome = map step_name (steps strict);
-    expectation = [ "firewall_ruleset" ];
+    outcome = map invocation_program (transition_invocations strict);
+    expectation = [ "nft" ];
   }
   {
     name = "the tracking of connections is a tunable of the kernel, reset by strictness";
@@ -143,7 +139,7 @@ in
   {
     name = "a bridge opens the addresses and the names of its guests once";
     outcome =
-      ruleset_source_contributed [
+      ruleset_source_offered [
         { bridges = [ "virbr0" ]; }
         { bridges = [ "virbr0" ]; }
       ] == ruleset_source [
@@ -187,7 +183,7 @@ in
   {
     name = "an absent reverse path filter leaves out its chain";
     outcome = line_presence {
-      reverse_path.filter = "absence";
+      reverse_path.filter = null;
     } "chain reverse_path {";
     expectation = false;
   }
@@ -201,7 +197,7 @@ in
   {
     name = "a trusted interface reaches the input of the ruleset";
     outcome = line_presence {
-      interfaces.trusted = [ "wg0" ];
+      interfaces.trusted_names = [ "wg0" ];
     } "iifname \"wg0\" accept";
     expectation = true;
   }
@@ -211,7 +207,7 @@ in
       map (settings: line_presence settings "icmp type echo-request accept")
         [
           { }
-          { echo_request = "refusal"; }
+          { echo_request = false; }
         ];
     expectation = [
       true
@@ -221,7 +217,7 @@ in
   {
     name = "a refused echo request is refused over ICMPv6 as well";
     outcome = elem "echo-request" (
-      split ", " (ruleset_text { echo_request = "refusal"; } [ ])
+      split ", " (ruleset_text { echo_request = false; } [ ])
     );
     expectation = false;
   }
@@ -251,9 +247,9 @@ in
     name = "a filtered forwarding admits a bridge and a trusted interface";
     outcome =
       let
-        lines = contributed_lines {
+        lines = offered_lines {
           forwarding.policy = "drop";
-          interfaces.trusted = [ "wg0" ];
+          interfaces.trusted_names = [ "wg0" ];
         } [ { bridges = [ "virbr0" ]; } ];
       in
       map (line: elem line lines) [
@@ -274,8 +270,8 @@ in
             {
               protocol = "user_datagram_protocol";
               range = {
-                first = 60000;
-                last = 61000;
+                start = 60000;
+                end = 61000;
               };
               sources = [
                 "192.168.178.0/24"

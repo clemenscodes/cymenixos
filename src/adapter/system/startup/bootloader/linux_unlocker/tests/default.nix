@@ -3,62 +3,121 @@ let
   inherit (builtins) match;
   unlocker =
     cymenixos.tree.nodes."system/startup/bootloader".adapters.linux_unlocker;
-  boot_file_system = boot_device: {
+  group_layer = {
+    opening = "activation\n";
+    closing = "deactivation\n";
+    programs = [ ];
+    kernel.options = [ "BLK_DEV_DM" ];
+  };
+  pool_layer = {
+    opening = "import\n";
+    closing = "export\n";
+    programs = [ ];
+    kernel = {
+      options = [ "ZFS" ];
+      integrations = [ "true\n" ];
+      inputs = [ ];
+    };
+  };
+  mount_layer = {
+    opening = "mount\n";
+    closing = "umount \"$1\"\n";
+    programs = [ ];
+    kernel = { };
+  };
+  boot_file_system = layers: {
     mount_point = "/boot";
     root = "";
-    mount_plan = "start";
+    mount_stage = "start";
     firmware_drivers = null;
-    inherit boot_device;
+    boot_device = null;
+    inherit layers;
+    early_mount = mount_layer;
+  };
+  signed_port = {
+    signing.file = "/nix/store/a-signing/bin/boot-signature";
+    verification = {
+      text = "verified() {\n  true\n}\n";
+      programs = [ ];
+    };
   };
   outcome =
     {
       start ? "kernel_payload",
-      boot_device ? "lvm/system-boot",
-      enrollment ? {
-        cards = [
-          {
-            relying_party = "nani";
-            salt = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
-          }
-        ];
-        firmware_source = "/dev/mtd0";
+      layers ? [ group_layer ],
+      early_opening ? {
+        text = "open_places() {\n  true\n}\n";
+        programs = [ ];
+        kernel.options = [ "DM_CRYPT" ];
       },
       signature ? null,
+      startup_signature ? null,
     }:
-    unlocker.implementation {
-      node = {
-        menu.timeout = 5;
-        files = {
-          directory = "/boot/cymenixos";
-          mount_point = "/boot";
-          retention = 3;
+    let
+      boot_work.file_systems = [ (boot_file_system layers) ];
+      offer = {
+        path = [ "provider" ];
+        entry_names = { };
+        value = boot_work;
+      };
+    in
+    bootloader_view (
+      unlocker.implementation {
+        node = {
+          menu.timeout = 5;
+          files.retention = 3;
         };
-      };
-      settings = {
-        inherit signature;
-        console = [ "ttyS0" ];
-      };
-      contributions = [ { file_systems = [ (boot_file_system boot_device) ]; } ];
-      dependencies = {
-        firmware.start = start;
-        unlocking.installation.enrollment = enrollment;
-      };
+        settings = {
+          files = {
+            directory = "/boot/cymenixos";
+            mount_point = "/boot";
+          };
+          inherit signature;
+          console = [ "ttyS0" ];
+        };
+        dependencies = {
+          realizations.boot = [ offer ];
+          firmware.start = start;
+          unlocking.early_opening = early_opening;
+          signature = startup_signature;
+        };
+      }
+    );
+  bootloader_view =
+    result:
+    result
+    // {
+      interface = builtins.head result.interface.realization.bootloader;
     };
   variants =
     stated: map (stated_error: stated_error.variant) (stated.errors or [ ]);
+  card_signature = {
+    public_keys = [ "/keys/card.gpg" ];
+    signer = null;
+  };
   inherit (outcome { }) interface;
+  pool_interface =
+    (outcome {
+      layers = [
+        group_layer
+        pool_layer
+      ];
+    }).interface;
 in
 [
   {
     name =
-      "the unlocker needs a firmware that starts a kernel, boot files on a volume of LVM and an"
-      + " unlocking with cards";
+      "the unlocker needs a firmware that starts a kernel, boot files whose layers an image"
+      + " opens, an unlocking that opens its places there, and a port that signs and verifies"
+      + " a signature it states";
     outcome = map variants [
-      (outcome { start = "grub_configuration"; })
-      (outcome { boot_device = null; })
-      (outcome { enrollment = null; })
+      (outcome { start = "menu_file"; })
+      (outcome { layers = [ ]; })
+      (outcome { early_opening = null; })
+      (outcome { signature = card_signature; })
     ];
     expectation = [
+      [ "type_mismatch" ]
       [ "type_mismatch" ]
       [ "type_mismatch" ]
       [ "type_mismatch" ]
@@ -96,25 +155,38 @@ in
     };
   }
   {
+    name =
+      "a layer that adds code to the kernel, such as a pool of ZFS, changes the kernel and the"
+      + " initramfs of the unlocker";
+    outcome = {
+      kernel = pool_interface.payload.kernel != interface.payload.kernel;
+      initramfs = pool_interface.payload.initramfs != interface.payload.initramfs;
+    };
+    expectation = {
+      kernel = true;
+      initramfs = true;
+    };
+  }
+  {
     name = "boot files are signed only where the unlocker states a signature";
     outcome =
       map
         (
           stated:
-          map (step: step.name) (builtins.head stated.contributions).value.steps.signature
+          map (
+            invocation: baseNameOf invocation.program
+          ) stated.interface.phases.signature
         )
         [
           (outcome { })
           (outcome {
-            signature = {
-              public_keys = [ "/keys/card.gpg" ];
-              signer = null;
-            };
+            signature = card_signature;
+            startup_signature = signed_port;
           })
         ];
     expectation = [
       [ ]
-      [ "boot_signature" ]
+      [ "unlocker-signature" ]
     ];
   }
 ]

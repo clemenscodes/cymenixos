@@ -1,8 +1,8 @@
-{ cymenixos, ... }:
+{ cymenixos, fixture }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    concatStringsSep
     filter
     head
     isString
@@ -16,7 +16,7 @@ let
     public_key = "peerkey";
     allowed_addresses = [ "0.0.0.0/0" ];
   };
-  minimal_settings.private_key_file = "/run/secrets/wg0";
+  minimal_settings.private_key = fixture.secret;
   filled_settings = filling {
     type = wg_quick.settings;
     value = minimal_settings // {
@@ -24,7 +24,7 @@ let
         (
           peer
           // {
-            keepalive.interval.milliseconds = 25000;
+            keepalive_interval.milliseconds = 25000;
             endpoint = {
               name = "vpn.example.org";
               port = 51820;
@@ -74,8 +74,8 @@ let
         type = wg_quick.settings;
         value = minimal_settings // adapter_settings;
       };
-      dependencies = { inherit name_resolution; };
-      contributions = [ ];
+      dependencies.realizations = { inherit name_resolution; };
+      dependencies.secrets = fixture.secret_placements;
       collection = { };
       entries = { };
       manifest = { };
@@ -84,19 +84,16 @@ let
   interface_lines =
     node_settings: adapter_settings:
     let
-      outcome = text_outcome node_settings adapter_settings {
-        record_program = "/nix/store/hash-openresolv/bin/resolvconf";
-      };
-      outcome_hierarchy =
-        (head (filter hierarchy_presence outcome.contributions)).value;
-      inherit (head outcome_hierarchy.configuration_files) source;
+      outcome = text_outcome node_settings adapter_settings [
+        { value.resolvconf_program = "/nix/store/hash-openresolv/bin/resolvconf"; }
+      ];
+      outcome_root_work = head outcome.interface.realization.root;
+      inherit (head outcome_root_work.configuration_files) source;
       lines = filter isString (split "\n" source);
       key_pattern = "(MTU|ListenPort|FwMark|DNS|PersistentKeepalive) = .*";
       key_presence = line: match key_pattern line != null;
     in
     filter key_presence lines;
-  hierarchy_presence =
-    contribution: receiver_name contribution == "flavors.base.hierarchy";
   implementation = wg_quick.implementation {
     node = {
       interface_name = "wg0";
@@ -111,25 +108,62 @@ let
       ];
     };
     settings = filled_settings;
-    dependencies.name_resolution = null;
-    contributions = [ ];
+    dependencies.realizations.name_resolution = [ ];
+    dependencies.secrets = fixture.secret_placements;
     collection = { };
     entries = { };
     manifest = { };
     context = { };
   };
-  receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  receiver_contribution =
-    receiver:
-    let
-      receiver_presence = contribution: receiver_name contribution == receiver;
-    in
-    (head (filter receiver_presence implementation.contributions)).value;
-  hierarchy = receiver_contribution "flavors.base.hierarchy";
-  service = head (receiver_contribution "flavors.startup.init").services;
-  file = head hierarchy.configuration_files;
+  inherit (implementation.interface) realization;
+  offer_presence = channel: realization.${channel} != [ ];
+  root_work = head realization.root;
+  service = head (head realization.services).services;
+  file = head root_work.configuration_files;
 in
 [
+  {
+    name =
+      "the private key and every preshared key are secrets of the tunnel, and the "
+      + "configuration reads them where they are placed";
+    outcome =
+      let
+        outcome = text_outcome { } {
+          peers = [
+            {
+              public_key = "peer-key";
+              preshared_key = fixture.secret;
+              allowed_addresses = [ "10.0.0.0/24" ];
+            }
+          ];
+        } [ ];
+        inherit (head (head outcome.interface.realization.root).configuration_files)
+          source
+          ;
+        infix = text: cymenixos.packages.lib.hasInfix text source;
+      in
+      {
+        inherit (head outcome.interface.realization.secrets) secrets;
+        private = infix "private-key /run/secrets/tunnels/wg0/private_key";
+        preshared = infix "preshared-key /run/secrets/tunnels/wg0/peers/0/preshared_key";
+      };
+    expectation = {
+      secrets = [
+        {
+          name = "tunnels/wg0/private_key";
+          source = "${fixture.secret}";
+          owner = null;
+        }
+        {
+          name = "tunnels/wg0/peers/0/preshared_key";
+          source = "${fixture.secret}";
+          owner = null;
+        }
+      ];
+      private = true;
+      preshared = true;
+    };
+  }
   {
     name = "a wg_quick routes nothing by default";
     outcome = filled_settings.routing_table;
@@ -146,11 +180,13 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a wg_quick contributes to the init and to the hierarchy";
-    outcome = map receiver_name implementation.contributions;
+    name = "a wg_quick offers its realization in the channels probes, root, secrets and services";
+    outcome = filter offer_presence (attrNames realization);
     expectation = [
-      "flavors.startup.init"
-      "flavors.base.hierarchy"
+      "probes"
+      "root"
+      "secrets"
+      "services"
     ];
   }
   {
@@ -172,7 +208,7 @@ in
       inherit (file) path mode;
       program_presence = map (
         program: match ".+-wireguard-tools-[0-9.]+" "${program}" != null
-      ) hierarchy.programs;
+      ) root_work.programs;
     };
     expectation = {
       path = "/etc/wireguard/wg0.conf";
@@ -183,12 +219,12 @@ in
   {
     name = "a peer keeps no alive packet, no preshared key and no endpoint by default";
     outcome = {
-      inherit (filled_peer) keepalive endpoint preshared_key_file;
+      inherit (filled_peer) keepalive_interval endpoint preshared_key;
     };
     expectation = {
-      keepalive.interval = null;
+      keepalive_interval = null;
       endpoint = null;
-      preshared_key_file = null;
+      preshared_key = null;
     };
   }
   {
@@ -200,11 +236,21 @@ in
     };
   }
   {
-    name = "a wg_quick names the file of its private key, never the key";
-    outcome = settings_errors { private_key = "secret"; };
+    name = "a wg_quick without its private key misses a field";
+    outcome = settings_errors { };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a private key that no adapter of the secrets claims is an error at its setting";
+    outcome =
+      map (stated_error: stated_error.path)
+        (text_outcome { } { private_key = fixture.unclaimed_secret; } [ ]).errors;
     expectation = [
-      "field_excess"
-      "field_absence"
+      [
+        "adapters"
+        "wg_quick"
+        "private_key"
+      ]
     ];
   }
   {
@@ -234,7 +280,7 @@ in
           ];
         }
         {
-          listen.port = 51820;
+          listening_port = 51820;
           firewall_mark = 51820;
         };
     expectation = [
@@ -248,7 +294,7 @@ in
     name = "a peer keeps no alive packet by default and sends one at its declared interval";
     outcome = map (stated_peer: interface_lines { } { peers = [ stated_peer ]; }) [
       peer
-      (peer // { keepalive.interval.milliseconds = 25000; })
+      (peer // { keepalive_interval.milliseconds = 25000; })
     ];
     expectation = [
       [ ]
@@ -257,12 +303,9 @@ in
   }
   {
     name = "a port to listen on opens the firewall for UDP";
-    outcome = map (contribution: contribution.value) (
-      filter (
-        contribution:
-        receiver_name contribution == "flavors.network.protection.firewall"
-      ) (text_outcome { } { listen.port = 51820; } null).contributions
-    );
+    outcome =
+      (text_outcome { } { listening_port = 51820; } [ ])
+      .interface.realization.firewall;
     expectation = [
       {
         openings = [
@@ -278,7 +321,7 @@ in
     name = "name servers without a resolution of names are an error";
     outcome =
       map cymenixos.error.description
-        (text_outcome { name_servers = [ "10.0.0.1" ]; } { } null).errors;
+        (text_outcome { name_servers = [ "10.0.0.1" ]; } { } [ ]).errors;
     expectation = [
       (
         "name_servers: expected a resolution of names of the flavor, to which wg-quick "

@@ -30,8 +30,8 @@ in
 [
   {
     name = "the lock screen of a flavor is an option";
-    outcome = screen.presence.name;
-    expectation = "option";
+    outcome = screen.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the adapter of the lock screen needs an activation";
@@ -69,14 +69,14 @@ in
     outcome = filled_settings;
     expectation = {
       grace.milliseconds = 0;
-      cursor = "presence";
-      background.picture = "absence";
+      cursor = true;
+      background.picture = null;
       clock = null;
       date = null;
       keyboard_layout = null;
       placeholder = {
         text = null;
-        account_name = "absence";
+        account_name = false;
       };
     };
   }
@@ -105,7 +105,7 @@ in
   }
   {
     name = "the lock screen declines the region through its exception";
-    outcome = errors screen.settings { region.presence = "absence"; };
+    outcome = errors screen.settings { region = null; };
     expectation = [ ];
   }
   {

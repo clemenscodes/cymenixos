@@ -1,5 +1,5 @@
 use clap::Args;
-use transition_application::card_roll::NamedCard;
+use transition_application::card::roll::NamedCard;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Args)]
 pub struct EnrollmentArguments {
@@ -9,8 +9,12 @@ pub struct EnrollmentArguments {
     pub relying_party: String,
     #[arg(long)]
     pub output: String,
-    #[arg(long)]
-    pub encrypted_passphrase: Option<String>,
+    #[arg(long, requires_all = ["passphrase_name", "passphrase_decryption"])]
+    pub passphrase_source: Option<String>,
+    #[arg(long, requires = "passphrase_source")]
+    pub passphrase_name: Option<String>,
+    #[arg(long, requires = "passphrase_source")]
+    pub passphrase_decryption: Option<String>,
     #[arg(long = "card", value_name = "NAME=FINGERPRINT")]
     pub cards: Vec<NamedCard>,
     #[arg(long)]

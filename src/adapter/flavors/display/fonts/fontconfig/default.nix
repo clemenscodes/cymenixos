@@ -9,14 +9,19 @@ let
     ;
   inherit (packages)
     callPackage
+    findutils
     fontconfig
     lib
     linkFarm
     symlinkJoin
+    writeShellApplication
     writeText
     ;
   inherit (lib)
+    boolToString
     defaultTo
+    getExe
+    mapNullable
     optional
     optionalString
     unique
@@ -24,13 +29,14 @@ let
   inherit (cymenixos)
     adapter
     concern
-    contribution
     error
     packages
     ports
     ;
-  inherit (cymenixos.linux.font_configuration) preference;
-  inherit (cymenixos.linux.paths) font_cache;
+  fontconfig_family =
+    cymenixos.tree.families."flavors/display/fonts/fontconfig_family";
+  inherit (fontconfig_family) preference;
+  font_cache = fontconfig_family.cache_directory;
   foreign_text = name: readFile (./foreign_code + "/${name}");
   replacement_rule =
     default_family: family:
@@ -53,8 +59,8 @@ let
     antialiasing = {
       pattern = "10-*-antialias.conf";
       files = {
-        presence = "10-yes-antialias.conf";
-        absence = "10-no-antialias.conf";
+        "true" = "10-yes-antialias.conf";
+        "false" = "10-no-antialias.conf";
       };
     };
     order = {
@@ -101,17 +107,41 @@ let
     expectation = "a family, or a node of flavors.(flavor).appearance.fonts.text";
     finding = "no family and no font of text";
   };
+  cache_program = callPackage ./cache_program { inherit font_cache; };
   rule_lines =
     rule_directory: rule:
     concatStringsSep "\n" [
       "rm --force \"$out\"/${rule.pattern}"
       "ln --symbolic \"${rule_directory}/${rule.file}\" \"$out/${rule.file}\""
     ];
+  cache_probe_program = writeShellApplication {
+    name = "fontconfig-cache-probe";
+    runtimeInputs = [ findutils ];
+    text = ''
+      if [ -d /var/cache/fontconfig ]; then
+        scanned_cache=$(find /var/cache/fontconfig -name '*.cache-*' -print -quit)
+        if [ -n "$scanned_cache" ]; then
+          echo "probe: font cache $scanned_cache written at run time"
+          exit 1
+        fi
+      fi
+    '';
+  };
+  cache_probe = {
+    name = "font_cache";
+    invocation = cymenixos.process.invocation (getExe cache_probe_program) [ ];
+    expectation = "fonts listed from the generation cache";
+  };
 in
 adapter {
   port = ports.flavors.display.fonts;
   name = "fontconfig";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "root"
+    "probes"
+  ];
+  required_realizations = [ "root" ];
   implementation =
     { node, dependencies, ... }:
     let
@@ -183,9 +213,10 @@ adapter {
       ];
       package_files = "${fontconfig.out}/etc/fonts/conf.d";
       rule_directory = "${fontconfig.out}/share/fontconfig/conf.avail";
+      antialiasing_choice = mapNullable boolToString rendering.antialiasing;
       rendering_rules = filter choice_presence [
         (rule_choice "hinting" rendering.hinting)
-        (rule_choice "antialiasing" rendering.antialiasing)
+        (rule_choice "antialiasing" antialiasing_choice)
         (rule_choice "order" rendering.subpixel.order)
         (rule_choice "filter" rendering.subpixel.filter)
         (rule_choice "bitmaps" rendering.bitmaps)
@@ -229,19 +260,21 @@ adapter {
     in
     {
       errors = concatMap concern_errors concerns ++ replacement_errors;
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
+      interface.realization.probes = [ { probes = [ cache_probe ]; } ];
+      interface.realization.root = [
+        {
           programs = fonts ++ [
             fontconfig
             x11_font_directory
           ];
+          program_caches = [ (getExe cache_program) ];
           configuration_files = [
             {
               path = "/etc/fonts";
               source = "${configuration_directory}";
             }
           ];
-        })
+        }
       ];
     };
 }

@@ -1,20 +1,17 @@
 pub mod account_database;
-pub mod broadcast_source;
 pub mod card_reader;
 pub mod composition;
 pub mod error;
 pub mod file_system;
 pub mod generation_comparison;
 pub mod package_store;
-pub mod passphrase_source;
-pub mod plan_runner;
 pub mod privilege_elevation;
 pub mod profile_store;
+pub mod program_runner;
 pub mod record_reader;
-pub mod reference_source;
 pub mod remote_host;
-pub mod secret_decryption;
-pub mod secret_encryption;
+pub mod secret;
+pub mod source;
 pub mod state_store;
 pub mod storage;
 pub mod volume_growth;
@@ -30,21 +27,22 @@ use transition_core_generation::manifest::parts::ManifestParts;
 use transition_core_generation::manifest_entry::ManifestEntry;
 use transition_core_generation::manifest_entry::parts::ManifestEntryParts;
 
-use crate::boot_record::BootRecord;
-use crate::boot_record::files::Files;
-use crate::boot_record::files::parts::FilesParts;
-use crate::boot_record::menu::Menu;
-use crate::boot_record::menu::parts::MenuParts;
-use crate::boot_record::parts::BootRecordParts;
-use crate::flavor_record::parts::FlavorRecordParts;
+use crate::boot::record::BootRecord;
+use crate::boot::record::files::Files;
+use crate::boot::record::files::parts::FilesParts;
+use crate::boot::record::menu::Menu;
+use crate::boot::record::menu::parts::MenuParts;
+use crate::boot::record::parts::BootRecordParts;
+use crate::flavor::record::parts::FlavorRecordParts;
 use crate::machine_root::MachineRoot;
 use crate::transition::Transition;
 use crate::transition::parts::TransitionParts;
 use account_database::AccountDatabaseFixture;
 use composition::CompositionFixture;
 use file_system::FileSystemFixture;
-use plan_runner::PlanRunnerFixture;
+use package_store::PackageStoreFixture;
 use profile_store::ProfileStoreFixture;
+use program_runner::ProgramRunnerFixture;
 use record_reader::RecordReaderFixture;
 use state_store::StateStoreFixture;
 use volume_growth::VolumeGrowthFixture;
@@ -180,8 +178,9 @@ pub fn rooted_transition_factory(
         state_store: StateStoreFixture::default(),
         account_database: AccountDatabaseFixture::default(),
         profile_store: ProfileStoreFixture::default(),
-        plan_runner: PlanRunnerFixture::default(),
+        program_runner: ProgramRunnerFixture::default(),
         volume_growth: VolumeGrowthFixture::default(),
+        package_store: PackageStoreFixture::default(),
         root,
     };
     Transition::from(parts)

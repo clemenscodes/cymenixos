@@ -13,7 +13,6 @@ let
   inherit (lib) concatLines optional optionals;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     structure
@@ -36,19 +35,10 @@ let
       environment.PATH = daemon_path;
     };
   };
-  turbo_modes = type.enumeration [
-    "automation"
-    "activation"
-    "omission"
-  ];
-  turbo_values = {
-    automation = "auto";
-    activation = "always";
-    omission = "never";
-  };
+  turbo_value = boost: if boost then "always" else "never";
   power_source = structure "auto_cpufreq power source" {
     governor = option_field type.text;
-    turbo = option_field turbo_modes;
+    turbo = option_field type.boolean;
   };
   power_sources = structure "auto_cpufreq power sources" {
     charger = field power_source { default = { }; };
@@ -62,7 +52,7 @@ let
       ) "governor = ${source.governor}";
       turbo_lines = optional (
         source.turbo != null
-      ) "turbo = ${turbo_values.${source.turbo}}";
+      ) "turbo = ${turbo_value source.turbo}";
       lines = governor_lines ++ turbo_lines;
     in
     optionals (lines != [ ]) ([ "[${name}]" ] ++ lines);
@@ -74,14 +64,22 @@ let
     path = "/etc/auto-cpufreq.conf";
     source = "${writeText "auto-cpufreq.conf" (concatLines lines)}";
   };
+  process_probe = cymenixos.linux.probe {
+    name = "auto_cpufreq";
+    expectation = "auto-cpufreq running";
+    text = "pgrep --quiet --full auto-cpufreq";
+  };
 in
 adapter {
   port = ports.flavors.hardware.processor.frequency_scaling;
   name = "auto_cpufreq";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "probes"
+    "services"
+    "root"
   ];
+  required_realizations = [ "root" ];
   settings = structure "auto_cpufreq" {
     power_sources = field power_sources { default = { }; };
   };
@@ -92,12 +90,15 @@ adapter {
       configuration_files = optional (lines != [ ]) (configuration_file lines);
     in
     {
-      contributions = [
-        (contribution ports.flavors.startup.init { services = [ service ]; })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ auto-cpufreq ];
-          inherit configuration_files;
-        })
-      ];
+      interface.realization = {
+        probes = [ { probes = [ process_probe ]; } ];
+        services = [ { services = [ service ]; } ];
+        root = [
+          {
+            programs = [ auto-cpufreq ];
+            inherit configuration_files;
+          }
+        ];
+      };
     };
 }

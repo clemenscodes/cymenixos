@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -11,6 +10,7 @@ let
     ;
   inherit (builtins)
     attrNames
+    filter
     fromJSON
     readFile
     replaceStrings
@@ -25,9 +25,11 @@ let
     writeText
     ;
   inherit (lib)
+    mapNullable
     const
     filterAttrs
     genAttrs
+    hasInfix
     makeBinPath
     mapAttrs
     optional
@@ -35,13 +37,13 @@ let
     optionals
     recursiveUpdate
     ;
-  inherit (cymenixos.selection) default_interface;
+  inherit (cymenixos.selection) default_interface designated_interface;
   inherit (structure) field option_field;
   inherit (cymenixos.process.structures) duration;
   inherit (cymenixos.process) invocation;
-  inherit (ports) preferences;
   inherit (ports.flavors.applications.development) assistants;
   inherit (ports.flavors.applications.development.version_control) clients;
+  inherit (ports.flavors) appearance;
   default_variables = cymenixos.linux.applications.default_variables {
     inherit packages;
   };
@@ -124,7 +126,12 @@ let
   input_settings =
     style: optionalAttrs (style != null) { vim_mode = vim_values.${style}; };
   picker_tasks =
-    selection: optionals (selection != null) (fromJSON task_template);
+    selection:
+    let
+      line_presence = selection.pickers.lines != null;
+      task_presence = task: line_presence || !(hasInfix "@lines@" task.command);
+    in
+    optionals (selection != null) (filter task_presence (fromJSON task_template));
   theme_modes = {
     dark_mode = "dark";
     light_mode = "light";
@@ -139,38 +146,15 @@ let
     optionalAttrs (region != null && region.clock.hour_cycle != null) {
       hour_format = hour_formats.${region.clock.hour_cycle};
     };
-  formatting_values = {
-    save = "on";
-    manual = "off";
-  };
   saving_values = {
-    manual = "off";
     focus_change = "on_focus_change";
     window_change = "on_window_change";
   };
   saving_triggers = [ "delay" ] ++ attrNames saving_values;
-  visibilities = type.enumeration [
-    "shown"
-    "hidden"
-  ];
-  minimap_values = {
-    shown = "always";
-    hidden = "never";
-  };
-  scroll_bar_values = {
-    shown = true;
-    hidden = false;
-  };
-  copying_values = {
-    automatic = true;
-    manual = false;
-  };
-  worktree_values = {
-    all = true;
-    prompt = false;
-  };
+  formatting_value = save: if save then "on" else "off";
+  minimap_value = minimap: if minimap then "always" else "never";
   formatting = structure "zed formatting" {
-    trigger = option_field (type.enumeration (attrNames formatting_values));
+    saving = option_field type.boolean;
   };
   saving = structure "zed saving" {
     trigger = option_field (type.enumeration saving_triggers);
@@ -181,23 +165,22 @@ let
     saving = field saving { default = { }; };
   };
   layout = structure "zed layout" {
-    minimap = option_field visibilities;
-    scroll_bars = option_field visibilities;
+    minimap = option_field type.boolean;
+    scroll_bars = option_field type.boolean;
   };
   scrollback = structure "zed scrollback" {
     lines = option_field type.integer;
   };
   selection = structure "zed terminal selection" {
-    copying = option_field (type.enumeration (attrNames copying_values));
+    copying_automation = option_field type.boolean;
   };
   terminal_structure = structure "zed terminal" {
     scrollback = field scrollback { default = { }; };
     selection = field selection { default = { }; };
   };
   trust = structure "zed trust" {
-    worktrees = option_field (type.enumeration (attrNames worktree_values));
+    worktrees = option_field type.boolean;
   };
-  enumerated_value = values: name: if name == null then null else values.${name};
   value_presence = _: value: value != null;
   present_settings = filterAttrs value_presence;
   section_presence = _: section: section != { };
@@ -220,16 +203,15 @@ let
       null
     else if saving_settings.trigger == "delay" then
       { after_delay.milliseconds = saving_settings.delay.milliseconds; }
+    else if saving_settings.trigger == null then
+      "off"
     else
-      enumerated_value saving_values saving_settings.trigger;
+      saving_values.${saving_settings.trigger};
   scroll_bar_axes =
     visibility:
-    let
-      shown = enumerated_value scroll_bar_values visibility;
-    in
     present_settings {
-      horizontal = shown;
-      vertical = shown;
+      horizontal = visibility;
+      vertical = visibility;
     };
   behaviour_settings =
     settings:
@@ -238,19 +220,19 @@ let
       inherit (settings.terminal) scrollback selection;
       terminal_settings = present_settings {
         max_scroll_history_lines = scrollback.lines;
-        copy_on_select = enumerated_value copying_values selection.copying;
+        copy_on_select = selection.copying_automation;
       };
       minimap_settings = present_settings {
-        show = enumerated_value minimap_values layout.minimap;
+        show = mapNullable minimap_value layout.minimap;
       };
       scroll_bar_settings = present_sections {
         axes = scroll_bar_axes layout.scroll_bars;
       };
       session_settings = present_settings {
-        trust_all_worktrees = enumerated_value worktree_values trust.worktrees;
+        trust_all_worktrees = trust.worktrees;
       };
       value_settings = present_settings {
-        format_on_save = enumerated_value formatting_values editing.formatting.trigger;
+        format_on_save = mapNullable formatting_value editing.formatting.saving;
         autosave = saving_value editing.saving;
       };
       section_settings = present_sections {
@@ -274,12 +256,27 @@ in
 adapter {
   port = ports.flavors.applications.text.editors;
   name = "zed";
-  receivers = [ preferences ];
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
   dependencies = {
     clients = type.map (type.adapter clients);
     assistants = type.map (type.adapter assistants);
+    fonts = {
+      monospace = type.option (type.adapter appearance.fonts.monospace);
+      text = type.option (type.adapter appearance.fonts.text);
+    };
+    region = type.option (type.adapter ports.flavors.region);
+    keyboard = type.option (type.adapter ports.flavors.input.keyboard);
+    selection = type.map (type.adapter ports.flavors.session.shell.selection);
   };
   settings = structure "zed" {
+    input = field cymenixos.input.structures.exception { default = { }; };
+    region = field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
     package = field type.derivation { default = packages.zed-editor; };
     extensions = field (type.list type.text) { default = default_extensions; };
     path_programs = field (type.list type.derivation) {
@@ -345,14 +342,14 @@ adapter {
       region_concern = cymenixos.concern {
         port = ports.flavors.region;
         interface = dependencies.region;
-        exception = node.region;
+        exception = settings.region;
         path = [ "region" ];
       };
       region_settings = clock_settings region_concern.value;
       keyboard_concern = cymenixos.concern {
         port = ports.flavors.input.keyboard;
         interface = dependencies.keyboard;
-        exception = node.input.keyboard;
+        exception = settings.input.keyboard;
         path = [
           "input"
           "keyboard"
@@ -378,8 +375,10 @@ adapter {
       user_settings = recursiveUpdate foreign_settings adapter_settings;
       client = default_interface dependencies.clients;
       client_command = client.application.command or "";
-      selection = default_interface dependencies.selection;
+      selection = designated_interface "default_selector" dependencies.selection;
       tasks = picker_tasks selection ++ client_tasks client;
+      line_picker = selection.pickers.lines or null;
+      line_text = if line_picker == null then "" else line_picker;
       placeholders = [
         "@editor@"
         "@files@"
@@ -389,7 +388,7 @@ adapter {
       replacements = [
         program
         (selection.pickers.files or "")
-        (selection.pickers.lines or "")
+        line_text
         client_command
       ];
       task_text = replaceStrings placeholders replacements (toJSON tasks);
@@ -412,10 +411,9 @@ adapter {
         ++ keyboard_concern.errors
         ++ delay_errors;
       interface = {
-        default = default_presence;
+        default_selection = default_presence;
         application = {
           inherit command;
-          desktop_entry = "dev.zed.Zed.desktop";
           media_types = [ ];
         };
         surface = "window";
@@ -431,21 +429,27 @@ adapter {
           merge = null;
         };
       };
-      contributions = [
-        (contribution preferences {
-          programs = [ editor_package ];
-          session = { inherit variables; };
-          files = [
-            (configuration_file "settings.json" "${settings_file}")
-            (configuration_file "keymap.json" "${./foreign_code/keymap.json}")
-            (configuration_file "tasks.json" "${tasks_file}")
-            (configuration_file "debug.json" "${./foreign_code/debug.json}")
-          ];
-          persistence.directories = [
-            ".local/share/zed"
-            configuration_directory
-          ];
-        })
-      ];
+      interface.realization = {
+        applications = {
+          inherit command;
+          desktop_entry = "dev.zed.Zed.desktop";
+        };
+        home = [
+          {
+            programs = [ editor_package ];
+            session = { inherit variables; };
+            files = [
+              (configuration_file "settings.json" "${settings_file}")
+              (configuration_file "keymap.json" "${./foreign_code/keymap.json}")
+              (configuration_file "tasks.json" "${tasks_file}")
+              (configuration_file "debug.json" "${./foreign_code/debug.json}")
+            ];
+            persistence.directories = [
+              ".local/share/zed"
+              configuration_directory
+            ];
+          }
+        ];
+      };
     };
 }

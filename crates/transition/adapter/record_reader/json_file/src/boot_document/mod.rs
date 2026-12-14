@@ -2,8 +2,8 @@ mod files;
 mod menu;
 
 use serde::Deserialize;
-use transition_application::boot_record::BootRecord;
-use transition_application::boot_record::parts::BootRecordParts;
+use transition_application::boot::record::BootRecord;
+use transition_application::boot::record::parts::BootRecordParts;
 
 use files::FilesDocument;
 use menu::MenuDocument;
@@ -45,7 +45,7 @@ impl From<BootDocument> for BootRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use transition_application::boot_record::menu::firmware::Firmware;
+    use transition_application::boot::record::menu::firmware::Firmware;
 
     #[test]
     fn a_boot_record_decodes_its_menu_and_its_files_as_structures_of_their_own() {
@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn a_boot_record_decodes_the_firmware_of_its_menu_as_a_structure_of_its_own() {
-        let text = r#"{"kernel": "/k", "initramfs": "/i", "parameters": [], "menu": {"path": "/m", "header": "", "entry_template": "", "firmware": {"entry_template": "bootnext @boot_number@\n", "flavors": {"eac": 195}, "list_path": "/boot/grub/firmware_generations"}}, "files": {"directory": "/boot", "mount_point": "/"}}"#;
+        let text = r#"{"kernel": "/k", "initramfs": "/i", "parameters": [], "menu": {"path": "/m", "header": "", "entry_template": "", "firmware": {"entry_template": "bootnext @boot_index@\n", "flavors": {"eac": 195}, "list_path": "/boot/grub/firmware_generations"}}, "files": {"directory": "/boot", "mount_point": "/"}}"#;
 
         let document: Result<BootDocument, serde_json::Error> = serde_json::from_str(text);
 
@@ -96,7 +96,7 @@ mod tests {
             .map(|boot_record| boot_record.menu().maybe_firmware());
         let template = firmware.map(|maybe_firmware| maybe_firmware.map(Firmware::entry_template));
         let list_path = firmware.map(|maybe_firmware| maybe_firmware.map(Firmware::list_path));
-        assert_eq!(template, Ok(Some("bootnext @boot_number@\n")));
+        assert_eq!(template, Ok(Some("bootnext @boot_index@\n")));
         assert_eq!(list_path, Ok(Some("/boot/grub/firmware_generations")));
     }
 

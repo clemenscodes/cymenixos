@@ -1,4 +1,8 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (cymenixos) filling type;
   inherit (cymenixos.tree) nodes;
@@ -36,7 +40,6 @@ let
   interface_name = flavor: (flavor_interface flavor).name;
   interface_mode = flavor: (flavor_interface flavor).mode;
   background = flavor: (flavor_interface flavor).palette.background;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   theme_flavor.appearance.theme.adapter = "catppuccin";
   latte_theme.appearance.theme.adapters.catppuccin.flavor = "latte";
   theme_instance =
@@ -173,28 +176,14 @@ in
     expectation = "#8aadf4";
   }
   {
-    name = "catppuccin offers its name, its identity, its mode, its palette and its shape alone";
+    name = "catppuccin offers its name, its mode, its palette and its shape alone";
     outcome = attrNames (interface { });
     expectation = [
-      "identity"
       "mode"
       "name"
       "palette"
       "shape"
     ];
-  }
-  {
-    name = "the identity of catppuccin names its family, its flavor and its accent";
-    outcome =
-      (interface {
-        flavor = "mocha";
-        accent = "mauve";
-      }).identity;
-    expectation = {
-      family = "catppuccin";
-      variant = "mocha";
-      accent = "mauve";
-    };
   }
   {
     name = "the surface of the palette is the mantle of the flavor";
@@ -216,9 +205,9 @@ in
     expectation.corner_radius = 8;
   }
   {
-    name = "catppuccin contributes to no port";
-    outcome = (outcome { }).contributions or [ ];
-    expectation = [ ];
+    name = "catppuccin offers no realization in any channel";
+    outcome = (outcome { }).interface.realization or { };
+    expectation = { };
   }
   {
     name = "a machine with catppuccin as the theme of alice and bob assembles";

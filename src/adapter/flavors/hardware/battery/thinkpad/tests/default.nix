@@ -1,45 +1,41 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     elemAt
-    filter
     head
     match
     ;
   inherit (cymenixos) filling type;
   node = cymenixos.tree.nodes."flavors/hardware/battery";
   inherit (node.adapters) thinkpad;
-  implementation =
-    value:
+  device_implementation =
+    device: value:
     thinkpad.implementation {
       node = {
         charge = {
           start = 75;
           stop = 80;
         };
-        device = "BAT1";
+        inherit device;
       };
       settings = filling {
         type = thinkpad.settings;
         inherit value;
       };
-      contributions = [ ];
       dependencies = { };
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
-  receiver_key = contribution: contribution.receiver.key;
-  hierarchy_key = "flavors.(flavor).base.hierarchy";
-  hierarchy_match = contribution: receiver_key contribution == hierarchy_key;
-  charge_step =
-    value:
-    head (head (filter hierarchy_match (implementation value).contributions))
-      .value.steps.transition;
+  implementation = device_implementation "BAT1";
+  realization = value: (implementation value).interface.realization;
+  kernel_modules = value: (head (realization value).drivers).modules;
+  charge_invocation =
+    value: head (head (realization value).root).phases.transition;
   argument_text = argument: argument.text;
-  step_arguments =
-    value: map argument_text (charge_step value).invocation.arguments;
+  charge_arguments = value: map argument_text (charge_invocation value).arguments;
   store_parts = path: match "/nix/store/[a-z0-9]+-(.*)(/bin/.*)" "${path}";
   setting_variants =
     value:
@@ -52,44 +48,51 @@ let
 in
 [
   {
-    name = "thinkpad contributes to the hierarchy alone";
-    outcome = map receiver_key (implementation { }).contributions;
-    expectation = [ hierarchy_key ];
+    name =
+      "thinkpad offers its realization in the channels drivers and root, and its removal in the"
+      + " channel emulation";
+    outcome = attrNames (realization { });
+    expectation = [
+      "drivers"
+      "emulation"
+      "root"
+    ];
   }
   {
-    name = "thinkpad sets the charge in a step of every activation";
-    outcome = {
-      inherit (charge_step { }) name predecessors;
-      arguments = step_arguments { };
-    };
+    name = "the kernel loads thinkpad_acpi at the start without options by default";
+    outcome = kernel_modules { };
     expectation = {
-      name = "battery_charge";
-      predecessors = [ "activation" ];
-      arguments = [
-        "firmware"
-        "75"
-        "80"
-      ];
+      start = [ "thinkpad_acpi" ];
+      configuration = [ ];
     };
   }
   {
     name = "thinkpad asserts the model where the firmware does not state it";
-    outcome = head (step_arguments {
-      recognition = "assertion";
-    });
-    expectation = "assertion";
+    outcome = kernel_modules { recognition = "assertion"; };
+    expectation = {
+      start = [ "thinkpad_acpi" ];
+      configuration = [ "options thinkpad_acpi force_load=1" ];
+    };
   }
   {
-    name = "the step retries every 500 ms for 10 s until the battery is there";
-    outcome = (charge_step { }).retry;
+    name = "thinkpad sets the charge in an invocation of the transition of every activation";
+    outcome = charge_arguments { };
+    expectation = [
+      "75"
+      "80"
+    ];
+  }
+  {
+    name = "the invocation retries every 500 ms for 10 s until the battery is there";
+    outcome = (charge_invocation { }).retry;
     expectation = {
       interval.milliseconds = 500;
       time_bound.milliseconds = 10000;
     };
   }
   {
-    name = "the step runs the program battery-charge";
-    outcome = elemAt (store_parts (charge_step { }).invocation.program) 1;
+    name = "the invocation runs the program battery-charge";
+    outcome = elemAt (store_parts (charge_invocation { }).program) 1;
     expectation = "/bin/battery-charge";
   }
   {
@@ -101,5 +104,10 @@ in
     name = "thinkpad offers the battery of the node as its device";
     outcome = (implementation { }).interface.device;
     expectation = "BAT1";
+  }
+  {
+    name = "thinkpad offers its first battery where the node names none";
+    outcome = (device_implementation null { }).interface.device;
+    expectation = "BAT0";
   }
 ]

@@ -1,10 +1,14 @@
 { module_system }:
 let
-  inherit (builtins) attrNames concatStringsSep mapAttrs;
+  inherit (builtins)
+    attrNames
+    concatStringsSep
+    groupBy
+    mapAttrs
+    ;
   inherit (module_system)
     adapter
     cardinality
-    contribution
     cost
     error
     port
@@ -32,25 +36,29 @@ let
     adapters = cardinality.optional;
     adapter_cost = cost.activation;
     dependencies.file_systems = type.map (type.adapter volumes.filesystem);
-    reception.structure = structure "mount" { label = field type.text { }; };
     interface = structure "mounts interface" {
       file_systems = field (type.map type.text) { };
       labels = field text_list { };
     };
   };
+  mount = structure "mount" { label = field type.text { }; };
+  volume_offer = structure "volume offer" { volume = field type.text { }; };
+  file_system_note = structure "file system note" { note = field type.text { }; };
   fstab = adapter {
     port = mounts;
     name = "fstab";
+    kernel_interfaces = [ "fixture_system" ];
+    dependencies.realizations.mounts = type.realizations "mounts" mount;
     implementation =
-      { dependencies, contributions, ... }:
+      { dependencies, ... }:
       let
         file_system_label = _: file_system: file_system.label;
-        mount_label = mount: mount.label;
+        mount_label = offer: offer.value.label;
       in
       {
         interface = {
           file_systems = mapAttrs file_system_label dependencies.file_systems;
-          labels = map mount_label contributions;
+          labels = map mount_label dependencies.realizations.mounts;
         };
       };
   };
@@ -62,22 +70,17 @@ let
   gpt = adapter {
     port = pools;
     name = "gpt";
-    receivers = [ volumes.filesystem ];
+    kernel_interfaces = [ "fixture_system" ];
+    realizations = [ "notes" ];
     implementation =
       { entries, ... }:
       {
-        interface.name = entries.pool;
-        contributions = [
-          (contribution.addressed_contribution volumes.filesystem { volume = "root"; } {
+        interface = {
+          name = entries.pool;
+          realization.notes.entries.root = {
             note = "innermost root";
-          })
-          (contribution.addressed_contribution volumes.filesystem {
-            volume = [
-              "vault"
-              "root"
-            ];
-          } { note = "root below vault"; })
-        ];
+          };
+        };
       };
   };
   partitions_port = port {
@@ -99,11 +102,7 @@ let
     adapter_cost = cost.installation;
     dependencies = {
       volumes = type.collection subpool.volumes;
-      offers = type.reception subpool;
       enclosing = type.enclosing subpool;
-    };
-    reception.structure = structure "volume offer" {
-      volume = field type.text { };
     };
     interface = structure "subpool interface" {
       path = field type.text { };
@@ -115,17 +114,21 @@ let
   lvm = adapter {
     port = subpool;
     name = "lvm";
+    kernel_interfaces = [ "fixture_system" ];
+    dependencies.realizations.volumes = type.realizations "volumes" volume_offer;
     implementation =
       { dependencies, entry_path, ... }:
       let
-        offer_volume = offer: offer.volume;
+        offer_volume = offer: offer.value.volume;
         offer_volumes = _: offers: map offer_volume offers;
+        volume_name = offer: offer.entry_names.volume;
+        volume_offers = groupBy volume_name dependencies.realizations.volumes;
       in
       {
         interface = {
           path = path_text entry_path;
           volumes = attrNames dependencies.volumes.entries;
-          offers = mapAttrs offer_volumes dependencies.offers;
+          offers = mapAttrs offer_volumes volume_offers;
           enclosure = enclosure_path dependencies.enclosing;
         };
       };
@@ -149,7 +152,8 @@ let
   linear = adapter {
     port = volumes;
     name = "linear";
-    receivers = [ subpool ];
+    kernel_interfaces = [ "fixture_system" ];
+    realizations = [ "volumes" ];
     implementation =
       {
         dependencies,
@@ -162,8 +166,8 @@ let
           path = path_text entry_path;
           partition = dependencies.partition.name;
           enclosure = enclosure_path dependencies.enclosing;
+          realization.volumes = [ { inherit (entries) volume; } ];
         };
-        contributions = [ (contribution subpool { inherit (entries) volume; }) ];
       };
   };
   filesystem_port = port {
@@ -173,9 +177,6 @@ let
     settings = structure "file system" {
       label = field (type.option type.text) { default = null; };
     };
-    reception.structure = structure "file system note" {
-      note = field type.text { };
-    };
     interface = structure "file system interface" {
       label = field type.text { };
       notes = field text_list { };
@@ -184,17 +185,18 @@ let
   ext4 = adapter {
     port = volumes.filesystem;
     name = "ext4";
-    receivers = [ mounts ];
+    kernel_interfaces = [ "fixture_system" ];
+    realizations = [ "mounts" ];
+    dependencies.realizations.notes = type.realizations "notes" file_system_note;
     implementation =
       {
         node,
         dependencies,
-        contributions,
         ...
       }:
       let
         label = if node.label == null then dependencies.volume.path else node.label;
-        note_text = note: note.note;
+        note_text = offer: offer.value.note;
         label_errors =
           if label == "broken" then
             [
@@ -210,9 +212,9 @@ let
       {
         interface = {
           inherit label;
-          notes = map note_text contributions;
+          notes = map note_text dependencies.realizations.notes;
+          realization.mounts = [ { inherit label; } ];
         };
-        contributions = [ (contribution mounts { inherit label; }) ];
         errors = label_errors;
       };
   };

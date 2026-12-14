@@ -1,4 +1,4 @@
-{ core }:
+{ core, recursion_fixture }:
 let
   inherit (builtins)
     attrNames
@@ -10,7 +10,6 @@ let
   inherit (module_system)
     adapter
     cardinality
-    contribution
     cost
     error
     filling
@@ -34,15 +33,14 @@ let
   counted = structure "counted" {
     count = structure.field type.integer { default = 3; };
   };
-  recursive = import ../recursion/tests/fixture { inherit module_system; };
   recursive_check =
     value:
     module_system.configuration {
-      inherit (recursive) tree;
+      inherit (recursion_fixture) tree;
       inherit value;
       keys = [ "system" ];
     };
-  recursive_machine = recursive_check recursive.machine;
+  recursive_machine = recursive_check recursion_fixture.machine;
   instance_text = instance: instance.text;
   instance_table = table instance_text table.identity recursive_machine.instances;
   pool_text = "system.storage.pools.system.partitions.disk";
@@ -71,12 +69,12 @@ let
     adapter_cost = cost.activation;
   };
   required_tree = module_system.tree (
-    recursive.scope {
-      outer = recursive.directory required_port {
+    recursion_fixture.scope {
+      outer = recursion_fixture.directory required_port {
         inner =
-          recursive.directory (module_system.recursion required_tree.ports.outer)
+          recursion_fixture.directory (module_system.recursion required_tree.ports.outer)
             { };
-        plain = recursive.directory (adapter {
+        plain = recursion_fixture.directory (adapter {
           port = required_tree.ports.outer;
           name = "plain";
           implementation = _: { };
@@ -93,15 +91,14 @@ in
       "adapter"
       "cardinality"
       "configuration"
-      "contribution"
       "cost"
       "dependency"
       "error"
+      "family"
       "filling"
       "marker"
       "overlay"
       "port"
-      "presence"
       "record"
       "recursion"
       "reference"
@@ -122,19 +119,20 @@ in
       "key_text"
       "node_keys"
       "port_presence"
+      "walk"
     ];
   }
   {
     name = "a port is an option without settings unless it states otherwise";
     outcome = {
       inherit (stated_port) module_system_variant entry;
-      presence = stated_port.presence.name;
+      adapters = stated_port.adapters.name;
       settings = stated_port.settings.fields;
     };
     expectation = {
       module_system_variant = "port";
       entry = null;
-      presence = "option";
+      adapters = "optional";
       settings = { };
     };
   }
@@ -161,15 +159,6 @@ in
         structure_name = "linux dependencies";
       }
     ];
-  }
-  {
-    name = "a contribution states its receiver and its value";
-    outcome = contribution { key = "receiver"; } { steps = [ ]; };
-    expectation = {
-      module_system_variant = "contribution";
-      receiver.key = "receiver";
-      value.steps = [ ];
-    };
   }
   {
     name = "the filling of a structure takes its defaults from the types";

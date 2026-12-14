@@ -2,7 +2,7 @@ use domain_driven_design_core::layer::ApplicationLayer;
 use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::query::Query;
 use transition_core_storage_declaration::serial::Serial;
-use transition_core_storage_plan::storage_plan::StoragePlan;
+use transition_core_storage_report::storage_report::StorageReport;
 
 use crate::Error;
 use crate::storage::key_choice::KeyChoice;
@@ -19,5 +19,5 @@ impl Layer for InspectionRequest {
 }
 
 impl Query for InspectionRequest {
-    type Output = Result<StoragePlan, Error>;
+    type Output = Result<StorageReport, Error>;
 }

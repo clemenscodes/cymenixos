@@ -2,7 +2,7 @@
 let
   inherit (builtins)
     attrNames
-    filter
+    baseNameOf
     fromJSON
     head
     match
@@ -96,8 +96,8 @@ let
   };
   memory_node = node // {
     memory = {
-      account = "absence";
-      session = "presence";
+      account = false;
+      session = true;
     };
   };
   user_map = value: if value == null then { } else { alice = value; };
@@ -109,23 +109,40 @@ let
     keyboard = null;
     pointer = null;
   };
-  sessions.hyprland.start = {
-    desktop_entry = "hyprland.desktop";
-    command = "/usr/bin/Hyprland";
+  sessions = {
+    hyprland.start.command = "/usr/bin/Hyprland";
+    bare.start.command = "/usr/bin/bare";
   };
+  session_offers = [
+    {
+      path = [ "sessions" ];
+      entry_names = { };
+      value = {
+        command = "/usr/bin/Hyprland";
+        desktop_entry = "hyprland.desktop";
+      };
+    }
+  ];
   appearance_dependencies = {
     theme = { };
     cursor = { };
     fonts.text = { };
   };
   macchiato_theme = {
-    name = "catppuccin-macchiato-blue";
-    identity = {
-      family = "catppuccin";
-      variant = "macchiato";
-      accent = "blue";
-    };
+    name = "Catppuccin Macchiato";
     mode = "dark_mode";
+    palette = {
+      background = "#24273a";
+      accent = "#8aadf4";
+    };
+  };
+  foreign_theme = {
+    name = "Night";
+    mode = "light_mode";
+    palette = {
+      background = "#fafafa";
+      accent = "#d02040";
+    };
   };
   bibata_cursor = {
     name = "Bibata-Modern-Classic";
@@ -156,39 +173,63 @@ let
       node = node // {
         appearance = appearance_absence // exception;
       };
-      settings = fill value;
+      settings = fill (
+        value
+        // {
+          appearance = appearance_absence // exception;
+          inherit (node) input;
+        }
+      );
       dependencies = {
         login.actions = login_actions;
-        userland.shell.refusal = "/usr/bin/nologin";
-        locale = null;
         inherit sessions;
+        realizations = {
+          applications = session_offers;
+          userland = [ userland_offer ];
+          locale = [ ];
+        };
       }
       // input_maps input_absence
       // appearance;
     };
-  appearance_hierarchy =
+  appearance_root_work =
     appearance: exception: value:
-    outcome_value (appearance_yielded appearance exception value) hierarchy_key;
+    outcome_value (appearance_yielded appearance exception value) root_channel;
   appearance_theme =
     appearance: exception: value:
     let
-      stated_hierarchy = appearance_hierarchy appearance exception value;
+      stated_root_work = appearance_root_work appearance exception value;
     in
-    (fromJSON (head stated_hierarchy.configuration_files).source).Theme;
+    (fromJSON (head stated_root_work.configuration_files).source).Theme;
   stated_theme = appearance_theme appearance_dependencies_stated { } { };
   input_yielded =
     input: actions: stated_node: value:
     sddm.implementation {
       node = stated_node;
-      settings = fill value;
+      settings = fill (value // { inherit (stated_node) appearance input; });
       dependencies = {
         inherit sessions;
-        login = { inherit actions; };
-        userland.shell.refusal = "/usr/bin/nologin";
-        locale = {
-          language_tag = "de_DE.UTF-8";
-          archive = "/usr/lib/locale/locale-archive";
+        realizations = {
+          applications = session_offers;
+          userland = [ userland_offer ];
+          locale = [
+            {
+              path = [ "locale" ];
+              entry_names = { };
+              value.session_variables = [
+                {
+                  name = "LANG";
+                  value = "de_DE.UTF-8";
+                }
+                {
+                  name = "LOCALE_ARCHIVE";
+                  value = "/usr/lib/locale/locale-archive";
+                }
+              ];
+            }
+          ];
         };
+        login = { inherit actions; };
       }
       // appearance_dependencies
       // input_maps input;
@@ -196,19 +237,12 @@ let
   yielded = input_yielded input_absence;
   outcome = yielded login_actions node;
   action_errors = (yielded null node { }).errors;
-  receiver_key = contribution: contribution.receiver.key;
-  receivers = map receiver_key (outcome { }).contributions;
   outcome_value =
-    stated_outcome: key:
-    let
-      keyed = contribution: receiver_key contribution == key;
-      matching = filter keyed stated_outcome.contributions;
-    in
-    (head matching).value;
-  contribution_value = value: outcome_value (outcome value);
-  hierarchy_key = "flavors.(flavor).base.hierarchy";
-  hierarchy = value: contribution_value value hierarchy_key;
-  configuration_files = value: (hierarchy value).configuration_files;
+    stated_outcome: channel: head stated_outcome.interface.realization.${channel};
+  offer_value = value: outcome_value (outcome value);
+  root_channel = "root";
+  root_work = value: offer_value value root_channel;
+  configuration_files = value: (root_work value).configuration_files;
   configuration_text = value: (head (configuration_files value)).source;
   configuration = value: fromJSON (configuration_text value);
   compositor_pattern = "/weston/bin/weston --shell=kiosk --config=.*";
@@ -221,8 +255,8 @@ let
         input = input_exception_absence // exception;
       };
       input_outcome = input_yielded input login_actions exception_node wayland_login;
-      input_hierarchy = outcome_value input_outcome hierarchy_key;
-      input_text = (head input_hierarchy.configuration_files).source;
+      input_root_work = outcome_value input_outcome root_channel;
+      input_text = (head input_root_work.configuration_files).source;
       command = (fromJSON input_text).Wayland.CompositorCommand;
     in
     fromJSON (head (match ".* --config=(.*)" command));
@@ -242,11 +276,11 @@ let
     };
     pointer = {
       acceleration = "flat_profile";
-      scrolling = "natural_scrolling";
-      tapping = "presence";
+      natural_scrolling = true;
+      tapping = true;
       handedness = "left_hand";
-      typing.suppression = "absence";
-      middle_button.emulation = "presence";
+      typing.suppression = false;
+      middle_button.emulation = true;
       click.method = "finger_count";
     };
   };
@@ -260,7 +294,7 @@ let
     };
     pointer = {
       acceleration = null;
-      scrolling = null;
+      natural_scrolling = null;
       tapping = null;
       handedness = null;
       typing.suppression = null;
@@ -274,13 +308,13 @@ let
   };
   wayland_login = {
     server = "wayland";
-    pixel_density = "high_density";
+    high_density = true;
   };
   login_node = node // {
     automatic_login = {
       account = "alice";
       session = "hyprland";
-      repetition = "repeated_login";
+      repetition = true;
     };
   };
   unknown_login_node = login_node // {
@@ -289,17 +323,22 @@ let
     };
   };
   unknown_login_outcome = yielded login_actions unknown_login_node { };
+  bare_login_node = login_node // {
+    automatic_login = login_node.automatic_login // {
+      session = "bare";
+    };
+  };
+  bare_login_outcome = yielded login_actions bare_login_node { };
   login_outcome = yielded login_actions login_node wayland_login;
-  login_hierarchy = outcome_value login_outcome hierarchy_key;
-  login_configuration = fromJSON (head login_hierarchy.configuration_files)
+  login_root_work = outcome_value login_outcome root_channel;
+  login_configuration = fromJSON (head login_root_work.configuration_files)
     .source;
   x11_login.server = "x11";
-  service_key = "flavors.(flavor).startup.init";
-  stack_key = "flavors.(flavor).security.authentication.stack";
+  service_key = "services";
+  stack_key = "authentication";
   service_names =
-    value:
-    map (service: service.name) (contribution_value value service_key).services;
-  stack_services = (contribution_value { } stack_key).services;
+    value: map (service: service.name) (offer_value value service_key).services;
+  stack_services = (offer_value { } stack_key).services;
   service_name = service: service.name;
   stack_service_names = map service_name stack_services;
   service_admission = service: {
@@ -307,16 +346,21 @@ let
     admission = service.admission or { };
   };
   stack_admissions = map service_admission stack_services;
+  userland_offer = {
+    path = [ "userland" ];
+    entry_names = { };
+    value.shell.refusal = "/usr/bin/nologin";
+  };
 in
 [
   {
     name = "SDDM serves Wayland at the normal density by default";
     outcome = {
-      inherit (fill { }) server pixel_density;
+      inherit (fill { }) server high_density;
     };
     expectation = {
       server = "wayland";
-      pixel_density = "normal_density";
+      high_density = false;
     };
   }
   {
@@ -367,8 +411,8 @@ in
   {
     name = "an exception that declines the keyboard and the pointer leaves them to Weston";
     outcome = exception_configuration {
-      keyboard.presence = "absence";
-      pointer.presence = "absence";
+      keyboard = null;
+      pointer = null;
     } german_input;
     expectation = { };
   }
@@ -407,8 +451,8 @@ in
     outcome =
       let
         memory_outcome = yielded login_actions memory_node { };
-        memory_hierarchy = outcome_value memory_outcome hierarchy_key;
-        memory_text = (head memory_hierarchy.configuration_files).source;
+        memory_root_work = outcome_value memory_outcome root_channel;
+        memory_text = (head memory_root_work.configuration_files).source;
       in
       (fromJSON memory_text).Users;
     expectation = {
@@ -443,13 +487,16 @@ in
     };
   }
   {
-    name = "SDDM contributes to the init, the bus, the stack and the hierarchy";
-    outcome = receivers;
+    name =
+      "SDDM offers the services, the bus, the authentication, the root and the probes"
+      + " of linux";
+    outcome = sddm.realizations;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).services.message_bus"
-      "flavors.(flavor).security.authentication.stack"
-      hierarchy_key
+      service_key
+      "bus"
+      stack_key
+      root_channel
+      "probes"
     ];
   }
   {
@@ -491,7 +538,7 @@ in
   }
   {
     name = "SDDM keeps a home and an account of its own";
-    outcome = (hierarchy { }).service_accounts;
+    outcome = (root_work { }).service_accounts;
     expectation = [
       {
         name = "sddm";
@@ -500,9 +547,11 @@ in
     ];
   }
   {
-    name = "SDDM creates its state directory in a step of the transition";
-    outcome = map (step: step.name) (hierarchy { }).steps.transition;
-    expectation = [ "sddm_state" ];
+    name = "SDDM creates its state directory in an invocation of the transition";
+    outcome =
+      map (invocation: baseNameOf invocation.program)
+        (root_work { }).phases.transition;
+    expectation = [ "install" ];
   }
   {
     name = "the configuration of SDDM for X11 has the sessions of X11";
@@ -600,18 +649,18 @@ in
     ];
   }
   {
-    name = "a login without actions leaves SDDM without contributions";
-    outcome = (yielded null node { }) ? contributions;
+    name = "a login without actions leaves SDDM without realizations";
+    outcome = (yielded null node { }) ? interface;
     expectation = false;
   }
   {
-    name = "a density of the pixels that is unknown is a mismatch";
-    outcome = errors { pixel_density = "huge"; };
+    name = "a high density of the pixels is a boolean, never a text";
+    outcome = errors { high_density = "huge"; };
     expectation = [ "type_mismatch" ];
   }
   {
     name = "SDDM runs its display server from the store, so the greeter lists no session of it";
-    outcome = map (value: (hierarchy value).programs) [
+    outcome = map (value: (root_work value).programs) [
       { }
       x11_login
     ];
@@ -621,10 +670,10 @@ in
     ];
   }
   {
-    name = "SDDM speaks the language of the locale of its flavor";
+    name = "SDDM takes the variables of the locale of its flavor";
     outcome =
       let
-        init = contribution_value { } "flavors.(flavor).startup.init";
+        init = offer_value { } service_key;
       in
       (head init.services).invocation.environment;
     expectation = {
@@ -648,11 +697,34 @@ in
     ];
   }
   {
+    name =
+      "an automatic login into a session that offers Linux no desktop entry is an error"
+      + " and states no login";
+    outcome =
+      let
+        bare_root_work = outcome_value bare_login_outcome root_channel;
+        bare_text = (head bare_root_work.configuration_files).source;
+      in
+      {
+        errors = map cymenixos.error.description bare_login_outcome.errors;
+        login = (fromJSON bare_text) ? Autologin;
+      };
+    expectation = {
+      errors = [
+        (
+          "automatic_login.session: expected a session with a desktop entry, "
+          + "found bare without one"
+        )
+      ];
+      login = false;
+    };
+  }
+  {
     name = "an automatic login into a session the flavor lacks states no login";
     outcome =
       let
-        unknown_hierarchy = outcome_value unknown_login_outcome hierarchy_key;
-        unknown_text = (head unknown_hierarchy.configuration_files).source;
+        unknown_root_work = outcome_value unknown_login_outcome root_channel;
+        unknown_text = (head unknown_root_work.configuration_files).source;
       in
       (fromJSON unknown_text) ? Autologin;
     expectation = false;
@@ -683,9 +755,36 @@ in
     expectation = "catppuccin-macchiato-blue";
   }
   {
-    name = "the greeter of Catppuccin and the cursor reach the programs of the hierarchy";
+    name = "a theme the greeters do not name selects no greeter, so SDDM keeps its own";
     outcome =
-      (appearance_hierarchy appearance_dependencies_stated { } { }).programs;
+      (appearance_theme (
+        appearance_dependencies_stated // { theme.alice = foreign_theme; }
+      ) { } { }).Current;
+    expectation = "";
+  }
+  {
+    name = "a greeter declared by the name of the theme selects its accent nearest to the palette";
+    outcome =
+      (appearance_theme
+        (appearance_dependencies_stated // { theme.alice = foreign_theme; })
+        { }
+        {
+          theme.greeters.Night = {
+            directory_prefix = "night";
+            package_flavor = "latte";
+            accents = {
+              red = "#d02040";
+              blue = "#2040d0";
+            };
+          };
+        }
+      ).Current;
+    expectation = "night-red";
+  }
+  {
+    name = "the greeter of Catppuccin and the cursor reach the programs of the root";
+    outcome =
+      (appearance_root_work appearance_dependencies_stated { } { }).programs;
     expectation = [
       "/sddm"
       "/catppuccin-sddm-macchiato-blueIosevka Nerd Font12"
@@ -695,8 +794,8 @@ in
   {
     name = "the greeter of Catppuccin keeps its own font where the font of text is declined";
     outcome =
-      (appearance_hierarchy appearance_dependencies_stated {
-        fonts.text.presence = "absence";
+      (appearance_root_work appearance_dependencies_stated {
+        fonts.text = null;
       } { }).programs;
     expectation = [
       "/sddm"
@@ -724,9 +823,9 @@ in
   {
     name = "an exception that declines every concern keeps the greeter of SDDM as it is";
     outcome = appearance_theme appearance_dependencies_stated {
-      theme.presence = "absence";
-      cursor.presence = "absence";
-      fonts.text.presence = "absence";
+      theme = null;
+      cursor = null;
+      fonts.text = null;
     } { };
     expectation = {
       Current = "";
@@ -746,7 +845,7 @@ in
       {
         current =
           (appearance_theme appearance_dependencies_stated { } stated_value).Current;
-        inherit (appearance_hierarchy appearance_dependencies_stated { } stated_value)
+        inherit (appearance_root_work appearance_dependencies_stated { } stated_value)
           programs
           ;
       };

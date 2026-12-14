@@ -1,15 +1,15 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     structure
     type
     ;
   inherit (builtins) concatStringsSep;
   inherit (cymenixos.packages) callPackage lib;
-  inherit (contribution) values;
   inherit (lib) optional unique;
   eac_parameters = [
     "lockdown=integrity"
@@ -21,58 +21,61 @@ let
 in
 adapter {
   port = ports.flavors.startup.kernel;
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.drivers = type.realizations "drivers" channels.drivers;
   name = "cachyos_eac";
-  receivers = [
-    ports.flavors.base.hierarchy
-    ports.system.startup.bootloader
+  realizations = [
+    "root"
+    "boot"
+    "kernel"
   ];
   settings = structure "cachyos_eac" {
     parameters = structure.list_field type.text;
+    modules = structure.field cymenixos.linux.structures.kernel.modules {
+      default = { };
+    };
   };
   implementation =
     {
       node,
       settings,
-      contributions,
       entries,
+      dependencies,
       ...
     }:
     let
+      receptions = cymenixos.linux.offer_values dependencies.realizations.drivers;
       module_set_name = module_set: concatStringsSep "." module_set.path;
       modules = callPackage ./package {
         module_set_names = unique (
-          map module_set_name (values [ "modules" "sets" ] contributions)
+          map module_set_name (field_values [ "modules" "sets" ] receptions)
         );
       };
     in
     {
       interface = {
+        interface = "linux";
         image = "${modules}/bzImage";
-        inherit modules;
         parameters = [
           "printk.devkmsg=on"
         ]
         ++ settings.parameters
         ++ eac_parameters
         ++ node.parameters
-        ++ values [ "parameters" ] contributions;
+        ++ field_values [ "parameters" ] receptions;
+        realization = {
+          root = [
+            (cymenixos.linux.kernel_configuration {
+              inherit node modules;
+              module_settings = settings.modules;
+              driver_values = receptions;
+            })
+          ];
+          kernel = [ { inherit modules; } ];
+          boot = optional node.firmware_entry {
+            firmware_entries = [ entries.flavor ];
+          };
+        };
       };
-      contributions = [
-        (contribution ports.flavors.base.hierarchy (
-          cymenixos.linux.kernel_configuration {
-            inherit
-              node
-              contributions
-              values
-              modules
-              ;
-          }
-        ))
-      ]
-      ++ optional node.firmware_entry (
-        contribution ports.system.startup.bootloader {
-          firmware_entries = [ entries.flavor ];
-        }
-      );
     };
 }

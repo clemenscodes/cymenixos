@@ -1,111 +1,83 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) concatStringsSep toString;
+  inherit (builtins)
+    attrValues
+    concatLists
+    concatMap
+    concatStringsSep
+    head
+    toFile
+    toString
+    ;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
+    structure
+    type
     ;
-  inherit (cymenixos.linux) firmware_attempt;
   inherit (packages)
     busybox
     coreutils
     dropbear
-    gawk
     gnugrep
     openssh
-    tpm2-tools
-    tpm2-tss
     writeScript
     writeShellApplication
     writeText
     ;
-  inherit (packages.lib) optional optionals;
+  inherit (packages.lib) optional optionals unique;
+  host_key_probe = writeShellApplication {
+    name = "endpoint-host-key-probe";
+    runtimeInputs = [
+      coreutils
+      openssh
+    ];
+    text = ''
+      host_key="$1"
+      if [ ! -f "$host_key" ]; then
+        echo "probe: no host key of the endpoint at $host_key"
+        exit 1
+      fi
+      key_record=$(stat --format "%U %a" "$host_key")
+      case "$key_record" in
+        "root 600" | "root 400") ;;
+        *)
+          echo "probe: the host key of the endpoint $host_key is $key_record"
+          exit 1
+          ;;
+      esac
+      if ! ssh-keygen -y -f "$host_key" > /dev/null 2>&1 \
+        && ! ${dropbear}/bin/dropbearkey -y -f "$host_key" > /dev/null 2>&1; then
+        echo "probe: $host_key contains no private key"
+        exit 1
+      fi
+    '';
+  };
+  module_error = cymenixos.error.mismatch.type {
+    path = [ "host_key_store" ];
+    expectation = "a trusted platform module of a flavor, which seals the host key";
+    finding = "no flavor with a trusted platform module";
+  };
+  pipe_error = cymenixos.error.mismatch.type {
+    path = [ ];
+    expectation = "an unlocking that states the pipe through which a typed key reaches it";
+    finding = "an unlocking without a pipe";
+  };
+  key_error = cymenixos.error.mismatch.type {
+    path = [ "account" ];
+    expectation = "a remote shell of a flavor that authorizes a key of the account of the endpoint";
+    finding = "no authorized key";
+  };
   shell = "${busybox}/bin/busybox";
   host_key_path = "/etc/dropbear/dropbear_ed25519_host_key";
   machine_key_path = "/etc/dropbear/machine_host_key";
-  sealing_slots = 8;
-  device_transmission = "${tpm2-tss}/lib/libtss2-tcti-device.so.0:/dev/tpmrm0";
-  global_variable_guid = "8be4df61-93ca-11d0-aa0d-00e098032b8c";
-  current_entry_file = "${firmware_attempt.directory}/BootCurrent-${global_variable_guid}";
-  restart_text = ''
-    variable_directory=${firmware_attempt.directory}
-    if [ ! -d "$variable_directory" ]; then
-      echo "endpoint: the TPM releases no host key for this start, so no endpoint starts"
+  sealed_key_text = unsealing: sealing_index: ''
+    if ! ${unsealing.program} ${toString sealing_index} ${host_key_path}; then
+      echo "endpoint: no host key for this start, no endpoint" > /dev/console
       exit 0
     fi
-    if ! grep -q efivarfs /proc/filesystems; then
-      /sbin/modprobe efivarfs
-    fi
-    if ! mountpoint -q "$variable_directory"; then
-      mount -t efivarfs efivarfs "$variable_directory"
-    fi
-    {
-      printf '\007\000\000\000'
-      tail -c 2 ${current_entry_file}
-    } > /run/firmware_attempt
-    cat /run/firmware_attempt > ${firmware_attempt.file}
-    echo "endpoint: no host key for this start of the firmware, restart through GRUB"
-    sync
-    reboot -f
-  '';
-  sealed_key_text = sealing_index: ''
-    exec 3>&1 4>&2 > /dev/console 2>&1
-    export TPM2TOOLS_TCTI=${device_transmission}
-    if [ ! -e /dev/tpmrm0 ]; then
-      echo "endpoint: this machine has no TPM, so no endpoint starts"
-      exit 0
-    fi
-    /bin/tpm2 startauthsession -S /run/sealing.trial
-    /bin/tpm2 policypcr -S /run/sealing.trial -l sha256:4,9 -L /run/sealing.policy > /dev/null
-    /bin/tpm2 flushcontext /run/sealing.trial
-    rm -f /run/sealing.trial
-    policy=$(od -A n -v -t x1 /run/sealing.policy | tr -d ' \n')
-    rm -f /run/sealing.policy
-    releases=$(/bin/tpm2 nvreadpublic | awk -v policy="$policy" '
-      /^0x/ { handle = tolower(substr($1, 1, length($1) - 1)) }
-      $1 == "size:" { size = $2 }
-      $1 == "authorization" && tolower($3) == policy { print handle, size }
-    ')
-    slot=0
-    while [ ! -e ${host_key_path} ] && [ "$slot" -lt ${toString sealing_slots} ]; do
-      index=$(( ${toString sealing_index} + slot ))
-      slot=$(( slot + 1 ))
-      handle=$(printf '0x%x' "$index")
-      size=$(echo "$releases" | awk -v handle="$handle" '$1 == handle { print $2 }')
-      if [ -z "$size" ]; then
-        continue
-      fi
-      /bin/tpm2 startauthsession --policy-session -S /run/sealing.session
-      /bin/tpm2 policypcr -S /run/sealing.session -l sha256:4,9 > /dev/null
-      if /bin/tpm2 nvread "$index" --size "$size" -P session:/run/sealing.session \
-        -o ${host_key_path}; then
-        echo "endpoint: the TPM released the host key of slot $slot"
-      else
-        rm -f ${host_key_path}
-      fi
-      /bin/tpm2 flushcontext /run/sealing.session
-      rm -f /run/sealing.session
-      if [ -e ${host_key_path} ]; then
-        /bin/tpm2 startauthsession --policy-session -S /run/sealing.session
-        /bin/tpm2 policypcr -S /run/sealing.session -l sha256:4,9 > /dev/null
-        if ! /bin/tpm2 nvreadlock "$index" -P session:/run/sealing.session; then
-          echo "endpoint: the TPM keeps slot $slot readable until the next start"
-        fi
-        /bin/tpm2 flushcontext /run/sealing.session
-        rm -f /run/sealing.session
-      fi
-    done
-    if [ ! -e ${host_key_path} ]; then
-      if grep -q "BOOT_IMAGE=" /proc/cmdline; then
-        echo "endpoint: the TPM releases no host key for this start, so no endpoint starts"
-        exit 0
-      fi
-      ${restart_text}
-    fi
-    exec 1>&3 2>&4 3>&- 4>&-
   '';
   early_key_text = ''
     if [ ! -e ${machine_key_path} ]; then
@@ -139,7 +111,9 @@ let
         continue
       fi
       ip link set "$name" up
-      udhcpc -i "$name" -n -q -t 5 -s /etc/udhcpc.script || true
+      if ! udhcpc -i "$name" -n -q -t 5 -s /etc/udhcpc.script; then
+        echo "error: unlocking-endpoint: no lease on $name" >&2
+      fi
     done
   '';
   session_text =
@@ -202,24 +176,18 @@ let
     {
       source,
       sealing_index,
+      sealing,
     }:
     writeShellApplication {
       name = "endpoint-sealing";
       runtimeInputs = [
         coreutils
         dropbear
-        gawk
         gnugrep
-        tpm2-tools
       ];
       text = ''
-        export TPM2TOOLS_TCTI=${device_transmission}
-        if [ ! -e /dev/tpmrm0 ]; then
-          echo "endpoint-sealing: no TPM, so no start of this machine has an endpoint"
-          exit 0
-        fi
         if [ ! -e ${source} ]; then
-          echo "endpoint-sealing: the host key ${source} is missing, so nothing is sealed" >&2
+          echo "error: endpoint-sealing: host key ${source} missing" >&2
           exit 1
         fi
         work=$(mktemp --directory /run/endpoint-sealing.XXXXXX)
@@ -229,35 +197,7 @@ let
         else
           cp ${source} "$work/key"
         fi
-        "$1" > "$work/measurements"
-        handles=$(tpm2_getcap handles-nv-index | tr '[:upper:]' '[:lower:]')
-        slot_release() {
-          local index=$(( ${toString sealing_index} + $1 ))
-          if grep --quiet --word-regexp "$(printf '0x%x' "$index")" <<< "$handles"; then
-            tpm2_nvundefine --hierarchy o "$index"
-          fi
-        }
-        slot=0
-        while read -r pcr4 pcr9 kernel; do
-          if [ "$slot" -ge ${toString sealing_slots} ]; then
-            echo "endpoint-sealing: only the first ${toString sealing_slots} entries are sealed"
-            break
-          fi
-          index=$(( ${toString sealing_index} + slot ))
-          slot_release "$slot"
-          printf '%s%s' "$pcr4" "$pcr9" | tr a-f A-F | basenc --base16 --decode > "$work/values"
-          tpm2_createpolicy --policy-pcr --pcr-list sha256:4,9 --pcr "$work/values" \
-            --policy "$work/policy" > /dev/null
-          tpm2_nvdefine "$index" --hierarchy o --size "$(stat --format %s "$work/key")" \
-            --attributes "ownerwrite|policyread|read_stclear" --policy "$work/policy"
-          tpm2_nvwrite "$index" --hierarchy o --input "$work/key"
-          echo "endpoint-sealing: slot $slot seals the host key for $kernel"
-          slot=$(( slot + 1 ))
-        done < "$work/measurements"
-        while [ "$slot" -lt ${toString sealing_slots} ]; do
-          slot_release "$slot"
-          slot=$(( slot + 1 ))
-        done
+        ${sealing.program} "$1" "$work/key" ${toString sealing_index}
       '';
     };
   host_key_program =
@@ -281,114 +221,175 @@ in
 adapter {
   port = ports.system.storage.unlocking.endpoint;
   name = "dropbear";
-  receivers = [
-    ports.flavors.startup.initramfs
-    ports.system.startup.bootloader
-    ports.flavors.base.hierarchy
+  dependencies.shells = type.map (
+    type.adapter ports.flavors.network.remote.shell
+  );
+  dependencies.trusted_platform_modules = type.map (
+    type.adapter ports.flavors.security.trusted_platform_module
+  );
+  settings = structure "dropbear" {
+    sealing_index = structure.field type.integer { default = 20709376; };
+  };
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "early"
+    "root"
+    "boot"
+    "probes"
   ];
+  required_realizations = [ "root" ];
   implementation =
-    { node, dependencies, ... }:
+    {
+      node,
+      settings,
+      dependencies,
+      ...
+    }:
     let
-      keys = writeText "authorized_keys" (
-        concatStringsSep "\n" node.authorized_keys + "\n"
-      );
-      pipe = dependencies.unlocking.pipe or "/run/cymenixos/unlocking";
-      network_step = process.step "endpoint network" (process.invocation shell [
+      shells = attrValues dependencies.shells;
+      account_keys =
+        shell:
+        if node.account == null then
+          concatLists (attrValues shell.authorized_keys)
+        else
+          shell.authorized_keys.${node.account} or [ ];
+      authorized_keys = unique (concatMap account_keys shells);
+      keys = toFile "authorized_keys" (concatStringsSep "\n" authorized_keys + "\n");
+      stated_pipe = dependencies.unlocking.pipe;
+      pipe = if stated_pipe == null then "" else stated_pipe;
+      network_invocation = process.invocation shell [
         "sh"
         "-c"
         network_text
-      ]) { predecessors = [ "device_preparation" ]; };
-      session_step = process.step "endpoint session" (process.invocation shell [
+      ];
+      session_invocation = process.invocation shell [
         "sh"
         "-c"
         (session_text node.port key_text)
-      ]) { predecessors = [ "endpoint network" ]; };
-      end_step = process.step "endpoint end" (process.invocation shell [
+      ];
+      end_invocation = process.invocation shell [
         "sh"
         "-c"
         (path_line + session_end_text)
-      ]) { };
-      sealing_presence = node.host_key_store == "trusted_platform_module";
+      ];
+      host_key_source =
+        if node.host_key_source == null then
+          "/var/lib/dropbear/initramfs_host_key"
+        else
+          node.host_key_source;
+      modules = attrValues dependencies.trusted_platform_modules;
+      module_presence = modules != [ ];
+      sealing_request = node.host_key_store == "trusted_platform_module";
+      sealing_presence = sealing_request && module_presence;
+      module = head modules;
       key_text =
-        if sealing_presence then sealed_key_text node.sealing_index else early_key_text;
+        if sealing_presence then
+          sealed_key_text module.unsealing settings.sealing_index
+        else
+          early_key_text;
       sealing = sealing_program {
-        source = node.host_key_source;
-        inherit (node) sealing_index;
+        source = host_key_source;
+        inherit (settings) sealing_index;
+        inherit (module) sealing;
       };
-      host_key = host_key_program node.host_key_source;
-      host_key_step =
-        process.step "endpoint host key"
-          (process.invocation "${host_key}/bin/dropbear-host-key" [ ])
-          {
-            predecessors = [ "activation" ];
-          };
+      host_key = host_key_program host_key_source;
+      host_key_invocation =
+        process.invocation "${host_key}/bin/dropbear-host-key"
+          [ ];
       outcome = {
-        contributions = [
-          (contribution ports.flavors.startup.initramfs {
-            modules = {
-              start = [ "af_packet" ];
-              demand = optional sealing_presence "efivarfs";
-            };
-            steps = {
-              console = [
-                network_step
-                session_step
+        errors =
+          optional (sealing_request && !module_presence) module_error
+          ++ optional (stated_pipe == null) pipe_error
+          ++ optional (authorized_keys == [ ]) key_error;
+        interface.realization = {
+          probes = [
+            {
+              probes = [
+                {
+                  name = "endpoint_host_key";
+                  invocation =
+                    process.invocation "${host_key_probe}/bin/endpoint-host-key-probe"
+                      [
+                        host_key_source
+                      ];
+                  expectation = "host key of the endpoint present at ${host_key_source}";
+                }
               ];
-              completion = [ end_step ];
-            };
-            contents = [
-              "${dropbear}/bin/dropbear"
-              "${dropbear}/bin/dropbearconvert"
-              "${dropbear}/bin/dropbearkey"
-            ]
-            ++ optionals sealing_presence [
-              "${tpm2-tools}/bin/.tpm2-wrapped"
-              "${tpm2-tss}/lib/libtss2-tcti-device.so.0"
-            ];
-            files = [
-              {
-                path = "/root/.ssh/authorized_keys";
-                source = "${keys}";
-              }
-              {
-                path = "/etc/passwd";
-                source = "${passwd}";
-              }
-              {
-                path = "/bin/sh";
-                source = shell;
-              }
-              {
-                path = "/etc/udhcpc.script";
-                source = "${lease_script}";
-              }
-              {
-                path = "/bin/unlock";
-                source = "${unlock_script pipe}";
-              }
-            ]
-            ++ optional sealing_presence {
-              path = "/bin/tpm2";
-              source = "${tpm2-tools}/bin/.tpm2-wrapped";
-            };
-          })
-          (contribution ports.flavors.base.hierarchy {
-            steps.transition = [ host_key_step ];
-          })
-          (contribution ports.system.startup.bootloader (
-            if sealing_presence then
-              { measured_programs = [ "${sealing}/bin/endpoint-sealing" ]; }
-            else
-              {
-                early_files = [
+            }
+          ];
+          early = [
+            {
+              modules = {
+                start = [ "af_packet" ];
+                demand = optionals sealing_presence module.unsealing.modules;
+              };
+              phases = {
+                block_device = [
                   {
-                    path = machine_key_path;
-                    source = node.host_key_source;
+                    place = [ ];
+                    stage = "opening";
+                    invocations = [
+                      network_invocation
+                      session_invocation
+                    ];
                   }
                 ];
-              }
-          ))
-        ];
+                completion = [ end_invocation ];
+              };
+              contents = [
+                "${dropbear}/bin/dropbear"
+                "${dropbear}/bin/dropbearconvert"
+                "${dropbear}/bin/dropbearkey"
+              ]
+              ++ optionals sealing_presence module.unsealing.contents;
+              files = [
+                {
+                  path = "/root/.ssh/authorized_keys";
+                  source = "${keys}";
+                }
+                {
+                  path = "/etc/passwd";
+                  source = "${passwd}";
+                }
+                {
+                  path = "/bin/sh";
+                  source = shell;
+                }
+                {
+                  path = "/etc/udhcpc.script";
+                  source = "${lease_script}";
+                }
+                {
+                  path = "/bin/unlock";
+                  source = "${unlock_script pipe}";
+                }
+              ];
+            }
+          ];
+          root = [ { phases.transition = [ host_key_invocation ]; } ];
+          boot = [
+            (
+              if sealing_presence then
+                {
+                  measured_programs = [
+                    {
+                      sealing = "${sealing}/bin/endpoint-sealing";
+                      inherit (module.sealing) verification;
+                    }
+                  ];
+                }
+              else
+                {
+                  early_files = [
+                    {
+                      path = machine_key_path;
+                      source = node.host_key_source;
+                    }
+                  ];
+                }
+            )
+          ];
+        };
       };
     in
     outcome;

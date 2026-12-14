@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -22,7 +21,6 @@ let
     optional
     optionalString
     ;
-  inherit (ports) preferences;
   inherit (structure) field list_field;
   media_types = [
     "video/mp4"
@@ -48,16 +46,32 @@ let
   locale_tag =
     locale: replaceStrings [ "_" ] [ "-" ] (head (split "[.@]" locale));
   binding_line = key: command: "${key} ${command}\n";
+  screenshot_directories = type.enumeration [
+    "collection"
+    "working_directory"
+  ];
+  screenshots = structure "mpv screenshots" {
+    directory = field screenshot_directories { default = "collection"; };
+  };
   mixture_file = {
     path = ".config/mpv/scripts/merge-audio-tracks.lua";
     source = "${./foreign_code/merge-audio-tracks.lua}";
   };
+  command = "mpv";
 in
 adapter {
   port = ports.flavors.applications.media.player;
   name = "mpv";
-  receivers = [ preferences ];
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
+  dependencies.directories = type.option (
+    type.adapter ports.flavors.applications.files.directories
+  );
   settings = structure "mpv" {
+    screenshots = field screenshots { default = { }; };
     package = field type.derivation { default = packages.mpv; };
     scripts = list_field type.derivation;
     bindings = field (type.map type.text) { default = { }; };
@@ -103,7 +117,7 @@ adapter {
       );
       screenshot_path = dependencies.directories.paths.screenshots or null;
       screenshot_presence =
-        node.screenshots.directory == "collection" && screenshot_path != null;
+        settings.screenshots.directory == "collection" && screenshot_path != null;
       screenshot_text = optionalString screenshot_presence (
         quoted_line "screenshot-dir" "~/${screenshot_path}"
       );
@@ -143,17 +157,24 @@ adapter {
     in
     {
       errors = theme_concern.errors ++ font_concern.errors;
-      interface.default = node.default_player == entries.adapter;
-      interface.application = {
-        command = "mpv";
-        desktop_entry = "mpv.desktop";
-        inherit media_types;
+      interface = {
+        default_selection = node.default_player == entries.adapter;
+        application = {
+          inherit command;
+          inherit media_types;
+        };
+        realization = {
+          applications = {
+            inherit command;
+            desktop_entry = "mpv.desktop";
+          };
+          home = [
+            {
+              programs = [ package ];
+              files = configuration_files ++ binding_files ++ mixture_files;
+            }
+          ];
+        };
       };
-      contributions = [
-        (contribution preferences {
-          programs = [ package ];
-          files = configuration_files ++ binding_files ++ mixture_files;
-        })
-      ];
     };
 }

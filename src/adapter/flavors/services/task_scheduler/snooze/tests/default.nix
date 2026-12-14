@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     elemAt
     fromJSON
     head
@@ -13,10 +14,14 @@ let
     coreutils = "/coreutils";
     snooze = "/snooze";
   };
-  plan_file.executable = name: plan: "/plan/${name}/${toJSON plan}";
+  invocation_program.executable =
+    arguments: "/program/${arguments.name}/${toJSON arguments}";
   snooze = import ../. {
     cymenixos = cymenixos // {
-      inherit packages plan_file;
+      inherit packages;
+      linux = cymenixos.linux // {
+        inherit invocation_program;
+      };
     };
   };
   invocation = process.invocation "/usr/bin/fstrim" [ "--all" ];
@@ -41,38 +46,45 @@ let
     tasks: received_tasks:
     snooze.implementation {
       node = { inherit tasks; };
-      contributions = [ { tasks = received_tasks; } ];
+      dependencies.realizations.tasks = [
+        {
+          path = [ "provider" ];
+          entry_names = { };
+          value.tasks = received_tasks;
+        }
+      ];
     };
-  contributions = tasks: (implementation tasks [ ]).contributions;
+  realization = tasks: (implementation tasks [ ]).interface.realization;
   received_init =
     tasks: received_tasks:
-    (elemAt (implementation tasks received_tasks).contributions 0).value;
-  receiver_key = contribution: contribution.receiver.key;
-  init = tasks: (elemAt (contributions tasks) 0).value;
-  hierarchy = tasks: (elemAt (contributions tasks) 1).value;
+    head (implementation tasks received_tasks).interface.realization.services;
+  init = tasks: head (realization tasks).services;
+  root_work = tasks: head (realization tasks).root;
   argument_text = argument: argument.text;
   service_arguments = service: map argument_text service.invocation.arguments;
   hourly = head (init [ task ]).services;
   daily = head (init [ daily_task ]).services;
-  work_plan =
+  work_program =
     service:
     let
       work = elemAt (service_arguments service) 11;
     in
-    fromJSON (head (match "/plan/task-[a-z]+/(.*)" work));
-  step_name = step: step.name;
+    fromJSON (head (match "/program/task-[a-z]+/(.*)" work));
+  stamp_invocation =
+    stamp: process.invocation "/coreutils/bin/touch" [ "/run/snooze/${stamp}" ];
+  stamp_record = stamp: fromJSON (toJSON (stamp_invocation stamp));
 in
 [
   {
-    name = "snooze contributes to the init and to the hierarchy";
-    outcome = map receiver_key (contributions [ task ]);
+    name = "snooze offers its realization in the channels services and root";
+    outcome = attrNames (realization [ task ]);
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).base.hierarchy"
+      "root"
+      "services"
     ];
   }
   {
-    name = "a task another port contributes runs after the tasks of the node";
+    name = "a task another port offers runs after the tasks of the node";
     outcome =
       map (service: service.name)
         (received_init [ task ] [ daily_task ]).services;
@@ -109,13 +121,10 @@ in
       "-t"
       "/run/snooze/trim"
       "--"
-      "/plan/task-trim/${
+      "/program/task-trim/${
         toJSON {
-          steps = [
-            (process.step "stamp" (process.invocation "/coreutils/bin/touch" [
-              "/run/snooze/trim"
-            ]) { })
-          ];
+          name = "task-trim";
+          invocations = [ (stamp_invocation "trim") ];
           handoff = invocation;
         }
       }"
@@ -146,40 +155,38 @@ in
   {
     name = "the work of a task stamps it and then hands off to its invocation";
     outcome = {
-      steps = map step_name (work_plan hourly).steps;
-      inherit (work_plan hourly) handoff;
+      inherit (work_program hourly) invocations handoff;
     };
     expectation = {
-      steps = [ "stamp" ];
+      invocations = [ (stamp_record "trim") ];
       handoff = fromJSON (toJSON invocation);
     };
   }
   {
     name = "snooze stamps every task at the start of its flavor";
     outcome =
-      map step_name
-        (init [
-          task
-          daily_task
-        ]).start_steps;
+      (init [
+        task
+        daily_task
+      ]).phases.start;
     expectation = [
-      "task_stamp trim"
-      "task_stamp report"
+      (stamp_invocation "trim")
+      (stamp_invocation "report")
     ];
   }
   {
     name = "snooze installs itself and a directory for its stamps";
-    outcome = hierarchy [ task ];
+    outcome = root_work [ task ];
     expectation = {
       programs = [ "/snooze" ];
       directories = [ { path = "/run/snooze"; } ];
     };
   }
   {
-    name = "no task leaves snooze without services and steps";
+    name = "no task leaves snooze without services and invocations";
     outcome = [
       (length (init [ ]).services)
-      (length (init [ ]).start_steps)
+      (length (init [ ]).phases.start)
     ];
     expectation = [
       0

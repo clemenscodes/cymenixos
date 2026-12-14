@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -27,7 +26,6 @@ let
     optionals
     ;
   inherit (structure) field list_field;
-  inherit (ports) preferences;
   inherit (ports.flavors.applications.chat) clients;
   inherit (cymenixos.region) time_pattern;
   template = readFile ./foreign_code/config;
@@ -88,15 +86,25 @@ in
 adapter {
   port = clients;
   name = "irssi";
-  receivers = [ preferences ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    theme = type.option (type.adapter ports.flavors.appearance.theme);
+    region = type.option (type.adapter ports.flavors.region);
+  };
   settings = structure "irssi" {
+    appearance = field cymenixos.appearance.structures.exception {
+      default = { };
+    };
+    region = field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
     package = field type.derivation { default = irssi; };
     nick = field type.text { };
     networks = field (type.map network) { default = { }; };
   };
   implementation =
     {
-      node,
       settings,
       dependencies,
       ...
@@ -106,7 +114,7 @@ adapter {
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
-        exception = node.appearance.theme;
+        exception = settings.appearance.theme;
         path = [
           "appearance"
           "theme"
@@ -115,7 +123,7 @@ adapter {
       region_concern = cymenixos.concern {
         port = ports.flavors.region;
         interface = dependencies.region;
-        exception = node.region;
+        exception = settings.region;
         path = [ "region" ];
       };
       theme = theme_concern.value;
@@ -163,20 +171,21 @@ adapter {
       errors = theme_concern.errors ++ region_concern.errors;
       interface.application = {
         command = "irssi";
-        desktop_entry = null;
         media_types = [ ];
       };
-      contributions = [
-        (contribution preferences {
-          programs = [ settings.package ];
-          files = [
-            {
-              path = ".irssi/config";
-              source = "${configuration}";
-            }
-          ]
-          ++ theme_entries;
-        })
-      ];
+      interface.realization = {
+        home = [
+          {
+            programs = [ settings.package ];
+            files = [
+              {
+                path = ".irssi/config";
+                source = "${configuration}";
+              }
+            ]
+            ++ theme_entries;
+          }
+        ];
+      };
     };
 }

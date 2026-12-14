@@ -4,7 +4,6 @@ let
   inherit (packages.lib) optionalString;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -12,15 +11,15 @@ let
     ;
   inherit (structure) field;
   inherit (ports.flavors.session) shell;
-  inherit (ports) preferences;
   template_text = readFile ./foreign_code/initialization.zsh;
 in
 adapter {
   port = shell.navigation;
   name = "zoxide";
-  receivers = [
-    shell
-    preferences
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "shell"
+    "home"
   ];
   settings = structure "zoxide" {
     package = field type.derivation { default = packages.zoxide; };
@@ -37,9 +36,12 @@ adapter {
           template_text;
     in
     {
-      contributions = [
-        (contribution shell { initialization.body.zsh = initialization; })
-        (contribution preferences { programs = [ zoxide ]; })
-      ];
+      interface = {
+        program = "${zoxide}/bin/zoxide";
+        realization = {
+          shell = [ { initialization.body.z_shell = initialization; } ];
+          home = [ { programs = [ zoxide ]; } ];
+        };
+      };
     };
 }

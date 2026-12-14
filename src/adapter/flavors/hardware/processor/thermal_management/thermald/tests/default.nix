@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     elemAt
-    filter
     head
     match
     ;
@@ -16,30 +16,22 @@ let
   outcome = thermald.implementation {
     node = { };
     inherit settings;
-    contributions = [ ];
     dependencies = { };
     collection = { };
     entries = { };
     manifest = { };
     context = { };
   };
-  receiver_key = contribution: contribution.receiver.key;
-  receiver_match = key: contribution: receiver_key contribution == key;
-  port_key = key: "flavors.(flavor).${key}";
-  received_value =
-    key:
-    let
-      matches = filter (receiver_match (port_key key)) outcome.contributions;
-    in
-    (head matches).value;
+  inherit (outcome.interface) realization;
+  received_value = channel: head realization.${channel};
   store_parts =
     path: match "/nix/store/[a-z0-9]+-(.*)-[0-9][^/-]*(/.*)?" "${path}";
   package_name = path: head (store_parts path);
   package_file = path: elemAt (store_parts path) 1;
   argument_text = argument: argument.text;
-  service = head (received_value "startup.init").services;
-  message_bus = received_value "services.message_bus";
-  hierarchy = received_value "base.hierarchy";
+  service = head (received_value "services").services;
+  message_bus = received_value "bus";
+  root_work = received_value "root";
   setting_variants =
     value:
     map (settings_error: settings_error.variant) (
@@ -51,12 +43,15 @@ let
 in
 [
   {
-    name = "thermald contributes to the init, the bus and the hierarchy";
-    outcome = map receiver_key outcome.contributions;
+    name =
+      "thermald offers its realization in the channels services, bus and root, and its removal"
+      + " in the channel emulation";
+    outcome = attrNames realization;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).services.message_bus"
-      "flavors.(flavor).base.hierarchy"
+      "bus"
+      "emulation"
+      "root"
+      "services"
     ];
   }
   {
@@ -89,8 +84,8 @@ in
     expectation = [ "thermald" ];
   }
   {
-    name = "the hierarchy installs the program thermald";
-    outcome = map package_name hierarchy.programs;
+    name = "the root installs the program thermald";
+    outcome = map package_name root_work.programs;
     expectation = [ "thermald" ];
   }
   {

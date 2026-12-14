@@ -7,6 +7,7 @@ let
     structure
     type
     ;
+  inherit (cymenixos.startup.structures) early_kernel;
   key = structure "factor key" {
     origin = structure.field (type.enumeration [
       "console"
@@ -16,10 +17,18 @@ let
     ]) { };
     path = structure.field (type.option type.text) { default = null; };
     source = structure.field (type.option type.text) { default = null; };
+    secret_name = structure.field (type.option type.text) { default = null; };
+    decryption = structure.field (type.option type.text) { default = null; };
     relying_party = structure.field (type.option type.text) { default = null; };
     salt = structure.field (type.option type.text) { default = null; };
     card_fingerprints = structure.field (type.map type.text) { default = { }; };
     modules = structure.list_field type.text;
+  };
+  assertion = structure "factor assertion" {
+    challenge = structure.field type.text { };
+    text = structure.field type.text { };
+    contents = structure.list_field type.text;
+    programs = structure.list_field type.text;
   };
 in
 port {
@@ -28,5 +37,7 @@ port {
   markers = [ cymenixos.authority.machine_marker ];
   interface = structure "factor interface" {
     key = structure.field key { };
+    assertion = structure.field (type.option assertion) { default = null; };
+    kernel = structure.field early_kernel { default = { }; };
   };
 }

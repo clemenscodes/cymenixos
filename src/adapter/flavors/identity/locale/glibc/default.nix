@@ -8,7 +8,7 @@ let
     mapAttrs
     mapAttrsToList
     ;
-  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos) adapter ports;
   language_categories = [
     "LANG"
     "LC_CTYPE"
@@ -60,7 +60,12 @@ in
 adapter {
   port = ports.flavors.identity.locale;
   name = "glibc";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "locale"
+    "root"
+  ];
+  required_realizations = [ "root" ];
   implementation =
     { node, ... }:
     let
@@ -80,24 +85,27 @@ adapter {
         ++ mapAttrsToList format_variable format_categories;
       lines = map variable_line variables;
       configuration = writeText "locale.conf" (concatLines lines);
+      session_variables = variables ++ [ archive_variable ];
     in
     {
       interface = {
         inherit language_tag formats;
         paper = paper_medium formats.paper;
-        archive = archive_variable.value;
       };
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ glibcLocales ];
-          session_variables = variables ++ [ archive_variable ];
-          configuration_files = [
-            {
-              path = "/etc/locale.conf";
-              source = "${configuration}";
-            }
-          ];
-        })
-      ];
+      interface.realization = {
+        locale = { inherit session_variables; };
+        root = [
+          {
+            programs = [ glibcLocales ];
+            inherit session_variables;
+            configuration_files = [
+              {
+                path = "/etc/locale.conf";
+                source = "${configuration}";
+              }
+            ];
+          }
+        ];
+      };
     };
 }

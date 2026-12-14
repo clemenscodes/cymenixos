@@ -1,9 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    concatStringsSep
-    elemAt
-    map
+    attrNames
+    head
     ;
   inherit (cymenixos) filling;
   adapter = cymenixos.tree.nodes."flavors/virtualization/hardware".adapters.qemu;
@@ -13,22 +12,20 @@ let
       settings = { inherit consoles; };
     };
   outcome = implementation [ "ttyS0,115200" ];
-  contributed = position: (elemAt outcome.contributions position).value;
+  offered_value = channel: head outcome.interface.realization.${channel};
 in
 [
   {
-    name = "qemu contributes to the initramfs and the kernel";
-    outcome = map (
-      contribution: concatStringsSep "." contribution.receiver.path
-    ) outcome.contributions;
+    name = "qemu offers its realization in the channels early and drivers";
+    outcome = attrNames outcome.interface.realization;
     expectation = [
-      "flavors.startup.initramfs"
-      "flavors.startup.kernel"
+      "drivers"
+      "early"
     ];
   }
   {
     name = "qemu starts the modules of the virtual block device";
-    outcome = (contributed 0).modules.start;
+    outcome = (offered_value "early").modules.start;
     expectation = [
       "virtio_pci"
       "virtio_blk"
@@ -36,7 +33,7 @@ in
   }
   {
     name = "qemu demands the controller of its optical drive";
-    outcome = (contributed 0).modules.demand;
+    outcome = (offered_value "early").modules.demand;
     expectation = [ "ata_piix" ];
   }
   {
@@ -51,13 +48,12 @@ in
   {
     name = "every console of the settings becomes a parameter, in its order";
     outcome =
-      (elemAt
+      (head
         (implementation [
           "ttyS0,115200"
           "tty0"
-        ]).contributions
-        1
-      ).value.parameters;
+        ]).interface.realization.drivers
+      ).parameters;
     expectation = [
       "console=ttyS0,115200"
       "console=tty0"

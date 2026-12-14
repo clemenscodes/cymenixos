@@ -2,7 +2,6 @@
 let
   inherit (builtins)
     baseNameOf
-    concatStringsSep
     elemAt
     map
     parseDrvName
@@ -19,10 +18,9 @@ let
     inherit settings;
     node = { };
   };
-  receiver_text = contribution: concatStringsSep "." contribution.receiver.path;
-  service_contribution = (elemAt outcome.contributions 0).value;
-  hierarchy_contribution = (elemAt outcome.contributions 1).value;
-  service = elemAt service_contribution.services.login 0;
+  service_offer = elemAt outcome.interface.realization.account_services 0;
+  root_offer = elemAt outcome.interface.realization.root 0;
+  service = elemAt service_offer.services.login 0;
   settings_errors =
     value:
     map (entry: entry.variant) (
@@ -44,11 +42,11 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "speech dispatcher contributes to the services of the account";
-    outcome = map receiver_text outcome.contributions;
+    name = "speech dispatcher offers the services of the account and the root";
+    outcome = adapter.realizations;
     expectation = [
-      "flavors.session.account_services"
-      "flavors.base.hierarchy"
+      "account_services"
+      "root"
     ];
   }
   {
@@ -70,12 +68,12 @@ in
   }
   {
     name = "the configuration of speech dispatcher lives below its etc";
-    outcome = map (file: file.path) hierarchy_contribution.configuration_files;
+    outcome = map (file: file.path) root_offer.configuration_files;
     expectation = [ "/etc/speech-dispatcher" ];
   }
   {
-    name = "speech dispatcher is a program of the hierarchy";
-    outcome = map (program: program.name) hierarchy_contribution.programs;
+    name = "speech dispatcher is a program of the root";
+    outcome = map (program: program.name) root_offer.programs;
     expectation = [ settings.package.name ];
   }
 ]

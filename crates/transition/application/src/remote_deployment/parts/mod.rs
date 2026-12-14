@@ -7,6 +7,7 @@ pub struct RemoteDeploymentParts<C: StorageComposition> {
     pub card_reader: C::CardReader,
     pub passphrase_source: C::PassphraseSource,
     pub secret_decryption: C::SecretDecryption,
+    pub program_runner: C::ProgramRunner,
     pub reference_source: C::ReferenceSource,
     pub wake_sender: C::WakeSender,
     pub broadcast_source: C::BroadcastSource,

@@ -1,5 +1,5 @@
 # The cases of stevenblack
 
 Every case calls the implementation of the adapter with a node that states its categories, and
-compares the receivers of its contributions and the tables of host names it hands the hierarchy
+compares the channels of its realizations and the tables of host names it offers the root
 with their expectation.

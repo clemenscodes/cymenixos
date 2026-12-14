@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     filter
     head
     match
@@ -23,7 +24,6 @@ let
         value = settings;
       };
       dependencies = { };
-      contributions = [ ];
       collection = { };
       entries = {
         flavor = "desktop";
@@ -39,16 +39,26 @@ let
       pruning = { };
     };
   };
-  receiver_key = contribution: contribution.receiver.key;
-  receiver_keys = arguments: map receiver_key (outcome arguments).contributions;
-  port_key = key: "flavors.(flavor).${key}";
-  received_value =
-    arguments: key:
+  pruning_arguments =
+    pruning:
     let
-      receiver_match = contribution: contribution.receiver.key == port_key key;
-      received = filter receiver_match (outcome arguments).contributions;
+      stated_settings = {
+        engine = pruning_machine.engine // {
+          inherit pruning;
+        };
+      };
+      scheduler = received_value stated_settings "tasks";
     in
-    (head received).value;
+    map argument_text (head scheduler.tasks).invocation.arguments;
+  channel_names =
+    arguments:
+    let
+      inherit ((outcome arguments).interface) realization;
+      offer_presence = channel: realization.${channel} != [ ];
+    in
+    filter offer_presence (attrNames realization);
+  received_value =
+    arguments: channel: head (outcome arguments).interface.realization.${channel};
   store_name = path: head (match "/nix/store/[a-z0-9]+-([^/]*).*" "${path}");
   package_name =
     path:
@@ -65,18 +75,14 @@ let
     file = package_file service.invocation.program;
     arguments = map argument_text service.invocation.arguments;
   };
-  machine_service = head (received_value machine_arguments "startup.init")
-    .services;
-  account_service =
-    head
-      (received_value { } "session.account_services").services.login;
-  machine_hierarchy = received_value machine_arguments "base.hierarchy";
-  account_hierarchy = received_value { } "base.hierarchy";
-  authorization_key = "security.authorization";
+  machine_service = head (received_value machine_arguments "services").services;
+  account_service = head (received_value { } "account_services").services.login;
+  machine_root_work = received_value machine_arguments "root";
+  account_root_work = received_value { } "root";
+  authorization_key = "authorization";
   machine_authorization = received_value machine_arguments authorization_key;
   daemon_source =
-    arguments:
-    (head (received_value arguments "base.hierarchy").configuration_files).source;
+    arguments: (head (received_value arguments "root").configuration_files).source;
   setting_variants =
     value:
     map (settings_error: settings_error.variant) (
@@ -99,10 +105,10 @@ in
 [
   {
     name = "docker with the authority of the account runs in every account";
-    outcome = receiver_keys { };
+    outcome = channel_names { };
     expectation = [
-      "flavors.(flavor).session.account_services"
-      "flavors.(flavor).base.hierarchy"
+      "account_services"
+      "root"
     ];
   }
   {
@@ -122,8 +128,8 @@ in
     name = "docker of the accounts states no error and no group";
     outcome = {
       errors = (outcome { }).errors or [ ];
-      programs = map package_name account_hierarchy.programs;
-      groups = account_hierarchy.groups or [ ];
+      programs = map package_name account_root_work.programs;
+      groups = account_root_work.groups or [ ];
     };
     expectation = {
       errors = [ ];
@@ -138,12 +144,12 @@ in
   }
   {
     name = "docker of the machine runs its daemon as a service of the init";
-    outcome = receiver_keys machine_arguments;
+    outcome = channel_names machine_arguments;
     expectation = [
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).network.protection.firewall"
-      "flavors.(flavor).base.hierarchy"
+      "authorization"
+      "firewall"
+      "root"
+      "services"
     ];
   }
   {
@@ -165,8 +171,8 @@ in
   {
     name = "the group docker reaches the socket of the daemon of the machine";
     outcome = {
-      inherit (machine_hierarchy) groups directories;
-      files = map (file: file.path) machine_hierarchy.configuration_files;
+      inherit (machine_root_work) groups directories;
+      files = map (file: file.path) machine_root_work.configuration_files;
     };
     expectation = {
       groups = [ "docker" ];
@@ -183,7 +189,7 @@ in
     name = "an engine of the machine that prunes hands a task to the scheduler";
     outcome =
       let
-        scheduler = received_value pruning_machine "services.task_scheduler";
+        scheduler = received_value pruning_machine "tasks";
         task = head scheduler.tasks;
       in
       {
@@ -209,14 +215,37 @@ in
   }
   {
     name = "an engine of the machine that prunes nothing hands no task";
-    outcome = map (key: key == "flavors.(flavor).services.task_scheduler") (
-      receiver_keys machine_arguments
-    );
+    outcome = map (key: key == "tasks") (channel_names machine_arguments);
     expectation = [
       false
       false
       false
       false
+    ];
+  }
+  {
+    name = "a pruning of docker of every image and the volumes adds their flags";
+    outcome = pruning_arguments {
+      images = "all";
+      volume_removal = true;
+    };
+    expectation = [
+      "system"
+      "prune"
+      "--force"
+      "--all"
+      "--volumes"
+    ];
+  }
+  {
+    name = "a pruning of docker with an age removes only what is older than its seconds";
+    outcome = pruning_arguments { age.milliseconds = 5400000; };
+    expectation = [
+      "system"
+      "prune"
+      "--force"
+      "--filter"
+      "until=5400s"
     ];
   }
   {
@@ -249,8 +278,7 @@ in
   }
   {
     name = "docker of the machine hands its bridge docker0 to the firewall";
-    outcome =
-      (received_value machine_arguments "network.protection.firewall").bridges;
+    outcome = (received_value machine_arguments "firewall").bridges;
     expectation = [ "docker0" ];
   }
   {
@@ -260,7 +288,7 @@ in
         type = docker.settings;
         value = { };
       }).restoration;
-    expectation = "omission";
+    expectation = false;
   }
   {
     name = "a restoration of the containers changes the file of the daemon";
@@ -268,7 +296,7 @@ in
       daemon_source machine_arguments == daemon_source (
         machine_arguments
         // {
-          settings.restoration = "activation";
+          settings.restoration = true;
         }
       );
     expectation = false;
@@ -313,8 +341,22 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a restoration that docker merely hopes for is no state";
+    name = "a restoration of docker is a boolean, never a text";
     outcome = setting_variants { restoration = "hope"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "docker refuses a pruning with an age that removes volumes";
+    outcome =
+      map (entry: entry.variant)
+        (outcome {
+          engine = machine_engine // {
+            pruning = {
+              volume_removal = true;
+              age.milliseconds = 3600000;
+            };
+          };
+        }).errors;
     expectation = [ "type_mismatch" ];
   }
 ]

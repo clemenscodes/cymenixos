@@ -1,5 +1,7 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (builtins)
     elem
     mapAttrs
@@ -9,7 +11,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
     linux
     packages
@@ -97,9 +98,20 @@ in
 adapter {
   port = ports.system.startup.bootloader;
   name = "limine";
-  receivers = [ ports.flavors.base.hierarchy ];
-  dependencies.firmware = type.adapter ports.system.hardware.firmware.platform;
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "bootloader"
+    "boot_partitions"
+  ];
+  dependencies = {
+    realizations.boot = type.realizations "boot" channels.boot;
+    firmware = type.adapter ports.system.hardware.firmware.platform;
+    themes = type.map (type.adapter ports.flavors.appearance.theme);
+  };
   settings = structure "limine" {
+    files = structure.field cymenixos.linux.structures.boot.files {
+      default = { };
+    };
     efi_system = structure.field (type.option partition_place) { default = null; };
     bios_boot = structure.field (type.option disk_place) { default = null; };
     appearance = structure.field cymenixos.appearance.structures.exception {
@@ -110,13 +122,16 @@ adapter {
     {
       node,
       settings,
-      contributions,
       dependencies,
       ...
     }:
     let
+      receptions = cymenixos.linux.offer_values dependencies.realizations.boot;
       inherit (dependencies.firmware) start;
-      inherit (node) files menu;
+      inherit (node) menu;
+      files = settings.files // {
+        inherit (node.files) retention;
+      };
       default_flavor = dependencies.flavors.settings.default_flavor;
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
@@ -133,7 +148,7 @@ adapter {
           readFile ./foreign_code/terminal.conf
         )
       );
-      firmware_entries = contribution.values [ "firmware_entries" ] contributions;
+      firmware_entries = field_values [ "firmware_entries" ] receptions;
       system_place = settings.efi_system;
       stated_mount_point =
         if system_place == null then
@@ -141,14 +156,14 @@ adapter {
         else
           storage.place_mount_point {
             place = system_place;
-            file_systems = contribution.values [ "file_systems" ] contributions;
+            file_systems = field_values [ "file_systems" ] receptions;
           };
       errors =
         theme_concern.errors
         ++ optional (!(elem start accepted_starts)) (start_error start)
         ++ map firmware_entry_error firmware_entries
         ++ optional (
-          contribution.values [ "measured_programs" ] contributions != [ ]
+          field_values [ "measured_programs" ] receptions != [ ]
         ) measurement_error
         ++ optional (system_place != null && stated_mount_point == null) (
           mount_error system_place
@@ -159,7 +174,7 @@ adapter {
           && stated_mount_point != files.mount_point
         ) (volume_error stated_mount_point files.mount_point);
       menu_location = linux.boot_menu.location files.mount_point;
-      early_files = contribution.values [ "early_files" ] contributions;
+      early_files = field_values [ "early_files" ] receptions;
       archive_part = archive {
         inherit early_files menu_location;
         boot_directory = files.directory;
@@ -169,68 +184,68 @@ adapter {
       '';
       trees = callPackage ./trees { inherit limine; };
       installation = callPackage ./installation { inherit limine; };
-      hierarchy_contribution = contribution ports.flavors.base.hierarchy {
-        steps = {
-          transition = archive_part.steps;
-          boot = archive_part.steps;
-        };
+      bootloader_phases = {
+        transition = archive_part.invocations;
+        boot = archive_part.invocations;
       };
       outcome = {
-        interface = {
-          menu = {
-            path = menu_path files.mount_point;
-            header = ''
-              timeout: ${toString menu.timeout}
-            ''
-            + terminal_text;
-            entry_template = ''
-              /@title@
-                  protocol: linux
-                  path: boot():@kernel@
-                  cmdline: @parameters@
-                  module_path: boot():@initramfs@
-            ''
-            + archive_line;
-          };
-          files = files // {
-            growths = contribution.values [ "growths" ] contributions;
-          };
-          formats = [ "vfat" ];
-          installation = {
-            disk =
-              if settings.bios_boot == null then
-                null
-              else
-                {
-                  tool = "${installation}/bin/limine-bios-installation";
-                  inherit (settings.bios_boot) pool partition;
-                };
-            optical_disc = null;
-            efi_system =
-              if system_place == null then
-                null
-              else
-                {
-                  tree = "${trees}/efi_system";
-                  inherit (system_place) pool partition;
-                  mount_point = stated_mount_point;
-                };
-            boot_tree = "${trees}/boot";
-          };
-          early_archive =
-            if archive_part.writer == null then
-              null
-            else
-              { inherit (archive_part) writer path; };
+        interface.realization.boot_partitions = {
+          inherit (settings) efi_system bios_boot;
         };
-        contributions = optional (archive_part.steps != [ ]) hierarchy_contribution;
+        interface.realization.bootloader = [
+          {
+            menu = {
+              path = menu_path files.mount_point;
+              header = ''
+                timeout: ${toString menu.timeout}
+              ''
+              + terminal_text;
+              entry_template = ''
+                /@title@
+                    protocol: linux
+                    path: boot():@kernel@
+                    cmdline: @parameters@
+                    module_path: boot():@initramfs@
+              ''
+              + archive_line;
+            };
+            files = files // {
+              growths = field_values [ "growths" ] receptions;
+            };
+            formats = [ "vfat" ];
+            installation = {
+              disk =
+                if settings.bios_boot == null then
+                  null
+                else
+                  {
+                    tool = "${installation}/bin/limine-bios-installation";
+                    inherit (settings.bios_boot) pool partition;
+                  };
+              optical_disc = null;
+              efi_system =
+                if system_place == null then
+                  null
+                else
+                  {
+                    tree = "${trees}/efi_system";
+                    inherit (system_place) pool partition;
+                    mount_point = stated_mount_point;
+                  };
+              boot_tree = "${trees}/boot";
+            };
+            phases = bootloader_phases;
+            early_archive =
+              if archive_part.writer == null then
+                null
+              else
+                { inherit (archive_part) writer path; };
+          }
+        ];
       };
     in
-    if errors == [ ] then
-      outcome
-    else
-      {
-        inherit (outcome) interface;
-        inherit errors;
-      };
+    {
+      inherit (outcome) interface;
+      inherit errors;
+    };
 }

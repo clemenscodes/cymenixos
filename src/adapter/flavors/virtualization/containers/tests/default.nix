@@ -25,21 +25,6 @@ let
       type = containers.settings;
       inherit value;
     };
-  default_pruning =
-    (filled {
-      authority = "machine";
-      pruning = { };
-    }).pruning;
-  pruning_arguments =
-    pruning:
-    let
-      task = containers.pruning_task {
-        program = "/engine/bin/engine";
-        engine = "docker";
-        inherit pruning;
-      };
-    in
-    map (argument: argument.text) task.invocation.arguments;
   mismatch_places = path: [
     {
       variant = "type_mismatch";
@@ -55,8 +40,8 @@ in
   }
   {
     name = "an engine of containers is an option a flavor may leave out";
-    outcome = containers.presence.name;
-    expectation = "option";
+    outcome = containers.adapters.name;
+    expectation = "multiple";
   }
   {
     name = "replacing an engine of containers costs an activation";
@@ -85,7 +70,7 @@ in
       hour = 3;
       minute = 0;
       images = "dangling";
-      volumes = "retention";
+      volume_removal = false;
       age = null;
     };
   }
@@ -182,77 +167,17 @@ in
     expectation = [ ];
   }
   {
-    name = "the port builds the task of pruning of every engine from its program";
-    outcome =
-      let
-        task = containers.pruning_task {
-          program = "/engine/bin/engine";
-          engine = "docker";
-          pruning = default_pruning;
-        };
-      in
-      {
-        inherit (task) name time;
-        inherit (task.invocation) program;
-        arguments = map (argument: argument.text) task.invocation.arguments;
-      };
-    expectation = {
-      name = "container_pruning_docker";
-      time = {
-        hour = 3;
-        minute = 0;
-      };
-      program = "/engine/bin/engine";
-      arguments = [
-        "system"
-        "prune"
-        "--force"
-      ];
-    };
-  }
-  {
-    name = "a pruning of every image, the volumes and an age adds their flags";
-    outcome = pruning_arguments (
-      default_pruning
-      // {
-        images = "all";
-        volumes = "removal";
-      }
-    );
-    expectation = [
-      "system"
-      "prune"
-      "--force"
-      "--all"
-      "--volumes"
-    ];
-  }
-  {
-    name = "a pruning with an age removes only what is older than its seconds";
-    outcome = pruning_arguments (
-      default_pruning // { age.milliseconds = 5400000; }
-    );
-    expectation = [
-      "system"
-      "prune"
-      "--force"
-      "--filter"
-      "until=5400s"
-    ];
-  }
-  {
-    name = "a pruning with an age that removes volumes is refused";
+    name =
+      "a pruning with an age that removes volumes conforms to the port,"
+      + " whose adapters refuse what their tool cannot";
     outcome = error_places {
       authority = "machine";
       pruning = {
-        volumes = "removal";
+        volume_removal = true;
         age.milliseconds = 3600000;
       };
     };
-    expectation = mismatch_places [
-      "pruning"
-      "age"
-    ];
+    expectation = [ ];
   }
   {
     name = "an engine states no subnets by default";

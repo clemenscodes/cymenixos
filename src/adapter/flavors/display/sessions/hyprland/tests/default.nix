@@ -1,9 +1,9 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    elemAt
     head
     match
+    removeAttrs
     ;
   inherit (cymenixos)
     filling
@@ -24,44 +24,34 @@ let
         inherit value;
       }
     );
-  contributions =
-    value:
-    let
-      outcome = hyprland.implementation {
-        node = { };
-        settings = fill value;
-      };
-    in
-    map (contribution: contribution.value) outcome.contributions;
-  implementation_contributions =
+  realization =
     value:
     (hyprland.implementation {
       node = { };
       settings = fill value;
-    }).contributions;
-  receivers =
-    let
-      outcome = hyprland.implementation {
-        node = { };
-        settings = fill { };
-      };
-    in
-    map (contribution: contribution.receiver.key) outcome.contributions;
-  hierarchy = value: head (contributions value);
-  portals = value: elemAt (contributions value) 1;
+    }).interface.realization;
+  root_work = value: head (realization value).root;
+  portals = value: head (realization value).portals;
   default_outcome = hyprland.implementation {
     node = { };
     settings = fill { };
   };
-  inherit (default_outcome) interface;
+  interface = removeAttrs default_outcome.interface [ "realization" ];
   backend_name = backend: {
     inherit (backend) name desktop interfaces;
     package = program_prefix backend.package;
   };
   program_prefix = program: head (match "([a-z]+)-.*" program.name);
-  wrapper = head (hierarchy { }).privileged_programs;
+  wrapper = head (root_work { }).privileged_programs;
   wrapper_pattern = "/nix/store/[a-z0-9]+-capability-wrapper-Hyprland";
-  session_text = (head (hierarchy { }).programs).text;
+  session_text = (head (root_work { }).programs).text;
+  stated_command = "/usr/bin/Hyprland";
+  stated_value.command = stated_command;
+  stated_outcome = hyprland.implementation {
+    node = { };
+    settings = fill stated_value;
+  };
+  stated_session_text = (head (root_work stated_value).programs).text;
 in
 [
   {
@@ -72,16 +62,17 @@ in
     expectation = true;
   }
   {
-    name = "Hyprland contributes to the hierarchy and to the portals";
-    outcome = receivers;
+    name = "Hyprland offers its applications, the root and the portals of the interface linux";
+    outcome = hyprland.realizations;
     expectation = [
-      "flavors.(flavor).base.hierarchy"
-      "flavors.(flavor).display.portals"
+      "applications"
+      "root"
+      "portals"
     ];
   }
   {
     name = "Hyprland installs its session, itself and XWayland, and no lock of the screen";
-    outcome = map program_prefix (hierarchy { }).programs;
+    outcome = map program_prefix (root_work { }).programs;
     expectation = [
       "hyprland"
       "hyprland"
@@ -112,11 +103,32 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "Hyprland offers the desktop entry and the command of its start";
-    outcome = interface.start;
+    name = "Hyprland offers the command of its start, and Linux its desktop entry beside it";
+    outcome = {
+      inherit (interface) start;
+      naming = (realization { }).applications;
+    };
+    expectation =
+      let
+        command = "/usr/bin/start-hyprland --no-nixgl --path /usr/bin/Hyprland";
+      in
+      {
+        start = { inherit command; };
+        naming = {
+          inherit command;
+          desktop_entry = "hyprland.desktop";
+        };
+      };
+  }
+  {
+    name = "a stated command starts the session in its entry and in its interface";
+    outcome = {
+      entry = match ".*\nExec=/usr/bin/Hyprland\n.*" stated_session_text;
+      inherit (stated_outcome.interface.start) command;
+    };
     expectation = {
-      desktop_entry = "hyprland.desktop";
-      command = "/usr/bin/start-hyprland --no-nixgl --path /usr/bin/Hyprland";
+      entry = [ ];
+      command = stated_command;
     };
   }
   {
@@ -128,7 +140,7 @@ in
     expectation = [ ];
   }
   {
-    name = "Hyprland contributes its backend of the portals for its desktop";
+    name = "Hyprland offers its backend of the portals for its desktop";
     outcome = map backend_name (portals { }).backends;
     expectation = [
       {
@@ -140,16 +152,37 @@ in
     ];
   }
   {
-    name = "Hyprland without a backend of the portals contributes none";
+    name = "Hyprland without a backend of the portals offers none";
     outcome = (portals { portal = null; }).backends;
     expectation = [ ];
   }
   {
-    name = "the backend Hyprland contributes conforms to the reception of the portals";
+    name = "the backend Hyprland offers conforms to the channel of the portals";
     outcome = type.errors {
-      type =
-        (elemAt (implementation_contributions { }) 1).receiver.reception.structure;
+      type = cymenixos.linux.structures.channels.portals;
       value = portals { };
+    };
+    expectation = [ ];
+  }
+  {
+    name = "Hyprland hands the root the directories of the sockets of X11 for every account";
+    outcome = (root_work { }).directories;
+    expectation = [
+      {
+        path = "/tmp/.X11-unix";
+        mode = "1777";
+      }
+      {
+        path = "/tmp/.ICE-unix";
+        mode = "1777";
+      }
+    ];
+  }
+  {
+    name = "the root work of Hyprland conforms to the channel of the root";
+    outcome = type.errors {
+      type = cymenixos.linux.structures.generation.activation_work;
+      value = root_work { };
     };
     expectation = [ ];
   }

@@ -3,12 +3,13 @@ use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::value_object::ValueObject;
 
 use crate::enrollment::card::Card;
+use crate::enrollment::passphrase_secret::PassphraseSecret;
 use crate::tool::Tool;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct EnrollmentParts {
     pub cards: Vec<Card>,
-    pub passphrase_source: Option<String>,
+    pub passphrase: Option<PassphraseSecret>,
     pub firmware_source: Option<String>,
     pub addition: Tool,
 }

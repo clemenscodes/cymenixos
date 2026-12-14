@@ -20,13 +20,18 @@ in
   }
   {
     name = "firmware is an option a flavor may leave out";
-    outcome = firmware_devices.presence.name;
-    expectation = "option";
+    outcome = firmware_devices.adapters.name;
+    expectation = "list";
   }
   {
     name = "firmware belongs to the authority of the machine";
     outcome = marker_names;
     expectation = [ "authority.machine" ];
+  }
+  {
+    name = "firmware takes a list of adapters, side by side";
+    outcome = firmware_devices.adapters.name;
+    expectation = "list";
   }
   {
     name = "firmware is one concept and has no entries";

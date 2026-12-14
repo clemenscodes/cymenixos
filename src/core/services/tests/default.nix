@@ -71,18 +71,64 @@ in
     ];
   }
   {
-    name = "the init receives the services and the steps of the start and of the shutdown";
-    outcome = attrNames work.system.fields;
+    name = "a readiness of a bus name that states its name conforms";
+    outcome = readiness_descriptions {
+      variant = "bus_name";
+      bus_name = "org.freedesktop.login1";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a readiness of a bus name without its name is an error";
+    outcome = readiness_descriptions { variant = "bus_name"; };
     expectation = [
-      "services"
-      "shutdown_steps"
-      "start_steps"
+      (
+        "readiness.bus_name: service readiness of variant bus_name requires this "
+        + "field"
+      )
     ];
   }
   {
-    name = "a service is a name, an invocation, its log, its dependencies and its readiness";
+    name = "a bus name beside a readiness of a probe is an error";
+    outcome = readiness_descriptions {
+      variant = "probe";
+      inherit probe;
+      bus_name = "org.freedesktop.login1";
+    };
+    expectation = [
+      (
+        "readiness.bus_name: service readiness of variant probe admits "
+        + "nothing here"
+      )
+    ];
+  }
+  {
+    name =
+      "the init receives the services, the probes and the phases of the start"
+      + " and of the shutdown";
+    outcome = attrNames work.system.fields;
+    expectation = [
+      "phases"
+      "probes"
+      "services"
+    ];
+  }
+  {
+    name = "the init receives the probe of a bus name, none by default";
+    outcome =
+      (filling {
+        type = work.system;
+        value = { };
+      }).probes;
+    expectation.bus_name = null;
+  }
+  {
+    name =
+      "a service is a name, an invocation, its log, its dependencies, its awaited ports "
+      + "and its readiness";
     outcome = attrNames structures.service.fields;
     expectation = [
+      "awaited_ports"
       "dependencies"
       "invocation"
       "log"

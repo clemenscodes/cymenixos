@@ -6,6 +6,7 @@ use crate::port::remote_host::InstallationPassphrase;
 use crate::port::remote_host::RemoteAddress;
 use crate::port::remote_host::RemoteHost;
 use crate::port::remote_host::RemoteInstallation;
+use crate::port::remote_host::Sealing;
 use crate::storage::secret_placement::SecretPlacement;
 
 pub const FIRMWARE_DIGEST: &str =
@@ -13,24 +14,29 @@ pub const FIRMWARE_DIGEST: &str =
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct RemoteHostFixture {
-    failing_step: RefCell<Option<String>>,
-    steps: RefCell<Vec<String>>,
+    error_phase: RefCell<Option<String>>,
+    requests: RefCell<Vec<String>>,
     challenge: RefCell<String>,
+    sealings: RefCell<Vec<Sealing>>,
     unlock_lines: RefCell<Vec<String>>,
     image_presence: RefCell<Option<ImagePresence>>,
 }
 
 impl RemoteHostFixture {
-    pub fn fail_at(&self, step: &str) {
-        *self.failing_step.borrow_mut() = Some(step.to_owned());
+    pub fn fail_in_phase(&self, phase: &str) {
+        *self.error_phase.borrow_mut() = Some(phase.to_owned());
     }
 
     pub fn mark_image_presence(&self, presence: ImagePresence) {
         *self.image_presence.borrow_mut() = Some(presence);
     }
 
-    pub fn steps(&self) -> Vec<String> {
-        self.steps.borrow().clone()
+    pub fn requests(&self) -> Vec<String> {
+        self.requests.borrow().clone()
+    }
+
+    pub fn set_sealings(&self, sealings: &[Sealing]) {
+        *self.sealings.borrow_mut() = sealings.to_vec();
     }
 
     pub fn set_challenge(&self, challenge: &str) {
@@ -41,10 +47,10 @@ impl RemoteHostFixture {
         self.unlock_lines.borrow().clone()
     }
 
-    fn try_record(&self, step: &str, description: String) -> Result<(), FixtureError> {
-        self.steps.borrow_mut().push(description);
-        if self.failing_step.borrow().as_deref() == Some(step) {
-            return Err(FixtureError::from(format!("{step} refused")));
+    fn try_record(&self, phase: &str, description: String) -> Result<(), FixtureError> {
+        self.requests.borrow_mut().push(description);
+        if self.error_phase.borrow().as_deref() == Some(phase) {
+            return Err(FixtureError::from(format!("{phase} refused")));
         }
         Ok(())
     }
@@ -152,6 +158,11 @@ impl RemoteHost for RemoteHostFixture {
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error> {
         self.try_record("challenge", format!("challenge {}", address_text(address)))?;
         Ok(self.challenge.borrow().clone())
+    }
+
+    fn try_read_sealings(&self, address: &RemoteAddress) -> Result<Vec<Sealing>, Self::Error> {
+        self.try_record("sealings", format!("sealings {}", address_text(address)))?;
+        Ok(self.sealings.borrow().clone())
     }
 
     fn try_read_firmware_digest(

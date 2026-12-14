@@ -1,7 +1,35 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
-  inherit (builtins) baseNameOf head match;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
+  inherit (builtins)
+    baseNameOf
+    head
+    match
+    readFile
+    replaceStrings
+    storeDir
+    ;
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        structure: values:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) values;
+      shell_structure = cymenixos.linux.structures.channels.shell;
+      home_structure = cymenixos.linux.structures.channels.home;
+    in
+    channel_values shell_structure (realization.shell or [ ])
+    ++ channel_values home_structure realization.home;
   inherit (fixture)
     instance
     shell_work
@@ -32,8 +60,8 @@ let
   };
   option_instance = fzf_instance { options = [ "--height 40%" ]; };
   fzf_directory = "${cymenixos.packages.fzf}/share/fzf";
-  inherit (fzf) contributions;
-  work = shell_work contributions;
+  realization_values = offered_values fzf;
+  work = shell_work realization_values;
   theme_instance = instance {
     key = "shell.selection.adapters.fzf";
     scope = "session";
@@ -42,7 +70,7 @@ let
       appearance.theme.adapter = "catppuccin";
     };
   };
-  theme_variables = session_variables theme_instance.contributions;
+  theme_variables = session_variables (offered_values theme_instance);
   variable_name = variable: variable.name;
   default_instance = instance {
     key = "shell.selection.adapters.fzf";
@@ -53,7 +81,31 @@ let
       };
     };
   };
-  inherit (fzf.interface) pickers;
+  searching_instance = instance {
+    key = "shell.selection.adapters.fzf";
+    scope = "session";
+    applications.text.search.adapter = [ "ripgrep" ];
+    flavor.session.shell = fzf_shell;
+  };
+  inherit (searching_instance.interface) pickers;
+  searching_machine = fixture.machine {
+    applications.text.search.adapter = [ "ripgrep" ];
+    flavor.session.shell = fzf_shell;
+  };
+  search_key = "preferences.alice.flavors.console.applications.text.search.adapters.ripgrep";
+  line_listing = searching_machine.outcome.interfaces.${search_key}.line_listing;
+  inherit (cymenixos.packages) coreutils writeShellApplication;
+  fzf_package = cymenixos.packages.fzf;
+  expected_line_picker = writeShellApplication {
+    name = "fzf-lines";
+    runtimeInputs = [
+      fzf_package
+      coreutils
+    ];
+    text = replaceStrings [ "@line_listing@" ] [ line_listing ] (
+      readFile ../line_picker.sh
+    );
+  };
   color_text = (head theme_variables).value;
   color_presence = pattern: match pattern color_text != null;
 in
@@ -65,18 +117,18 @@ in
   }
   {
     name = "fzf installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names realization_values;
     expectation = [ "fzf" ];
   }
   {
     name = "fzf sources none of its scripts of zsh by default";
-    outcome = work.initialization.body.zsh;
+    outcome = work.initialization.body.z_shell;
     expectation = null;
   }
   {
     name = "the stated integrations of fzf reach the body of the initialization of zsh";
     outcome =
-      (shell_work integration_instance.contributions).initialization.body.zsh;
+      (shell_work (offered_values integration_instance)).initialization.body.z_shell;
     expectation = ''
       if [[ $options[zle] = on ]]; then
         source ${fzf_directory}/key-bindings.zsh
@@ -86,7 +138,7 @@ in
   }
   {
     name = "the stated options of fzf reach its variable without a theme";
-    outcome = session_variables option_instance.contributions;
+    outcome = session_variables (offered_values option_instance);
     expectation = [
       {
         name = "FZF_DEFAULT_OPTS";
@@ -97,7 +149,7 @@ in
   }
   {
     name = "fzf sets no variable of the session without a theme";
-    outcome = session_variables contributions;
+    outcome = session_variables realization_values;
     expectation = [ ];
   }
   {
@@ -117,7 +169,7 @@ in
     };
   }
   {
-    name = "fzf offers a picker of files and a picker of lines";
+    name = "fzf offers a picker of files and a picker of lines where the account has a search";
     outcome = {
       files = baseNameOf pickers.files;
       lines = baseNameOf pickers.lines;
@@ -128,13 +180,29 @@ in
     };
   }
   {
+    name = "fzf offers no picker of lines where the account has no search";
+    outcome = fzf.interface.pickers.lines;
+    expectation = null;
+  }
+  {
+    name = "the picker of lines of fzf lists the lines through the search of the account";
+    outcome = pickers.lines;
+    expectation = "${expected_line_picker}/bin/fzf-lines";
+  }
+  {
+    name = "fzf offers its own program";
+    outcome =
+      match "${storeDir}/[^/]*-fzf-[^/]*/bin/fzf" fzf.interface.program != null;
+    expectation = true;
+  }
+  {
     name = "fzf is no default tool of selection where the node names none";
-    outcome = fzf.interface.default;
+    outcome = fzf.interface.default_selector;
     expectation = false;
   }
   {
     name = "fzf is the default tool of selection where the node names it";
-    outcome = default_instance.interface.default;
+    outcome = default_instance.interface.default_selector;
     expectation = true;
   }
 ]

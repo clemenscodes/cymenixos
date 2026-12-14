@@ -13,7 +13,10 @@ let
             subpool.volumes.filesystem = { };
           };
         };
-        flavors.base.hierarchy = { };
+        flavors.startup = {
+          kernel = { };
+          initramfs = { };
+        };
       };
     };
   };
@@ -34,13 +37,13 @@ let
 in
 [
   {
-    name = "the disks are required wherever the storage is, and install";
+    name = "the disks are an option of the machine, and install";
     outcome = {
-      presence = disks.presence.name;
+      adapters = disks.adapters.name;
       cost = disks.adapter_cost.name;
     };
     expectation = {
-      presence = "requirement";
+      adapters = "optional";
       cost = "installation";
     };
   }
@@ -51,7 +54,8 @@ in
       "bootloader"
       "disks"
       "flavors"
-      "hierarchies"
+      "initramfs"
+      "kernels"
       "partition_file_systems"
       "persistence"
       "pools"

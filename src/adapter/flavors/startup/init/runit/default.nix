@@ -1,25 +1,33 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (builtins)
     concatMap
     elem
     filter
     genericClosure
+    head
+    isString
+    length
+    match
     readFile
+    split
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
-    plan_file
     ports
     process
     table
+    type
     ;
+  inherit (cymenixos.linux) invocation_program root_composition;
   inherit (cymenixos.packages)
     busybox
     coreutils
     execline
+    gnugrep
     kexec-tools
     lib
     linkFarm
@@ -27,9 +35,15 @@ let
     util-linux
     writeShellApplication
     ;
-  inherit (lib) fixedWidthNumber optional optionals;
+  inherit (lib)
+    fixedWidthNumber
+    last
+    optional
+    optionals
+    takeEnd
+    unique
+    ;
   inherit (table) identity item_key;
-  inherit (contribution) values;
   seconds_text =
     duration:
     let
@@ -42,34 +56,32 @@ let
       toString whole_seconds
     else
       "${toString whole_seconds}.${fraction}";
-  shutdown_plan =
-    termination: contributed_steps:
-    let
-      shutdown = import ./shutdown {
-        inherit
-          busybox
-          coreutils
-          kexec-tools
-          process
-          util-linux
-          ;
-        termination_delay = seconds_text termination.delay;
-      };
-      contributed_names = map (step: step.name) contributed_steps;
-      succeeding_step =
-        step: step // { predecessors = step.predecessors ++ contributed_names; };
-    in
-    shutdown
-    // {
-      steps = contributed_steps ++ map succeeding_step shutdown.steps;
+  shutdown_invocations =
+    termination:
+    import ./shutdown {
+      inherit
+        busybox
+        coreutils
+        kexec-tools
+        process
+        util-linux
+        ;
+      termination_delay = seconds_text termination.delay;
     };
+  kernel_restart_probe = writeShellApplication {
+    name = "kernel-restart-probe";
+    runtimeInputs = [ gnugrep ];
+    text = ''
+      if [ ! -f /etc/runit/3 ]; then
+        exit 1
+      fi
+      grep --quiet kexec_loaded /etc/runit/3
+    '';
+  };
   supervision_path = name: "/run/runit/supervise.${name}";
   directory_invocation =
     arguments: process.invocation "${coreutils}/bin/mkdir" arguments;
   service_path = "/run/runit/service";
-  runtime_succession = {
-    predecessors = [ "runtime" ];
-  };
   log_presence = service: service.log != null;
   log_directory = logging: service: "${logging.directory}/${service.log.name}";
   merged_invocation =
@@ -125,24 +137,38 @@ let
       sv -w 1 check "$service_directory" > /dev/null
     '';
   };
-  readiness_step =
+  readiness_invocation =
     readiness_retry: dependency_service:
-    let
-      inherit (dependency_service) name;
-      check_invocation = process.invocation "${readiness_program}/bin/readiness" [
-        "${service_path}/${name}"
-      ];
-    in
-    process.step "readiness ${name}" check_invocation {
+    process.invocation "${readiness_program}/bin/readiness" [
+      "${service_path}/${dependency_service.name}"
+    ]
+    // {
       retry = readiness_retry;
     };
-  probe_presence = service: service.readiness.variant == "probe";
-  check_plan =
-    service: plan_file.executable "check" { handoff = service.readiness.probe; };
-  supervision =
-    service_settings: logging: dependency_services: service:
+  readiness_probe =
+    bus_name_probe: service:
     let
-      readiness_steps = map (readiness_step service_settings.readiness.retry) (
+      inherit (service) readiness;
+      name_argument = process.argument.text readiness.bus_name;
+      name_probe = bus_name_probe // {
+        arguments = bus_name_probe.arguments ++ [ name_argument ];
+      };
+      probes = {
+        inherit (readiness) probe;
+        bus_name = if bus_name_probe == null then null else name_probe;
+      };
+    in
+    probes.${readiness.variant} or null;
+  check_program =
+    probe:
+    invocation_program.executable {
+      name = "check";
+      handoff = probe;
+    };
+  supervision =
+    service_settings: logging: dependency_services: bus_name_probe: service:
+    let
+      readiness_invocations = map (readiness_invocation service_settings.readiness.retry) (
         dependency_services service
       );
       finish_entries = map (farm_entry "finish") (
@@ -154,20 +180,23 @@ let
           merged_invocation service.invocation
         else
           service.invocation;
-      service_plan = plan_file.executable "run" {
-        steps = readiness_steps;
+      service_program = invocation_program.executable {
+        name = "run";
+        invocations = readiness_invocations;
         handoff = service_invocation;
       };
-      check_plans = optional (probe_presence service) (check_plan service);
-      log_plan = plan_file.executable "run" {
+      probe = readiness_probe bus_name_probe service;
+      check_programs = optional (probe != null) (check_program probe);
+      log_program = invocation_program.executable {
+        name = "run";
         handoff = recorder_invocation logging service;
       };
       supervision_name = service.name;
       log_supervision_name = "${supervision_name}.log";
-      log_entries = [ (farm_entry "log/run" log_plan) ];
-      check_entries = map (farm_entry "check") check_plans;
+      log_entries = [ (farm_entry "log/run" log_program) ];
+      check_entries = map (farm_entry "check") check_programs;
       entries = [
-        (farm_entry "run" service_plan)
+        (farm_entry "run" service_program)
       ]
       ++ finish_entries
       ++ check_entries
@@ -179,15 +208,16 @@ let
       entry = farm_entry service.name directory;
       names = [ supervision_name ] ++ log_names;
     };
-  supervision_step =
+  supervision_invocation =
     supervision_name:
-    process.step "supervision ${supervision_name}" (directory_invocation [
+    directory_invocation [
       "--parents"
       (supervision_path supervision_name)
-    ]) runtime_succession;
+    ];
   power_command = name: argument: {
     name = "bin/${name}";
-    path = plan_file.executable name {
+    path = invocation_program.executable {
+      inherit name;
       handoff = process.invocation "${runit}/bin/runit-init" [ argument ];
     };
   };
@@ -208,9 +238,9 @@ let
     "-P"
     service_path
   ];
-  stage = name: plan: {
+  stage = name: program: {
     inherit name;
-    path = plan_file.executable name plan;
+    path = invocation_program.executable ({ inherit name; } // program);
   };
   service_name = service: service.name;
   service_error_path = service: [
@@ -218,44 +248,110 @@ let
     service.name
   ];
   readiness_errors =
-    service:
+    bus_name_probe: service:
     let
+      readiness_variant = service.readiness.variant;
+      readiness_path = service_error_path service ++ [ "readiness" ];
       notification_error = error.mismatch.type {
-        path = service_error_path service ++ [ "readiness" ];
-        expectation = "a readiness runit realizes, execution or probe";
+        path = readiness_path;
+        expectation = "a readiness runit realizes, execution, probe or bus_name";
         finding = "notification";
       };
+      probe_error = error.mismatch.type {
+        path = readiness_path;
+        expectation = "a readiness of a bus name beside a probe of bus names";
+        finding = "a flavor whose message bus hands the init no probe of bus names";
+      };
+      probe_absence = readiness_variant == "bus_name" && bus_name_probe == null;
     in
-    optional (service.readiness.variant == "notification") notification_error;
-  logging_error = error.absence.dependency {
-    path = [ ];
-    dependency_name = "logging";
-    inherit (cymenixos.ports.flavors.base.logging) key;
+    optional (readiness_variant == "notification") notification_error
+    ++ optional probe_absence probe_error;
+  key_segment =
+    entry_names: segment:
+    let
+      placeholder = match "[(](.*)[)]" segment;
+    in
+    if placeholder == null then
+      segment
+    else
+      entry_names.${head placeholder} or null;
+  port_offer_presence =
+    port: offer:
+    let
+      segments = filter isString (split "[.]" port.key);
+      port_path = map (key_segment offer.entry_names) segments;
+      port_length = length port_path;
+      adapter_path = port_path ++ [
+        "adapters"
+        (last offer.path)
+      ];
+    in
+    takeEnd port_length offer.path == port_path
+    || takeEnd (port_length + 2) offer.path == adapter_path;
+  probe_record = record: {
+    inherit (record) path;
+    probe = (record.value.probes or { }).bus_name or null;
   };
+  probe_presence = record: record.probe != null;
+  probe_value = record: record.probe;
+  probe_errors =
+    probe_records:
+    let
+      probes = unique (map probe_value probe_records);
+      collision = error.collision.offer {
+        path = [
+          "probes"
+          "bus_name"
+        ];
+        providers = map (record: record.path) probe_records;
+      };
+    in
+    optional (length probes > 1) collision;
 in
 adapter {
   port = ports.flavors.startup.init;
   name = "runit";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    logging = type.option (type.adapter ports.flavors.base.logging);
+    userland = type.adapter ports.flavors.base.userland;
+    realizations = {
+      services = type.realizations "services" channels.services;
+      root = type.realizations "root" channels.root;
+      logging = type.realizations "logging" channels.logging;
+      userland = type.realizations "userland" channels.userland;
+      bootloader = type.realizations "bootloader" channels.bootloader;
+    };
+  };
   implementation =
     {
       node,
-      contributions,
-      contribution_records,
       dependencies,
+      entries,
       ...
     }:
     let
-      inherit (dependencies) logging;
+      log_directories = map record_value dependencies.realizations.logging;
+      logging =
+        if dependencies.logging == null || log_directories == [ ] then
+          null
+        else
+          {
+            inherit (dependencies.logging) recorder;
+            inherit (head log_directories) directory;
+          };
+      offers = dependencies.realizations.services;
       record_value = record: record.value;
+      receptions = map record_value offers;
       port_services =
         port:
         let
-          key_presence = record: record.key == port.key;
-          port_records = filter key_presence contribution_records;
+          port_offers = filter (port_offer_presence port) offers;
         in
-        values [ "services" ] (map record_value port_records);
-      dependency_services = service: concatMap port_services service.dependencies;
+        field_values [ "services" ] (map record_value port_offers);
+      dependency_services =
+        service:
+        concatMap port_services (service.dependencies ++ service.awaited_ports);
       dependency_errors =
         service:
         let
@@ -290,62 +386,83 @@ adapter {
       };
       cycle_errors = optional (cyclic_services != [ ]) cycle_error;
       logging_presence = logging != null;
-      services = values [ "services" ] contributions;
+      services = field_values [ "services" ] receptions;
       logging_services = filter log_presence services;
       logged_services = optionals logging_presence logging_services;
       stages = linkFarm "runit-stages" [
-        (stage "1" { steps = values [ "start_steps" ] contributions; })
+        (stage "1" { invocations = field_values [ "phases" "start" ] receptions; })
         (stage "2" {
           handoff = service_supervision // {
             environment.PATH = "${runit}/bin";
           };
         })
-        (stage "3" (
-          shutdown_plan node.shutdown.termination (
-            values [ "shutdown_steps" ] contributions
-          )
-        ))
+        (stage "3" {
+          invocations =
+            field_values [ "phases" "shutdown" ] receptions
+            ++ shutdown_invocations node.shutdown.termination;
+        })
       ];
-      supervisions = map (supervision node.services logging
-        dependency_services
+      probe_records = filter probe_presence (map probe_record offers);
+      bus_name_probe =
+        if probe_records == [ ] then null else (head probe_records).probe;
+      supervisions = map (supervision node.services logging dependency_services
+        bus_name_probe
       ) services;
       supervision_names = concatMap (record: record.names) supervisions;
-      supervision_steps = map supervision_step supervision_names;
+      supervision_invocations = map supervision_invocation supervision_names;
       service_entries = map (record: record.entry) supervisions;
       service_farm = linkFarm "runit-services" service_entries;
       publication_invocation =
         process.invocation "${publication_program}/bin/service-publication"
           [ "${service_farm}" ];
-      publication_step =
-        process.step "service_publication" publication_invocation
-          runtime_succession;
+
       log_directory_entry = service: {
         path = log_directory logging service;
       };
-      logging_absence = !logging_presence && logging_services != [ ];
+      init_root = {
+        programs = [ power_commands ];
+        configuration_files = [
+          {
+            path = "/etc/runit";
+            source = "${stages}";
+          }
+        ];
+        directories = map log_directory_entry logged_services;
+        phases = {
+          transition = supervision_invocations;
+          completion = [ publication_invocation ];
+        };
+      };
+      init_offer = {
+        path = [
+          "flavors"
+          entries.flavor
+          "startup"
+          "init"
+        ];
+        entry_names = entries;
+        value = init_root;
+      };
+      program = "${runit}/bin/runit";
+      root = root_composition.root {
+        offers = dependencies.realizations.root;
+        inherit init_offer;
+        bootloader_offers = dependencies.realizations.bootloader;
+        userland = (head dependencies.realizations.userland).value;
+        init_program = program;
+      };
     in
     {
-      interface.program = "${runit}/bin/runit";
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ power_commands ];
-          configuration_files = [
-            {
-              path = "/etc/runit";
-              source = "${stages}";
-            }
-          ];
-          directories = map log_directory_entry logged_services;
-          steps = {
-            transition = supervision_steps;
-            completion = [ publication_step ];
-          };
-        })
-      ];
+      interface = {
+        inherit program;
+        kernel_restart_probe = "${kernel_restart_probe}/bin/kernel-restart-probe";
+        generation_entries = root.entries;
+      };
       errors =
-        optional logging_absence logging_error
+        root.errors
         ++ concatMap dependency_errors services
-        ++ concatMap readiness_errors services
+        ++ concatMap (readiness_errors bus_name_probe) services
+        ++ probe_errors probe_records
         ++ cycle_errors;
     };
 }

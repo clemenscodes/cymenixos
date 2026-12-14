@@ -3,8 +3,7 @@ let
   inherit (cymenixos.tree) nodes;
   appearance = nodes."flavors/appearance";
   fonts = nodes."flavors/appearance/fonts";
-  presence_name = identifier: nodes.${identifier}.port.presence.name;
-  option_name = _: "option";
+  cardinality_name = identifier: nodes.${identifier}.port.adapters.name;
   port_identifiers = [
     "flavors/appearance/theme"
     "flavors/appearance/cursor"
@@ -44,8 +43,17 @@ in
     ];
   }
   {
-    name = "every port of the appearance is an option";
-    outcome = map presence_name port_identifiers;
-    expectation = map option_name port_identifiers;
+    name = "every port of the appearance may be left out, the toolkits as entries";
+    outcome = map cardinality_name port_identifiers;
+    expectation = [
+      "optional"
+      "optional"
+      "optional"
+      "optional"
+      "optional"
+      "optional"
+      "optional"
+      "multiple"
+    ];
   }
 ]

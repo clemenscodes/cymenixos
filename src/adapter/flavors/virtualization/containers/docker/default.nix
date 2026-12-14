@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     permission
@@ -21,12 +20,54 @@ let
     toJSON
     ;
   inherit (cymenixos.packages) kmod lib writeText;
-  inherit (lib) hasInfix optional optionalAttrs;
+  inherit (lib)
+    hasInfix
+    optional
+    optionalAttrs
+    optionals
+    ;
   inherit (structure) field;
-  restoration_states = type.enumeration [
-    "omission"
-    "activation"
-  ];
+  age_arguments =
+    age:
+    optionals (age != null) [
+      "--filter"
+      "until=${toString (age.milliseconds / 1000)}s"
+    ];
+  pruning_task =
+    {
+      program,
+      engine,
+      pruning,
+    }:
+    {
+      name = "container_pruning_${engine}";
+      invocation = process.invocation program (
+        [
+          "system"
+          "prune"
+          "--force"
+        ]
+        ++ optional (pruning.images == "all") "--all"
+        ++ optional pruning.volume_removal "--volumes"
+        ++ age_arguments pruning.age
+      );
+      time = { inherit (pruning) hour minute; };
+    };
+  age_error = error.mismatch.type {
+    path = [
+      "pruning"
+      "age"
+    ];
+    expectation = "no age where the pruning removes volumes";
+    finding = "an age, which docker system prune applies to no volume";
+  };
+  age_errors =
+    pruning:
+    let
+      age_presence = pruning != null && pruning.age != null;
+      volume_removal = pruning != null && pruning.volume_removal;
+    in
+    optional (age_presence && volume_removal) age_error;
   bridge_name = "docker0";
   base_configuration = fromJSON (readFile ./foreign_code/daemon.json);
   prefix = address: elemAt (split "/" address) 2;
@@ -35,7 +76,7 @@ let
     { restoration, subnets }:
     base_configuration
     // {
-      "live-restore" = restoration == "activation";
+      "live-restore" = restoration;
     }
     // optionalAttrs (subnets != [ ]) {
       bip = bridge_address (elemAt subnets 0);
@@ -94,45 +135,58 @@ let
     }:
     let
       pruning_presence = pruning != null;
-      task = ports.flavors.virtualization.containers.pruning_task {
+      task = pruning_task {
         program = "${docker}/bin/docker";
         inherit engine pruning;
       };
-      task_contribution = contribution ports.flavors.services.task_scheduler {
+      task_realization = {
         tasks = [ task ];
       };
-      task_contributions = optional pruning_presence task_contribution;
+      task_realizations = optional pruning_presence task_realization;
     in
     {
-      contributions = task_contributions ++ [
-        (contribution ports.flavors.security.authorization {
-          realizations = [ group_realization ];
-        })
-        (contribution ports.flavors.startup.init {
-          services = [ (machine_service docker) ];
-        })
-        (contribution ports.flavors.network.protection.firewall {
-          bridges = [ bridge_name ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ docker ];
-          groups = [ group_realization.group ];
-          configuration_files = [ (daemon_file (daemon_text configuration)) ];
-          directories = [ state_directory ];
-        })
-      ];
+      interface.realization = {
+        tasks = task_realizations;
+        authorization = [
+          {
+            realizations = [ group_realization ];
+          }
+        ];
+        services = [
+          {
+            services = [ (machine_service docker) ];
+          }
+        ];
+        firewall = [
+          {
+            bridges = [ bridge_name ];
+          }
+        ];
+        root = [
+          {
+            programs = [ docker ];
+            groups = [ group_realization.group ];
+            configuration_files = [ (daemon_file (daemon_text configuration)) ];
+            directories = [ state_directory ];
+          }
+        ];
+      };
     };
   account_outcome =
     { docker, ... }:
     {
-      contributions = [
-        (contribution ports.flavors.session.account_services {
-          services.login = [ (account_service docker) ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ docker ];
-        })
-      ];
+      interface.realization = {
+        account_services = [
+          {
+            services.login = [ (account_service docker) ];
+          }
+        ];
+        root = [
+          {
+            programs = [ docker ];
+          }
+        ];
+      };
     };
   outcomes = {
     machine = machine_outcome;
@@ -142,17 +196,22 @@ in
 adapter {
   port = ports.flavors.virtualization.containers;
   name = "docker";
-  receivers = [
-    ports.flavors.services.task_scheduler
-    ports.flavors.security.authorization
-    ports.flavors.startup.init
-    ports.flavors.network.protection.firewall
-    ports.flavors.session.account_services
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "tasks"
+    "authorization"
+    "services"
+    "firewall"
+    "account_services"
+    "root"
+  ];
+  required_realizations = [
+    "authorization"
+    "root"
   ];
   settings = structure "docker" {
     package = field type.derivation { default = packages.docker; };
-    restoration = field restoration_states { default = "omission"; };
+    restoration = field type.boolean { default = false; };
   };
   implementation =
     {
@@ -175,6 +234,7 @@ adapter {
     in
     outcome
     // {
-      errors = optional (!(subnet_conformity subnets)) subnet_error;
+      errors =
+        optional (!(subnet_conformity subnets)) subnet_error ++ age_errors node.pruning;
     };
 }

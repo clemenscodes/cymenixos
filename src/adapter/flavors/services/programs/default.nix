@@ -9,14 +9,14 @@ let
     type
     ;
   inherit (structure) field list_field;
-  inherit (cymenixos.process.structures) invocation step;
+  inherit (cymenixos.process.structures) invocation;
 in
 port {
   adapters = cardinality.multiple "program";
   adapter_cost = cost.activation;
   markers = [ authority.machine_marker ];
   settings = structure "program" {
-    steps = list_field step;
+    invocations = list_field invocation;
     handoff = field invocation { };
     rescue = field (type.option invocation) { default = null; };
     output = field (type.enumeration [

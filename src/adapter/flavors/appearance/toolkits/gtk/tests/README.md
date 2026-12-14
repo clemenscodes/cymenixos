@@ -1,9 +1,9 @@
 # The cases of GTK
 
 Every case calls the implementation of `gtk` with a theme, a cursor and a font, or without them,
-and reads its contribution to the home of its user, the paths of its files and links, the
-variables of the session and the steps of the activation, and compares the outcome with its
-expectation.
+with a message bus whose private bus is a program of its own, or without a message bus, and reads
+its realization in the channel `home`, the paths of its files and links, the variables of the
+session and the invocations of the activation, and compares the outcome with its expectation.
 
 No case reads a file that a build produced, so the cases evaluate without building anything. A
 case states the text it expects in a file, and compares the path in the store that the adapter

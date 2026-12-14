@@ -7,11 +7,14 @@ setting `configuration`, a text in the format of starship, empty by default, so 
 own prompt, between the palette `appearance`, which the file names first, and the table of that
 palette, which it states last. A configuration therefore names neither `palette` nor the table
 `palettes.appearance`. The palette offers the colors `accent`, `error`, `highlight`, `success` and
-`warning`, which a configuration may name as styles. Where the person has a theme, with the
+`warning`, which a configuration may name as styles. Where the account has a theme, with the
 exception of the appearance of its node laid over it, `foreign_code/palette.toml` filled with its
 palette states them; without one, `foreign_code/terminal_palette.toml` names colors of the
 terminal. Its interface offers the rendering `starship prompt`, the program starship with the
 argument `prompt`, which prints the prompt for the working directory.
+
+It offers its realization in the channels `shell` and `home` of the interface linux: the
+initialization of zsh and its program with its files and variables for the home of its user.
 
 Its texts in the formats of their tools are in `foreign_code` beside this file:
 `initialization.zsh`, `palette.toml`, `starship.toml` and `terminal_palette.toml`.

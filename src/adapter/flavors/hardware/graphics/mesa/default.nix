@@ -5,7 +5,6 @@ let
   inherit (lib) optional;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     structure
     type
@@ -19,10 +18,12 @@ in
 adapter {
   port = ports.flavors.hardware.graphics;
   name = "mesa";
-  receivers = [
-    ports.flavors.base.hierarchy
-    ports.flavors.startup.initramfs
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "root"
+    "early"
   ];
+  required_realizations = [ "root" ];
   settings = structure "mesa" {
     package = field type.derivation { default = mesa; };
     drivers = list_field type.derivation;
@@ -43,6 +44,9 @@ adapter {
         "/usr/lib/gbm"
       ]
       ++ optional i686_presence "/usr/lib32/gbm";
+      early_realizations = optional (settings.kernel_driver != null) {
+        modules.start = [ settings.kernel_driver ];
+      };
       session_variables = [
         {
           name = "GBM_BACKENDS_PATH";
@@ -59,18 +63,16 @@ adapter {
     {
       interface = {
         inherit session_variables;
-        vulkan = "presence";
+        vulkan = true;
+        realization = {
+          root = [
+            {
+              programs = drivers ++ i686_programs;
+              inherit session_variables;
+            }
+          ];
+          early = early_realizations;
+        };
       };
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
-          programs = drivers ++ i686_programs;
-          inherit session_variables;
-        })
-      ]
-      ++ optional (settings.kernel_driver != null) (
-        contribution ports.flavors.startup.initramfs {
-          modules.start = [ settings.kernel_driver ];
-        }
-      );
     };
 }

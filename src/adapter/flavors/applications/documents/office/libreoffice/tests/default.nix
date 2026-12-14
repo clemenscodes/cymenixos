@@ -1,7 +1,9 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos) filling type;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names;
   inherit (cymenixos.tree) nodes;
   adapter = nodes."flavors/applications/documents/office".adapters.libreoffice;
@@ -34,8 +36,8 @@ in
   {
     name = "libreoffice installs its program for every user of the flavor";
     outcome = {
-      alice = program_names default_assembly.contributions;
-      bob = program_names bob_instance.contributions;
+      alice = program_names default_assembly.realization.home;
+      bob = program_names bob_instance.realization.home;
     };
     expectation = {
       alice = [ "libreoffice" ];
@@ -45,13 +47,25 @@ in
   {
     name = "libreoffice starts from its start center and names no media type";
     outcome = default_assembly.interface;
-    expectation.default = false;
-    expectation.application = {
-      command = "libreoffice";
-      desktop_entry = "startcenter.desktop";
-      media_types = [ ];
-      window_class = null;
+    expectation = {
+      default_selection = false;
+      aliases = { };
+      application = {
+        command = "libreoffice";
+        media_types = [ ];
+      };
     };
+  }
+  {
+    name = "libreoffice offers Linux its desktop entry";
+    outcome = default_assembly.realization.applications;
+    expectation = [
+      {
+        command = "libreoffice";
+        desktop_entry = "startcenter.desktop";
+        window_class = null;
+      }
+    ];
   }
   {
     name = "the package of libreoffice is libreoffice of nixpkgs by default";

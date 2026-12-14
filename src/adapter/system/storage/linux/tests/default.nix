@@ -13,9 +13,7 @@ let
           };
         };
       };
-      startup.bootloader.key = "system.startup.bootloader";
     };
-    flavors.startup.init.key = "flavors.(flavor).startup.init";
   };
   linux = import ../. {
     cymenixos = cymenixos // {
@@ -38,13 +36,12 @@ let
     };
   growth_rule = {
     reserve = "1G";
-    step = "1G";
+    increment = "1G";
     limit = null;
   };
   group = {
     devices.vault = {
       path = "/dev/mapper/system-vault";
-      step = "subpool system.disk";
     };
     volume_kind = "block_device";
     installation.volumes.vault.growth = "/lvm-volume-extension";
@@ -52,7 +49,6 @@ let
   dataset_pool = {
     devices.root = {
       path = "vault/root";
-      step = "subpool system.disk.vault";
     };
     volume_kind = "dataset";
     installation = {
@@ -86,35 +82,43 @@ let
   growth_programs =
     result:
     let
-      bootloader = builtins.head result.contributions;
+      boot = builtins.head result.interface.realization.boot;
     in
-    builtins.match ".*/bin/volume-growth-(.*)" (
-      builtins.head bootloader.value.growths
-    );
+    builtins.match ".*/bin/volume-growth-(.*)" (builtins.head boot.growths);
 in
 [
   {
     name = "a linux belongs to the storage";
     outcome = {
       port = linux.port.key;
-      inherit (linux) name;
+      inherit (linux) name realizations kernel_interfaces;
     };
     expectation = {
       port = "system.storage";
       name = "linux";
+      realizations = [
+        "boot"
+        "services"
+      ];
+      kernel_interfaces = [ "linux" ];
     };
   }
   {
     name = "the interface of the storage states the root of its node";
     outcome = outcome { partition = "root"; };
     expectation = {
-      interface.root = {
-        pool = "system";
-        partition = "root";
-        volume = null;
+      interface = {
+        root = {
+          pool = "system";
+          partition = "root";
+          volume = null;
+        };
+        realization = {
+          boot = [ ];
+          services = [ ];
+        };
       };
       errors = [ ];
-      contributions = [ ];
     };
   }
   {
@@ -138,10 +142,9 @@ in
           container = dataset_pool // {
             devices.vault = {
               path = "vault/vault";
-              step = "subpool system.disk";
             };
           };
-          encryption = "plaintext";
+          encryption = false;
           growth = null;
         }).errors;
     expectation = [
@@ -152,24 +155,26 @@ in
     ];
   }
   {
-    name = "a ciphertext volume with a subpool grows to the bootloader and the init";
+    name = "a ciphertext volume with a subpool offers its growth to the bootloader and the init";
     outcome =
       let
         result = nested_outcome {
           container = group;
-          encryption = "ciphertext";
+          encryption = true;
         };
       in
       {
         inherit (result) errors;
-        receivers = map (contribution: contribution.receiver.key) result.contributions;
+        channels = builtins.filter (
+          channel: result.interface.realization.${channel} != [ ]
+        ) linux.realizations;
         growth = growth_programs result;
       };
     expectation = {
       errors = [ ];
-      receivers = [
-        "system.startup.bootloader"
-        "flavors.(flavor).startup.init"
+      channels = [
+        "boot"
+        "services"
       ];
       growth = [ "system-disk-vault" ];
     };
@@ -182,7 +187,7 @@ in
           container = group // {
             installation.volumes = { };
           };
-          encryption = "plaintext";
+          encryption = false;
         }).errors;
     expectation = [
       (

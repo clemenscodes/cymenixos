@@ -1,14 +1,17 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling type;
+  inherit (cymenixos) filling type;
   inherit (builtins)
     attrNames
+    baseNameOf
     filter
     match
     ;
   inherit (cymenixos.packages) lib writeText;
   inherit (lib) recursiveUpdate;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   adapter =
     cymenixos.tree.nodes."flavors/applications/package_manager".adapters.nix;
   configuration_path = ".config/nix/nix.conf";
@@ -28,9 +31,8 @@ let
       }
       // arguments
     );
-  secret_preference.applications.package_manager.adapters.nix.included_files = [
-    "/run/secrets/nix"
-  ];
+  secret_preference.applications.package_manager.adapters.nix.access_tokens =
+    fixture.secret;
   flake_preference.applications.package_manager.adapters.nix.machine.flake =
     "/home/alice/machine";
   default_manager = manager_instance { };
@@ -42,7 +44,7 @@ let
       max-jobs = "4";
       experimental-features = "nix-command flakes";
     };
-    included_files = [ "/run/secrets/nix" ];
+    access_tokens = fixture.secret;
   };
   declared_manager = manager_instance { alice = declared_preference; };
   flake_manager = manager_instance { alice = flake_preference; };
@@ -71,23 +73,18 @@ let
   };
   bare_source_manager = manager_instance { alice = bare_source_preference; };
   outside_manager = manager_instance { alice = outside_preference; };
-  manager_steps =
-    manager:
-    contribution.values [
-      "activation"
-      "steps"
-    ] manager.contributions;
-  step_name = step: step.name;
-  step_names = manager: map step_name (manager_steps manager);
+  manager_invocations =
+    manager: cymenixos.linux.field_values [ "activation" ] manager.realization.home;
+  program_name = invocation: baseNameOf invocation.program;
+  program_names = manager: map program_name (manager_invocations manager);
   checkout_summary =
     manager:
     let
-      checkout_presence = step: step.name == "machine_configuration_checkout";
-      checkout_steps = filter checkout_presence (manager_steps manager);
+      checkout_presence = invocation: program_name invocation == "checkout";
+      checkout_invocations = filter checkout_presence (manager_invocations manager);
     in
-    map step_summary checkout_steps;
-  manager_collections =
-    manager: contribution.values [ "collections" ] manager.contributions;
+    map invocation_arguments checkout_invocations;
+  manager_collections = manager: manager.interface.collections;
   files_applications = manager_applications // {
     files = {
       manager.adapter = [ "yazi" ];
@@ -108,13 +105,14 @@ let
     }
   );
   plain_files_manager = files_manager { };
-  shortcut_aliases = manager: (fixture.shell_work manager.contributions).aliases;
+  shortcut_aliases = manager: manager.interface.aliases;
   bare_manager = fixture.instance {
     key = "package_manager.adapters.nix";
     applications = manager_applications;
   };
   configuration_source =
-    manager: fixture.file_source configuration_path manager.contributions;
+    manager: fixture.file_source configuration_path manager.realization.home;
+  token_path = fixture.placed_secret "alice" "nix/access_tokens";
   secret_source = configuration_source secret_manager;
   bob_source = configuration_source secret_manager_bob;
   default_source = configuration_source default_manager;
@@ -131,21 +129,21 @@ let
         inherit value;
       }
     );
-  dependency_key = name: adapter.dependencies.${name}.port.key;
-  receiver_key = receiver: receiver.key;
+  dependency_key =
+    name:
+    let
+      dependency = adapter.dependencies.${name};
+    in
+    (dependency.element or dependency).port.key;
   argument_text = argument: argument.text;
-  step_summary = step: {
-    inherit (step) name predecessors;
-    arguments = map argument_text step.invocation.arguments;
-  };
-  activation_steps = contribution.values [
+  invocation_arguments = invocation: map argument_text invocation.arguments;
+  activation_invocations = cymenixos.linux.field_values [
     "activation"
-    "steps"
-  ] default_manager.contributions;
-  persistent_directories = contribution.values [
+  ] default_manager.realization.home;
+  persistent_directories = cymenixos.linux.field_values [
     "persistence"
     "directories"
-  ] default_manager.contributions;
+  ] default_manager.realization.home;
   error_summary = stated_error: {
     inherit (stated_error) variant path;
   };
@@ -162,9 +160,9 @@ let
 in
 [
   {
-    name = "nix includes no file by default";
-    outcome = filled_settings.included_files;
-    expectation = [ ];
+    name = "nix includes no access tokens by default";
+    outcome = filled_settings.access_tokens;
+    expectation = null;
   }
   {
     name = "nix names no flake of the machine by default";
@@ -185,23 +183,23 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "every person of nix has nom and nvd, which cymenixos switch builds and compares with";
-    outcome = fixture.program_names default_manager.contributions;
+    name = "every account of nix has nom and nvd, which cymenixos switch builds and compares with";
+    outcome = fixture.program_names default_manager.realization.home;
     expectation = [
       "nix-output-monitor"
       "nvd"
     ];
   }
   {
-    name = "a person without the flake of the machine has no variable";
-    outcome = fixture.session_variables default_manager.contributions;
+    name = "an account without the flake of the machine has no variable";
+    outcome = fixture.session_variables default_manager.realization.home;
     expectation = [ ];
   }
   {
     name = "the flake of alice gives her the variable FLAKE, never bob";
     outcome = {
-      alice = fixture.session_variables flake_manager.contributions;
-      bob = fixture.session_variables flake_manager_bob.contributions;
+      alice = fixture.session_variables flake_manager.realization.home;
+      bob = fixture.session_variables flake_manager_bob.realization.home;
     };
     expectation = {
       alice = [
@@ -215,32 +213,33 @@ in
     };
   }
   {
-    name = "a file to include is a text, never a number";
-    outcome = settings_errors { included_files = [ 7 ]; };
+    name = "the access tokens are a secret, never a number";
+    outcome = settings_errors { access_tokens = 7; };
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "nix needs the store of packages of its flavor";
+    name = "nix needs the store of packages and the secrets of its flavor";
     outcome = map dependency_key (attrNames adapter.dependencies);
-    expectation = [ "flavors.(flavor).package_store" ];
-  }
-  {
-    name = "nix contributes the home, the shell and the directories of its user";
-    outcome = map receiver_key adapter.receivers;
     expectation = [
-      "preferences.(user)"
-      "flavors.(flavor).session.shell"
-      "flavors.(flavor).applications.files.directories"
+      "flavors.(flavor).package_store"
+      "flavors.(flavor).security.secrets"
     ];
   }
   {
+    name =
+      "nix offers Linux the home of its user, and its aliases and collections through its"
+      + " interface";
+    outcome = adapter.realizations;
+    expectation = [ "home" ];
+  }
+  {
     name = "nix gives the shell no alias by default";
-    outcome = (fixture.shell_work default_manager.contributions).aliases;
+    outcome = default_manager.interface.aliases;
     expectation = { };
   }
   {
-    name = "nix gives the shell every alias the person declares";
-    outcome = (fixture.shell_work declared_manager.contributions).aliases;
+    name = "nix gives the shell every alias the account declares";
+    outcome = declared_manager.interface.aliases;
     expectation."nix-repl-flake" = "nix repl";
   }
   {
@@ -251,31 +250,38 @@ in
   {
     name = "nix is the package manager of alice, started as nix";
     outcome = default_manager.interface;
-    expectation.default = false;
-    expectation.application = {
-      command = "nix";
-      desktop_entry = null;
-      window_class = null;
-      media_types = [ ];
+    expectation = {
+      default_selection = false;
+      aliases = { };
+      collections = [ ];
+      application = {
+        command = "nix";
+        media_types = [ ];
+      };
     };
   }
   {
+    name = "nix offers Linux no desktop entry and no class of a window";
+    outcome = default_manager.realization ? applications;
+    expectation = false;
+  }
+  {
     name = "nix writes its configuration and leaves the packages of its user to nixpkgs by default";
-    outcome = fixture.entry_paths "files" default_manager.contributions;
+    outcome = fixture.entry_paths "files" default_manager.realization.home;
     expectation = [ configuration_path ];
   }
   {
     name = "nix places the declared configuration of the packages of its user";
-    outcome = fixture.file_source ".config/nixpkgs/config.nix" declared_manager.contributions;
+    outcome = fixture.file_source ".config/nixpkgs/config.nix" declared_manager.realization.home;
     expectation = package_set_source;
   }
   {
-    name = "nix writes every declared option before the inclusions of its configuration";
+    name = "nix writes every declared option before the inclusion of its access tokens";
     outcome = configuration_source declared_manager;
     expectation = configuration_text_source ''
       experimental-features = nix-command flakes
       max-jobs = 4
-      !include /run/secrets/nix
+      !include ${fixture.placed_secret "alice" "nix/access_tokens"}
     '';
   }
   {
@@ -284,30 +290,40 @@ in
     expectation = [ ];
   }
   {
-    name = "a file alice includes is included in her configuration alone";
+    name =
+      "the access tokens of alice are included in her configuration alone and offered as her"
+      + " secret";
     outcome = {
       alice = secret_source;
       bob = bob_source;
+      secrets = cymenixos.linux.field_values [
+        "secrets"
+      ] secret_manager.realization.home;
     };
     expectation = {
-      alice = configuration_text_source "!include /run/secrets/nix\n";
+      alice = configuration_text_source "!include ${token_path}\n";
       bob = configuration_text_source "";
+      secrets = [
+        {
+          name = "nix/access_tokens";
+          source = "${fixture.secret}";
+          owner = "alice";
+          mode = "0400";
+          provision_path = null;
+        }
+      ];
     };
   }
   {
     name = "nix removes the old profile of its user after the placement";
-    outcome = map step_summary activation_steps;
+    outcome = map invocation_arguments activation_invocations;
     expectation = [
-      {
-        name = "nix_profile_cleanup";
-        predecessors = [ ];
-        arguments = [
-          "--recursive"
-          "--force"
-          "/home/alice/.nix-defexpr"
-          "/home/alice/.nix-profile"
-        ];
-      }
+      [
+        "--recursive"
+        "--force"
+        "/home/alice/.nix-defexpr"
+        "/home/alice/.nix-profile"
+      ]
     ];
   }
   {
@@ -347,14 +363,10 @@ in
     };
     expectation = {
       alice = [
-        {
-          name = "machine_configuration_checkout";
-          predecessors = [ ];
-          arguments = [
-            "/home/alice/.local/src/machine"
-            source_path
-          ];
-        }
+        [
+          "/home/alice/.local/src/machine"
+          source_path
+        ]
       ];
       bob = [ ];
     };
@@ -362,12 +374,12 @@ in
   {
     name = "a flake without its source or a source without its flake copies nothing";
     outcome = {
-      flake = step_names flake_manager;
-      source = step_names bare_source_manager;
+      flake = program_names flake_manager;
+      source = program_names bare_source_manager;
     };
     expectation = {
-      flake = [ "nix_profile_cleanup" ];
-      source = [ "nix_profile_cleanup" ];
+      flake = [ "rm" ];
+      source = [ "rm" ];
     };
   }
   {
@@ -387,7 +399,7 @@ in
     };
   }
   {
-    name = "a flake outside the home is no directory of the person";
+    name = "a flake outside the home is no directory of the account";
     outcome = manager_collections outside_manager;
     expectation = [ ];
   }
@@ -403,7 +415,7 @@ in
     };
   }
   {
-    name = "a person without the flake has no shortcut ne and no error";
+    name = "an account without the flake has no shortcut ne and no error";
     outcome = {
       errors = map cymenixos.error.description plain_files_manager.errors;
       ne = (shortcut_aliases plain_files_manager).ne or null;

@@ -3,7 +3,6 @@ let
   inherit (builtins) concatStringsSep elem filter;
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -46,12 +45,11 @@ let
       ''
       + concatStringsSep "" (map player_lines players);
     };
-  authorization_step =
+  authorization_invocation =
     players:
-    process.program_step "anti_cheat_players"
+    process.invocation
       "${authorization_program players}/bin/easy-anti-cheat-players"
-      [ ]
-      [ "activation" ];
+      [ ];
   service_invocation =
     programs:
     process.invocation "${programs.activation}/bin/socket-activation" [
@@ -107,10 +105,12 @@ in
 adapter {
   port = ports.flavors.applications.games.anti_cheat;
   name = "easy_anti_cheat";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.base.hierarchy
+  realizations = [
+    "root"
+    "services"
   ];
+  required_realizations = [ "root" ];
+  kernel_interfaces = [ "linux" ];
   dependencies = {
     users = type.adapter ports.system.users;
     login = type.option (type.adapter ports.flavors.session.login);
@@ -154,26 +154,30 @@ adapter {
     in
     {
       errors = map player_error absent_players ++ restart_errors;
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = [
-            {
-              name = "easy_anti_cheat";
-              log.name = "easy_anti_cheat";
-              invocation = service_invocation settings;
-            }
-          ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          links = [
-            {
-              path = service_path;
-              target = "${service_package}/bin/easyanticheat_eos";
-            }
-          ];
-          steps.transition = [ (authorization_step node.players) ];
-          programs = restart_programs;
-        })
-      ];
+      interface.realization = {
+        root = [
+          {
+            links = [
+              {
+                path = service_path;
+                target = "${service_package}/bin/easyanticheat_eos";
+              }
+            ];
+            phases.transition = [ (authorization_invocation node.players) ];
+            programs = restart_programs;
+          }
+        ];
+        services = [
+          {
+            services = [
+              {
+                name = "easy_anti_cheat";
+                log.name = "easy_anti_cheat";
+                invocation = service_invocation settings;
+              }
+            ];
+          }
+        ];
+      };
     };
 }

@@ -1,7 +1,9 @@
 # Docker
 
 The adapter `docker` of the port `flavors.(flavor).virtualization.containers.(engine)`, with the
-docker of its `package`, that of nixpkgs by default, whose programs the hierarchy offers.
+docker of its `package`, that of nixpkgs by default, whose programs it offers in the channel `root`
+of the interface `linux`. Its services it offers in the channel `services` for the machine and in
+the channel `account_services` for the accounts.
 
 With the authority of the account, the services of every account start `dockerd-rootless` at its
 first login, which runs the containers of the account in its user namespaces and finds the
@@ -12,22 +14,25 @@ With the authority of the machine, `dockerd` runs as the service `docker` of the
 file `/etc/docker/daemon.json`, the text of `foreign_code/daemon.json` with the settings: its socket
 is `/run/docker.sock`, owned by the group `docker`, which the adapter adds to the machine, and its
 containers log to files below `/var/lib/docker`, the directory of its state with the mode 0710.
-Where its `restoration` is an `activation` instead of an `omission`, its default, the containers
+Where its `restoration` is `true` instead of `false`, its default, the containers
 keep running while the daemon restarts, so a switch leaves them alone. Where the engine states
 a subnet in its `network`, the bridge `docker0` takes its gateway and its prefix as its address, and
 a second subnet or a subnet of IPv6 is an error, since `docker0` takes a single address of IPv4. The daemon finds `modprobe` of kmod for the modules of its networks, and the
-adapter hands the bridge `docker0` to the firewall, which forwards the traffic of the containers and
+adapter offers the bridge `docker0` in the channel `firewall`, so the firewall forwards the traffic of the containers and
 admits their requests for addresses and names on it.
 
-Where the engine of the machine prunes, the task scheduler receives the task
-`container_pruning_<engine>`, which runs `docker system prune --force` with the flags of the
-`pruning` of the port, at its time.
+Where the engine of the machine prunes, the adapter offers in the channel `tasks` the task
+`container_pruning_<engine>`, which the adapter renders itself: it runs `docker system prune
+--force` at the time of the `pruning` of the port, with `--all` where its `images` are `all`,
+`--volumes` where its `volume_removal` is `true`, and `--filter until=<seconds>s` where it states an
+`age`. Since `docker system prune` applies no age to volumes, an age beside a `volume_removal` is an error
+at `pruning.age`.
 
 ## The escalation
 
 The socket of docker knows no lesser access: every member of the group `docker` administers the
 engine and so acts with the authority of the machine. Who is a member is never fixed here: the
-adapter contributes to `flavors.(flavor).security.authorization` the realization that the group
+adapter offers in the channel `authorization` of the interface `linux` the realization that the group
 `docker` realizes the action `administer` of the resource `container_engine`, and the adapter of
 the authorization makes every account with such a grant a member of the group. A grant of `use`
 has no realization, since the socket offers nothing less than its administration, and a grant

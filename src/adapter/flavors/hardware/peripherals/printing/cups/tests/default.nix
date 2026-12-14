@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     derivation
     elemAt
     filter
@@ -47,21 +48,21 @@ let
         value = settings;
       };
       dependencies = { inherit service_discovery locale; };
-      contributions = [ ];
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
-  plan_document = name: plan: {
-    outPath = toJSON ({ inherit name; } // plan);
+  document_cymenixos = cymenixos // {
+    linux = cymenixos.linux // {
+      invocation_program = cymenixos.linux.invocation_program // {
+        executable = toJSON;
+      };
+    };
   };
-  plan_cymenixos = cymenixos // {
-    plan_file.executable = plan_document;
-  };
-  plan_cups = import ../. { cymenixos = plan_cymenixos; };
-  plan_services =
-    (plan_cups.implementation {
+  document_cups = import ../. { cymenixos = document_cymenixos; };
+  document_services =
+    (document_cups.implementation {
       node = printing_node { };
       settings = filling {
         type = cups.settings;
@@ -71,35 +72,26 @@ let
         service_discovery = null;
         locale = null;
       };
-    }).contributions;
-  init_services =
-    (head (filter (receiver_match (port_key "startup.init")) plan_services))
-    .value.services;
-  service_plan =
+    }).interface.realization;
+  init_services = (head document_services.services).services;
+  service_program =
     index:
     fromJSON (
       unsafeDiscardStringContext (elemAt init_services index).invocation.program
     );
   program_name = invocation: baseNameOf invocation.program;
-  step_summary = step: {
-    inherit (step) name;
-    inherit (step.retry) time_bound;
+  invocation_summary = invocation: {
+    program = baseNameOf invocation.program;
+    inherit (invocation.retry) time_bound;
   };
-  plan_summary = plan: {
-    inherit (plan) name;
-    steps = map step_summary plan.steps;
-    handoff = program_name plan.handoff;
-    rescue = if plan ? rescue then program_name plan.rescue else null;
+  program_summary = program: {
+    inherit (program) name;
+    invocations = map invocation_summary program.invocations;
+    handoff = program_name program.handoff;
+    rescue = if program ? rescue then program_name program.rescue else null;
   };
-  receiver_match = key: contribution: contribution.receiver.key == key;
-  port_key = key: "flavors.(flavor).${key}";
   received_value =
-    arguments: key:
-    let
-      inherit (outcome arguments) contributions;
-      received = filter (receiver_match (port_key key)) contributions;
-    in
-    (head received).value;
+    arguments: channel: head (outcome arguments).interface.realization.${channel};
   store_name = path: head (match "/nix/store/[a-z0-9]+-([^/]*).*" "${path}");
   package_name =
     path:
@@ -113,19 +105,20 @@ let
   service_names =
     arguments:
     let
-      init = received_value arguments "startup.init";
+      init = received_value arguments "services";
     in
     map (service: service.name) init.services;
-  server = head (received_value { } "startup.init").services;
+  server = head (received_value { } "services").services;
   discovering_services =
-    (received_value { service_discovery = discovery; } "startup.init").services;
+    (received_value { service_discovery = discovery; } "services").services;
   discovery_service = elemAt discovering_services 3;
-  firewall = arguments: received_value arguments "network.protection.firewall";
+  firewall = arguments: received_value arguments "firewall";
   openings = arguments: (firewall arguments).openings;
-  hierarchy = arguments: received_value arguments "base.hierarchy";
-  transition_step = head (hierarchy { }).steps.transition;
+  root_work = arguments: received_value arguments "root";
+  transition_invocations = (root_work { }).phases.transition;
+  transition_invocation = head transition_invocations;
   configuration_source =
-    arguments: (head (hierarchy arguments).configuration_files).source;
+    arguments: (head (root_work arguments).configuration_files).source;
   configuration_change =
     arguments: configuration_source { } != configuration_source arguments;
   machine_locale = language_tag: paper: {
@@ -134,9 +127,9 @@ let
   };
   german_locale = machine_locale "de_DE.UTF-8" "a4";
   locale_source =
-    locale: printing:
+    locale: settings:
     configuration_source {
-      inherit locale printing;
+      inherit locale settings;
     };
   setting_variants =
     value:
@@ -153,29 +146,28 @@ let
 in
 [
   {
-    name = "cups contributes to eight ports of the flavor";
-    outcome =
-      map (contribution: contribution.receiver.key)
-        (outcome { }).contributions;
+    name = "cups offers its realization in nine channels of the interface linux";
+    outcome = attrNames (outcome { }).interface.realization;
     expectation = [
-      "flavors.(flavor).network.protection.firewall"
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).services.message_bus"
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).security.authentication.stack"
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).startup.kernel"
-      "flavors.(flavor).base.hierarchy"
+      "authentication"
+      "authorization"
+      "bus"
+      "devices"
+      "drivers"
+      "firewall"
+      "probes"
+      "root"
+      "services"
     ];
   }
   {
     name = "cups keeps the firewall closed and the drivers of HP by default";
     outcome = {
-      inherit (default_settings) firewall;
+      inherit (default_settings.firewall) opening;
       drivers = map package_name default_settings.drivers;
     };
     expectation = {
-      firewall = "closure";
+      opening = false;
       drivers = [ "hplip" ];
     };
   }
@@ -189,13 +181,13 @@ in
     ];
   }
   {
-    name = "the print server waits for the bus and for the color manager on it";
+    name = "the print server waits for the bus";
     outcome = {
-      program = package_name server.invocation.program;
+      program = program_name server.invocation;
       dependencies = map (port: port.key) server.dependencies;
     };
     expectation = {
-      program = "cups-start";
+      program = "cupsd";
       dependencies = [ "flavors.(flavor).services.message_bus" ];
     };
   }
@@ -203,11 +195,13 @@ in
     name = "the color manager runs as its own account with its state";
     outcome =
       let
-        color = elemAt (received_value { } "startup.init").services 1;
+        color = elemAt (received_value { } "services").services 1;
       in
       {
         arguments = map argument_text color.invocation.arguments;
-        state = map (step: step.name) (hierarchy { }).steps.transition;
+        state = map (
+          invocation: package_name invocation.program
+        ) transition_invocations;
       };
     expectation = {
       arguments = [
@@ -218,8 +212,8 @@ in
         "${cymenixos.packages.colord}/libexec/colord"
       ];
       state = [
-        "cups_server_root"
-        "color_state"
+        "cups-server-root"
+        "coreutils"
       ];
     };
   }
@@ -255,7 +249,7 @@ in
     name = "a machine that opens its firewall admits the port of CUPS over TCP";
     outcome = map openings [
       { }
-      { settings.firewall = "opening"; }
+      { settings.firewall.opening = true; }
     ];
     expectation = [
       [ ]
@@ -270,12 +264,8 @@ in
   {
     name = "the bus and the authorization receive the policies of the helper";
     outcome = {
-      message_bus =
-        map package_name
-          (received_value { } "services.message_bus").providers;
-      authorization =
-        map store_name
-          (received_value { } "security.authorization").providers;
+      message_bus = map package_name (received_value { } "bus").providers;
+      authorization = map store_name (received_value { } "authorization").providers;
     };
     expectation = {
       message_bus = [
@@ -292,13 +282,10 @@ in
   {
     name = "the devices receive the drivers as packages of rules";
     outcome = {
-      default =
-        map package_name
-          (received_value { } "hardware.devices").rules.derivations;
+      default = map package_name (received_value { } "devices").rules.derivations;
       stated =
         map package_name
-          (received_value { settings.drivers = [ driver ]; } "hardware.devices")
-          .rules.derivations;
+          (received_value { settings.drivers = [ driver ]; } "devices").rules.derivations;
     };
     expectation = {
       default = [ "hplip" ];
@@ -307,24 +294,25 @@ in
   }
   {
     name = "the login of the print server requests no session";
-    outcome = (received_value { } "security.authentication.stack").services;
+    outcome = (received_value { } "authentication").services;
     expectation = [
       {
         name = "cups";
+        purpose = "confirmation";
         session = null;
       }
     ];
   }
   {
     name = "the kernel refuses the module of the printer port of USB";
-    outcome = (received_value { } "startup.kernel").modules.refusals;
+    outcome = (received_value { } "drivers").modules.refusals;
     expectation = [ "usblp" ];
   }
   {
-    name = "the hierarchy states the account of the server and no group of trust";
+    name = "the root states the account of the server and no group of trust";
     outcome = {
-      groups = (hierarchy { }).groups or [ ];
-      inherit (hierarchy { }) service_accounts;
+      groups = (root_work { }).groups or [ ];
+      inherit (root_work { }) service_accounts;
     };
     expectation = {
       groups = [ ];
@@ -341,8 +329,8 @@ in
     };
   }
   {
-    name = "the hierarchy states the directories of state, cache and spool";
-    outcome = map (directory: directory.path) (hierarchy { }).directories;
+    name = "the root states the directories of state, cache and spool";
+    outcome = map (directory: directory.path) (root_work { }).directories;
     expectation = [
       "/var/lib/cups"
       "/var/cache/cups"
@@ -351,15 +339,15 @@ in
     ];
   }
   {
-    name = "the hierarchy installs the server, its programs and the browser";
+    name = "the root installs the server, its programs and the browser";
     outcome = {
-      plain = map package_name (hierarchy { }).programs;
+      plain_programs = map package_name (root_work { }).programs;
       discovering =
         map package_name
-          (hierarchy { service_discovery = discovery; }).programs;
+          (root_work { service_discovery = discovery; }).programs;
     };
     expectation = {
-      plain = [
+      plain_programs = [
         "cups"
         "cups-progs"
         "cups-pk-helper"
@@ -378,7 +366,7 @@ in
       inherit (variable) name;
       package = package_name variable.value;
       file = package_file variable.value;
-    }) (hierarchy { }).session_variables;
+    }) (root_work { }).session_variables;
     expectation = [
       {
         name = "CUPS_DATADIR";
@@ -391,7 +379,7 @@ in
     name = "the configuration is a directory at /etc/cups";
     outcome =
       let
-        file = head (hierarchy { }).configuration_files;
+        file = head (root_work { }).configuration_files;
       in
       {
         inherit (file) path;
@@ -407,13 +395,10 @@ in
   {
     name = "the transition rebuilds the links of the server root";
     outcome = {
-      inherit (transition_step) name predecessors;
-      package = package_name transition_step.invocation.program;
-      file = package_file transition_step.invocation.program;
+      package = package_name transition_invocation.program;
+      file = package_file transition_invocation.program;
     };
     expectation = {
-      name = "cups_server_root";
-      predecessors = [ "activation" ];
       package = "cups-server-root";
       file = "/bin/cups-server-root";
     };
@@ -423,7 +408,7 @@ in
     outcome = [
       (configuration_change { printing.addresses.server = [ "0.0.0.0:631" ]; })
       (configuration_change { printing.addresses.clients = [ "10.0.0.0/8" ]; })
-      (configuration_change { printing.browsing = "inactivity"; })
+      (configuration_change { printing.browsing = false; })
       (configuration_change { printing.default_sharing = "network"; })
       (configuration_change { service_discovery = discovery; })
       (configuration_change { settings.drivers = [ driver ]; })
@@ -468,22 +453,53 @@ in
   {
     name = "an exception that declines the locale keeps the configuration without it";
     outcome =
-      locale_source german_locale { locale.presence = "absence"; }
-      == configuration_source { };
+      locale_source german_locale { locale = null; } == configuration_source { };
     expectation = true;
   }
   {
     name = "an exception of the locale without a locale is an error";
     outcome =
       map (concern_error: concern_error.variant)
-        (outcome { printing.locale.paper = "a4"; }).errors;
+        (outcome { settings.locale.paper = "a4"; }).errors;
     expectation = [ "concern_absence" ];
+  }
+  {
+    name = "cups keeps the loopback and browses where the port states neither";
+    outcome =
+      configuration_source { } == configuration_source {
+        printing = {
+          addresses = {
+            server = [ "127.0.0.1:631" ];
+            clients = [ "127.0.0.1" ];
+          };
+          browsing = true;
+        };
+      };
+    expectation = true;
+  }
+  {
+    name = "cups reads the locale of the machine and the discovery of names";
+    outcome = attrNames cups.dependencies;
+    expectation = [
+      "locale"
+      "service_discovery"
+    ];
+  }
+  {
+    name = "cups states no exception of the locale by default";
+    outcome = default_settings.locale.language_tag;
+    expectation = null;
+  }
+  {
+    name = "cups may decline the locale of the machine";
+    outcome = setting_variants { locale = null; };
+    expectation = [ ];
   }
   {
     name = "the same choices yield the same configuration";
     outcome =
-      configuration_source { printing.browsing = "inactivity"; }
-      == configuration_source { printing.browsing = "inactivity"; };
+      configuration_source { printing.browsing = false; }
+      == configuration_source { printing.browsing = false; };
     expectation = true;
   }
   {
@@ -515,7 +531,7 @@ in
     name = "the helper of the policies waits for the bus and for the socket of the print server";
     outcome =
       let
-        helper = elemAt (received_value { } "startup.init").services 2;
+        helper = elemAt (received_value { } "services").services 2;
       in
       {
         dependencies = map (port: port.key) helper.dependencies;
@@ -527,33 +543,26 @@ in
     };
   }
   {
-    name = "the print server waits ten seconds at most for the color manager and starts without it";
-    outcome = plan_summary (service_plan 0);
-    expectation = {
-      name = "cups-start";
-      steps = [
-        {
-          name = "color_manager";
-          time_bound.milliseconds = 10000;
-        }
-      ];
-      handoff = "cupsd";
-      rescue = "cupsd";
-    };
-  }
-  {
     name = "the helper of the policies waits ten seconds at most for the socket of the server";
-    outcome = plan_summary (service_plan 2);
+    outcome = program_summary (service_program 2);
     expectation = {
       name = "cups-pk-helper-start";
-      steps = [
+      invocations = [
         {
-          name = "server_socket";
+          program = "test";
           time_bound.milliseconds = 10000;
         }
       ];
       handoff = "cups-pk-helper-mechanism";
       rescue = null;
+    };
+  }
+  {
+    name = "the color manager is ready once it owns its name on the bus";
+    outcome = (elemAt init_services 1).readiness;
+    expectation = {
+      variant = "bus_name";
+      bus_name = "org.freedesktop.ColorManager";
     };
   }
 ]

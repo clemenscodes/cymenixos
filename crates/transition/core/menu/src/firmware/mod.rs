@@ -44,7 +44,7 @@ mod tests {
         let mut flavors = BTreeMap::new();
         flavors.insert("eac".to_owned(), 0xC3);
         let parts = FirmwareParts {
-            entry_template: "bootnext @boot_number@\n".to_owned(),
+            entry_template: "bootnext @boot_index@\n".to_owned(),
             flavors,
         };
 

@@ -1,4 +1,8 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (cymenixos) filling type;
   inherit (cymenixos.tree) nodes;
@@ -25,7 +29,6 @@ let
     interface
     ;
   package_name = (parseDrvName interface.package.name).name;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   font_flavor.appearance.fonts.symbols = {
     adapter = "noto_color_emoji";
     size = 11;
@@ -101,6 +104,6 @@ in
   {
     name = "noto_color_emoji states the ligatures of its font";
     outcome = interface.features.ligatures;
-    expectation = "absence";
+    expectation = false;
   }
 ]

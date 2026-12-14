@@ -6,8 +6,8 @@ in
 [
   {
     name = "the manager of passwords of a flavor is an option";
-    outcome = passwords.presence.name;
-    expectation = "option";
+    outcome = passwords.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the manager of passwords needs an activation";

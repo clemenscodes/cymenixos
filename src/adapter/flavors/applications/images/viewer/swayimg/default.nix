@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -17,22 +16,13 @@ let
     substring
     ;
   inherit (packages) lib writeText;
-  inherit (lib) mapAttrs optional;
-  inherit (ports) preferences;
+  inherit (lib) boolToString mapAttrs optional;
   inherit (structure) field option_field;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
   listing = structure "swayimg listing" {
-    adjacent_files = option_field presences;
-  };
-  adjacency_values = {
-    presence = "true";
-    absence = "false";
+    adjacent_files = option_field type.boolean;
   };
   adjacency_line =
-    presence: "swayimg.imagelist.adjacent = ${adjacency_values.${presence}}\n";
+    adjacency: "swayimg.imagelist.adjacent = ${boolToString adjacency}\n";
   vim_keys = readFile ./foreign_code/vim_keys.lua;
   colors_template = readFile ./foreign_code/colors.lua;
   color_alpha =
@@ -67,11 +57,16 @@ let
   template = readFile ./foreign_code/swayimg.desktop;
   entry_text = replaceStrings [ "@media_types@" ] [ media_type_text ] template;
   desktop_entry = writeText "swayimg.desktop" entry_text;
+  command = "swayimg";
 in
 adapter {
   port = ports.flavors.applications.images.viewer;
   name = "swayimg";
-  receivers = [ preferences ];
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "swayimg" {
     package = field type.derivation { default = packages.swayimg; };
     listing = field listing { default = { }; };
@@ -128,26 +123,32 @@ adapter {
     in
     {
       errors = theme_concern.errors ++ font_concern.errors ++ keyboard_concern.errors;
-      interface.default = node.default_viewer == entries.adapter;
-      interface.application = {
-        command = "swayimg";
-        desktop_entry = "swayimg.desktop";
-        inherit media_types;
-      };
-      contributions = [
-        (contribution preferences {
-          programs = [ settings.package ];
-          files = [
+      interface = {
+        default_selection = node.default_viewer == entries.adapter;
+        application = {
+          inherit command media_types;
+        };
+        realization = {
+          applications = {
+            inherit command;
+            desktop_entry = "swayimg.desktop";
+          };
+          home = [
             {
-              path = ".config/swayimg/init.lua";
-              source = "${initialization}";
-            }
-            {
-              path = ".local/share/applications/swayimg.desktop";
-              source = "${desktop_entry}";
+              programs = [ settings.package ];
+              files = [
+                {
+                  path = ".config/swayimg/init.lua";
+                  source = "${initialization}";
+                }
+                {
+                  path = ".local/share/applications/swayimg.desktop";
+                  source = "${desktop_entry}";
+                }
+              ];
             }
           ];
-        })
-      ];
+        };
+      };
     };
 }

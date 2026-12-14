@@ -5,7 +5,7 @@ let
   devices = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) devices.markers;
   rules = filling {
-    type = devices.reception.structure;
+    type = cymenixos.linux.structures.channels.devices;
     value = { };
   };
   error_variants =
@@ -25,8 +25,8 @@ in
   }
   {
     name = "the devices of a flavor are an option a flavor may leave out";
-    outcome = devices.presence.name;
-    expectation = "option";
+    outcome = devices.adapters.name;
+    expectation = "optional";
   }
   {
     name = "the devices of a flavor belong to the authority of the machine";
@@ -40,7 +40,7 @@ in
   }
   {
     name = "the devices receive rules, the access the grants give and the kinds of peripherals";
-    outcome = attrNames devices.reception.structure.fields;
+    outcome = attrNames cymenixos.linux.structures.channels.devices.fields;
     expectation = [
       "access"
       "kinds"
@@ -49,7 +49,7 @@ in
   }
   {
     name = "the rules of the devices are derivations and files";
-    outcome = attrNames devices.reception.structure.fields.rules.type.fields;
+    outcome = attrNames cymenixos.linux.structures.channels.devices.fields.rules.type.fields;
     expectation = [
       "derivations"
       "files"
@@ -69,12 +69,16 @@ in
   }
   {
     name = "a rule file that is a number instead of a path is refused";
-    outcome = error_variants devices.reception.structure { rules.files = [ 1 ]; };
+    outcome = error_variants cymenixos.linux.structures.channels.devices {
+      rules.files = [ 1 ];
+    };
     expectation = [ "type_mismatch" ];
   }
   {
     name = "a rule that the devices do not declare is refused";
-    outcome = error_variants devices.reception.structure { rules.scripts = [ ]; };
+    outcome = error_variants cymenixos.linux.structures.channels.devices {
+      rules.scripts = [ ];
+    };
     expectation = [ "field_excess" ];
   }
   {

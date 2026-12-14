@@ -16,7 +16,7 @@ let
       }
     );
   errors = type_errors portals.settings;
-  reception_errors = type_errors portals.reception.structure;
+  channel_errors = type_errors cymenixos.linux.structures.channels.portals;
   gtk_backend = {
     package = derivation {
       name = "portal-gtk";
@@ -25,17 +25,17 @@ let
     };
     name = "gtk";
   };
-  filled_reception = filling {
-    type = portals.reception.structure;
+  filled_channel = filling {
+    type = cymenixos.linux.structures.channels.portals;
     value.backends = [ gtk_backend ];
   };
-  filled_backend = head filled_reception.backends;
+  filled_backend = head filled_channel.backends;
 in
 [
   {
     name = "the portals of a flavor are an option";
-    outcome = portals.presence.name;
-    expectation = "option";
+    outcome = portals.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the portals needs an activation";
@@ -69,7 +69,7 @@ in
   }
   {
     name = "a backend states its desktop and its interfaces";
-    outcome = reception_errors {
+    outcome = channel_errors {
       backends = [
         (
           gtk_backend
@@ -84,7 +84,7 @@ in
   }
   {
     name = "a backend without its package misses a field";
-    outcome = reception_errors {
+    outcome = channel_errors {
       backends = [ (removeAttrs gtk_backend [ "package" ]) ];
     };
     expectation = [ "field_absence" ];

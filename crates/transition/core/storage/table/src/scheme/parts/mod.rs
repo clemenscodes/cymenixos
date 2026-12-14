@@ -1,4 +1,5 @@
 use crate::designation::Designation;
+use crate::scheme::carrier::Carrier;
 use crate::scheme::identity::Identity;
 use crate::scheme::limit::Limit;
 use crate::scheme::reserve::Reserve;
@@ -14,6 +15,7 @@ pub struct SchemeParts {
     pub reserve: Reserve,
     pub slots: Slots,
     pub limit: Limit,
+    pub carrier: Carrier,
 }
 
 impl Layer for SchemeParts {

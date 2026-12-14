@@ -3,7 +3,6 @@ let
   inherit (builtins)
     attrNames
     baseNameOf
-    concatStringsSep
     elemAt
     filter
     fromJSON
@@ -11,10 +10,10 @@ let
     map
     match
     readFile
-    split
     toJSON
     ;
   inherit (cymenixos) filling process;
+  inherit (cymenixos.packages.lib) last;
   init_tree = cymenixos.tree.nodes."flavors/startup/init";
   adapter = init_tree.adapters.runit;
   init_node =
@@ -52,16 +51,42 @@ let
     linkFarm = farm_text;
     writeShellApplication = script_program;
   };
+  root_stub = arguments: {
+    entries = arguments.offers ++ [ arguments.init_offer ];
+    errors = [ ];
+  };
+  stub_linux = cymenixos.linux // {
+    root_composition.root = root_stub;
+  };
+  text_linux = stub_linux // {
+    invocation_program = cymenixos.linux.invocation_program // {
+      executable = toJSON;
+    };
+  };
+  stub_adapter = import ../. {
+    cymenixos = cymenixos // {
+      linux = stub_linux;
+    };
+  };
   text_adapter = import ../. {
     cymenixos = cymenixos // {
       packages = text_packages;
+      linux = text_linux;
     };
   };
+  flavor_entries.flavor = "default";
+  init_root =
+    result:
+    let
+      init_offer = last result.interface.generation_entries;
+    in
+    init_offer.value;
   service = {
     name = "nix_daemon";
     invocation = process.invocation "/bin/daemon" [ ];
     log = null;
     dependencies = [ ];
+    awaited_ports = [ ];
     readiness = {
       variant = "execution";
       probe = null;
@@ -70,29 +95,33 @@ let
   logging_service = service // {
     log.name = "nix_daemon";
   };
-  logging = {
-    recorder = process.invocation "/usr/bin/recorder" [ "-tt" ];
-    directory = "/var/log";
+  logging.recorder = process.invocation "/usr/bin/recorder" [ "-tt" ];
+  log_offer = {
+    path = [ "logging" ];
+    entry_names.flavor = "default";
+    value.directory = "/var/log";
   };
-  work = services: {
-    inherit services;
-    start_steps = [ ];
+  work = services: { inherit services; };
+  service_offer = path: value: {
+    inherit path value;
+    entry_names.flavor = "default";
   };
+  provider_offer = service_offer [ "provider" ];
   outcome =
     logging_choice: services:
-    adapter.implementation {
+    stub_adapter.implementation {
       node = plain_node;
-      contributions = [ (work services) ];
-      contribution_records = [
-        {
-          key = "flavors.(flavor).services.programs.(program)";
-          value = work services;
-        }
-      ];
-      dependencies.logging = logging_choice;
+      entries = flavor_entries;
+      dependencies = {
+        logging = logging_choice;
+        realizations = {
+          services = [ (provider_offer (work services)) ];
+          root = [ ];
+          logging = [ log_offer ];
+        };
+      };
     };
   bus_port = cymenixos.tree.nodes."flavors/services/message_bus".port;
-  bus_key = bus_port.key;
   bus_service = service // {
     name = "dbus";
     readiness = {
@@ -110,32 +139,84 @@ let
   dependent_bus_service = bus_service // {
     dependencies = [ bus_port ];
   };
-  bus_outcome = adapter_outcome plain_node adapter;
+  bus_outcome = adapter_outcome plain_node stub_adapter;
+  bus_offer = {
+    path = [
+      "flavors"
+      "default"
+      "services"
+      "message_bus"
+    ];
+    entry_names.flavor = "default";
+    value = work [ bus_service ];
+  };
+  offer_outcome = stub_adapter.implementation {
+    node = plain_node;
+    entries = flavor_entries;
+    dependencies = {
+      inherit logging;
+      realizations = {
+        services = [
+          (provider_offer (work [ dependent_service ]))
+          bus_offer
+        ];
+        root = [ ];
+        logging = [ log_offer ];
+      };
+    };
+  };
+  following_service = service // {
+    name = "rtkit";
+    awaited_ports = [ bus_port ];
+  };
+  services_outcome =
+    service_offers:
+    stub_adapter.implementation {
+      node = plain_node;
+      entries = flavor_entries;
+      dependencies = {
+        inherit logging;
+        realizations = {
+          services = service_offers;
+          root = [ ];
+          logging = [ log_offer ];
+        };
+      };
+    };
   adapter_outcome =
     node: stated_adapter: bus_services:
     stated_adapter.implementation {
       inherit node;
-      contributions = [ (work ([ dependent_service ] ++ bus_services)) ];
-      contribution_records = [
-        {
-          key = "flavors.(flavor).security.realtime_priority";
-          value = work [ dependent_service ];
-        }
-        {
-          key = bus_key;
-          value = work bus_services;
-        }
-      ];
-      dependencies.logging = logging;
+      entries = flavor_entries;
+      dependencies = {
+        inherit logging;
+        realizations = {
+          root = [ ];
+          logging = [ log_offer ];
+          services = [
+            (service_offer [
+              "flavors"
+              "default"
+              "security"
+              "realtime_priority"
+            ] (work [ dependent_service ]))
+            (service_offer [
+              "flavors"
+              "default"
+              "services"
+              "message_bus"
+            ] (work bus_services))
+          ];
+        };
+      };
     };
   bus_farm =
     node:
     let
       text_outcome = adapter_outcome node text_adapter [ bus_service ];
-      bus_hierarchy = (elemAt text_outcome.contributions 0).value;
-      publication = elemAt bus_hierarchy.steps.completion 0;
+      publication = elemAt (init_root text_outcome).phases.completion 0;
     in
-    (elemAt publication.invocation.arguments 0).text;
+    (elemAt publication.arguments 0).text;
   farm_entries = text: fromJSON (head (match "farm:(.*)" text));
   farm_names = text: map (entry: entry.name) (farm_entries text);
   farm_path =
@@ -144,24 +225,68 @@ let
       name_presence = entry: entry.name == name;
     in
     (head (filter name_presence (farm_entries text))).path;
+  bus_name_probe = process.invocation "/bus/bin/bus-name-presence" [ ];
+  login_service = service // {
+    name = "elogind";
+    readiness = {
+      variant = "bus_name";
+      probe = null;
+      bus_name = "org.freedesktop.login1";
+    };
+  };
+  probe_work = probe: {
+    services = [ ];
+    probes.bus_name = probe;
+  };
+  name_outcome =
+    probes:
+    let
+      service_values = [
+        (work [ login_service ])
+      ]
+      ++ map probe_work probes;
+    in
+    text_adapter.implementation {
+      node = plain_node;
+      entries = flavor_entries;
+      dependencies = {
+        inherit logging;
+        realizations = {
+          services = map provider_offer service_values;
+          root = [ ];
+          logging = [ log_offer ];
+        };
+      };
+    };
+  outcome_farm =
+    text_outcome:
+    let
+      publication = elemAt (init_root text_outcome).phases.completion 0;
+    in
+    (elemAt publication.arguments 0).text;
+  name_check =
+    let
+      farm = outcome_farm (name_outcome [ bus_name_probe ]);
+      check_text = farm_path (farm_path farm "elogind") "check";
+    in
+    fromJSON check_text;
   service_directory = node: service: farm_path (bus_farm node) service;
   service_file =
     node: service: file:
     farm_path (service_directory node service) file;
-  plan_document =
+  program_document =
     node: service: file:
-    fromJSON (elemAt (split "\n" (service_file node service file)) 2);
+    fromJSON (service_file node service file);
   readiness_record =
     node:
     let
-      document = plan_document node "rtkit" "run";
-      step = elemAt document.steps 0;
+      document = program_document node "rtkit" "run";
+      invocation = elemAt document.invocations 0;
     in
     {
-      inherit (step) name;
-      retry = step.retry or null;
-      program = baseNameOf step.invocation.program;
-      arguments = map argument_text step.invocation.arguments;
+      retry = invocation.retry or null;
+      program = baseNameOf invocation.program;
+      arguments = map argument_text invocation.arguments;
     };
   finish_text =
     node: head (match "script:(.*)/bin/finish" (service_file node "dbus" "finish"));
@@ -169,30 +294,35 @@ let
     seconds:
     ".*\nexit_status=\"\\$1\"\n"
     + "if \\[ \"\\$exit_status\" -gt 0 ]; then\n  sleep ${seconds}\nfi\n+";
-  stage_plan =
+  stage_document =
     node:
     let
-      configuration = elemAt (hierarchy_value node [ ]).configuration_files 0;
+      configuration = elemAt (text_root node [ ]).configuration_files 0;
       stages = configuration.source;
     in
-    fromJSON (elemAt (split "\n" (farm_path stages "3")) 2);
+    fromJSON (farm_path stages "3");
   termination_text =
     node:
     let
-      step = head (stage_plan node).steps;
+      invocation = head (stage_document node).invocations;
     in
-    (elemAt step.invocation.arguments 2).text;
-  hierarchy_value =
+    (elemAt invocation.arguments 2).text;
+  text_root =
     node: services:
-    let
-      text_outcome = text_adapter.implementation {
+    init_root (
+      text_adapter.implementation {
         inherit node;
-        contributions = [ (work services) ];
-        contribution_records = [ ];
-        dependencies.logging = logging;
-      };
-    in
-    (elemAt text_outcome.contributions 0).value;
+        entries = flavor_entries;
+        dependencies = {
+          inherit logging;
+          realizations = {
+            services = [ (provider_offer (work services)) ];
+            root = [ ];
+            logging = [ log_offer ];
+          };
+        };
+      }
+    );
   readiness_errors =
     readiness:
     let
@@ -201,26 +331,16 @@ let
       };
     in
     map cymenixos.error.description (outcome logging [ unready_service ]).errors;
-  hierarchy =
-    services:
-    let
-      inherit (outcome logging services) contributions;
-    in
-    (elemAt contributions 0).value;
+  flavor_root = services: init_root (outcome logging services);
   argument_text = argument: argument.text;
-  describe_step = step: {
-    inherit (step) name predecessors;
-    program = baseNameOf step.invocation.program;
-    arguments = map argument_text step.invocation.arguments;
+  invocation_description = invocation: {
+    program = baseNameOf invocation.program;
+    arguments = map argument_text invocation.arguments;
   };
-  step_names =
-    services:
-    let
-      inherit (hierarchy services) steps;
-    in
-    map (step: step.name) steps.transition;
+  supervision_descriptions =
+    services: map invocation_description (flavor_root services).phases.transition;
   second_service = service // {
-    invocation = process.invocation "/bin/other_daemon" [ ];
+    invocation = process.invocation "/bin/second_daemon" [ ];
   };
   error_variants = result: map (entry: entry.variant) result.errors;
   farm_pattern = "/nix/store/[a-z0-9]+-(runit-services)";
@@ -231,9 +351,9 @@ let
     in
     if farm_match == null then text else elemAt farm_match 0;
   publication_record =
-    contributed:
+    root_value:
     let
-      record = describe_step (elemAt contributed.steps.completion 0);
+      record = invocation_description (elemAt root_value.phases.completion 0);
     in
     record // { arguments = map farm_name record.arguments; };
   publication_script = readFile ../services.sh;
@@ -248,44 +368,119 @@ in
     expectation = [ ];
   }
   {
-    name = "runit contributes to the hierarchy alone";
+    name =
+      "runit offers a probe of the start of a loaded kernel in its stage 3 as its kernel"
+      + " restart";
     outcome =
-      map (contribution: concatStringsSep "." contribution.receiver.path)
-        (outcome logging [ ]).contributions;
-    expectation = [ "flavors.base.hierarchy" ];
+      cymenixos.packages.lib.hasInfix "grep --quiet kexec_loaded /etc/runit/3"
+        (text_adapter.implementation {
+          node = plain_node;
+          entries = flavor_entries;
+          dependencies = {
+            inherit logging;
+            realizations = {
+              services = [ (provider_offer (work [ ])) ];
+              root = [ ];
+              logging = [ log_offer ];
+            };
+          };
+        }).interface.kernel_restart_probe;
+    expectation = true;
   }
   {
-    name = "runit declares no dependency beside those of the init";
+    name =
+      "runit offers no channel and reads the channels bootloader, logging, root, services and"
+      + " userland";
+    outcome = {
+      inherit (adapter) realizations kernel_interfaces;
+      channels = attrNames adapter.dependencies.realizations;
+    };
+    expectation = {
+      realizations = [ ];
+      kernel_interfaces = [ "linux" ];
+      channels = [
+        "bootloader"
+        "logging"
+        "root"
+        "services"
+        "userland"
+      ];
+    };
+  }
+  {
+    name =
+      "runit composes the root of its flavor from every offer of the channel root and its own"
+      + " work last";
+    outcome =
+      let
+        root_value.programs = [ ];
+        provider_root = {
+          path = [ "provider" ];
+          entry_names = flavor_entries;
+          value = root_value;
+        };
+        result = stub_adapter.implementation {
+          node = plain_node;
+          entries = flavor_entries;
+          dependencies = {
+            inherit logging;
+            realizations = {
+              services = [ (provider_offer (work [ ])) ];
+              root = [ provider_root ];
+              logging = [ log_offer ];
+            };
+          };
+        };
+      in
+      map (offer: offer.path) result.interface.generation_entries;
+    expectation = [
+      [ "provider" ]
+      [
+        "flavors"
+        "default"
+        "startup"
+        "init"
+      ]
+    ];
+  }
+  {
+    name =
+      "runit declares the logging, the userland and the channels of its flavor beside the"
+      + " dependencies of the init";
     outcome = attrNames adapter.dependencies;
-    expectation = attrNames adapter.port.dependencies;
+    expectation = attrNames adapter.port.dependencies ++ [
+      "logging"
+      "realizations"
+      "userland"
+    ];
   }
   {
     name = "runit brings the commands that halt, power off and reboot";
-    outcome = map (program: program.name) (hierarchy [ ]).programs;
+    outcome = map (program: program.name) (flavor_root [ ]).programs;
     expectation = [ "runit-power-commands" ];
   }
   {
     name = "runit places its stages at the etc of the flavor";
-    outcome = map (file: file.path) (hierarchy [ ]).configuration_files;
+    outcome = map (file: file.path) (flavor_root [ ]).configuration_files;
     expectation = [ "/etc/runit" ];
   }
   {
     name = "runit manages no link of a service";
-    outcome = (hierarchy [ service ]).links or [ ];
+    outcome = (flavor_root [ service ]).links or [ ];
     expectation = [ ];
   }
   {
     name = "runit publishes the services of the generation once it is complete";
-    outcome = publication_record (hierarchy [ service ]);
+    outcome = publication_record (flavor_root [ service ]);
     expectation = {
-      name = "service_publication";
       program = "service-publication";
       arguments = [ "runit-services" ];
-      predecessors = [ "runtime" ];
     };
   }
   {
-    name = "the publication restarts a service only when its plans change beside their interpreter";
+    name =
+      "the publication restarts a service only when its programs change beside their"
+      + " interpreter";
     outcome = map script_presence [
       "tail --lines \\+2"
       "sv -w 30 force-restart"
@@ -299,59 +494,51 @@ in
   }
   {
     name = "runit prepares the supervision of every service";
-    outcome = map describe_step (hierarchy [ service ]).steps.transition;
+    outcome = supervision_descriptions [ service ];
     expectation = [
       {
-        name = "supervision nix_daemon";
         program = "mkdir";
         arguments = [
           "--parents"
           "/run/runit/supervise.nix_daemon"
         ];
-        predecessors = [ "runtime" ];
       }
     ];
   }
   {
-    name = "a service keeps its supervision when its plans change";
-    outcome = step_names [ service ] == step_names [ second_service ];
+    name = "a service keeps its supervision when its programs change";
+    outcome =
+      supervision_descriptions [ service ]
+      == supervision_descriptions [ second_service ];
     expectation = true;
   }
   {
     name = "a service that states no log keeps no directory of a log";
-    outcome = (hierarchy [ service ]).directories;
+    outcome = (flavor_root [ service ]).directories;
     expectation = [ ];
   }
   {
     name = "runit keeps the log of a service below the directory of the logs";
-    outcome = (hierarchy [ logging_service ]).directories;
+    outcome = (flavor_root [ logging_service ]).directories;
     expectation = [ { path = "/var/log/nix_daemon"; } ];
   }
   {
     name = "runit prepares the supervision of the log of a service as well";
-    outcome =
-      let
-        inherit (hierarchy [ logging_service ]) steps;
-      in
-      map describe_step steps.transition;
+    outcome = supervision_descriptions [ logging_service ];
     expectation = [
       {
-        name = "supervision nix_daemon";
         program = "mkdir";
         arguments = [
           "--parents"
           "/run/runit/supervise.nix_daemon"
         ];
-        predecessors = [ "runtime" ];
       }
       {
-        name = "supervision nix_daemon.log";
         program = "mkdir";
         arguments = [
           "--parents"
           "/run/runit/supervise.nix_daemon.log"
         ];
-        predecessors = [ "runtime" ];
       }
     ];
   }
@@ -361,17 +548,17 @@ in
     expectation = [ ];
   }
   {
-    name = "a service that states a log in a flavor without a logging errs";
+    name = "a service that states a log in a flavor without a logging runs unlogged";
     outcome = error_variants (outcome null [ logging_service ]);
-    expectation = [ "dependency_absence" ];
+    expectation = [ ];
   }
   {
-    name = "a service checks once that every service of the port it depends on is ready";
+    name = "a service waits ten seconds at most for every service of the port it depends on";
     outcome =
       let
-        document = plan_document plain_node "rtkit" "run";
-        step = elemAt document.steps 0;
-        script = head (match "script:(.*)/bin/readiness" step.invocation.program);
+        document = program_document plain_node "rtkit" "run";
+        invocation = elemAt document.invocations 0;
+        script = head (match "script:(.*)/bin/readiness" invocation.program);
         presence = text: cymenixos.packages.lib.hasInfix text script;
       in
       readiness_record plain_node
@@ -380,15 +567,17 @@ in
           presence "-p \"$service_directory/supervise/ok\"" && presence "sv -w 1 check";
       };
     expectation = {
-      name = "readiness dbus";
-      retry = null;
+      retry = {
+        interval.milliseconds = 100;
+        time_bound.milliseconds = 10000;
+      };
       program = "readiness";
       arguments = [ "/run/runit/service/dbus" ];
       waits_for_supervision = true;
     };
   }
   {
-    name = "a declared retry of the readiness reaches the step of every dependency";
+    name = "a declared retry of the readiness reaches the invocation of every dependency";
     outcome = (readiness_record declared_node).retry;
     expectation = {
       interval.milliseconds = 100;
@@ -439,8 +628,27 @@ in
   }
   {
     name = "a service whose readiness is a probe checks with its probe";
-    outcome = (plan_document plain_node "dbus" "check").handoff.program;
+    outcome = (program_document plain_node "dbus" "check").handoff.program;
     expectation = "/bin/test";
+  }
+  {
+    name = "a realization of the channel services fills the port a service depends on";
+    outcome = offer_outcome.errors;
+    expectation = [ ];
+  }
+  {
+    name = "a service whose awaited port offers no services starts without an error";
+    outcome =
+      (services_outcome [ (provider_offer (work [ following_service ])) ]).errors;
+    expectation = [ ];
+  }
+  {
+    name = "a service waits for the services of its awaited port as for a dependency";
+    outcome = init_root (services_outcome [
+      (provider_offer (work [ following_service ]))
+      bus_offer
+    ]);
+    expectation = init_root offer_outcome;
   }
   {
     name = "a service that depends on a port without services is an error";
@@ -461,9 +669,39 @@ in
     expectation = [
       (
         "services.nix_daemon.readiness: expected a readiness runit realizes, "
-        + "execution or probe, found notification"
+        + "execution, probe or bus_name, found notification"
       )
     ];
+  }
+  {
+    name = "a service whose readiness is a bus name checks with the probe of bus names";
+    outcome = {
+      inherit (name_check.handoff) program;
+      arguments = map argument_text name_check.handoff.arguments;
+    };
+    expectation = {
+      program = "/bus/bin/bus-name-presence";
+      arguments = [ "org.freedesktop.login1" ];
+    };
+  }
+  {
+    name = "a readiness of a bus name without a probe of bus names is an error";
+    outcome = map cymenixos.error.description (name_outcome [ ]).errors;
+    expectation = [
+      (
+        "services.elogind.readiness: expected a readiness of a bus name beside a "
+        + "probe of bus names, found a flavor whose message bus hands the init no "
+        + "probe of bus names"
+      )
+    ];
+  }
+  {
+    name = "two different probes of bus names collide";
+    outcome = error_variants (name_outcome [
+      bus_name_probe
+      (process.invocation "/other/bin/bus-name-presence" [ ])
+    ]);
+    expectation = [ "offer_collision" ];
   }
   {
     name = "runit realizes the readiness of a probe";

@@ -3,6 +3,7 @@
   tree,
   configuration,
   keys ? null,
+  channel_structures ? { },
 }:
 let
   inherit (builtins)
@@ -20,9 +21,11 @@ let
     genericClosure
     groupBy
     hasAttr
+    isAttrs
     head
     isList
     length
+    listToAttrs
     mapAttrs
     removeAttrs
     sort
@@ -134,15 +137,6 @@ let
   extra_names =
     dependent: candidate:
     concatStringsSep "." (map entry_text (extra_entries dependent candidate));
-  selection_difference = entry: entry.entry != "adapter";
-  reception_names =
-    dependent: candidate:
-    let
-      placeholder_entries = filter selection_difference (
-        extra_entries dependent candidate
-      );
-    in
-    concatStringsSep "." (map entry_text placeholder_entries);
   single_place_presence =
     variant:
     elem variant [
@@ -154,7 +148,6 @@ let
     elem variant [
       "adapter"
       "collection"
-      "reception"
       "enclosing"
     ];
   place_port =
@@ -163,44 +156,10 @@ let
       dependency_type.port
     else
       dependency_type.element.port;
-  reception_place_presence =
-    dependency_type: dependency_type.variant == "reception";
-  same_port_presence = left: right: left.path == right.path;
-  port_naming_presence =
-    port: contributor: any (same_port_presence port) contributor.adapter.receivers;
-  port_contributions =
-    port: contributor:
-    let
-      receiver_presence = contribution: same_port_presence port contribution.receiver;
-    in
-    filter receiver_presence results.${contributor.text}.contributions;
-  address_agreement_presence =
-    instance: contribution:
-    let
-      address = contribution.address or { };
-      path_names =
-        name:
-        let
-          step_presence = step: step.entry == name;
-        in
-        map entry_text (filter step_presence instance.entry_path);
-      entry_agreement_presence =
-        name:
-        let
-          stated_names = address.${name};
-          innermost_name = instance.entry_names.${name} or null;
-        in
-        if isList stated_names then
-          path_names name == stated_names
-        else
-          innermost_name == stated_names;
-    in
-    all entry_agreement_presence (attrNames address);
-  addressed_contributions =
-    instance: port: contributor:
-    filter (address_agreement_presence instance) (
-      port_contributions port contributor
-    );
+  realization_place_presence =
+    dependency_type: dependency_type.variant == "realizations";
+  realization_offer_presence =
+    channel: candidate: elem channel candidate.adapter.realizations;
   collection_place_presence =
     dependency_type:
     dependency_type.variant == "collection"
@@ -230,7 +189,23 @@ let
       [ ]
     else
       [ instances.${nearest_enclosure.text} ];
+  realization_candidates =
+    instance: dependency_type:
+    let
+      offer_presence =
+        candidate:
+        candidate.text != instance.text
+        && realization_offer_presence dependency_type.channel candidate
+        && agreement_presence instance candidate;
+    in
+    filter offer_presence instance_list;
   dependency_candidates =
+    instance: dependency_type:
+    if realization_place_presence dependency_type then
+      realization_candidates instance dependency_type
+    else
+      located_candidates instance dependency_type;
+  located_candidates =
     instance: dependency_type:
     let
       directory = identifier (place_port dependency_type).path;
@@ -238,15 +213,9 @@ let
       collection_candidate_presence =
         candidate:
         directory_presence candidate && agreement_presence instance candidate;
-      contributor_presence =
-        candidate:
-        port_naming_presence (place_port dependency_type) candidate
-        && agreement_presence instance candidate;
     in
     if collection_place_presence dependency_type then
       filter collection_candidate_presence configuration_check.collections
-    else if reception_place_presence dependency_type then
-      filter contributor_presence instance_list
     else if enclosing_place_presence dependency_type then
       enclosing_candidates instance directory
     else
@@ -258,6 +227,8 @@ let
       inherit (place_port dependency_type) key;
       inherit (dependency_type) variant;
       single_variant_presence = single_place_presence variant;
+      required_presence =
+        single_variant_presence || dependency_type.required or false;
       count = length candidates;
       absence = error.absence.dependency {
         inherit (instance) path;
@@ -268,7 +239,7 @@ let
         inherit dependency_name key count;
       };
     in
-    if single_variant_presence && count == 0 then
+    if required_presence && count == 0 then
       [ absence ]
     else if (single_variant_presence || variant == "option") && count > 1 then
       [ excess ]
@@ -283,7 +254,14 @@ let
     {
       inherit (dependency_type) variant;
       inherit candidates;
-      port = place_port dependency_type;
+      channel = dependency_type.channel or null;
+      dependent_entries = instance.entry_names;
+      structure = dependency_type.structure or null;
+      port =
+        if realization_place_presence dependency_type then
+          null
+        else
+          place_port dependency_type;
       collection = collection_place_presence dependency_type;
       entry_instances = concatMap collection_entry_instances candidates;
       errors = resolution_errors dependency candidates;
@@ -303,18 +281,7 @@ let
       resolved_errors = resolved: concatMap entry_errors (attrValues resolved);
     in
     concatMap resolved_errors (attrValues resolutions);
-  receiver_reach =
-    receiver: contributor:
-    port_naming_presence receiver.port contributor
-    && agreement_presence receiver contributor;
-  instance_receptions =
-    receiver:
-    let
-      reach = receiver_reach receiver;
-    in
-    filter reach instance_list;
-  receptions = mapAttrs (_: instance_receptions) instances;
-  predecessor_texts =
+  requirement_texts =
     text:
     let
       candidate_texts = entry: map instance_text entry.candidates;
@@ -324,21 +291,24 @@ let
         let
           inherit (entry) collection;
         in
-        if collection then entry_texts entry else candidate_texts entry;
-      contributor_texts = map instance_text receptions.${text};
+        if entry.variant == "realizations" then
+          [ ]
+        else if collection then
+          entry_texts entry
+        else
+          candidate_texts entry;
     in
-    concatMap dependency_texts (attrValues resolutions.${text})
-    ++ contributor_texts;
-  predecessors = mapAttrs (text: _: predecessor_texts text) instances;
+    concatMap dependency_texts (attrValues resolutions.${text});
+  requirements = mapAttrs (text: _: requirement_texts text) instances;
   removal =
     state:
     let
       inherit (state) remaining_texts;
-      remaining_presence = predecessor: hasAttr predecessor remaining_texts;
-      predecessor_presence = text: any remaining_presence predecessors.${text};
-      predecessor_freedom = text: !(predecessor_presence text);
+      remaining_presence = requirement: hasAttr requirement remaining_texts;
+      requirement_presence = text: any remaining_presence requirements.${text};
+      requirement_freedom = text: !(requirement_presence text);
       remaining_names = attrNames remaining_texts;
-      free_texts = filter predecessor_freedom remaining_names;
+      free_texts = filter requirement_freedom remaining_names;
     in
     if free_texts == [ ] then
       [ ]
@@ -361,11 +331,11 @@ let
   };
   last_removal_state = elemAt removal_states (length removal_states - 1);
   cyclic_remainder = last_removal_state.remaining_texts;
-  cycle_membership_presence = predecessor: hasAttr predecessor cyclic_remainder;
-  cyclic_predecessors =
-    text: filter cycle_membership_presence predecessors.${text};
-  cyclic_predecessor = text: head (cyclic_predecessors text);
-  cycle_step = step: [ { key = cyclic_predecessor step.key; } ];
+  cycle_membership_presence = requirement: hasAttr requirement cyclic_remainder;
+  cyclic_requirements =
+    text: filter cycle_membership_presence requirements.${text};
+  cyclic_requirement = text: head (cyclic_requirements text);
+  cycle_step = step: [ { key = cyclic_requirement step.key; } ];
   cycle_walk = genericClosure {
     startSet = [ { key = head (attrNames cyclic_remainder); } ];
     operator = cycle_step;
@@ -373,7 +343,7 @@ let
   walk_texts = map item_key cycle_walk;
   walk_length = length walk_texts;
   last_walk_text = elemAt walk_texts (walk_length - 1);
-  cycle_entry = cyclic_predecessor last_walk_text;
+  cycle_entry = cyclic_requirement last_walk_text;
   walk_indices = genList identity walk_length;
   entry_position_presence = index: elemAt walk_texts index == cycle_entry;
   cycle_start = head (filter entry_position_presence walk_indices);
@@ -441,63 +411,94 @@ let
       null
     else
       filled_interface (head entry.candidates);
-  reception_value =
-    dependent: entry:
+  offered_values =
+    entry: candidate:
     let
-      candidate_values =
-        candidate:
-        let
-          inherit (entry) port;
-          contributions = addressed_contributions dependent port candidate;
-        in
-        map filled_contribution contributions;
-      candidate_groups = groupBy (reception_names dependent) entry.candidates;
-      group_values = _: candidates: concatMap candidate_values candidates;
+      inherit (results.${candidate.text}) realization;
+      channel_value =
+        if realization == null then null else realization.${entry.channel} or null;
+      addressed_presence = isAttrs channel_value && hasAttr "entries" channel_value;
+      entry_values = map (name: channel_value.entries.${name} or null) (
+        attrValues entry.dependent_entries
+      );
+      present_values = filter (value: value != null) entry_values;
+      entry_value = if present_values == [ ] then null else head present_values;
+      stated_value = if addressed_presence then entry_value else channel_value;
     in
-    mapAttrs group_values candidate_groups;
+    if stated_value == null then
+      [ ]
+    else if isList stated_value then
+      stated_value
+    else
+      [ stated_value ];
+  filled_realization =
+    entry: value:
+    let
+      arguments = {
+        type = entry.structure;
+        inherit value;
+      };
+    in
+    if value_errors arguments == [ ] then filling arguments else value;
+  realization_value =
+    entry:
+    let
+      offered_realizations =
+        candidate:
+        map (value: {
+          inherit (candidate) path entry_names;
+          value = filled_realization entry value;
+        }) (offered_values entry candidate);
+    in
+    concatMap offered_realizations entry.candidates;
+  realization_value_errors =
+    instance:
+    let
+      entry_errors =
+        entry:
+        let
+          candidate_errors =
+            candidate:
+            let
+              values = offered_values entry candidate;
+              offer_errors =
+                index:
+                value_errors {
+                  type = entry.structure;
+                  value = elemAt values index;
+                  path = candidate.path ++ [
+                    "realization"
+                    entry.channel
+                    index
+                  ];
+                };
+            in
+            concatLists (genList offer_errors (length values));
+        in
+        if entry.variant == "realizations" then
+          concatMap candidate_errors entry.candidates
+        else
+          [ ];
+    in
+    concatMap entry_errors (attrValues resolutions.${instance.text});
   dependency_value =
     dependent: entry:
-    if entry.collection then
+    if entry.variant == "realizations" then
+      realization_value entry
+    else if entry.collection then
       collection_value entry
-    else if entry.variant == "reception" then
-      reception_value dependent entry
     else if entry.variant == "list" then
       map filled_interface entry.candidates
     else if entry.variant == "map" then
       map_value dependent entry
     else
       single_value entry;
-  reception_errors =
+  value_errors =
     arguments:
     let
       type_errors = type.errors arguments;
     in
     if type_errors == [ ] then type.specification_errors arguments else type_errors;
-  filled_contribution =
-    contribution:
-    let
-      inherit (contribution.receiver) reception;
-      arguments = {
-        type = reception.structure;
-        inherit (contribution) value;
-      };
-      conformity = reception != null && reception_errors arguments == [ ];
-    in
-    if conformity then filling arguments else contribution.value;
-  received_records =
-    instance:
-    let
-      contributor_records =
-        contributor:
-        let
-          inherit (instance) port;
-          contributions = addressed_contributions instance port contributor;
-        in
-        map (contribution_record contributor) contributions;
-    in
-    concatMap contributor_records receptions.${instance.text};
-  record_value = received_record: received_record.value;
-  received_contributions = instance: map record_value (received_records instance);
   implementation_outcome =
     text: instance:
     let
@@ -506,12 +507,10 @@ let
     in
     instance.adapter.implementation {
       inherit (instance) node settings collection;
-      inherit manifest;
+      inherit manifest reference;
       entries = instance.entry_names;
       inherit (instance) entry_path;
       dependencies = dependency.nesting instance.adapter.dependencies resolved_dependency;
-      contributions = received_contributions instance;
-      contribution_records = received_records instance;
     };
   shape_mismatch =
     path: expectation: value:
@@ -523,24 +522,18 @@ let
     instance: outcome:
     let
       inherit (instance) path;
-      contributions = outcome.contributions or [ ];
       implementation_errors = outcome.errors or [ ];
       outcome_mismatch =
         shape_mismatch path "the result of an implementation"
           outcome;
-      contribution_mismatch = shape_mismatch (
-        path ++ [ "contributions" ]
-      ) "a list" contributions;
       error_mismatch = shape_mismatch (
         path ++ [ "errors" ]
       ) "a list" implementation_errors;
-      contribution_mismatches =
-        if isList contributions then [ ] else [ contribution_mismatch ];
       error_mismatches =
         if isList implementation_errors then [ ] else [ error_mismatch ];
     in
     if attribute_set_presence outcome then
-      contribution_mismatches ++ error_mismatches
+      error_mismatches
     else
       [ outcome_mismatch ];
   result =
@@ -548,12 +541,12 @@ let
     let
       outcome = implementation_outcome text instance;
       stated_outcome = if attribute_set_presence outcome then outcome else { };
-      contributions = stated_outcome.contributions or [ ];
       implementation_errors = stated_outcome.errors or [ ];
+      stated_interface = stated_outcome.interface or { };
     in
     {
-      interface = stated_outcome.interface or { };
-      contributions = if isList contributions then contributions else [ ];
+      interface = removeAttrs stated_interface [ "realization" ];
+      realization = stated_interface.realization or null;
       errors = if isList implementation_errors then implementation_errors else [ ];
       shape_errors = outcome_shape_errors instance outcome;
     };
@@ -561,88 +554,6 @@ let
   instance_errors =
     instance:
     map (error.prefixed_error instance.path) results.${instance.text}.errors;
-  receiver_conformity =
-    receiver:
-    type.errors {
-      type = type.port;
-      value = receiver;
-    } == [ ];
-  contribution_shape_errors =
-    path: contribution:
-    let
-      receiver = contribution.receiver or null;
-      value_absence = error.absence.field {
-        path = path ++ [ "value" ];
-        structure_name = "contribution";
-      };
-    in
-    if !(attribute_set_presence contribution) then
-      [ (shape_mismatch path "a contribution" contribution) ]
-    else if !(receiver_conformity receiver) then
-      [ (shape_mismatch (path ++ [ "receiver" ]) "a port" receiver) ]
-    else if !(hasAttr "value" contribution) then
-      [ value_absence ]
-    else
-      [ ];
-  contribution_errors =
-    instance: index:
-    let
-      contribution = elemAt results.${instance.text}.contributions index;
-      path = instance.path ++ [
-        "contributions"
-        index
-      ];
-      shape_errors = contribution_shape_errors path contribution;
-    in
-    if shape_errors == [ ] then
-      delivered_contribution_errors instance path contribution
-    else
-      shape_errors;
-  delivered_contribution_errors =
-    instance: path: contribution:
-    let
-      inherit (contribution) receiver;
-      named_receiver_presence = port_naming_presence receiver instance;
-      receiver_instances = by_directory.${identifier receiver.path} or [ ];
-      address_presence = candidate: address_agreement_presence candidate contribution;
-      delivery_candidate_presence =
-        candidate: agreement_presence candidate instance && address_presence candidate;
-      requirement_presence = receiver.reception.presence.name == "requirement";
-      delivery_presence = any delivery_candidate_presence receiver_instances;
-      delivery_absence = requirement_presence && !delivery_presence;
-      delivery_error = error.absence.delivery {
-        inherit path;
-        inherit (receiver) key;
-      };
-      delivery_errors = if delivery_absence then [ delivery_error ] else [ ];
-    in
-    if !named_receiver_presence then
-      [
-        (error.absence.receiver {
-          inherit path;
-          inherit (receiver) key;
-        })
-      ]
-    else if receiver.reception == null then
-      [
-        (error.absence.reception {
-          inherit path;
-          inherit (receiver) key;
-        })
-      ]
-    else
-      reception_errors {
-        type = receiver.reception.structure;
-        inherit (contribution) value;
-        inherit path;
-      }
-      ++ delivery_errors;
-  contribution_list_errors =
-    instance:
-    let
-      count = length results.${instance.text}.contributions;
-    in
-    concatLists (genList (contribution_errors instance) count);
   interface_errors =
     instance:
     type.errors {
@@ -680,81 +591,215 @@ let
   };
   path_order = left: right: toJSON left.path < toJSON right.path;
   manifest = map manifest_entry (sort path_order instance_list);
+  reference = module_system.reference.machine {
+    inherit tree;
+    inherit (configuration_check) instances;
+  };
   early_errors = tree.errors ++ configuration_check.errors;
   graph_errors = dependency_errors ++ cycle_errors;
-  placement_variants = [
-    "delivery_absence"
-    "receiver_absence"
-    "reception_absence"
-  ];
-  conformity_presence =
-    stated_error: !(elem stated_error.variant placement_variants);
   stated_error_table = mapAttrs (_: instance_errors) instances;
-  contribution_error_table = mapAttrs (_: contribution_list_errors) instances;
   shape_error_table = mapAttrs (text: _: results.${text}.shape_errors) instances;
   conforming_presence = text: conforming_table.${text};
   clean_presence = text: clean_table.${text};
-  predecessor_conformity = text: all conforming_presence predecessors.${text};
-  predecessor_cleanness = text: all clean_presence predecessors.${text};
+  requirement_conformity = text: all conforming_presence requirements.${text};
+  requirement_cleanness = text: all clean_presence requirements.${text};
   own_cleanness =
-    text:
-    shape_error_table.${text} == [ ]
-    && stated_error_table.${text} == [ ]
-    && contribution_error_table.${text} == [ ];
+    text: shape_error_table.${text} == [ ] && stated_error_table.${text} == [ ];
   checked_interface_errors =
     text: instance:
-    if predecessor_cleanness text && own_cleanness text then
+    if requirement_cleanness text && own_cleanness text then
       interface_errors instance
     else
       [ ];
   interface_error_table = mapAttrs checked_interface_errors instances;
   instance_conformity =
     text: _:
-    let
-      conformity_errors = filter conformity_presence contribution_error_table.${text};
-    in
-    predecessor_conformity text
+    requirement_conformity text
     && shape_error_table.${text} == [ ]
-    && conformity_errors == [ ]
     && interface_error_table.${text} == [ ];
   conforming_table = mapAttrs instance_conformity instances;
   instance_cleanness =
     text: _:
-    conforming_table.${text} && predecessor_cleanness text && own_cleanness text;
+    conforming_table.${text} && requirement_cleanness text && own_cleanness text;
   clean_table = mapAttrs instance_cleanness instances;
   result_errors =
     text:
     let
       shape_errors = shape_error_table.${text};
-      content_errors =
-        stated_error_table.${text}
-        ++ contribution_error_table.${text}
-        ++ interface_error_table.${text};
+      content_errors = stated_error_table.${text} ++ interface_error_table.${text};
     in
     if shape_errors == [ ] then content_errors else shape_errors;
   reachable_errors =
     instance:
-    if predecessor_conformity instance.text then
+    if
+      requirement_conformity instance.text && realization_value_errors instance == [ ]
+    then
       result_errors instance.text
     else
       [ ];
-  late_errors = concatMap reachable_errors instance_list;
+  core_kernel_marker_name = "startup.kernel";
+  kernel_presence =
+    instance:
+    elem core_kernel_marker_name (map (marker: marker.name) instance.port.markers);
+  kernel_instances = filter kernel_presence instance_list;
+  kernel_interface =
+    instance: results.${instance.text}.interface.interface or null;
+  flavor_name = instance: instance.entry_names.flavor or null;
+  scoped_kernels =
+    instance:
+    let
+      flavor = flavor_name instance;
+      same_flavor = kernel: flavor_name kernel == flavor;
+    in
+    if flavor == null then
+      kernel_instances
+    else
+      filter same_flavor kernel_instances;
+  reading_entry_presence = entry: entry.variant == "realizations";
+  channel_presence =
+    instance:
+    instance.adapter.realizations != [ ]
+    || any reading_entry_presence (attrValues resolutions.${instance.text});
+  statement_error =
+    instance:
+    error.mismatch.type {
+      path = instance.path ++ [ "kernel_interfaces" ];
+      expectation =
+        "an adapter that states the interfaces of the kernel"
+        + " whose realization channels it offers or reads";
+      finding = "none";
+    };
+  kernel_interface_errors =
+    instance:
+    let
+      supported = instance.adapter.kernel_interfaces;
+      unsupported_presence =
+        kernel:
+        let
+          stated_value = kernel_interface kernel;
+        in
+        stated_value != null && !(elem stated_value supported);
+      kernel_error =
+        kernel:
+        error.mismatch.type {
+          path = instance.path ++ [ "kernel_interfaces" ];
+          expectation =
+            "an adapter that supports the interface ${kernel_interface kernel}"
+            + " of the kernel of ${toString (flavor_name kernel)}";
+          finding = concatStringsSep ", " supported;
+        };
+    in
+    if supported == [ ] && channel_presence instance then
+      [ (statement_error instance) ]
+    else if supported == [ ] then
+      [ ]
+    else
+      map kernel_error (filter unsupported_presence (scoped_kernels instance));
+  reader_presence =
+    channel: provider: reader:
+    let
+      reading_presence =
+        entry: entry.variant == "realizations" && entry.channel == channel;
+    in
+    reader.text != provider.text
+    && agreement_presence reader provider
+    && any reading_presence (attrValues resolutions.${reader.text});
+  unread_realization_errors =
+    instance:
+    let
+      offered_presence = value: value != null && value != [ ];
+      unread_presence =
+        channel:
+        let
+          inherit (results.${instance.text}) realization;
+          channel_value =
+            if realization == null then null else realization.${channel} or null;
+          addressed_presence = isAttrs channel_value && hasAttr "entries" channel_value;
+          readers = filter (reader_presence channel instance) instance_list;
+          entry_reader_presence = name: reader: elem name (attrValues reader.entry_names);
+          unread_entry_presence =
+            name:
+            offered_presence channel_value.entries.${name}
+            && !(any (entry_reader_presence name) readers);
+          entry_names =
+            if addressed_presence then attrNames channel_value.entries else [ ];
+        in
+        if addressed_presence then
+          any unread_entry_presence entry_names
+        else
+          offered_presence channel_value && readers == [ ];
+      unread_error =
+        channel:
+        error.mismatch.type {
+          path = instance.path ++ [
+            "realization"
+            channel
+          ];
+          expectation = "a selected adapter that reads the channel ${channel}";
+          finding = "none";
+        };
+    in
+    map unread_error (
+      filter unread_presence instance.adapter.required_realizations
+    );
+  realization_structures =
+    let
+      resolution_entries = concatMap attrValues (attrValues resolutions);
+      reading_entries = filter (
+        entry: entry.variant == "realizations"
+      ) resolution_entries;
+      structure_item = entry: {
+        name = entry.channel;
+        value = entry.structure;
+      };
+    in
+    channel_structures // listToAttrs (map structure_item reading_entries);
+  filled_channel_value =
+    channel: value:
+    let
+      structure = realization_structures.${channel} or null;
+      filled_value =
+        item:
+        let
+          arguments = {
+            type = structure;
+            value = item;
+          };
+        in
+        if structure != null && value_errors arguments == [ ] then
+          filling arguments
+        else
+          item;
+      addressed_presence = isAttrs value && hasAttr "entries" value;
+      listed_values = if isList value then value else [ value ];
+    in
+    if value == null then
+      null
+    else if addressed_presence then
+      value
+      // {
+        entries = mapAttrs (
+          _: entry_value: filled_channel_value channel entry_value
+        ) value.entries;
+      }
+    else
+      map filled_value listed_values;
+  filled_instance_realization =
+    result:
+    if result.realization == null then
+      null
+    else
+      mapAttrs filled_channel_value result.realization;
+  late_errors =
+    concatMap reachable_errors instance_list
+    ++ concatMap kernel_interface_errors instance_list
+    ++ concatMap realization_value_errors instance_list
+    ++ concatMap unread_realization_errors instance_list;
   instance_record = instance: {
     inherit (instance) path entry_names;
     port_key = instance.port.key;
     adapter_name = instance.adapter.name;
   };
-
-  result_contributions = _: entry: map filled_contribution entry.contributions;
-  contribution_record = instance: contribution: {
-    inherit (instance) path entry_names;
-    inherit (instance.port) key;
-    receiver_path = contribution.receiver.path;
-    value = filled_contribution contribution;
-  };
-  instance_contribution_records =
-    instance:
-    map (contribution_record instance) results.${instance.text}.contributions;
   errors =
     if early_errors != [ ] then
       early_errors
@@ -766,7 +811,7 @@ in
 {
   inherit errors configuration_check manifest;
   interfaces = mapAttrs (_: filled_interface) instances;
-  contributions = mapAttrs result_contributions results;
-  contribution_records = concatMap instance_contribution_records instance_list;
+  realizations = mapAttrs (_: result: result.realization) results;
+  filled_realizations = mapAttrs (_: filled_instance_realization) results;
   instances = mapAttrs (_: instance_record) instances;
 }

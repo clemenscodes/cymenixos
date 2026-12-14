@@ -1,6 +1,6 @@
 # Input
 
-How a person types and points in every graphical session, defined once for every program: the
+How the owner types and points in every graphical session, defined once for every program: the
 `keyboard`, its model, its layout, the repetition of its keys and the style of its key bindings,
 and the `pointer`, its acceleration, the direction it scrolls, its tapping, its hand and its
 clicks.

@@ -3,6 +3,7 @@ let
   inherit (cymenixos)
     cardinality
     cost
+    generation
     port
     structure
     type
@@ -14,9 +15,6 @@ let
     rate = field type.integer { };
   };
   repetition_field = field (type.option repetition) { default = null; };
-  registry = structure "keyboard registry" {
-    directory = field type.text { };
-  };
 in
 port {
   adapters = cardinality.optional;
@@ -37,6 +35,6 @@ port {
     options = field (type.list type.text) { };
     repetition = field (type.option repetition) { };
     bindings = field bindings { };
-    registry = field registry { };
+    session_variables = list_field generation.structures.session_variable;
   };
 }

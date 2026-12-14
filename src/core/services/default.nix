@@ -4,9 +4,10 @@
   error,
 }:
 let
+  inherit (builtins) concatMap;
   inherit (module_system) structure type;
   inherit (structure) field list_field;
-  inherit (process.structures) invocation step;
+  inherit (process.structures) duration invocation;
   service_log = structure "service log" {
     name = field type.text { };
   };
@@ -14,29 +15,40 @@ let
     "execution"
     "notification"
     "probe"
+    "bus_name"
+  ];
+  variant_fields = [
+    "probe"
+    "bus_name"
   ];
   readiness_errors =
     { value, path, ... }:
     let
       variant = value.variant or "execution";
-      probe = value.probe or null;
-      field_arguments = {
-        path = path ++ [ "probe" ];
-        structure_name = "service readiness";
-        variant_name = variant;
-      };
-      probe_absence = error.absence.variant_field field_arguments;
-      probe_excess = error.excess.variant_field field_arguments;
+      field_errors =
+        field_name:
+        let
+          field_value = value.${field_name} or null;
+          field_arguments = {
+            path = path ++ [ field_name ];
+            structure_name = "service readiness";
+            variant_name = variant;
+          };
+          field_absence = error.absence.variant_field field_arguments;
+          field_excess = error.excess.variant_field field_arguments;
+        in
+        if variant == field_name && field_value == null then
+          [ field_absence ]
+        else if variant != field_name && field_value != null then
+          [ field_excess ]
+        else
+          [ ];
     in
-    if variant == "probe" && probe == null then
-      [ probe_absence ]
-    else if variant != "probe" && probe != null then
-      [ probe_excess ]
-    else
-      [ ];
+    concatMap field_errors variant_fields;
   plain_readiness = structure "service readiness" {
     variant = field readiness_variants { default = "execution"; };
     probe = field (type.option invocation) { default = null; };
+    bus_name = field (type.option type.text) { default = null; };
   };
   service_readiness = structure.specification plain_readiness {
     errors = readiness_errors;
@@ -46,12 +58,20 @@ let
     invocation = field invocation { };
     log = field (type.option service_log) { default = null; };
     dependencies = list_field type.port;
+    awaited_ports = list_field type.port;
     readiness = field service_readiness { default = { }; };
+  };
+  system_probes = structure "system probes" {
+    bus_name = field (type.option invocation) { default = null; };
+  };
+  system_phases = structure "system phases" {
+    start = list_field invocation;
+    shutdown = list_field invocation;
   };
   system_work = structure "system work" {
     services = list_field service;
-    start_steps = list_field step;
-    shutdown_steps = list_field step;
+    probes = field system_probes { default = { }; };
+    phases = field system_phases { default = { }; };
   };
   account_services = structure "account services" {
     login = list_field service;
@@ -59,6 +79,16 @@ let
   };
   account_work = structure "account work" {
     services = field account_services { default = { }; };
+  };
+  task_time = structure "task time" {
+    hour = field (type.option type.integer) { default = null; };
+    minute = field type.integer { default = 0; };
+    delay_bound = field duration { default.milliseconds = 0; };
+  };
+  task = structure "task" {
+    name = field type.text { };
+    invocation = field invocation { };
+    time = field task_time { default = { }; };
   };
   device_rules = structure "device rules" {
     files = list_field type.text;
@@ -82,6 +112,7 @@ in
     inherit
       service
       service_readiness
+      task
       device_rules
       device_access
       ;

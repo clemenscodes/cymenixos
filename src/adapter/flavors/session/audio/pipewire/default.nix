@@ -7,9 +7,10 @@ let
     stringLength
     ;
   inherit (packages)
+    gnugrep
     gnused
     lib
-    libnotify
+    procps
     pulseaudio
     wireplumber
     writeShellApplication
@@ -17,6 +18,7 @@ let
     ;
   inherit (lib)
     concatMapStrings
+    escapeShellArg
     escapeShellArgs
     getExe
     optional
@@ -40,7 +42,6 @@ let
       name = "audio-output-switch";
       runtimeInputs = [
         gnused
-        libnotify
         wireplumber
       ];
       text = replaceStrings switch_placeholders switch_values (
@@ -58,7 +59,6 @@ let
     "${toString integral_part}.${padding}${fraction_text}";
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
@@ -90,7 +90,7 @@ let
     volume: target_name:
     let
       target = volume_targets.${target_name};
-      step = toString volume.step;
+      increment = toString volume.increment;
       limit_arguments = optionals (volume.limit != null) [
         "--limit"
         (percent_text volume.limit)
@@ -101,12 +101,12 @@ let
       ++ limit_arguments
       ++ [
         target
-        "${step}%+"
+        "${increment}%+"
       ];
       lower_arguments = [
         "set-volume"
         target
-        "${step}%-"
+        "${increment}%-"
       ];
       mute_arguments = [
         "set-mute"
@@ -115,9 +115,9 @@ let
       ];
     in
     {
-      raise = process.invocation volume_program raise_arguments;
-      lower = process.invocation volume_program lower_arguments;
-      mute = process.invocation volume_program mute_arguments;
+      raising = process.invocation volume_program raise_arguments;
+      lowering = process.invocation volume_program lower_arguments;
+      muting = process.invocation volume_program mute_arguments;
     };
   alsa_definitions = [
     "50-pipewire.conf"
@@ -138,13 +138,71 @@ let
     "@native_library@"
     "@compatibility_library@"
   ];
+  probe = name: program: expectation: {
+    inherit name expectation;
+    invocation = process.invocation (getExe program) [ ];
+  };
+  sound_probes =
+    account: realtime_presence:
+    let
+      account_text = escapeShellArg account;
+      sound_program = writeShellApplication {
+        name = "pipewire-sound-probe";
+        runtimeInputs = [ procps ];
+        text = ''
+          pgrep --quiet --uid ${account_text} --exact pipewire
+        '';
+      };
+      session_manager_program = writeShellApplication {
+        name = "pipewire-session-manager-probe";
+        runtimeInputs = [ procps ];
+        text = ''
+          pgrep --quiet --uid ${account_text} --exact wireplumber
+        '';
+      };
+      realtime_program = writeShellApplication {
+        name = "pipewire-realtime-probe";
+        runtimeInputs = [
+          gnugrep
+          procps
+        ];
+        text = ''
+          sound_process=$(pgrep --uid ${account_text} --exact --oldest pipewire)
+          scheduling_classes=$(ps -L --pid "$sound_process" --format cls=)
+          if ! grep --quiet --extended-regexp 'FF|RR' <<< "$scheduling_classes"
+          then
+            echo "probe: no realtime thread in pipewire of ${account}"
+            exit 1
+          fi
+        '';
+      };
+    in
+    [
+      (probe "sound" sound_program "pipewire running for ${account}")
+      (probe "session_manager" session_manager_program
+        "wireplumber running for ${account}"
+      )
+    ]
+    ++ optional realtime_presence (
+      probe "realtime" realtime_program "pipewire of ${account} in realtime"
+    );
 in
 adapter {
   port = ports.flavors.session.audio;
   name = "pipewire";
-  dependencies.machine_audio = type.adapter ports.flavors.audio.server;
-  receivers = [ ports.preferences ];
+  dependencies = {
+    machine_audio = type.adapter ports.flavors.audio.server;
+    realtime_priority = type.option (
+      type.adapter ports.flavors.security.realtime_priority
+    );
+  };
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "home"
+    "audio"
+  ];
   settings = structure "session pipewire" {
+    package = field type.derivation { default = packages.pipewire; };
     compatibility = field compatibility { default = { }; };
   };
   implementation =
@@ -152,25 +210,27 @@ adapter {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
-      pipewire = dependencies.machine_audio.package;
+      pipewire = settings.package;
+      probes = sound_probes entries.user (dependencies.realtime_priority != null);
       inherit (node)
         clock
         mixer
         outputs
         volume
         ;
-      inherit (clock) quantum;
+      inherit (clock) period;
       compatibility_package = settings.compatibility.package;
       allowed_rates = concatStringsSep " " (map toString clock.allowed_rates);
       clock_values = [
         (toString clock.rate)
         allowed_rates
-        (toString quantum.size)
-        (toString quantum.minimum)
-        (toString quantum.maximum)
+        (toString period.size)
+        (toString period.minimum)
+        (toString period.maximum)
       ];
       clock_configuration = writeText "10-clock.conf" (
         replaceStrings clock_placeholders clock_values (foreign_text "10-clock.conf")
@@ -211,39 +271,48 @@ adapter {
     in
     {
       interface = {
-        socket = {
-          protocol = "pulseaudio";
-          path = "pulse/native";
-        };
         mixer = if mixer == null then null else mixer_application;
         output_switch = if switch_presence then switch_invocation else null;
         volume = {
           sink = volume_actions volume "sink";
           source = volume_actions volume "source";
         };
+        realization.audio = [
+          {
+            socket = {
+              protocol = "pulseaudio";
+              path = "pulse/native";
+            };
+            protocols = [
+              "pipewire"
+              "pulseaudio"
+            ];
+          }
+        ];
+        realization.home = [
+          {
+            programs = [
+              pipewire
+              wireplumber
+              pulseaudio
+            ]
+            ++ optional (mixer != null) mixer
+            ++ optional switch_presence switch;
+            files = [
+              {
+                path = ".config/pipewire/pipewire.conf.d/10-clock.conf";
+                source = "${clock_configuration}";
+              }
+              {
+                path = ".config/alsa/asoundrc";
+                source = "${alsa_configuration}";
+              }
+            ];
+            session.services.login = login_services pipewire;
+            persistence.directories = [ ".local/state/wireplumber" ];
+            inherit probes;
+          }
+        ];
       };
-      contributions = [
-        (contribution ports.preferences {
-          programs = [
-            pipewire
-            wireplumber
-            pulseaudio
-          ]
-          ++ optional (mixer != null) mixer
-          ++ optional switch_presence switch;
-          files = [
-            {
-              path = ".config/pipewire/pipewire.conf.d/10-clock.conf";
-              source = "${clock_configuration}";
-            }
-            {
-              path = ".config/alsa/asoundrc";
-              source = "${alsa_configuration}";
-            }
-          ];
-          session.services.login = login_services pipewire;
-          persistence.directories = [ ".local/state/wireplumber" ];
-        })
-      ];
     };
 }

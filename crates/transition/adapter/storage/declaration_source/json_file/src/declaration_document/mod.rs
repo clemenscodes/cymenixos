@@ -89,10 +89,10 @@ mod tests {
           {"name": "vault", "identifier": "C", "type": "0FC63DAF-8483-4772-8E79-3D69D8477DE4", "size": "100%", "preservation": "creation"}
         ]}}],
         "partitions": [
-          {"name": "efi_system", "number": 1, "openings": [], "subpool": null,
+          {"name": "efi_system", "index": 1, "openings": [], "subpool": null,
            "file_system": {"tools": {"probe": "/nix/store/a-vfat-probe/bin/vfat-probe"}, "mount_points": ["/boot"], "replication": "every"},
            "shrinkage": null},
-          {"name": "vault", "number": 2,
+          {"name": "vault", "index": 2,
            "openings": [{"mapper_name": "system-vault", "device": "/dev/mapper/system-vault"}],
            "subpool": {"tools": {"creation": "/nix/store/a-lvm-creation/bin/lvm-creation"}, "volumes": [
              {"name": "state", "device": "/dev/mapper/vault-state", "file_system": null}

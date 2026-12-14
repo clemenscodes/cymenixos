@@ -11,7 +11,7 @@ the sixteen media types of video it opens, and the rule that its package is a de
 Other cases call the implementation of mpv with fixtures of a text font, of directories and of a
 region, never the interface of another adapter, and check that each reaches `mpv.conf`, that the
 exception of the font replaces its family, and that an `absence` of the font, the
-`working_directory` of the screenshots and an `absence` of the languages leave mpv its own
+`working_directory` of the screenshots and languages of `null` leave mpv its own
 behaviour.
 
 No case reads a built file: the configuration of the colors is compared by its path with a file of

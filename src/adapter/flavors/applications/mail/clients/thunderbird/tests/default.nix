@@ -1,16 +1,19 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution type;
+  inherit (cymenixos) type;
   inherit (cymenixos.packages) lib writeText;
   inherit (builtins)
     attrNames
     concatStringsSep
     foldl'
+    head
     hashString
     toJSON
     ;
   inherit (lib) concatMapStrings optionalAttrs;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
@@ -24,7 +27,7 @@ let
     display_name = "Alice";
     login = {
       name = "alice";
-      password_file = "/run/secrets/mail";
+      password = fixture.secret;
     };
     servers = {
       submission.host = "smtp.example.com";
@@ -69,12 +72,12 @@ let
   work_client = client { profile_name = "work"; };
   catppuccin.appearance.theme.adapter = "catppuccin";
   themed_client = client { flavor = catppuccin; };
-  link_paths = stated_client: entry_paths "links" stated_client.contributions;
-  inherit (default_client) contributions;
-  persistent_paths = contribution.values [
+  link_paths = stated_client: entry_paths "links" stated_client.realization.home;
+  homes = default_client.realization.home;
+  persistent_paths = cymenixos.linux.field_values [
     "persistence"
     "directories"
-  ] contributions;
+  ] homes;
   settings_errors =
     value:
     map (stated_error: stated_error.variant) (
@@ -85,7 +88,7 @@ let
     );
   preference_path = ".thunderbird/default/user.js";
   preference_source =
-    stated_client: file_source preference_path stated_client.contributions;
+    stated_client: file_source preference_path stated_client.realization.home;
   accounts_source =
     accounts:
     preference_source (client {
@@ -195,7 +198,7 @@ let
     "intl.locale.requested" = "de-DE";
     "intl.regional_prefs.use_os_locales" = true;
   };
-  absence.presence = "absence";
+  absence = null;
   font_absence.fonts = {
     text = absence;
     monospace = absence;
@@ -229,7 +232,7 @@ in
   }
   {
     name = "thunderbird places its profiles and its preferences in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [
       ".thunderbird/profiles.ini"
       ".thunderbird/default/user.js"
@@ -237,7 +240,7 @@ in
   }
   {
     name = "thunderbird installs itself";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "thunderbird" ];
   }
   {
@@ -257,16 +260,14 @@ in
   }
   {
     name = "thunderbird binds no chord by default";
-    outcome = contribution.values [ "key_bindings" ] contributions;
+    outcome = default_client.interface.key_bindings;
     expectation = [ ];
   }
   {
     name = "the chord of the launch of thunderbird reaches the desktop";
-    outcome = map binding_chord (
-      contribution.values [
-        "key_bindings"
-      ] (client { settings.chords.launch = launch_chord; }).contributions
-    );
+    outcome =
+      map binding_chord
+        (client { settings.chords.launching = launch_chord; }).interface.key_bindings;
     expectation = [ launch_chord ];
   }
   {
@@ -294,7 +295,7 @@ in
   }
   {
     name = "the name of the profile names the directory of its preferences";
-    outcome = entry_paths "files" work_client.contributions;
+    outcome = entry_paths "files" work_client.realization.home;
     expectation = [
       ".thunderbird/profiles.ini"
       ".thunderbird/work/user.js"
@@ -394,15 +395,12 @@ in
   {
     name = "thunderbird offers itself as the application for mailto links";
     outcome = {
-      inherit (default_client.interface) default;
-      inherit (default_client.interface.application)
-        command
-        desktop_entry
-        media_types
-        ;
+      inherit (default_client.interface) default_selection;
+      inherit (default_client.interface.application) command media_types;
+      inherit (head default_client.realization.applications) desktop_entry;
     };
     expectation = {
-      default = false;
+      default_selection = false;
       command = "thunderbird";
       desktop_entry = "thunderbird.desktop";
       media_types = [
@@ -424,7 +422,7 @@ in
           };
         };
         key = "mail.clients.adapters.thunderbird";
-      }).interface.default;
+      }).interface.default_selection;
     expectation = true;
   }
   {

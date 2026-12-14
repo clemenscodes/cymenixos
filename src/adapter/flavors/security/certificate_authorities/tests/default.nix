@@ -23,9 +23,9 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "the root of Comodo AAA Services is excluded by default";
+    name = "no authority is excluded by default";
     outcome = filled.exclusions;
-    expectation = [ "Comodo AAA Services root" ];
+    expectation = [ ];
   }
   {
     name = "a flavor may exclude no authority";

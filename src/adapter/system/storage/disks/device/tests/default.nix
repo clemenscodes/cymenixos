@@ -1,13 +1,13 @@
 { cymenixos, platform, ... }:
 let
   flavor = {
+    security.secrets.adapter = [ "age" ];
     startup = {
       kernel.adapter = "linux";
       initramfs.adapter = "cpio";
       init.adapter = "runit";
     };
     base = {
-      hierarchy.adapter = "linux";
       userland.adapter = "busybox";
       logging.adapter = "svlogd";
     };
@@ -16,10 +16,8 @@ let
       name = "cymenixos";
     };
   };
-  data_type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
   ext4_root = {
     position = 1;
-    type = data_type;
     filesystem = {
       adapter = "ext4";
       adapters.ext4.uuid = "3f8e1c2a-5b7d-4e9f-8a1b-2c3d4e5f6a7b";
@@ -28,7 +26,6 @@ let
   system_partition = {
     position = 0;
     size = "300M";
-    type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
     filesystem = {
       adapter = "vfat";
       mount_point = "/efi";
@@ -52,6 +49,7 @@ let
     }:
     platform.machine {
       system = {
+        platform.adapter = "linux";
         users.adapter = "account_database";
         hardware = {
           disks = {
@@ -85,8 +83,8 @@ let
         console = flavor;
       };
     };
-  descriptions_of = result: map cymenixos.error.description result.errors;
-  descriptions = arguments: descriptions_of (machine arguments);
+  error_descriptions = result: map cymenixos.error.description result.errors;
+  descriptions = arguments: error_descriptions (machine arguments);
   storage_document =
     (machine { }).outcome.interfaces."system.storage.disks".storage;
   uefi_document =
@@ -122,8 +120,7 @@ let
     };
     vault = {
       position = 1;
-      type = data_type;
-      encryption = "ciphertext";
+      encryption = true;
       filesystem = {
         adapter = "ext4";
         mount_point = "/vault";
@@ -138,6 +135,7 @@ let
     { vault_volumes, root_volume }:
     platform.machine {
       system = {
+        platform.adapter = "linux";
         users.adapter = "account_database";
         hardware = {
           disks.first.serial = "S6B0NL0W000001";
@@ -146,8 +144,9 @@ let
         };
         startup.bootloader = {
           adapter = "grub_efi";
-          files.mount_point = "/boot";
-          adapters.grub_efi = system_settings;
+          adapters.grub_efi = system_settings // {
+            files.mount_point = "/boot";
+          };
         };
         storage = {
           adapter = "linux";
@@ -162,7 +161,6 @@ let
             partitions.efi = system_partition;
             partitions.disk = {
               position = 1;
-              type = data_type;
               subpool = {
                 adapter = "lvm";
                 name = "system";
@@ -171,7 +169,7 @@ let
                     size = "4G";
                     growth = {
                       reserve = "1G";
-                      step = "1G";
+                      increment = "1G";
                     };
                     filesystem = {
                       adapter = "vfat";
@@ -181,7 +179,7 @@ let
                   };
                   vault = {
                     size = "80%";
-                    encryption = "ciphertext";
+                    encryption = true;
                     subpool = {
                       adapter = "zfs";
                       name = "vault";
@@ -274,9 +272,9 @@ in
     expectation."system.disk.vault" = [
       {
         path = "/dev/mapper/system-disk-vault";
-        step = "unlocking system-disk-vault";
         firmware_drivers = null;
         boot_device = null;
+        layers = [ ];
       }
     ];
   }
@@ -292,10 +290,10 @@ in
   }
   {
     name = "an encrypted dataset and a subpool below a dataset are errors";
-    outcome = descriptions_of (nested_machine {
+    outcome = error_descriptions (nested_machine {
       vault_volumes = nested_volumes // {
         home = dataset "/home" // {
-          encryption = "ciphertext";
+          encryption = true;
           subpool = {
             adapter = "lvm";
             name = "inner";
@@ -327,8 +325,8 @@ in
     };
     expectation = [
       (
-        "system.storage.pools.system.contributions[0]: contribution lost, "
-        + "no reachable node of port system.storage.unlocking"
+        "system.storage.pools.system.realization.unlocking: expected a selected "
+        + "adapter that reads the channel unlocking, found none"
       )
     ];
   }
@@ -366,7 +364,6 @@ in
     outcome = descriptions {
       partitions.root = {
         position = 1;
-        type = data_type;
         filesystem.adapter = "squashfs";
       };
     };
@@ -400,7 +397,7 @@ in
       "the EFI system partition the machine declares has its vfat, and grub_efi names it for its"
       + " tree";
     outcome = {
-      inherit (uefi_system_partition) name number;
+      inherit (uefi_system_partition) name index;
       inherit (uefi_system_partition.file_system) replication mount_points;
       creation = builtins.match ".*/bin/vfat-creation" uefi_creation;
       tree = builtins.match ".*-grub-efi-system-tree" uefi_storage.boot_code.efi_system.tree;
@@ -408,7 +405,7 @@ in
     };
     expectation = {
       name = "efi";
-      number = 1;
+      index = 1;
       replication = "first";
       mount_points = [ "/efi" ];
       creation = [ ];

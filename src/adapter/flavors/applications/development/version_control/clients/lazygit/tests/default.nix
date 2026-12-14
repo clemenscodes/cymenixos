@@ -1,6 +1,9 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution packages type;
+  inherit (cymenixos) packages type;
   inherit (cymenixos.appearance) palette_text;
   inherit (builtins)
     head
@@ -9,16 +12,13 @@ let
     replaceStrings
     ;
   inherit (packages) writeText;
-  fixture = import ../../../../../../tests/fixture {
-    inherit cymenixos platform;
-  };
   inherit (fixture) instance program_names entry_paths;
   key = "development.version_control.clients.adapters.lazygit";
   port_node =
     cymenixos.tree.nodes."flavors/applications/development/version_control/clients";
   adapter = port_node.adapters.lazygit;
   version_control = {
-    adapter = "git";
+    adapter = [ "git" ];
     clients.adapter = [ "lazygit" ];
   };
   plain_instance = instance {
@@ -53,18 +53,16 @@ let
     };
     inherit key;
   };
-  plain_shell = shell_work plain_instance.contributions;
+  plain_shell = shell_work plain_instance.realization.shell;
   command_pattern = "/nix/store/[a-z0-9]+-lazygit-[0-9.]+/bin/lazygit";
-  session_variables = contribution.values [
+  session_variables = cymenixos.linux.field_values [
     "session"
     "variables"
   ];
   variable_name = variable: variable.name;
   variable_value = variable: variable.value;
-  variable_names =
-    contributions: map variable_name (session_variables contributions);
-  variable_values =
-    contributions: map variable_value (session_variables contributions);
+  variable_names = homes: map variable_name (session_variables homes);
+  variable_values = homes: map variable_value (session_variables homes);
   variable_pattern = "/nix/store/[^,]+-theme[.]yml,/home/alice/[.]config/lazygit/config[.]yml";
   theme_template = readFile ../foreign_code/theme.yml;
   border_pattern = ".*\n    activeBorderColor:\n      - '([^']*)'\n.*";
@@ -83,7 +81,7 @@ let
       theme_file = writeText "theme.yml" (palette_text palette theme_template);
     in
     "${theme_file},/home/alice/.config/lazygit/config.yml";
-  configuration_value = contributions: head (variable_values contributions);
+  configuration_value = homes: head (variable_values homes);
   template = readFile ../foreign_code/config.yml;
   comparison_program = "${packages.difftastic}";
   configuration_source =
@@ -128,7 +126,7 @@ let
   stated_source =
     arguments:
     fixture.file_source ".config/lazygit/config.yml" (clients_instance arguments)
-    .contributions;
+    .realization.home;
   region_flavor = clock: {
     region = {
       adapter = "glibc";
@@ -153,32 +151,33 @@ in
     expectation = [ ];
   }
   {
-    name = "lazygit is a program of the person";
-    outcome = program_names plain_instance.contributions;
+    name = "lazygit is a program of the account";
+    outcome = program_names plain_instance.realization.home;
     expectation = [ "lazygit" ];
   }
   {
     name = "lazygit places its configuration in the home";
-    outcome = entry_paths "files" plain_instance.contributions;
+    outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [ ".config/lazygit/config.yml" ];
   }
   {
     name = "lazygit offers its program as the command of its application";
     outcome = {
       command = match command_pattern plain_instance.interface.application.command;
-      inherit (plain_instance.interface.application) desktop_entry media_types;
+      inherit (plain_instance.interface.application) media_types;
+      naming = plain_instance.realization ? applications;
     };
     expectation = {
       command = [ ];
-      desktop_entry = null;
       media_types = [ ];
+      naming = false;
     };
   }
   {
     name = "lazygit gives the shell no alias and no key by default";
     outcome = {
-      inherit (plain_shell) aliases;
-      initialization = plain_shell.initialization.body.zsh or null;
+      inherit (plain_instance.interface) aliases;
+      initialization = plain_shell.initialization.body.z_shell or null;
     };
     expectation = {
       aliases = { };
@@ -187,25 +186,26 @@ in
   }
   {
     name = "lazygit gives the shell the alias it declares, such as g";
-    outcome = (shell_work shell_instance.contributions).aliases;
+    outcome = shell_instance.interface.aliases;
     expectation.g = "lazygit";
   }
   {
     name = "a declared binding of control and g runs lazygit through its alias in every zsh";
-    outcome = (shell_work shell_instance.contributions).initialization.body.zsh;
+    outcome =
+      (shell_work shell_instance.realization.shell).initialization.body.z_shell;
     expectation = "bindkey -s '^g' 'g\\n'\n";
   }
   {
     name = "lazygit sets no variable of the session without a theme";
-    outcome = variable_names plain_instance.contributions;
+    outcome = variable_names plain_instance.realization.home;
     expectation = [ ];
   }
   {
     name = "a theme names its file and that of lazygit in the session";
     outcome = {
-      names = variable_names themed_instance.contributions;
+      names = variable_names themed_instance.realization.home;
       value = match variable_pattern (
-        head (variable_values themed_instance.contributions)
+        head (variable_values themed_instance.realization.home)
       );
     };
     expectation = {
@@ -216,7 +216,7 @@ in
   {
     name = "the accent of the palette colors the border of the active panel";
     outcome = {
-      variable = configuration_value themed_instance.contributions;
+      variable = configuration_value themed_instance.realization.home;
       placeholder = border_placeholder;
       inherit (theme_palette) accent;
     };
@@ -228,13 +228,13 @@ in
   }
   {
     name = "the exception of the appearance of the client wins over the theme";
-    outcome = configuration_value exception_instance.contributions;
+    outcome = configuration_value exception_instance.realization.home;
     expectation = configuration_variable exception_palette;
   }
   {
     name = "the configuration of lazygit states no color of its own";
     outcome = {
-      source = fixture.file_source ".config/lazygit/config.yml" plain_instance.contributions;
+      source = fixture.file_source ".config/lazygit/config.yml" plain_instance.realization.home;
       theme = match ".*theme:.*" template;
     };
     expectation = {
@@ -284,7 +284,7 @@ in
       }
       {
         flavor = region_flavor { hour_cycle = "twenty_four_hour_cycle"; };
-        clients.region.presence = "absence";
+        clients.region = null;
       }
     ];
     expectation = [
@@ -301,7 +301,7 @@ in
     name = "a declined monospace font keeps lazygit without glyphs of Nerd Fonts";
     outcome = stated_source {
       flavor = nerd_flavor;
-      clients.appearance.fonts.monospace.presence = "absence";
+      clients.appearance.fonts.monospace = null;
     };
     expectation = configuration_file;
   }

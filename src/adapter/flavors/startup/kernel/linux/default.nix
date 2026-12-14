@@ -1,8 +1,9 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     structure
     type
@@ -14,19 +15,24 @@ let
     linux
     linuxPackagesFor
     ;
-  inherit (contribution) values;
   inherit (structure) field list_field;
   inherit (lib) getAttrFromPath optional unique;
-  module_settings = structure "linux modules" {
-    packages = list_field type.derivation;
-  };
+  module_settings = structure "linux modules" (
+    cymenixos.linux.structures.kernel.modules.fields
+    // {
+      packages = list_field type.derivation;
+    }
+  );
 in
 adapter {
   port = ports.flavors.startup.kernel;
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.drivers = type.realizations "drivers" channels.drivers;
   name = "linux";
-  receivers = [
-    ports.flavors.base.hierarchy
-    ports.system.startup.bootloader
+  realizations = [
+    "root"
+    "boot"
+    "kernel"
   ];
   settings = structure "linux" {
     package = field type.derivation { default = linux; };
@@ -36,13 +42,14 @@ adapter {
     {
       node,
       settings,
-      contributions,
       entries,
+      dependencies,
       ...
     }:
     let
+      receptions = cymenixos.linux.offer_values dependencies.realizations.drivers;
       inherit (settings) package;
-      contributed_parameters = values [ "parameters" ] contributions;
+      offered_parameters = field_values [ "parameters" ] receptions;
       package_set = linuxPackagesFor package;
       patched_module_set =
         module_set:
@@ -56,10 +63,10 @@ adapter {
           plain_module_set
         else
           plain_module_set.overrideAttrs patch_addition;
-      contributed_module_sets = map patched_module_set (
-        unique (values [ "modules" "sets" ] contributions)
+      offered_module_sets = map patched_module_set (
+        unique (field_values [ "modules" "sets" ] receptions)
       );
-      module_packages = settings.modules.packages ++ contributed_module_sets;
+      module_packages = settings.modules.packages ++ offered_module_sets;
       module_sets = [ package.modules ] ++ module_packages;
       module_tree =
         if module_packages == [ ] then
@@ -78,30 +85,26 @@ adapter {
     in
     {
       interface = {
+        interface = "linux";
         image = "${signed_image}/${target}";
-        inherit modules;
         parameters = [
           "printk.devkmsg=on"
         ]
         ++ node.parameters
-        ++ contributed_parameters;
+        ++ offered_parameters;
+        realization = {
+          root = [
+            (cymenixos.linux.kernel_configuration {
+              inherit node modules;
+              module_settings = settings.modules;
+              driver_values = receptions;
+            })
+          ];
+          kernel = [ { inherit modules; } ];
+          boot = optional node.firmware_entry {
+            firmware_entries = [ entries.flavor ];
+          };
+        };
       };
-      contributions = [
-        (contribution ports.flavors.base.hierarchy (
-          cymenixos.linux.kernel_configuration {
-            inherit
-              node
-              contributions
-              values
-              modules
-              ;
-          }
-        ))
-      ]
-      ++ optional node.firmware_entry (
-        contribution ports.system.startup.bootloader {
-          firmware_entries = [ entries.flavor ];
-        }
-      );
     };
 }

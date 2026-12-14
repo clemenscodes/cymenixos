@@ -5,8 +5,8 @@ in
 [
   {
     name = "the monitor of the resources is an option of the flavor";
-    outcome = resources.presence.name;
-    expectation = "option";
+    outcome = resources.adapters.name;
+    expectation = "list";
   }
   {
     name = "the monitor of the resources depends on the keyboard and the theme alone";

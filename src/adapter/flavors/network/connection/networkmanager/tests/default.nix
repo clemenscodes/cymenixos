@@ -1,6 +1,7 @@
-{ cymenixos, ... }:
+{ cymenixos, fixture }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
     concatStringsSep
     elem
@@ -17,19 +18,24 @@ let
   inherit (cymenixos.packages.lib) unique;
   node_path = "flavors/network/connection";
   networkmanager = cymenixos.tree.nodes.${node_path}.adapters.networkmanager;
+  connection_node =
+    value:
+    cymenixos.filling {
+      type = cymenixos.tree.nodes.${node_path}.port.settings;
+      inherit value;
+    };
   filled_settings = cymenixos.filling {
     type = networkmanager.settings;
     value = { };
   };
-  configuration_lines =
-    adapter_settings: path:
+  resolved_configuration_lines =
+    name_resolution: adapter_settings: path:
     let
       outcome = script_adapter.implementation {
-        node = {
+        node = connection_node {
           managed_device_kinds = [ "wifi" ];
           wifi = {
             networks = { };
-            secret_file = null;
           };
           ethernet.networks = { };
         };
@@ -38,20 +44,30 @@ let
           value = adapter_settings;
         };
         dependencies = {
-          name_resolution = null;
+          secrets = fixture.secret_placements;
+          realizations = { inherit name_resolution; };
           network_interfaces = null;
         };
-        contributions = [ ];
         collection = { };
         entries.flavor = "desktop";
-        manifest = [ ];
       };
-      files =
-        (receiver_contribution outcome "flavors.base.hierarchy").configuration_files;
+      files = (realization_value outcome "root").configuration_files;
       path_presence = file: file.path == path;
       inherit (head (filter path_presence files)) source;
     in
     filter isString (split "\n" source);
+  configuration_lines = resolved_configuration_lines [ ];
+  resolvconf_program = "/nix/store/hash-openresolv/bin/resolvconf";
+  resolution_offers = [ { value = { inherit resolvconf_program; }; } ];
+  resolution_lines =
+    stated_resolution:
+    let
+      manager_presence = line: match "rc-manager=.*" line != null;
+    in
+    filter manager_presence (
+      resolved_configuration_lines stated_resolution { }
+        "/etc/NetworkManager/NetworkManager.conf"
+    );
   address_lines =
     adapter_settings:
     let
@@ -73,13 +89,10 @@ let
     );
   home_network = {
     name = "home";
-    passphrase = {
-      file = "/run/secrets/home";
-      variable = null;
-    };
+    passphrase = fixture.secret;
     key_management = "pre_shared_key";
-    visibility = "broadcast";
-    start = "automatic";
+    concealment = false;
+    automatic_connection = true;
     priority = 0;
     addressing = {
       internet_protocol_version_4 = "automatic";
@@ -91,26 +104,24 @@ let
     {
       managed_device_kinds,
       networks,
-      manifest,
+      name_resolution ? [ ],
     }:
     networkmanager.implementation {
-      node = {
+      node = connection_node {
         inherit managed_device_kinds;
         wifi = {
           inherit networks;
-          secret_file = null;
         };
         ethernet.networks = { };
       };
       settings = filled_settings;
       dependencies = {
-        name_resolution = null;
+        secrets = fixture.secret_placements;
+        realizations = { inherit name_resolution; };
         network_interfaces = null;
       };
-      contributions = [ ];
       collection = { };
       entries.flavor = "desktop";
-      inherit manifest;
       context = { };
     };
   everything = implementation {
@@ -120,39 +131,25 @@ let
       "ethernet"
     ];
     networks = { };
-    manifest = [ ];
+  };
+  resolved_outcome = implementation {
+    managed_device_kinds = [ "wifi" ];
+    networks = { };
+    name_resolution = resolution_offers;
   };
   without_modem = implementation {
     managed_device_kinds = [ "ethernet" ];
     networks = { };
-    manifest = [ ];
   };
   with_network = implementation {
     managed_device_kinds = [ "wifi" ];
     networks.home = home_network;
-    manifest = [ ];
   };
-  authorization_entry = flavor: {
-    path = [
-      "flavors"
-      flavor
-      "security"
-      "authorization"
-    ];
-    entry_names = { inherit flavor; };
-    adapter_name = "polkit";
-  };
-  authorization_outcome =
-    flavor:
-    implementation {
-      managed_device_kinds = [ "wwan" ];
-      networks = { };
-      manifest = [ (authorization_entry flavor) ];
-    };
   dependency_key = port: port.key;
   service_dependencies = service: {
     inherit (service) name;
     keys = map dependency_key service.dependencies;
+    awaited_ports = map dependency_key (service.awaited_ports or [ ]);
   };
   dependency_table = outcome: map service_dependencies (services outcome);
   bus_key = "flavors.(flavor).services.message_bus";
@@ -183,121 +180,166 @@ let
     };
   };
   address_pattern = ".*address1=192.168.178.250/24,192.168.178.1\n.*";
-  variable_network = home_network // {
-    passphrase = {
-      file = null;
-      variable = "home_psk";
-    };
-  };
   profile_program =
     network:
     let
       outcome = script_adapter.implementation {
-        node = {
+        node = connection_node {
           managed_device_kinds = [ "wifi" ];
-          wifi = {
-            networks.home = network;
-            secret_file = "/run/secrets/wifi";
-          };
+          wifi.networks.home = network;
           ethernet.networks = { };
         };
         settings = filled_settings;
         dependencies = {
-          name_resolution = null;
+          secrets = fixture.secret_placements;
+          realizations.name_resolution = [ ];
           network_interfaces = null;
         };
-        contributions = [ ];
         collection = { };
         entries.flavor = "desktop";
-        manifest = [ ];
       };
-      steps =
-        (receiver_contribution outcome "flavors.base.hierarchy").steps.transition;
-      profile_presence = step: step.name == "network_manager_profiles";
+      invocations = (realization_value outcome "root").phases.transition;
     in
-    (head (filter profile_presence steps)).invocation.program;
+    (elemAt invocations 4).program;
   wired_outcome = script_adapter.implementation {
-    node = {
+    node = connection_node {
       managed_device_kinds = [ "ethernet" ];
       wifi = {
         networks = { };
-        secret_file = null;
       };
       ethernet.networks.wired = {
-        start = "automatic";
+        automatic_connection = true;
         priority = 30;
         inherit (home_network) addressing;
       };
     };
     settings = filled_settings;
     dependencies = {
-      name_resolution = null;
+      secrets = fixture.secret_placements;
+      realizations.name_resolution = [ ];
       network_interfaces = null;
     };
-    contributions = [ ];
     collection = { };
     entries.flavor = "desktop";
-    manifest = [ ];
   };
   wired_program =
     let
-      steps =
-        (receiver_contribution wired_outcome "flavors.base.hierarchy").steps.transition;
-      profile_presence = step: step.name == "network_manager_profiles";
+      invocations = (realization_value wired_outcome "root").phases.transition;
     in
-    (head (filter profile_presence steps)).invocation.program;
+    (elemAt invocations 4).program;
   wired_pattern = pattern: match pattern wired_program != null;
-  file_pattern = ".*wifi_passphrase=\"[$][(]cat \"/run/secrets/home\"[)]\".*";
+  secret_outcome =
+    passphrase:
+    script_adapter.implementation {
+      node = connection_node {
+        managed_device_kinds = [ "wifi" ];
+        wifi.networks.home = home_network // {
+          inherit passphrase;
+        };
+        ethernet.networks = { };
+      };
+      settings = filled_settings;
+      dependencies = {
+        realizations.name_resolution = [ ];
+        network_interfaces = null;
+        secrets = fixture.secret_placements;
+      };
+      collection = { };
+      entries.flavor = "desktop";
+    };
+  passphrase_path = "/run/secrets/network/wifi/home/passphrase";
+  file_pattern = ".*wifi_passphrase=\"[$][(]cat \"${passphrase_path}\"[)]\".*";
   profile_pattern =
     network: pattern: match pattern (profile_program network) != null;
-  receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  receiver_contribution =
-    outcome: receiver:
-    let
-      receiver_presence = contribution: receiver_name contribution == receiver;
-    in
-    (head (filter receiver_presence outcome.contributions)).value;
-  services =
-    outcome: (receiver_contribution outcome "flavors.startup.init").services;
+  realization_value =
+    outcome: channel: head outcome.interface.realization.${channel};
+  services = outcome: (realization_value outcome "services").services;
   service_name = service: service.name;
-  hierarchy = outcome: receiver_contribution outcome "flavors.base.hierarchy";
-  authorization =
-    outcome: receiver_contribution outcome "flavors.security.authorization";
+  root_work = outcome: realization_value outcome "root";
+  authorization = outcome: realization_value outcome "authorization";
   provider_name = provider: (parseDrvName provider.name).name;
-  step_name = step: step.name;
-  step_names = outcome: map step_name (hierarchy outcome).steps.transition;
   argument_text = argument: argument.text;
-  transition_steps = outcome: (hierarchy outcome).steps.transition;
-  state_step = outcome: head (transition_steps outcome);
+  invocation_summary =
+    invocation:
+    concatStringsSep " " (
+      [ (baseNameOf invocation.program) ] ++ map argument_text invocation.arguments
+    );
+  transition_invocations = outcome: (root_work outcome).phases.transition;
+  invocation_summaries =
+    outcome: map invocation_summary (transition_invocations outcome);
+  state_invocation = outcome: head (transition_invocations outcome);
+  supplicant_summary =
+    path: mode:
+    concatStringsSep " " [
+      "install"
+      "--directory"
+      "--owner=wpa_supplicant"
+      "--group=wpa_supplicant"
+      "--mode=${mode}"
+      path
+    ];
+  runtime_summary = supplicant_summary "/run/wpa_supplicant" "0755";
+  client_summary = supplicant_summary "/run/wpa_supplicant/client" "0770";
   file_path = file: file.path;
   supplicant = head (services everything);
   supplicant_arguments = map argument_text supplicant.invocation.arguments;
-  manager_package = head (hierarchy everything).programs;
+  outcome_package = outcome: head (root_work outcome).programs;
+  manager_package = outcome_package everything;
+  resolved_package = outcome_package resolved_outcome;
+  resolution_flag = flag: match "-Dresolvconf=.*" flag != null;
+  resolution_flags = filter resolution_flag resolved_package.mesonFlags;
   manager_flags = concatStringsSep " " manager_package.mesonFlags;
   agent_helper_flag = "-Dpolkit_agent_helper_1=/usr/lib/polkit-1/polkit-agent-helper-1";
   flag_presence = pattern: match ".*${pattern}.*" manager_flags != null;
   input_name = input: (parseDrvName input.name).name;
   input_names = map input_name manager_package.buildInputs;
   input_presence = name: elem name input_names;
-  package_references = [
-    (receiver_contribution everything "flavors.services.message_bus").providers
-    (receiver_contribution everything "flavors.hardware.devices").rules.derivations
-    (authorization everything).providers
-    (hierarchy everything).programs
+  package_references = outcome: [
+    (realization_value outcome "bus").providers
+    (realization_value outcome "devices").rules.derivations
+    (authorization outcome).providers
+    (root_work outcome).programs
   ];
   package_path = references: (head references).drvPath;
 in
 [
   {
-    name = "a networkmanager contributes to six receivers";
-    outcome = map receiver_name everything.contributions;
+    name = "the passphrase of a wifi network is a secret at network/wifi/(network)/passphrase";
+    outcome = (realization_value (secret_outcome fixture.secret) "secrets").secrets;
     expectation = [
-      "flavors.startup.init"
-      "flavors.services.message_bus"
-      "flavors.hardware.devices"
-      "flavors.security.authorization"
-      "flavors.base.hierarchy"
-      "system.storage.persistence"
+      {
+        name = "network/wifi/home/passphrase";
+        source = "${fixture.secret}";
+        owner = null;
+      }
+    ];
+  }
+  {
+    name = "a passphrase that no adapter of the secrets claims is an error at its setting";
+    outcome = map (
+      stated_error: stated_error.path
+    ) (secret_outcome fixture.unclaimed_secret).errors;
+    expectation = [
+      [
+        "wifi"
+        "networks"
+        "home"
+        "passphrase"
+      ]
+    ];
+  }
+  {
+    name = "a networkmanager offers its realization in eight channels";
+    outcome = attrNames everything.interface.realization;
+    expectation = [
+      "authorization"
+      "bus"
+      "devices"
+      "persistence"
+      "probes"
+      "root"
+      "secrets"
+      "services"
     ];
   }
   {
@@ -340,11 +382,11 @@ in
   {
     name = "a networkmanager adds its account and its directories, and no group";
     outcome = {
-      groups = (hierarchy everything).groups or [ ];
-      inherit (hierarchy everything) service_accounts;
+      groups = (root_work everything).groups or [ ];
+      inherit (root_work everything) service_accounts;
       directories =
         map (directory: directory.path)
-          (hierarchy everything).directories;
+          (root_work everything).directories;
     };
     expectation = {
       groups = [ ];
@@ -357,7 +399,7 @@ in
   }
   {
     name = "a networkmanager installs its two configuration files";
-    outcome = map file_path (hierarchy everything).configuration_files;
+    outcome = map file_path (root_work everything).configuration_files;
     expectation = [
       "/etc/NetworkManager/NetworkManager.conf"
       "/etc/wpa_supplicant/wpa_supplicant.conf"
@@ -365,27 +407,27 @@ in
   }
   {
     name = "a networkmanager without a network writes no profile";
-    outcome = step_names everything;
+    outcome = invocation_summaries everything;
     expectation = [
-      "network_manager_state"
-      "counter_mode_module"
-      "wireless_runtime"
-      "wireless_clients"
+      "mkdir --parents /var/lib/NetworkManager /var/lib/misc"
+      "modprobe ctr"
+      runtime_summary
+      client_summary
     ];
   }
   {
     name = "a networkmanager with a network writes its profiles last";
-    outcome = step_names with_network;
+    outcome = invocation_summaries with_network;
     expectation = [
-      "network_manager_state"
-      "counter_mode_module"
-      "wireless_runtime"
-      "wireless_clients"
-      "network_manager_profiles"
+      "mkdir --parents /var/lib/NetworkManager /var/lib/misc"
+      "modprobe ctr"
+      runtime_summary
+      client_summary
+      "ensure-network-profiles"
     ];
   }
   {
-    name = "a profile reads its passphrase from its file into the variable of its key";
+    name = "a profile reads the placed secret of its passphrase into the variable of its key";
     outcome = {
       file = profile_pattern home_network file_pattern;
       key = profile_pattern home_network ".*psk=[$]wifi_passphrase\n.*";
@@ -411,19 +453,6 @@ in
     };
   }
   {
-    name = "a profile names the variable of the file of secrets as its key and reads no file";
-    outcome = {
-      file = profile_pattern variable_network ".*wifi_passphrase=.*";
-      key = profile_pattern variable_network ".*psk=[$]home_psk\n.*";
-      secrets = profile_pattern variable_network ".*done < \"/run/secrets/wifi\".*";
-    };
-    expectation = {
-      file = false;
-      key = true;
-      secrets = true;
-    };
-  }
-  {
     name =
       "a wired network is a profile that connects by itself with its priority, written with"
       + " the mode 0600 among the profiles";
@@ -440,8 +469,7 @@ in
   }
   {
     name = "a networkmanager hands its state to the persistence of the machine";
-    outcome =
-      (receiver_contribution everything "system.storage.persistence").directories;
+    outcome = (realization_value everything "persistence").directories;
     expectation = [
       {
         path = "/var/lib/NetworkManager";
@@ -451,7 +479,7 @@ in
   }
   {
     name = "a networkmanager creates its directories of state";
-    outcome = map argument_text (state_step everything).invocation.arguments;
+    outcome = map argument_text (state_invocation everything).arguments;
     expectation = [
       "--parents"
       "/var/lib/NetworkManager"
@@ -459,9 +487,16 @@ in
     ];
   }
   {
-    name = "a networkmanager realizes connecting and configuring through its actions of polkit";
+    name =
+      "a networkmanager realizes observing through its bus, connecting and configuring"
+      + " through its actions of polkit";
     outcome = (authorization everything).realizations;
     expectation = [
+      {
+        resource_name = "network_connections";
+        actions = [ "observe" ];
+        messages = [ { destination = "org.freedesktop.NetworkManager"; } ];
+      }
       {
         resource_name = "network_connections";
         actions = [ "connect" ];
@@ -531,82 +566,58 @@ in
     };
   }
   {
-    name = "every contribution of a networkmanager names the same NetworkManager";
-    outcome = unique (map package_path package_references);
+    name = "every realization of a networkmanager names the same NetworkManager";
+    outcome = unique (map package_path (package_references everything));
     expectation = [ manager_package.drvPath ];
   }
   {
-    name = "network_manager and modem_manager wait for the authorization of their flavor";
-    outcome = dependency_table (authorization_outcome "desktop");
+    name = "a networkmanager without a resolution of names writes resolv.conf itself";
+    outcome = resolution_lines [ ];
+    expectation = [ "rc-manager=file" ];
+  }
+  {
+    name = "a networkmanager hands its nameservers to the resolvconf program the resolution offers";
+    outcome = {
+      lines = resolution_lines resolution_offers;
+      flags = resolution_flags;
+    };
+    expectation = {
+      lines = [ "rc-manager=resolvconf" ];
+      flags = [ "-Dresolvconf=${resolvconf_program}" ];
+    };
+  }
+  {
+    name = "every realization of a resolved networkmanager names the same NetworkManager";
+    outcome = unique (map package_path (package_references resolved_outcome));
+    expectation = [ resolved_package.drvPath ];
+  }
+  {
+    name =
+      "network_manager and modem_manager follow the authorization of their flavor, "
+      + "where it has one, without naming its adapter";
+    outcome = dependency_table everything;
     expectation = [
       {
         name = "wpa_supplicant";
         keys = [ bus_key ];
+        awaited_ports = [ ];
       }
       {
         name = "network_manager";
-        keys = [
-          bus_key
-          authorization_key
-        ];
+        keys = [ bus_key ];
+        awaited_ports = [ authorization_key ];
       }
       {
         name = "network_manager_dispatcher";
         keys = [ bus_key ];
+        awaited_ports = [ ];
       }
       {
         name = "modem_manager";
-        keys = [
-          bus_key
-          authorization_key
-        ];
+        keys = [ bus_key ];
+        awaited_ports = [ authorization_key ];
       }
     ];
-  }
-  {
-    name = "a networkmanager waits for no authorization its flavor lacks";
-    outcome = {
-      absence = dependency_table everything;
-      foreign = dependency_table (authorization_outcome "gaming");
-    };
-    expectation = {
-      absence = [
-        {
-          name = "wpa_supplicant";
-          keys = [ bus_key ];
-        }
-        {
-          name = "network_manager";
-          keys = [ bus_key ];
-        }
-        {
-          name = "network_manager_dispatcher";
-          keys = [ bus_key ];
-        }
-        {
-          name = "modem_manager";
-          keys = [ bus_key ];
-        }
-      ];
-      foreign = [
-        {
-          name = "wpa_supplicant";
-          keys = [ bus_key ];
-        }
-        {
-          name = "network_manager";
-          keys = [ bus_key ];
-        }
-        {
-          name = "network_manager_dispatcher";
-          keys = [ bus_key ];
-        }
-        {
-          name = "modem_manager";
-          keys = [ bus_key ];
-        }
-      ];
-    };
   }
   {
     name = "ModemManager logs to its standard error alone, never to the console";
@@ -638,7 +649,7 @@ in
       hardware_address = {
         ethernet = "stability";
         wifi = "randomization";
-        scan = "permanence";
+        scan_randomization = false;
       };
     };
     expectation = [
@@ -675,10 +686,10 @@ in
     name = "a profile of WPA3 manages its key by SAE and a concealed network is hidden";
     outcome = {
       key = profile_pattern (
-        home_network // { key_management = "simultaneous_authentication_of_equals"; }
+        home_network // { key_management = "simultaneous_peer_authentication"; }
       ) ".*key-mgmt=sae\n.*";
       hidden = profile_pattern (
-        home_network // { visibility = "concealment"; }
+        home_network // { concealment = true; }
       ) ".*hidden=true\n.*";
       broadcast = profile_pattern home_network ".*hidden=.*";
     };
@@ -689,16 +700,59 @@ in
     };
   }
   {
-    name = "a profile connects by itself by default and waits for a hand with a manual start";
+    name =
+      "a profile connects by itself by default and waits for a hand without its automatic"
+      + " connection";
     outcome = {
       automatic = profile_pattern home_network ".*autoconnect=true\n.*";
       manual = profile_pattern (
-        home_network // { start = "manual"; }
+        home_network // { automatic_connection = false; }
       ) ".*autoconnect=false\n.*";
     };
     expectation = {
       automatic = true;
       manual = true;
+    };
+  }
+  {
+    name = "a network without a method of IPv6 disables that version";
+    outcome = profile_pattern (
+      home_network
+      // {
+        addressing = home_network.addressing // {
+          internet_protocol_version_6 = null;
+        };
+      }
+    ) ".*[[]ipv6[]]\nmethod=disabled\n.*";
+    expectation = true;
+  }
+  {
+    name =
+      "a network whose name is a secret broadcasts the placed name, read like its passphrase, "
+      + "and a network needs exactly one of its name and its secret name";
+    outcome = {
+      ssid =
+        profile_pattern
+          (
+            home_network
+            // {
+              name = null;
+              secret_name = fixture.secret;
+            }
+          )
+          ".*wifi_name=\"[$][(]cat \"/run/secrets/network/wifi/home/secret_name\"[)]\".*";
+      errors = map (stated_error: stated_error.variant) (
+        cymenixos.type.specification_errors {
+          type = cymenixos.network.structures.wifi.network;
+          value = home_network // {
+            secret_name = fixture.secret;
+          };
+        }
+      );
+    };
+    expectation = {
+      ssid = true;
+      errors = [ "type_mismatch" ];
     };
   }
 ]

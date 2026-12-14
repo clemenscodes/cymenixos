@@ -131,16 +131,16 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "an authorization acknowledges the escalations of a service identity";
+    name = "an authorization acknowledges the escalations of a service account";
     outcome = errors {
-      service_identities.sunshine = { inherit acknowledgement; };
+      service_accounts.sunshine = { inherit acknowledgement; };
     };
     expectation = [ ];
   }
   {
     name = "an acknowledgement is that of the machine authority alone";
     outcome = map (error: error.variant) (errors {
-      service_identities.sunshine.acknowledgement = "root";
+      service_accounts.sunshine.acknowledgement = "root";
     });
     expectation = [ "type_mismatch" ];
   }
@@ -167,17 +167,12 @@ in
   }
   {
     name = "an authorization receives providers, needs and realizations";
-    outcome = builtins.attrNames authorization_port.reception.structure.fields;
+    outcome = builtins.attrNames cymenixos.linux.structures.channels.authorization.fields;
     expectation = [
       "needs"
       "providers"
       "realizations"
     ];
-  }
-  {
-    name = "an authorization loses no contribution";
-    outcome = authorization_port.reception.presence.name;
-    expectation = "requirement";
   }
   {
     name = "an authorization belongs to the machine";

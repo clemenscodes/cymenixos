@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -20,8 +19,6 @@ let
   inherit (packages) lib writeText;
   inherit (lib) optionalString take;
   inherit (structure) field option_field;
-  inherit (ports) preferences;
-  inherit (ports.flavors.session) shell;
   template = readFile ./foreign_code/kitty.conf;
   colors_template = readFile ./foreign_code/colors.conf;
   mark_template = readFile ./foreign_code/mark.conf;
@@ -65,45 +62,56 @@ let
       allow_remote_control socket-only
       listen_on ${stated_remote_control.socket}
     '';
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
   configuration_settings = structure "kitty configuration" {
-    reload = option_field presences;
+    reloading = option_field type.boolean;
   };
   opacity = structure "kitty background opacity" {
-    adjustment = option_field presences;
+    adjustment = option_field type.boolean;
   };
   background = structure "kitty background" {
     opacity = field opacity { default = { }; };
   };
   switch_values = {
-    presence = "yes";
-    absence = "no";
+    activation = "yes";
+    deactivation = "no";
   };
   reload_values = {
-    presence = "0.1";
-    absence = "-1";
+    activation = "0.1";
+    deactivation = "-1";
   };
   confirmation_values = {
-    presence = "-1";
-    absence = "0";
+    activation = "-1";
+    deactivation = "0";
   };
+  table_value =
+    value_table: activation:
+    if activation then value_table.activation else value_table.deactivation;
   option_line =
-    name: value_table: value:
-    if value == null then null else "${name} ${value_table.${value}}\n";
+    name: value_table: activation:
+    if activation == null then
+      null
+    else
+      "${name} ${table_value value_table activation}\n";
   integer_line =
     name: value: if value == null then null else "${name} ${toString value}\n";
   line_presence = line: line != null;
+  command = "kitty";
+  naming = {
+    inherit command;
+    desktop_entry = "kitty.desktop";
+    window_class = "kitty";
+  };
 in
 adapter {
   port = ports.flavors.applications.terminal;
   name = "kitty";
-  receivers = [
-    preferences
-    shell
+  realizations = [
+    "applications"
+    "desktop"
+    "home"
+    "shell"
   ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "kitty" {
     package = field type.derivation { default = packages.kitty; };
     remote_control = option_field remote_control;
@@ -164,7 +172,9 @@ adapter {
       font_lines = optionalString (font_text != "") (font_text + "\n");
       theme_lines = optionalString (theme != null) (colors_text theme.palette);
       stated_lines = [
-        (option_line "auto_reload_config" reload_values settings.configuration.reload)
+        (option_line "auto_reload_config" reload_values
+          settings.configuration.reloading
+        )
         (option_line "confirm_os_window_close" confirmation_values
           node.confirmation.closing
         )
@@ -188,26 +198,32 @@ adapter {
     in
     {
       errors = font_concern.errors ++ symbols_concern.errors ++ theme_concern.errors;
-      interface.default = node.default_terminal == entries.adapter;
-      interface.application = {
-        command = "kitty";
-        desktop_entry = "kitty.desktop";
-        window_class = "kitty";
-      };
-      contributions = [
-        (contribution shell {
-          inherit (settings) aliases;
-          initialization.body.zsh = readFile ./foreign_code/initialization.zsh;
-        })
-        (contribution preferences {
-          programs = [ settings.package ];
-          files = [
+      interface = {
+        default_selection = node.default_terminal == entries.adapter;
+        inherit (settings) aliases;
+        application = {
+          inherit command;
+        };
+        realization = {
+          applications = naming;
+          desktop = [ { terminals = [ naming ]; } ];
+          home = [
             {
-              path = ".config/kitty/kitty.conf";
-              source = "${configuration}";
+              programs = [ settings.package ];
+              files = [
+                {
+                  path = ".config/kitty/kitty.conf";
+                  source = "${configuration}";
+                }
+              ];
             }
           ];
-        })
-      ];
+          shell = [
+            {
+              initialization.body.z_shell = readFile ./foreign_code/initialization.zsh;
+            }
+          ];
+        };
+      };
     };
 }

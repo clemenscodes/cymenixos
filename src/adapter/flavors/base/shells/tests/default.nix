@@ -14,8 +14,8 @@ in
 [
   {
     name = "the shells are an option of the flavor";
-    outcome = shells.presence.name;
-    expectation = "option";
+    outcome = shells.adapters.name;
+    expectation = "multiple";
   }
   {
     name = "replacing a shell costs an activation";
@@ -35,6 +35,26 @@ in
         value = { };
       }).program_directories;
     expectation = [ ];
+  }
+  {
+    name = "a shell receives the names of the variables that name its terminal, none by default";
+    outcome = {
+      filled_variables =
+        (filling {
+          type = cymenixos.linux.structures.channels.shells;
+          value = { };
+        }).terminal_variables;
+      numeral_errors = map (entry: entry.variant) (
+        type.errors {
+          type = cymenixos.linux.structures.channels.shells;
+          value.terminal_variables = [ 1 ];
+        }
+      );
+    };
+    expectation = {
+      filled_variables = [ ];
+      numeral_errors = [ "type_mismatch" ];
+    };
   }
   {
     name = "a list of program directories conforms";
@@ -60,12 +80,12 @@ in
     };
     expectation = {
       dependency = "flavors.(flavor).session.shell.prompt";
-      prompt.presence = null;
+      prompt = true;
     };
   }
   {
-    name = "a presence of the prompt beside presence and absence is a type mismatch";
-    outcome = errors { prompt.presence = "omission"; };
+    name = "the prompt of a shell is switched by a boolean, never a presence";
+    outcome = errors { prompt.presence = "absence"; };
     expectation = [ "type_mismatch" ];
   }
   {

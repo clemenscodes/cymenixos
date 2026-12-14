@@ -1,5 +1,7 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (builtins)
     concatMap
     concatStringsSep
@@ -12,9 +14,9 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
+    type
     ;
   inherit (cymenixos.packages)
     lib
@@ -34,7 +36,7 @@ let
     let
       range = opening_range opening;
     in
-    if range == null then opening.port else range.first;
+    if range == null then opening.port else range.start;
   opening_element =
     opening:
     let
@@ -43,7 +45,7 @@ let
     if range == null then
       toString opening.port
     else
-      "${toString range.first}-${toString range.last}";
+      "${toString range.start}-${toString range.end}";
   opening_interface = opening: opening.interface or null;
   opening_sources = opening: sort lessThan (unique (opening.sources or [ ]));
   opening_group = opening: {
@@ -112,7 +114,7 @@ let
   };
   reverse_path_chain =
     filter_mode:
-    if filter_mode == "absence" then
+    if filter_mode == null then
       ""
     else
       concatStringsSep "\n" [
@@ -150,25 +152,16 @@ let
         ++ policy_lines
         ++ [ "  }" ]
       );
-  echo_request_rules = {
-    acceptance = "icmp type echo-request accept";
-    refusal = "";
-  };
-  icmpv6_refusals = {
-    acceptance = "nd-redirect, 139";
-    refusal = "nd-redirect, 139, echo-request";
-  };
+  echo_request_rule =
+    acceptance: if acceptance then "icmp type echo-request accept" else "";
+  icmpv6_refusal =
+    acceptance:
+    if acceptance then "nd-redirect, 139" else "nd-redirect, 139, echo-request";
   load_invocation = process.invocation "${nftables}/bin/nft" [
     "--file"
     "/etc/nftables.conf"
   ];
-  load_step = process.step "firewall_ruleset" load_invocation {
-    predecessors = [ "activation" ];
-  };
-  tracking_values = {
-    strictness = "0";
-    tolerance = "1";
-  };
+  tracking_value = strictness: if strictness then "0" else "1";
   bridge_openings =
     interface:
     map (protocol_port: protocol_port // { inherit interface; }) [
@@ -189,25 +182,30 @@ in
 adapter {
   port = ports.flavors.network.protection.firewall;
   name = "nftables";
-  receivers = [
-    ports.flavors.base.hierarchy
-    ports.flavors.startup.kernel
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.firewall = type.realizations "firewall" channels.firewall;
+  realizations = [
+    "probes"
+    "drivers"
+    "root"
   ];
+  required_realizations = [ "root" ];
   implementation =
     {
       node,
-      contributions,
+      dependencies,
       ...
     }:
     let
-      contributed_openings = contribution.values [ "openings" ] contributions;
-      bridges = unique (contribution.values [ "bridges" ] contributions);
+      receptions = cymenixos.linux.offer_values dependencies.realizations.firewall;
+      offered_openings = field_values [ "openings" ] receptions;
+      bridges = unique (field_values [ "bridges" ] receptions);
       openings =
-        node.openings ++ contributed_openings ++ concatMap bridge_openings bridges;
+        node.openings ++ offered_openings ++ concatMap bridge_openings bridges;
       groups = unique ([ global_group ] ++ map opening_group openings);
       opening_rules = concatMap (group_rules openings) groups;
-      trusted_interfaces = unique ([ "lo" ] ++ node.interfaces.trusted);
-      forwarded_interfaces = unique (node.interfaces.trusted ++ bridges);
+      trusted_interfaces = unique ([ "lo" ] ++ node.interfaces.trusted_names);
+      forwarded_interfaces = unique (node.interfaces.trusted_names ++ bridges);
       placeholders = [
         "@reverse_path_chain@"
         "@trusted_interface_rules@"
@@ -222,30 +220,41 @@ adapter {
         (concatStringsSep rule_separator (map interface_rule trusted_interfaces))
         (concatStringsSep rule_separator policy_rules.${node.input.policy})
         (concatStringsSep rule_separator opening_rules)
-        echo_request_rules.${node.echo_request}
-        icmpv6_refusals.${node.echo_request}
+        (echo_request_rule node.echo_request)
+        (icmpv6_refusal node.echo_request)
         (forward_chain node.forwarding.policy forwarded_interfaces)
       ];
       ruleset_text = replaceStrings placeholders rule_texts ruleset_template;
       ruleset = writeText "nftables.conf" ruleset_text;
-      tracking_value = tracking_values.${node.connection_tracking};
+      connection_tracking_value = tracking_value node.connection_tracking.strictness;
+      firewall_probe = cymenixos.linux.probe {
+        name = "firewall";
+        expectation = "nftables table firewall present";
+        text = "${nftables}/bin/nft list table inet firewall > /dev/null";
+      };
     in
     {
-      contributions = [
-        (contribution ports.flavors.startup.kernel {
-          modules.refusals = [ "ip_tables" ];
-          tunables."net.netfilter.nf_conntrack_tcp_be_liberal" = tracking_value;
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ nftables ];
-          configuration_files = [
-            {
-              path = "/etc/nftables.conf";
-              source = "${ruleset}";
-            }
-          ];
-          steps.transition = [ load_step ];
-        })
-      ];
+      interface.realization = {
+        probes = [ { probes = [ firewall_probe ]; } ];
+        drivers = [
+          {
+            modules.refusals = [ "ip_tables" ];
+            tunables."net.netfilter.nf_conntrack_tcp_be_liberal" =
+              connection_tracking_value;
+          }
+        ];
+        root = [
+          {
+            programs = [ nftables ];
+            configuration_files = [
+              {
+                path = "/etc/nftables.conf";
+                source = "${ruleset}";
+              }
+            ];
+            phases.transition = [ load_invocation ];
+          }
+        ];
+      };
     };
 }

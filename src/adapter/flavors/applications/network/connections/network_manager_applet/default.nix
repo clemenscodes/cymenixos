@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
@@ -11,12 +10,13 @@ let
     ;
   inherit (builtins) any attrValues;
   inherit (packages.lib) optional;
-  tray_presence = panel: panel.tray == "presence";
+  tray_presence = panel: panel.tray;
 in
 adapter {
   port = ports.flavors.applications.network.connections;
   name = "network_manager_applet";
-  receivers = [ ports.preferences ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "network_manager_applet" {
     package = structure.field type.derivation {
       default = packages.networkmanagerapplet;
@@ -35,11 +35,13 @@ adapter {
       };
     in
     {
-      contributions = [
-        (contribution ports.preferences {
-          programs = [ package ];
-          session.services.graphical_session = [ applet_service ];
-        })
-      ];
+      interface.realization = {
+        home = [
+          {
+            programs = [ package ];
+            session.services.graphical_session = [ applet_service ];
+          }
+        ];
+      };
     };
 }

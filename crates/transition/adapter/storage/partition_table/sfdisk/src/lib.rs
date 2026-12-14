@@ -18,7 +18,7 @@ use domain_driven_design_core::port::DrivenPort;
 use domain_driven_design_core::port::Port;
 use transition_application::port::storage::partition_table;
 use transition_core_storage_declaration::device_path::DevicePath;
-use transition_core_storage_declaration::partition_number::PartitionNumber;
+use transition_core_storage_declaration::partition_index::PartitionIndex;
 use transition_core_storage_disk::disk::Disk;
 use transition_core_storage_disk::disk::parts::DiskParts;
 use transition_core_storage_disk::extent::Extent;
@@ -175,9 +175,9 @@ fn try_reread_table(disk: &DevicePath) -> Result<(), Error> {
     }
 }
 
-fn position_agreement(entry: &Entry, number: PartitionNumber) -> bool {
+fn position_agreement(entry: &Entry, index: PartitionIndex) -> bool {
     let position = entry.position();
-    u64::try_from(position).is_ok_and(|entry_position| entry_position == number.position())
+    u64::try_from(position).is_ok_and(|entry_position| entry_position == index.position())
 }
 
 impl partition_table::PartitionTable for PartitionTable {
@@ -242,18 +242,18 @@ impl partition_table::PartitionTable for PartitionTable {
     fn try_read_extent(
         &self,
         disk: &DevicePath,
-        number: PartitionNumber,
+        index: PartitionIndex,
     ) -> Result<Extent, Self::Error> {
         let inventory = self.try_read_inventory(disk)?;
         let maybe_entry = inventory
             .entries()
             .iter()
-            .find(|entry| position_agreement(entry, number));
+            .find(|entry| position_agreement(entry, index));
         match maybe_entry {
             Some(entry) => Ok(entry.extent()),
             None => Err(Error::PartitionAbsence {
                 disk: disk.to_string(),
-                partition_position: number.position(),
+                partition_position: index.position(),
             }),
         }
     }

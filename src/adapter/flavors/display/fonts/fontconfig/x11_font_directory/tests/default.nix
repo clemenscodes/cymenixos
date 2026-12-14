@@ -32,7 +32,7 @@ let
           serif = { };
         };
       };
-      programs = (elemAt outcome.contributions 0).value.programs;
+      inherit (elemAt outcome.interface.realization.root 0) programs;
     in
     elemAt programs (length programs - 1);
   loop_pattern = ".*for font_package in \"/fonts/iosevka\" \"/fonts/lilex\".*";

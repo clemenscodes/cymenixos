@@ -11,15 +11,11 @@ let
   inherit (cymenixos.appearance.structures) exception;
   inherit (ports.flavors) appearance;
   inherit (structure) field option_field;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
   bell = structure "terminal bell" {
-    audio = option_field presences;
+    audio = option_field type.boolean;
   };
   confirmation = structure "terminal confirmation" {
-    closing = option_field presences;
+    closing = option_field type.boolean;
   };
   scrollback = structure "terminal scrollback" {
     lines = option_field type.integer;
@@ -45,5 +41,5 @@ port {
     confirmation = field confirmation { default = { }; };
     scrollback = field scrollback { default = { }; };
   };
-  interface = cymenixos.linux.structures.applications.tool_interface;
+  interface = cymenixos.applications.structures.tool_interface;
 }

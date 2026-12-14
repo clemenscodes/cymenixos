@@ -12,11 +12,11 @@ let
         inherit value;
       }
     );
-  reception_errors =
+  channel_errors =
     value:
-    map (reception_error: reception_error.variant) (
+    map (channel_error: channel_error.variant) (
       type.errors {
-        type = task_scheduler.reception.structure;
+        type = cymenixos.linux.structures.channels.tasks;
         inherit value;
       }
     );
@@ -37,8 +37,8 @@ in
 [
   {
     name = "the task scheduler of a flavor is an option";
-    outcome = task_scheduler.presence.name;
-    expectation = "option";
+    outcome = task_scheduler.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the task scheduler needs an activation";
@@ -52,12 +52,12 @@ in
   }
   {
     name = "the scheduler receives tasks of the form of its settings";
-    outcome = reception_errors { tasks = [ task ]; };
+    outcome = channel_errors { tasks = [ task ]; };
     expectation = [ ];
   }
   {
     name = "a received task without its invocation misses a field";
-    outcome = reception_errors { tasks = [ { name = "trim"; } ]; };
+    outcome = channel_errors { tasks = [ { name = "trim"; } ]; };
     expectation = [ "field_absence" ];
   }
   {

@@ -7,12 +7,12 @@ use transition_core_account::password_source::PasswordSource;
 use transition_core_entry::entry::Entry;
 use transition_core_generation::manifest::Manifest;
 
-use crate::boot_record::BootRecord;
+use crate::boot::record::BootRecord;
 use crate::fixture;
 use crate::fixture::error::FixtureError;
 use crate::fixture::error::absence_error;
-use crate::flavor_record::FlavorRecord;
-use crate::flavor_record::parts::FlavorRecordParts;
+use crate::flavor::record::FlavorRecord;
+use crate::flavor::record::parts::FlavorRecordParts;
 use crate::port::record_reader::RecordReader;
 
 const FLAVORS: [&str; 2] = ["desktop", "gaming"];
@@ -70,11 +70,11 @@ impl RecordReaderFixture {
         let group_names = vec!["input".to_owned()];
         let boot_record = fixture::boot_record_factory(generation);
         let manifest = fixture::manifest_factory(kernel_digest);
-        let entries_path = format!("{generation}/configuration.json");
-        let accounts_path = format!("{generation}/accounts.json");
-        let group_names_path = format!("{generation}/groups.json");
-        let boot_record_path = format!("{generation}/boot.json");
-        let manifest_path = format!("{generation}/manifest.json");
+        let entries_path = format!("{generation}/configuration");
+        let accounts_path = format!("{generation}/accounts");
+        let group_names_path = format!("{generation}/groups");
+        let boot_record_path = format!("{generation}/boot");
+        let manifest_path = format!("{generation}/manifest");
         self.entries.insert(entries_path, entries);
         self.accounts.insert(accounts_path, accounts);
         self.group_names.insert(group_names_path, group_names);
@@ -84,7 +84,7 @@ impl RecordReaderFixture {
 
     pub fn insert_machine_generation(&mut self, machine_generation: &str, kernel_digest: &str) {
         let flavor_record_parts = fixture::flavor_record_parts_factory("desktop", &FLAVORS);
-        let flavor_record_path = format!("{machine_generation}/flavors.json");
+        let flavor_record_path = format!("{machine_generation}/flavors");
         self.insert_flavor_record(&flavor_record_path, flavor_record_parts);
         for flavor in FLAVORS {
             let flavor_generation = format!("{machine_generation}/flavors/{flavor}");
@@ -95,6 +95,10 @@ impl RecordReaderFixture {
 
 impl RecordReader for RecordReaderFixture {
     type Error = FixtureError;
+
+    fn record_file(&self, path: &str) -> String {
+        format!("{path}.record")
+    }
 
     fn try_read_entries(&self, path: &str) -> Result<Vec<Entry>, Self::Error> {
         self.entries

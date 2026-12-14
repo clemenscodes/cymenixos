@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) attrNames;
   inherit (cymenixos)
     cost
-    presence
     type
     ;
   port = import ../. { inherit cymenixos; };
@@ -28,8 +28,8 @@ in
   }
   {
     name = "a flavor may leave the tools of navigation of the shell out";
-    outcome = port.presence;
-    expectation = presence.option;
+    outcome = port.adapters.name;
+    expectation = "list";
   }
   {
     name = "a flavor selects its tools of navigation side by side as a list of adapters";
@@ -48,14 +48,8 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "a tool of navigation of the shell receives and offers nothing";
-    outcome = {
-      inherit (port) reception;
-      inherit (port.interface) fields;
-    };
-    expectation = {
-      reception = null;
-      fields = { };
-    };
+    name = "a tool of navigation of the shell offers its program";
+    outcome = attrNames port.interface.fields;
+    expectation = [ "program" ];
   }
 ]

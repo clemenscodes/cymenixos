@@ -1,8 +1,17 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (cymenixos) filling type;
   inherit (cymenixos.tree) nodes;
-  inherit (builtins) elemAt;
+  inherit (builtins)
+    attrNames
+    elemAt
+    head
+    match
+    ;
   papirus = nodes."flavors/appearance/icons".adapters.papirus;
   error_variant = stated_error: stated_error.variant;
   settings_errors =
@@ -27,45 +36,27 @@ let
       settings = filled_settings value;
     };
   outcome = themed_outcome null { };
-  latte_theme = {
-    name = "Catppuccin Latte";
-    identity = {
-      family = "catppuccin";
-      variant = "latte";
-      accent = "mauve";
-    };
+  light_theme = {
+    name = "Day";
     mode = "light_mode";
+    palette.accent = "#8839ef";
   };
-  foreign_theme = {
+  red_theme = {
     name = "Night";
-    identity = {
-      family = "night";
-      variant = "deep";
-      accent = "red";
-    };
     mode = "dark_mode";
+    palette.accent = "#e0504f";
   };
-  latte_outcome = themed_outcome latte_theme { } { };
-  declined_outcome = themed_outcome latte_theme { presence = "absence"; } { };
+  light_outcome = themed_outcome light_theme { } { };
+  declined_outcome = themed_outcome light_theme null { };
   package_path = icons_outcome: icons_outcome.interface.package.outPath;
-  latte_folders.folders = {
-    flavor = "latte";
-    accent = "mauve";
-  };
-  contribution =
-    value:
-    let
-      icons_outcome = outcome value;
-    in
-    elemAt icons_outcome.contributions 0;
-  home = value: (contribution value).value;
-  default_contribution = contribution { };
+  violet_folders.folders.color = "violet";
+  red_folders.folders.color = "red";
+  home = value: head (outcome value).interface.realization.home;
   entry_path = entry: entry.path;
   entry_target = entry: entry.target;
   link_paths = value: map entry_path (home value).links;
   link_target = value: entry_target (elemAt (home value).links 0);
-  mocha_folders.folders.flavor = "mocha";
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
+  green_folders.folders.color = "green";
   icons_flavor.appearance.icons.adapter = "papirus";
   icons_instance =
     arguments:
@@ -85,10 +76,7 @@ in
     expectation = {
       inherit (filled_settings { }) package;
       name = null;
-      folders = {
-        flavor = null;
-        accent = null;
-      };
+      folders.color = null;
     };
   }
   {
@@ -97,33 +85,34 @@ in
     expectation = "Papirus-Dark";
   }
   {
-    name = "the folders of papirus are blue macchiato without a theme";
+    name = "the folders of papirus keep the color of its package without a theme";
     outcome = package_path (outcome { });
-    expectation = package_path (outcome {
-      folders = {
-        flavor = "macchiato";
-        accent = "blue";
-      };
-    });
+    expectation = cymenixos.packages.papirus-icon-theme.outPath;
   }
   {
     name = "papirus names the light theme for a theme in the light mode";
-    outcome = latte_outcome.interface.name;
+    outcome = light_outcome.interface.name;
     expectation = "Papirus-Light";
   }
   {
-    name = "papirus colors its folders by the flavor and the accent of a catppuccin theme";
-    outcome = package_path latte_outcome;
-    expectation = package_path (outcome latte_folders);
+    name = "papirus colors its folders by the color nearest to the accent of the theme";
+    outcome = {
+      violet = package_path light_outcome;
+      red = package_path (themed_outcome red_theme { } { });
+    };
+    expectation = {
+      violet = package_path (outcome violet_folders);
+      red = package_path (outcome red_folders);
+    };
   }
   {
-    name = "papirus keeps blue macchiato folders for a theme beyond catppuccin";
-    outcome = package_path (themed_outcome foreign_theme { } { });
-    expectation = package_path (outcome { });
+    name = "a color of the folders papirus states wins over the accent of the theme";
+    outcome = package_path (themed_outcome red_theme { } green_folders);
+    expectation = package_path (outcome green_folders);
   }
   {
     name = "a name papirus states wins over the mode of the theme";
-    outcome = (themed_outcome latte_theme { } { name = "Papirus"; }).interface.name;
+    outcome = (themed_outcome light_theme { } { name = "Papirus"; }).interface.name;
     expectation = "Papirus";
   }
   {
@@ -150,17 +139,9 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the folders of papirus take only a flavor and an accent of Catppuccin";
-    outcome = settings_errors {
-      folders = {
-        flavor = "night";
-        accent = "black";
-      };
-    };
-    expectation = [
-      "type_mismatch"
-      "type_mismatch"
-    ];
+    name = "the folders of papirus take only a color of the folders of Papirus";
+    outcome = settings_errors { folders.color = "mauve"; };
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "the package of papirus is a derivation, never a text";
@@ -175,13 +156,13 @@ in
   {
     name = "papirus offers its package with the folders of its settings";
     outcome = (builtins.parseDrvName (outcome { }).interface.package.name).name;
-    expectation = "catppuccin-papirus-folders";
+    expectation = "papirus-icon-theme";
   }
   {
     name = "the interface of papirus conforms to the port of the icons";
     outcome = type.errors {
       type = papirus.port.interface;
-      value = (outcome { }).interface;
+      value = removeAttrs (outcome { }).interface [ "realization" ];
     };
     expectation = [ ];
   }
@@ -194,15 +175,15 @@ in
     ];
   }
   {
-    name = "the flavor of the folders builds a package of its own";
-    outcome = link_target mocha_folders == link_target { };
+    name = "the color of the folders builds a package of its own";
+    outcome = link_target green_folders == link_target { };
     expectation = false;
   }
   {
-    name = "the contribution of papirus conforms to the home of its user";
+    name = "the realization of papirus in the channel home conforms to the home of its user";
     outcome = type.errors {
-      type = default_contribution.receiver.reception.structure;
-      inherit (default_contribution) value;
+      type = cymenixos.linux.structures.channels.home;
+      value = home { };
     };
     expectation = [ ];
   }
@@ -220,6 +201,25 @@ in
     expectation = {
       alice = "Papirus-Dark";
       bob = "Papirus-Dark";
+    };
+  }
+  {
+    name = "papirus offers its program icon-cache as a cache of the programs in the channel root";
+    outcome =
+      let
+        inherit ((outcome { }).interface) realization;
+        root_realization = head realization.root;
+      in
+      {
+        channels = attrNames realization;
+        caches = map (match ".*/bin/(icon-cache)") root_realization.program_caches;
+      };
+    expectation = {
+      channels = [
+        "home"
+        "root"
+      ];
+      caches = [ [ "icon-cache" ] ];
     };
   }
 ]

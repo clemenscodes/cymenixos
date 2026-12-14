@@ -1,10 +1,14 @@
 { module_system }:
 let
-  inherit (builtins) attrNames concatMap mapAttrs;
+  inherit (builtins)
+    attrNames
+    concatMap
+    groupBy
+    mapAttrs
+    ;
   inherit (module_system)
     adapter
     cardinality
-    contribution
     cost
     marker
     port
@@ -69,7 +73,6 @@ let
     adapters = cardinality.optional;
     adapter_cost = cost.activation;
     markers = [ machine_marker ];
-    dependencies.homes = type.reception ports.preferences;
     interface = structure "services interface" {
       user_files = field (type.map (type.list type.text)) { };
     };
@@ -78,7 +81,6 @@ let
     adapters = cardinality.optional;
     adapter_cost = cost.activation;
     markers = [ machine_marker ];
-    dependencies.homes = type.reception ports.preferences;
     interface = structure "archive interface" {
       user_files = field (type.map (type.list type.text)) { };
     };
@@ -98,7 +100,6 @@ let
       port = ports.flavors;
       marker = role_marker;
     };
-    reception.structure = home;
   };
   catppuccin = adapter {
     port = ports.flavors.appearance.theme;
@@ -115,7 +116,8 @@ let
   kitty = adapter {
     port = ports.flavors.applications.terminal;
     name = "kitty";
-    receivers = [ ports.preferences ];
+    kernel_interfaces = [ "fixture_system" ];
+    realizations = [ "home" ];
     implementation =
       { dependencies, entries, ... }:
       {
@@ -124,30 +126,40 @@ let
             inherit (dependencies.theme) variant_name;
           in
           "${entries.user}:${variant_name}";
-        contributions = [
-          (contribution ports.preferences {
-            files = [ ".config/kitty/kitty.conf" ];
-          })
+        interface.realization.home = [
+          { files = [ ".config/kitty/kitty.conf" ]; }
         ];
       };
   };
-  home_files = homes: concatMap (home: home.files) homes;
+  home_files = offers: concatMap (offer: offer.value.files) offers;
+  user_name = offer: offer.entry_names.user;
+  flavor_user_name =
+    offer: "${offer.entry_names.flavor}.${offer.entry_names.user}";
+  homes = type.realizations "home" home;
   tape = adapter {
     port = ports.system.archive;
     name = "tape";
+    kernel_interfaces = [ "fixture_system" ];
+    dependencies = { inherit homes; };
     implementation =
       { dependencies, ... }:
       {
-        interface.user_files = mapAttrs (_: home_files) dependencies.homes;
+        interface.user_files = mapAttrs (_: home_files) (
+          groupBy flavor_user_name dependencies.homes
+        );
       };
   };
   runner = adapter {
     port = ports.flavors.session.services;
     name = "runner";
+    kernel_interfaces = [ "fixture_system" ];
+    dependencies = { inherit homes; };
     implementation =
       { dependencies, ... }:
       {
-        interface.user_files = mapAttrs (_: home_files) dependencies.homes;
+        interface.user_files = mapAttrs (_: home_files) (
+          groupBy user_name dependencies.homes
+        );
       };
   };
   greetd = adapter {

@@ -11,22 +11,23 @@ let
       init.adapter = "runit";
     };
     base = {
-      hierarchy.adapter = "linux";
       userland.adapter = "gnu";
       logging.adapter = "svlogd";
     };
     hardware.devices.adapter = "eudev";
     session.login = {
       adapter = "agetty";
-      terminals = [ "tty1" ];
+      adapters.agetty.terminals = [ "tty1" ];
     };
     security.authentication.stack.adapter = "linux_pam";
+    security.secrets.adapter = [ "age" ];
     identity.host_name = {
       adapter = "linux";
       name = "cymenixos";
     };
   };
   system = {
+    platform.adapter = "linux";
     users.adapter = "account_database";
     hardware = {
       disks.target.serial = "cymenixos-target";
@@ -37,7 +38,7 @@ let
     startup.bootloader = {
       adapter = "grub_libreboot";
       menu.timeout = 0;
-      files.mount_point = "/boot";
+      adapters.grub_libreboot.files.mount_point = "/boot";
     };
     storage = {
       adapter = "linux";
@@ -51,7 +52,6 @@ let
         partitions = {
           boot = {
             position = 1;
-            type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
             size = "1G";
             subpool = {
               adapter = "lvm";
@@ -64,7 +64,6 @@ let
           };
           root = {
             position = 2;
-            type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
             filesystem.adapter = "ext4";
           };
         };

@@ -6,11 +6,11 @@ in
   {
     name = "a machine must state its processor, and the machine marker binds it";
     outcome = {
-      presence = processor.presence.name;
+      adapters = processor.adapters.name;
       markers = map (marker: marker.name) processor.markers;
     };
     expectation = {
-      presence = "requirement";
+      adapters = "optional";
       markers = [ cymenixos.authority.machine_marker.name ];
     };
   }

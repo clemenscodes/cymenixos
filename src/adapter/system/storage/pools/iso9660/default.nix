@@ -10,7 +10,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -47,7 +46,6 @@ let
       names = sort position_order (attrNames partitions);
       identifier = medium_identifier pool;
       medium_directory = "/media/${pool}";
-      medium_step_name = "medium ${pool}";
       partition_path = name: "partitions/${name}";
       partition_record = name: {
         inherit name;
@@ -58,10 +56,9 @@ let
         inherit name;
         value = {
           path = "${medium_directory}/${partition_path name}";
-          step = medium_step_name;
         };
       };
-      ciphertext_presence = name: partitions.${name}.encryption == "ciphertext";
+      ciphertext_presence = name: partitions.${name}.encryption;
       ciphertext_names = filter ciphertext_presence names;
       medium_arguments = [
         "--mkdir"
@@ -73,16 +70,19 @@ let
         medium_directory
       ];
       medium_invocation = process.invocation "${util-linux}/bin/mount" medium_arguments;
-      medium_step = process.step medium_step_name medium_invocation {
-        predecessors = [ "device_preparation" ];
-        inherit retry;
-      };
-      medium_contribution = contribution ports.flavors.startup.initramfs {
+
+      medium_work = {
         modules.start = [
           "sr_mod"
           "isofs"
         ];
-        steps.block_device = [ medium_step ];
+        phases.block_device = [
+          {
+            place = [ pool ];
+            stage = "presence";
+            invocations = [ (medium_invocation // { inherit retry; }) ];
+          }
+        ];
       };
       errors = map encryption_error ciphertext_names;
     in
@@ -90,19 +90,20 @@ let
       interface = {
         inherit (node) disks;
         inherit identifier;
-        table = "iso9660";
+        medium = "optical_disc";
         partitions = map partition_record names;
         devices = listToAttrs (map device names);
+        realization.early = optional (errors == [ ]) medium_work;
       };
-      contributions = optional (errors == [ ]) medium_contribution;
       inherit errors;
     };
 in
 adapter {
   port = ports.system.storage.pools;
   name = "iso9660";
-  receivers = [ ports.flavors.startup.initramfs ];
-  implementation = cymenixos.storage.implementation.pool {
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "early" ];
+  implementation = cymenixos.linux.place_devices.implementation.pool {
     inherit (ports.system.hardware.disks) key;
     implementation = pool_outcome;
   };

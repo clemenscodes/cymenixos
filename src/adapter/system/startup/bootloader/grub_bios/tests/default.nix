@@ -11,28 +11,38 @@ let
       partition = "bios_boot";
     };
   };
-  outcome =
+  bootloader_view =
+    result:
+    result
+    // {
+      interface = builtins.head result.interface.realization.bootloader;
+    };
+  implementation_outcome =
     start:
     grub_bios.implementation {
       node = {
-        files = {
-          directory = "/boot/cymenixos";
-          mount_point = "/";
-        };
+        files.retention = null;
         menu.timeout = 0;
       };
       inherit settings;
-      contributions = [ ];
       dependencies = {
+        realizations.boot = [ ];
         firmware = { inherit start; };
         flavors.settings.default_flavor = "desktop";
         themes = { };
         fonts.monospace = { };
       };
     };
+  outcome = start: bootloader_view (implementation_outcome start);
   inherit ((outcome "boot_sector").interface.installation) optical_disc;
 in
 [
+  {
+    name = "grub_bios offers in the channel emulation to sign nothing";
+    outcome =
+      (implementation_outcome "boot_sector").interface.realization.emulation;
+    expectation = [ { settings.adapters.grub_bios.signature = null; } ];
+  }
   {
     name = "grub_bios depends on the platform of the firmware";
     outcome = grub_bios.dependencies.firmware.port.key;
@@ -75,11 +85,11 @@ in
   }
   {
     name = "a firmware that starts the configuration of grub is an error";
-    outcome = map cymenixos.error.description (outcome "grub_configuration").errors;
+    outcome = map cymenixos.error.description (outcome "menu_file").errors;
     expectation = [
       (
         "adapter: expected a firmware that starts the boot sector, "
-        + "found a firmware that starts the grub_configuration"
+        + "found a firmware that starts the menu_file"
       )
     ];
   }

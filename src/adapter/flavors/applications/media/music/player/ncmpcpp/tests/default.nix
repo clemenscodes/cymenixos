@@ -1,7 +1,11 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos) type;
   inherit (builtins)
+    attrNames
     concatStringsSep
     filter
     match
@@ -10,9 +14,6 @@ let
     ;
   inherit (cymenixos.packages) lib writeText;
   inherit (lib) hasInfix splitString;
-  fixture = import ../../../../../../tests/fixture {
-    inherit cymenixos platform;
-  };
   inherit (fixture)
     instance
     program_names
@@ -41,15 +42,13 @@ let
       inherit key;
     };
   player = flavor_player { media.music = music; };
-  inherit (player) contributions;
+  homes = player.realization.home;
   declared_player = flavor_player {
     media.music = music // {
       player = music.player // {
         adapters.ncmpcpp = {
-          options = {
-            visualizer_type = "spectrum";
-            startup_screen = "media_library";
-          };
+          visualizer.kind = "spectrum";
+          display.startup_screen = "media_library";
           bindings = [
             {
               key = "l";
@@ -112,14 +111,14 @@ let
     editor_text editor library_text;
   visualizer_player = flavor_player {
     media.music = music // {
-      server = music.server // {
-        adapters.mpd.visualizer = { };
+      player = music.player // {
+        adapters.ncmpcpp.visualizer.source = ".config/mpd/fifo";
       };
     };
   };
   text_source = text: "${writeText "config" text}";
   configuration_source =
-    stated_player: file_source configuration_path stated_player.contributions;
+    stated_player: file_source configuration_path stated_player.realization.home;
   setting_value =
     name: text: second_capture (match "(.*\n)?${name}=([^\n]*)\n.*" text);
   library_text = configuration_text { directory = "Tunes"; };
@@ -132,7 +131,7 @@ let
   declined_editor_player = flavor_player {
     media.music = music // {
       player = music.player // {
-        adapters.ncmpcpp.editor = "absence";
+        adapters.ncmpcpp.editor = false;
       };
     };
     text.editors = terminal_editors;
@@ -166,7 +165,6 @@ let
     "neovim"
     "vscode"
   ];
-  receiver_path = record: record.receiver_path;
   error_variant = stated_error: stated_error.variant;
   dependency_error = stated_error: {
     inherit (stated_error) variant path;
@@ -201,12 +199,12 @@ in
   }
   {
     name = "ncmpcpp fills the home of its user and nothing else";
-    outcome = map receiver_path player.records;
-    expectation = [ [ "preferences" ] ];
+    outcome = attrNames player.realization;
+    expectation = [ "home" ];
   }
   {
     name = "ncmpcpp installs itself and mpc for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [
       "ncmpcpp"
       "mpc"
@@ -214,30 +212,43 @@ in
   }
   {
     name = "ncmpcpp without bindings places its configuration alone in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [ ".config/ncmpcpp/config" ];
   }
   {
-    name = "the visualizer of the server is the data source of the visualizer of ncmpcpp";
+    name = "the source of its visualizer is the data source of the visualizer of ncmpcpp";
     outcome = configuration_source visualizer_player;
     expectation = text_source (configuration_text { } + visualizer_text);
   }
   {
-    name = "ncmpcpp has no options and no bindings by default";
+    name =
+      "ncmpcpp leaves its display, its server and its visualizer to itself and has no bindings"
+      + " by default";
     outcome = {
-      inherit (filled_settings) options bindings;
+      inherit (filled_settings) display server bindings;
+      inherit (filled_settings.visualizer) kind;
     };
     expectation = {
-      options = { };
+      display = {
+        browser = null;
+        playlist = null;
+        startup_screen = null;
+        volume_level = null;
+      };
+      server = {
+        connection_timeout = null;
+        crossfade = null;
+      };
+      kind = null;
       bindings = [ ];
     };
   }
   {
-    name = "declared options and bindings reach the files of ncmpcpp";
+    name = "declared settings and bindings reach the files of ncmpcpp";
     outcome = {
-      paths = entry_paths "files" declared_player.contributions;
+      paths = entry_paths "files" declared_player.realization.home;
       configuration = configuration_source declared_player;
-      bindings = file_source ".config/ncmpcpp/bindings" declared_player.contributions;
+      bindings = file_source ".config/ncmpcpp/bindings" declared_player.realization.home;
     };
     expectation = {
       paths = [
@@ -256,6 +267,38 @@ in
           play_item
       ''}";
     };
+  }
+  {
+    name =
+      "booleans, nouns and durations become the words and seconds of ncmpcpp in the order of"
+      + " its options";
+    outcome = configuration_source (flavor_player {
+      media.music = music // {
+        player = music.player // {
+          adapters.ncmpcpp = {
+            display = {
+              browser = "list";
+              volume_level = false;
+            };
+            current_item.inactive_column.prefix = "x";
+            media_library.date_separation = false;
+            sorting.leading_article_omission = true;
+            server.crossfade.milliseconds = 5000;
+            visualizer.kind = "filled_wave";
+          };
+        };
+      };
+    });
+    expectation = text_source (
+      configuration_text { }
+      + "browser_display_mode=classic\n"
+      + "current_item_inactive_column_prefix=x\n"
+      + "display_volume_level=no\n"
+      + "ignore_leading_the=yes\n"
+      + "media_library_albums_split_by_date=no\n"
+      + "mpd_crossfade_time=5\n"
+      + "visualizer_type=wave_filled\n"
+    );
   }
   {
     name = "ncmpcpp without a server is an error for every user";

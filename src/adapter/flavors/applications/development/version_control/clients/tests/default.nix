@@ -26,8 +26,8 @@ in
 [
   {
     name = "the clients of the version control are an option";
-    outcome = clients.presence.name;
-    expectation = "option";
+    outcome = clients.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of a client needs an activation";
@@ -35,7 +35,7 @@ in
     expectation = "activation";
   }
   {
-    name = "the clients belong to a person";
+    name = "the clients belong to an account";
     outcome = map marker_name clients.markers;
     expectation = [ "authority.account" ];
   }
@@ -67,12 +67,13 @@ in
   {
     name = "a client is an application with its command alone by default";
     outcome = interface;
-    expectation.default = false;
-    expectation.application = {
-      command = "lazygit";
-      desktop_entry = null;
-      media_types = [ ];
-      window_class = null;
+    expectation = {
+      default_selection = false;
+      aliases = { };
+      application = {
+        command = "lazygit";
+        media_types = [ ];
+      };
     };
   }
   {

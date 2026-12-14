@@ -2,62 +2,35 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
-    process
     structure
     type
     ;
   inherit (builtins)
     attrNames
+    attrValues
     baseNameOf
+    concatMap
     concatStringsSep
     filter
     ;
   inherit (cymenixos.linux.paths) runtime_directory;
   inherit (packages)
-    coreutils
     lib
     openssh
-    writeShellApplication
     writeText
     ;
   inherit (lib)
     concatLists
+    filterAttrs
     mapAttrsToList
+    mapAttrs
     nameValuePair
     optional
-    optionals
     ;
-  socket_name = "ssh-agent";
-  agent_service_program =
-    package:
-    writeShellApplication {
-      name = "ssh_agent_service";
-      runtimeInputs = [
-        package
-        coreutils
-      ];
-      text = ''
-        socket="$XDG_RUNTIME_DIR/${socket_name}"
-        rm --force "$socket"
-        exec ssh-agent -D -a "$socket" "$@"
-      '';
-    };
   seconds = duration: toString (duration.milliseconds / 1000);
-  lifetime_arguments =
-    agent:
-    optionals (agent.key_lifetime != null) [
-      "-t"
-      (seconds agent.key_lifetime)
-    ];
-  agent_invocation =
-    package: agent:
-    process.invocation "${agent_service_program package}/bin/ssh_agent_service" (
-      lifetime_arguments agent
-    );
   value_presence = option: option.value != null;
   option_line = option: "  ${option.name} ${option.value}";
   block =
@@ -75,14 +48,15 @@ let
     block "Match originalhost ${name} ${condition}" [
       (nameValuePair "HostName" host.fallback.address)
     ];
-  restriction =
-    host: if host.identity.offering == "exclusivity" then "yes" else null;
-  switch_values = {
-    presence = "yes";
-    absence = "no";
-  };
+  restriction = host: if host.identity.exclusivity then "yes" else null;
   switch_value =
-    presence: if presence == null then null else switch_values.${presence};
+    activation:
+    if activation == null then
+      null
+    else if activation then
+      "yes"
+    else
+      "no";
   optional_text = value: if value == null then null else toString value;
   optional_seconds =
     duration: if duration == null then null else seconds duration;
@@ -93,31 +67,47 @@ let
   key_forwarding =
     sockets:
     let
-      inherit (sockets) local forwarding_directory;
-      socket_file = baseNameOf local;
+      inherit (sockets) local_path forwarding_directory;
+      socket_file = baseNameOf local_path;
     in
     {
       host_socket = "${account_runtime_directory}/${forwarding_directory}/%L/${socket_file}";
-      local_socket = "${account_runtime_directory}/${local}";
+      local_socket = "${account_runtime_directory}/${local_path}";
     };
-  key_forwardings =
-    keys: connection:
-    let
-      stated_keys = connection.forwardings.keys;
-      key_presence = name: stated_keys.${name} == "presence" && keys.${name} != null;
-      present_names = filter key_presence key_names;
-      key_sockets = name: key_forwarding keys.${name}.sockets;
-    in
-    map key_sockets present_names;
   key_names = [
     "agent"
     "card"
   ];
+  key_dependencies = {
+    agent = "agents";
+    card = "cards";
+  };
+  socket_presence = interface: interface.sockets != null;
+  interface_sockets = interface: interface.sockets;
+  role_sockets =
+    keys: name:
+    let
+      interfaces = attrValues keys.${key_dependencies.${name}};
+    in
+    map interface_sockets (filter socket_presence interfaces);
+  key_forwardings =
+    keys: connection:
+    let
+      stated_keys = connection.forwardings.keys;
+      key_presence = name: stated_keys.${name} != null && stated_keys.${name};
+      present_names = filter key_presence key_names;
+      name_forwardings = name: map key_forwarding (role_sockets keys name);
+    in
+    concatMap name_forwardings present_names;
   forwarding_errors =
     keys: path: connection:
     let
       stated_keys = connection.forwardings.keys;
-      key_absence = name: stated_keys.${name} == "presence" && keys.${name} == null;
+      key_absence =
+        name:
+        stated_keys.${name} != null
+        && stated_keys.${name}
+        && role_sockets keys name == [ ];
       absence_error =
         name:
         error.absence.concern {
@@ -139,7 +129,8 @@ let
   connection_options =
     keys: connection:
     let
-      forwardings = key_forwardings keys connection ++ connection.forwardings.remote;
+      forwardings =
+        key_forwardings keys connection ++ connection.forwardings.remote_sockets;
       forwarding_options = map remote_forwarding_option forwardings;
     in
     {
@@ -148,11 +139,11 @@ let
       ];
       trailing = [
         (nameValuePair "IdentitiesOnly" (restriction connection))
-        (nameValuePair "IdentityFile" connection.identity.file)
+        (nameValuePair "IdentityFile" connection.identity.path)
         (nameValuePair "Port" (optional_text connection.port))
         (nameValuePair "ProxyJump" connection.jump)
         (nameValuePair "ServerAliveInterval" (
-          optional_seconds connection.keep_alive.interval
+          optional_seconds connection.keepalive_interval
         ))
         (nameValuePair "User" connection.account)
       ]
@@ -185,11 +176,44 @@ let
     optional (host.fallback != null) (fallback_block name host)
     ++ [ (host_block keys name host) ];
   inherit (cymenixos.linux) private_directory;
+  key_secret =
+    placements: user: path: name: connection:
+    cymenixos.secrets.reading {
+      inherit placements name;
+      path = path ++ [
+        "identity"
+        "key"
+      ];
+      source = connection.identity.key;
+      owner = user;
+    };
+  key_presence = connection: connection.identity.key != null;
+  placed_connection =
+    placements: user: path: name: connection:
+    let
+      key_path =
+        if key_presence connection then
+          (key_secret placements user path name connection).path
+        else
+          null;
+    in
+    connection
+    // {
+      identity = connection.identity // {
+        path = key_path;
+      };
+    };
+  host_identity_name = host: "openssh/hosts/${host}/identity";
+  defaults_identity_name = "openssh/identity";
 in
 adapter {
   port = ports.flavors.applications.remote.shell;
   name = "openssh";
-  receivers = [ ports.preferences ];
+  realizations = [ "home" ];
+  dependencies.secrets = type.required_map (
+    type.adapter ports.flavors.security.secrets
+  );
+  kernel_interfaces = [ "linux" ];
   settings = structure "openssh" {
     package = structure.field type.derivation { default = openssh; };
   };
@@ -198,49 +222,64 @@ adapter {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
       inherit (settings) package;
       inherit (dependencies) keys;
+      inherit (entries) user;
+      placements = dependencies.secrets;
+      host_path = host: [
+        "hosts"
+        host
+      ];
+      hosts = mapAttrs (
+        host:
+        placed_connection placements user (host_path host) (host_identity_name host)
+      ) node.hosts;
+      defaults = placed_connection placements user [
+        "defaults"
+      ] defaults_identity_name node.defaults;
+      host_readings = mapAttrsToList (
+        host: key_secret placements user (host_path host) (host_identity_name host)
+      ) (filterAttrs (_: key_presence) node.hosts);
+      defaults_readings = optional (key_presence node.defaults) (
+        key_secret placements user [ "defaults" ] defaults_identity_name node.defaults
+      );
+      key_readings = host_readings ++ defaults_readings;
+      key_offers = map (reading: reading.offer) key_readings;
       blocks =
-        concatLists (mapAttrsToList (host_blocks keys) node.hosts)
-        ++ defaults_blocks keys node.defaults;
-      agent_presence = node.agent != null;
+        concatLists (mapAttrsToList (host_blocks keys) hosts)
+        ++ defaults_blocks keys defaults;
       errors =
         concatLists (mapAttrsToList (host_forwarding_errors keys) node.hosts)
-        ++ forwarding_errors keys [ "defaults" ] node.defaults;
+        ++ forwarding_errors keys [ "defaults" ] node.defaults
+        ++ concatMap (reading: reading.errors) key_readings;
       configuration_text = concatStringsSep "\n\n" blocks + "\n";
       configuration = writeText "ssh-config" configuration_text;
     in
     {
       inherit errors;
       interface.aliases = attrNames node.hosts;
-      contributions = [
-        (contribution ports.preferences {
-          programs = [ package ];
-          directories = [
-            (private_directory ".ssh")
-            (private_directory ".config/ssh")
-          ];
-          files = [
-            {
-              path = ".ssh/config";
-              source = "${configuration}";
-            }
-          ];
-          session = {
-            variables = optional agent_presence {
-              name = "SSH_AUTH_SOCK";
-              value = "\${XDG_RUNTIME_DIR}/${socket_name}";
-            };
-            services.login = optional agent_presence {
-              name = "ssh_agent";
-              invocation = agent_invocation package node.agent;
-            };
-          };
-          persistence.directories = [ ".ssh" ];
-        })
-      ];
+      interface.realization = {
+        home = [
+          {
+            programs = [ package ];
+            directories = [
+              (private_directory ".ssh")
+              (private_directory ".config/ssh")
+            ];
+            files = [
+              {
+                path = ".ssh/config";
+                source = "${configuration}";
+              }
+            ];
+            persistence.directories = [ ".ssh" ];
+            secrets = key_offers;
+          }
+        ];
+      };
     };
 }

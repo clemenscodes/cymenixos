@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos) adapter ports;
   inherit (cymenixos.packages) man-db writeText;
   configuration = writeText "man_db.conf" ''
     MANPATH_MAP /usr/bin /usr/share/man
@@ -9,10 +9,12 @@ in
 adapter {
   port = ports.flavors.base.manual_pages;
   name = "man_db";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "root" ];
+  required_realizations = [ "root" ];
   implementation = _: {
-    contributions = [
-      (contribution ports.flavors.base.hierarchy {
+    interface.realization.root = [
+      {
         programs = [ man-db ];
         package_outputs = [ "man" ];
         configuration_files = [
@@ -21,7 +23,7 @@ adapter {
             source = "${configuration}";
           }
         ];
-      })
+      }
     ];
   };
 }

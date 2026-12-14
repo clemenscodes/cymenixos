@@ -1,13 +1,14 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos.tree.ports.flavors.appearance) toolkits;
+  inherit (cymenixos.tree.nodes."flavors/appearance/toolkits".adapters) gtk;
   marker_name = marker: marker.name;
 in
 [
   {
     name = "the toolkits of a flavor are an option";
-    outcome = toolkits.presence.name;
-    expectation = "option";
+    outcome = toolkits.adapters.name;
+    expectation = "multiple";
   }
   {
     name = "replacing the adapter of a toolkit costs an activation";
@@ -31,5 +32,16 @@ in
       "monospace"
       "text"
     ];
+  }
+  {
+    name = "gtk reads the cursor, which the port of the toolkits leaves out";
+    outcome = {
+      port = toolkits.dependencies ? cursor;
+      gtk = gtk.dependencies.cursor.element.port.key;
+    };
+    expectation = {
+      port = false;
+      gtk = "flavors.(flavor).appearance.cursor";
+    };
   }
 ]

@@ -23,15 +23,15 @@ let
   };
   file = "/fonts/Iosevka-Regular.ttf";
   features = {
-    ligatures = "presence";
-    icons = "presence";
+    ligatures = true;
+    icons = true;
   };
 in
 [
   {
     name = "the font of text is an option";
-    outcome = font.presence.name;
-    expectation = "option";
+    outcome = font.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the font of text costs an activation";

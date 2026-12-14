@@ -7,18 +7,14 @@ let
     structure
     type
     ;
-  inherit (structure) field option_field;
-  inherit (cymenixos.desktop.structures) chord;
+  inherit (structure) field list_field option_field;
+  inherit (cymenixos.desktop.structures) chord key_binding;
   formats = type.enumeration [
     "hex"
     "rgb"
     "hsl"
     "hsv"
     "cmyk"
-  ];
-  copies = type.enumeration [
-    "clipboard_absence"
-    "clipboard_presence"
   ];
   chords = structure "colors chords" {
     picking = option_field chord;
@@ -31,6 +27,9 @@ port {
   settings = structure "colors" {
     chords = field chords { default = { }; };
     format = field formats { default = "hex"; };
-    clipboard = field copies { default = "clipboard_absence"; };
+    clipboard = field type.boolean { default = false; };
+  };
+  interface = structure "colors interface" {
+    key_bindings = list_field key_binding;
   };
 }

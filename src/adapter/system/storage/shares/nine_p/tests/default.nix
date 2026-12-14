@@ -1,6 +1,13 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) catAttrs concatStringsSep head;
+  inherit (builtins)
+    catAttrs
+    concatStringsSep
+    elemAt
+    genList
+    head
+    tail
+    ;
   overlay_options = concatStringsSep "," [
     "lowerdir=/layers/shares/store/share"
     "upperdir=/layers/shares/store/memory/upper"
@@ -21,22 +28,22 @@ let
     };
   };
   work =
-    writes:
+    memory_writes:
     let
       outcome = nine_p.implementation {
         node = {
           mount_point = "/nix/store";
           tag = "store";
         };
-        settings = { inherit writes; };
+        settings = { inherit memory_writes; };
       };
     in
-    (head outcome.contributions).value;
-  step_record = step: {
-    inherit (step) name predecessors;
-    arguments = catAttrs "text" step.invocation.arguments;
+    head outcome.interface.realization.early;
+  invocation_record = invocation: {
+    arguments = catAttrs "text" invocation.arguments;
   };
-  step_records = writes: map step_record (work writes).steps.completion;
+  invocation_records =
+    memory_writes: map invocation_record (work memory_writes).phases.completion;
   setting_errors =
     value:
     map (entry: entry.variant) (
@@ -48,30 +55,38 @@ let
 in
 [
   {
+    name = "a share of 9P offers the channel early of linux";
+    outcome = {
+      inherit (nine_p) realizations kernel_interfaces;
+    };
+    expectation = {
+      realizations = [ "early" ];
+      kernel_interfaces = [ "linux" ];
+    };
+  }
+  {
     name = "a share refuses every write by default";
     outcome = setting_errors { };
     expectation = [ ];
   }
   {
-    name = "a mode of writes beside refusal and memory is a mismatch";
-    outcome = setting_errors { writes = "disk"; };
+    name = "writes to memory that are no boolean are a mismatch";
+    outcome = setting_errors { memory_writes = "disk"; };
     expectation = [ "type_mismatch" ];
   }
   {
     name = "a share that refuses writes is mounted read only below the root";
     outcome = {
-      modules = (work "refusal").modules.start;
-      steps = step_records "refusal";
+      modules = (work false).modules.start;
+      invocations = invocation_records false;
     };
     expectation = {
       modules = [
         "9p"
         "9pnet_virtio"
       ];
-      steps = [
+      invocations = [
         {
-          name = "mount /nix/store";
-          predecessors = [ "root" ];
           arguments = [
             "--mkdir"
             "--types"
@@ -86,10 +101,31 @@ in
     };
   }
   {
+    name =
+      "the share and its layer in memory move below the run directory of the new root once"
+      + " the overlay is mounted";
+    outcome = map (record: tail (tail record.arguments)) [
+      (elemAt (invocation_records true) 4)
+      (elemAt (invocation_records true) 5)
+    ];
+    expectation = [
+      [
+        "layer-handoff"
+        "/layers/shares/store/share"
+        "/mnt-root/run/layers/shares/store/share"
+      ]
+      [
+        "layer-handoff"
+        "/layers/shares/store/memory"
+        "/mnt-root/run/layers/shares/store/memory"
+      ]
+    ];
+  }
+  {
     name = "a share that takes its writes in memory is an overlay below memory";
     outcome = {
-      modules = (work "memory").modules.start;
-      steps = step_records "memory";
+      modules = (work true).modules.start;
+      invocations = genList (elemAt (invocation_records true)) 4;
     };
     expectation = {
       modules = [
@@ -97,10 +133,8 @@ in
         "9pnet_virtio"
         "overlay"
       ];
-      steps = [
+      invocations = [
         {
-          name = "share /nix/store";
-          predecessors = [ "root" ];
           arguments = [
             "--mkdir"
             "--types"
@@ -112,8 +146,6 @@ in
           ];
         }
         {
-          name = "memory /nix/store";
-          predecessors = [ "root" ];
           arguments = [
             "--mkdir"
             "--types"
@@ -125,8 +157,6 @@ in
           ];
         }
         {
-          name = "layers /nix/store";
-          predecessors = [ "memory /nix/store" ];
           arguments = [
             "--parents"
             "/layers/shares/store/memory/upper"
@@ -134,11 +164,6 @@ in
           ];
         }
         {
-          name = "mount /nix/store";
-          predecessors = [
-            "share /nix/store"
-            "layers /nix/store"
-          ];
           arguments = [
             "--mkdir"
             "--types"

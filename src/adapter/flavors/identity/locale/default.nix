@@ -22,6 +22,5 @@ port {
     language_tag = field type.text { };
     formats = field formats { };
     paper = field type.text { };
-    archive = field type.text { };
   };
 }

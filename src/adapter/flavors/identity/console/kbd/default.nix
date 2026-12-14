@@ -9,7 +9,6 @@ let
   inherit (lib) defaultTo optional;
   inherit (cymenixos)
     adapter
-    contribution
     error
     ports
     process
@@ -22,9 +21,6 @@ let
     "xkb"
   ];
   loadkeys = "${kbd}/bin/loadkeys";
-  device_succession = {
-    predecessors = [ "devices" ];
-  };
   description_error = error.mismatch.type {
     path = [ "keyboard" ];
     expectation = "a model, a variant or options only with the layout catalog xkb";
@@ -39,17 +35,23 @@ let
   };
   lock_service = {
     name = "vlock";
+    purpose = "screen_unlock";
     session = null;
   };
 in
 adapter {
   port = ports.flavors.identity.console;
   name = "kbd";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.startup.initramfs
-    ports.flavors.security.authentication.stack
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "early"
+    "authentication"
+    "root"
+  ];
+  required_realizations = [
+    "authentication"
+    "root"
   ];
   settings = structure "kbd" {
     layout_catalog = field catalogs { default = "kbd"; };
@@ -93,12 +95,7 @@ adapter {
       keymap = if xkb_presence then "${xkb_keymap}" else layout;
       keymap_arguments = optional xkb_presence "--unicode" ++ [ keymap ];
       keymap_invocation = process.invocation loadkeys keymap_arguments;
-      start_steps = optional keymap_presence (
-        process.step "console_keyboard" keymap_invocation { }
-      );
-      initramfs_steps = optional keymap_presence (
-        process.step "console_keyboard" keymap_invocation device_succession
-      );
+      keymap_invocations = optional keymap_presence keymap_invocation;
       configuration = writeText "vconsole.conf" "KEYMAP=${keymap}\n";
       configuration_files = optional keymap_presence {
         path = "/etc/vconsole.conf";
@@ -107,19 +104,25 @@ adapter {
     in
     {
       errors = description_errors ++ keyboard_concern.errors;
-      contributions = [
-        (contribution ports.flavors.startup.init { inherit start_steps; })
-        (contribution ports.flavors.startup.initramfs {
-          steps.console = initramfs_steps;
-          contents = optional (keymap_presence && xkb_presence) keymap;
-        })
-        (contribution ports.flavors.security.authentication.stack {
-          services = [ lock_service ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ kbd ];
-          inherit configuration_files;
-        })
-      ];
+      interface.realization = {
+        services = [ { phases.start = keymap_invocations; } ];
+        early = [
+          {
+            phases.console = keymap_invocations;
+            contents = optional (keymap_presence && xkb_presence) keymap;
+          }
+        ];
+        authentication = [
+          {
+            services = [ lock_service ];
+          }
+        ];
+        root = [
+          {
+            programs = [ kbd ];
+            inherit configuration_files;
+          }
+        ];
+      };
     };
 }

@@ -1,22 +1,21 @@
 { cymenixos, platform }:
 let
   inherit (builtins)
-    concatStringsSep
+    attrNames
     elemAt
     filter
     hasAttr
     head
-    isString
     mapAttrs
-    match
     parseDrvName
-    split
+    removeAttrs
     ;
-  inherit (cymenixos) contribution permission;
+  inherit (cymenixos) permission;
   desktop_role = permission.role "desktop" [
     (permission.grant permission.resources.graphics [ "use" ] { })
   ];
   system = {
+    platform.adapter = "linux";
     users = {
       adapter = "account_database";
       accounts = {
@@ -44,7 +43,6 @@ let
         disks = [ "system" ];
         partitions.root = {
           position = 1;
-          type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
           filesystem.adapter = "ext4";
         };
       };
@@ -58,13 +56,19 @@ let
       init.adapter = "runit";
     };
     base = {
-      hierarchy.adapter = "linux";
       userland.adapter = "busybox";
       logging.adapter = "svlogd";
     };
+    security = {
+      authentication.stack.adapter = "linux_pam";
+      secrets = {
+        adapter = [ "age" ];
+        adapters.age.decryption.identity_file = "/etc/cymenixos/identities";
+      };
+    };
     session.login = {
       adapter = "agetty";
-      terminals = [ "ttyS0" ];
+      adapters.agetty.terminals = [ "ttyS0" ];
     };
     identity.host_name = {
       adapter = "linux";
@@ -135,59 +139,73 @@ let
     let
       assembly = machine { inherit applications flavor alice; };
       path = instance_path user scope key;
-      instance_record = record: concatStringsSep "." record.path == path;
     in
     {
       inherit (assembly) errors;
       interface = assembly.outcome.interfaces.${path};
-      contributions = assembly.outcome.contributions.${path};
-      records = filter instance_record assembly.outcome.contribution_records;
+      realization = assembly.outcome.filled_realizations.${path} or null;
     };
-  key_segment = segment: isString segment && match "\\(.*\\)" segment == null;
-  key_path = key: filter key_segment (split "\\." key);
-  receiver_path = record: record.receiver_path or record.receiver.path;
-  receiver_work =
-    key: records:
-    let
-      receiver_presence = record: receiver_path record == key_path key;
-    in
-    (head (filter receiver_presence records)).value;
-  alias_presence = hasAttr "aliases";
-  shell_work = contributions: head (filter alias_presence contributions);
-  contribution_value = record: record.value;
-  implementation_values = outcome: map contribution_value outcome.contributions;
+  initialization_presence = hasAttr "initialization";
+  shell_work = shell_values: head (filter initialization_presence shell_values);
+  text_presence = texts: language: texts.${language} != null;
+  shell_languages = texts: filter (text_presence texts) (attrNames texts);
   program_name = program: program.pname or (parseDrvName program.name).name;
   program_names =
-    contributions:
-    map program_name (contribution.values [ "programs" ] contributions);
+    home_values:
+    map program_name (cymenixos.linux.field_values [ "programs" ] home_values);
   entry_path = entry: entry.path;
   entry_paths =
-    name: contributions:
-    map entry_path (contribution.values [ name ] contributions);
+    name: home_values:
+    map entry_path (cymenixos.linux.field_values [ name ] home_values);
   session_variables =
-    contributions: contribution.values [ "session" "variables" ] contributions;
+    home_values: cymenixos.linux.field_values [ "session" "variables" ] home_values;
   file_source =
-    path: contributions:
+    path: home_values:
     let
-      files = contribution.values [ "files" ] contributions;
+      files = cymenixos.linux.field_values [ "files" ] home_values;
       path_presence = file: file.path == path;
     in
     (head (filter path_presence files)).source;
   second_capture = captures: if captures == null then null else elemAt captures 1;
+  secret = ./secret.age;
+  unclaimed_secret = ./unknown_secret.txt;
+  secret_adapter = cymenixos.tree.nodes."flavors/security/secrets".adapters.age;
+  secret_placement =
+    removeAttrs
+      (secret_adapter.implementation {
+        node = cymenixos.filling {
+          type = cymenixos.tree.nodes."flavors/security/secrets".port.settings;
+          value = { };
+        };
+        settings = cymenixos.filling {
+          type = secret_adapter.settings;
+          value = { };
+        };
+        dependencies = { };
+      }).interface
+      [ "realization" ];
+  secret_placements.age = secret_placement // {
+    claims = [ "${secret}" ];
+  };
+  placed_secret =
+    account: name: "${secret_placement.account_directory}/${account}/${name}";
 in
 {
   inherit
     machine
     desktop_flavor
     instance
-    receiver_work
     shell_work
-    implementation_values
+    shell_languages
     program_name
     program_names
     entry_paths
     session_variables
     file_source
     second_capture
+    secret
+    unclaimed_secret
+    secret_placements
+    placed_secret
     ;
 }

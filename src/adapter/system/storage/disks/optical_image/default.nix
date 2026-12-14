@@ -1,5 +1,9 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.type) realizations;
+  bootloader_channel = cymenixos.linux.structures.channels.bootloader;
+  bootloader_work =
+    dependencies: (builtins.head dependencies.realizations.bootloader).value;
   inherit (builtins) concatStringsSep;
   inherit (cymenixos)
     adapter
@@ -10,7 +14,7 @@ let
     ;
   inherit (packages) callPackage lib;
   inherit (lib) optional;
-  image_writer = linux.image_writer { inherit cymenixos; };
+  image_writer = cymenixos.tree.families."system/storage/disks/image_writer";
   disc_file = "disk.iso";
   boot_code_file = "boot_code.img";
   root_format = "squashfs";
@@ -74,7 +78,8 @@ let
   optical_image =
     { dependencies, ... }:
     let
-      inherit (dependencies) bootloader disks;
+      inherit (dependencies) disks;
+      bootloader = bootloader_work dependencies;
       stated_root = image_writer.root dependencies;
       inherit (stated_root) pool file_system;
       format_errors = optional (file_system.format != root_format) (
@@ -99,7 +104,7 @@ let
           medium="$PWD/medium"
         ''
         + image_writer.text {
-          inherit dependencies;
+          inherit dependencies bootloader;
           boot_root = "$medium";
           boot_location = linux.boot_menu.location bootloader.files.mount_point;
           format_text = format_text { inherit stated_root bootloader; };
@@ -117,5 +122,7 @@ in
 adapter {
   port = ports.system.storage.disks;
   name = "optical_image";
+  dependencies.realizations.bootloader = realizations "bootloader" bootloader_channel;
+  kernel_interfaces = [ "linux" ];
   implementation = optical_image;
 }

@@ -19,5 +19,17 @@ port {
       default = null;
       cost = cost.installation;
     };
+    bus =
+      field
+        (type.enumeration [
+          "sata"
+          "nvme"
+          "virtio"
+          "usb"
+        ])
+        {
+          default = "sata";
+          cost = cost.installation;
+        };
   };
 }

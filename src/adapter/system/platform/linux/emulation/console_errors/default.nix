@@ -1,0 +1,18 @@
+[
+  "[Ee]rror:"
+  "[Ff]ailed to"
+  "[Ff]ailure"
+  "not owned by root"
+  "exited with status"
+  "traps:"
+  "segfault"
+  "general protection"
+  "Could not connect"
+  "[Pp]ermission denied"
+  "command not found"
+  "No such file or directory"
+  "WARNING:"
+  "\\[ERROR\\]"
+  "\\[WARN \\]"
+  "\\(bug\\)"
+]

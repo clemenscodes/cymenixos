@@ -3,20 +3,19 @@ let
   inherit (builtins) concatStringsSep;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
     type
     ;
   inherit (packages.lib) optional;
-  inherit (ports) preferences;
   variable = name: value: { inherit name value; };
 in
 adapter {
   port = ports.flavors.input.keyboard;
   name = "xkb";
-  receivers = [ preferences ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   settings = structure "xkb" {
     package = structure.field type.derivation {
       default = packages.xkeyboard_config;
@@ -51,12 +50,14 @@ adapter {
           repetition
           bindings
           ;
-        registry.directory = "${settings.package}/share/X11/xkb";
+        session_variables = [
+          {
+            name = "XKB_CONFIG_ROOT";
+            value = "${settings.package}/share/X11/xkb";
+            separator = null;
+          }
+        ];
+        realization.home = [ { session = { inherit variables; }; } ];
       };
-      contributions = [
-        (contribution preferences {
-          session = { inherit variables; };
-        })
-      ];
     };
 }

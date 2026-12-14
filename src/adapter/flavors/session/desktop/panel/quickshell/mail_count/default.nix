@@ -1,12 +1,31 @@
 {
   coreutils,
   findutils,
+  lib,
   writeShellApplication,
-  mailbox_directory,
+  mailboxes,
+  sender,
 }:
 let
-  inherit (builtins) readFile replaceStrings;
+  inherit (builtins) concatStringsSep readFile replaceStrings;
+  inherit (lib) escapeShellArgs;
   template = readFile ./foreign_code/qs-mail.sh;
+  mailbox_line =
+    mailbox:
+    let
+      inherit (mailbox) announcement;
+      silence = announcement == null;
+      summary = if silence then "" else announcement.summary;
+      body_absence = silence || announcement.body == null;
+      body = if body_absence then "" else announcement.body;
+      arguments = [
+        mailbox.directory
+        summary
+        body
+      ];
+    in
+    "count_mailbox ${escapeShellArgs arguments}";
+  mailbox_lines = concatStringsSep "\n" (map mailbox_line mailboxes);
 in
 writeShellApplication {
   name = "qs-mail";
@@ -14,5 +33,7 @@ writeShellApplication {
     coreutils
     findutils
   ];
-  text = replaceStrings [ "@mailbox_directory@" ] [ mailbox_directory ] template;
+  text =
+    replaceStrings [ "@sender@" "@mailbox_counts@" ] [ sender mailbox_lines ]
+      template;
 }

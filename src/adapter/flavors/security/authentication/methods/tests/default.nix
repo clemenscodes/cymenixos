@@ -28,26 +28,28 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "a method applies to no service by default";
-    outcome = filled.services;
+    name = "a method applies to every purpose by default";
+    outcome = filled.purposes;
     expectation = [ ];
   }
   {
-    name = "a method has the position 0 by default";
-    outcome = filled.position;
-    expectation = 0;
-  }
-  {
-    name = "a method with services and a position conforms";
+    name = "a method with purposes conforms";
     outcome = errors {
-      services = [ "login" ];
-      position = 2;
+      purposes = [
+        "console_login"
+        "elevation"
+      ];
     };
     expectation = [ ];
   }
   {
-    name = "a position that is text is no integer";
-    outcome = errors { position = "first"; };
+    name = "a method names no service of a stack";
+    outcome = errors { services = [ "sudo" ]; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "a method refuses a purpose the stack does not know";
+    outcome = errors { purposes = [ "sudo" ]; };
     expectation = [ "type_mismatch" ];
   }
 ]

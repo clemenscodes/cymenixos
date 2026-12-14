@@ -8,13 +8,14 @@ let
       init.adapter = "runit";
     };
     base = {
-      hierarchy.adapter = "linux";
       userland.adapter = "gnu";
       logging.adapter = "svlogd";
     };
+    security.authentication.stack.adapter = "linux_pam";
+    security.secrets.adapter = [ "age" ];
     session.login = {
       adapter = "agetty";
-      terminals = [ "ttyS0" ];
+      adapters.agetty.terminals = [ "ttyS0" ];
     };
     identity.host_name = {
       adapter = "linux";
@@ -29,6 +30,7 @@ let
     }:
     platform.machine {
       system = {
+        platform.adapter = "linux";
         users.adapter = "account_database";
         hardware = {
           disks.system.serial = "cymenixos-memory";
@@ -108,8 +110,8 @@ in
     outcome = descriptions { pool = "iso9660"; };
     expectation = [
       (
-        "system.storage.disks.adapter: expected a root in a pool of the memory, "
-        + "found a pool of the table iso9660"
+        "system.storage.disks.adapter: expected a root in a pool of the medium memory_archive, "
+        + "found a pool of the medium optical_disc"
       )
     ];
   }

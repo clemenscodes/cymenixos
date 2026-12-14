@@ -5,7 +5,7 @@ let
     "system.storage.pools.(pool).partitions.(partition)"
     + ".subpool.volumes.(volume).filesystem";
   vfat = import ../. { inherit cymenixos; };
-  path_step = entry: name: { inherit entry name; };
+  path_segment = entry: name: { inherit entry name; };
   outcome =
     growth:
     vfat.implementation {
@@ -21,21 +21,20 @@ let
         volume = "files";
       };
       entry_path = [
-        (path_step "pool" "system")
-        (path_step "partition" "disk")
-        (path_step "volume" "files")
+        (path_segment "pool" "system")
+        (path_segment "partition" "disk")
+        (path_segment "volume" "files")
       ];
       dependencies = {
         subpool = {
           devices.files = {
             path = "/dev/mapper/system-files";
-            step = "subpool system.disk";
           };
           volume_kind = "block_device";
           installation.volumes.files.growth = "/lvm-volume-extension";
         };
         volumes.entries.files = {
-          encryption = "plaintext";
+          encryption = false;
           inherit growth;
         };
         unlocking = null;
@@ -49,7 +48,7 @@ let
   plain = outcome null;
   grown = outcome {
     reserve = "1G";
-    step = "1G";
+    increment = "1G";
     limit = null;
   };
   growth_text = plain.interface.installation.growth;
@@ -80,12 +79,9 @@ in
     name = "a vfat on a volume with a rule of growth grows it through the bootloader";
     outcome =
       let
-        bootloader_contributions = builtins.filter (
-          contribution: contribution.receiver.key == "system.startup.bootloader"
-        ) grown.contributions;
         growths = builtins.concatMap (
-          contribution: contribution.value.growths or [ ]
-        ) bootloader_contributions;
+          boot: boot.growths or [ ]
+        ) grown.interface.realization.boot;
       in
       match ".*/bin/volume-growth-system-disk-files" (head growths) != null;
     expectation = true;

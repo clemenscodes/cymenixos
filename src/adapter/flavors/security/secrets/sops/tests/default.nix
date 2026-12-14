@@ -1,13 +1,19 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
+    concatMap
+    elemAt
+    filter
+    hashString
     head
+    length
     match
     parseDrvName
-    readFile
-    split
+    substring
     ;
   inherit (cymenixos) filling type;
+  tokens.hardware_token.first_token.decryption_program = "/run/test_decryption";
   sops = cymenixos.tree.nodes."flavors/security/secrets".adapters.sops;
   errors =
     value:
@@ -17,96 +23,175 @@ let
         inherit value;
       }
     );
-  stated = {
-    encrypted_file = "/etc/secrets.yaml";
-    identities.decryption = "/var/lib/age.txt";
-    prerequisites = [ "mount" ];
-  };
+  stated_errors.decryption.hardware_tokens = true;
   filled = filling {
     type = sops.settings;
-    value = stated;
+    value = stated_errors;
   };
-  yielded = sops.implementation {
-    node.files = [
-      {
-        name = "mail/password";
-        owner = null;
-        mode = "0400";
-      }
-      {
-        name = "token";
-        owner = "alice";
-        mode = "0440";
-      }
-    ];
-    settings = filled;
-    contributions = [ ];
+  machine_secret = stated: {
+    inherit (stated) name owner mode;
+    source = "${./machine.yaml}";
+    provision_path = null;
   };
-  hierarchy = (head yielded.contributions).value;
-  store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
-  step_name = step: step.name;
-  step_predecessors = step: step.predecessors;
-  argument_text = argument: argument.text;
-  step_arguments = step: map argument_text step.invocation.arguments;
-  preparation = head hierarchy.steps.preparation;
-  transition = head hierarchy.steps.transition;
-  program_name = program: (parseDrvName (store_name "${program}")).name;
-  provisioned_filled = filling {
-    type = sops.settings;
-    value = stated // {
-      provisions = [
-        {
-          name = "identities/age";
-          encrypted_file = "/etc/identities/age.age";
-          path = "/persist/age.txt";
-          owner = "alice";
-        }
-      ];
+  secret_offers = files: [ { value.secrets = map machine_secret files; } ];
+  host_provision = {
+    name = "identities/host";
+    source = "${./host.yaml}";
+    owner = "alice";
+    mode = "0400";
+    provision_path = "/persist/host_key";
+  };
+  provision_offers = [ { value.secrets = [ host_provision ]; } ];
+  sealing = file: "secrets_${substring 0 16 (hashString "sha256" file)}";
+  machine_sealing = sealing "${./machine.yaml}";
+  account_sealing = sealing "${./account.yaml}";
+  account_home.secrets = [
+    {
+      name = "mail/token";
+      source = "${./account.yaml}";
+      owner = "alice";
+      mode = "0400";
+      provision_path = null;
+    }
+  ];
+  home_offers =
+    preferences:
+    let
+      user_offers =
+        user:
+        map (value: {
+          path = [ user ];
+          entry_names = { inherit user; };
+          inherit value;
+        }) preferences.${user};
+    in
+    concatMap user_offers (attrNames preferences);
+  implementation =
+    settings: preferences:
+    sops.implementation {
+      inherit settings;
+      dependencies = {
+        realizations.home = home_offers preferences;
+        realizations.secrets = secret_offers [
+          {
+            name = "mail/password";
+            owner = null;
+            mode = "0400";
+          }
+          {
+            name = "token";
+            owner = "alice";
+            mode = "0440";
+          }
+        ];
+        inherit tokens;
+      };
     };
-  };
-  provisioned_hierarchy =
+  yielded_outcome = implementation filled { };
+  root_work = head yielded_outcome.interface.realization.root;
+  initramfs = head yielded_outcome.interface.realization.early;
+  with_account =
+    head
+      (implementation filled {
+        alice = [ account_home ];
+      }).interface.realization.root;
+  store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
+  argument_text = argument: argument.text;
+  invocation_arguments = invocation: map argument_text invocation.arguments;
+  placement = head root_work.phases.preparation;
+  account_placement = head with_account.phases.preparation;
+  account_ownership = head with_account.phases.transition;
+  invalid_outcome =
+    files:
+    map (stated_error: stated_error.finding or null) (
+      (sops.implementation {
+        settings = filled;
+        dependencies = {
+          realizations.home = [ ];
+          realizations.secrets = secret_offers files;
+          inherit tokens;
+        };
+      }).errors or [ ]
+    );
+  program_name = program: (parseDrvName (store_name "${program}")).name;
+  provisioned_filled = filled;
+  provisioned_root_work =
     identity:
     (head
       (sops.implementation {
-        node.files = [ ];
         settings = provisioned_filled // {
-          provisioning_identity = identity;
+          decryption = provisioned_filled.decryption // {
+            identity_file = identity;
+          };
         };
-        contributions = [ ];
-      }).contributions
-    ).value;
-  card_step = head (provisioned_hierarchy null).steps.provisioning;
-  ownership_step = head (provisioned_hierarchy null).steps.transition;
-  test_step = head (provisioned_hierarchy "/run/test_identity.txt")
-    .steps.provisioning;
+        dependencies = {
+          realizations.home = [ ];
+          realizations.secrets = provision_offers;
+          inherit tokens;
+        };
+      }).interface.realization.root
+    );
+  sealed_offer.value.keyring_prefix = "cymenixos:sealed:";
+  placement_prefix =
+    sealed_keys:
+    let
+      root_work =
+        head
+          (sops.implementation {
+            settings = provisioned_filled;
+            dependencies = {
+              realizations = {
+                home = [ ];
+                secrets = provision_offers;
+                inherit sealed_keys;
+              };
+              inherit tokens;
+            };
+          }).interface.realization.root;
+    in
+    (head root_work.phases.preparation).environment.KEYRING_PREFIX;
+  card_invocation = head (provisioned_root_work null).phases.provisioning;
+  ownership_invocation = head (provisioned_root_work null).phases.transition;
+  test_invocation = head (provisioned_root_work "/run/test_identity.txt")
+    .phases.provisioning;
+  test_placement = head (provisioned_root_work "/run/test_identity.txt")
+    .phases.preparation;
 in
 [
   {
-    name = "sops provisions nothing by default";
+    name =
+      "the placement takes sealed keys under the prefix an unlocking offers, "
+      + "and none without an unlocking that offers one";
     outcome = {
-      inherit (filled) provisions provisioning_identity;
-      provisioning = hierarchy.steps.provisioning;
+      unlocking = placement_prefix [ sealed_offer ];
+      absence = placement_prefix [ ];
     };
     expectation = {
-      provisions = [ ];
-      provisioning_identity = null;
+      unlocking = "cymenixos:sealed:";
+      absence = "";
+    };
+  }
+  {
+    name = "sops places no provision and names no file of identities by default";
+    outcome = {
+      identity_file = filled.decryption.identity_file;
+      provisioning = root_work.phases.provisioning;
+    };
+    expectation = {
+      identity_file = null;
       provisioning = [ ];
     };
   }
   {
-    name = "a provision of sops is a step of the plan boot before the activation";
+    name = "a provision of sops is an invocation of the phase provisioning";
     outcome = {
-      name = step_name card_step;
-      predecessors = step_predecessors card_step;
-      arguments = step_arguments card_step;
-      program = program_name card_step.invocation.program;
+      arguments = invocation_arguments card_invocation;
+      program = program_name card_invocation.program;
     };
     expectation = {
-      name = "provision identities/age";
-      predecessors = [ "runtime" ];
       arguments = [
-        "/etc/identities/age.age"
-        "/persist/age.txt"
+        "${./host.yaml}"
+        "/persist/host_key"
         "0400"
       ];
       program = "provision_secret/bin/provision_secret";
@@ -114,115 +199,227 @@ in
   }
   {
     name = "a provision of an account receives its owner at every activation";
+    outcome = invocation_arguments ownership_invocation;
+    expectation = [
+      "alice"
+      "/persist/host_key"
+    ];
+  }
+  {
+    name = "a provision and a placement decrypt through the program of the decryption alone";
     outcome = {
-      name = step_name ownership_step;
-      arguments = step_arguments ownership_step;
-      predecessors = step_predecessors ownership_step;
+      card = attrNames card_invocation.environment;
+      test = attrNames test_invocation.environment;
+      placement = attrNames test_placement.environment;
     };
     expectation = {
-      name = "ownership identities/age";
+      card = [ "DECRYPTION_PROGRAM" ];
+      test = [ "DECRYPTION_PROGRAM" ];
+      placement = [
+        "DECRYPTION_PROGRAM"
+        "KEYRING_PREFIX"
+      ];
+    };
+  }
+  {
+    name = "sops conforms with its decryption alone, and names no key of the machine";
+    outcome = {
+      stated_errors = errors stated_errors;
+      key = errors (stated_errors // { identities.decryption = "/var/lib/age.txt"; });
+    };
+    expectation = {
+      stated_errors = [ ];
+      key = [ "field_excess" ];
+    };
+  }
+  {
+    name = "sops states no source of its own, since every setting states its own";
+    outcome = errors { encrypted_file = "${./machine.yaml}"; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "sops offers its realization in the channels root, early and probes";
+    outcome = attrNames yielded_outcome.interface.realization;
+    expectation = [
+      "early"
+      "probes"
+      "root"
+    ];
+  }
+  {
+    name = "one invocation of the preparation unseals every file and places every secret";
+    outcome = {
+      arguments = invocation_arguments placement;
+      program = program_name placement.program;
+    };
+    expectation = {
       arguments = [
+        "--sealing"
+        (elemAt (invocation_arguments placement) 1)
+        machine_sealing
+        "--secret"
+        machine_sealing
+        "mail/password"
+        "mail/password"
+        "0400"
+        "--secret"
+        machine_sealing
+        "home/alice/token"
+        "home/alice/token"
+        "0440"
+        "--private"
+        "home/alice"
+      ];
+      program = "place_secrets/bin/place_secrets";
+    };
+  }
+  {
+    name = "a secret of an account receives its owner in the transition";
+    outcome = map invocation_arguments root_work.phases.transition;
+    expectation = [
+      [
         "alice"
-        "/persist/age.txt"
-      ];
-      predecessors = [ "activation" ];
-    };
-  }
-  {
-    name = "a provision decrypts with the card unless a file of identities replaces it";
-    outcome = {
-      card = card_step.invocation.environment or { };
-      test = test_step.invocation.environment;
-    };
-    expectation = {
-      card = { };
-      test.PROVISIONING_IDENTITY_FILE = "/run/test_identity.txt";
-    };
-  }
-  {
-    name = "sops takes no identity of the remote shell by default";
-    outcome = filled.identities.remote_shell;
-    expectation = null;
-  }
-  {
-    name = "sops with an encrypted file and the identity of the decryption conforms";
-    outcome = errors stated;
-    expectation = [ ];
-  }
-  {
-    name = "sops without its encrypted file misses a field";
-    outcome = errors { identities.decryption = "/var/lib/age.txt"; };
-    expectation = [ "field_absence" ];
-  }
-  {
-    name = "sops without the identity of the decryption misses a field";
-    outcome = errors { encrypted_file = "/etc/secrets.yaml"; };
-    expectation = [ "field_absence" ];
-  }
-  {
-    name = "sops contributes to the hierarchy alone";
-    outcome = map (contribution: contribution.receiver.key) yielded.contributions;
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
-  }
-  {
-    name = "a secret of root is decrypted in the preparation of the runtime";
-    outcome = {
-      name = step_name preparation;
-      predecessors = step_predecessors preparation;
-    };
-    expectation = {
-      name = "secret mail/password";
-      predecessors = [
-        "runtime"
-        "mount"
-      ];
-    };
-  }
-  {
-    name = "a secret of an account is decrypted in the transition of the activation";
-    outcome = {
-      name = step_name transition;
-      predecessors = step_predecessors transition;
-    };
-    expectation = {
-      name = "secret token";
-      predecessors = [
-        "activation"
-        "mount"
-      ];
-    };
+        "/run/secrets/home/alice/token"
+        "/run/secrets/home/alice"
+      ]
+    ];
   }
   {
     name =
-      "the decryption names the file, the path, the destination,"
-      + " the owner by its identifier and the mode";
-    outcome = step_arguments preparation;
-    expectation = [
-      "/etc/secrets.yaml"
-      "[\"mail\"][\"password\"]"
-      "/run/secrets/mail/password"
-      "0:0"
-      "0400"
+      "a secret of an account opens with the key of its own file in a directory of the account"
+      + " ";
+    outcome = {
+      sealings = filter (argument: match "secrets_.*" argument != null) (
+        invocation_arguments account_placement
+      );
+      private = elemAt (invocation_arguments account_placement) (
+        length (invocation_arguments account_placement) - 1
+      );
+      ownership = invocation_arguments account_ownership;
+    };
+    expectation = {
+      sealings = [
+        machine_sealing
+        account_sealing
+        machine_sealing
+        machine_sealing
+        account_sealing
+      ];
+      private = "home/alice";
+      ownership = [
+        "alice"
+        "/run/secrets/home/alice/token"
+        "/run/secrets/home/alice/mail/token"
+        "/run/secrets/home/alice"
+      ];
+    };
+  }
+  {
+    name = "a secret whose name leaves its directory, or two secrets at one path, are refused";
+    outcome = {
+      escape = invalid_outcome [
+        {
+          name = "../etc/shadow";
+          owner = null;
+          mode = "0400";
+        }
+      ];
+      repetition_errors = invalid_outcome [
+        {
+          name = "token";
+          owner = null;
+          mode = "0400";
+        }
+        {
+          name = "token";
+          owner = null;
+          mode = "0440";
+        }
+      ];
+    };
+    expectation = {
+      escape = [ "../etc/shadow" ];
+      repetition_errors = [ "two secrets at /run/secrets/token" ];
+    };
+  }
+  {
+    name = "a secret below another secret is refused";
+    outcome = invalid_outcome [
+      {
+        name = "mail";
+        owner = null;
+        mode = "0400";
+      }
+      {
+        name = "mail/password";
+        owner = null;
+        mode = "0400";
+      }
     ];
+    expectation = [ "/run/secrets/mail" ];
   }
   {
-    name = "the decryption reads its age key from the identity of the decryption";
-    outcome = preparation.invocation.environment;
-    expectation.SOPS_AGE_KEY_FILE = "/var/lib/age.txt";
+    name = "sops that states hardware tokens where no token of the flavor decrypts is refused";
+    outcome = map (stated_error: stated_error.finding or null) (
+      (sops.implementation {
+        settings = filled;
+        dependencies = {
+          realizations.home = [ ];
+          realizations.secrets = secret_offers [
+            {
+              name = "token";
+              owner = null;
+              mode = "0400";
+            }
+          ];
+          tokens.hardware_token = { };
+        };
+      }).errors or [ ]
+    );
+    expectation = [ "none in tokens.hardware_token" ];
   }
   {
-    name = "sops hands the hierarchy its programs and the key setup";
-    outcome = map program_name hierarchy.programs;
-    expectation = [
-      "sops"
-      "age"
-      "ssh-to-age"
-      "sops-key-setup"
-    ];
+    name = "sops without hardware tokens and without a file of identities is refused";
+    outcome = map (stated_error: stated_error.finding or null) (
+      (sops.implementation {
+        settings = filling {
+          type = sops.settings;
+          value = { };
+        };
+        dependencies = {
+          realizations.home = [ ];
+          realizations.secrets = secret_offers [
+            {
+              name = "token";
+              owner = null;
+              mode = "0400";
+            }
+          ];
+          inherit tokens;
+        };
+      }).errors or [ ]
+    );
+    expectation = [ "neither" ];
   }
   {
-    name = "the key setup writes the key of age readable by its account alone";
-    outcome = head (split "\n" (readFile ../key_setup.sh));
-    expectation = "umask 0077";
+    name = "sops depends on the hardware tokens alone and knows none of their adapters";
+    outcome = {
+      hardware_token = sops.dependencies.tokens.hardware_token.element.port.key;
+      ports = attrNames sops.dependencies.tokens;
+    };
+    expectation = {
+      hardware_token = "flavors.(flavor).security.tokens.hardware_token";
+      ports = [ "hardware_token" ];
+    };
+  }
+  {
+    name = "the initramfs contains the sealed key of every file for an unlock from afar";
+    outcome = map (file: file.path) initramfs.files;
+    expectation = [ "/etc/cymenixos/sealings/${machine_sealing}" ];
+  }
+  {
+    name = "sops offers the root the program sops, for the owner who edits a file";
+    outcome = map program_name root_work.programs;
+    expectation = [ "sops" ];
   }
 ]

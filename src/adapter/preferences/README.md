@@ -13,7 +13,8 @@ entry of the user: the entry is put over the value of the flavor key by key, and
 states wins. Every bound role is an instance at `preferences.<user>.flavors.<flavor>.<role>`, such
 as `preferences.alice.flavors.desktop.applications.terminal.adapters.kitty`.
 
-The port receives the home of every user from its roles, every path below the home:
+The roles of every user offer its home in the channel `home` of the interface `linux`, every path
+below the home:
 
 - `programs`, the packages of the user;
 - `files`, each a path, a source and a mode, `links`, each a path and its target, and
@@ -21,12 +22,12 @@ The port receives the home of every user from its roles, every path below the ho
 - `session.variables`, the variables of the sessions of that user alone, each a name and a value,
   and `session.services`, the services of that user, `login`, which start at its first login, and
   `graphical_session`, which start once its graphical session runs;
-- `activation.steps`, the steps that run with the rights of the user after the placement of its
-  home, ordered by their predecessors;
+- `activation`, the invocations that run with the rights of the user after the placement of its
+  home, in the order of the list;
 - `persistence.directories` and `persistence.files`, the paths of the home that outlive a start of
   an ephemeral root.
 
 A user has nothing to implement, so the port has no adapter. The platform realizes the files, the
-links, the directories, the programs, the variables and the steps of every user in every flavor,
-as it realizes every flavor, and a port of the machine that needs the services or the persistence
-of every user reads them through a dependency of the place `type.reception`.
+links, the directories, the programs, the variables and the activation of every user in every flavor,
+as it realizes every flavor, and an adapter of the machine that needs the services or the persistence
+of every user reads them from the channel `home` through the dependency `type.realizations`.

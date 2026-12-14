@@ -1,19 +1,21 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling;
+  inherit (cymenixos) filling;
   inherit (builtins) filter head;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   card_instance = declared_instance { };
   declared_instance =
     card: applications:
     fixture.instance {
       applications = applications // {
         keys.card = {
-          adapter = "p11_kit";
+          adapter = [ "p11_kit" ];
         }
         // card;
       };
-      key = "keys.card";
+      key = "keys.card.adapters.p11_kit";
       alice = { };
       user = "alice";
     };
@@ -21,11 +23,11 @@ let
   argument_text = argument: argument.text;
   login_services =
     role_instance:
-    contribution.values [
+    cymenixos.linux.field_values [
       "session"
       "services"
       "login"
-    ] role_instance.contributions;
+    ] role_instance.realization.home;
   directory_arguments =
     role_instance:
     let
@@ -72,9 +74,11 @@ let
         entries.adapter = "p11_kit";
         dependencies = { inherit hardware_tokens; };
       };
-      services = contribution.values [ "session" "services" "login" ] (
-        fixture.implementation_values outcome
-      );
+      services = cymenixos.linux.field_values [
+        "session"
+        "services"
+        "login"
+      ] outcome.interface.realization.home;
     in
     map argument_text (head services).invocation.arguments;
   p11_kit =
@@ -134,7 +138,7 @@ in
   {
     name = "p11_kit names no provider without a hardware token that offers a module";
     outcome = token_arguments {
-      hardware_tokens.other.pkcs11_module = null;
+      hardware_tokens.spare.pkcs11_module = null;
     };
     expectation = [ "pkcs11:" ];
   }
@@ -142,7 +146,7 @@ in
     name = "the interface of p11_kit states its socket and the directory of forwarded cards";
     outcome = (card_instance { }).interface.sockets;
     expectation = {
-      local = "p11-kit/pkcs11";
+      local_path = "p11-kit/pkcs11";
       forwarding_directory = "p11-kit-remote";
     };
   }

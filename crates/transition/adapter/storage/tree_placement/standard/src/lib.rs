@@ -335,9 +335,9 @@ mod tests {
     #[test]
     fn a_signed_copy_of_another_image_differs_by_more_than_the_signature() {
         let image = image_factory(1);
-        let other = signed_image_factory(&image_factory(2));
+        let second_image = signed_image_factory(&image_factory(2));
 
-        let outcome = signature_difference_only(&image, &other);
+        let outcome = signature_difference_only(&image, &second_image);
 
         assert!(!outcome);
     }

@@ -7,8 +7,8 @@ use crate::action::Action;
 use crate::check::Check;
 use crate::color::Color;
 use crate::controller::Controller;
-use crate::controller_plan::ControllerPlan;
-use crate::controller_plan::parts::ControllerPlanParts;
+use crate::controller_configuration::ControllerConfiguration;
+use crate::controller_configuration::parts::ControllerConfigurationParts;
 use crate::device::Device;
 use crate::identity_match::IdentityMatch;
 use crate::look::Look;
@@ -55,16 +55,16 @@ impl Configuration {
         identity_device(IdentityMatch::Serial).or_else(|| identity_device(IdentityMatch::Name))
     }
 
-    pub fn try_illumination_plan(
+    pub fn try_illumination_configuration(
         &self,
         controller: &Controller,
         brightness: Percentage,
-    ) -> Result<ControllerPlan, Error> {
+    ) -> Result<ControllerConfiguration, Error> {
         let Some(device) = self.maybe_device(controller) else {
-            return Ok(ControllerPlan::default());
+            return Ok(ControllerConfiguration::default());
         };
         let resize_actions = Self::zone_actions(device, controller);
-        Self::try_look_plan(
+        Self::try_look_configuration(
             controller,
             device.illumination(),
             brightness,
@@ -72,13 +72,13 @@ impl Configuration {
         )
     }
 
-    pub fn try_dimming_plan(
+    pub fn try_dimming_configuration(
         &self,
         controller: &Controller,
         brightness: Percentage,
-    ) -> Result<ControllerPlan, Error> {
+    ) -> Result<ControllerConfiguration, Error> {
         let Some(device) = self.maybe_device(controller) else {
-            return Ok(ControllerPlan::default());
+            return Ok(ControllerConfiguration::default());
         };
         let resize_actions = Self::zone_actions(device, controller);
         let look = device.illumination();
@@ -87,31 +87,34 @@ impl Configuration {
             .and_then(|mode| mode.maybe_brightness_range())
             .is_some();
         if brightness_presence {
-            Self::try_look_plan(controller, look, brightness, resize_actions)
+            Self::try_look_configuration(controller, look, brightness, resize_actions)
         } else {
-            let parts = ControllerPlanParts {
+            let parts = ControllerConfigurationParts {
                 actions: resize_actions,
-                ..ControllerPlanParts::default()
+                ..ControllerConfigurationParts::default()
             };
-            Ok(ControllerPlan::from(parts))
+            Ok(ControllerConfiguration::from(parts))
         }
     }
 
-    pub fn try_darkness_plan(&self, controller: &Controller) -> Result<ControllerPlan, Error> {
+    pub fn try_darkness_configuration(
+        &self,
+        controller: &Controller,
+    ) -> Result<ControllerConfiguration, Error> {
         let darkness_look = self
             .maybe_device(controller)
             .and_then(|device| device.maybe_darkness());
         if let Some(look) = darkness_look {
-            return Self::try_look_plan(controller, look, Percentage::FULL, Vec::new());
+            return Self::try_look_configuration(controller, look, Percentage::FULL, Vec::new());
         }
         let maybe_mode_index = DARKNESS_MODE_NAMES
             .iter()
             .find_map(|name| controller.maybe_mode_index(name));
         let Some(mode_index) = maybe_mode_index else {
-            return Ok(ControllerPlan::default());
+            return Ok(ControllerConfiguration::default());
         };
         let Some(mode) = controller.modes().get(mode_index) else {
-            return Ok(ControllerPlan::default());
+            return Ok(ControllerConfiguration::default());
         };
         let mode_name = mode.name().to_owned();
         let settings = mode.darkness_settings();
@@ -124,12 +127,12 @@ impl Configuration {
             let colors = vec![Color::BLACK; led_count];
             actions.push(Action::ColorUpdate { colors });
         }
-        let parts = ControllerPlanParts {
+        let parts = ControllerConfigurationParts {
             actions,
             check: Some(Check::Darkness { mode_name }),
             absent_mode_name: None,
         };
-        Ok(ControllerPlan::from(parts))
+        Ok(ControllerConfiguration::from(parts))
     }
 
     fn zone_actions(device: &Device, controller: &Controller) -> Vec<Action> {
@@ -152,23 +155,23 @@ impl Configuration {
             .collect()
     }
 
-    fn try_look_plan(
+    fn try_look_configuration(
         controller: &Controller,
         look: &Look,
         brightness: Percentage,
         mut actions: Vec<Action>,
-    ) -> Result<ControllerPlan, Error> {
+    ) -> Result<ControllerConfiguration, Error> {
         let effect = look.effect();
         let Some(mode_index) = controller.maybe_mode_index(effect) else {
-            let parts = ControllerPlanParts {
+            let parts = ControllerConfigurationParts {
                 actions,
                 check: None,
                 absent_mode_name: Some(effect.to_owned()),
             };
-            return Ok(ControllerPlan::from(parts));
+            return Ok(ControllerConfiguration::from(parts));
         };
         let Some(mode) = controller.modes().get(mode_index) else {
-            return Ok(ControllerPlan::default());
+            return Ok(ControllerConfiguration::default());
         };
         let detour_presence = controller.mode_refresh() == ModeRefresh::Detour
             && controller
@@ -200,12 +203,12 @@ impl Configuration {
             actions.push(Action::ColorUpdate { colors });
         }
         let mode_name = mode.name().to_owned();
-        let parts = ControllerPlanParts {
+        let parts = ControllerConfigurationParts {
             actions,
             check: Some(Check::ActiveMode { mode_name }),
             absent_mode_name: None,
         };
-        Ok(ControllerPlan::from(parts))
+        Ok(ControllerConfiguration::from(parts))
     }
 }
 
@@ -305,13 +308,14 @@ mod tests {
         let configuration = configuration(vec![device(None, "Rainbow Wave")]);
         let controller = memory_controller("", ModeRefresh::Immediate);
 
-        let plan = configuration.try_illumination_plan(&controller, Percentage::FULL)?;
+        let controller_configuration =
+            configuration.try_illumination_configuration(&controller, Percentage::FULL)?;
 
         let settings = ModeSettings::from(ModeSettingsParts {
             brightness: Some(100),
             ..ModeSettingsParts::default()
         });
-        let expectation = ControllerPlan::from(ControllerPlanParts {
+        let expectation = ControllerConfiguration::from(ControllerConfigurationParts {
             actions: vec![
                 Action::ZoneResize {
                     zone_index: 0,
@@ -327,7 +331,7 @@ mod tests {
             }),
             absent_mode_name: None,
         });
-        assert_eq!(plan, expectation);
+        assert_eq!(controller_configuration, expectation);
         Ok(())
     }
 
@@ -350,10 +354,14 @@ mod tests {
         let configuration = configuration(vec![device(None, "Spectrum")]);
         let controller = memory_controller("", ModeRefresh::Immediate);
 
-        let plan = configuration.try_illumination_plan(&controller, Percentage::FULL)?;
+        let controller_configuration =
+            configuration.try_illumination_configuration(&controller, Percentage::FULL)?;
 
-        assert_eq!(plan.maybe_absent_mode_name(), Some("Spectrum"));
-        assert_eq!(plan.maybe_check(), None);
+        assert_eq!(
+            controller_configuration.maybe_absent_mode_name(),
+            Some("Spectrum")
+        );
+        assert_eq!(controller_configuration.maybe_check(), None);
         Ok(())
     }
 
@@ -362,9 +370,13 @@ mod tests {
         let configuration = configuration(vec![device(None, "Rainbow Wave")]);
         let controller = memory_controller("wireless:1", ModeRefresh::Detour);
 
-        let plan = configuration.try_illumination_plan(&controller, Percentage::FULL)?;
+        let controller_configuration =
+            configuration.try_illumination_configuration(&controller, Percentage::FULL)?;
 
-        let detour = plan.actions().get(1..3).map(<[Action]>::to_vec);
+        let detour = controller_configuration
+            .actions()
+            .get(1..3)
+            .map(<[Action]>::to_vec);
         let expectation = vec![
             Action::ModeUpdate {
                 mode_index: 0,
@@ -383,9 +395,9 @@ mod tests {
         let configuration = configuration(Vec::new());
         let controller = memory_controller("", ModeRefresh::Immediate);
 
-        let plan = configuration.try_darkness_plan(&controller)?;
+        let controller_configuration = configuration.try_darkness_configuration(&controller)?;
 
-        let expectation = ControllerPlan::from(ControllerPlanParts {
+        let expectation = ControllerConfiguration::from(ControllerConfigurationParts {
             actions: vec![Action::ModeUpdate {
                 mode_index: 0,
                 settings: ModeSettings::default(),
@@ -395,7 +407,7 @@ mod tests {
             }),
             absent_mode_name: None,
         });
-        assert_eq!(plan, expectation);
+        assert_eq!(controller_configuration, expectation);
         Ok(())
     }
 
@@ -404,9 +416,10 @@ mod tests {
         let configuration = configuration(vec![device(None, "Direct")]);
         let controller = memory_controller("", ModeRefresh::Immediate);
 
-        let plan = configuration.try_dimming_plan(&controller, Percentage::FULL)?;
+        let controller_configuration =
+            configuration.try_dimming_configuration(&controller, Percentage::FULL)?;
 
-        let expectation = ControllerPlan::from(ControllerPlanParts {
+        let expectation = ControllerConfiguration::from(ControllerConfigurationParts {
             actions: vec![Action::ZoneResize {
                 zone_index: 0,
                 size: 60,
@@ -414,7 +427,7 @@ mod tests {
             check: None,
             absent_mode_name: None,
         });
-        assert_eq!(plan, expectation);
+        assert_eq!(controller_configuration, expectation);
         Ok(())
     }
 }

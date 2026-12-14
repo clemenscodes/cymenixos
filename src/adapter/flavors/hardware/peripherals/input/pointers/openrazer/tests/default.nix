@@ -1,7 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    filter
+    attrNames
     head
     parseDrvName
     ;
@@ -11,7 +11,6 @@ let
   outcome = openrazer.implementation {
     node = { };
     settings = { };
-    contributions = [ ];
     dependencies = { };
     collection = { };
     entries = {
@@ -21,27 +20,21 @@ let
     manifest = { };
     context = { };
   };
-  receiver_key = contribution: contribution.receiver.key;
-  received_value =
-    key:
-    let
-      receiver_match =
-        contribution: receiver_key contribution == "flavors.(flavor).${key}";
-    in
-    (head (filter receiver_match outcome.contributions)).value;
-  devices = received_value "hardware.devices";
+  inherit (outcome.interface) realization;
+  received_value = channel: head realization.${channel};
+  devices = received_value "devices";
   rules_package = head devices.rules.derivations;
   build_text = rules_package.buildCommand;
   program_name = program: (parseDrvName program.name).name;
 in
 [
   {
-    name = "openrazer contributes to the device manager, the kernel and the hierarchy";
-    outcome = map receiver_key outcome.contributions;
+    name = "openrazer offers its realization in the channels devices, drivers and root";
+    outcome = attrNames realization;
     expectation = [
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).startup.kernel"
-      "flavors.(flavor).base.hierarchy"
+      "devices"
+      "drivers"
+      "root"
     ];
   }
   {
@@ -56,7 +49,7 @@ in
   }
   {
     name = "openrazer builds its drivers for the kernel of the flavor";
-    outcome = (received_value "startup.kernel").modules.sets;
+    outcome = (received_value "drivers").modules.sets;
     expectation = [ { path = [ "openrazer" ]; } ];
   }
   {
@@ -72,7 +65,7 @@ in
   }
   {
     name = "openrazer gives the flavor its daemon and Polychromatic";
-    outcome = map program_name (received_value "base.hierarchy").programs;
+    outcome = map program_name (received_value "root").programs;
     expectation = [
       "openrazer-daemon"
       "polychromatic"

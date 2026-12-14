@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     cost
-    presence
     type
     ;
   port = cymenixos.tree.ports.flavors.session.shell.prompt;
@@ -30,8 +29,8 @@ in
   }
   {
     name = "a flavor may leave the prompt of the shell out";
-    outcome = port.presence;
-    expectation = presence.option;
+    outcome = port.adapters.name;
+    expectation = "optional";
   }
   {
     name = "the prompt of the shell has no entries";
@@ -42,11 +41,6 @@ in
     name = "the prompt of the shell has no settings of its own";
     outcome = setting_errors { package = "starship"; };
     expectation = [ "field_excess" ];
-  }
-  {
-    name = "the prompt of the shell receives nothing";
-    outcome = port.reception;
-    expectation = null;
   }
   {
     name = "the interface of the prompt states its rendering";

@@ -4,7 +4,6 @@ let
   inherit (cymenixos)
     adapter
     concern
-    contribution
     ports
     structure
     type
@@ -18,16 +17,11 @@ let
     writeText
     ;
   inherit (lib) nameValuePair optional optionals;
-  inherit (cymenixos.ports) preferences;
   inherit (structure) field;
   platforms = {
     wayland = "wayland;xcb";
     x11 = "xcb";
   };
-  decorations = type.enumeration [
-    "presence"
-    "absence"
-  ];
   theme_variable = nameValuePair "QT_QPA_PLATFORMTHEME" "qt5ct";
   scaling_variable = nameValuePair "QT_AUTO_SCREEN_SCALE_FACTOR" "1";
   programs = [
@@ -49,10 +43,11 @@ in
 adapter {
   port = ports.flavors.appearance.toolkits;
   name = "qt";
-  receivers = [ preferences ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   settings = structure "qt" {
     style = field (type.option type.text) { default = null; };
-    window_decoration = field (type.option decorations) { default = null; };
+    window_decoration = field (type.option type.boolean) { default = null; };
   };
   implementation =
     {
@@ -134,7 +129,8 @@ adapter {
       style_variables = optional style_presence (
         nameValuePair "QT_STYLE_OVERRIDE" style
       );
-      decoration_variables = optional (window_decoration == "absence") (
+      decoration_absence = window_decoration != null && !window_decoration;
+      decoration_variables = optional decoration_absence (
         nameValuePair "QT_WAYLAND_DISABLE_WINDOWDECORATION" "1"
       );
     in
@@ -144,8 +140,8 @@ adapter {
         ++ theme_concern.errors
         ++ font_concern.errors
         ++ monospace_concern.errors;
-      contributions = [
-        (contribution preferences {
+      interface.realization.home = [
+        {
           inherit programs;
           files = [
             (settings_entry "qt5ct" settings_file)
@@ -157,7 +153,7 @@ adapter {
             ++ style_variables
             ++ decoration_variables
             ++ [ scaling_variable ];
-        })
+        }
       ];
     };
 }

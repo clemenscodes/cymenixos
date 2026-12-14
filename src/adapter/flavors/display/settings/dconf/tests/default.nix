@@ -44,13 +44,13 @@ let
         inherit value;
       }
     );
-  contributions =
+  realizations =
     value:
     (dconf.implementation {
       node = { };
       settings = fill value;
-    }).contributions;
-  hierarchy = value: (head (contributions value)).value;
+    }).interface.realization.root;
+  root_work = value: head (realizations value);
   stated_values = {
     default_values = {
       "org/gnome/desktop/interface" = {
@@ -59,7 +59,7 @@ let
       "org/gnome/desktop/sound".event-sounds = "false";
     };
   };
-  profile_text = (head (hierarchy stated_values).configuration_files).source;
+  profile_text = (head (root_work stated_values).configuration_files).source;
 in
 [
   {
@@ -68,15 +68,15 @@ in
     expectation = { };
   }
   {
-    name = "dconf contributes to the hierarchy of the base alone";
-    outcome = map (contribution: contribution.receiver.key) (contributions { });
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
+    name = "dconf offers the root of the interface linux alone";
+    outcome = dconf.realizations;
+    expectation = [ "root" ];
   }
   {
     name = "dconf installs itself and loads its modules for GIO";
     outcome = {
-      inherit (hierarchy { }) programs;
-      variables = (hierarchy { }).session_variables;
+      inherit (root_work { }) programs;
+      variables = (root_work { }).session_variables;
     };
     expectation = {
       programs = [
@@ -96,12 +96,12 @@ in
   }
   {
     name = "the profile of dconf is the file user of its directory";
-    outcome = (head (hierarchy { }).configuration_files).path;
+    outcome = (head (root_work { }).configuration_files).path;
     expectation = "/etc/dconf/profile/user";
   }
   {
     name = "the profile without defaults names an empty keyfile";
-    outcome = (head (hierarchy { }).configuration_files).source;
+    outcome = (head (root_work { }).configuration_files).source;
     expectation = "user-db:user\nfile-db:\n";
   }
   {

@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -14,40 +13,29 @@ let
     gnused
     lib
     mpd-mpris
+    procps
     writeShellApplication
     writeText
     ;
   inherit (lib)
+    escapeShellArg
     findFirst
     optional
     optionalString
     ;
-  inherit (ports) preferences;
   inherit (structure) field option_field;
   inherit (cymenixos.process) invocation;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
-  updates = type.enumeration [
-    "manual"
-    "automatic"
-  ];
   visualizer = structure "mpd visualizer" {
     format = field type.text { default = "44100:16:2"; };
   };
   library = structure "mpd library" {
-    update = field updates { default = "manual"; };
+    update_automation = field type.boolean { default = false; };
   };
   data_directory = ".config/mpd";
   template = readFile ./foreign_code/mpd.conf;
   visualizer_template = readFile ./foreign_code/visualizer.conf;
   output_template = readFile ./foreign_code/output.conf;
   outputs = {
-    pipewire = {
-      type = "pipewire";
-      name = "PipeWire";
-    };
     pulseaudio = {
       type = "pulse";
       name = "PulseAudio";
@@ -81,11 +69,8 @@ let
       visualizer_text = optionalString (settings.visualizer != null) (
         replaceStrings [ "@format@" ] [ settings.visualizer.format ] visualizer_template
       );
-      update_text = optionalString (
-        settings.library.update == "automatic"
-      ) "auto_update \"yes\"\n";
-      announcement_presence =
-        settings.announcement == "presence" && dependencies.discovery != null;
+      update_text = optionalString settings.library.update_automation "auto_update \"yes\"\n";
+      announcement_presence = settings.announcement && dependencies.discovery != null;
       announcement_text = optionalString (
         !announcement_presence
       ) "zeroconf_enabled \"no\"\n";
@@ -121,17 +106,35 @@ let
     name = "mpd_mpris";
     invocation = invocation "${mpd-mpris}/bin/mpd-mpris" [ "-no-instance" ];
   };
+  server_probe =
+    account:
+    let
+      program = writeShellApplication {
+        name = "mpd-probe";
+        runtimeInputs = [ procps ];
+        text = ''
+          pgrep --quiet --uid ${escapeShellArg account} --exact mpd
+        '';
+      };
+    in
+    {
+      name = "music_server";
+      invocation = invocation "${program}/bin/mpd-probe" [ ];
+      expectation = "mpd running for ${account}";
+    };
 in
 adapter {
   port = ports.flavors.applications.media.music.server;
   name = "mpd";
-  receivers = [ preferences ];
+  dependencies.directories = type.adapter ports.flavors.applications.files.directories;
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "mpd" {
     package = field type.derivation { default = packages.mpd; };
     visualizer = option_field visualizer;
     library = field library { default = { }; };
-    announcement = field presences { default = "presence"; };
-    media_control = field presences { default = "absence"; };
+    announcement = field type.boolean { default = true; };
+    media_control = field type.boolean { default = false; };
   };
   implementation =
     {
@@ -148,46 +151,41 @@ adapter {
       configuration = configuration_file library_directory settings dependencies;
       server = server_program package configuration;
       server_invocation = invocation "${server}/bin/music-server" [ ];
-      visualizer_interface =
-        if settings.visualizer == null then
-          null
-        else
-          { pipe = "$HOME/${data_directory}/fifo"; };
-      bridge_services = optional (
-        settings.media_control == "presence"
-      ) bridge_service;
+      bridge_services = optional settings.media_control bridge_service;
     in
     {
       interface = {
-        default = node.default_server == entries.adapter;
+        default_selection = node.default_server == entries.adapter;
         library.directory = library_directory;
         inherit socket;
-        visualizer = visualizer_interface;
       };
-      contributions = [
-        (contribution preferences {
-          programs = [ package ];
-          directories = [
-            { path = data_directory; }
-            { path = "${data_directory}/playlists"; }
-          ];
-          persistence.directories = [ data_directory ];
-          session = {
-            variables = [
-              {
-                name = "MPD_HOST";
-                value = socket;
-              }
+      interface.realization = {
+        home = [
+          {
+            programs = [ package ];
+            directories = [
+              { path = data_directory; }
+              { path = "${data_directory}/playlists"; }
             ];
-            services.login = [
-              {
-                name = "mpd";
-                invocation = server_invocation;
-              }
-            ]
-            ++ bridge_services;
-          };
-        })
-      ];
+            persistence.directories = [ data_directory ];
+            session = {
+              variables = [
+                {
+                  name = "MPD_HOST";
+                  value = socket;
+                }
+              ];
+              services.login = [
+                {
+                  name = "mpd";
+                  invocation = server_invocation;
+                }
+              ]
+              ++ bridge_services;
+            };
+            probes = [ (server_probe entries.user) ];
+          }
+        ];
+      };
     };
 }

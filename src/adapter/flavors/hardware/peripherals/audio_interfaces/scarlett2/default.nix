@@ -15,7 +15,7 @@ let
     writeTextDir
     ;
   inherit (lib) concatStrings optional;
-  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos) adapter ports;
   controls_program = writeShellApplication {
     name = "scarlett2-controls";
     runtimeInputs = [
@@ -25,12 +25,7 @@ let
     text = readFile ./controls.sh;
   };
   controls_path = "${controls_program}/bin/scarlett2-controls";
-  switch_states = {
-    absence = "off";
-    supply = "on";
-    inactivity = "off";
-    activity = "on";
-  };
+  switch_state = state: if state then "on" else "off";
   vendor_identifier = "1235";
   rule_line = matches: concatStringsSep ", " matches + "\n";
   control_requests =
@@ -43,8 +38,8 @@ let
       phantom_presence = controls.phantom_power != null;
       clip_presence = controls.clip_protection != null;
       gain_value = toString controls.gain_decibels;
-      phantom_value = switch_states.${controls.phantom_power};
-      clip_value = switch_states.${controls.clip_protection};
+      phantom_value = switch_state controls.phantom_power;
+      clip_value = switch_state controls.clip_protection;
       phantom_request = request "Phantom Power Capture Switch" phantom_value;
       gain_request = request "Gain Capture Volume" gain_value;
       clip_request = request "Safe Capture Switch" clip_value;
@@ -88,7 +83,8 @@ in
 adapter {
   port = ports.flavors.hardware.peripherals.audio_interfaces;
   name = "scarlett2";
-  receivers = [ ports.flavors.hardware.devices ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "devices" ];
   implementation =
     { node, ... }:
     let
@@ -98,10 +94,6 @@ adapter {
       rules = writeTextDir "lib/udev/rules.d/90-scarlett2.rules" rule_text;
     in
     {
-      contributions = [
-        (contribution ports.flavors.hardware.devices {
-          rules.derivations = [ rules ];
-        })
-      ];
+      interface.realization.devices = [ { rules.derivations = [ rules ]; } ];
     };
 }

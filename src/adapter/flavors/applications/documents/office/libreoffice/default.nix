@@ -2,19 +2,22 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
     type
     ;
   inherit (structure) field;
-  inherit (ports) preferences;
+  command = "libreoffice";
 in
 adapter {
   port = ports.flavors.applications.documents.office;
   name = "libreoffice";
-  receivers = [ preferences ];
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "libreoffice" {
     package = field type.derivation { default = packages.libreoffice; };
   };
@@ -26,14 +29,19 @@ adapter {
       ...
     }:
     {
-      interface.default = node.default_office_suite == entries.adapter;
-      interface.application = {
-        command = "libreoffice";
-        desktop_entry = "startcenter.desktop";
-        media_types = [ ];
+      interface = {
+        default_selection = node.default_office_suite == entries.adapter;
+        application = {
+          inherit command;
+          media_types = [ ];
+        };
+        realization = {
+          applications = {
+            inherit command;
+            desktop_entry = "startcenter.desktop";
+          };
+          home = [ { programs = [ settings.package ]; } ];
+        };
       };
-      contributions = [
-        (contribution preferences { programs = [ settings.package ]; })
-      ];
     };
 }

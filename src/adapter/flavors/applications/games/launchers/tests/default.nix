@@ -1,7 +1,6 @@
 { cymenixos }:
 let
-  inherit (cymenixos) type;
-  inherit (cymenixos.tree.ports.flavors) input;
+  inherit (builtins) attrNames;
   inherit (cymenixos.tree.ports.flavors.applications.games) launchers;
   marker_name = marker: marker.name;
 in
@@ -17,9 +16,8 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "the launchers of games read the keyboard of the flavor where it has one";
-    outcome =
-      launchers.dependencies.keyboard == type.option (type.adapter input.keyboard);
-    expectation = true;
+    name = "the port of the launchers of games depends on no port";
+    outcome = attrNames launchers.dependencies;
+    expectation = [ ];
   }
 ]

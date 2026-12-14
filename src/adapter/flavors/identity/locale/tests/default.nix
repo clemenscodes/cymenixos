@@ -14,8 +14,8 @@ in
 [
   {
     name = "the locale is an option of the flavor";
-    outcome = locale.presence.name;
-    expectation = "option";
+    outcome = locale.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the locale costs an activation";
@@ -73,7 +73,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the interface of the locale names every format, its paper and its archive";
+    name = "the interface of the locale names every format and its paper";
     outcome = map (entry: entry.variant) (
       type.errors {
         type = locale.interface;
@@ -91,10 +91,34 @@ in
             names = "de_DE.UTF-8";
           };
           paper = "a4";
-          archive = "/usr/lib/locale/locale-archive";
         };
       }
     );
     expectation = [ ];
+  }
+  {
+    name = "the interface of the locale knows no variable of a session, which Linux reads";
+    outcome = map (entry: entry.variant) (
+      type.errors {
+        type = locale.interface;
+        value = {
+          language_tag = "de_DE.UTF-8";
+          formats = {
+            time = "de_DE.UTF-8";
+            numerals = "de_DE.UTF-8";
+            currency = "de_DE.UTF-8";
+            measurement = "de_DE.UTF-8";
+            paper = "de_DE.UTF-8";
+            collation = "de_DE.UTF-8";
+            address = "de_DE.UTF-8";
+            telephone = "de_DE.UTF-8";
+            names = "de_DE.UTF-8";
+          };
+          paper = "a4";
+          session_variables = [ ];
+        };
+      }
+    );
+    expectation = [ "field_excess" ];
   }
 ]

@@ -8,10 +8,10 @@ let
     structure
     type
     ;
-  inherit (structure) field;
+  inherit (structure) field option_field;
   pickers = structure "selection pickers" {
     files = field type.text { };
-    lines = field type.text { };
+    lines = option_field type.text;
   };
 in
 port {
@@ -27,6 +27,7 @@ port {
   };
   interface = structure "selection interface" {
     pickers = field pickers { };
-    default = field type.boolean { default = false; };
+    program = field type.text { };
+    default_selector = field type.boolean { default = false; };
   };
 }

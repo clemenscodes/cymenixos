@@ -11,17 +11,13 @@ let
   inherit (structure) field option_field;
   inherit (cymenixos.appearance.structures) exception;
   inherit (ports.flavors.applications.files) directories;
-  visibilities = type.enumeration [
-    "display"
-    "concealment"
-  ];
   deletions = type.enumeration [
     "trash"
     "erasure"
   ];
   listing = structure "manager listing" {
-    hidden_files = field visibilities { default = "concealment"; };
-    link_targets = field visibilities { default = "display"; };
+    hidden_files = field type.boolean { default = false; };
+    link_targets = field type.boolean { default = true; };
   };
   shell = structure "manager shell" {
     binding = option_field type.text;
@@ -43,5 +39,5 @@ port {
     deletion = field deletions { default = "trash"; };
     shell = field shell { default = { }; };
   };
-  interface = cymenixos.linux.structures.applications.tool_interface;
+  interface = cymenixos.applications.structures.tool_interface;
 }

@@ -11,7 +11,6 @@ let
   inherit (cymenixos.packages)
     callPackage
     coreutils
-    kmod
     lib
     procps
     util-linux
@@ -23,20 +22,18 @@ let
     concatMapStrings
     genAttrs
     optional
-    optionals
     ;
   inherit (cymenixos)
     adapter
-    contribution
     crate_families
     permission
-    plan_file
     ports
     structure
     type
     ;
   inherit (structure) field list_field;
-  inherit (cymenixos.process) invocation program_step step;
+  inherit (cymenixos.process) invocation;
+  inherit (cymenixos.linux) invocation_program;
   allowlisted_openrgb = callPackage ./package { };
   service_account = "openrgb";
   state_directory = "/var/lib/OpenRGB";
@@ -72,7 +69,7 @@ let
     interval.milliseconds = 1000;
     time_bound.milliseconds = 60000;
   };
-  pause_step = step "lighting_pause" (invocation pause_path [ "absence" ]) {
+  pause_wait = invocation pause_path [ "absence" ] // {
     retry = pause_retry;
   };
   server = structure "openrgb server" {
@@ -125,13 +122,7 @@ let
     "--mode=0750"
     state_directory
   ];
-  state_step = program_step "lighting_state" install_program state_arguments [
-    "activation"
-  ];
-  bus_module_step =
-    program_step "lighting_bus_module" "${kmod}/bin/modprobe"
-      [ "i2c-dev" ]
-      [ "activation" ];
+  state_invocation = invocation install_program state_arguments;
   look_document =
     color: look:
     let
@@ -156,13 +147,13 @@ let
     darkness = palette.shadow;
   };
   serial_need = permission.need {
-    principal = permission.principal.service_identity service_account;
+    principal = permission.principal.service_account service_account;
     resource = permission.resources.lighting_controller;
     actions = [ "use" ];
     mechanisms = [ "device_rule" ];
   };
   bus_need = permission.need {
-    principal = permission.principal.service_identity service_account;
+    principal = permission.principal.service_account service_account;
     resource = permission.resources.inter_integrated_circuit_bus;
     actions = [ "use" ];
     mechanisms = [
@@ -174,15 +165,25 @@ in
 adapter {
   port = ports.flavors.hardware.peripherals.lighting;
   name = "openrgb";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.hardware.devices
-    ports.flavors.base.hierarchy
-    ports.flavors.virtualization.hypervisor
-    ports.flavors.services.task_scheduler
-    ports.flavors.security.authorization
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "devices"
+    "drivers"
+    "hypervisor"
+    "tasks"
+    "authorization"
+    "root"
   ];
+  required_realizations = [
+    "authorization"
+    "root"
+  ];
+  dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
   settings = structure "openrgb" {
+    appearance = field cymenixos.appearance.structures.exception {
+      default = { };
+    };
     package = field type.derivation { default = allowlisted_openrgb; };
     server = field server { default = { }; };
     detectors = list_field type.text;
@@ -202,7 +203,7 @@ adapter {
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
-        exception = node.appearance.theme;
+        exception = settings.appearance.theme;
         path = [
           "appearance"
           "theme"
@@ -234,11 +235,8 @@ adapter {
       settings_invocation = invocation install_program settings_arguments;
       passthrough_devices = settings.virtual_machines.devices;
       passthrough_presence = passthrough_devices != [ ];
-      settings_step = step "lighting_settings" settings_invocation {
-        predecessors = optional passthrough_presence "lighting_pause";
-      };
-      pause_steps = optional passthrough_presence pause_step;
-      server_steps = pause_steps ++ [ settings_step ];
+      pause_invocations = optional passthrough_presence pause_wait;
+      server_invocations = pause_invocations ++ [ settings_invocation ];
       guest_hook = {
         name = "lighting";
         devices = passthrough_devices;
@@ -263,14 +261,15 @@ adapter {
         state_directory
       ];
       server_invocation = invocation setpriv_program server_arguments;
-      server_plan = plan_file.executable "lighting-server" {
-        steps = server_steps;
+      server_program = invocation_program.executable {
+        name = "lighting-server";
+        invocations = server_invocations;
         handoff = server_invocation;
       };
       server_service = {
         name = "openrgb";
         log.name = "openrgb";
-        invocation = invocation "${server_plan}" [ ];
+        invocation = invocation server_program [ ];
       };
       bus_devices = peripheral_component_interconnect_devices;
       serial_devices = universal_serial_bus_devices;
@@ -284,8 +283,7 @@ adapter {
       serial_needs = optional serial_presence serial_need;
       bus_needs = optional bus_presence bus_need;
       needs = serial_needs ++ bus_needs;
-      bus_steps = optionals bus_presence [ bus_module_step ];
-      transition_steps = [ state_step ] ++ bus_steps;
+      bus_modules = optional bus_presence "i2c-dev";
       local_server = {
         host = server_host;
         inherit (settings.server) port;
@@ -329,46 +327,41 @@ adapter {
     in
     {
       inherit (theme_concern) errors;
-      interface.commands = {
-        status = client_command "status";
-        toggle = client_command "toggle";
-        brightness = client_command "brightness";
+      interface = {
+        commands = {
+          status = client_command "status";
+          toggling = client_command "toggle";
+          brightness = client_command "brightness";
+        };
+        realization = {
+          services = [ { services = [ server_service ]; } ];
+          devices = [ { rules.derivations = [ rules ]; } ];
+          drivers = [ { modules.start = bus_modules; } ];
+          hypervisor = [ { hooks = optional passthrough_presence guest_hook; } ];
+          tasks = [ { tasks = scheduled_tasks; } ];
+          authorization = [ { inherit needs; } ];
+          root = [
+            {
+              programs = [
+                openrgb
+                client
+              ];
+              service_accounts = [
+                {
+                  name = service_account;
+                  home = state_directory;
+                }
+              ];
+              configuration_files = [
+                {
+                  path = configuration_path;
+                  source = "${client_configuration}";
+                }
+              ];
+              phases.transition = [ state_invocation ];
+            }
+          ];
+        };
       };
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = [ server_service ];
-        })
-        (contribution ports.flavors.hardware.devices {
-          rules.derivations = [ rules ];
-        })
-        (contribution ports.flavors.virtualization.hypervisor {
-          hooks = optional passthrough_presence guest_hook;
-        })
-        (contribution ports.flavors.services.task_scheduler {
-          tasks = scheduled_tasks;
-        })
-        (contribution ports.flavors.security.authorization {
-          inherit needs;
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [
-            openrgb
-            client
-          ];
-          service_accounts = [
-            {
-              name = service_account;
-              home = state_directory;
-            }
-          ];
-          configuration_files = [
-            {
-              path = configuration_path;
-              source = "${client_configuration}";
-            }
-          ];
-          steps.transition = transition_steps;
-        })
-      ];
     };
 }

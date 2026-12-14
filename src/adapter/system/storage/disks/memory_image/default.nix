@@ -1,5 +1,9 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.type) realizations;
+  bootloader_channel = cymenixos.linux.structures.channels.bootloader;
+  bootloader_work =
+    dependencies: (builtins.head dependencies.realizations.bootloader).value;
   inherit (builtins) concatStringsSep;
   inherit (cymenixos)
     adapter
@@ -10,7 +14,7 @@ let
     ;
   inherit (packages) callPackage lib pkgsStatic;
   inherit (lib) escapeShellArg optional;
-  image_writer = linux.image_writer { inherit cymenixos; };
+  image_writer = cymenixos.tree.families."system/storage/disks/image_writer";
   archive_file = "memory.tar";
   root_format = "squashfs";
   medium_name = "memory_archive";
@@ -21,22 +25,23 @@ let
       expectation = "a root file system the memory image writes, ${root_format}";
       finding = file_system.format;
     };
-  table_error =
-    table:
+  medium_error =
+    medium:
     error.mismatch.type {
       path = [ "adapter" ];
-      expectation = "a root in a pool of the memory";
-      finding = "a pool of the table ${table}";
+      expectation = "a root in a pool of the medium ${medium_name}";
+      finding = "a pool of the medium ${medium}";
     };
   format_text =
     {
       stated_root,
-      hierarchy,
+      kernel,
+      initramfs_image,
       flavor,
     }:
     let
       root_file = "$archive${stated_root.pool.identifier}/${stated_root.partition.identifier}";
-      parameters = escapeShellArg (concatStringsSep " " hierarchy.parameters);
+      parameters = escapeShellArg (concatStringsSep " " kernel.parameters);
     in
     ''
       capacity="$2"
@@ -47,8 +52,8 @@ let
       (cd "$archive" && find . -print0 | cpio --quiet --null --create --format=newc --owner=0:0) \
         > root.cpio
       rm --recursive "$archive"
-      cp ${hierarchy.kernel} image/kernel
-      cp ${hierarchy.initramfs} image/initrd
+      cp ${kernel.image} image/kernel
+      cp ${initramfs_image} image/initrd
       chmod u+w image/initrd
       truncate --size=%4 image/initrd
       cat root.cpio >> image/initrd
@@ -72,17 +77,18 @@ let
     { dependencies, ... }:
     let
       inherit (dependencies)
-        bootloader
         disks
         flavors
-        hierarchies
+        kernels
+        initramfs
         ;
+      bootloader = bootloader_work dependencies;
       stated_root = image_writer.root dependencies;
       inherit (stated_root) pool file_system;
       flavor = flavors.settings.default_flavor;
       format_errors =
         optional (file_system.format != root_format) (format_error file_system)
-        ++ optional (pool.table != "memory") (table_error pool.table);
+        ++ optional (pool.medium != medium_name) (medium_error pool.medium);
       errors = image_writer.errors {
         inherit stated_root format_errors;
         medium_errors = [ ];
@@ -101,12 +107,13 @@ let
           archive="$PWD/archive"
         ''
         + image_writer.text {
-          inherit dependencies;
+          inherit dependencies bootloader;
           boot_root = "$medium";
           boot_location = linux.boot_menu.location bootloader.files.mount_point;
           format_text = format_text {
             inherit stated_root flavor;
-            hierarchy = hierarchies.${flavor};
+            kernel = kernels.${flavor};
+            initramfs_image = initramfs.${flavor}.image;
           };
         }
       );
@@ -122,5 +129,7 @@ in
 adapter {
   port = ports.system.storage.disks;
   name = "memory_image";
+  dependencies.realizations.bootloader = realizations "bootloader" bootloader_channel;
+  kernel_interfaces = [ "linux" ];
   implementation = memory_image;
 }

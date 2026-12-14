@@ -4,6 +4,7 @@ let
     attrValues
     concatMap
     concatStringsSep
+    elem
     filter
     fromJSON
     head
@@ -13,23 +14,28 @@ let
     toString
     ;
   inherit (packages)
-    brightnessctl
     callPackage
     coreutils
     lib
     libnotify
     libappindicator-gtk3
     libdbusmenu-gtk3
+    procps
     wl-clipboard
     writeShellApplication
     writeText
     wtype
-    xdg-utils
     ;
-  inherit (lib) fixedWidthNumber getAttrFromPath optional;
+  inherit (lib)
+    escapeShellArg
+    fixedWidthNumber
+    getAttrFromPath
+    getExe
+    optional
+    optionals
+    ;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
@@ -38,6 +44,7 @@ let
     ;
   inherit (structure) field;
   inherit (ports.flavors.session) desktop;
+  inherit (ports.flavors) applications hardware;
   inherit (cymenixos.process.structures) duration;
   default_configuration = {
     name = "cymenix";
@@ -47,7 +54,6 @@ let
     graphics_load = field type.boolean { default = false; };
     keyboard_switch = field type.boolean { default = false; };
     lighting = field type.boolean { default = false; };
-    key_lights = field type.boolean { default = false; };
   };
   widgets_template = readFile ./foreign_code/cymenix/Widgets.qml;
   boolean_text = value: if value then "true" else "false";
@@ -58,13 +64,13 @@ let
         "@graphics_load@"
         "@keyboard_switch@"
         "@lighting@"
-        "@key_lights@"
+        "@audio@"
       ]
       [
         (boolean_text stated_widgets.graphics_load)
         (boolean_text stated_widgets.keyboard_switch)
         (boolean_text stated_widgets.lighting)
-        (boolean_text stated_widgets.key_lights)
+        (boolean_text stated_widgets.audio)
       ]
       widgets_template;
   duration_field =
@@ -82,7 +88,6 @@ let
     graphics_load = duration_field 5000;
     keyboard_switch = duration_field 1000;
     lighting = duration_field 5000;
-    key_lights = duration_field 5000;
   };
   integer_field = value: field type.integer { default = value; };
   bar_geometry = structure "quickshell bar geometry" {
@@ -107,18 +112,39 @@ let
   launcher = structure "quickshell launcher" {
     icon = field type.text { default = "start-here"; };
   };
+  inherit (cymenixos.linux.structures) channels;
+  protocols = structure "quickshell protocols" {
+    control =
+      field (type.list cymenixos.linux.structures.desktop.control_protocols)
+        {
+          default = [ "hyprland_socket" ];
+        };
+    audio = field channels.audio.fields.protocols.type {
+      default = [ "pipewire" ];
+    };
+  };
+  audio_error =
+    protocol:
+    cymenixos.error.mismatch.type {
+      path = [
+        "configuration"
+        "protocols"
+        "audio"
+      ];
+      expectation = "a sound server of the protocol ${protocol}, which quickshell speaks";
+      finding = "a sound server without it";
+    };
+  offer_protocols = offer: offer.value.protocols;
   configuration = structure "quickshell configuration" {
     name = field type.text { default = default_configuration.name; };
     directory = field type.text { default = default_configuration.directory; };
-    notification_service = field (type.enumeration [
-      "presence"
-      "absence"
-    ]) { default = "presence"; };
+    notification_service = field type.boolean { default = true; };
     widgets = field widgets { default = { }; };
     intervals = field intervals { default = { }; };
     geometry = field geometry { default = { }; };
     animation = field animation { default = { }; };
     launcher = field launcher { default = { }; };
+    protocols = field protocols { default = { }; };
   };
   default_look = fromJSON (readFile ./foreign_code/default_look.json);
   hour_cycle_formats = {
@@ -250,13 +276,54 @@ let
       loads = filter load_presence (attrValues graphics);
     in
     if loads == [ ] then null else (head loads).commands.load;
+  notification_probe =
+    cymenixos.tree.families."flavors/session/desktop/notification_probe";
+  probe = name: program: expectation: {
+    inherit name expectation;
+    invocation = process.invocation (getExe program) [ ];
+  };
+  panel_probes =
+    account: configuration_name: service_presence:
+    let
+      account_text = escapeShellArg account;
+      panel_pattern = "quickshell.*${configuration_name}";
+      panel_program = writeShellApplication {
+        name = "quickshell-panel-probe";
+        runtimeInputs = [ procps ];
+        text = ''
+          pgrep --quiet --uid ${account_text} --full ${escapeShellArg panel_pattern}
+        '';
+      };
+    in
+    [ (probe "panel" panel_program "quickshell running for ${account}") ]
+    ++ optionals service_presence (
+      notification_probe.probes {
+        inherit account;
+        service_name = "panel";
+        owner_pattern = panel_pattern;
+      }
+    );
 in
 adapter {
   port = desktop.panel;
   name = "quickshell";
-  receivers = [
-    desktop
-    ports.preferences
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    applications = {
+      dictation = type.option (type.adapter applications.dictation);
+      opening = type.option (type.adapter applications.associations.opening);
+    };
+    hardware = {
+      graphics = type.map (type.adapter hardware.graphics);
+      keyboards = type.map (type.adapter hardware.peripherals.input.keyboards);
+      lighting = type.map (type.adapter hardware.peripherals.lighting);
+    };
+    realizations.audio = type.realizations "audio" channels.audio;
+  };
+  realizations = [
+    "desktop"
+    "home"
+    "notifications"
   ];
   settings = structure "quickshell" {
     package = field type.derivation { default = packages.quickshell; };
@@ -267,11 +334,15 @@ adapter {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
       inherit (settings) package;
       inherit (settings.configuration) name;
+      probes =
+        panel_probes entries.user name
+          settings.configuration.notification_service;
       concern =
         port: interface: path:
         cymenixos.concern {
@@ -345,7 +416,20 @@ adapter {
       power_menu_file = writeText "PowerMenu.qml" (
         power_menu_text login_actions node.power_menu.lock
       );
-      inherit (dependencies) audio dictation hardware;
+      inherit (dependencies) audio;
+      light = dependencies.night_light;
+      inherit (dependencies) backlight;
+      battery_device =
+        if dependencies.battery == null then null else dependencies.battery.device;
+      backlight_commands =
+        if backlight == null then
+          null
+        else
+          {
+            inherit (backlight.commands) level setting;
+          };
+      inherit (dependencies.applications) dictation opening;
+      link_program = if opening == null then null else opening.program;
       inherit (cymenixos.selection) default_interface;
       mail_client = default_interface dependencies.mail.clients;
       client_command =
@@ -364,12 +448,19 @@ adapter {
           audio.mixer.command;
       dictation_status =
         if dictation == null then null else invocation_command dictation.status;
-      keyboard = default_interface hardware.keyboards;
+      keyboard = default_interface dependencies.hardware.keyboards;
       keyboard_profiles =
         if keyboard == null then null else keyboard.commands.profiles;
-      lighting = default_interface hardware.lighting;
-      lighting_commands = if lighting == null then null else lighting.commands;
-      load_command = graphics_load hardware.graphics;
+      lighting = default_interface dependencies.hardware.lighting;
+      lighting_commands =
+        if lighting == null then
+          null
+        else
+          {
+            inherit (lighting.commands) status brightness;
+            toggle = lighting.commands.toggling;
+          };
+      load_command = graphics_load dependencies.hardware.graphics;
       clock_locale = if region == null then null else region.formats.time;
       hour_cycle = if region == null then null else region.clock.hour_cycle;
       cycle_time =
@@ -380,7 +471,7 @@ adapter {
         graphics_load = widgets.graphics_load && load_command != null;
         keyboard_switch = widgets.keyboard_switch && keyboard_profiles != null;
         lighting = widgets.lighting && lighting_commands != null;
-        inherit (widgets) key_lights;
+        audio = audio != null;
       };
       widgets_file = writeText "Widgets.qml" (widgets_text stated_widgets);
       panel_settings = {
@@ -388,14 +479,33 @@ adapter {
           power_menu = chord_text node.chords.power_menu;
           night_light.reset = chord_text node.night_light.chords.reset;
         };
-        night_light = { inherit (node.night_light) temperature brightness; };
+        night_light =
+          if light == null then
+            null
+          else
+            {
+              inherit (light) temperature brightness commands;
+            };
+        backlight = backlight_commands;
+        battery = node.battery // {
+          device = battery_device;
+        };
         inherit (node)
-          battery
           temperature
           power_supply
           taskbar
-          notifications
           ;
+        notifications = node.notifications // {
+          position = {
+            horizontal = node.notifications.position.horizontal_alignment;
+            vertical = node.notifications.position.vertical_alignment;
+          };
+          expiry = {
+            low = node.notifications.expiry.low_urgency;
+            normal = node.notifications.expiry.normal_urgency;
+            critical = node.notifications.expiry.critical_urgency;
+          };
+        };
         clock = node.clock // {
           time = clock_time;
           locale = clock_locale;
@@ -408,7 +518,7 @@ adapter {
         };
         keyboards.profiles = keyboard_profiles;
         lighting = lighting_commands;
-        links.program = "${xdg-utils}/bin/xdg-open";
+        links.program = link_program;
         inherit (configuration) intervals launcher;
         dictation.status = dictation_status;
       };
@@ -425,11 +535,23 @@ adapter {
           ;
       };
       directory = if cymenix_presence then "${cymenix_directory}" else own_directory;
-      inherit (dependencies.mail) synchronizers;
-      synchronizer = cymenixos.selection.default_interface synchronizers;
-      mailbox_directory =
-        if synchronizer == null then "" else synchronizer.mailbox_directory;
-      mail_count = callPackage ./mail_count { inherit mailbox_directory; };
+      synchronization_mailbox = synchronization: {
+        directory = synchronization.mailbox_directory;
+        inherit (synchronization) announcement;
+      };
+      received_mailboxes = map synchronization_mailbox (
+        attrValues dependencies.mail.synchronization
+      );
+      silent_mailbox = mailbox: mailbox // { announcement = null; };
+      mailboxes =
+        if service_presence then
+          received_mailboxes
+        else
+          map silent_mailbox received_mailboxes;
+      mail_count = callPackage ./mail_count {
+        inherit mailboxes;
+        inherit (notification_service) sender;
+      };
       shell_command = "${package}/bin/qs";
       request = target: "${shell_command} -c ${name} ipc call ${target} toggle";
       night_light =
@@ -437,49 +559,49 @@ adapter {
       binding = chord: command: repetition: {
         inherit chord command repetition;
       };
-      request_binding =
-        chord: target: binding chord (request target) "single_activation";
-      level_binding =
-        chord: function: binding chord (night_light function) "repeated_activation";
-      switch_binding =
-        chord: function: binding chord (night_light function) "single_activation";
+      request_binding = chord: target: binding chord (request target) false;
+      level_binding = chord: function: binding chord (night_light function) true;
+      switch_binding = chord: function: binding chord (night_light function) false;
       inherit (node) chords;
       night_light_chords = node.night_light.chords;
       night_light_reset = writeShellApplication {
         name = "night-light-reset";
         text = ''
           if ! ${night_light "reset"}; then
-            hyprctl hyprsunset identity
-            hyprctl hyprsunset gamma 100
+            ${light.commands.identity}
+            ${light.commands.brightness} 100
           fi
         '';
       };
       reset_binding =
         binding night_light_chords.reset "${night_light_reset}/bin/night-light-reset"
-          "single_activation";
+          false;
+      light_presence = light != null;
+      light_bindings = optionals light_presence [
+        (level_binding night_light_chords.brightness.increment "brighter")
+        (level_binding night_light_chords.brightness.decrement "darker")
+        (level_binding night_light_chords.temperature.decrement "warmer")
+        (level_binding night_light_chords.temperature.increment "cooler")
+        (switch_binding night_light_chords.warmth "toggleWarm")
+      ];
+      reset_bindings = optional light_presence reset_binding;
       bindings = [
         (request_binding chords.launcher "launcher")
         (request_binding chords.power_menu "powermenu")
         (request_binding chords.notification_center "notifs")
         (request_binding chords.emoji_picker "emoji")
-        (level_binding night_light_chords.brightness.increase "brighter")
-        (level_binding night_light_chords.brightness.decrease "darker")
-        (level_binding night_light_chords.temperature.decrease "warmer")
-        (level_binding night_light_chords.temperature.increase "cooler")
-        (switch_binding night_light_chords.warmth "toggleWarm")
-        (switch_binding night_light_chords.display "displayOff")
-        reset_binding
-      ];
+      ]
+      ++ light_bindings
+      ++ [ (switch_binding night_light_chords.display "displayOff") ]
+      ++ reset_bindings;
       key_bindings = filter chord_presence bindings;
       shell_arguments = [
         "-c"
         name
       ];
-      cursor_arguments = [
-        "XCURSOR_THEME=${cursor.name}"
-        "XCURSOR_SIZE=${toString cursor.size}"
-        shell_command
-      ];
+      variable_assignment = variable: "${variable.name}=${variable.value}";
+      cursor_assignments = map variable_assignment cursor.session_variables;
+      cursor_arguments = cursor_assignments ++ [ shell_command ];
       shell_invocation =
         if cursor == null then
           process.invocation shell_command shell_arguments
@@ -497,7 +619,6 @@ adapter {
         package
         libappindicator-gtk3
         libdbusmenu-gtk3
-        brightnessctl
         wtype
         wl-clipboard
         mail_count
@@ -518,22 +639,47 @@ adapter {
         region_concern
       ];
       concern_errors = stated_concern: stated_concern.errors;
-      service_presence = configuration.notification_service == "presence";
+      service_presence = configuration.notification_service;
       notification_service = {
         sender = "${libnotify}/bin/notify-send";
       };
+      center_presence = dependencies.notifications != null;
+      served_protocols = concatMap offer_protocols dependencies.realizations.audio;
+      protocol_absence = protocol: !(elem protocol served_protocols);
+      absent_protocols = filter protocol_absence configuration.protocols.audio;
+      audio_errors = optionals (dependencies.audio != null) (
+        map audio_error absent_protocols
+      );
+      service_errors = optional (service_presence && center_presence) (
+        cymenixos.error.collision.notification_service {
+          path = [
+            "configuration"
+            "notification_service"
+          ];
+          inherit (desktop.notifications) key;
+        }
+      );
     in
     {
-      errors = concatMap concern_errors concerns;
+      errors = concatMap concern_errors concerns ++ service_errors ++ audio_errors;
       interface = {
         notifications = if service_presence then notification_service else null;
-        tray = "presence";
+        tray = true;
+        inherit key_bindings;
+        realization = {
+          desktop = [ { control_protocols = configuration.protocols.control; } ];
+          home = [
+            {
+              inherit
+                programs
+                files
+                session
+                probes
+                ;
+            }
+          ];
+          notifications = optional service_presence notification_service;
+        };
       };
-      contributions = [
-        (contribution desktop { inherit key_bindings; })
-        (contribution ports.preferences {
-          inherit programs files session;
-        })
-      ];
     };
 }

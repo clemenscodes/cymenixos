@@ -4,10 +4,9 @@ let
   inherit (core) generation process;
   inherit (core.module_system) type;
   inherit (generation.structures) account_record privileged_program;
-  root_mount = process.invocation "/bin/mount" [ "/dev/vda" ];
-  step_errors = type.errors {
-    type = process.structures.step;
-    value = process.step "root" (process.invocation "/bin/mount" [ ]) { };
+  phase_errors = type.errors {
+    type = generation.structures.activation_phases;
+    value.start = [ (process.invocation "/bin/mount" [ "/dev/vda" ]) ];
   };
 in
 [
@@ -25,25 +24,22 @@ in
     ];
   }
   {
-    name = "a step states its name, its invocation and its declaration";
-    outcome = process.step "root" root_mount { predecessors = [ "devices" ]; };
-    expectation = {
-      name = "root";
-      invocation = {
-        program = "/bin/mount";
-        arguments = [
-          {
-            variant = "text";
-            text = "/dev/vda";
-          }
-        ];
-      };
-      predecessors = [ "devices" ];
-    };
+    name = "every phase of an activation is a list of invocations";
+    outcome = attrNames generation.structures.activation_phases.fields;
+    expectation = [
+      "boot"
+      "completion"
+      "home_activation"
+      "preparation"
+      "provisioning"
+      "signature"
+      "start"
+      "transition"
+    ];
   }
   {
-    name = "a step conforms to the structure of a step";
-    outcome = step_errors;
+    name = "a phase of invocations conforms to the structure of the phases";
+    outcome = phase_errors;
     expectation = [ ];
   }
   {

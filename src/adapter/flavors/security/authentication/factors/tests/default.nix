@@ -16,8 +16,8 @@ in
   }
   {
     name = "a factor is an option of its flavor";
-    outcome = factors.presence.name;
-    expectation = "option";
+    outcome = factors.adapters.name;
+    expectation = "multiple";
   }
   {
     name = "a factor costs an activation";

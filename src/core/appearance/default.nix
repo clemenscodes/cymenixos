@@ -1,6 +1,7 @@
 { module_system }:
 let
   inherit (builtins)
+    attrNames
     attrValues
     concatMap
     elem
@@ -9,16 +10,13 @@ let
     length
     listToAttrs
     replaceStrings
+    substring
     ;
   inherit (module_system) adapter structure type;
   inherit (structure) field;
   mode = type.enumeration [
     "dark_mode"
     "light_mode"
-  ];
-  presences = type.enumeration [
-    "presence"
-    "absence"
   ];
   palette_colors = [
     "background"
@@ -88,8 +86,8 @@ let
     corner_radius = option_field type.integer;
   };
   font_features = structure "font features" {
-    ligatures = field presences { };
-    icons = field presences { };
+    ligatures = field type.boolean { };
+    icons = field type.boolean { };
   };
   font = structure "font" {
     family = field type.text { };
@@ -101,25 +99,23 @@ let
   font_settings = structure "font settings" {
     size = field type.integer { default = 12; };
   };
-  presence_option = option_field presences;
+  omissible_field =
+    nested_structure: field (type.option nested_structure) { default = { }; };
   font_exception = structure "font exception" {
-    presence = presence_option;
     family = option_field type.text;
     size = option_field type.integer;
   };
   fonts_exception = structure "fonts exception" {
-    text = structure_field font_exception;
-    monospace = structure_field font_exception;
-    symbols = structure_field font_exception;
-    serif = structure_field font_exception;
+    text = omissible_field font_exception;
+    monospace = omissible_field font_exception;
+    symbols = omissible_field font_exception;
+    serif = omissible_field font_exception;
   };
   cursor_exception = structure "cursor exception" {
-    presence = presence_option;
     name = option_field type.text;
     size = option_field type.integer;
   };
   icons_exception = structure "icons exception" {
-    presence = presence_option;
     name = option_field type.text;
   };
   state_exception_fields = named_fields option_color state_colors;
@@ -146,16 +142,15 @@ let
     }
   );
   theme_exception = structure "theme exception" {
-    presence = presence_option;
     name = option_field type.text;
     mode = option_field mode;
     palette = structure_field palette_exception;
     shape = structure_field shape;
   };
   exception = structure "appearance exception" {
-    theme = structure_field theme_exception;
-    cursor = structure_field cursor_exception;
-    icons = structure_field icons_exception;
+    theme = omissible_field theme_exception;
+    cursor = omissible_field cursor_exception;
+    icons = omissible_field icons_exception;
     fonts = structure_field fonts_exception;
   };
   placeholder = name: "@${name}@";
@@ -209,6 +204,54 @@ let
   palette_text =
     palette: template:
     replaceStrings palette_placeholders (palette_values palette) template;
+  hexadecimal_digits = {
+    "0" = 0;
+    "1" = 1;
+    "2" = 2;
+    "3" = 3;
+    "4" = 4;
+    "5" = 5;
+    "6" = 6;
+    "7" = 7;
+    "8" = 8;
+    "9" = 9;
+    a = 10;
+    b = 11;
+    c = 12;
+    d = 13;
+    e = 14;
+    f = 15;
+    A = 10;
+    B = 11;
+    C = 12;
+    D = 13;
+    E = 14;
+    F = 15;
+  };
+  digit_value = color: position: hexadecimal_digits.${substring position 1 color};
+  channel =
+    color: position:
+    digit_value color position * 16 + digit_value color (position + 1);
+  channel_distance =
+    first: second: position:
+    let
+      difference = channel first position - channel second position;
+    in
+    difference * difference;
+  color_distance =
+    first: second:
+    channel_distance first second 1
+    + channel_distance first second 3
+    + channel_distance first second 5;
+  nearest_color =
+    colors: color:
+    let
+      names = attrNames colors;
+      distance = name: color_distance color colors.${name};
+      nearer_name =
+        nearest: name: if distance name < distance nearest then name else nearest;
+    in
+    foldl' nearer_name (head names) names;
   distinct_addition =
     values: value: if elem value values then values else values ++ [ value ];
   shared_interface =
@@ -246,8 +289,8 @@ in
 {
   inherit
     mode
-    presences
     palette_text
+    nearest_color
     shared_interface
     font_adapter
     ;

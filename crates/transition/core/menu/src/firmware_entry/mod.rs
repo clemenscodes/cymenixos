@@ -3,23 +3,23 @@ pub mod parts;
 use core::fmt;
 
 use crate::boot_entry::BootEntry;
-use crate::boot_number::BootNumber;
+use crate::boot_index::BootIndex;
 use parts::FirmwareEntryParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FirmwareEntry {
-    boot_number: BootNumber,
+    boot_index: BootIndex,
     boot_entry: BootEntry,
 }
 
 impl From<FirmwareEntryParts> for FirmwareEntry {
     fn from(parts: FirmwareEntryParts) -> Self {
         let FirmwareEntryParts {
-            boot_number,
+            boot_index,
             boot_entry,
         } = parts;
         Self {
-            boot_number,
+            boot_index,
             boot_entry,
         }
     }
@@ -31,7 +31,7 @@ impl fmt::Display for FirmwareEntry {
         write!(
             formatter,
             "{} {} {} {} {} {parameters}",
-            self.boot_number,
+            self.boot_index,
             self.boot_entry.flavor(),
             self.boot_entry.ordinal(),
             self.boot_entry.kernel(),
@@ -44,11 +44,11 @@ impl fmt::Display for FirmwareEntry {
 mod tests {
     use super::*;
     use crate::boot_entry::parts::BootEntryParts;
-    use crate::boot_number::parts::BootNumberParts;
+    use crate::boot_index::parts::BootIndexParts;
 
     #[test]
     fn a_firmware_entry_names_its_boot_number_its_flavor_its_ordinal_and_its_start() {
-        let boot_number_parts = BootNumberParts {
+        let boot_index_parts = BootIndexParts {
             flavor_byte: 0xC3,
             ordinal: 5,
         };
@@ -61,7 +61,7 @@ mod tests {
             parameters: vec!["quiet".to_owned(), "init=/nix/store/c/init".to_owned()],
         };
         let parts = FirmwareEntryParts {
-            boot_number: BootNumber::from(boot_number_parts),
+            boot_index: BootIndex::from(boot_index_parts),
             boot_entry: BootEntry::from(boot_entry_parts),
         };
 

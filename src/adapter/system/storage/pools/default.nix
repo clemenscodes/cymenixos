@@ -11,7 +11,6 @@ let
   inherit (cymenixos.storage.structures)
     block_device
     partition_record
-    partition_table
     ;
 in
 port {
@@ -30,10 +29,14 @@ port {
   };
   interface = structure "pool interface" {
     disks = structure.field (type.list type.text) { };
-    table = structure.field partition_table { };
     partitions = structure.field (type.list partition_record) { };
     devices = structure.field (type.map block_device) { };
     identifier = structure.field (type.option type.text) { default = null; };
     tables = structure.field (type.map type.text) { default = { }; };
+    medium = structure.field (type.enumeration [
+      "fixed_disk"
+      "optical_disc"
+      "memory_archive"
+    ]) { default = "fixed_disk"; };
   };
 }

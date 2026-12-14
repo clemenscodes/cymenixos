@@ -3,10 +3,6 @@ let
   inherit (builtins) listToAttrs;
   inherit (module_system) structure type;
   inherit (structure) field;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
   hour_cycles = type.enumeration [
     "twelve_hour_cycle"
     "twenty_four_hour_cycle"
@@ -47,7 +43,6 @@ let
     code = text_option;
   };
   exception = structure "region exception" {
-    presence = option_field presences;
     language = structure_field language_exception;
     formats = structure_field format_settings;
     fallback_languages = option_field (type.list type.text);
@@ -55,13 +50,11 @@ let
     clock = structure_field clock;
   };
   locale_exception = structure "locale exception" {
-    presence = option_field presences;
     language_tag = text_option;
     formats = structure_field format_settings;
     paper = text_option;
   };
   time_zone_exception = structure "time zone exception" {
-    presence = option_field presences;
     name = text_option;
   };
   hour_cycle_patterns = {

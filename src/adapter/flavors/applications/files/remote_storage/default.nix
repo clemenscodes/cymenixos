@@ -17,11 +17,6 @@ let
   file_name_encryptions = type.enumeration [
     "standard"
     "obfuscation"
-    "absence"
-  ];
-  directory_name_encryptions = type.enumeration [
-    "presence"
-    "absence"
   ];
   mount = structure "remote storage mount" {
     location = field type.text { };
@@ -34,10 +29,10 @@ let
     alias = option_field type.text;
   };
   encryption = structure "remote storage encryption" {
-    file_names = field file_name_encryptions { default = "standard"; };
-    directory_names = field directory_name_encryptions {
-      default = "presence";
+    file_names = field (type.option file_name_encryptions) {
+      default = "standard";
     };
+    directory_names = field type.boolean { default = true; };
   };
 in
 port {
@@ -50,5 +45,8 @@ port {
     mount = option_field mount;
     synchronization = option_field synchronization;
     encryption = option_field encryption;
+  };
+  interface = structure "remote storage interface" {
+    inherit (cymenixos.applications.structures) aliases;
   };
 }

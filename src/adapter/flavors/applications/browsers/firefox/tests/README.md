@@ -11,7 +11,7 @@ state a profile alice prefers and check that bob still receives the profile of t
 that firefox states no policy by default and that declared privacy, resolver, passwords, startup and
 layout reach the policies, that a declared search reaches the search file of the profile, that an
 engine Firefox brings refuses a second alias, that categories of tracking protection without its
-presence are an error, that a declared style reaches `userContent.css` with the preference that
+activation are an error, that a declared style reaches `userContent.css` with the preference that
 makes Firefox read it, that the palette of the theme reaches `userChrome.css`, that a colour of the
 exception replaces the colour of the palette, that firefox without a theme writes neither, that an
 absence of the theme declines both, that the text, monospace and serif fonts reach `user.js`, that

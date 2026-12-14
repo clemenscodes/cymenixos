@@ -8,7 +8,10 @@ volume is requested, and again while the system starts, and it writes the layout
 the port no layout, or because the port declines the keyboard, it loads no keymap and writes no
 file, so the console keeps the keymap of the kernel. Its programs, `loadkeys` and the other tools
 of the console, appear below `/usr/bin`, and `vlock`, which locks the console, authenticates
-through the service `vlock`.
+through the service `vlock`. It offers the invocation of the start in the phase `start` of the
+channel `services`, the invocation of the initramfs in its phase `console`, which runs once the
+devices exist, and the contents of the initramfs in the channel `early`, the service `vlock` in the channel
+`authentication`, and its programs and files in the channel `root` of the interface `linux`.
 
 Its `layout_catalog` states where the layout comes from: `kbd`, the keymaps of kbd itself, or
 `xkb`, a layout of XKB, which `xkb_keymap` translates into a keymap of the console, so the console

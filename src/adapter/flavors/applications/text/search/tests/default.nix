@@ -3,7 +3,6 @@ let
   inherit (cymenixos)
     cost
     filling
-    presence
     type
     ;
   search = import ../. { inherit cymenixos; };
@@ -36,8 +35,8 @@ in
   }
   {
     name = "a flavor may leave out the search of text";
-    outcome = search.presence;
-    expectation = presence.option;
+    outcome = search.adapters.name;
+    expectation = "list";
   }
   {
     name = "every tool of the search of text is one of a list of adapters";
@@ -45,11 +44,11 @@ in
     expectation = "list";
   }
   {
-    name = "a search reads hidden files and no path below git by default";
+    name = "a search reads hidden files and excludes no path by default";
     outcome = filled_settings.paths;
     expectation = {
-      hidden_files = "inclusion";
-      exclusions = [ ".git/*" ];
+      hidden_files = true;
+      exclusions = [ ];
     };
   }
   {
@@ -58,21 +57,21 @@ in
     expectation = "capital_distinction";
   }
   {
-    name = "a search cuts a line after 150 columns and shows its start by default";
+    name = "a search leaves the width and the preview of a line to its tools by default";
     outcome = filled_settings.lines;
     expectation = {
-      width = 150;
-      overflow = "preview";
+      width = null;
+      preview = null;
     };
   }
   {
-    name = "a line of a search may have no limit";
+    name = "a line of a search may leave its width to the tools";
     outcome = settings_errors { lines.width = null; };
     expectation = [ ];
   }
   {
-    name = "hidden files are an inclusion or an exclusion, never a boolean";
-    outcome = settings_errors { paths.hidden_files = true; };
+    name = "hidden files are a boolean, never a text";
+    outcome = settings_errors { paths.hidden_files = "inclusion"; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -81,8 +80,8 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the overflow of a line is a preview or an omission";
-    outcome = settings_errors { lines.overflow = "ellipsis"; };
+    name = "the preview of a line is a boolean, never a text";
+    outcome = settings_errors { lines.preview = "ellipsis"; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -99,7 +98,40 @@ in
   }
   {
     name = "a search states no exception of the appearance by default";
-    outcome = filled_settings.appearance.theme.presence;
+    outcome = filled_settings.appearance.theme.name;
     expectation = null;
+  }
+  {
+    name = "a tool of the search of text offers its program and its listing of lines";
+    outcome = map variant (
+      type.errors {
+        type = search.interface;
+        value = {
+          program = "/bin/rg";
+          line_listing = "/bin/rg-lines";
+        };
+      }
+    );
+    expectation = [ ];
+  }
+  {
+    name = "a tool of the search of text without its listing of lines misses a field";
+    outcome = map variant (
+      type.errors {
+        type = search.interface;
+        value.program = "/bin/rg";
+      }
+    );
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a tool of the search of text without its program misses a field";
+    outcome = map variant (
+      type.errors {
+        type = search.interface;
+        value.line_listing = "/bin/rg-lines";
+      }
+    );
+    expectation = [ "field_absence" ];
   }
 ]

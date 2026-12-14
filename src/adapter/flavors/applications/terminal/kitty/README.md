@@ -14,17 +14,23 @@ shell of the user, `.` by default. A stated `remote_control` lets kitty listen f
 on its `socket`, such as `unix:/tmp/kitty`, and on that socket alone; without it kitty allows no
 remote control, as kitty does by default. The `bell.audio` of the node is `enable_audio_bell`, its
 `confirmation.closing` `confirm_os_window_close`, `-1` or `0`, and its `scrollback.lines`
-`scrollback_lines`; the `configuration.reload` of the adapter is `auto_reload_config`, `0.1` or
-`-1`, and its `background.opacity.adjustment` `dynamic_background_opacity`. A setting left out
+`scrollback_lines`; the `configuration.reloading` of the adapter, a boolean, is `auto_reload_config`, `0.1` for `true` and
+`-1` for `false`, and its `background.opacity.adjustment`, a boolean, `dynamic_background_opacity`. A setting left out
 writes no line, so kitty keeps its own default. The shell of the user receives every alias of the
 setting `aliases`, none by default, and every interactive zsh loads the integration of kitty itself.
 
 It reads the theme, the monospace font and the symbols font of the appearance, which its port depends on, each an
 option and each that of the same flavor and the same user, and binds each with the exception of the
 setting `appearance` of its node through `core.concern`, so the terminal of alice may state a
-monospace size of its own, and `appearance.fonts.symbols.presence = "absence"` keeps the
+monospace size of its own, and `appearance.fonts.symbols = null` keeps the
 pictographs of the monospace font. Its settings are the `package` of kitty, the `remote_control` with its
-`socket`, the `shell` kitty starts, the `configuration.reload`, the
+`socket`, the `shell` kitty starts, the `configuration.reloading`, the
 `background.opacity.adjustment` and the `aliases`. Its texts in the formats of their tools are in
 `foreign_code` beside this file: `kitty.conf`, `colors.conf`, `mark.conf` and
 `initialization.zsh`.
+
+It supports the interface `linux` of the system and offers its realization in the channels `applications`,
+`desktop`, `home` and `shell` of that interface: its desktop entry, `kitty.desktop`, and the class
+of its window, `kitty`, in the channel `applications`, and the same in `terminals` of the channel
+`desktop`, by which a desktop swallows the windows of its terminal, each beside its command, and its
+integration as code of zsh in the channel `shell`. Its aliases reach the shell of the account through its interface, `aliases`.

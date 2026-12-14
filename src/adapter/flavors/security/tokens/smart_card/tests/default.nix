@@ -7,8 +7,8 @@ in
 [
   {
     name = "a smart card is an option of its flavor";
-    outcome = token.presence.name;
-    expectation = "option";
+    outcome = token.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a smart card has no entry";
@@ -30,6 +30,26 @@ in
     outcome = type.errors {
       type = token.interface;
       value.access = "shared_daemon";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a smart card offers no standalone server by default";
+    outcome =
+      (cymenixos.filling {
+        type = token.interface;
+        value.access = "shared_daemon";
+      }).standalone_server;
+    expectation = null;
+  }
+  {
+    name = "a smart card states the path of its standalone server";
+    outcome = type.errors {
+      type = token.interface;
+      value = {
+        access = "shared_daemon";
+        standalone_server = "/bin/card-server";
+      };
     };
     expectation = [ ];
   }

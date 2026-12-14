@@ -1,9 +1,10 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (builtins) head toJSON;
-  inherit (cymenixos) contribution;
   inherit (cymenixos.packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   storage_instance =
     adapter_settings:
     fixture.instance {
@@ -19,7 +20,8 @@ let
       };
     };
   storage = storage_instance { };
-  values = path: instance: contribution.values path instance.contributions;
+  values =
+    path: instance: cymenixos.linux.field_values path instance.realization.home;
   configuration = instance: (head (values [ "files" ] instance)).source;
   stated_configuration =
     program_options:
@@ -49,7 +51,9 @@ let
         };
         dependencies = absent_dependencies // dependencies;
       };
-      files = contribution.values [ "files" ] (fixture.implementation_values outcome);
+      files = cymenixos.linux.field_values [
+        "files"
+      ] outcome.interface.realization.home;
     in
     (head files).source;
   service_panel.notifications.sender = "fixture-sender";
@@ -150,13 +154,13 @@ in
       };
   }
   {
-    name = "the default terminal of the person opens in the directory of a mounted storage";
+    name = "the default terminal of the account opens in the directory of a mounted storage";
     outcome = {
       terminal = implementation_options {
         dependencies.terminals.fixture = terminal;
       };
       declined = implementation_options {
-        settings_value.terminal = "absence";
+        settings_value.terminal = false;
         dependencies.terminals.fixture = terminal;
       };
     };

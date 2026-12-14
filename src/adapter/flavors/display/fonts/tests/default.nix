@@ -30,8 +30,8 @@ in
 [
   {
     name = "the fonts of a flavor are an option";
-    outcome = fonts.presence.name;
-    expectation = "option";
+    outcome = fonts.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the fonts needs an activation";
@@ -110,7 +110,7 @@ in
   }
   {
     name = "the fonts state no exception of the appearance by default";
-    outcome = (filled { }).appearance.fonts.text.presence;
+    outcome = (filled { }).appearance.fonts.text.family;
     expectation = null;
   }
   {
@@ -127,7 +127,7 @@ in
     outcome = errors {
       rendering = {
         hinting = "slight_hinting";
-        antialiasing = "absence";
+        antialiasing = false;
         subpixel = {
           order = "vertical_bgr_order";
           filter = "no_filter";
@@ -143,8 +143,8 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "antialiasing is a presence or an absence, never a boolean";
-    outcome = errors { rendering.antialiasing = true; };
+    name = "antialiasing is a boolean, never a text";
+    outcome = errors { rendering.antialiasing = "presence"; };
     expectation = [ "type_mismatch" ];
   }
 ]

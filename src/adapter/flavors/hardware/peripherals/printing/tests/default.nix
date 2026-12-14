@@ -1,7 +1,6 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos) filling type;
-  inherit (cymenixos.ports.flavors.identity) locale;
   printing = import ../. { inherit cymenixos; };
   marker_names = map (marker: marker.name) printing.markers;
   error_places =
@@ -16,10 +15,14 @@ let
           inherit value;
         }
       );
+  default_settings = filling {
+    type = printing.settings;
+    value = { };
+  };
   network_settings = filling {
     type = printing.settings;
     value = {
-      browsing = "inactivity";
+      browsing = false;
       default_sharing = "network";
       addresses.clients = [ "192.168.1.0/24" ];
     };
@@ -33,8 +36,8 @@ in
   }
   {
     name = "printing is an option a flavor may leave out";
-    outcome = printing.presence.name;
-    expectation = "option";
+    outcome = printing.adapters.name;
+    expectation = "optional";
   }
   {
     name = "printing belongs to the authority of the machine";
@@ -42,50 +45,32 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "a print server reads the locale of the machine";
-    outcome =
-      printing.dependencies == {
-        locale = type.option (type.adapter locale);
-      };
-    expectation = true;
+    name = "a print server reads nothing of its flavor, since its adapter states that";
+    outcome = printing.dependencies;
+    expectation = { };
   }
   {
-    name = "a print server states no exception of the locale by default";
-    outcome =
-      (filling {
-        type = printing.settings;
-        value = { };
-      }).locale;
+    name = "the locale belongs to the adapter, never the port";
+    outcome = error_places { locale = null; };
+    expectation = [
+      {
+        variant = "field_excess";
+        path = [ "locale" ];
+      }
+    ];
+  }
+  {
+    name = "a print server states no browsing and no addresses by default";
+    outcome = {
+      inherit (default_settings) browsing addresses;
+    };
     expectation = {
-      presence = null;
-      language_tag = null;
-      paper = null;
-      formats = {
-        time = null;
-        numerals = null;
-        currency = null;
-        measurement = null;
-        paper = null;
-        collation = null;
-        address = null;
-        telephone = null;
-        names = null;
+      browsing = null;
+      addresses = {
+        server = null;
+        clients = null;
       };
     };
-  }
-  {
-    name = "a print server may decline the locale of the machine";
-    outcome = error_places { locale.presence = "absence"; };
-    expectation = [ ];
-  }
-  {
-    name = "a print server announces and finds shared printers by default";
-    outcome =
-      (filling {
-        type = printing.settings;
-        value = { };
-      }).browsing;
-    expectation = "activity";
   }
   {
     name = "a print server that stops browsing keeps its other defaults";
@@ -94,14 +79,14 @@ in
       inherit (network_settings.addresses) server clients;
     };
     expectation = {
-      browsing = "inactivity";
+      browsing = false;
       default_sharing = "network";
-      server = [ "127.0.0.1:631" ];
+      server = null;
       clients = [ "192.168.1.0/24" ];
     };
   }
   {
-    name = "a browsing state beside activity and inactivity is refused";
+    name = "a browsing that is no boolean is refused";
     outcome = error_places { browsing = "sometimes"; };
     expectation = [
       {

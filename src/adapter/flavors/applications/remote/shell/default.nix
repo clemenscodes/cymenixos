@@ -10,17 +10,9 @@ let
     ;
   inherit (structure) field list_field option_field;
   inherit (cymenixos.process.structures) duration;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
-  offerings = type.enumeration [
-    "inclusion"
-    "exclusivity"
-  ];
   identity = structure "identity" {
-    file = option_field type.text;
-    offering = field offerings { default = "inclusion"; };
+    key = option_field cymenixos.secrets.structures.secret;
+    exclusivity = field type.boolean { default = false; };
   };
   fallback = structure "fallback" {
     condition = field type.text { };
@@ -31,24 +23,21 @@ let
     local_socket = field type.text { };
   };
   key_forwardings = structure "key forwardings" {
-    agent = option_field presences;
-    card = option_field presences;
+    agent = option_field type.boolean;
+    card = option_field type.boolean;
   };
   forwardings = structure "forwardings" {
-    remote = list_field socket_forwarding;
-    agent = option_field presences;
+    remote_sockets = list_field socket_forwarding;
+    agent = option_field type.boolean;
     keys = field key_forwardings { default = { }; };
   };
   inherit (ports.flavors.applications) keys;
-  keep_alive = structure "keep alive" {
-    interval = option_field duration;
-  };
   connection_fields = {
     port = option_field type.integer;
     account = option_field type.text;
     identity = field identity { default = { }; };
     jump = option_field type.text;
-    keep_alive = field keep_alive { default = { }; };
+    keepalive_interval = option_field duration;
     forwardings = field forwardings { default = { }; };
   };
   host = structure "host" (
@@ -60,22 +49,18 @@ let
     }
   );
   connection_defaults = structure "connection defaults" connection_fields;
-  agent = structure "agent" {
-    key_lifetime = option_field duration;
-  };
 in
 port {
   adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies.keys = {
-    agent = type.option (type.adapter keys.agent);
-    card = type.option (type.adapter keys.card);
+    agents = type.map (type.adapter keys.agent);
+    cards = type.map (type.adapter keys.card);
   };
   settings = structure "remote shell" {
     hosts = field (type.map host) { default = { }; };
     defaults = field connection_defaults { default = { }; };
-    agent = option_field agent;
   };
   interface = structure "remote shell interface" {
     aliases = list_field type.text;

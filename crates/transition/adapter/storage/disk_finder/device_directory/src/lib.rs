@@ -17,7 +17,7 @@ use transition_application::port::storage::disk_finder;
 use transition_application::storage::device_presence::DevicePresence;
 use transition_core_storage_declaration::device_path::DevicePath;
 use transition_core_storage_declaration::disk_declaration::DiskDeclaration;
-use transition_core_storage_declaration::partition_number::PartitionNumber;
+use transition_core_storage_declaration::partition_index::PartitionIndex;
 
 pub use error::Error;
 use link_name::LinkName;
@@ -98,7 +98,7 @@ fn try_list_disk_devices(disk: &DiskDeclaration) -> Result<Vec<PathBuf>, Error> 
 
 fn try_read_partition_entry(
     disk: &DevicePath,
-    number: PartitionNumber,
+    index: PartitionIndex,
 ) -> Result<Option<String>, Error> {
     let disk_name = try_read_device_name(disk)?;
     let disk_directory = Path::new(BLOCK_DIRECTORY).join(&disk_name);
@@ -116,8 +116,8 @@ fn try_read_partition_entry(
             Err(source) if source.kind() == ErrorKind::NotFound => continue,
             Err(source) => return Err(read_error(&partition_path, &source)),
         };
-        let number_text = number.to_string();
-        if partition_text.trim() == number_text {
+        let index_text = index.to_string();
+        if partition_text.trim() == index_text {
             return Ok(Some(entry_name));
         }
     }
@@ -172,9 +172,9 @@ impl disk_finder::DiskFinder for DiskFinder {
     fn try_read_partition_presence(
         &self,
         disk: &DevicePath,
-        number: PartitionNumber,
+        index: PartitionIndex,
     ) -> Result<DevicePresence, Self::Error> {
-        match try_read_partition_entry(disk, number)? {
+        match try_read_partition_entry(disk, index)? {
             Some(_) => Ok(DevicePresence::Presence),
             None => Ok(DevicePresence::Absence),
         }
@@ -183,10 +183,10 @@ impl disk_finder::DiskFinder for DiskFinder {
     fn try_find_partition(
         &self,
         disk: &DevicePath,
-        number: PartitionNumber,
+        index: PartitionIndex,
     ) -> Result<DevicePath, Self::Error> {
         for attempt in 0..=RETRY_COUNT {
-            if let Some(entry_name) = try_read_partition_entry(disk, number)? {
+            if let Some(entry_name) = try_read_partition_entry(disk, index)? {
                 let node_path = Path::new(DEVICE_DIRECTORY).join(&entry_name);
                 let node_presence = try_read_node_presence(&node_path)?;
                 if node_presence == DevicePresence::Presence {
@@ -200,7 +200,7 @@ impl disk_finder::DiskFinder for DiskFinder {
         }
         Err(Error::PartitionAbsence {
             disk: disk.to_string(),
-            partition_position: number.position(),
+            partition_position: index.position(),
         })
     }
 

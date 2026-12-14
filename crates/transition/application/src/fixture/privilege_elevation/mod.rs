@@ -19,7 +19,7 @@ impl From<TransitionStatus> for PrivilegeElevationFixture {
     fn from(status: TransitionStatus) -> Self {
         Self {
             status,
-            privilege: Privilege::Person,
+            privilege: Privilege::Account,
             transitions: RefCell::default(),
             selections: RefCell::default(),
         }

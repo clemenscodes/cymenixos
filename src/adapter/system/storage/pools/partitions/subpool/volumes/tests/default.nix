@@ -33,7 +33,7 @@ in
     };
     expectation = {
       size = null;
-      encryption = "plaintext";
+      encryption = false;
       growth = null;
     };
   }
@@ -42,13 +42,13 @@ in
     outcome = errors {
       growth = {
         reserve = "1G";
-        step = "1G";
+        increment = "1G";
       };
     };
     expectation = [ ];
   }
   {
-    name = "an encryption other than plaintext or ciphertext is a type mismatch";
+    name = "an encryption that is no boolean is a type mismatch";
     outcome = errors { encryption = "compressed"; };
     expectation = [ "type_mismatch" ];
   }

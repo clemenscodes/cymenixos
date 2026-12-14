@@ -1,10 +1,15 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling type;
-  inherit (builtins) head match;
-  fixture = import ../../../../../../tests/fixture {
-    inherit cymenixos platform;
-  };
+  inherit (cymenixos) filling type;
+  inherit (builtins)
+    attrNames
+    filter
+    head
+    match
+    ;
   inherit (fixture) instance program_names entry_paths;
   mpd =
     cymenixos.tree.nodes."flavors/applications/media/music/server".adapters.mpd;
@@ -26,7 +31,6 @@ let
   server_dependencies = {
     directories.paths.music = "Music";
     audio.protocols = [
-      "pipewire"
       "pulseaudio"
       "alsa"
     ];
@@ -45,11 +49,11 @@ let
         inherit dependencies;
       };
     in
-    contribution.values [
+    cymenixos.linux.field_values [
       "session"
       "services"
       "login"
-    ] (fixture.implementation_values outcome);
+    ] outcome.interface.realization.home;
   dependency_configuration =
     dependencies: settings_value:
     let
@@ -70,7 +74,7 @@ let
       server = music.server // {
         adapters.mpd = {
           visualizer = { };
-          media_control = "presence";
+          media_control = true;
         };
       };
     };
@@ -87,7 +91,8 @@ let
     media = { inherit music; };
     files = { inherit directories; };
   };
-  inherit (server) contributions interface;
+  inherit (server) interface;
+  homes = server.realization.home;
   tunes_server = flavor_server {
     media = { inherit music; };
     files.directories = directories // {
@@ -102,7 +107,6 @@ let
     };
     inherit key;
   };
-  receiver_path = record: record.receiver_path;
   configuration = text_configuration { };
   directory_absence = flavor_server { media = { inherit music; }; };
   directory_absence_error =
@@ -113,12 +117,12 @@ let
     in
     "${place}: dependency directories needs a node of port ${port} with an adapter";
   service_name = service: service.name;
-  session_values = name: contribution.values [ "session" name ] contributions;
-  login_services = contribution.values [
+  session_values = name: cymenixos.linux.field_values [ "session" name ] homes;
+  login_services = cymenixos.linux.field_values [
     "session"
     "services"
     "login"
-  ] contributions;
+  ] homes;
   settings_errors =
     value:
     map (settings_error: settings_error.variant) (
@@ -126,6 +130,11 @@ let
         type = mpd.settings;
         inherit value;
       }
+    );
+  wrapper_hooks =
+    package:
+    filter (name: match ".*(make-.*wrapper-hook|wrap-.*hook).*" name != null) (
+      map (input: input.name or "") (package.nativeBuildInputs or [ ])
     );
 in
 [
@@ -136,17 +145,17 @@ in
   }
   {
     name = "mpd fills the home of its user and nothing else";
-    outcome = map receiver_path server.records;
-    expectation = [ [ "preferences" ] ];
+    outcome = attrNames server.realization;
+    expectation = [ "home" ];
   }
   {
     name = "mpd installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "mpd" ];
   }
   {
     name = "mpd keeps its database, its state and its playlists in the home";
-    outcome = entry_paths "directories" contributions;
+    outcome = entry_paths "directories" homes;
     expectation = [
       ".config/mpd"
       ".config/mpd/playlists"
@@ -160,11 +169,11 @@ in
   {
     name = "a declared media control starts the bridge of mpd to MPRIS beside it";
     outcome = map service_name (
-      contribution.values [
+      cymenixos.linux.field_values [
         "session"
         "services"
         "login"
-      ] declared_server.contributions
+      ] declared_server.realization.home
     );
     expectation = [
       "mpd"
@@ -186,9 +195,9 @@ in
     };
     expectation = {
       visualizer = null;
-      library.update = "manual";
-      announcement = "presence";
-      media_control = "absence";
+      library.update_automation = false;
+      announcement = true;
+      media_control = false;
       fifo = false;
       update = false;
       zeroconf = false;
@@ -200,8 +209,8 @@ in
       let
         text = text_configuration {
           visualizer = { };
-          library.update = "automatic";
-          announcement = "absence";
+          library.update_automation = true;
+          announcement = false;
         };
       in
       {
@@ -216,9 +225,9 @@ in
     };
   }
   {
-    name = "a declared visualizer offers its pipe to the players";
-    outcome = declared_server.interface.visualizer;
-    expectation.pipe = "$HOME/.config/mpd/fifo";
+    name = "a declared visualizer offers no pipe in the interface of mpd";
+    outcome = declared_server.interface ? visualizer;
+    expectation = false;
   }
   {
     name = "mpd names its socket as the host of every client in the session of its user";
@@ -232,17 +241,16 @@ in
     ];
   }
   {
-    name = "mpd plays the place music of the default directories of the person";
+    name = "mpd plays the place music of the default directories of the account";
     outcome = interface;
     expectation = {
-      default = true;
+      default_selection = true;
       library.directory = "Music";
       socket = "\${XDG_RUNTIME_DIR}/mpd/socket";
-      visualizer = null;
     };
   }
   {
-    name = "mpd plays the place music of the directories of the person";
+    name = "mpd plays the place music of the directories of the account";
     outcome = tunes_server.interface.library.directory;
     expectation = "Tunes";
   }
@@ -270,7 +278,7 @@ in
     expectation = true;
   }
   {
-    name = "a server of music without directories of the person is an error";
+    name = "a server of music without directories of the account is an error";
     outcome = map cymenixos.error.description directory_absence.errors;
     expectation = map directory_absence_error [
       "alice"
@@ -285,13 +293,23 @@ in
   {
     name = "mpd plays through the first protocol of the audio server alone, so no song plays twice";
     outcome = {
-      pipewire = match ".*type \"pipewire\".*" configuration != null;
       pulse = match ".*type \"pulse\".*" configuration != null;
+      alsa = match ".*type \"alsa\".*" configuration != null;
     };
     expectation = {
-      pipewire = true;
-      pulse = false;
+      pulse = true;
+      alsa = false;
     };
+  }
+  {
+    name = "mpd writes no output for pipewire, a protocol the audio server never states";
+    outcome = output_types (audio_configuration {
+      protocols = [
+        "pipewire"
+        "alsa"
+      ];
+    });
+    expectation = [ "alsa" ];
   }
   {
     name = "the protocols of the audio server choose the output of mpd";
@@ -329,10 +347,27 @@ in
   }
   {
     name = "the database, the state, the stickers and the playlists of mpd persist across a boot";
-    outcome = contribution.values [
+    outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] contributions;
+    ] homes;
     expectation = [ ".config/mpd" ];
+  }
+  {
+    name = "mpd offers the check of a machine the probe of its server";
+    outcome = map (stated_probe: {
+      inherit (stated_probe) name expectation;
+    }) (cymenixos.linux.field_values [ "probes" ] homes);
+    expectation = [
+      {
+        name = "music_server";
+        expectation = "mpd running for alice";
+      }
+    ];
+  }
+  {
+    name = "mpd runs under its own name, which nixpkgs wraps in no program";
+    outcome = wrapper_hooks cymenixos.packages.mpd;
+    expectation = [ ];
   }
 ]

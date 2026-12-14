@@ -1,7 +1,12 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
     concatStringsSep
+    elem
     filter
     head
     mapAttrs
@@ -10,12 +15,26 @@ let
     replaceStrings
     ;
   inherit (cymenixos)
-    contribution
     filling
     type
     ;
   inherit (cymenixos.packages) lib writeText;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        channel: structure:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) (realization.${channel} or [ ]);
+    in
+    channel_values "home" cymenixos.linux.structures.channels.home
+    ++ channel_values "authorization" cymenixos.linux.structures.channels.authorization;
   hyprland = cymenixos.tree.nodes."flavors/session/desktop".adapters.hyprland;
   desktop_node = node_settings: { adapter = "hyprland"; } // node_settings;
   default_node = desktop_node { };
@@ -34,17 +53,16 @@ let
     };
   values =
     arguments: path:
-    contribution.values path (desktop_instance arguments).contributions;
+    cymenixos.linux.field_values path (offered_values (desktop_instance arguments));
   desktop_values = desktop: values { inherit desktop; };
   entry_path = entry: entry.path;
   inherit (fixture) program_name;
   configuration_path = ".config/hypr/hyprland.lua";
   configuration_source =
     arguments:
-    let
-      inherit (desktop_instance arguments) contributions;
-    in
-    fixture.file_source configuration_path contributions;
+    fixture.file_source configuration_path (
+      offered_values (desktop_instance arguments)
+    );
   file_text = _: text: text;
   text_packages = cymenixos.packages // {
     writeText = file_text;
@@ -66,8 +84,9 @@ let
       desktop,
       extension ? { },
       alice ? { },
-      received ? [ ],
+      received_namings ? [ ],
       terminals ? { },
+      roles ? { },
       adapter_settings ? desktop.adapters.hyprland or { },
     }:
     let
@@ -91,18 +110,39 @@ let
       };
       outcome = text_hyprland.implementation {
         inherit node settings;
-        dependencies = mapAttrs dependency dependency_keys // {
-          fonts.text = dependency null "appearance.fonts.text";
-          inherit terminals;
-        };
-        contributions = received;
+        dependencies =
+          mapAttrs dependency dependency_keys
+          // {
+            fonts.text = dependency null "appearance.fonts.text";
+            inherit terminals;
+            dictation = null;
+            mail.clients = { };
+            authentication = null;
+            capture = {
+              colors = { };
+              recording = { };
+              screenshots = { };
+            };
+            panels = { };
+          }
+          // roles
+          // {
+            realizations.desktop = map (value: {
+              path = [ "agent" ];
+              entry_names = { };
+              inherit value;
+            }) received_namings;
+          };
         entries = {
           user = "alice";
           flavor = "console";
         };
       };
     in
-    fixture.file_source configuration_path (fixture.implementation_values outcome);
+    fixture.file_source configuration_path (
+      outcome.interface.realization.home
+      ++ outcome.interface.realization.authorization
+    );
   configuration_file = text: "${writeText "hyprland.lua" text}";
   configuration_identity =
     arguments:
@@ -148,10 +188,12 @@ let
     }).errors;
   authorization_needs =
     let
-      inherit (desktop_instance { desktop = default_node; }) records;
-      authorization_key = "flavors.(flavor).security.authorization";
+      inherit (desktop_instance { desktop = default_node; }) realization;
     in
-    (fixture.receiver_work authorization_key records).needs;
+    (filling {
+      type = cymenixos.linux.structures.channels.authorization;
+      value = head realization.authorization;
+    }).needs;
   need_summary = need: {
     inherit (need) principal role_key actions;
     resource_name = need.resource.name;
@@ -284,8 +326,8 @@ let
     };
   };
   flat_pointer = pointer { acceleration = "flat_profile"; };
-  natural_pointer = pointer { scrolling = "natural_scrolling"; };
-  traditional_pointer = pointer { scrolling = "traditional_scrolling"; };
+  natural_pointer = pointer { natural_scrolling = true; };
+  traditional_pointer = pointer { natural_scrolling = false; };
   plain_pointer = pointer { };
   large_cursor_arguments = {
     desktop = large_cursor_node;
@@ -342,7 +384,7 @@ let
     modifiers: key:
     chord modifiers key
     // {
-      repetition = "repeated_activation";
+      repetition = true;
     };
   chord_node = desktop_node {
     chords = {
@@ -365,10 +407,10 @@ let
         "SHIFT"
       ] "Q";
     };
-    window.resizing.step = 10;
+    window.resizing.increment = 10;
   };
   chord_text = desktop_text chord_node;
-  stepless_node = desktop_node {
+  incrementless_node = desktop_node {
     chords.window.resizing.left = chord [ "SUPER" ] "H";
   };
   colliding_node = desktop_node {
@@ -392,7 +434,7 @@ let
       border.size = 2;
       rounding = 4;
     };
-    focus.pointer = "pointer_independence";
+    focus.pointer_following = false;
     display.wake_events = [
       "key_press"
       "pointer_motion"
@@ -403,7 +445,7 @@ let
     adapters.hyprland = {
       decoration = {
         blur = {
-          presence = "presence";
+          visibility = true;
           passes = 2;
           size = 4;
           noise = "0.02";
@@ -413,16 +455,16 @@ let
             level = "0.2";
             darkness = "0.1";
           };
-          special_workspaces = "absence";
+          special_workspaces = false;
         };
         border.gradient.angle = 45;
       };
       branding = {
-        logo = "absence";
-        splash = "absence";
+        logo = false;
+        splash = false;
       };
-      ecosystem.news = "absence";
-      workspaces.cycling = "presence";
+      ecosystem.news = false;
+      workspaces.cycling = true;
       swallowing.class = "^(kitty)$";
       monitors.fallback = {
         mode = "highrr";
@@ -454,36 +496,25 @@ let
     );
   compositor_pattern = "hl.config[(][{] (general|decoration|input|misc|binds|ecosystem) = .*";
   compositor_presence = line_presence compositor_pattern;
-  received_rule = {
-    class = "org.example.agent";
-    arrangement = "floating_window";
-    position = "free_position";
-    opacity = null;
-  };
-  received_text = configuration_text {
-    desktop = rule_node window_rule;
-    received = [ { window_rules = [ received_rule ]; } ];
-  };
-  received_rule_pattern = concatStringsSep "" [
-    "hl.window_rule[(][{] match = [{] class = \"org.example.agent\" [}]"
-    ", float = true [}][)]\n"
-    "hl.window_rule[(][{] match = [{] class = \"kitty\" [}] [}][)]"
-  ];
-  terminal_interface = window_class: {
+  terminal_interface = {
     application = {
       command = "kitty";
-      desktop_entry = null;
-      inherit window_class;
       media_types = [ ];
     };
     default = true;
+  };
+  terminal_naming = window_class: {
+    command = "kitty";
+    desktop_entry = null;
+    inherit window_class;
   };
   swallowing_text =
     swallowing: window_class:
     configuration_text {
       desktop = default_node;
       adapter_settings = { inherit swallowing; };
-      terminals.kitty = terminal_interface window_class;
+      terminals.kitty = terminal_interface;
+      received_namings = [ { terminals = [ (terminal_naming window_class) ]; } ];
     };
   swallow_pattern =
     class: "hl.config[(][{] misc = [{] swallow_regex = \"${class}\" [}] [}][)]";
@@ -561,12 +592,11 @@ in
   }
   {
     name =
-      "hyprland installs hyprctl, its night light, the program of its wallpapers and the bus"
+      "hyprland installs hyprctl, the program of its wallpapers and the bus"
       + " of accessibility, and no rotation of the wallpapers by default";
     outcome = map program_name (desktop_values default_node [ "programs" ]);
     expectation = [
       "hyprland"
-      "hyprsunset"
       "awww"
       "at-spi2-core"
       "random-wallpaper"
@@ -574,20 +604,31 @@ in
   }
   {
     name = "hyprland sets no variable of the session of its user";
-    outcome = fixture.session_variables default_instance.contributions;
+    outcome = fixture.session_variables (offered_values default_instance);
     expectation = [ ];
   }
   {
-    name = "the interface of hyprland names the entry of its session and its protocol";
+    name = "the interface of hyprland names the entry of its session and its display protocol";
     outcome = {
-      inherit (default_instance.interface.application) desktop_entry media_types;
+      inherit (default_instance.interface.application) media_types;
+      inherit (head default_instance.realization.applications) desktop_entry;
       inherit (default_instance.interface) display_protocol;
+      control_protocol = default_instance.interface ? control_protocol;
     };
     expectation = {
       desktop_entry = "hyprland.desktop";
       media_types = [ ];
       display_protocol = "wayland";
+      control_protocol = false;
     };
+  }
+  {
+    name = "hyprland serves a panel that requires the sockets of hyprland";
+    outcome =
+      (desktop_instance {
+        desktop = desktop_node { panel.adapter = [ "quickshell" ]; };
+      }).errors;
+    expectation = [ ];
   }
   {
     name = "hyprland switches every display off and on through the power management of hyprctl";
@@ -658,17 +699,17 @@ in
   {
     name = "a window rule tiles and does not center by default";
     outcome = {
-      inherit (filled_rule) arrangement position opacity;
+      inherit (filled_rule) arrangement centering opacity;
     };
     expectation = {
       arrangement = "tiled_window";
-      position = "free_position";
+      centering = false;
       opacity = null;
     };
   }
   {
-    name = "the position of a window rule is a free or a centered position";
-    outcome = rule_errors (window_rule // { position = "middle"; });
+    name = "the centering of a window rule is a boolean, never a position";
+    outcome = rule_errors (window_rule // { centering = "middle"; });
     expectation = [ "type_mismatch" ];
   }
   {
@@ -686,7 +727,6 @@ in
     outcome = map program_name (desktop_values lid_node [ "programs" ]);
     expectation = [
       "hyprland"
-      "hyprsunset"
       "awww"
       "at-spi2-core"
       "random-wallpaper"
@@ -865,6 +905,38 @@ in
     expectation = true;
   }
   {
+    name = "a key binding of a role reaches hyprland through the port of that role";
+    outcome =
+      line_presence "hl.bind[(]\"F11\", hl.dsp.exec_cmd[(]\"panel\"[)][)]"
+        (configuration_text {
+          desktop = default_node;
+          roles.panels.quickshell = {
+            notifications = null;
+            tray = true;
+            key_bindings = [
+              {
+                chord = {
+                  modifiers = [ ];
+                  key = "F11";
+                };
+                command = "panel";
+                repetition = false;
+                lock_validity = false;
+              }
+            ];
+          };
+        });
+    expectation = true;
+  }
+  {
+    name = "hyprland starts the agent of the authentication its port offers";
+    outcome = line_presence "  hl.exec_cmd[(]\"agent\"[)]" (configuration_text {
+      desktop = default_node;
+      roles.authentication.agent = "agent";
+    });
+    expectation = true;
+  }
+  {
     name = "a start command of the desktop runs at the start of hyprland";
     outcome = line_presence "  hl.exec_cmd[(]\"true\"[)]" (desktop_text start_node);
     expectation = true;
@@ -930,7 +1002,6 @@ in
     outcome = map program_name (desktop_values programs_node [ "programs" ]);
     expectation = [
       "hyprland"
-      "hyprsunset"
       "awww"
       "at-spi2-core"
       "random-wallpaper"
@@ -968,8 +1039,8 @@ in
     expectation = map (_: true) (lib.range 1 10);
   }
   {
-    name = "a chord of the resizing without a step of the resizing is an error";
-    outcome = error_variants { desktop = stepless_node; };
+    name = "a chord of the resizing without an increment of the resizing is an error";
+    outcome = error_variants { desktop = incrementless_node; };
     expectation = [
       "type_mismatch"
       "type_mismatch"
@@ -1075,7 +1146,7 @@ in
     };
   }
   {
-    name = "a desktop needs no sound of its person";
+    name = "a desktop needs no sound of its account";
     outcome = error_variants {
       desktop = default_node;
       extension.session = soundless_session;
@@ -1083,15 +1154,33 @@ in
     expectation = [ ];
   }
   {
-    name = "a desktop without the directories of its person is an error of its need";
+    name = "hyprland without the directories of its account assembles";
     outcome = error_variants {
       desktop = default_node;
       extension.applications = { };
     };
-    expectation = [
-      "dependency_absence"
-      "dependency_absence"
-    ];
+    expectation = [ ];
+  }
+  {
+    name = "hyprland without the directories of its account shows no wallpaper";
+    outcome = {
+      programs = map program_name (
+        values {
+          desktop = default_node;
+          extension.applications = { };
+        } [ "programs" ]
+      );
+      daemon = line_presence ".*awww-daemon.*" (extension_text {
+        applications = { };
+      });
+    };
+    expectation = {
+      programs = [
+        "hyprland"
+        "at-spi2-core"
+      ];
+      daemon = false;
+    };
   }
   {
     name = "hyprland states to the authorization that its account needs the graphics";
@@ -1122,22 +1211,45 @@ in
     ];
   }
   {
-    name = "a desktop in a flavor without an authorization is a delivery absence";
-    outcome = map error_variant (security_errors authorizationless_security);
-    expectation = [
-      "delivery_absence"
-      "delivery_absence"
-      "delivery_absence"
-      "delivery_absence"
-    ];
+    name = "a desktop in a flavor without an authorization is an error at its realization";
+    outcome =
+      let
+        session_error = stated_error: elem "session" stated_error.path;
+        error_summary = stated_error: { inherit (stated_error) variant path; };
+        stated_errors = security_errors authorizationless_security;
+      in
+      map error_summary (filter session_error stated_errors);
+    expectation =
+      let
+        unread_error = path: {
+          variant = "type_mismatch";
+          path = path ++ [
+            "realization"
+            "authorization"
+          ];
+        };
+        desktop_path = user: [
+          "preferences"
+          user
+          "flavors"
+          "console"
+          "session"
+          "desktop"
+        ];
+      in
+      map unread_error [
+        [
+          "flavors"
+          "console"
+          "session"
+          "login"
+        ]
+        (desktop_path "alice")
+        (desktop_path "bob")
+      ];
   }
   {
-    name = "a window rule a role contributes comes before the window rules of the node";
-    outcome = line_presence received_rule_pattern received_text;
-    expectation = true;
-  }
-  {
-    name = "a desktop whose roles contribute no window rule states the rules of its node alone";
+    name = "a desktop whose roles offer no window rule states the rules of its node alone";
     outcome = match ".*org[.]example.*" (desktop_text (rule_node window_rule));
     expectation = null;
   }
@@ -1147,21 +1259,13 @@ in
       + " wins over it, and its absence swallows nothing";
     outcome = {
       terminal = line_presence (swallow_pattern "\\^[(]kitty[)]\\$") (
-        swallowing_text { presence = "presence"; } "kitty"
+        swallowing_text { } "kitty"
       );
       stated = line_presence (swallow_pattern "\\^[(]foot[)]\\$") (
-        swallowing_text {
-          presence = "presence";
-          class = "^(foot)$";
-        } "kitty"
+        swallowing_text { class = "^(foot)$"; } "kitty"
       );
-      absence = line_presence ".*swallow.*" (
-        swallowing_text {
-          presence = "absence";
-          class = "^(foot)$";
-        } "kitty"
-      );
-      default = line_presence ".*swallow.*" (swallowing_text { } "kitty");
+      absence = line_presence ".*swallow.*" (swallowing_text null "kitty");
+      default = line_presence ".*swallow.*" (desktop_text default_node);
     };
     expectation = {
       terminal = true;
@@ -1172,7 +1276,7 @@ in
   }
   {
     name = "a swallowing without a class and without a terminal that names its window is an error";
-    outcome = swallowing_errors { presence = "presence"; };
+    outcome = swallowing_errors { };
     expectation = [
       "type_mismatch"
       "type_mismatch"
@@ -1224,7 +1328,7 @@ in
       );
       absence = font_family (
         font_text (desktop_node {
-          appearance.fonts.text.presence = "absence";
+          appearance.fonts.text = null;
         })
       );
       fontless = font_family default_text;
@@ -1256,7 +1360,7 @@ in
         keyboard.layout = "us";
       });
       absence = line_presence ".*kb_layout.*" (input_text {
-        keyboard.presence = "absence";
+        keyboard = null;
       });
     };
     expectation = {
@@ -1270,20 +1374,20 @@ in
       + " each to hyprland";
     outcome = {
       theme = line_presence ".*active_border.*" (configuration_text {
-        desktop = desktop_node { appearance.theme.presence = "absence"; };
+        desktop = desktop_node { appearance.theme = null; };
         extension = theme;
       });
       cursor = line_presence ".*setcursor.*" (configuration_text {
-        desktop = desktop_node { appearance.cursor.presence = "absence"; };
+        desktop = desktop_node { appearance.cursor = null; };
         extension = cursor;
       });
       pointer =
         line_presence ".*(natural_scroll|accel_profile).*"
           (configuration_text {
-            desktop = desktop_node { input.pointer.presence = "absence"; };
+            desktop = desktop_node { input.pointer = null; };
             extension = pointer {
               acceleration = "flat_profile";
-              scrolling = "natural_scrolling";
+              natural_scrolling = true;
             };
           });
     };
@@ -1296,7 +1400,7 @@ in
   {
     name = "an exception of the pointer without a pointer is a concern absence";
     outcome = error_variants {
-      desktop = desktop_node { input.pointer.scrolling = "natural_scrolling"; };
+      desktop = desktop_node { input.pointer.natural_scrolling = true; };
     };
     expectation = [
       "concern_absence"
@@ -1341,6 +1445,72 @@ in
     expectation = [
       "dependency_absence"
       "dependency_absence"
+    ];
+  }
+  {
+    name = "hyprland reads the directories of the account for its wallpapers as an option";
+    outcome = {
+      inherit (hyprland.dependencies.directories) variant;
+      key = hyprland.dependencies.directories.element.port.key;
+    };
+    expectation = {
+      variant = "option";
+      key = "flavors.(flavor).applications.files.directories";
+    };
+  }
+  {
+    name =
+      "hyprland offers the check of a machine the probe of its session, which the others"
+      + " await, and the probe of the wallpaper only where a collection of wallpapers is stated";
+    outcome = {
+      plain = map (stated_probe: {
+        inherit (stated_probe) name readiness;
+      }) (desktop_values default_node [ "probes" ]);
+      terminal = map (stated_probe: stated_probe.expectation) (
+        values {
+          desktop = default_node;
+          alice.applications.terminal.adapter = [ "kitty" ];
+        } [ "probes" ]
+      );
+      collection = map (stated_probe: stated_probe.name) (
+        desktop_values collection_node [ "probes" ]
+      );
+    };
+    expectation = {
+      plain = [
+        {
+          name = "session";
+          readiness = true;
+        }
+      ];
+      terminal = [
+        "hyprland running for alice"
+        "kitty running for alice"
+      ];
+      collection = [
+        "session"
+        "wallpaper"
+      ];
+    };
+  }
+  {
+    name = "the probe of the session finds hyprland by its name and by the name of its wrapper";
+    outcome =
+      let
+        session_probe = head (desktop_values default_node [ "probes" ]);
+        pattern = (head session_probe.invocation.arguments).text;
+      in
+      map (command: match pattern command != null) [
+        "Hyprland"
+        ".Hyprland-wrapp"
+        "hyprland"
+        "start-hyprland"
+      ];
+    expectation = [
+      true
+      true
+      false
+      false
     ];
   }
 ]

@@ -8,13 +8,16 @@ the `nick` of its settings, required, as the nick of every network. Every networ
 `autoconnection`, off unless it states it, which Irssi reaches over TLS with a verified certificate,
 and its `channels`, which Irssi joins as it connects. Irssi never writes its settings back into the
 file. It keeps no directory across the starts of a machine whose root is erased. Its interface
-names `irssi`, which has no desktop entry.
+names `irssi`, which offers Linux no desktop entry.
 
 Where its user has a theme of the appearance, `flavors.(flavor).appearance.theme`, with the
-exception `appearance` of the node of the clients laid over it, `.irssi/cymenixos.theme` is
+exception of its own setting `appearance` laid over it, `.irssi/cymenixos.theme` is
 `foreign_code/cymenixos.theme` with the colors of its palette as colors of 24 bits, and the
 configuration names that theme and turns on the colors of 24 bits in `fe-common/core`. Where its
-user has a region, `flavors.(flavor).region`, with the exception `region` of the node laid over it,
+user has a region, `flavors.(flavor).region`, with the exception of its own setting `region` laid over it,
 and its clock names a pattern of the time or a cycle of the hours, the configuration states it as
-the format of the timestamps. An exception whose `presence` is `absence` declines its concern, so
+the format of the timestamps. An exception that is `null` declines its concern, so
 Irssi keeps its own colors and timestamps.
+
+It supports the interface `linux` of the system and offers its realization in the channel `home` of
+that interface.

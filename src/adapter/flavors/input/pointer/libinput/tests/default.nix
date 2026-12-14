@@ -1,4 +1,8 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (cymenixos.tree) nodes;
   inherit (cymenixos)
@@ -16,14 +20,13 @@ let
     value: (libinput.implementation { node = pointer value; }).interface;
   flat_pointer = {
     acceleration = "flat_profile";
-    scrolling = "traditional_scrolling";
-    tapping = "presence";
+    natural_scrolling = false;
+    tapping = true;
     handedness = "left_hand";
-    typing.suppression = "absence";
-    middle_button.emulation = "presence";
+    typing.suppression = false;
+    middle_button.emulation = true;
     click.method = "finger_count";
   };
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   pointer_flavor.input.pointer.adapter = "libinput";
   flat_preference.input.pointer.acceleration = "flat_profile";
   pointer_instance =
@@ -54,7 +57,7 @@ in
     outcome = interface { };
     expectation = {
       acceleration = null;
-      scrolling = null;
+      natural_scrolling = null;
       tapping = null;
       handedness = null;
       typing.suppression = null;
@@ -71,8 +74,9 @@ in
     expectation = [ ];
   }
   {
-    name = "libinput contributes nothing";
-    outcome = (libinput.implementation { node = pointer { }; }) ? contributions;
+    name = "libinput offers nothing";
+    outcome =
+      (libinput.implementation { node = pointer { }; }).interface ? realization;
     expectation = false;
   }
   {

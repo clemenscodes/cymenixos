@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos) adapter ports;
   inherit (cymenixos.packages) fuse3 writeText;
   sharing_lines = {
     account = "#user_allow_other";
@@ -17,10 +17,12 @@ in
 adapter {
   port = ports.flavors.base.userspace_file_systems;
   name = "fuse";
-  receivers = [
-    ports.flavors.base.hierarchy
-    ports.flavors.startup.initramfs
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "root"
+    "early"
   ];
+  required_realizations = [ "root" ];
   implementation =
     { node, ... }:
     let
@@ -31,21 +33,23 @@ adapter {
       '';
     in
     {
-      interface.commands.unmounting = "${mount_program} --unmount";
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ fuse3 ];
-          inherit privileged_programs;
-          configuration_files = [
+      interface = {
+        commands.unmounting = "${mount_program} --unmount";
+        realization = {
+          root = [
             {
-              path = "/etc/fuse.conf";
-              source = "${configuration}";
+              programs = [ fuse3 ];
+              inherit privileged_programs;
+              configuration_files = [
+                {
+                  path = "/etc/fuse.conf";
+                  source = "${configuration}";
+                }
+              ];
             }
           ];
-        })
-        (contribution ports.flavors.startup.initramfs {
-          modules.start = [ "fuse" ];
-        })
-      ];
+          early = [ { modules.start = [ "fuse" ]; } ];
+        };
+      };
     };
 }

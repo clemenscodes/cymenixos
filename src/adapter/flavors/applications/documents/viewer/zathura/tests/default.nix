@@ -1,22 +1,24 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos) filling packages type;
   inherit (builtins) readFile replaceStrings;
   inherit (packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     program_names
     entry_paths
     file_source
-    implementation_values
     ;
   inherit (cymenixos.tree) nodes;
   adapter = nodes."flavors/applications/documents/viewer".adapters.zathura;
   applications.documents.viewer.adapter = [ "zathura" ];
   key = "documents.viewer.adapters.zathura";
   default_viewer = instance { inherit applications key; };
-  inherit (default_viewer) contributions interface;
+  inherit (default_viewer) interface;
+  homes = default_viewer.realization.home;
   configuration_path = ".config/zathura/zathurarc";
   colors_template = readFile ../foreign_code/colors.zathurarc;
   default_options = ''
@@ -26,6 +28,7 @@ let
     set statusbar-h-padding	"8"
     set statusbar-v-padding	"2"
     set synctex	"true"
+    set sandbox	"normal"
   '';
   palette = {
     background = "#000000";
@@ -67,7 +70,7 @@ let
         };
       };
     in
-    file_source configuration_path (implementation_values outcome);
+    file_source configuration_path outcome.interface.realization.home;
   theme_colors =
     replaceStrings
       [
@@ -109,7 +112,7 @@ let
         "@file@"
       ];
     };
-    default = true;
+    default_selection = true;
   };
   position_options = default_options + ''
     set synctex-editor-command	"editor '+%{line}' '%{input}'"
@@ -131,28 +134,40 @@ in
   }
   {
     name = "zathura places its configuration in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [ configuration_path ];
   }
   {
     name = "zathura installs its program with its plugins for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "zathura-with-plugins" ];
   }
   {
     name = "zathura opens PDF from the desktop entry its package ships for it";
     outcome = interface;
-    expectation.default = false;
-    expectation.application = {
-      command = "zathura";
-      desktop_entry = "org.pwmt.zathura-pdf-mupdf.desktop";
-      media_types = [ "application/pdf" ];
-      window_class = null;
+    expectation = {
+      default_selection = false;
+      aliases = { };
+      application = {
+        command = "zathura";
+        media_types = [ "application/pdf" ];
+      };
     };
   }
   {
+    name = "zathura offers Linux its desktop entry";
+    outcome = default_viewer.realization.applications;
+    expectation = [
+      {
+        command = "zathura";
+        desktop_entry = "org.pwmt.zathura-pdf-mupdf.desktop";
+        window_class = null;
+      }
+    ];
+  }
+  {
     name = "without settings the configuration of zathura states the defaults of zathura";
-    outcome = file_source configuration_path contributions;
+    outcome = file_source configuration_path homes;
     expectation = "${writeText "zathurarc" default_options}";
   }
   {
@@ -161,7 +176,7 @@ in
     expectation = "${writeText "zathurarc" (theme_colors + default_options)}";
   }
   {
-    name = "the monospace font of the person reaches the configuration";
+    name = "the monospace font of the account reaches the configuration";
     outcome = outcome_source { inherit font; };
     expectation = "${writeText "zathurarc" font_options}";
   }
@@ -182,12 +197,12 @@ in
     name = "an absence of the font at the viewer leaves the font to zathura";
     outcome = outcome_source {
       inherit font;
-      node_value.appearance.fonts.monospace.presence = "absence";
+      node_value.appearance.fonts.monospace = null;
     };
     expectation = "${writeText "zathurarc" default_options}";
   }
   {
-    name = "the default editor of the person runs the inverse search at its position";
+    name = "the default editor of the account runs the inverse search at its position";
     outcome = outcome_source { editors.fixture = position_editor; };
     expectation = "${writeText "zathurarc" position_options}";
   }
@@ -208,30 +223,40 @@ in
     name = "an absence of the editor in synctex leaves zathura without the position of the editor";
     outcome = outcome_source {
       editors.fixture = position_editor;
-      settings_value.synctex.editor = "absence";
+      settings_value.synctex.editor = false;
     };
     expectation = "${writeText "zathurarc" default_options}";
+  }
+  {
+    name = "a sandbox of null turns the sandbox of zathura off";
+    outcome = outcome_source { settings_value.sandbox = null; };
+    expectation = "${writeText "zathurarc" (
+      replaceStrings [ "normal" ] [ "none" ] default_options
+    )}";
   }
   {
     name = "an editor without a position leaves zathura without an inverse search";
     outcome = outcome_source {
       editors.fixture = {
         position = null;
-        default = true;
+        default_selection = true;
       };
     };
     expectation = "${writeText "zathurarc" default_options}";
   }
   {
-    name = "a declared selection, padding, inverse search and bindings reach the configuration";
+    name =
+      "a declared selection, padding, inverse search, sandbox and bindings reach the"
+      + " configuration";
     outcome = outcome_source {
       node_value.selection.target = "clipboard";
       settings_value = {
         padding.status_bar = {
-          horizontal = 0;
-          vertical = 0;
+          horizontal_edges = 0;
+          vertical_edges = 0;
         };
         synctex.command = "nvim --headless -c \"VimtexInverseSearch %{line} '%{input}'\"";
+        sandbox = "strict_restriction";
         bindings = {
           d = "scroll half-down";
           D = "toggle_page_mode";
@@ -245,6 +270,7 @@ in
       set statusbar-h-padding	"0"
       set statusbar-v-padding	"0"
       set synctex	"true"
+      set sandbox	"strict"
       set synctex-editor-command	"nvim --headless -c \"VimtexInverseSearch %{line} '%{input}'\""
       map D	toggle_page_mode
       map d	scroll half-down

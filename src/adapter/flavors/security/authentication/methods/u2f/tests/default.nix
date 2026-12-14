@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    filter
     head
     match
     parseDrvName
@@ -28,24 +28,28 @@ let
       ];
     }
   ];
-  yielded = u2f.implementation {
-    node = {
-      services = [ "login" ];
-      position = 1;
+  filled_settings =
+    value:
+    filling {
+      type = u2f.settings;
+      inherit value;
     };
-    settings = stated;
-    contributions = [ ];
-  };
-  receiver_key = contribution: contribution.receiver.key;
-  receiving = key: contribution: receiver_key contribution == key;
-  value_for = key: (head (filter (receiving key) yielded.contributions)).value;
-  stack = value_for "flavors.(flavor).security.authentication.stack";
-  devices = value_for "flavors.(flavor).hardware.devices";
-  hierarchy = value_for "flavors.(flavor).base.hierarchy";
+  realization =
+    value:
+    (u2f.implementation {
+      node.purposes = [ "console_login" ];
+      settings = filled_settings value;
+    }).interface.realization;
+  yielded_work = realization stated;
+  stack = head yielded_work.authentication;
+  root_work = head yielded_work.root;
   store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
   package_name = package: (parseDrvName (store_name "${package}")).name;
   factor = head stack.factors;
-  key_file = head hierarchy.configuration_files;
+  key_file = head root_work.configuration_files;
+  module_arguments =
+    value:
+    (head (head (realization value).authentication).factors).modules.pam.arguments;
 in
 [
   {
@@ -76,102 +80,87 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "u2f contributes to the stack, the devices and the hierarchy";
-    outcome = map receiver_key yielded.contributions;
+    name = "the cue of a u2f method is a boolean, never a text";
+    outcome = errors (stated // { cue = "sound"; });
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name =
+      "u2f offers its realization in the channels authentication and root, and leaves the"
+      + " access to the keys to the hardware tokens";
+    outcome = attrNames yielded_work;
     expectation = [
-      "flavors.(flavor).security.authentication.stack"
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).base.hierarchy"
+      "authentication"
+      "root"
     ];
   }
   {
-    name = "the factor of u2f is of its kind and names the file of the keys";
-    outcome = {
-      inherit (factor) kind kinds;
-    };
-    expectation = {
-      kind = "u2f";
-      kinds.u2f.key_file = "/etc/u2f_keys";
-    };
+    name = "the factor of u2f takes the purposes of its node";
+    outcome = factor.purposes;
+    expectation = [ "console_login" ];
   }
   {
-    name = "the factor of u2f takes the services and the position of its node";
-    outcome = {
-      inherit (factor) services position;
-    };
-    expectation = {
-      services = [ "login" ];
-      position = 1;
-    };
-  }
-  {
-    name = "the factor of u2f names pam_u2f of its package as its module";
-    outcome = baseNameOf factor.module;
+    name = "the factor of u2f offers pam_u2f of its package as its module of pam";
+    outcome = baseNameOf factor.modules.pam.path;
     expectation = "pam_u2f.so";
   }
   {
-    name = "u2f hands the devices the rules of libfido2";
-    outcome = map baseNameOf devices.rules.files;
-    expectation = [ "70-u2f.rules" ];
+    name = "the module of u2f reads the file of the keys and requests no cue by default";
+    outcome = factor.modules.pam.arguments;
+    expectation = [ "authfile=/etc/u2f_keys" ];
   }
   {
-    name = "u2f places the file of the keys and requests the group plugdev";
+    name = "a declared cue, verification and origin reach the arguments of the module";
+    outcome = module_arguments (
+      stated
+      // {
+        cue = true;
+        verification = {
+          pin = true;
+          user = false;
+        };
+        origin = "pam://machine";
+        unregistered_account.passage = true;
+      }
+    );
+    expectation = [
+      "authfile=/etc/u2f_keys"
+      "cue"
+      "pinverification=1"
+      "userverification=0"
+      "origin=pam://machine"
+      "nouserok"
+    ];
+  }
+  {
+    name = "u2f places the file of the keys and requests no group";
     outcome = {
-      inherit (hierarchy) groups;
+      groups = root_work.groups or [ ];
       inherit (key_file) path;
       name = store_name key_file.source;
     };
     expectation = {
-      groups = [ "plugdev" ];
+      groups = [ ];
       path = "/etc/u2f_keys";
       name = "u2f_keys";
     };
   }
   {
-    name = "u2f hands the hierarchy the package pam_u2f";
-    outcome = map package_name hierarchy.programs;
+    name = "u2f offers the root the package pam_u2f";
+    outcome = map package_name root_work.programs;
     expectation = [ "pam_u2f" ];
   }
   {
     name = "a u2f method shows no cue and leaves the verification and the origin to the key";
-    outcome = removeAttrs (filling {
-      type = u2f.settings;
-      value = stated;
-    }) [ "registrations" ];
+    outcome = removeAttrs (filled_settings stated) [ "registrations" ];
     expectation = {
-      cue = "omission";
+      cue = false;
       verification = {
         pin = null;
         user = null;
       };
       origin = null;
-      unregistered_account = "refusal";
-    };
-  }
-  {
-    name = "a declared cue, verification and origin reach the factor of u2f";
-    outcome =
-      (head
-        (head
-          (u2f.implementation {
-            node = {
-              services = [ ];
-              position = 0;
-            };
-            settings = stated // {
-              cue = "display";
-              verification.pin = "requirement";
-              origin = "pam://machine";
-            };
-            contributions = [ ];
-          }).contributions
-        ).value.factors
-      ).kinds.u2f;
-    expectation = {
-      key_file = "/etc/u2f_keys";
-      cue = "display";
-      verification.pin = "requirement";
-      origin = "pam://machine";
+      unregistered_account.passage = false;
     };
   }
 ]

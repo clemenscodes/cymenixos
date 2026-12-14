@@ -29,8 +29,8 @@ in
 [
   {
     name = "the login of a flavor is an option";
-    outcome = login.presence.name;
-    expectation = "option";
+    outcome = login.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the login needs a reboot";
@@ -41,35 +41,6 @@ in
     name = "the login belongs to the machine";
     outcome = map marker_name login.markers;
     expectation = [ "authority.machine" ];
-  }
-  {
-    name = "the login offers the first terminal by default";
-    outcome =
-      (filling {
-        type = login.settings;
-        value = { };
-      }).terminals;
-    expectation = [ "tty1" ];
-  }
-  {
-    name = "a list of terminals conforms";
-    outcome = errors {
-      terminals = [
-        "tty1"
-        "ttyS0"
-      ];
-    };
-    expectation = [ ];
-  }
-  {
-    name = "a terminal that is no text is a mismatch";
-    outcome = errors { terminals = [ 1 ]; };
-    expectation = [ "type_mismatch" ];
-  }
-  {
-    name = "terminals that are no list are a mismatch";
-    outcome = errors { terminals = "tty1"; };
-    expectation = [ "type_mismatch" ];
   }
   {
     name = "a login states no actions of the lid switch and the keys by default";
@@ -90,7 +61,7 @@ in
     expectation = {
       lid_switch = {
         machine = "suspension";
-        dock = "inaction";
+        dock = null;
       };
       keys = {
         power = "power_off";
@@ -99,7 +70,7 @@ in
         reboot = "reboot";
       };
       idle = {
-        action = "inaction";
+        action = null;
         delay.milliseconds = 1800000;
       };
     };
@@ -123,8 +94,13 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
+    name = "a key without an action is null, never a value of nothing";
+    outcome = errors { actions.keys.power = "inaction"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
     name = "an action of a key the login does not know is an error";
-    outcome = errors { actions.keys.sleep = "inaction"; };
+    outcome = errors { actions.keys.sleep = "suspension"; };
     expectation = [ "field_excess" ];
   }
   {
@@ -163,25 +139,25 @@ in
     expectation = null;
   }
   {
-    name = "a login that knows the active session names the marker of its devices";
+    name = "a login that knows the active session names the program of its account";
+    outcome = interface_errors {
+      presence.account_program = "/active-account/bin/active-account";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a presence knows no marker of a device, which only a system knows";
     outcome = interface_errors {
       presence = {
         device_marker = "uaccess";
         account_program = "/active-account/bin/active-account";
       };
     };
-    expectation = [ ];
-  }
-  {
-    name = "a presence without the marker of its devices misses a field";
-    outcome = interface_errors {
-      presence.account_program = "/active-account/bin/active-account";
-    };
-    expectation = [ "field_absence" ];
+    expectation = [ "field_excess" ];
   }
   {
     name = "a presence without the program of the active account misses a field";
-    outcome = interface_errors { presence.device_marker = "uaccess"; };
+    outcome = interface_errors { presence = { }; };
     expectation = [ "field_absence" ];
   }
   {
@@ -215,22 +191,27 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "a login creates no runtime directory unless it states so";
+    name = "the interface of a login knows no runtime directory, which only a system knows";
+    outcome = interface_errors { runtime_directory_creation = true; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "a login of Linux creates no runtime directory unless it states so";
     outcome =
       (filling {
-        type = login.interface;
+        type = cymenixos.linux.structures.channels.login;
         value = { };
-      }).runtime_directories;
-    expectation = "omission";
+      }).runtime_directory_creation;
+    expectation = false;
   }
   {
-    name = "a login that creates the runtime directories conforms";
-    outcome = interface_errors { runtime_directories = "creation"; };
-    expectation = [ ];
-  }
-  {
-    name = "a runtime directory that a login lends is no state";
-    outcome = interface_errors { runtime_directories = "loan"; };
+    name = "a creation of runtime directories that is no boolean is a mismatch";
+    outcome = map (stated_error: stated_error.variant) (
+      type.errors {
+        type = cymenixos.linux.structures.channels.login;
+        value.runtime_directory_creation = "loan";
+      }
+    );
     expectation = [ "type_mismatch" ];
   }
   {
@@ -240,11 +221,11 @@ in
         type = login.interface;
         value = { };
       }).seats;
-    expectation = "omission";
+    expectation = false;
   }
   {
     name = "a login that manages the seats conforms";
-    outcome = interface_errors { seats = "management"; };
+    outcome = interface_errors { seats = true; };
     expectation = [ ];
   }
   {

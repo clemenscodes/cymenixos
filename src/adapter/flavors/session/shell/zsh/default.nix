@@ -1,5 +1,6 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
   inherit (builtins)
     attrNames
     attrValues
@@ -24,6 +25,7 @@ let
   inherit (lib)
     concatLists
     elem
+    getAttrFromPath
     groupBy
     mapAttrsToList
     optional
@@ -31,7 +33,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -40,7 +41,6 @@ let
     ;
   inherit (structure) field;
   inherit (cymenixos.generation.structures) session_variable;
-  inherit (ports) preferences;
   configuration_directory = ".config/zsh";
   foreign_text = name: readFile (./foreign_code + "/${name}");
   highlighting_template = foreign_text "highlighting.zsh";
@@ -89,24 +89,61 @@ let
     body = field type.text { default = ""; };
   };
   quotation = text: "'${replaceStrings [ "'" ] [ "'\\''" ] text}'";
+  language = "z_shell";
+  initialization_parts = [
+    "body"
+    "conclusion"
+  ];
   language_texts =
     part: work:
     let
-      text = work.initialization.${part}.zsh or null;
+      text = work.initialization.${part}.${language} or null;
     in
     optional (text != null) text;
-  initialization_text =
-    part: contributions:
-    concatStringsSep "\n" (concatMap (language_texts part) contributions);
-  record_aliases =
+  text_presence = texts: name: texts.${name} != null;
+  stated_languages = texts: filter (text_presence texts) (attrNames texts);
+  language_errors =
     record:
+    let
+      part_errors =
+        part:
+        let
+          texts = record.value.initialization.${part};
+          languages = stated_languages texts;
+          language_absence = languages != [ ] && !(text_presence texts language);
+        in
+        optional language_absence (
+          error.mismatch.type {
+            path = record.path ++ [
+              "initialization"
+              part
+            ];
+            expectation = "a text in the language ${language} of the shell";
+            finding = "texts in ${concatStringsSep ", " languages}";
+          }
+        );
+    in
+    concatMap part_errors initialization_parts;
+  initialization_text =
+    part: shell_values:
+    concatStringsSep "\n" (concatMap (language_texts part) shell_values);
+  alias_roles = cymenixos.applications.roles (
+    removeAttrs ports.flavors.session.shell.dependencies [ "theme" ]
+  );
+  adapter_aliases =
+    role: adapter_name: interface:
     let
       alias_entry = name: value: {
         inherit name value;
-        contributor = record.path;
+        provider = role.path ++ [ adapter_name ];
       };
     in
-    mapAttrsToList alias_entry record.value.aliases;
+    mapAttrsToList alias_entry interface.aliases;
+  role_aliases =
+    dependencies: role:
+    concatLists (
+      mapAttrsToList (adapter_aliases role) (getAttrFromPath role.path dependencies)
+    );
   alias_errors =
     name: entries:
     let
@@ -114,14 +151,14 @@ let
       difference = entry: entry.value != reference.value;
       collision_error =
         entry:
-        error.collision.contribution {
+        error.collision.offer {
           path = [
             "aliases"
             name
           ];
-          contributors = [
-            reference.contributor
-            entry.contributor
+          providers = [
+            reference.provider
+            entry.provider
           ];
         };
     in
@@ -231,8 +268,10 @@ let
 in
 adapter {
   port = ports.flavors.session.shell;
+  dependencies.realizations.shell = type.realizations "shell" channels.shell;
   name = "zsh";
-  receivers = [ preferences ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   settings = structure "zsh" {
     package = field type.derivation { default = packages.zsh; };
     aliases = field (type.map type.text) { default = { }; };
@@ -249,12 +288,12 @@ adapter {
       node,
       settings,
       dependencies,
-      contributions,
-      contribution_records,
       ...
     }:
     let
       inherit (settings) package variables;
+      offers = dependencies.realizations.shell;
+      receptions = cymenixos.linux.offer_values offers;
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
@@ -265,16 +304,16 @@ adapter {
         ];
       };
       theme = theme_concern.value;
-      alias_entries = concatLists (map record_aliases contribution_records);
+      alias_entries = concatMap (role_aliases dependencies) alias_roles;
       alias_groups = groupBy entry_name alias_entries;
-      contributed_aliases = mapAttrs alias_value alias_groups;
+      offered_aliases = mapAttrs alias_value alias_groups;
       contested_groups = removeAttrs alias_groups (attrNames settings.aliases);
-      aliases = contributed_aliases // settings.aliases;
+      aliases = offered_aliases // settings.aliases;
       alias_line = name: "alias -- ${name}=${quotation aliases.${name}}";
       alias_names = attrNames aliases;
       alias_lines = concatStringsSep "\n" (map alias_line alias_names);
-      body = initialization_text "body" contributions;
-      conclusion = initialization_text "conclusion" contributions;
+      body = initialization_text "body" receptions;
+      conclusion = initialization_text "conclusion" receptions;
       replacements = {
         "@zsh@" = "${package}";
         "@suggestions@" = optionalString (settings.suggestions != null) (
@@ -311,29 +350,29 @@ adapter {
     in
     {
       interface = {
-        login_path = "/usr/bin/zsh";
         inherit package;
+        realization.home = [
+          {
+            programs = [ package ];
+            session.variables = variables;
+            files = [
+              {
+                path = ".zshenv";
+                source = "${./foreign_code/home_zshenv}";
+              }
+              (configuration_file ".zshenv" "${environment_file}")
+              (configuration_file ".zprofile" "${profile}")
+              (configuration_file ".zshrc" "${run_commands}")
+            ];
+            directories =
+              framework_directories settings.framework
+              ++ history_directories settings.history.file;
+          }
+        ];
       };
       errors =
         theme_concern.errors
-        ++ concatLists (mapAttrsToList alias_errors contested_groups);
-      contributions = [
-        (contribution preferences {
-          programs = [ package ];
-          session.variables = variables;
-          files = [
-            {
-              path = ".zshenv";
-              source = "${./foreign_code/home_zshenv}";
-            }
-            (configuration_file ".zshenv" "${environment_file}")
-            (configuration_file ".zprofile" "${profile}")
-            (configuration_file ".zshrc" "${run_commands}")
-          ];
-          directories =
-            framework_directories settings.framework
-            ++ history_directories settings.history.file;
-        })
-      ];
+        ++ concatLists (mapAttrsToList alias_errors contested_groups)
+        ++ concatMap language_errors offers;
     };
 }

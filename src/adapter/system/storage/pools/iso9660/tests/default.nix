@@ -22,7 +22,7 @@ let
   root = {
     position = 2;
     size = null;
-    encryption = "plaintext";
+    encryption = false;
   };
   state = root // {
     position = 1;
@@ -45,12 +45,13 @@ let
   pair = outcome { };
   digest = hashString "sha256" "cymenixos pool live";
   identifier = "cymenixos-${substring 0 16 digest}";
-  contribution = head pair.contributions;
-  medium_step = head contribution.value.steps.block_device;
+  medium_work = head pair.interface.realization.early;
+  medium_block_device = head medium_work.phases.block_device;
+  medium_invocation = head medium_block_device.invocations;
   descriptions =
     arguments: map cymenixos.error.description (outcome arguments).errors;
   ciphertext_arguments.partitions.root = root // {
-    encryption = "ciphertext";
+    encryption = true;
   };
 in
 [
@@ -58,19 +59,24 @@ in
     name = "an iso9660 belongs to the pools and reaches the initramfs";
     outcome = {
       port = iso9660.port.key;
-      inherit (iso9660) name;
-      receivers = map (receiver: receiver.key) iso9660.receivers;
+      inherit (iso9660) name realizations kernel_interfaces;
     };
     expectation = {
       port = "system.storage.pools.(pool)";
       name = "iso9660";
-      receivers = [ "flavors.(flavor).startup.initramfs" ];
+      realizations = [ "early" ];
+      kernel_interfaces = [ "linux" ];
     };
   }
   {
     name = "the pool is found by the volume identifier of its disc";
     outcome = pair.interface.identifier;
     expectation = identifier;
+  }
+  {
+    name = "the pool states the optical disc as its medium";
+    outcome = pair.interface.medium;
+    expectation = "optical_disc";
   }
   {
     name = "every partition is a file below partitions in the order of its position";
@@ -93,22 +99,20 @@ in
   {
     name = "the device of a partition is its file on the mounted disc";
     outcome = pair.interface.devices.root;
-    expectation = {
-      path = "/media/live/partitions/root";
-      step = "medium live";
-    };
+    expectation.path = "/media/live/partitions/root";
   }
   {
-    name = "the initramfs mounts the disc by its identifier once devices are ready";
+    name =
+      "the initramfs mounts the disc by its identifier "
+      + "as the presence of the place of the pool";
     outcome = {
-      inherit (medium_step) name predecessors;
-      inherit (medium_step.invocation) arguments;
-      modules = contribution.value.modules.start;
-      receiver = contribution.receiver.key;
+      inherit (medium_block_device) place stage;
+      inherit (medium_invocation) arguments;
+      modules = medium_work.modules.start;
     };
     expectation = {
-      name = "medium live";
-      predecessors = [ "device_preparation" ];
+      place = [ "live" ];
+      stage = "presence";
       arguments = map cymenixos.process.argument.text [
         "--mkdir"
         "--types"
@@ -122,19 +126,18 @@ in
         "sr_mod"
         "isofs"
       ];
-      receiver = "flavors.(flavor).startup.initramfs";
     };
   }
   {
     name = "the mount of the disc is retried while its drive is not there";
-    outcome = medium_step.retry;
+    outcome = medium_invocation.retry;
     expectation = cymenixos.storage.device_retry;
   }
   {
     name = "a ciphertext partition on an optical disc is an error";
     outcome = {
       errors = descriptions ciphertext_arguments;
-      inherit (outcome ciphertext_arguments) contributions;
+      inherit ((outcome ciphertext_arguments).interface.realization) early;
     };
     expectation = {
       errors = [
@@ -143,7 +146,7 @@ in
           + "in plaintext, found the ciphertext partition root"
         )
       ];
-      contributions = [ ];
+      early = [ ];
     };
   }
   {

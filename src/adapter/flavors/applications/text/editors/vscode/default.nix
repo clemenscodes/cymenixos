@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -12,6 +11,7 @@ let
     attrNames
     concatStringsSep
     fromJSON
+    head
     listToAttrs
     readFile
     replaceStrings
@@ -35,7 +35,6 @@ let
     asvetliakov
     bierner
     bradlc
-    catppuccin
     dbaeumer
     editorconfig
     esbenp
@@ -63,19 +62,16 @@ let
     optionalAttrs
     ;
   inherit (structure) field list_field option_field;
-  inherit (cymenixos.process) invocation program_step;
+  inherit (cymenixos.process) invocation;
   inherit (cymenixos.process.structures) duration;
-  inherit (ports) preferences;
-  inherit (ports.flavors.session) shell;
-  inherit (ports.flavors.security) keyring;
+  inherit (cymenixos.linux.structures) channels;
   inherit (ports.flavors.applications) terminal;
   inherit (cymenixos.selection) default_interface;
   default_variables = cymenixos.linux.applications.default_variables {
     inherit packages;
   };
-  chromium_arguments = cymenixos.linux.applications.chromium_arguments {
-    inherit packages;
-  };
+  chromium_arguments =
+    cymenixos.tree.families."flavors/applications/chromium_runtime".arguments;
   font_keys = [
     "chat.editor.fontFamily"
     "debug.console.fontFamily"
@@ -95,7 +91,7 @@ let
   font_settings =
     font:
     let
-      ligatures = font.features.ligatures == "presence";
+      inherit (font.features) ligatures;
       size_settings."editor.fontSize" = font.size;
       ligature_settings = {
         "editor.fontLigatures" = ligatures;
@@ -137,8 +133,8 @@ let
   command = "code";
   password_stores.secret_service = "gnome-libsecret";
   password_argument =
-    stated_keyring:
-    "--password-store=${password_stores.${stated_keyring.protocol}}";
+    keyring_offer:
+    "--password-store=${password_stores.${keyring_offer.value.protocol}}";
   display_arguments = [
     "--ozone-platform-hint=auto"
     "--enable-wayland-ime"
@@ -191,7 +187,6 @@ let
     mskelton.one-dark-theme
     asvetliakov.vscode-neovim
     vscode-icons-team.vscode-icons
-    catppuccin.catppuccin-vsc
     pkief.material-icon-theme
     vspacecode.whichkey
     ms-vscode-remote.remote-wsl
@@ -234,15 +229,9 @@ let
     which_key = field which_key_extension { default = { }; };
   };
   formatting = structure "vscode formatting" {
-    trigger = option_field (
-      type.enumeration [
-        "save"
-        "manual"
-      ]
-    );
+    saving = option_field type.boolean;
   };
   saving_triggers = {
-    manual = "off";
     delay = "afterDelay";
     focus_change = "onFocusChange";
     window_change = "onWindowChange";
@@ -260,13 +249,9 @@ let
     saving = field saving { default = { }; };
     line_ending = option_field (type.enumeration (attrNames line_endings));
   };
-  visibilities = type.enumeration [
-    "shown"
-    "hidden"
-  ];
   layout = structure "vscode layout" {
-    minimap = option_field visibilities;
-    scroll_bars = option_field visibilities;
+    minimap = option_field type.boolean;
+    scroll_bars = option_field type.boolean;
   };
   restoration = structure "vscode scrollback restoration" {
     lines = option_field type.integer;
@@ -276,21 +261,15 @@ let
     restoration = field restoration { default = { }; };
   };
   selection = structure "vscode terminal selection" {
-    copying = option_field (
-      type.enumeration [
-        "automatic"
-        "manual"
-      ]
-    );
+    copying_automation = option_field type.boolean;
   };
   terminal_structure = structure "vscode terminal" {
     scrollback = field scrollback { default = { }; };
     selection = field selection { default = { }; };
   };
   banners = {
-    always = "always";
-    until_dismissal = "untilDismissed";
-    never = "never";
+    permanence = "always";
+    dismissal = "untilDismissed";
   };
   untrusted_files = {
     prompt = "prompt";
@@ -298,7 +277,9 @@ let
     new_window = "newWindow";
   };
   trust = structure "vscode trust" {
-    banner = option_field (type.enumeration (attrNames banners));
+    banner = field (type.option (type.enumeration (attrNames banners))) {
+      default = "dismissal";
+    };
     untrusted_files = option_field (type.enumeration (attrNames untrusted_files));
   };
   shell_settings = structure "vscode shell" {
@@ -311,45 +292,39 @@ let
     arguments = option_field type.text;
   };
   enumerated_value = values: name: if name == null then null else values.${name};
-  minimap_values = {
-    shown = true;
-    hidden = false;
-  };
-  scroll_bar_values = {
-    shown = "auto";
-    hidden = "hidden";
-  };
-  formatting_values = {
-    save = true;
-    manual = false;
-  };
-  copying_values = {
-    automatic = true;
-    manual = false;
-  };
+  fallback_value =
+    fallback: values: name:
+    if name == null then fallback else values.${name};
+  scroll_bar_value =
+    scroll_bars:
+    if scroll_bars == null then
+      null
+    else if scroll_bars then
+      "auto"
+    else
+      "hidden";
   milliseconds = stated_duration: stated_duration.milliseconds;
   behaviour_settings =
     settings:
     let
       inherit (settings) editing layout trust;
       inherit (settings.terminal) scrollback;
-      scroll_bar = enumerated_value scroll_bar_values layout.scroll_bars;
+      scroll_bar = scroll_bar_value layout.scroll_bars;
     in
     filterAttrs value_presence {
-      "editor.formatOnSave" =
-        enumerated_value formatting_values editing.formatting.trigger;
-      "files.autoSave" = enumerated_value saving_triggers editing.saving.trigger;
+      "editor.formatOnSave" = editing.formatting.saving;
+      "files.autoSave" = fallback_value "off" saving_triggers editing.saving.trigger;
       "files.autoSaveDelay" = mapNullable milliseconds editing.saving.delay;
       "files.eol" = enumerated_value line_endings editing.line_ending;
-      "editor.minimap.enabled" = enumerated_value minimap_values layout.minimap;
+      "editor.minimap.enabled" = layout.minimap;
       "editor.scrollbar.horizontal" = scroll_bar;
       "editor.scrollbar.vertical" = scroll_bar;
       "terminal.integrated.scrollback" = scrollback.lines;
       "terminal.integrated.persistentSessionScrollback" =
         scrollback.restoration.lines;
       "terminal.integrated.copyOnSelection" =
-        enumerated_value copying_values settings.terminal.selection.copying;
-      "security.workspace.trust.banner" = enumerated_value banners trust.banner;
+        settings.terminal.selection.copying_automation;
+      "security.workspace.trust.banner" = fallback_value "never" banners trust.banner;
       "security.workspace.trust.untrustedFiles" =
         enumerated_value untrusted_files trust.untrusted_files;
     };
@@ -383,8 +358,8 @@ let
     text = readFile ./foreign_code/view_order.sh;
   };
   view_order_program = "${view_order_script}/bin/vscode-view-order";
-  view_order_step = program_step "vscode_view_order" view_order_program [ ] [ ];
-  registry_step =
+  view_order_invocation = invocation view_order_program [ ];
+  registry_invocation =
     command_package: extension_list:
     let
       registry_script = writeShellApplication {
@@ -399,19 +374,22 @@ let
       registry_program = "${registry_script}/bin/vscode-extension-registry";
       registry_arguments = [ "${extension_list}" ];
     in
-    program_step "vscode_extension_registry" registry_program registry_arguments
-      [ ];
+    invocation registry_program registry_arguments;
 in
 adapter {
   port = ports.flavors.applications.text.editors;
   name = "vscode";
-  receivers = [
-    shell
-    preferences
+  realizations = [
+    "applications"
+    "home"
   ];
+  kernel_interfaces = [ "linux" ];
   dependencies = {
-    keyring = type.option (type.adapter keyring);
+    realizations.keyring = type.realizations "keyring" channels.keyring;
     terminals = type.map (type.adapter terminal);
+    fonts.monospace = type.option (
+      type.adapter ports.flavors.appearance.fonts.monospace
+    );
   };
   settings = structure "vscode" {
     package = field type.derivation { default = packages.vscode; };
@@ -436,9 +414,10 @@ adapter {
       inherit (settings) package extensions;
       inherit (extensions) neovim which_key;
       inherit (extensions.packages) marketplace machine;
-      keyring_presence = dependencies.keyring != null;
+      keyring_offers = dependencies.realizations.keyring;
+      keyring_presence = keyring_offers != [ ];
       password_arguments = optional keyring_presence (
-        password_argument dependencies.keyring
+        password_argument (head keyring_offers)
       );
       editor_arguments = chromium_arguments {
         desktop = null;
@@ -519,10 +498,10 @@ adapter {
     {
       errors = monospace_font_concern.errors ++ bound_theme_concern.errors;
       interface = {
-        default = default_presence;
+        default_selection = default_presence;
+        inherit (settings.shell) aliases;
         application = {
           inherit command;
-          desktop_entry = "code.desktop";
           media_types = [ ];
         };
         surface = "window";
@@ -547,25 +526,30 @@ adapter {
           };
         };
       };
-      contributions = [
-        (contribution shell { inherit (settings.shell) aliases; })
-        (contribution preferences {
-          programs = [ editor_package ];
-          session = { inherit variables; };
-          files = [
-            (user_file "settings.json" "${settings_file}")
-            (user_file "keybindings.json" "${bindings_file}")
-          ];
-          links = map extension_link installed_extensions;
-          activation.steps = [
-            (registry_step package extension_list)
-            view_order_step
-          ];
-          persistence.directories = [
-            ".vscode"
-            ".config/Code"
-          ];
-        })
-      ];
+      interface.realization = {
+        applications = {
+          inherit command;
+          desktop_entry = "code.desktop";
+        };
+        home = [
+          {
+            programs = [ editor_package ];
+            session = { inherit variables; };
+            files = [
+              (user_file "settings.json" "${settings_file}")
+              (user_file "keybindings.json" "${bindings_file}")
+            ];
+            links = map extension_link installed_extensions;
+            activation = [
+              (registry_invocation package extension_list)
+              view_order_invocation
+            ];
+            persistence.directories = [
+              ".vscode"
+              ".config/Code"
+            ];
+          }
+        ];
+      };
     };
 }

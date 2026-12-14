@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use transition_application::Error;
-use transition_application::flavor_record::FlavorRecord;
-use transition_application::flavor_record::parts::FlavorRecordParts;
+use transition_application::flavor::record::FlavorRecord;
+use transition_application::flavor::record::parts::FlavorRecordParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]

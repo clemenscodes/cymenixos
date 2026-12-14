@@ -10,8 +10,13 @@ its identifier, its size and its position, from which a platform writes the disk
 device of every partition by its name, which a file system or a subpool of a plain partition
 reads.
 
-Its interface states its `table`, `gpt`, `mbr`, `iso9660` or `memory`, and its `tables`, the
-description of the partition table of every role of its disks as JSON, which the command line
-`cymenixos` places, compares and writes onto a real disk or the file of an image. It has no
-firmware and adds no partition: an EFI system partition and a BIOS boot partition are partitions
-the machine declares, as the README of the partitions states.
+Its interface states its `medium`, the medium its partitions live on: a `fixed_disk` by default,
+an `optical_disc`, or a `memory_archive` that the initramfs unpacks, so a writer of a disk checks
+the medium of the pool of the root without knowing its adapter. Its interface states its
+`tables`, the description of the partition table of every role of its disks as JSON, which the
+command line `cymenixos` places, compares and writes onto a real disk or the file of an image. A
+pool `entire_disk` writes no table at all: its single partition is the entire disk, and its
+description states no partition, so the command line writes nothing and the layer of the
+partition rests on the disk itself. It has no firmware and adds no partition: an EFI system
+partition and a BIOS boot partition are partitions the machine declares, as the README of the
+partitions states.

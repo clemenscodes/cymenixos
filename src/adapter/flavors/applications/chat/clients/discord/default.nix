@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -12,26 +11,39 @@ let
   inherit (packages) discord lib;
   inherit (lib) optional;
   inherit (structure) field;
-  inherit (ports) preferences;
   inherit (ports.flavors.applications.chat) clients;
-  inherit (clients.structures) command_line;
+  chromium_command_line =
+    cymenixos.tree.families."flavors/applications/chromium_runtime".command_line;
   inherit (ports.flavors.session) desktop;
-  chromium_arguments = cymenixos.linux.applications.chromium_arguments {
-    inherit packages;
-  };
+  chromium_arguments =
+    cymenixos.tree.families."flavors/applications/chromium_runtime".arguments;
+  command = "discord";
 in
 adapter {
   port = clients;
   name = "discord";
-  receivers = [ preferences ];
-  dependencies.desktop = type.option (type.adapter desktop);
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    desktop = type.option (type.adapter desktop);
+    theme = type.option (type.adapter ports.flavors.appearance.theme);
+    region = type.option (type.adapter ports.flavors.region);
+  };
   settings = structure "discord" {
+    appearance = field cymenixos.appearance.structures.exception {
+      default = { };
+    };
+    region = field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
     package = field type.derivation { default = discord; };
-    command_line = field command_line { default = { }; };
+    command_line = field chromium_command_line { default = { }; };
   };
   implementation =
     {
-      node,
       settings,
       dependencies,
       ...
@@ -41,7 +53,7 @@ adapter {
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
-        exception = node.appearance.theme;
+        exception = settings.appearance.theme;
         path = [
           "appearance"
           "theme"
@@ -50,7 +62,7 @@ adapter {
       region_concern = cymenixos.concern {
         port = ports.flavors.region;
         interface = dependencies.region;
-        exception = node.region;
+        exception = settings.region;
         path = [ "region" ];
       };
       theme = theme_concern.value;
@@ -71,15 +83,20 @@ adapter {
     {
       errors = theme_concern.errors ++ region_concern.errors;
       interface.application = {
-        command = "discord";
-        desktop_entry = "discord.desktop";
+        inherit command;
         media_types = [ "x-scheme-handler/discord" ];
       };
-      contributions = [
-        (contribution preferences {
-          programs = [ package ];
-          persistence.directories = [ ".config/discord" ];
-        })
-      ];
+      interface.realization = {
+        applications = {
+          inherit command;
+          desktop_entry = "discord.desktop";
+        };
+        home = [
+          {
+            programs = [ package ];
+            persistence.directories = [ ".config/discord" ];
+          }
+        ];
+      };
     };
 }

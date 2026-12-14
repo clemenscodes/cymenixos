@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -33,8 +32,6 @@ let
       null
     else
       { invocation = position_invocation; };
-  inherit (ports) preferences;
-  inherit (ports.flavors.session) shell;
   default_variables = cymenixos.linux.applications.default_variables {
     inherit packages;
   };
@@ -105,10 +102,12 @@ in
 adapter {
   port = ports.flavors.applications.text.editors;
   name = "neovim";
-  receivers = [
-    shell
-    preferences
+  realizations = [
+    "applications"
+    "home"
+    "shell"
   ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "neovim" {
     package = field type.derivation { default = packages.neovim; };
     configuration_directory = field (type.option type.text) { default = null; };
@@ -148,13 +147,12 @@ adapter {
         configuration_link configuration_directory
       );
       checkout_presence = configuration_presence && configuration_source != null;
-      checkout_step = checkout {
+      checkout_invocation = checkout {
         inherit packages;
-        name = "${entries.adapter}_configuration_checkout";
         target = configuration_directory;
         source = configuration_source;
       };
-      checkout_steps = optional checkout_presence checkout_step;
+      checkout_invocations = optional checkout_presence checkout_invocation;
       default_presence = node.default_editor == entries.adapter;
       variables = default_variables {
         variable_name = "EDITOR";
@@ -165,10 +163,10 @@ adapter {
     {
       inherit (theme_concern) errors;
       interface = {
-        default = default_presence;
+        default_selection = default_presence;
+        aliases = genAttrs settings.shell.aliases (_: program);
         application = {
           inherit command;
-          desktop_entry = "nvim.desktop";
           media_types = [
             "application/x-pie-executable"
             "application/octet-stream"
@@ -196,22 +194,29 @@ adapter {
           };
         };
       };
-      contributions = [
-        (contribution shell {
-          aliases = genAttrs settings.shell.aliases (_: program);
-          initialization.body.zsh = bindings_text settings.shell.bindings;
-        })
-        (contribution preferences {
-          programs = [ editor_package ];
-          inherit links;
-          activation.steps = checkout_steps;
-          session = { inherit variables; };
-          persistence.directories = [
-            ".local/state/nvim"
-            ".local/share/nvim"
-            ".cache/nvim"
-          ];
-        })
-      ];
+      interface.realization = {
+        applications = {
+          inherit command;
+          desktop_entry = "nvim.desktop";
+        };
+        home = [
+          {
+            programs = [ editor_package ];
+            inherit links;
+            activation = checkout_invocations;
+            session = { inherit variables; };
+            persistence.directories = [
+              ".local/state/nvim"
+              ".local/share/nvim"
+              ".cache/nvim"
+            ];
+          }
+        ];
+        shell = [
+          {
+            initialization.body.z_shell = bindings_text settings.shell.bindings;
+          }
+        ];
+      };
     };
 }

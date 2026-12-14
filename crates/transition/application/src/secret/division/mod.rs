@@ -1,0 +1,408 @@
+pub mod division_request;
+pub mod kind_file;
+pub mod parts;
+
+use std::collections::BTreeSet;
+
+use transition_core_entry::presence::Presence;
+
+use crate::Error;
+use crate::composition::Composition;
+use crate::port::file_system::FileSystem;
+use crate::port::secret::decryption::SecretDecryption;
+use crate::port::secret::decryption::card_recipient::CardRecipient;
+use crate::port::secret::encryption::SecretEncryption;
+use division_request::DivisionRequest;
+use kind_file::KindFile;
+use parts::SecretDivisionParts;
+
+pub struct SecretDivision<C: Composition> {
+    secret_decryption: C::SecretDecryption,
+    secret_encryption: C::SecretEncryption,
+    file_system: C::FileSystem,
+}
+
+struct Placement {
+    encrypted_file: String,
+    text: String,
+}
+
+impl<C: Composition> From<SecretDivisionParts<C>> for SecretDivision<C> {
+    fn from(parts: SecretDivisionParts<C>) -> Self {
+        let SecretDivisionParts {
+            secret_decryption,
+            secret_encryption,
+            file_system,
+        } = parts;
+        Self {
+            secret_decryption,
+            secret_encryption,
+            file_system,
+        }
+    }
+}
+
+fn division_error(description: &impl ToString) -> Error {
+    Error::Secret {
+        description: description.to_string(),
+    }
+}
+
+fn segment_validity(segment: &str) -> bool {
+    !segment.is_empty() && segment != "." && segment != ".." && !segment.contains('/')
+}
+
+fn kind_file_name<'request>(kind_files: &'request [KindFile], kind: &str) -> Option<&'request str> {
+    kind_files
+        .iter()
+        .find(|kind_file| kind_file.kind == kind)
+        .map(|kind_file| kind_file.file_name.as_str())
+}
+
+impl<C: Composition> SecretDivision<C> {
+    pub fn try_read_card_recipients(&self) -> Result<Vec<CardRecipient>, Error> {
+        let card_recipients = self
+            .secret_decryption
+            .try_read_card_recipients()
+            .map_err(|error| division_error(&error))?;
+        if card_recipients.is_empty() {
+            return Err(division_error(
+                &"no card is reachable, so no recipient seals the document",
+            ));
+        }
+        Ok(card_recipients)
+    }
+
+    pub fn try_divide(&self, request: &DivisionRequest) -> Result<Vec<String>, Error> {
+        if request.recipients.is_empty() {
+            return Err(division_error(
+                &"a divided document names at least one recipient",
+            ));
+        }
+        if request.kind_files.is_empty() {
+            return Err(division_error(
+                &"a divided document names at least one kind and its file",
+            ));
+        }
+        let content = self
+            .secret_decryption
+            .try_decrypt_secret(&request.document)
+            .map_err(|error| division_error(&error))?;
+        let text = String::from_utf8(content)
+            .map_err(|_| division_error(&format!("{} is no text", request.document)))?;
+        let placements = self.try_compose_placements(request, &text)?;
+        self.try_refuse_present_files(&placements)?;
+        let mut encrypted_files = Vec::new();
+        for placement in placements {
+            self.secret_encryption
+                .try_encrypt_secret(
+                    &placement.text,
+                    &request.recipients,
+                    &placement.encrypted_file,
+                )
+                .map_err(|error| division_error(&error))?;
+            encrypted_files.push(placement.encrypted_file);
+        }
+        Ok(encrypted_files)
+    }
+
+    fn try_compose_placements(
+        &self,
+        request: &DivisionRequest,
+        text: &str,
+    ) -> Result<Vec<Placement>, Error> {
+        let mut placements = Vec::new();
+        let mut targets = BTreeSet::new();
+        for (index, line) in text.lines().enumerate() {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let position = index + 1;
+            let Some((key, value)) = line.split_once('=') else {
+                return Err(division_error(&format!(
+                    "line {position} of {} has no `=`",
+                    request.document
+                )));
+            };
+            let Some((group, kind)) = key.rsplit_once('_') else {
+                return Err(division_error(&format!(
+                    "the key {key} of line {position} names no kind after `_`"
+                )));
+            };
+            let Some(file_name) = kind_file_name(&request.kind_files, kind) else {
+                return Err(division_error(&format!(
+                    "the kind {kind} of line {position} has no file"
+                )));
+            };
+            if !segment_validity(group) || !segment_validity(file_name) {
+                return Err(division_error(&format!(
+                    "the key {key} of line {position} yields no valid path"
+                )));
+            }
+            let secret_path = format!("{}/{group}/{file_name}", request.directory);
+            let encrypted_file = self.secret_encryption.encrypted_file(&secret_path);
+            if !targets.insert(encrypted_file.clone()) {
+                return Err(division_error(&format!("two lines name {encrypted_file}")));
+            }
+            placements.push(Placement {
+                encrypted_file,
+                text: value.to_owned(),
+            });
+        }
+        if placements.is_empty() {
+            return Err(division_error(&format!(
+                "{} contains no line",
+                request.document
+            )));
+        }
+        Ok(placements)
+    }
+
+    fn try_refuse_present_files(&self, placements: &[Placement]) -> Result<(), Error> {
+        for placement in placements {
+            let presence = self
+                .file_system
+                .try_read_presence(&placement.encrypted_file)
+                .map_err(|error| division_error(&error))?;
+            if presence != Presence::Absence {
+                return Err(division_error(&format!(
+                    "{} exists, and a division never replaces a file",
+                    placement.encrypted_file
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixture::composition::CompositionFixture;
+    use crate::fixture::file_system::FileSystemFixture;
+    use crate::fixture::secret::decryption::SecretDecryptionFixture;
+    use crate::fixture::secret::encryption::SecretEncryptionFixture;
+
+    const DOCUMENT: &str =
+        "home_uuid=Home Network\nhome_psk=first passphrase\n\noffice_psk=second\n";
+
+    fn division_factory(
+        secret_decryption: SecretDecryptionFixture,
+        file_system: FileSystemFixture,
+    ) -> SecretDivision<CompositionFixture> {
+        SecretDivision::from(SecretDivisionParts {
+            secret_decryption,
+            secret_encryption: SecretEncryptionFixture::default(),
+            file_system,
+        })
+    }
+
+    fn request_factory() -> DivisionRequest {
+        DivisionRequest {
+            document: "/machine/connection/secrets.age".to_owned(),
+            directory: "/machine/connection".to_owned(),
+            kind_files: vec![
+                KindFile {
+                    kind: "psk".to_owned(),
+                    file_name: "passphrase".to_owned(),
+                },
+                KindFile {
+                    kind: "uuid".to_owned(),
+                    file_name: "secret_name".to_owned(),
+                },
+            ],
+            recipients: vec!["first".to_owned(), "second".to_owned()],
+        }
+    }
+
+    #[test]
+    fn a_division_seals_every_line_by_its_group_and_kind_for_every_recipient() {
+        let division = division_factory(
+            SecretDecryptionFixture::with_secret(DOCUMENT),
+            FileSystemFixture::default(),
+        );
+
+        let outcome = division.try_divide(&request_factory());
+
+        assert_eq!(
+            outcome,
+            Ok(vec![
+                "/machine/connection/home/secret_name.encrypted".to_owned(),
+                "/machine/connection/home/passphrase.encrypted".to_owned(),
+                "/machine/connection/office/passphrase.encrypted".to_owned(),
+            ])
+        );
+        assert_eq!(
+            division.secret_encryption.records(),
+            vec![
+                "Home Network for first second into /machine/connection/home/secret_name.encrypted",
+                "first passphrase for first second into /machine/connection/home/passphrase.encrypted",
+                "second for first second into /machine/connection/office/passphrase.encrypted",
+            ]
+        );
+        assert_eq!(
+            division.secret_decryption.files(),
+            vec!["/machine/connection/secrets.age".to_owned()]
+        );
+    }
+
+    #[test]
+    fn a_division_writes_no_file_while_one_of_its_files_exists() {
+        let file_system = FileSystemFixture::default();
+        file_system.insert_text("/machine/connection/office/passphrase.encrypted", "sealed");
+        let division =
+            division_factory(SecretDecryptionFixture::with_secret(DOCUMENT), file_system);
+
+        let outcome = division.try_divide(&request_factory());
+
+        assert_eq!(
+            outcome,
+            Err(Error::Secret {
+                description: "/machine/connection/office/passphrase.encrypted exists, and a \
+                              division never replaces a file"
+                    .to_owned(),
+            })
+        );
+        assert_eq!(division.secret_encryption.records(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_kind_without_a_file_is_an_error_before_anything_is_sealed() {
+        let division = division_factory(
+            SecretDecryptionFixture::with_secret("home_wep=old\n"),
+            FileSystemFixture::default(),
+        );
+
+        let outcome = division.try_divide(&request_factory());
+
+        assert_eq!(
+            outcome,
+            Err(Error::Secret {
+                description: "the kind wep of line 1 has no file".to_owned(),
+            })
+        );
+        assert_eq!(division.secret_encryption.records(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_line_without_an_assignment_or_a_kind_is_an_error() {
+        let assignment_absence = division_factory(
+            SecretDecryptionFixture::with_secret("home\n"),
+            FileSystemFixture::default(),
+        );
+        let kind_absence = division_factory(
+            SecretDecryptionFixture::with_secret("home=value\n"),
+            FileSystemFixture::default(),
+        );
+
+        let outcomes = [
+            assignment_absence.try_divide(&request_factory()),
+            kind_absence.try_divide(&request_factory()),
+        ];
+
+        assert_eq!(
+            outcomes,
+            [
+                Err(Error::Secret {
+                    description: "line 1 of /machine/connection/secrets.age has no `=`".to_owned(),
+                }),
+                Err(Error::Secret {
+                    description: "the key home of line 1 names no kind after `_`".to_owned(),
+                }),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_group_that_leaves_the_directory_is_an_error() {
+        let division = division_factory(
+            SecretDecryptionFixture::with_secret(".._psk=value\n"),
+            FileSystemFixture::default(),
+        );
+
+        let outcome = division.try_divide(&request_factory());
+
+        assert_eq!(
+            outcome,
+            Err(Error::Secret {
+                description: "the key .._psk of line 1 yields no valid path".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn a_division_without_recipients_or_kinds_decrypts_nothing() {
+        let division = division_factory(
+            SecretDecryptionFixture::with_secret(DOCUMENT),
+            FileSystemFixture::default(),
+        );
+        let recipient_absence = DivisionRequest {
+            recipients: Vec::new(),
+            ..request_factory()
+        };
+        let kind_absence = DivisionRequest {
+            kind_files: Vec::new(),
+            ..request_factory()
+        };
+
+        let outcomes = [
+            division.try_divide(&recipient_absence),
+            division.try_divide(&kind_absence),
+        ];
+
+        assert!(outcomes.iter().all(Result::is_err));
+        assert_eq!(division.secret_decryption.files(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn the_recipients_of_every_reachable_card_are_the_recipients_of_a_division() {
+        let card_recipients = [
+            CardRecipient {
+                serial: "14700001".to_owned(),
+                recipient: "first".to_owned(),
+            },
+            CardRecipient {
+                serial: "14700002".to_owned(),
+                recipient: "second".to_owned(),
+            },
+        ];
+        let division = division_factory(
+            SecretDecryptionFixture::with_card_recipients(DOCUMENT, &card_recipients),
+            FileSystemFixture::default(),
+        );
+
+        let outcome = division.try_read_card_recipients();
+
+        assert_eq!(outcome, Ok(card_recipients.to_vec()));
+    }
+
+    #[test]
+    fn a_division_that_reaches_no_card_has_no_recipient() {
+        let division = division_factory(
+            SecretDecryptionFixture::with_secret(DOCUMENT),
+            FileSystemFixture::default(),
+        );
+
+        let outcome = division.try_read_card_recipients();
+
+        assert_eq!(
+            outcome,
+            Err(Error::Secret {
+                description: "no card is reachable, so no recipient seals the document".to_owned(),
+            })
+        );
+    }
+
+    #[test]
+    fn a_document_no_card_opens_is_an_error_and_seals_nothing() {
+        let division = division_factory(
+            SecretDecryptionFixture::with_refusal(),
+            FileSystemFixture::default(),
+        );
+
+        let outcome = division.try_divide(&request_factory());
+
+        assert!(outcome.is_err());
+        assert_eq!(division.secret_encryption.records(), Vec::<String>::new());
+    }
+}

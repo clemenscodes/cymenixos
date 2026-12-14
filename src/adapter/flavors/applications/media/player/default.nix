@@ -11,7 +11,6 @@ let
   inherit (structure) field;
   inherit (cymenixos.appearance.structures) exception;
   inherit (ports.flavors) appearance region;
-  inherit (ports.flavors.applications.files) directories;
   track_playbacks = type.enumeration [
     "selection"
     "mixture"
@@ -19,17 +18,7 @@ let
   audio = structure "player audio" {
     tracks = field track_playbacks { default = "selection"; };
   };
-  screenshot_directories = type.enumeration [
-    "collection"
-    "working_directory"
-  ];
-  screenshots = structure "player screenshots" {
-    directory = field screenshot_directories { default = "collection"; };
-  };
-  language_sources = type.enumeration [
-    "region"
-    "absence"
-  ];
+  language_sources = type.enumeration [ "region" ];
 in
 port {
   adapters = cardinality.list;
@@ -38,15 +27,13 @@ port {
   dependencies = {
     theme = type.option (type.adapter appearance.theme);
     fonts.text = type.option (type.adapter appearance.fonts.text);
-    directories = type.option (type.adapter directories);
     region = type.option (type.adapter region);
   };
   settings = structure "player" {
     default_player = field (type.option type.selection) { default = null; };
     appearance = field exception { default = { }; };
     audio = field audio { default = { }; };
-    screenshots = field screenshots { default = { }; };
-    languages = field language_sources { default = "region"; };
+    languages = field (type.option language_sources) { default = "region"; };
   };
-  interface = cymenixos.linux.structures.applications.tool_interface;
+  interface = cymenixos.applications.structures.tool_interface;
 }

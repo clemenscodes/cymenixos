@@ -1,9 +1,11 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    concatStringsSep
     elemAt
+    filter
+    head
     length
     map
     parseDrvName
@@ -43,15 +45,26 @@ let
       node = node_for stated_node;
     };
   plain = outcome { } { };
+  offer_presence = channel: plain.interface.realization.${channel} != [ ];
   registered = outcome { registry = [ entry ]; } { };
-  init = result: (elemAt result.contributions 0).value;
-  hierarchy = result: (elemAt result.contributions 1).value;
+  init = result: head result.interface.realization.services;
+  root_work = result: head result.interface.realization.root;
   daemon = elemAt (init plain).services 0;
   configuration_source =
-    result: (elemAt (hierarchy result).configuration_files 0).source;
-  authorization = result: (elemAt result.contributions 2).value;
+    result: (elemAt (root_work result).configuration_files 0).source;
+  authorization = result: head result.interface.realization.authorization;
   realization_summary = realization: {
     inherit (realization) resource_name actions group;
+  };
+  public_cache = {
+    substituters = [ "https://cache.nixos.org/" ];
+    public_keys = [
+      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+    ];
+  };
+  public_cache_node = {
+    caches = public_cache.substituters;
+    inherit (public_cache) public_keys;
   };
   node_errors =
     value:
@@ -79,22 +92,24 @@ in
   {
     name = "nix collects its outputs and its derivations and optimises by hand by default";
     outcome = {
-      inherit (settings_for { }) derivations outputs optimisation;
+      inherit (settings_for { }) retention optimisation;
     };
     expectation = {
-      derivations = "collection";
-      outputs = "collection";
-      optimisation = "manual_control";
+      retention = {
+        derivations = false;
+        outputs = false;
+      };
+      optimisation.automation = false;
     };
   }
   {
     name = "a build that continues after an error conforms";
-    outcome = settings_errors { build.error = "continuation"; };
+    outcome = settings_errors { build.continuation = true; };
     expectation = [ ];
   }
   {
-    name = "a build that reacts to an error with a shrug is no reaction";
-    outcome = settings_errors { build.error = "shrug"; };
+    name = "the continuation of a build after an error is a boolean, never a text";
+    outcome = settings_errors { build.continuation = "shrug"; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -103,13 +118,13 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "outputs that nix burns are no state of outputs";
-    outcome = settings_errors { outputs = "burning"; };
+    name = "the retention of outputs is a boolean, never a text";
+    outcome = settings_errors { retention.outputs = "burning"; };
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "an optimisation by a daemon is no mode of optimisation";
-    outcome = settings_errors { optimisation = "daemon"; };
+    name = "the automation of the optimisation is a boolean, never a text";
+    outcome = settings_errors { optimisation.automation = "daemon"; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -135,14 +150,12 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "nix contributes to the init, the hierarchy and the authorization";
-    outcome = map (
-      contribution: concatStringsSep "." contribution.receiver.path
-    ) plain.contributions;
+    name = "nix offers its realization in the channels services, root and authorization";
+    outcome = filter offer_presence (attrNames plain.interface.realization);
     expectation = [
-      "flavors.startup.init"
-      "flavors.base.hierarchy"
-      "flavors.security.authorization"
+      "authorization"
+      "root"
+      "services"
     ];
   }
   {
@@ -164,35 +177,36 @@ in
     expectation = 4;
   }
   {
-    name = "the hierarchy receives nix, its information and its completions";
+    name = "the root receives nix, its information and its completions";
     outcome =
       map (program: (parseDrvName program.name).name)
-        (hierarchy plain).programs;
+        (root_work plain).programs;
     expectation = [
       "nix"
       "nix-info"
       "nix-bash-completions"
+      "nix-zsh-completions"
     ];
   }
   {
-    name = "the hierarchy places the configuration below the etc";
-    outcome = map (file: file.path) (hierarchy plain).configuration_files;
+    name = "the root places the configuration below the etc";
+    outcome = map (file: file.path) (root_work plain).configuration_files;
     expectation = [ "/etc/nix" ];
   }
   {
     name = "nix builds with 32 accounts of its group by default";
     outcome = {
-      count = length (hierarchy plain).service_accounts;
-      first = elemAt (hierarchy plain).service_accounts 0;
-      last = elemAt (hierarchy plain).service_accounts 31;
+      count = length (root_work plain).service_accounts;
+      first_account = elemAt (root_work plain).service_accounts 0;
+      last_account = elemAt (root_work plain).service_accounts 31;
     };
     expectation = {
       count = 32;
-      first = {
+      first_account = {
         name = "nixbld1";
         groups = [ "nixbld" ];
       };
-      last = {
+      last_account = {
         name = "nixbld32";
         groups = [ "nixbld" ];
       };
@@ -202,7 +216,7 @@ in
     name = "nix builds with the number of accounts it states";
     outcome =
       map (account: account.name)
-        (hierarchy (outcome { build.account_count = 2; } { })).service_accounts;
+        (root_work (outcome { build.account_count = 2; } { })).service_accounts;
     expectation = [
       "nixbld1"
       "nixbld2"
@@ -210,12 +224,12 @@ in
   }
   {
     name = "nix sets no search path without a registry entry";
-    outcome = (hierarchy plain).session_variables;
+    outcome = (root_work plain).session_variables;
     expectation = [ ];
   }
   {
     name = "a registry entry sets the search path of nix";
-    outcome = (hierarchy registered).session_variables;
+    outcome = (root_work registered).session_variables;
     expectation = [
       {
         name = "NIX_PATH";
@@ -250,10 +264,29 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "a substituter changes the configuration";
+    name = "a cache changes the configuration";
+    outcome =
+      configuration_source plain
+      == configuration_source (outcome { } { caches = [ "https://cache.example" ]; });
+    expectation = false;
+  }
+  {
+    name = "nix substitutes from its public cache where the port states no caches";
+    outcome =
+      configuration_source plain
+      == configuration_source (outcome { } public_cache_node);
+    expectation = true;
+  }
+  {
+    name = "a public cache of nix that is empty changes the configuration";
     outcome =
       configuration_source plain == configuration_source (
-        outcome { } { substituters = [ "https://cache.example" ]; }
+        outcome {
+          substitution.public_cache = {
+            substituters = [ ];
+            public_keys = [ ];
+          };
+        } { }
       );
     expectation = false;
   }
@@ -261,19 +294,19 @@ in
     name = "an optimisation by automation changes the configuration";
     outcome =
       configuration_source plain
-      == configuration_source (outcome { optimisation = "automation"; } { });
+      == configuration_source (outcome { optimisation.automation = true; } { });
     expectation = false;
   }
   {
-    name = "derivations that nix burns are no state of derivations";
-    outcome = settings_errors { derivations = "burning"; };
+    name = "the retention of derivations is a boolean, never a text";
+    outcome = settings_errors { retention.derivations = "burning"; };
     expectation = [ "type_mismatch" ];
   }
   {
     name = "derivations that nix retains change the configuration";
     outcome =
       configuration_source plain
-      == configuration_source (outcome { derivations = "retention"; } { });
+      == configuration_source (outcome { retention.derivations = true; } { });
     expectation = false;
   }
   {
@@ -290,9 +323,10 @@ in
       inherit ((settings_for { }).build) sandbox;
     };
     expectation = {
-      sandbox.fallback = "permission";
+      sandbox.fallback = true;
       substitution = {
-        fallback = "omission";
+        inherit public_cache;
+        fallback = false;
         timeout = null;
       };
       free_space = {
@@ -302,7 +336,7 @@ in
     };
   }
   {
-    name = "a sandbox that falls back with a shrug is no permission";
+    name = "the fallback of a sandbox is a boolean, never a text";
     outcome = settings_errors { build.sandbox.fallback = "shrug"; };
     expectation = [ "type_mismatch" ];
   }
@@ -310,7 +344,7 @@ in
     name = "a sandbox fallback that nix refuses changes the configuration";
     outcome =
       configuration_source plain
-      == configuration_source (outcome { build.sandbox.fallback = "refusal"; } { });
+      == configuration_source (outcome { build.sandbox.fallback = false; } { });
     expectation = false;
   }
   {
@@ -338,7 +372,7 @@ in
             cores = 0;
             sandbox = "isolation";
           };
-          signatures = "requirement";
+          signatures = true;
         }
       );
     expectation = true;
@@ -368,7 +402,7 @@ in
     name = "signatures the store omits change the configuration";
     outcome =
       configuration_source plain
-      == configuration_source (outcome { } { signatures = "omission"; });
+      == configuration_source (outcome { } { signatures = false; });
     expectation = false;
   }
   {
@@ -388,8 +422,37 @@ in
   }
   {
     name = "nix schedules no collection by default";
-    outcome = length plain.contributions;
-    expectation = 3;
+    outcome = plain.interface.realization.tasks;
+    expectation = [ ];
+  }
+  {
+    name = "nix refuses a collection older than half a day, since it counts whole days";
+    outcome =
+      map (entry: entry.variant)
+        (outcome { } {
+          collection = {
+            time.hour = 4;
+            age.milliseconds = 43200000;
+          };
+        }).errors;
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "nix admits a collection without an age and one of thirty days";
+    outcome =
+      map
+        (stated_collection: (outcome { } { collection = stated_collection; }).errors)
+        [
+          { time.hour = 4; }
+          {
+            time.hour = 4;
+            age.milliseconds = 2592000000;
+          }
+        ];
+    expectation = [
+      [ ]
+      [ ]
+    ];
   }
   {
     name = "a collection schedules nix-collect-garbage with its age in days";
@@ -401,7 +464,7 @@ in
             age.milliseconds = 2592000000;
           };
         };
-        task = elemAt (elemAt result.contributions 3).value.tasks 0;
+        task = elemAt (head result.interface.realization.tasks).tasks 0;
       in
       {
         inherit (task) name time;

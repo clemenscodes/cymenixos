@@ -5,6 +5,9 @@ let
   inherit (cymenixos.tree.ports.flavors.appearance) theme fonts;
   inherit (cymenixos.tree.ports.flavors) region;
   inherit (cymenixos.tree.ports.flavors.applications.mail) clients;
+  inherit (cymenixos.tree.nodes."flavors/applications/mail/clients".adapters)
+    thunderbird
+    ;
   filled_settings = filling {
     type = clients.settings;
     value.appearance.theme.palette.accent = "#ed8796";
@@ -35,8 +38,8 @@ in
   }
   {
     name = "a flavor may leave out the clients of mail";
-    outcome = clients.presence.name;
-    expectation = "option";
+    outcome = clients.adapters.name;
+    expectation = "list";
   }
   {
     name = "an adapter of a client of mail costs an activation";
@@ -54,14 +57,17 @@ in
     expectation = true;
   }
   {
-    name = "every client of mail reads the fonts of text and code where the flavor has them";
+    name = "thunderbird reads the fonts of text and code where the flavor has them, not the port";
     outcome = {
-      text = clients.dependencies.fonts.text == type.option (type.adapter fonts.text);
+      port = clients.dependencies ? fonts;
+      text =
+        thunderbird.dependencies.fonts.text == type.option (type.adapter fonts.text);
       monospace =
-        clients.dependencies.fonts.monospace
+        thunderbird.dependencies.fonts.monospace
         == type.option (type.adapter fonts.monospace);
     };
     expectation = {
+      port = false;
       text = true;
       monospace = true;
     };
@@ -75,7 +81,7 @@ in
     name = "the clients of mail name no default client and no exception by default";
     outcome = {
       inherit (default_settings) default_client;
-      region = default_settings.region.presence;
+      region = default_settings.region.time_zone;
     };
     expectation = {
       default_client = null;
@@ -87,10 +93,9 @@ in
     outcome = interface_errors {
       application = {
         command = "thunderbird";
-        desktop_entry = "thunderbird.desktop";
         media_types = [ "x-scheme-handler/mailto" ];
       };
-      default = true;
+      default_selection = true;
     };
     expectation = [ ];
   }

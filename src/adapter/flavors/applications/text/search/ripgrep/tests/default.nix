@@ -1,16 +1,17 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos) filling packages type;
   inherit (packages) lib writeText;
   inherit (lib) concatLines;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     program_names
     entry_paths
     file_source
     session_variables
-    implementation_values
     ;
   adapter =
     cymenixos.tree.nodes."flavors/applications/text/search".adapters.ripgrep;
@@ -18,7 +19,7 @@ let
   applications.text.search.adapter = [ "ripgrep" ];
   key = "text.search.adapters.ripgrep";
   default_assembly = instance { inherit applications key; };
-  inherit (default_assembly) contributions;
+  homes = default_assembly.realization.home;
   bob_instance = instance {
     inherit applications key;
     user = "bob";
@@ -34,7 +35,7 @@ let
           user
           alice
           ;
-      }).contributions;
+      }).realization.home;
   expected_source =
     arguments:
     let
@@ -52,7 +53,11 @@ let
   indifference.applications.text.search.case = "indifference";
   plain_numbers.applications.text.search.adapters.ripgrep.line_numbers.styles =
     [ ];
-  unlimited_lines.applications.text.search.lines.width = null;
+  unlimited_lines.applications.text.search.adapters.ripgrep.lines.width = null;
+  narrow_lines.applications.text.search.lines = {
+    width = 80;
+    preview = false;
+  };
   palette = {
     accent = "#89b4fa";
     subtext = "#a6adc8";
@@ -80,9 +85,8 @@ let
     };
   theme_source =
     arguments:
-    file_source configuration_path (
-      implementation_values (theme_outcome arguments)
-    );
+    file_source configuration_path (theme_outcome arguments)
+    .interface.realization.home;
   theme_arguments = path_color: [
     "--max-columns=150"
     "--max-columns-preview"
@@ -111,19 +115,19 @@ in
   }
   {
     name = "ripgrep places its file in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [ configuration_path ];
   }
   {
     name = "ripgrep installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "ripgrep" ];
   }
   {
     name = "the session of every user names the file of ripgrep in its home";
     outcome = {
-      alice = session_variables contributions;
-      bob = session_variables bob_instance.contributions;
+      alice = session_variables homes;
+      bob = session_variables bob_instance.realization.home;
     };
     expectation = {
       alice = [
@@ -144,7 +148,7 @@ in
   }
   {
     name = "the defaults write the arguments of the former ripgrep, one on every line";
-    outcome = file_source configuration_path contributions;
+    outcome = file_source configuration_path homes;
     expectation = expected_source default_arguments;
   }
   {
@@ -174,6 +178,17 @@ in
       "--hidden"
       "--glob=!.git/*"
       "--smart-case"
+    ];
+  }
+  {
+    name = "the width and the preview of the node win over those of ripgrep";
+    outcome = preference_source "alice" narrow_lines;
+    expectation = expected_source [
+      "--max-columns=80"
+      "--hidden"
+      "--glob=!.git/*"
+      "--smart-case"
+      "--colors=line:style:bold"
     ];
   }
   {
@@ -213,9 +228,27 @@ in
     name = "ripgrep keeps its own colours where the node declines the theme";
     outcome = theme_source {
       theme = { inherit palette; };
-      node_value.appearance.theme.presence = "absence";
+      node_value.appearance.theme = null;
     };
     expectation = expected_source default_arguments;
+  }
+  {
+    name = "ripgrep offers rg of its package as its program";
+    outcome = default_assembly.interface.program;
+    expectation = "${cymenixos.packages.ripgrep}/bin/rg";
+  }
+  {
+    name = "ripgrep offers rg-lines as the program that lists every line below a directory";
+    outcome = baseNameOf default_assembly.interface.line_listing;
+    expectation = "rg-lines";
+  }
+  {
+    name = "the interface of ripgrep conforms to the port of the search";
+    outcome = type.errors {
+      type = adapter.port.interface;
+      value = default_assembly.interface;
+    };
+    expectation = [ ];
   }
   {
     name = "ripgrep keeps its own colours without a theme";

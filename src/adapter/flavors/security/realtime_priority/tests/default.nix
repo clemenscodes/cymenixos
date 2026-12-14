@@ -21,8 +21,8 @@ in
 [
   {
     name = "a realtime priority is an option of its flavor";
-    outcome = priority.presence.name;
-    expectation = "option";
+    outcome = priority.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a realtime priority has no entry";

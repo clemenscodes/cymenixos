@@ -1,5 +1,7 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (builtins)
     attrNames
     attrValues
@@ -9,7 +11,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -18,11 +19,15 @@ let
   inherit (cymenixos.packages)
     coreutils
     lib
-    nix-zsh-completions
     unixtools
     writeText
     ;
-  inherit (lib) escapeShellArg optionalString;
+  inherit (lib)
+    concatMapStrings
+    escapeShellArg
+    optionalString
+    unique
+    ;
   inherit (structure) field;
   template =
     file: replacements:
@@ -53,13 +58,17 @@ let
       command = concatStringsSep " " ([ rendering.program ] ++ arguments);
     in
     "setopt prompt_subst prompt_sp\nPROMPT=${escapeShellArg "$(${command})"}";
+  terminal_variable_line = name: "export ${name}=$(tty)\n";
   prompt_text =
     prompt: if prompt == null then suse_prompt else rendering_text prompt.rendering;
 in
 adapter {
   port = ports.flavors.base.shells;
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.shells = type.realizations "shells" channels.shells;
   name = "zsh";
-  receivers = [ ports.flavors.base.hierarchy ];
+  realizations = [ "root" ];
+  required_realizations = [ "root" ];
   settings = structure "zsh" {
     package = field type.derivation { default = packages.zsh; };
     history = field history_settings { default = { }; };
@@ -73,13 +82,15 @@ adapter {
     }:
     let
       inherit (node) program_directories;
+      receptions = cymenixos.linux.offer_values dependencies.realizations.shells;
       prompt_concern = cymenixos.concern {
         port = ports.flavors.session.shell.prompt;
         interface = dependencies.prompt;
-        exception = node.prompt;
+        exception = if node.prompt then { } else null;
         path = [ "prompt" ];
       };
       inherit (settings) package;
+      terminal_variables = unique (field_values [ "terminal_variables" ] receptions);
       program_path = concatStringsSep ":" program_directories;
       program_directory_line = optionalString (
         program_directories != [ ]
@@ -89,6 +100,8 @@ adapter {
         "@coreutils@" = "${coreutils}";
         "@history@\n" = history_text settings.history;
         "@prompt@" = prompt_text prompt_concern.value;
+        "@terminal_variables@" =
+          concatMapStrings terminal_variable_line terminal_variables;
       };
       environment_file = template ./foreign_code/zshenv {
         "@zsh@" = "${package}";
@@ -97,12 +110,9 @@ adapter {
     in
     {
       inherit (prompt_concern) errors;
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
-          programs = [
-            package
-            nix-zsh-completions
-          ];
+      interface.realization.root = [
+        {
+          programs = [ package ];
           configuration_files = [
             {
               path = "/etc/zshenv";
@@ -121,7 +131,7 @@ adapter {
               source = "${./foreign_code/zinputrc}";
             }
           ];
-        })
+        }
       ];
     };
 }

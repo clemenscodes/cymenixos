@@ -9,15 +9,15 @@ let
     ;
   inherit (structure) field;
   inherit (cymenixos.process.structures) invocation;
-  inherit (cymenixos.linux.structures.applications) application;
-  quantum = structure "session audio quantum" {
+  inherit (cymenixos.applications.structures) application;
+  period = structure "session audio period" {
     size = field type.integer { default = 1024; };
     minimum = field type.integer { default = 32; };
     maximum = field type.integer { default = 2048; };
   };
   clock = structure "session audio clock" {
     rate = field type.integer { default = 48000; };
-    quantum = field quantum { default = { }; };
+    period = field period { default = { }; };
     allowed_rates = field (type.list type.integer) { default = [ 48000 ]; };
   };
   output = structure "session audio output" {
@@ -25,21 +25,17 @@ let
     title = field type.text { };
   };
   volume = structure "session audio volume" {
-    step = field type.integer { default = 5; };
+    increment = field type.integer { default = 5; };
     limit = field (type.option type.integer) { default = null; };
   };
   volume_actions = structure "session audio volume actions" {
-    raise = field invocation { };
-    lower = field invocation { };
-    mute = field invocation { };
+    raising = field invocation { };
+    lowering = field invocation { };
+    muting = field invocation { };
   };
   volume_interface = structure "session audio volume interface" {
     sink = field volume_actions { };
     source = field volume_actions { };
-  };
-  socket = structure "session audio socket" {
-    protocol = field (type.enumeration [ "pulseaudio" ]) { };
-    path = field type.text { };
   };
 in
 port {
@@ -53,7 +49,6 @@ port {
     volume = field volume { default = { }; };
   };
   interface = structure "session audio interface" {
-    socket = field socket { };
     mixer = field (type.option application) { default = null; };
     output_switch = field (type.option invocation) { default = null; };
     volume = field volume_interface { };

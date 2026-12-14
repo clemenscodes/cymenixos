@@ -1,17 +1,18 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling type;
+  inherit (cymenixos) filling type;
   inherit (builtins)
     elemAt
     head
     length
     match
     ;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
-    implementation_values
     program_names
     session_variables
     ;
@@ -36,13 +37,14 @@ let
     extensions = [ "extension" ];
     dictionaries = [ ];
   };
-  home_paths = settings: name: entry_paths name (browser settings).contributions;
+  home_paths =
+    settings: name: entry_paths name (browser settings).realization.home;
   persistent_paths =
     settings:
-    contribution.values [
+    cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] (browser settings).contributions;
+    ] (browser settings).realization.home;
   browser_command_line =
     browser_program:
     let
@@ -77,7 +79,9 @@ let
         };
       };
     in
-    head (contribution.values [ "programs" ] (implementation_values outcome));
+    head (
+      cymenixos.linux.field_values [ "programs" ] outcome.interface.realization.home
+    );
   wayland_desktop.display_protocol = "wayland";
   wayland_arguments = "--ozone-platform=wayland --enable-wayland-ime";
   arguments_path = user: [
@@ -117,12 +121,12 @@ in
   }
   {
     name = "brave installs the browser brave for its user";
-    outcome = program_names (browser brave).contributions;
+    outcome = program_names (browser brave).realization.home;
     expectation = [ "brave" ];
   }
   {
     name = "the default browser brave states brave in BROWSER";
-    outcome = session_variables (browser brave).contributions;
+    outcome = session_variables (browser brave).realization.home;
     expectation = [
       {
         name = "BROWSER";
@@ -189,15 +193,15 @@ in
   {
     name = "brave names its command, its desktop entry and its default";
     outcome = {
-      inherit ((browser brave).interface) default;
-      inherit ((browser brave).interface.application)
-        command
+      inherit ((browser brave).interface) default_selection;
+      inherit ((browser brave).interface.application) command;
+      inherit (head (browser brave).realization.applications)
         desktop_entry
         window_class
         ;
     };
     expectation = {
-      default = true;
+      default_selection = true;
       command = "brave";
       desktop_entry = "brave-browser.desktop";
       window_class = "brave-browser";

@@ -15,8 +15,8 @@ in
 [
   {
     name = "the monitor of the resources is an option";
-    outcome = resources.presence.name;
-    expectation = "option";
+    outcome = resources.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the monitor of the resources needs an activation";
@@ -24,7 +24,7 @@ in
     expectation = "activation";
   }
   {
-    name = "the monitor of the resources belongs to a person";
+    name = "the monitor of the resources belongs to an account";
     outcome = map marker_name resources.markers;
     expectation = [ "authority.account" ];
   }
@@ -77,7 +77,7 @@ in
         type = resources.interface;
         value = {
           application.command = "btop";
-          default = true;
+          default_selection = true;
         };
       }
     );

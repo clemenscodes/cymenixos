@@ -1,11 +1,16 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (cymenixos) filling type;
   inherit (builtins)
-    elemAt
     filter
     head
     ;
+  home_realization =
+    implementation: head implementation.interface.realization.home;
   stub_packages = cymenixos.packages // {
     writeText = _: text: text;
   };
@@ -28,7 +33,7 @@ let
     };
   kvantum_settings = qt_settings {
     style = "kvantum";
-    window_decoration = "absence";
+    window_decoration = false;
   };
   settled_outcome =
     settings: exception: dependencies:
@@ -80,8 +85,9 @@ let
   };
   themed_text =
     exception:
-    settings_text "qt6ct" (elemAt (outcome exception themed_dependencies).contributions 0)
-    .value;
+    settings_text "qt6ct" (
+      home_realization (outcome exception themed_dependencies)
+    );
   colors_content =
     stated_palette:
     cymenixos.appearance.palette_text stated_palette (
@@ -105,19 +111,17 @@ let
   };
   monospace_text =
     exception:
-    settings_text "qt6ct" (elemAt (outcome exception monospace_dependencies).contributions 0)
-    .value;
+    settings_text "qt6ct" (
+      home_realization (outcome exception monospace_dependencies)
+    );
   outcome = settled_outcome kvantum_settings;
-  open_home =
-    (elemAt
-      (settled_outcome (qt_settings { }) { } {
-        desktop = null;
-        icons = null;
-      }).contributions
-      0
-    ).value;
-  contribution = dependencies: elemAt (outcome { } dependencies).contributions 0;
-  home = dependencies: (contribution dependencies).value;
+  open_home = home_realization (
+    settled_outcome (qt_settings { }) { } {
+      desktop = null;
+      icons = null;
+    }
+  );
+  home = dependencies: home_realization (outcome { } dependencies);
   desktop_home =
     protocol:
     home {
@@ -143,9 +147,7 @@ let
     (head files).source;
   exception_home =
     dependencies:
-    (elemAt (outcome { icons.name = "Papirus-Light"; } dependencies).contributions
-      0
-    ).value;
+    home_realization (outcome { icons.name = "Papirus-Light"; } dependencies);
   error_variant = stated_error: stated_error.variant;
   variable_entry = variable: { inherit (variable) name value; };
   variables = stated_home: map variable_entry stated_home.session.variables;
@@ -171,18 +173,13 @@ let
     name = "QT_QPA_PLATFORM";
     inherit value;
   };
-  reception_errors =
-    let
-      desktop_contribution = contribution {
-        desktop.display_protocol = "wayland";
-        inherit icons;
-      };
-    in
-    type.errors {
-      type = desktop_contribution.receiver.reception.structure;
-      inherit (desktop_contribution) value;
+  channel_errors = type.errors {
+    type = cymenixos.linux.structures.channels.home;
+    value = home {
+      desktop.display_protocol = "wayland";
+      inherit icons;
     };
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
+  };
   qt_instance = fixture.instance {
     flavor.appearance.toolkits.qt.adapter = "qt";
     scope = "appearance";
@@ -267,8 +264,8 @@ in
     };
   }
   {
-    name = "the contribution of qt conforms to the home of its user";
-    outcome = reception_errors;
+    name = "the realization of qt in the channel home conforms to the home of its user";
+    outcome = channel_errors;
     expectation = [ ];
   }
   {
@@ -315,7 +312,7 @@ in
   }
   {
     name = "an exception that declines the monospaced font keeps it out of qt";
-    outcome = monospace_text { fonts.monospace.presence = "absence"; };
+    outcome = monospace_text { fonts.monospace = null; };
     expectation = ''
       [Appearance]
       style=kvantum
@@ -359,8 +356,8 @@ in
   {
     name = "an exception that declines the theme and the font of text keeps qt as it is";
     outcome = themed_text {
-      theme.presence = "absence";
-      fonts.text.presence = "absence";
+      theme = null;
+      fonts.text = null;
     };
     expectation = ''
       [Appearance]

@@ -2,6 +2,7 @@ use serde::Deserialize;
 use transition_core_storage_partition::type_code::TypeCode;
 use transition_core_storage_table::designation::Designation;
 use transition_core_storage_table::scheme::Scheme;
+use transition_core_storage_table::scheme::carrier::Carrier;
 use transition_core_storage_table::scheme::identity::Identity;
 use transition_core_storage_table::scheme::limit::Limit;
 use transition_core_storage_table::scheme::parts::SchemeParts;
@@ -10,6 +11,7 @@ use transition_core_storage_table::scheme::slots::Slots;
 
 const GPT_DESIGNATION: &str = "gpt";
 const MBR_DESIGNATION: &str = "mbr";
+const ENTIRE_DISK_DESIGNATION: &str = "entire_disk";
 const GPT_HEADER_SECTOR_COUNT: u64 = 1;
 const GPT_ENTRY_BYTE_COUNT: u64 = 16384;
 const MBR_SLOT_COUNT: usize = 4;
@@ -21,6 +23,7 @@ const MBR_EXTENSION: &str = "5";
 pub enum SchemeDocument {
     Gpt,
     Mbr,
+    EntireDisk,
 }
 
 impl From<SchemeDocument> for Scheme {
@@ -35,6 +38,7 @@ impl From<SchemeDocument> for Scheme {
                 },
                 slots: Slots::Unbounded,
                 limit: Limit::Unbounded,
+                carrier: Carrier::Table,
             },
             SchemeDocument::Mbr => SchemeParts {
                 designation: Designation::from(MBR_DESIGNATION),
@@ -48,6 +52,15 @@ impl From<SchemeDocument> for Scheme {
                     sector_count: MBR_SECTOR_LIMIT,
                     alternative: Designation::from(GPT_DESIGNATION),
                 },
+                carrier: Carrier::Table,
+            },
+            SchemeDocument::EntireDisk => SchemeParts {
+                designation: Designation::from(ENTIRE_DISK_DESIGNATION),
+                identity: Identity::Stored,
+                reserve: Reserve::Absence,
+                slots: Slots::Unbounded,
+                limit: Limit::Unbounded,
+                carrier: Carrier::Disk,
             },
         };
         Self::from(parts)
@@ -80,5 +93,17 @@ mod tests {
         };
         assert_eq!(scheme.reserve(), reserve);
         assert_eq!(scheme.identity(), Identity::Stored);
+        assert_eq!(scheme.carrier(), Carrier::Table);
+    }
+
+    #[test]
+    fn an_entire_disk_is_the_carrier_of_its_partition_and_reserves_nothing() {
+        let document = SchemeDocument::EntireDisk;
+
+        let scheme = Scheme::from(document);
+
+        assert_eq!(scheme.carrier(), Carrier::Disk);
+        assert_eq!(scheme.reserve(), Reserve::Absence);
+        assert_eq!(scheme.designation(), &Designation::from("entire_disk"));
     }
 }

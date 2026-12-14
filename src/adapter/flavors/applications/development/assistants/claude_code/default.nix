@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
@@ -27,7 +26,6 @@ let
     buildEnv
     coreutils
     fetchFromGitHub
-    git
     gnugrep
     jq
     lib
@@ -51,8 +49,6 @@ let
     zipAttrsWith
     ;
   inherit (structure) field list_field option_field;
-  inherit (ports) preferences;
-  inherit (ports.flavors.session) shell;
   foreign_file = name: ./foreign_code + "/${name}";
   foreign_text = name: readFile (foreign_file name);
   handler_entry_name = "com.anthropic.Claude-url-handler.desktop";
@@ -162,10 +158,7 @@ let
       (foreign_text "block-commit-attribution.sh");
   attribution_program = writeShellApplication {
     name = "block-commit-attribution";
-    runtimeInputs = [
-      shfmt
-      git
-    ];
+    runtimeInputs = [ shfmt ];
     text = attribution_text;
   };
   attribution_hook = getExe attribution_program;
@@ -263,10 +256,6 @@ let
   account_suffix =
     account_name: optionalString (account_name != "") " ${account_name}";
   launcher_title = account_name: "Claude${account_suffix account_name}";
-  sharings = type.enumeration [
-    "separation"
-    "sharing"
-  ];
   permission_modes = {
     confirmation = "default";
     edit_acceptance = "acceptEdits";
@@ -285,7 +274,7 @@ let
   value_presence = _: value: value != null && value != { };
   accounts = structure "claude_code accounts" {
     names = list_field type.text;
-    project_sharing = field sharings { default = "separation"; };
+    project_sharing = field type.boolean { default = false; };
   };
   package_structure =
     name: structure name { package = field type.derivation { }; };
@@ -296,17 +285,26 @@ in
 adapter {
   port = ports.flavors.applications.development.assistants;
   name = "claude_code";
-  receivers = [
-    shell.multiplexer
-    preferences
-  ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    secrets = type.required_map (type.adapter ports.flavors.security.secrets);
+    theme = type.option (type.adapter ports.flavors.appearance.theme);
+    notifications = type.option (
+      type.adapter ports.flavors.session.desktop.notifications
+    );
+  };
   settings = structure "claude_code" {
+    appearance = field cymenixos.appearance.structures.exception {
+      default = { };
+    };
+    notifications = option_field type.boolean;
     package = field type.derivation { default = packages.claude-code; };
     accounts = field accounts { default = { }; };
     announcement = option_field (package_structure "claude_code announcement");
     desktop = option_field (package_structure "claude_code desktop");
     agent_server = field agent_server { default = { }; };
-    token_file = option_field type.text;
+    token = option_field cymenixos.secrets.structures.secret;
     permission_mode = field permission_mode { default = "confirmation"; };
     arguments = list_field type.text;
     guards = list_field guard;
@@ -319,14 +317,27 @@ adapter {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
-      inherit (settings) package token_file;
+      inherit (settings) package token;
+      token_presence = token != null;
+      token_secret = cymenixos.secrets.reading {
+        placements = dependencies.secrets;
+        path = [
+          "adapters"
+          "claude_code"
+          "token"
+        ];
+        owner = entries.user;
+        name = "claude_code/token";
+        source = token;
+      };
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
-        exception = node.appearance.theme;
+        exception = settings.appearance.theme;
         path = [
           "appearance"
           "theme"
@@ -336,14 +347,15 @@ adapter {
       theme_presence = theme != null;
       inherit (dependencies) notifications;
       notification_presence =
-        node.notifications != "absence" && notifications != null;
+        (settings.notifications == null || settings.notifications)
+        && notifications != null;
       notification_programs = optional notification_presence (
         notification_program notifications.sender
       );
       account_names = [ "" ] ++ settings.accounts.names;
       announcement_presence = settings.announcement != null;
       desktop_presence = settings.desktop != null;
-      sharing_presence = settings.accounts.project_sharing == "sharing";
+      sharing_presence = settings.accounts.project_sharing;
       announcement_package = settings.announcement.package;
       desktop_package = settings.desktop.package;
       claude_text =
@@ -502,14 +514,14 @@ adapter {
         ++ optional (sharing_presence && account_name != "") (
           project_link account_name
         );
-      headless_text = replaceStrings [ "@token_file@" ] [ token_file ] (
+      headless_text = replaceStrings [ "@token_file@" ] [ token_secret.path ] (
         foreign_text "claude-headless.sh"
       );
       headless_program = writeShellApplication {
         name = "claude-headless";
         text = headless_text;
       };
-      headless_programs = optional (token_file != null) headless_program;
+      headless_programs = optional token_presence headless_program;
       announcement_programs = optionals announcement_presence [
         sound_programs.""
         selection_programs.""
@@ -596,8 +608,7 @@ adapter {
       server_cleanup = process.invocation "${bash}/bin/bash" (
         shell_options ++ [ "${desktop_server_script}" ]
       );
-      server_step = process.step "claude_desktop_servers" server_cleanup { };
-      desktop_steps = optional desktop_presence server_step;
+      desktop_invocations = optional desktop_presence server_cleanup;
       theme_text =
         account_name:
         replaceStrings
@@ -615,8 +626,7 @@ adapter {
       theme_invocation = process.invocation "${bash}/bin/bash" (
         shell_options ++ [ "${theme_script}" ]
       );
-      theme_step = process.step "claude_code_theme" theme_invocation { };
-      theme_steps = optional theme_presence theme_step;
+      theme_invocations = optional theme_presence theme_invocation;
       account_persistence = account_name: [
         (configuration_directory account_name)
         ".config/Claude${account_name}"
@@ -634,26 +644,27 @@ adapter {
       );
     in
     {
-      inherit (theme_concern) errors;
-      interface.agent_server = server_invocation;
-      contributions = [
-        (contribution shell.multiplexer {
-          labels = [
-            account_label
-            usage_label
-          ];
-        })
-        (contribution preferences {
-          programs =
-            attrValues claude_programs
-            ++ announcement_programs
-            ++ headless_programs
-            ++ desktop_programs;
-          files = concatMap account_files account_names;
-          links = concatMap account_links account_names;
-          activation.steps = theme_steps ++ desktop_steps;
-          persistence.directories = persistent_directories;
-        })
-      ];
+      errors = theme_concern.errors ++ optionals token_presence token_secret.errors;
+      interface = {
+        agent_server = server_invocation;
+        labels = [
+          account_label
+          usage_label
+        ];
+        realization.home = [
+          {
+            programs =
+              attrValues claude_programs
+              ++ announcement_programs
+              ++ headless_programs
+              ++ desktop_programs;
+            files = concatMap account_files account_names;
+            links = concatMap account_links account_names;
+            activation = theme_invocations ++ desktop_invocations;
+            persistence.directories = persistent_directories;
+            secrets = optional token_presence token_secret.offer;
+          }
+        ];
+      };
     };
 }

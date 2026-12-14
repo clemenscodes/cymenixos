@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
-  inherit (cymenixos.linux) zfs_presence;
+  zfs_presence =
+    cymenixos.tree.families."system/storage/pools/partitions/zfs_presence";
   inherit (builtins)
     attrNames
     listToAttrs
@@ -8,7 +9,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
@@ -24,8 +24,13 @@ let
     ;
   inherit (packages)
     aggregateModules
+    autoconf
+    automake
     coreutils
+    gawk
+    gnugrep
     kmod
+    libtool
     linux
     linuxPackagesFor
     util-linux
@@ -33,6 +38,54 @@ let
     zfs
     ;
   inherit (structure) field;
+  early_programs = packages.callPackage ./early_programs {
+    inherit (cymenixos.linux) early_program;
+  };
+  kernel_integration = ''
+    cp --recursive ${zfs.src} ../zfs
+    chmod --recursive u+w ../zfs
+    (
+      cd ../zfs
+      patchShebangs .
+      ./autogen.sh
+      ./configure --with-config=kernel --enable-linux-builtin \
+        --with-linux="$kernel_tree" --with-linux-obj="$kernel_tree"
+      ./copy-builtin "$kernel_tree"
+    )
+  '';
+  early_layer =
+    { pool_name, device }:
+    let
+      search_text = optionalString (
+        device != null
+      ) "-d ${escapeShellArg device.path} ";
+    in
+    {
+      opening = ''
+        zpool import -N -f ${search_text}${escapeShellArg pool_name}
+      '';
+      closing = ''
+        zpool export ${escapeShellArg pool_name}
+      '';
+      programs = [
+        early_programs.zpool
+        early_programs.zfs
+      ];
+      kernel = {
+        options = [
+          "CRYPTO_DEFLATE"
+          "EFI_PARTITION"
+          "PARTITION_ADVANCED"
+          "ZFS"
+        ];
+        integrations = [ kernel_integration ];
+        inputs = [
+          autoconf
+          automake
+          libtool
+        ];
+      };
+    };
   zfs_properties = structure "zfs properties" {
     pool = field (type.map type.text) { default = { }; };
     file_system = field (type.map type.text) { default = { }; };
@@ -43,6 +96,58 @@ let
     (linuxPackagesFor linux).${module_set_name}
   ];
   status = cymenixos.storage.installation_status;
+  pool_probe = writeShellApplication {
+    name = "zfs-pool-probe";
+    runtimeInputs = [
+      coreutils
+      gawk
+      gnugrep
+      util-linux
+      zfs
+    ];
+    text = ''
+      pool="$1"
+      container="$2"
+      if ! pool_status=$(zpool status -P "$pool" 2>&1); then
+        echo "probe: pool $pool not imported: $pool_status"
+        exit 1
+      fi
+      member_paths=$(awk '$1 ~ "^/dev/" { print $1 }' <<< "$pool_status")
+      member_devices=""
+      for member in $member_paths; do
+        member_devices+="$(realpath --canonicalize-existing "$member") "
+      done
+      if [ -n "$container" ]; then
+        container_device=$(realpath --canonicalize-existing "$container")
+        if ! grep --quiet --fixed-strings " $container_device " <<< " $member_devices"; then
+          echo "probe: pool $pool is on $member_devices, not on $container"
+          exit 1
+        fi
+      fi
+      if [ ! -e "/dev/disk/by-label/$pool" ]; then
+        echo "probe: /dev/disk/by-label/$pool missing"
+        exit 1
+      fi
+      label_device=$(realpath --canonicalize-existing "/dev/disk/by-label/$pool")
+      if ! grep --quiet --fixed-strings " $label_device " <<< " $member_devices"; then
+        echo "probe: /dev/disk/by-label/$pool links to $label_device, no member of the pool"
+        exit 1
+      fi
+      for member_device in $member_devices; do
+        member_identifier=$(lsblk --nodeps --noheadings --raw --output UUID "$member_device")
+        if [ ! -e "/dev/disk/by-uuid/$member_identifier" ]; then
+          echo "probe: /dev/disk/by-uuid/$member_identifier missing"
+          exit 1
+        fi
+        identifier_device=$(realpath --canonicalize-existing \
+          "/dev/disk/by-uuid/$member_identifier")
+        if [ "$identifier_device" != "$member_device" ]; then
+          echo "probe: /dev/disk/by-uuid/$member_identifier links to $identifier_device"
+          exit 1
+        fi
+      done
+    '';
+  };
   signature_probe = cymenixos.linux.signature_probe { inherit cymenixos; };
   runtime_inputs = [
     coreutils
@@ -103,12 +208,12 @@ let
             if [ "$device_status" -eq ${toString status.contradiction} ]; then
               exit "$device_status"
             fi
-            if [ "$device_status" -eq ${toString status.absence} ]; then
+            if [ "$device_status" -eq ${toString status.vacancy} ]; then
               absent_count=$((absent_count + 1))
             fi
           done
           if [ "$absent_count" -eq "$#" ]; then
-            exit ${toString status.absence}
+            exit ${toString status.vacancy}
           fi
           if [ "$absent_count" -gt 0 ]; then
             echo "zfs-probe: $absent_count of $# devices lack a member of $pool_name"
@@ -146,7 +251,7 @@ let
             fi
             exit ${toString status.contradiction}
           fi
-          exit ${toString status.presence}
+          exit ${toString status.conformity}
         '';
       };
       creation = writeShellApplication {
@@ -162,7 +267,7 @@ let
             else
               member_status=$?
             fi
-            if [ "$member_status" -ne ${toString status.absence} ]; then
+            if [ "$member_status" -ne ${toString status.vacancy} ]; then
               echo "error: zfs-creation: $device is not empty, refused" >&2
               exit 1
             fi
@@ -208,9 +313,9 @@ let
         text = ''
           dataset="$1"
           ${zfs_presence.dataset}if dataset_presence "$dataset"; then
-            exit ${toString status.presence}
+            exit ${toString status.conformity}
           fi
-          exit ${toString status.absence}
+          exit ${toString status.vacancy}
         '';
       };
       volume_creation = writeShellApplication {
@@ -256,14 +361,23 @@ let
       free_space = "${free_space}/bin/zfs-free-space";
       volumes = listToAttrs (map volume_installation names);
     };
+  pool_expectation =
+    name: "pool ${name} on its declared device, linked by label and uuid";
 in
 adapter {
   port = ports.system.storage.pools.partitions.subpool;
   name = "zfs";
-  receivers = [
-    ports.flavors.startup.kernel
-    ports.flavors.startup.initramfs
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  required_realizations = [
+    "root"
+    "unlocking"
+  ];
+  realizations = [
+    "drivers"
+    "root"
+    "early"
+    "unlocking"
+    "probes"
   ];
   settings = structure "zfs" {
     layout =
@@ -292,43 +406,44 @@ adapter {
       cost = cymenixos.cost.installation;
     };
   };
-  implementation = cymenixos.storage.implementation.subpool {
-    inherit (ports.system.storage) unlocking;
+  implementation = cymenixos.linux.place_devices.implementation.subpool {
     implementation =
       {
         node,
         settings,
         dependencies,
+        place,
         device,
-        device_step,
-        step_name,
         ...
       }:
       let
-        device_predecessor =
-          if device_step == null then "device_preparation" else device_step;
         import_invocation = process.invocation "${zfs}/bin/zpool" [
           "import"
           "-N"
           "-f"
           node.name
         ];
-        import_step = process.step step_name import_invocation {
-          predecessors = [
-            "modules"
-            device_predecessor
+        import_work = {
+          inherit place;
+          stage = "assembly";
+          invocations = [
+            (import_invocation // { retry = cymenixos.storage.device_retry; })
           ];
-          retry = cymenixos.storage.device_retry;
         };
         volumes = dependencies.volumes.entries;
         container_drivers = if device == null then null else device.firmware_drivers;
         container_boot_device =
           if device == null then null else device.boot_device or null;
+        container_layers = if device == null then [ ] else device.layers or [ ];
+        pool_layer = early_layer {
+          pool_name = node.name;
+          inherit device;
+        };
         volume_device = volume: _: {
           path = "${node.name}/${volume}";
-          step = step_name;
           firmware_drivers = container_drivers;
           boot_device = container_boot_device;
+          layers = container_layers ++ [ pool_layer ];
         };
         installation = installation_programs {
           pool_name = node.name;
@@ -343,23 +458,39 @@ adapter {
           label = node.name;
           inherit (settings) compatibility;
           inherit installation;
+          realization = {
+            probes = [
+              {
+                probes = [
+                  {
+                    name = "pool";
+                    invocation = process.invocation "${pool_probe}/bin/zfs-pool-probe" [
+                      node.name
+                      (if device == null then "" else device.path)
+                    ];
+                    expectation = pool_expectation node.name;
+                  }
+                ];
+              }
+            ];
+            drivers = [ { modules.sets = [ { path = [ module_set_name ]; } ]; } ];
+            root = [
+              {
+                programs = [ zfs ];
+                configuration_files = optional (settings.compatibility != null) {
+                  path = "${compatibility_directory}/${settings.compatibility}";
+                  source = "${compatibility_files.${settings.compatibility}}";
+                };
+              }
+            ];
+            early = [
+              {
+                modules.start = [ "zfs" ];
+                phases.block_device = [ import_work ];
+              }
+            ];
+          };
         };
-        contributions = [
-          (contribution ports.flavors.startup.kernel {
-            modules.sets = [ { path = [ module_set_name ]; } ];
-          })
-          (contribution ports.flavors.base.hierarchy {
-            programs = [ zfs ];
-            configuration_files = optional (settings.compatibility != null) {
-              path = "${compatibility_directory}/${settings.compatibility}";
-              source = "${compatibility_files.${settings.compatibility}}";
-            };
-          })
-          (contribution ports.flavors.startup.initramfs {
-            modules.start = [ "zfs" ];
-            steps.block_device = [ import_step ];
-          })
-        ];
       };
   };
 }

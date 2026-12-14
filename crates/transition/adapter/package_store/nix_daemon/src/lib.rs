@@ -14,6 +14,7 @@ pub use error::Error;
 use error::parts::ErrorParts;
 
 const PROGRAM_NAME: &str = "nix-store";
+const STORE_DIRECTORY: &str = "/nix/store/";
 const BUILD_PROGRAM_NAME: &str = "nom";
 const LOCATION_VARIABLE: &str = "FLAKE";
 const HOST_NAME_PATH: &str = "/etc/hostname";
@@ -115,6 +116,10 @@ fn try_read_link_target(link: &str) -> Result<String, Error> {
 
 impl package_store::PackageStore for PackageStore {
     type Error = Error;
+
+    fn store_directory(&self) -> &'static str {
+        STORE_DIRECTORY
+    }
 
     fn try_realise_generation(&self, store_path: &str, root: &str) -> Result<String, Self::Error> {
         let arguments = compose_arguments(store_path, root);

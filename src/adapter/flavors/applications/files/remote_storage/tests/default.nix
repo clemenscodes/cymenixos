@@ -19,8 +19,8 @@ in
 [
   {
     name = "the remote storage of a flavor is an option";
-    outcome = remote_storage.presence.name;
-    expectation = "option";
+    outcome = remote_storage.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the remote storage needs an activation";
@@ -87,7 +87,7 @@ in
       }).encryption;
     expectation = {
       file_names = "standard";
-      directory_names = "presence";
+      directory_names = true;
     };
   }
   {

@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    concatStringsSep
     elemAt
+    head
     map
     parseDrvName
     ;
@@ -11,33 +11,31 @@ let
   node_for = mount_sharing: { inherit mount_sharing; };
   outcome =
     mount_sharing: adapter.implementation { node = node_for mount_sharing; };
-  contributions = mount_sharing: (outcome mount_sharing).contributions;
-  hierarchy = mount_sharing: (elemAt (contributions mount_sharing) 0).value;
-  inherit (hierarchy "account") privileged_programs;
-  files = mount_sharing: (hierarchy mount_sharing).configuration_files;
+  realization = mount_sharing: (outcome mount_sharing).interface.realization;
+  root_work = mount_sharing: head (realization mount_sharing).root;
+  inherit (root_work "account") privileged_programs;
+  files = mount_sharing: (root_work mount_sharing).configuration_files;
   configuration_source = mount_sharing: (elemAt (files mount_sharing) 0).source;
 in
 [
   {
-    name = "fuse contributes to the hierarchy and loads its module at the start";
-    outcome = map (
-      contribution: concatStringsSep "." contribution.receiver.path
-    ) (outcome "account").contributions;
+    name = "fuse offers the channel root and its module at the start in the channel early";
+    outcome = adapter.realizations;
     expectation = [
-      "flavors.base.hierarchy"
-      "flavors.startup.initramfs"
+      "root"
+      "early"
     ];
   }
   {
     name = "fuse loads the module of the kernel fuse at the start, so /dev/fuse exists";
-    outcome = (elemAt (contributions "account") 1).value.modules.start;
+    outcome = (head (realization "account").early).modules.start;
     expectation = [ "fuse" ];
   }
   {
     name = "fuse brings libfuse 3 as its program, since nixpkgs removed libfuse 2";
     outcome =
       map (program: (parseDrvName program.name).name)
-        (hierarchy "account").programs;
+        (root_work "account").programs;
     expectation = [ "fuse" ];
   }
   {
@@ -47,7 +45,7 @@ in
   }
   {
     name = "fuse states one configuration file";
-    outcome = map (file: file.path) (hierarchy "machine").configuration_files;
+    outcome = map (file: file.path) (root_work "machine").configuration_files;
     expectation = [ "/etc/fuse.conf" ];
   }
   {
@@ -56,7 +54,7 @@ in
     expectation = false;
   }
   {
-    name = "fuse unmounts through its privileged program at the path of the hierarchy";
+    name = "fuse unmounts through its privileged program at the path of the root";
     outcome = (outcome "account").interface.commands.unmounting;
     expectation = "/usr/bin/fusermount3 --unmount";
   }

@@ -1,6 +1,9 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) account_homes field_values invocation_program;
   inherit (builtins)
+    any
     attrNames
     head
     concatMap
@@ -14,6 +17,7 @@ let
     getent
     lib
     linkFarm
+    linux-pam
     pam_rundir
     runit
     util-linux
@@ -22,6 +26,8 @@ let
     ;
   inherit (lib)
     concatLines
+    concatMapStrings
+    escapeShellArg
     optional
     splitString
     unique
@@ -29,15 +35,12 @@ let
   key_account = key: head (splitString "." key);
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
-    plan_file
     ports
     process
     type
     ;
-  inherit (contribution) values;
   definition_directories = {
     machine = "/etc/account-services/machine";
     account = "/etc/account-services/account";
@@ -69,7 +72,10 @@ let
     };
   run_entry = invocation: {
     name = "run";
-    path = plan_file.executable "run" { handoff = invocation; };
+    path = invocation_program.executable {
+      name = "run";
+      handoff = invocation;
+    };
   };
   restart_delay = writeShellApplication {
     name = "account-service-restart-delay";
@@ -128,8 +134,8 @@ let
     in
     linkFarm name (login_entries ++ session_entries);
   account_services = homes: {
-    login = values [ "session" "services" "login" ] homes;
-    graphical_session = values [
+    login = field_values [ "session" "services" "login" ] homes;
+    graphical_session = field_values [
       "session"
       "services"
       "graphical_session"
@@ -151,14 +157,22 @@ let
     path: service:
     let
       service_path = path ++ [ service.name ];
-      inherit (service) dependencies log;
+      inherit (service) dependencies awaited_ports log;
       dependency_keys = map dependency_key dependencies;
+      awaited_keys = map dependency_key awaited_ports;
       readiness_variant = service.readiness.variant;
       dependency_error = error.mismatch.type {
         path = service_path ++ [ "dependencies" ];
         expectation =
           "a service of an account without dependencies, " + "which runit cannot realize";
         finding = "the dependencies ${concatStringsSep ", " dependency_keys}";
+      };
+      awaited_port_error = error.mismatch.type {
+        path = service_path ++ [ "awaited_ports" ];
+        expectation =
+          "a service of an account without awaited ports, "
+          + "which runit cannot realize";
+        finding = "the awaited ports ${concatStringsSep ", " awaited_keys}";
       };
       log_error = error.mismatch.type {
         path = service_path ++ [ "log" ];
@@ -175,6 +189,7 @@ let
       };
     in
     optional (dependencies != [ ]) dependency_error
+    ++ optional (awaited_ports != [ ]) awaited_port_error
     ++ optional (readiness_variant != "execution") readiness_error
     ++ optional (log != null) log_error;
   service_presence =
@@ -183,14 +198,69 @@ let
       services = account_services preferences.${account_name};
     in
     services.login ++ services.graphical_session != [ ];
-  bus_address_lines = ''
-    bus_socket="$XDG_RUNTIME_DIR/bus"
-    until [ -S "$bus_socket" ]; do
-      sleep 0.05
-    done
-    export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus_socket"'';
+  runtime_reference = "\${XDG_RUNTIME_DIR}";
+  shell_piece = piece: if piece == "" then "" else escapeShellArg piece;
+  shell_value =
+    value:
+    concatStringsSep "\"$XDG_RUNTIME_DIR\"" (
+      map shell_piece (splitString runtime_reference value)
+    );
+  variable_line =
+    variables: name: "  export ${name}=${shell_value variables.${name}}";
+  bus_variable_lines =
+    session:
+    let
+      variable_lines = map (variable_line session.variables) (
+        attrNames session.variables
+      );
+    in
+    [
+      "export_bus_variables() {"
+      "  :"
+    ]
+    ++ variable_lines
+    ++ [ "}" ];
+  bus_activation_lines =
+    session:
+    let
+      bus_activation = invocation_program.executable {
+        name = "bus-activation";
+        handoff = session.activation;
+      };
+      socket_value = shell_value "${runtime_reference}/${session.socket}";
+    in
+    [
+      "bus_socket=${socket_value}"
+      "bus_activation() {"
+      "  until [ -S \"$bus_socket\" ]; do"
+      "    sleep 0.05"
+      "  done"
+      "  export_bus_variables"
+      "  ${bus_activation}"
+      "}"
+    ];
+  absent_variable_lines = [
+    "export_bus_variables() {"
+    "  :"
+    "}"
+  ];
+  absent_activation_lines = [
+    "bus_socket=\"\""
+    "bus_activation() {"
+    "  :"
+    "}"
+  ];
+  environment_line =
+    variables: name: "${name} DEFAULT=\"${variables.${name}}\"\n";
+  bus_environment =
+    session:
+    writeText "account-services-environment.conf" (
+      concatMapStrings (environment_line session.variables) (
+        attrNames session.variables
+      )
+    );
   session_start =
-    activation_lines:
+    bus_lines:
     writeShellApplication {
       name = "graphical-session-services";
       runtimeInputs = [
@@ -198,12 +268,7 @@ let
         coreutils
       ];
       text = concatLines (
-        [ "bus_activation() {" ]
-        ++ activation_lines
-        ++ [
-          "}"
-          (readFile ./graphical_session_services.sh)
-        ]
+        bus_lines ++ [ (readFile ./graphical_session_services.sh) ]
       );
     };
   account_services_program = writeShellApplication {
@@ -222,90 +287,99 @@ let
       (readFile ./account_services.sh)
     ];
   };
-  account_session_program = writeShellApplication {
-    name = "account-session";
-    runtimeInputs = [
-      account_services_program
-      coreutils
-      runit
-      util-linux
-    ];
-    excludeShellChecks = [ "SC1091" ];
-    text = readFile ./account_session.sh;
-  };
-  supervision_program = writeShellApplication {
-    name = "account-supervision";
-    runtimeInputs = [
-      coreutils
-      util-linux
-    ];
-    text = concatLines [
-      "runtime_root=${cymenixos.linux.paths.runtime_directory}"
-      "session_program=${account_session_program}/bin/account-session"
-      "environment_program=${coreutils}/bin/env"
-      (readFile ./account_supervision.sh)
-    ];
-  };
-  supervision_service = account_name: {
+  account_session_program =
+    variable_lines:
+    writeShellApplication {
+      name = "account-session";
+      runtimeInputs = [
+        account_services_program
+        coreutils
+        runit
+        util-linux
+      ];
+      excludeShellChecks = [ "SC1091" ];
+      text = concatLines (variable_lines ++ [ (readFile ./account_session.sh) ]);
+    };
+  supervision_program =
+    session_program:
+    writeShellApplication {
+      name = "account-supervision";
+      runtimeInputs = [
+        coreutils
+        util-linux
+      ];
+      text = concatLines [
+        "runtime_root=${cymenixos.linux.paths.runtime_directory}"
+        "session_program=${session_program}/bin/account-session"
+        "environment_program=${coreutils}/bin/env"
+        (readFile ./account_supervision.sh)
+      ];
+    };
+  supervision_service = supervision: account_name: {
     name = "account_services_${account_name}";
     log.name = "account_services_${account_name}";
-    invocation =
-      process.invocation "${supervision_program}/bin/account-supervision"
-        [ account_name ];
+    invocation = process.invocation "${supervision}/bin/account-supervision" [
+      account_name
+    ];
   };
-  bus_environment = writeText "account-services-environment.conf" ''
-    DBUS_SESSION_BUS_ADDRESS DEFAULT="unix:path=''${XDG_RUNTIME_DIR}/bus"
-  '';
-  synchronization_step =
+  synchronization_invocation =
     account_name:
-    process.program_step "account_services_${account_name}"
-      "${util-linux}/bin/setpriv"
-      [
-        "--reuid"
-        account_name
-        "--regid"
-        account_name
-        "--init-groups"
-        "--reset-env"
-        "${account_services_program}/bin/account-services"
-      ]
-      [ "home_${account_name}" ];
+    process.invocation "${util-linux}/bin/setpriv" [
+      "--reuid"
+      account_name
+      "--regid"
+      account_name
+      "--init-groups"
+      "--reset-env"
+      "${account_services_program}/bin/account-services"
+    ];
 in
 adapter {
   port = ports.flavors.session.account_services;
   name = "runit";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.security.authentication.stack
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "authentication"
+    "root"
   ];
-  dependencies.message_bus = type.option (
-    type.adapter ports.flavors.services.message_bus
-  );
+  required_realizations = [
+    "authentication"
+    "root"
+  ];
+  dependencies = {
+    message_bus = type.option (type.adapter ports.flavors.services.message_bus);
+    realizations = {
+      account_services = type.realizations "account_services" channels.account_services;
+      home = type.realizations "home" channels.home;
+      login = type.realizations "login" channels.login;
+    };
+  };
   implementation =
-    { contributions, dependencies, ... }:
+    { dependencies, ... }:
     let
-      inherit (dependencies) preferences login message_bus;
-      bus_activation = plan_file.executable "bus-activation" {
-        handoff = message_bus.activation;
-      };
+      inherit (dependencies) message_bus;
+      preferences = account_homes dependencies.realizations.home;
+      receptions = cymenixos.linux.offer_values dependencies.realizations.account_services;
+      bus_presence = message_bus != null;
+      inherit (message_bus) session;
+      variable_lines =
+        if bus_presence then bus_variable_lines session else absent_variable_lines;
       activation_lines =
-        if message_bus == null then
-          [ ":" ]
-        else
-          [
-            bus_address_lines
-            "${bus_activation}"
-          ];
-      session_program = session_start activation_lines;
+        if bus_presence then bus_activation_lines session else absent_activation_lines;
+      session_program = session_start (variable_lines ++ activation_lines);
+      session_supervision = supervision_program (
+        account_session_program variable_lines
+      );
+      runtime_directory_creation = offer: offer.value.runtime_directory_creation;
       runtime_directory_omission =
-        login == null || login.runtime_directories == "omission";
+        !(any runtime_directory_creation dependencies.realizations.login);
       machine_services = {
-        login = values [ "services" "login" ] contributions;
-        graphical_session = values [
+        login = field_values [ "services" "login" ] receptions;
+        graphical_session = field_values [
           "services"
           "graphical_session"
-        ] contributions;
+        ] receptions;
       };
       definitions = definition_farm "account-services" machine_services;
       account_names = attrNames preferences;
@@ -327,41 +401,54 @@ adapter {
       supervised_accounts = unique (map key_account account_names);
       directory_participants = optional runtime_directory_omission {
         kind = "runtime_directory";
-        kinds.runtime_directory = { };
-        module = "${pam_rundir}/lib/security/pam_rundir.so";
+        modules.pam.path = "${pam_rundir}/lib/security/pam_rundir.so";
       };
-      environment_participants = optional (message_bus != null) {
+      environment_participants = optional bus_presence {
         kind = "session_environment";
-        kinds.session_environment.file = "${bus_environment}";
+        modules.pam = {
+          path = "${linux-pam}/lib/security/pam_env.so";
+          arguments = [
+            "conffile=${bus_environment session}"
+            "readenv=0"
+          ];
+        };
+      };
+      participants = directory_participants ++ environment_participants;
+      stack_realizations = optional (participants != [ ]) {
+        inherit participants;
       };
     in
     {
       errors = machine_errors ++ concatMap account_errors account_names;
-      interface = { inherit service_directories; };
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = map supervision_service supervised_accounts;
-        })
-        (contribution ports.flavors.security.authentication.stack {
-          participants = directory_participants ++ environment_participants;
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [
-            runit
-            session_program
-          ];
-          configuration_files = [
+      interface = {
+        inherit service_directories;
+        realization = {
+          services = [
             {
-              path = definition_directories.machine;
-              source = "${definitions}";
+              services = map (supervision_service session_supervision) supervised_accounts;
             }
-          ]
-          ++ account_files;
-          steps.transition = map synchronization_step supervised_accounts;
-          graphical_session_programs = [
-            "${session_program}/bin/graphical-session-services"
           ];
-        })
-      ];
+          authentication = stack_realizations;
+          root = [
+            {
+              programs = [
+                runit
+                session_program
+              ];
+              configuration_files = [
+                {
+                  path = definition_directories.machine;
+                  source = "${definitions}";
+                }
+              ]
+              ++ account_files;
+              phases.completion = map synchronization_invocation supervised_accounts;
+              graphical_session_programs = [
+                "${session_program}/bin/graphical-session-services"
+              ];
+            }
+          ];
+        };
+      };
     };
 }

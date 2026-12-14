@@ -4,7 +4,7 @@ How many adapters a port takes, which every port states in its field `adapters`.
 cardinality is `required` takes exactly one adapter, no more and no fewer, wherever the key above
 it is stated, and a node of it that selects none is an `adapter_selection_absence`. A port whose cardinality is `optional` takes none or one, and a configuration that
 states no node of it still evaluates. A port whose cardinality is `list` takes any number of
-adapters side by side, none as well as ten, such as the browsers of a person: its node selects them
+adapters side by side, none as well as ten, such as the browsers of an account: its node selects them
 by their names in the list `adapter`, such as `adapter = [ "brave" "firefox" ];`, each name once,
 keeps the settings
 of each under `adapters.<name>`, and every adapter it selects is an instance of its own at

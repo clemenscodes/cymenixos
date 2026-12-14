@@ -2,15 +2,10 @@
 let
   inherit (module_system) structure type;
   inherit (structure) field;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
   option_field = field_type: field (type.option field_type) { default = null; };
   text_option = option_field type.text;
   integer_option = option_field type.integer;
   structure_field = nested_structure: field nested_structure { default = { }; };
-  presence = option_field presences;
   repetition_exception = structure "keyboard repetition exception" {
     delay = integer_option;
     rate = integer_option;
@@ -23,7 +18,6 @@ let
     style = option_field binding_styles;
   };
   keyboard_exception = structure "keyboard exception" {
-    inherit presence;
     model = text_option;
     layout = text_option;
     variant = text_option;
@@ -32,23 +26,19 @@ let
     bindings = structure_field bindings;
   };
   pointer_exception = structure "pointer exception" {
-    inherit presence;
     acceleration = option_field (
       type.enumeration [
         "adaptive_profile"
         "flat_profile"
       ]
     );
-    scrolling = option_field (
-      type.enumeration [
-        "natural_scrolling"
-        "traditional_scrolling"
-      ]
-    );
+    natural_scrolling = option_field type.boolean;
   };
+  omissible_field =
+    nested_structure: field (type.option nested_structure) { default = { }; };
   exception = structure "input exception" {
-    keyboard = structure_field keyboard_exception;
-    pointer = structure_field pointer_exception;
+    keyboard = omissible_field keyboard_exception;
+    pointer = omissible_field pointer_exception;
   };
 in
 {

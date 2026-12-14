@@ -3,7 +3,6 @@ let
   inherit (cymenixos)
     cost
     filling
-    presence
     type
     ;
   port = cymenixos.tree.ports.flavors.session.shell.selection;
@@ -31,8 +30,8 @@ in
   }
   {
     name = "a flavor may leave the tools of selection of the shell out";
-    outcome = port.presence;
-    expectation = presence.option;
+    outcome = port.adapters.name;
+    expectation = "list";
   }
   {
     name = "a flavor selects its tools of selection side by side as a list of adapters";
@@ -60,23 +59,64 @@ in
     expectation = null;
   }
   {
-    name = "a tool of selection of the shell receives nothing";
-    outcome = port.reception;
-    expectation = null;
+    name = "a tool of selection offers its pickers of files and of lines and its program";
+    outcome = interface_errors {
+      pickers = {
+        files = "/bin/fzf-files";
+        lines = "/bin/fzf-lines";
+      };
+      program = "/bin/fzf";
+    };
+    expectation = [ ];
   }
   {
-    name = "a tool of selection offers its pickers of files and of lines";
+    name = "a tool of selection without a way to list lines offers no picker of lines";
+    outcome = interface_errors {
+      pickers.files = "/bin/fzf-files";
+      program = "/bin/fzf";
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a tool of selection without its picker of files misses a field";
+    outcome = interface_errors {
+      pickers.lines = "/bin/fzf-lines";
+      program = "/bin/fzf";
+    };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a tool of selection without its program misses a field";
     outcome = interface_errors {
       pickers = {
         files = "/bin/fzf-files";
         lines = "/bin/fzf-lines";
       };
     };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a tool of selection states whether it is the default selector";
+    outcome = interface_errors {
+      pickers = {
+        files = "/bin/fzf-files";
+        lines = "/bin/fzf-lines";
+      };
+      program = "/bin/fzf";
+      default_selector = true;
+    };
     expectation = [ ];
   }
   {
-    name = "a tool of selection without its picker of lines misses a field";
-    outcome = interface_errors { pickers.files = "/bin/fzf-files"; };
-    expectation = [ "field_absence" ];
+    name = "the bare adjective default is no field of a tool of selection";
+    outcome = interface_errors {
+      pickers = {
+        files = "/bin/fzf-files";
+        lines = "/bin/fzf-lines";
+      };
+      program = "/bin/fzf";
+      default = true;
+    };
+    expectation = [ "field_excess" ];
   }
 ]

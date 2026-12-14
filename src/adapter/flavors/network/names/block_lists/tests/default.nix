@@ -57,8 +57,8 @@ in
   }
   {
     name = "block lists are an option of the flavor";
-    outcome = block_lists.presence.name;
-    expectation = "option";
+    outcome = block_lists.adapters.name;
+    expectation = "optional";
   }
   {
     name = "block lists belong to the machine";

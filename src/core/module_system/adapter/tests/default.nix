@@ -35,8 +35,8 @@ in
 [
   {
     name =
-      "a port without settings, collection, interface, "
-      + "dependencies and reception states empty ones and is optional";
+      "a port without settings, collection, interface and "
+      + "dependencies states empty ones and is optional";
     outcome =
       let
         bare_port = port {
@@ -48,16 +48,15 @@ in
         settings = attrNames bare_port.settings.fields;
         collection = attrNames bare_port.collection.fields;
         interface = attrNames bare_port.interface.fields;
-        presence = bare_port.presence.name;
-        inherit (bare_port) dependencies reception entry;
+        adapters = bare_port.adapters.name;
+        inherit (bare_port) dependencies entry;
       };
     expectation = {
       settings = [ ];
       collection = [ ];
       interface = [ ];
-      presence = "option";
+      adapters = "optional";
       dependencies = { };
-      reception = null;
       entry = null;
     };
   }

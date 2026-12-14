@@ -3,11 +3,19 @@ let
   inherit (cymenixos)
     cost
     filling
-    presence
     type
     ;
   inherit (cymenixos.process) invocation;
+  inherit (builtins) attrNames;
   inherit (cymenixos.tree.ports.flavors.applications.text) editors;
+  inherit (cymenixos.tree.nodes."flavors/applications/text/editors".adapters)
+    vscode
+    zed
+    ;
+  zed_settings = filling {
+    type = zed.settings;
+    value = { };
+  };
   filled_settings = filling {
     type = editors.settings;
     value = { };
@@ -46,8 +54,8 @@ in
   }
   {
     name = "a flavor may leave out the editors of text";
-    outcome = editors.presence;
-    expectation = presence.option;
+    outcome = editors.adapters.name;
+    expectation = "list";
   }
   {
     name = "every editor of text is one of a list of adapters";
@@ -72,20 +80,19 @@ in
   {
     name = "the application of an editor is the application of every role";
     outcome = editors.interface.fields.application.type;
-    expectation = cymenixos.linux.structures.applications.application;
+    expectation = cymenixos.applications.structures.application;
   }
   {
     name = "an editor compares no files by default";
     outcome = {
       inherit (filled_interface) comparison;
-      inherit (filled_interface.application) desktop_entry media_types;
+      inherit (filled_interface.application) media_types;
     };
     expectation = {
       comparison = {
         difference = null;
         merge = null;
       };
-      desktop_entry = null;
       media_types = [ ];
     };
   }
@@ -149,35 +156,44 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "every editor reads the region where the flavor has one";
-    outcome =
-      editors.dependencies.region
-      == type.option (type.adapter cymenixos.tree.ports.flavors.region);
-    expectation = true;
+    name = "the port of the editors reads the theme alone";
+    outcome = attrNames editors.dependencies;
+    expectation = [ "theme" ];
   }
   {
-    name = "every editor reads the keyboard and the selection where the flavor has them";
+    name = "zed reads the fonts, the region, the keyboard and the selection of the flavor";
     outcome = {
+      region =
+        zed.dependencies.region
+        == type.option (type.adapter cymenixos.tree.ports.flavors.region);
       keyboard =
-        editors.dependencies.keyboard
+        zed.dependencies.keyboard
         == type.option (type.adapter cymenixos.tree.ports.flavors.input.keyboard);
       selection =
-        editors.dependencies.selection
+        zed.dependencies.selection
         == type.map (type.adapter cymenixos.tree.ports.flavors.session.shell.selection);
+      fonts = attrNames zed.dependencies.fonts;
+      vscode_fonts = attrNames vscode.dependencies.fonts;
     };
     expectation = {
+      region = true;
       keyboard = true;
       selection = true;
+      fonts = [
+        "monospace"
+        "text"
+      ];
+      vscode_fonts = [ "monospace" ];
     };
   }
   {
-    name = "the editors leave their keys to the keyboard by default";
-    outcome = filled_settings.input.keyboard.bindings.style;
+    name = "zed leaves its keys to the keyboard by default";
+    outcome = zed_settings.input.keyboard.bindings.style;
     expectation = null;
   }
   {
-    name = "the exception of the region states no clock by default";
-    outcome = filled_settings.region.clock.hour_cycle;
+    name = "the exception of the region of zed states no clock by default";
+    outcome = zed_settings.region.clock.hour_cycle;
     expectation = null;
   }
   {

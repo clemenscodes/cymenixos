@@ -11,6 +11,6 @@ Its `keyboard` is the exception of the console from that keyboard, the structure
 `cymenixos.input.structures.exception`: every field it states replaces that of the keyboard of the
 flavor, such as the option `terminate:ctrl_alt_bksp` in place of the options of the sessions, and
 every field it leaves out follows that keyboard. Where the flavor states no keyboard, the console
-types with what its `keyboard` states alone, and its `presence`, `absence`, declines the keyboard
+types with what its `keyboard` states alone, and its `keyboard = null` declines the keyboard
 of the flavor, so the console keeps the keymap of the kernel. The `repetition` of a keyboard does
 not reach the console.

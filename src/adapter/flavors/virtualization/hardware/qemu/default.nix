@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     ports
     structure
     type
@@ -13,9 +12,10 @@ in
 adapter {
   port = ports.flavors.virtualization.hardware;
   name = "qemu";
-  receivers = [
-    ports.flavors.startup.initramfs
-    ports.flavors.startup.kernel
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "early"
+    "drivers"
   ];
   settings = structure "qemu" {
     consoles = field (type.list type.text) { default = [ "ttyS0,115200" ]; };
@@ -23,17 +23,21 @@ adapter {
   implementation =
     { settings, ... }:
     {
-      contributions = [
-        (contribution ports.flavors.startup.initramfs {
-          modules.start = [
-            "virtio_pci"
-            "virtio_blk"
-          ];
-          modules.demand = [ "ata_piix" ];
-        })
-        (contribution ports.flavors.startup.kernel {
-          parameters = map console_parameter settings.consoles;
-        })
-      ];
+      interface.realization = {
+        early = [
+          {
+            modules.start = [
+              "virtio_pci"
+              "virtio_blk"
+            ];
+            modules.demand = [ "ata_piix" ];
+          }
+        ];
+        drivers = [
+          {
+            parameters = map console_parameter settings.consoles;
+          }
+        ];
+      };
     };
 }

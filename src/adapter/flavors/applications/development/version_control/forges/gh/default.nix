@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
@@ -11,10 +10,8 @@ let
     ;
   inherit (builtins) readFile replaceStrings;
   inherit (packages) lib writeText;
-  inherit (lib) getExe;
+  inherit (lib) getExe optional optionals;
   inherit (structure) field;
-  inherit (ports) preferences;
-  inherit (ports.flavors.session) shell;
   token_template = readFile ./foreign_code/token.zsh;
   configuration_template = readFile ./foreign_code/config.yml;
   credential_addresses = [
@@ -30,22 +27,41 @@ in
 adapter {
   port = ports.flavors.applications.development.version_control.forges;
   name = "gh";
-  receivers = [
-    preferences
-    shell
+  dependencies.secrets = type.required_map (
+    type.adapter ports.flavors.security.secrets
+  );
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "home"
+    "shell"
   ];
   settings = structure "gh" {
     packages = field gh_packages { default = { }; };
-    token_file = field (type.option type.text) { default = null; };
+    token = field (type.option cymenixos.secrets.structures.secret) {
+      default = null;
+    };
   };
   implementation =
     {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
+      token_presence = settings.token != null;
+      token_secret = cymenixos.secrets.reading {
+        placements = dependencies.secrets;
+        path = [
+          "adapters"
+          "gh"
+          "token"
+        ];
+        name = "gh/token";
+        source = settings.token;
+        owner = entries.user;
+      };
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
@@ -88,28 +104,25 @@ adapter {
       };
     in
     {
-      inherit (theme_concern) errors;
+      errors = theme_concern.errors ++ optionals token_presence token_secret.errors;
       interface.credentials = map credential credential_addresses;
-      contributions = [
-        (contribution preferences {
-          programs = [
-            command_line
-            dashboard
-          ];
-          files = [ configuration_entry ] ++ dashboard_entries;
-          links = [ extension_link ];
-        })
-      ]
-      ++ lib.optional (settings.token_file != null) (
-        contribution shell {
-          initialization.body.zsh =
-            replaceStrings
-              [ "@token_file@" ]
-              [
-                settings.token_file
-              ]
+      interface.realization = {
+        home = [
+          {
+            programs = [
+              command_line
+              dashboard
+            ];
+            files = [ configuration_entry ] ++ dashboard_entries;
+            links = [ extension_link ];
+            secrets = optional token_presence token_secret.offer;
+          }
+        ];
+        shell = optional token_presence {
+          initialization.body.z_shell =
+            replaceStrings [ "@token_file@" ] [ token_secret.path ]
               token_template;
-        }
-      );
+        };
+      };
     };
 }

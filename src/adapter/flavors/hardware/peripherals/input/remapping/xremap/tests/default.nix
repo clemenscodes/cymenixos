@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     concatStringsSep
-    filter
     head
     match
     readFile
@@ -31,22 +31,15 @@ let
     xremap.implementation {
       node = remapping_node modifier_maps;
       settings = filled_settings;
-      contributions = [ ];
       dependencies = { };
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
-  receiver_match = key: contribution: contribution.receiver.key == key;
-  port_key = key: "flavors.(flavor).${key}";
   received_value =
-    modifier_maps: key:
-    let
-      inherit (outcome modifier_maps) contributions;
-      received = filter (receiver_match (port_key key)) contributions;
-    in
-    (head received).value;
+    modifier_maps: channel:
+    head (outcome modifier_maps).interface.realization.${channel};
   store_name = path: head (match "/nix/store/[a-z0-9]+-([^/]*).*" "${path}");
   package_name =
     path:
@@ -56,9 +49,9 @@ let
     in
     if versioned == null then name else head versioned;
   argument_text = argument: argument.text;
-  hierarchy = modifier_maps: received_value modifier_maps "base.hierarchy";
-  service = head (received_value [ modifier_map ] "startup.init").services;
-  authorization_work = received_value [ modifier_map ] "security.authorization";
+  root_work = modifier_maps: received_value modifier_maps "root";
+  service = head (received_value [ modifier_map ] "services").services;
+  authorization_work = received_value [ modifier_map ] "authorization";
   inherit (authorization_work) needs;
   need_summary = need: {
     identity = need.principal.name;
@@ -66,10 +59,10 @@ let
     inherit (need) actions mechanisms;
   };
   configuration_source =
-    modifier_maps: (head (hierarchy modifier_maps).configuration_files).source;
+    modifier_maps: (head (root_work modifier_maps).configuration_files).source;
   same_source =
     left: right: configuration_source left == configuration_source right;
-  initramfs = received_value [ modifier_map ] "startup.initramfs";
+  initramfs = received_value [ modifier_map ] "early";
   second_tap = modifier_map // {
     tap = modifier_map.tap // {
       timeout_milliseconds = 200;
@@ -86,20 +79,18 @@ let
 in
 [
   {
-    name = "xremap contributes to five ports of the flavor";
-    outcome =
-      map (contribution: contribution.receiver.key)
-        (outcome [ modifier_map ]).contributions;
+    name = "xremap offers its realization in five channels of the interface linux";
+    outcome = attrNames (outcome [ modifier_map ]).interface.realization;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).startup.initramfs"
-      "flavors.(flavor).base.hierarchy"
+      "authorization"
+      "devices"
+      "early"
+      "root"
+      "services"
     ];
   }
   {
-    name = "xremap runs as its own service identity without capabilities";
+    name = "xremap runs as its own service account without capabilities";
     outcome = {
       inherit (service) name;
       inherit (service.invocation) program;
@@ -163,7 +154,7 @@ in
     name = "the devices receive the rule that admits the group of uinput";
     outcome =
       map package_name
-        (received_value [ modifier_map ] "hardware.devices").rules.files;
+        (received_value [ modifier_map ] "devices").rules.files;
     expectation = [ "uinput.rules" ];
   }
   {
@@ -172,10 +163,10 @@ in
     expectation = [ "uinput" ];
   }
   {
-    name = "the hierarchy installs xremap and its account in the groups of input";
+    name = "the root installs xremap and its account in the groups of input";
     outcome = {
-      programs = map package_name (hierarchy [ modifier_map ]).programs;
-      inherit (hierarchy [ modifier_map ]) groups service_accounts;
+      programs = map package_name (root_work [ modifier_map ]).programs;
+      inherit (root_work [ modifier_map ]) groups service_accounts;
     };
     expectation = {
       programs = [ "xremap" ];
@@ -198,7 +189,7 @@ in
     name = "the configuration is a file at /etc/xremap/config.yml";
     outcome =
       let
-        file = head (hierarchy [ modifier_map ]).configuration_files;
+        file = head (root_work [ modifier_map ]).configuration_files;
       in
       {
         inherit (file) path;

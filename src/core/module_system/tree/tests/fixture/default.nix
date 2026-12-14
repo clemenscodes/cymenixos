@@ -3,7 +3,6 @@ let
   inherit (module_system)
     adapter
     cardinality
-    contribution
     cost
     port
     structure
@@ -35,7 +34,8 @@ let
   grub = adapter {
     port = ports.system.startup.bootloader;
     name = "grub";
-    receivers = [ ports.flavors.startup.init ];
+    kernel_interfaces = [ "fixture_system" ];
+    realizations = [ "init" ];
     implementation =
       {
         node,
@@ -52,11 +52,7 @@ let
             attrNames dependencies.kernels
           )
         );
-        contributions = [
-          (contribution ports.flavors.startup.init {
-            program = "grub-menu-writer";
-          })
-        ];
+        interface.realization.init = [ { program = "grub-menu-writer"; } ];
       };
   };
   flavors_port = port {
@@ -85,14 +81,14 @@ let
         interface.image = "${prefix}-${node.version}";
       };
     };
+  init_offer = structure "init offer" {
+    program = field type.text { };
+  };
   init_port = port {
     adapters = cardinality.required;
     adapter_cost = cost.reboot;
     dependencies = {
       kernel = type.adapter ports.flavors.startup.kernel;
-    };
-    reception.structure = structure "init contribution" {
-      program = field type.text { };
     };
     interface = structure "init interface" {
       programs = field (type.list type.text) { };
@@ -103,16 +99,17 @@ let
   runit = adapter {
     port = ports.flavors.startup.init;
     name = "runit";
+    kernel_interfaces = [ "fixture_system" ];
+    dependencies.realizations.init = type.realizations "init" init_offer;
     implementation =
       {
         dependencies,
-        contributions,
         entries,
         ...
       }:
       {
         interface = {
-          programs = map (contribution: contribution.program) contributions;
+          programs = map (offer: offer.value.program) dependencies.realizations.init;
           kernel_image = dependencies.kernel.image;
           inherit (entries) flavor;
         };

@@ -13,7 +13,7 @@ if [ -r "$HOME/.profile" ]; then
 fi
 set -u
 export PATH="$PATH:$program_path"
-export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+export_bus_variables
 services_directory="$XDG_RUNTIME_DIR/service"
 mkdir --parents "$services_directory"
 account-services
@@ -57,6 +57,10 @@ runtime_presence() {
 }
 while runtime_presence && [ -d "/proc/$supervisor" ]; do
   sleep 1 &
-  wait $! || :
+  pause_status=0
+  wait $! || pause_status=$?
+  if [ "$pause_status" != 0 ] && [ "$pause_status" -lt 128 ]; then
+    echo "error: account-session: pause ended with status $pause_status" >&2
+  fi
 done
 end_services

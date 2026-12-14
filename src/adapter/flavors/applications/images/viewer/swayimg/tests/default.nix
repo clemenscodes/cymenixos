@@ -1,20 +1,22 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos) filling type;
   inherit (builtins)
+    attrNames
     head
     length
     readFile
     replaceStrings
     ;
   inherit (cymenixos.packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     program_names
     entry_paths
     file_source
-    implementation_values
     ;
   swayimg =
     cymenixos.tree.nodes."flavors/applications/images/viewer".adapters.swayimg;
@@ -22,12 +24,12 @@ let
     applications.images.viewer.adapter = [ "swayimg" ];
     key = "images.viewer.adapters.swayimg";
   };
-  inherit (viewer) contributions;
+  homes = viewer.realization.home;
   declared_viewer = instance {
     applications.images.viewer = {
       adapter = [ "swayimg" ];
       input.keyboard.bindings.style = "vim_style";
-      adapters.swayimg.listing.adjacent_files = "presence";
+      adapters.swayimg.listing.adjacent_files = true;
     };
     flavor.input.keyboard = {
       adapter = "xkb";
@@ -37,7 +39,7 @@ let
   };
   initialization_source =
     stated_viewer:
-    fixture.file_source ".config/swayimg/init.lua" stated_viewer.contributions;
+    fixture.file_source ".config/swayimg/init.lua" stated_viewer.realization.home;
   initialization_file = text: "${writeText "init.lua" text}";
   vim_keys = readFile ../foreign_code/vim_keys.lua;
   inherit (viewer.interface) application;
@@ -90,13 +92,11 @@ let
     };
   outcome_source =
     arguments:
-    file_source ".config/swayimg/init.lua" (
-      implementation_values (outcome arguments)
-    );
+    file_source ".config/swayimg/init.lua" (outcome arguments)
+    .interface.realization.home;
   error_variants =
     arguments: map (stated_error: stated_error.variant) (outcome arguments).errors;
   vim_keyboard.bindings.style = "vim_style";
-  receiver_path = record: record.receiver_path;
   settings_errors =
     value:
     map (settings_error: settings_error.variant) (
@@ -113,18 +113,21 @@ in
     expectation = [ ];
   }
   {
-    name = "swayimg fills the home of its user and nothing else";
-    outcome = map receiver_path viewer.records;
-    expectation = [ [ "preferences" ] ];
+    name = "swayimg fills the home of its user and names itself to Linux, and nothing else";
+    outcome = attrNames viewer.realization;
+    expectation = [
+      "applications"
+      "home"
+    ];
   }
   {
     name = "swayimg installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "swayimg" ];
   }
   {
     name = "swayimg places its configuration and its desktop entry in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [
       ".config/swayimg/init.lua"
       ".local/share/applications/swayimg.desktop"
@@ -133,7 +136,8 @@ in
   {
     name = "swayimg starts from its own desktop entry";
     outcome = {
-      inherit (application) command desktop_entry;
+      inherit (application) command;
+      inherit (head viewer.realization.applications) desktop_entry;
     };
     expectation = {
       command = "swayimg";
@@ -187,7 +191,7 @@ in
     name = "swayimg keeps its own colours where the node declines the theme";
     outcome = outcome_source {
       theme = { inherit palette; };
-      node_value.appearance.theme.presence = "absence";
+      node_value.appearance.theme = null;
     };
     expectation = initialization_file "";
   }
@@ -200,7 +204,7 @@ in
     name = "swayimg keeps its own font where the node declines the font of text";
     outcome = outcome_source {
       text_font = font;
-      node_value.appearance.fonts.text.presence = "absence";
+      node_value.appearance.fonts.text = null;
     };
     expectation = initialization_file "";
   }
@@ -228,7 +232,7 @@ in
     name = "swayimg keeps its own keys where the node declines the keyboard";
     outcome = outcome_source {
       keyboard = vim_keyboard;
-      node_value.input.keyboard.presence = "absence";
+      node_value.input.keyboard = null;
     };
     expectation = initialization_file "";
   }

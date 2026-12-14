@@ -72,7 +72,7 @@ let
   ];
   principal_name = record: "${record.principal.variant} ${record.principal.name}";
   sunshine_capture = permission.need {
-    principal = permission.principal.service_identity "sunshine";
+    principal = permission.principal.service_account "sunshine";
     resource = container_engine;
     actions = [ "administer" ];
   };
@@ -326,14 +326,14 @@ in
     ];
   }
   {
-    name = "the need of a service identity is an effective grant of it";
+    name = "the need of a service account is an effective grant of it";
     outcome = map principal_name (
       permission.grant.effective_records {
         authorization = { };
         needs = [ sunshine_capture ];
       }
     );
-    expectation = [ "service_identity sunshine" ];
+    expectation = [ "service_account sunshine" ];
   }
   {
     name = "a need names no mechanism unless its adapter states some";
@@ -360,7 +360,7 @@ in
       {
         variant = "acknowledgement_absence";
         path = [
-          "service_identities"
+          "service_accounts"
           "sunshine"
           "acknowledgement"
         ];
@@ -372,7 +372,7 @@ in
   {
     name = "the operator acknowledges the escalations a service needs";
     outcome = permission.need.errors {
-      authorization.service_identities.sunshine = {
+      authorization.service_accounts.sunshine = {
         inherit acknowledgement;
       };
       needs = [ sunshine_capture ];
@@ -385,7 +385,7 @@ in
       authorization = { };
       needs = [
         (permission.need {
-          principal = permission.principal.service_identity "mpd";
+          principal = permission.principal.service_account "mpd";
           resource = public_tree;
           actions = [ "read" ];
         })
@@ -395,7 +395,7 @@ in
       {
         variant = "ownership_mismatch";
         path = [
-          "service_identities"
+          "service_accounts"
           "mpd"
           "resource"
         ];
@@ -417,7 +417,7 @@ in
       grantor = permission.owner.account "alice";
       needs = [
         (permission.need {
-          principal = permission.principal.service_identity "mpd";
+          principal = permission.principal.service_account "mpd";
           resource = public_tree;
           actions = [ "read" ];
         })
@@ -432,7 +432,7 @@ in
         authorization = { };
         needs = [
           (permission.need {
-            principal = permission.principal.service_identity "mpd";
+            principal = permission.principal.service_account "mpd";
             resource = audio;
             actions = [ "record" ];
           })
@@ -499,7 +499,7 @@ in
         authorization = { };
         needs = [
           (permission.need {
-            principal = permission.principal.service_identity "alice";
+            principal = permission.principal.service_account "alice";
             resource = audio;
             actions = [ "use" ];
           })
@@ -749,7 +749,7 @@ in
     expectation = [ "presence" ];
   }
   {
-    name = "a condition reads as the text a person reads";
+    name = "a condition reads as the text a human reads";
     outcome = permission.condition.description (
       permission.condition.conjunction [
         permission.condition.origin_seat

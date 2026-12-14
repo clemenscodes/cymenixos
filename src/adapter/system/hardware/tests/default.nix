@@ -7,9 +7,9 @@ let
 in
 [
   {
-    name = "a machine that states its hardware states its processor";
-    outcome = processor.presence.name;
-    expectation = "requirement";
+    name = "a machine may leave its processor out";
+    outcome = processor.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the adapter of the processor needs a reboot";
@@ -18,8 +18,8 @@ in
   }
   {
     name = "the model of a machine may be left out";
-    outcome = model.presence.name;
-    expectation = "option";
+    outcome = model.adapters.name;
+    expectation = "list";
   }
   {
     name = "a machine that states its hardware names its disks as entries";
@@ -28,7 +28,7 @@ in
   }
   {
     name = "the network interfaces of a machine may be left out";
-    outcome = network_interfaces.presence.name;
-    expectation = "option";
+    outcome = network_interfaces.adapters.name;
+    expectation = "multiple";
   }
 ]

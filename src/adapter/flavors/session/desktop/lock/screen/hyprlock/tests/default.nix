@@ -1,4 +1,8 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
     filter
@@ -7,12 +11,24 @@ let
     removeAttrs
     ;
   inherit (cymenixos)
-    contribution
     filling
     ;
-  fixture = import ../../../../../../tests/fixture {
-    inherit cymenixos platform;
-  };
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        channel: structure:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) (realization.${channel} or [ ]);
+    in
+    channel_values "authentication" cymenixos.linux.structures.channels.authentication
+    ++ channel_values "home" cymenixos.linux.structures.channels.home;
   desktop = screen: {
     adapter = "hyprland";
     lock.screen = {
@@ -31,14 +47,15 @@ let
       flavor = fixture.desktop_flavor (desktop screen) // extension;
     };
   default_screen = screen_instance { };
-  values = path: contribution.values path default_screen.contributions;
+  values =
+    path: cymenixos.linux.field_values path (offered_values default_screen);
   inherit (fixture) program_name;
   lock_program =
     arguments:
     let
-      programs = contribution.values [
+      programs = cymenixos.linux.field_values [
         "programs"
-      ] (screen_instance arguments).contributions;
+      ] (offered_values (screen_instance arguments));
       lock_presence = program: program.name == "lock-screen";
     in
     head (filter lock_presence programs);
@@ -84,8 +101,9 @@ let
           inherit region;
         };
       };
-      programs = contribution.values [ "programs" ] (
-        fixture.implementation_values outcome
+      programs = cymenixos.linux.field_values [ "programs" ] (
+        outcome.interface.realization.authentication
+        ++ outcome.interface.realization.home
       );
       lock_presence = program: program.name == "lock-screen";
       lock = head (filter lock_presence programs);
@@ -121,9 +139,9 @@ let
     keyboard_layout.size = 25;
     placeholder = {
       text = "Logged in as ";
-      account_name = "presence";
+      account_name = true;
     };
-    cursor = "absence";
+    cursor = false;
     adapters.hyprlock = {
       background.blur.passes = 2;
       input_field = {
@@ -136,8 +154,8 @@ let
           size = 20;
           spacing = 30;
         };
-        fade = "absence";
-        attempt_count = "presence";
+        fade = false;
+        attempt_count = true;
       };
     };
   };
@@ -147,9 +165,11 @@ let
     screen: map error_variant (screen_instance { inherit screen; }).errors;
   inherit (default_screen.interface) command;
   command_pattern = "/nix/store/[a-z0-9]+-lock-screen/bin/lock-screen";
-  stack_key = "flavors.(flavor).security.authentication.stack";
   service_summary = service: { inherit (service) name session; };
-  stack_work = fixture.receiver_work stack_key default_screen.records;
+  stack_work = cymenixos.filling {
+    type = cymenixos.linux.structures.channels.authentication;
+    value = head default_screen.realization.authentication;
+  };
   palette_exception.appearance.theme.palette.background = "#102030";
   avatar_pattern =
     ".*image [{][^}]*path=/avatar[.]png\n  size=100\n"
@@ -236,7 +256,7 @@ in
     ];
   }
   {
-    name = "hyprlock frames the avatar of the person in the accent above the field";
+    name = "hyprlock frames the avatar of the account in the accent above the field";
     outcome =
       match avatar_pattern (configuration_text {
         screen.adapters.hyprlock.avatar = {
@@ -279,7 +299,7 @@ in
   {
     name = "hyprlock shows black where its exception declines the theme";
     outcome = color_line {
-      screen.appearance.theme.presence = "absence";
+      screen.appearance.theme = null;
       extension = theme;
     };
     expectation = [ "color=rgb(000000)" ];
@@ -512,12 +532,10 @@ in
   }
   {
     name = "hyprlock reads no region where its exception declines it";
-    outcome =
-      map (text: region_label text (dated_screen // { region.presence = "absence"; }))
-        [
-          "[$]TIME\n"
-          "cmd[[]update:60000[]] [^ ]*/bin/date '?[+]%x'?"
-        ];
+    outcome = map (text: region_label text (dated_screen // { region = null; })) [
+      "[$]TIME\n"
+      "cmd[[]update:60000[]] [^ ]*/bin/date '?[+]%x'?"
+    ];
     expectation = [
       true
       true
@@ -553,9 +571,20 @@ in
   {
     name = "hyprlock writes in its own family where its exception declines the font of text";
     outcome = configuration_line "font_family" {
-      screen.appearance.fonts.text.presence = "absence";
+      screen.appearance.fonts.text = null;
       extension = text_font;
     };
     expectation = [ "font_family=Sans" ];
+  }
+  {
+    name = "hyprlock reads the directories of the account for its wallpapers where there are some";
+    outcome = {
+      inherit (hyprlock.dependencies.directories) variant;
+      inherit (hyprlock.dependencies.directories.element.port) key;
+    };
+    expectation = {
+      variant = "option";
+      key = "flavors.(flavor).applications.files.directories";
+    };
   }
 ]

@@ -3,39 +3,46 @@ let
   inherit (builtins) stringLength substring;
   inherit (cymenixos) adapter linux ports;
   inherit (cymenixos.packages.lib) toHexString toLower;
-  inherit (cymenixos.storage) identifiers;
-  pool_layout = linux.pool_layout { inherit cymenixos; };
-  hexadecimal_number =
-    number:
+  disk_identifiers =
+    cymenixos.tree.families."system/storage/pools/disk_identifiers";
+  inherit (linux.structures.channels) boot_partitions;
+  pool_layout = cymenixos.tree.families."system/storage/pools/layout";
+  hexadecimal_text =
+    index:
     let
-      digits = toLower (toHexString number);
+      digits = toLower (toHexString index);
     in
     substring 0 (2 - stringLength digits) "00" + digits;
   partition_identifier =
     {
       serial,
       pool,
-      number,
+      index,
       ...
     }:
     "${
-      identifiers.signature { inherit serial pool; }
-    }-${hexadecimal_number number}";
-  disk_identifier = arguments: "0x${identifiers.signature arguments}";
+      disk_identifiers.signature { inherit serial pool; }
+    }-${hexadecimal_text index}";
+  disk_identifier = arguments: "0x${disk_identifiers.signature arguments}";
 in
 adapter {
   port = ports.system.storage.pools;
   name = "mbr";
-  receivers = [
-    ports.system.storage.unlocking
-    ports.flavors.startup.initramfs
-    ports.flavors.base.hierarchy
-    ports.system.startup.bootloader
-  ];
-  implementation = cymenixos.storage.implementation.pool {
+  kernel_interfaces = [ "linux" ];
+  required_realizations = [ "unlocking" ];
+  inherit (pool_layout) realizations;
+  dependencies.realizations = {
+    boot_partitions = cymenixos.type.realizations "boot_partitions" boot_partitions;
+  };
+  implementation = cymenixos.linux.place_devices.implementation.pool {
     inherit (ports.system.hardware.disks) key;
     implementation = pool_layout.outcome {
       table = "mbr";
+      types = {
+        data = "83";
+        efi_system = "ef";
+      };
+      boot_code_gap = true;
       partition_reference = "identifier";
       identifiers = {
         partition = partition_identifier;

@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -52,8 +51,8 @@ let
   inherit (lib.generators) toINI;
   inherit (structure) field list_field;
   inherit (cymenixos.process.structures) duration;
-  inherit (ports) preferences;
   inherit (ports.flavors.applications) browsers;
+  inherit (ports.flavors.appearance) fonts;
   default_variables = cymenixos.linux.applications.default_variables {
     inherit packages;
   };
@@ -66,7 +65,7 @@ let
   releases = "https://releases.mozilla.org/pub/firefox/releases";
   option_boolean = field (type.option type.boolean) { default = null; };
   option_integer = field (type.option type.integer) { default = null; };
-  presence_default = field type.boolean { default = true; };
+  activation_default = field type.boolean { default = true; };
   tracking_category_names = {
     cryptomining = "Cryptomining";
     email_tracking = "EmailTracking";
@@ -74,31 +73,31 @@ let
     suspected_fingerprinting = "SuspectedFingerprinting";
   };
   tracking_protection = structure "firefox tracking protection" {
-    presence = option_boolean;
+    activation = option_boolean;
     categories = list_field (type.enumeration (attrNames tracking_category_names));
   };
   crash_reports = structure "firefox crash reports" {
     submission = option_boolean;
   };
   privacy = structure "firefox privacy" {
-    telemetry = presence_default;
-    studies = presence_default;
-    form_history = presence_default;
+    telemetry = activation_default;
+    studies = activation_default;
+    form_history = activation_default;
     recommendations = option_boolean;
     encryption_requirement = option_boolean;
     crash_reports = field crash_reports { default = { }; };
     tracking_protection = field tracking_protection { default = { }; };
   };
   services = structure "firefox services" {
-    accounts = presence_default;
-    screenshots = presence_default;
-    updates = presence_default;
-    profile_import = presence_default;
+    accounts = activation_default;
+    screenshots = activation_default;
+    updates = activation_default;
+    profile_import = activation_default;
   };
   notices = structure "firefox notices" {
-    first_run = presence_default;
-    post_update = presence_default;
-    default_browser = presence_default;
+    first_run = activation_default;
+    post_update = activation_default;
+    default_browser = activation_default;
     configuration_warning = option_boolean;
     translation = option_boolean;
   };
@@ -111,7 +110,7 @@ let
   sponsored_section =
     name:
     structure "firefox ${name}" {
-      presence = option_boolean;
+      activation = option_boolean;
       sponsorship = option_boolean;
     };
   home_page = structure "firefox home page" {
@@ -136,7 +135,7 @@ let
     lock = field type.boolean { default = false; };
   };
   search_bar = structure "firefox search bar" {
-    presence = option_boolean;
+    separation = option_boolean;
   };
   layout = structure "firefox layout" {
     menu_bar = field menu_bar { default = { }; };
@@ -153,7 +152,7 @@ let
     };
   };
   name_encryption = structure "firefox name resolution encryption" {
-    presence = option_boolean;
+    activation = option_boolean;
     resolver = field (type.option type.text) { default = null; };
     fallback = option_boolean;
   };
@@ -214,7 +213,8 @@ let
     Status = "locked";
   };
   present_values = filterAttrs (_: value: value != null);
-  absence_policy = name: presence: optionalAttrs (!presence) { ${name} = true; };
+  absence_policy =
+    name: activation: optionalAttrs (!activation) { ${name} = true; };
   value_policy = name: value: optionalAttrs (value != null) { ${name} = value; };
   section_policy =
     name: section:
@@ -233,23 +233,23 @@ let
         category: nameValuePair tracking_category_names.${category} true;
       category_flags = listToAttrs (map category_flag protection.categories);
       tracking_policy = section_policy "EnableTrackingProtection" (
-        { Value = protection.presence; } // category_flags
+        { Value = protection.activation; } // category_flags
       );
     in
-    optionalAttrs (protection.presence != null) tracking_policy;
+    optionalAttrs (protection.activation != null) tracking_policy;
   tracking_error = error.mismatch.type {
     path = [
       "privacy"
       "tracking_protection"
-      "presence"
+      "activation"
     ];
-    expectation = "a stated presence beside the categories of tracking protection";
+    expectation = "a stated activation beside the categories of tracking protection";
     finding = "null";
   };
   tracking_errors =
     protection:
     optional (
-      protection.presence == null && protection.categories != [ ]
+      protection.activation == null && protection.categories != [ ]
     ) tracking_error;
   privacy_policies =
     privacy_settings:
@@ -289,9 +289,9 @@ let
       Search = home_settings.search;
       Highlights = home_settings.highlights;
       Weather = home_settings.weather;
-      TopSites = home_settings.top_sites.presence;
+      TopSites = home_settings.top_sites.activation;
       SponsoredTopSites = home_settings.top_sites.sponsorship;
-      Stories = home_settings.stories.presence;
+      Stories = home_settings.stories.activation;
       SponsoredStories = home_settings.stories.sponsorship;
     };
   suggestion_policies =
@@ -316,7 +316,7 @@ let
     in
     mergeAttrsList [
       (section_policy "DNSOverHTTPS" {
-        Enabled = encryption.presence;
+        Enabled = encryption.activation;
         ProviderURL = encryption.resolver;
         Fallback = encryption.fallback;
       })
@@ -333,10 +333,10 @@ let
     else
       "default-off";
   search_bar_state =
-    presence:
-    if presence == null then
+    separation:
+    if separation == null then
       null
-    else if presence then
+    else if separation then
       "separate"
     else
       "unified";
@@ -344,7 +344,7 @@ let
     layout_settings:
     present_values {
       DisplayMenuBar = menu_bar_state layout_settings.menu_bar;
-      SearchBar = search_bar_state layout_settings.search_bar.presence;
+      SearchBar = search_bar_state layout_settings.search_bar.separation;
     };
   accessibility_value =
     service:
@@ -355,8 +355,8 @@ let
     else
       1;
   post_update_preferences =
-    presence:
-    optionalAttrs (!presence) {
+    activation:
+    optionalAttrs (!activation) {
       "browser.startup.homepage_override.mstone" = "ignore";
       "browser.startup.homepage_override.buildID" = "";
     };
@@ -698,7 +698,16 @@ in
 adapter {
   port = browsers;
   name = "firefox";
-  receivers = [ preferences ];
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
+  dependencies.fonts = {
+    text = type.option (type.adapter fonts.text);
+    monospace = type.option (type.adapter fonts.monospace);
+    serif = type.option (type.adapter fonts.serif);
+  };
   settings = structure "firefox" {
     package = field type.derivation { default = firefox; };
     profile_name = field type.text { default = "default"; };
@@ -770,7 +779,7 @@ adapter {
       font_concern =
         use:
         cymenixos.concern {
-          port = ports.flavors.appearance.fonts.${use};
+          port = fonts.${use};
           interface = dependencies.fonts.${use};
           exception = node.appearance.fonts.${use};
           path = [
@@ -904,13 +913,20 @@ adapter {
         ++ region_concern.errors
         ++ alias_errors settings.search.engines
         ++ tracking_errors settings.privacy.tracking_protection;
-      interface.default = default_presence;
-      interface.application = {
-        inherit command;
-        desktop_entry = "firefox.desktop";
-        window_class = "firefox";
-        media_types = web_media_types;
+      interface = {
+        default_selection = default_presence;
+        application = {
+          inherit command;
+          media_types = web_media_types;
+        };
+        realization = {
+          applications = {
+            inherit command;
+            desktop_entry = "firefox.desktop";
+            window_class = "firefox";
+          };
+          home = [ home ];
+        };
       };
-      contributions = [ (contribution preferences home) ];
     };
 }

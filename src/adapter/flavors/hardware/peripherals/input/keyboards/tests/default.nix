@@ -11,14 +11,14 @@ in
     name = "the keyboards are a list of adapters of the machine, optional, at an activation";
     outcome = {
       cost = keyboards.adapter_cost.name;
-      presence = keyboards.presence.name;
+      adapters = keyboards.adapters.name;
       markers = marker_names;
       cardinality = keyboards.adapters.name;
       inherit (keyboards) entry;
     };
     expectation = {
       cost = "activation";
-      presence = "option";
+      adapters = "list";
       markers = [ "authority.machine" ];
       cardinality = "list";
       entry = null;

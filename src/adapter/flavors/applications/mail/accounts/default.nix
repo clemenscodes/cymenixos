@@ -33,7 +33,7 @@ let
   };
   login = structure "mail login" {
     name = field type.text { };
-    password_file = field type.text { };
+    password = field cymenixos.secrets.structures.secret { };
   };
 in
 port {

@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) concatStringsSep head;
+  inherit (builtins) attrNames head;
   inherit (cymenixos.packages) stevenblack-blocklist;
   node_path = "flavors/network/names/block_lists";
   stevenblack = cymenixos.tree.nodes.${node_path}.adapters.stevenblack;
@@ -10,32 +10,30 @@ let
       node = { inherit categories; };
       settings = { };
       dependencies = { };
-      contributions = [ ];
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
-  receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  receiver_names =
-    categories: map receiver_name (implementation categories).contributions;
+  channel_names =
+    categories: attrNames (implementation categories).interface.realization;
   host_tables =
     categories:
-    (head (implementation categories).contributions).value.host_names.tables;
+    (head (implementation categories).interface.realization.root).host_names.tables;
 in
 [
   {
-    name = "a stevenblack contributes to the hierarchy and to nothing else";
-    outcome = receiver_names [ "advertising" ];
-    expectation = [ "flavors.base.hierarchy" ];
+    name = "a stevenblack offers its realization in the channel root and nothing else";
+    outcome = channel_names [ "advertising" ];
+    expectation = [ "root" ];
   }
   {
-    name = "a stevenblack of advertising hands the hierarchy the unified list";
+    name = "a stevenblack of advertising offers the root the unified list";
     outcome = host_tables [ "advertising" ];
     expectation = [ "${stevenblack-blocklist.ads}/hosts" ];
   }
   {
-    name = "a stevenblack hands the hierarchy every category in its order";
+    name = "a stevenblack offers the root every category in its order";
     outcome = host_tables [
       "advertising"
       "fake_news"
@@ -57,7 +55,7 @@ in
     expectation = [ "${stevenblack-blocklist.gambling}/hosts" ];
   }
   {
-    name = "a stevenblack without a category hands the hierarchy no table";
+    name = "a stevenblack without a category offers the root no table";
     outcome = host_tables [ ];
     expectation = [ ];
   }

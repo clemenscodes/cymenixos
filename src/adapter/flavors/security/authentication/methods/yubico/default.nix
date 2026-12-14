@@ -1,10 +1,14 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) concatStringsSep;
-  inherit (cymenixos.packages) yubico-pam writeText;
+  inherit (builtins) attrNames concatStringsSep;
+  inherit (cymenixos.packages)
+    lib
+    writeText
+    yubico-pam
+    ;
+  inherit (lib) optional optionals;
   inherit (cymenixos)
     adapter
-    contribution
     error
     ports
     structure
@@ -21,25 +25,34 @@ let
     registrations = field (type.list registration) { };
     servers = list_field type.text;
   };
-  modes = [
-    "client"
-    "challenge_response"
-  ];
+  modes = {
+    client = "client";
+    challenge_response = "challenge-response";
+  };
   settings = structure "yubico" {
-    mode = field (type.enumeration modes) { default = "client"; };
+    mode = field (type.enumeration (attrNames modes)) { default = "client"; };
     client = field (type.option client) { default = null; };
   };
   registration_line =
     entry: concatStringsSep ":" ([ entry.account ] ++ entry.identifiers);
-  factor_client =
+  client_arguments =
     stated_client:
-    if stated_client == null then
-      null
-    else
-      {
-        inherit (stated_client) identifier servers;
-        inherit key_file;
-      };
+    let
+      inherit (stated_client) servers;
+      server_list = concatStringsSep ";" servers;
+      server_arguments = optional (servers != [ ]) "urllist=${server_list}";
+    in
+    [
+      "id=${stated_client.identifier}"
+      "authfile=${key_file}"
+    ]
+    ++ server_arguments;
+  module_arguments =
+    { mode, client }:
+    let
+      stated_arguments = optionals (client != null) (client_arguments client);
+    in
+    [ "mode=${modes.${mode}}" ] ++ stated_arguments;
   key_files =
     stated_client:
     let
@@ -78,9 +91,14 @@ in
 adapter {
   port = ports.flavors.security.authentication.methods;
   name = "yubico";
-  receivers = [
-    ports.flavors.security.authentication.stack
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "authentication"
+    "root"
+  ];
+  required_realizations = [
+    "authentication"
+    "root"
   ];
   inherit settings;
   implementation =
@@ -94,24 +112,26 @@ adapter {
     in
     {
       errors = mode_errors settings;
-      contributions = [
-        (contribution ports.flavors.security.authentication.stack {
-          factors = [
-            {
-              kind = "yubico_otp";
-              module = "${yubico-pam}/lib/security/pam_yubico.so";
-              kinds.yubico_otp = {
-                inherit (settings) mode;
-                client = factor_client stated_client;
-              };
-              inherit (node) services position;
-            }
-          ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ yubico-pam ];
-          configuration_files = key_files stated_client;
-        })
-      ];
+      interface.realization = {
+        authentication = [
+          {
+            factors = [
+              {
+                inherit (node) purposes;
+                modules.pam = {
+                  path = "${yubico-pam}/lib/security/pam_yubico.so";
+                  arguments = module_arguments settings;
+                };
+              }
+            ];
+          }
+        ];
+        root = [
+          {
+            programs = [ yubico-pam ];
+            configuration_files = key_files stated_client;
+          }
+        ];
+      };
     };
 }

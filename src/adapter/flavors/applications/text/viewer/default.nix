@@ -22,5 +22,5 @@ port {
       default = { };
     };
   };
-  interface = cymenixos.linux.structures.applications.tool_interface;
+  interface = cymenixos.applications.structures.tool_interface;
 }

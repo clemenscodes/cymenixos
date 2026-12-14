@@ -1,7 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins) genList listToAttrs;
-  inherit (cymenixos.storage) identifiers;
+  disk_identifiers =
+    cymenixos.tree.families."system/storage/pools/disk_identifiers";
   ports = {
     system = {
       hardware.disks.key = "system.hardware.disks.(disk)";
@@ -16,7 +17,6 @@ let
     };
     flavors = {
       startup.initramfs.key = "flavors.(flavor).startup.initramfs";
-      base.hierarchy.key = "flavors.(flavor).base.hierarchy";
     };
   };
   lib = {
@@ -27,7 +27,7 @@ let
     concatMapStrings =
       function: elements: builtins.concatStringsSep "" (map function elements);
     toHexString =
-      number:
+      index:
       builtins.elemAt [
         "0"
         "1"
@@ -40,7 +40,7 @@ let
         "8"
         "9"
         "A"
-      ] number;
+      ] index;
     toLower = builtins.replaceStrings [ "A" ] [ "a" ];
     toUpper = _: "EFI_SYSTEM";
   };
@@ -59,7 +59,7 @@ let
     };
   };
   serial = "S6B0NL0W000001";
-  signature = identifiers.signature {
+  signature = disk_identifiers.signature {
     inherit serial;
     pool = "system";
   };
@@ -68,26 +68,27 @@ let
     value = {
       inherit position;
       size = "1G";
-      encryption = "plaintext";
+      encryption = false;
       preservation = null;
-      type = "83";
     };
   };
+  boot_offer = value: { inherit value; };
   outcome =
-    { partitions }:
+    {
+      partitions,
+      boot_places ? [ ],
+    }:
     mbr.implementation {
       node.disks = [ "system" ];
       entries.pool = "system";
       dependencies = {
         disks.entries.system.serial = serial;
         partitions.entries = partitions;
+        realizations.boot_partitions = map boot_offer boot_places;
       };
     };
   six_partitions = listToAttrs (genList (index: partition (index + 1)) 6);
   six_records = (outcome { partitions = six_partitions; }).interface.partitions;
-  record_number = record: {
-    inherit (record) name number;
-  };
 in
 [
   {
@@ -103,7 +104,7 @@ in
   }
   {
     name = "from the fifth partition on the partitions are logical and numbered from 5";
-    outcome = map (record: record.number) six_records;
+    outcome = map (record: record.index) six_records;
     expectation = [
       1
       2
@@ -123,47 +124,88 @@ in
     expectation = [ "${signature}-01" ];
   }
   {
-    name = "a mbr states the type byte every partition declares and adds no partition";
+    name =
+      "a mbr writes the type byte of the partition the bootloader names and of data for every"
+      + " other, and adds no partition";
     outcome =
-      map (record: record_number record // { inherit (record) type; })
-        (outcome {
-          partitions = listToAttrs [ (partition 1) ] // {
-            efi = {
-              position = 0;
-              size = "300M";
-              encryption = "plaintext";
-              preservation = null;
-              type = "ef";
+      map (record: { inherit (record) name type; })
+        (builtins.fromJSON
+          (outcome {
+            partitions = listToAttrs [ (partition 1) ] // {
+              efi = {
+                position = 0;
+                size = "300M";
+                encryption = false;
+                preservation = null;
+              };
             };
-          };
-        }).interface.partitions;
+            boot_places = [
+              {
+                efi_system = {
+                  pool = "system";
+                  partition = "efi";
+                };
+                bios_boot = null;
+              }
+            ];
+          }).interface.tables.system
+        ).partitions;
     expectation = [
       {
         name = "efi";
-        number = 1;
         type = "ef";
       }
       {
         name = "part1";
-        number = 2;
         type = "83";
       }
     ];
   }
   {
-    name = "a mbr states its table and finds its partitions by identifier";
+    name =
+      "a mbr keeps the code of a bootloader for the BIOS in its gap and finds its partitions by"
+      + " identifier";
     outcome =
       let
-        result = outcome { partitions = listToAttrs [ (partition 1) ]; };
+        result = outcome {
+          partitions = listToAttrs [ (partition 1) ];
+          boot_places = [
+            {
+              efi_system = null;
+              bios_boot = {
+                pool = "system";
+                partition = null;
+              };
+            }
+          ];
+        };
       in
       {
-        inherit (result.interface) table;
+        inherit (result) errors;
         path = result.interface.devices.part1.path;
       };
     expectation = {
-      table = "mbr";
+      errors = [ ];
       path = "PARTUUID=${signature}-01";
     };
+  }
+  {
+    name = "a BIOS boot partition the bootloader names on a mbr is a type mismatch";
+    outcome =
+      map (entry: entry.variant)
+        (outcome {
+          partitions = listToAttrs [ (partition 1) ];
+          boot_places = [
+            {
+              efi_system = null;
+              bios_boot = {
+                pool = "system";
+                partition = "part1";
+              };
+            }
+          ];
+        }).errors;
+    expectation = [ "type_mismatch" ];
   }
   {
     name = "a foreign partition on a mbr is a type mismatch";
@@ -173,8 +215,7 @@ in
           partitions.windows = {
             position = 1;
             size = "100%";
-            encryption = "plaintext";
-            type = "83";
+            encryption = false;
             preservation.identifier = "${signature}-01";
           };
         }).errors;

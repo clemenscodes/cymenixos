@@ -4,7 +4,6 @@
 }:
 let
   inherit (builtins)
-    concatMap
     filter
     functionArgs
     intersectAttrs
@@ -33,22 +32,40 @@ let
   };
   core = import (repository_path "src/core");
   inherit (core) module_system;
-  platform = import (repository_path "src/adapter/platform/linux") {
-    inherit core nixpkgs flake;
-  };
+  platform =
+    import (repository_path "src/adapter/system/platform/linux/library")
+      {
+        inherit core nixpkgs flake;
+      };
   inherit (platform) packages;
   inherit (packages) callPackage lib;
   inherit (platform.packages) cymenixos;
   inherit (platform) emulation;
+  fixture = import (repository_path "src/adapter/flavors/tests/fixture") {
+    inherit (platform) cymenixos;
+    inherit platform;
+  };
+  board_image = repository_path "src/adapter/system/hardware/firmware/flash/coreboot/board_image";
+  tree_fixture =
+    import (repository_path "src/core/module_system/tree/tests/fixture")
+      {
+        inherit module_system;
+      };
+  recursion_fixture =
+    import (repository_path "src/core/module_system/recursion/tests/fixture")
+      { inherit module_system; };
   case_arguments = {
     inherit (platform) cymenixos;
     inherit
       core
       emulation
+      fixture
       module_system
       nixpkgs
       packages
       platform
+      recursion_fixture
+      tree_fixture
       ;
   };
   directory_cases =
@@ -58,6 +75,10 @@ let
       declared_arguments = intersectAttrs (functionArgs cases) case_arguments;
     in
     cases declared_arguments;
+  directory_record = directory: {
+    inherit directory;
+    cases = directory_cases directory;
+  };
   machine = callPackage ./machine {
     inherit
       core
@@ -86,6 +107,7 @@ let
   bios_installation_set = callPackage ./bios_installation {
     inherit emulation platform;
   };
+  minimal = callPackage ./minimal { inherit emulation platform; };
   libreboot_installation_set = callPackage ./libreboot_installation {
     inherit emulation platform;
   };
@@ -96,12 +118,13 @@ in
   deadnix = callPackage ./deadnix { inherit source; };
   clippy = callPackage ./clippy { inherit cymenixos; };
   evaluation = callPackage ./evaluation {
-    cases = concatMap directory_cases case_directories;
+    directories = map directory_record case_directories;
   };
-  inherit machine;
+  inherit machine minimal;
   nixos_paths = callPackage ./nixos_paths { inherit (machine) generation; };
   systemd = callPackage ./systemd { inherit (machine) generation; };
   flash_protection = callPackage ./flash_protection {
+    inherit board_image;
     inherit emulation platform;
   };
   usb_installation = usb_installation_set.rehearsal;

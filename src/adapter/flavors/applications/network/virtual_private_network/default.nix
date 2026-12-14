@@ -10,12 +10,8 @@ let
     ;
   inherit (structure) field option_field;
   inherit (ports.flavors) network region session;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
   startup = structure "virtual private network startup" {
-    minimization = option_field presences;
+    minimization = option_field type.boolean;
   };
 in
 port {
@@ -30,7 +26,9 @@ port {
   };
   settings = structure "virtual private network" {
     startup = field startup { default = { }; };
-    notifications = option_field presences;
-    region = field cymenixos.region.structures.exception { default = { }; };
+    notifications = option_field type.boolean;
+    region = field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
   };
 }

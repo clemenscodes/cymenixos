@@ -28,10 +28,7 @@ let
   password = structure "stack password" {
     hash = field password_hash { default = { }; };
     quality = field (type.option quality) { default = null; };
-    emptiness = field (type.enumeration [
-      "refusal"
-      "acceptance"
-    ]) { default = "refusal"; };
+    emptiness = field type.boolean { default = false; };
   };
   failure = structure "stack failure" {
     delay = field (type.option duration) { default = null; };
@@ -49,7 +46,7 @@ let
   };
 in
 port {
-  adapters = cardinality.required;
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "stack" {
@@ -58,5 +55,4 @@ port {
     lockout = field (type.option lockout) { default = null; };
     ordinary_account = field ordinary_account { default = { }; };
   };
-  reception.structure = cymenixos.linux.structures.security.authentication.work;
 }

@@ -6,7 +6,7 @@ let
     type = wifi.network;
     value = {
       name = "home";
-      passphrase.file = "/run/secrets/home_passphrase";
+      passphrase = "/store/home";
     };
   };
   opening_variants =
@@ -69,12 +69,12 @@ in
     };
   }
   {
-    name = "an opening of a range from its first to its last port conforms";
+    name = "an opening of a range from its start to its end port conforms";
     outcome = opening_variants {
       protocol = "user_datagram_protocol";
       range = {
-        first = 60000;
-        last = 61000;
+        start = 60000;
+        end = 61000;
       };
     };
     expectation = [ ];
@@ -111,44 +111,15 @@ in
     };
   }
   {
-    name = "a wifi network reads its passphrase from its file or from a variable of its secrets";
+    name = "a wifi network states the secret of its passphrase, and a number is no secret";
     outcome = map passphrase_variants [
-      { file = "/run/secrets/home_passphrase"; }
-      { variable = "home_psk"; }
+      "/store/home"
+      1
     ];
     expectation = [
       [ ]
-      [ ]
-    ];
-  }
-  {
-    name = "a wifi network states exactly one source of its passphrase, and a variable by its name";
-    outcome = map passphrase_variants [
-      { }
-      {
-        file = "/run/secrets/home_passphrase";
-        variable = "home_psk";
-      }
-      { variable = "home psk\" accept"; }
-    ];
-    expectation = [
-      [ "type_mismatch" ]
-      [ "type_mismatch" ]
       [ "type_mismatch" ]
     ];
-  }
-  {
-    name = "a wifi network names the source of its passphrase, never the text";
-    outcome = map (network_error: network_error.variant) (
-      type.errors {
-        type = wifi.network;
-        value = {
-          name = "home";
-          passphrase = "a passphrase in the store";
-        };
-      }
-    );
-    expectation = [ "type_mismatch" ];
   }
   {
     name = "a wired network has the priority 0 and addresses automatically by default";
@@ -157,7 +128,7 @@ in
       value = { };
     };
     expectation = {
-      start = "automatic";
+      automatic_connection = true;
       priority = 0;
       addressing = {
         internet_protocol_version_4 = "automatic";

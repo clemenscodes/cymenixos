@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    concatStringsSep
     filter
     head
     isString
@@ -28,19 +28,15 @@ let
         };
         settings = { };
         dependencies = { };
-        contributions = [ ];
         collection = { };
         entries = { };
         manifest = { };
         context = { };
       };
-      outcome_hierarchy =
-        (head (filter hierarchy_presence outcome.contributions)).value;
-      inherit (head outcome_hierarchy.configuration_files) source;
+      outcome_root_work = head outcome.interface.realization.root;
+      inherit (head outcome_root_work.configuration_files) source;
     in
     filter isString (split "\n" source);
-  hierarchy_presence =
-    contribution: receiver_name contribution == "flavors.base.hierarchy";
   client_implementation = chrony.implementation {
     node = cymenixos.filling {
       type = synchronization.settings;
@@ -51,20 +47,15 @@ let
     };
     settings = { };
     dependencies = { };
-    contributions = [ ];
     collection = { };
     entries = { };
     manifest = { };
     context = { };
   };
-  firewall_presence =
-    contribution:
-    receiver_name contribution == "flavors.network.protection.firewall";
-  client_firewall =
-    (head (filter firewall_presence client_implementation.contributions)).value;
-  client_hierarchy =
-    (head (filter hierarchy_presence client_implementation.contributions)).value;
-  client_source = (head client_hierarchy.configuration_files).source;
+  client_realization = client_implementation.interface.realization;
+  client_firewall = head client_realization.firewall;
+  client_root_work = head client_realization.root;
+  client_source = (head client_root_work.configuration_files).source;
   client_line = line: isString line && match "allow .*" line != null;
   implementation = chrony.implementation {
     node = {
@@ -72,11 +63,11 @@ let
         {
           name = "time.example.org";
           kind = "pool";
-          burst = "initial";
-          authentication = "absence";
+          burst = true;
+          authentication = null;
         }
       ];
-      step = {
+      clock_correction = {
         threshold.milliseconds = 1000;
         limit = 3;
       };
@@ -85,34 +76,28 @@ let
     };
     settings = { };
     dependencies = { };
-    contributions = [ ];
     collection = { };
     entries = { };
     manifest = { };
     context = { };
   };
-  receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  receiver_contribution =
-    receiver:
-    let
-      receiver_presence = contribution: receiver_name contribution == receiver;
-    in
-    (head (filter receiver_presence implementation.contributions)).value;
-  hierarchy = receiver_contribution "flavors.base.hierarchy";
-  service = head (receiver_contribution "flavors.startup.init").services;
-  step = head hierarchy.steps.transition;
+  inherit (implementation.interface) realization;
+  offer_presence = channel: realization.${channel} != [ ];
+  root_work = head realization.root;
+  service = head (head realization.services).services;
+  state_invocation = head root_work.phases.transition;
   argument_text = argument: argument.text;
-  configuration_source = (head hierarchy.configuration_files).source;
+  configuration_source = (head root_work.configuration_files).source;
   source_line = line: isString line && match "pool .*" line != null;
   source_lines = filter source_line (split "\n" configuration_source);
 in
 [
   {
-    name = "a chrony contributes to the init and to the hierarchy";
-    outcome = map receiver_name implementation.contributions;
+    name = "a chrony offers its realization in the channels services and root";
+    outcome = filter offer_presence (attrNames realization);
     expectation = [
-      "flavors.startup.init"
-      "flavors.base.hierarchy"
+      "root"
+      "services"
     ];
   }
   {
@@ -137,8 +122,8 @@ in
   {
     name = "a chrony installs its configuration file and its account";
     outcome = {
-      files = map (file: file.path) hierarchy.configuration_files;
-      accounts = hierarchy.service_accounts;
+      files = map (file: file.path) root_work.configuration_files;
+      accounts = root_work.service_accounts;
     };
     expectation = {
       files = [ "/etc/chrony.conf" ];
@@ -151,22 +136,15 @@ in
     };
   }
   {
-    name = "a chrony creates the directories of its state after the activation";
-    outcome = {
-      inherit (step) name predecessors;
-      arguments = map argument_text step.invocation.arguments;
-    };
-    expectation = {
-      name = "clock_state";
-      predecessors = [ "activation" ];
-      arguments = [
-        "--directory"
-        "--owner=chrony"
-        "--mode=0750"
-        "/var/lib/chrony"
-        "/run/chrony"
-      ];
-    };
+    name = "a chrony creates the directories of its state in the transition";
+    outcome = map argument_text state_invocation.arguments;
+    expectation = [
+      "--directory"
+      "--owner=chrony"
+      "--mode=0750"
+      "/var/lib/chrony"
+      "/run/chrony"
+    ];
   }
   {
     name = "a chrony queries every server as a pool";
@@ -186,7 +164,7 @@ in
     ];
   }
   {
-    name = "declared servers, step and clock of the hardware reach the configuration";
+    name = "declared servers, clock correction and clock of the hardware reach the configuration";
     outcome = configuration_lines {
       servers = [
         {
@@ -196,10 +174,10 @@ in
         }
         {
           name = "ptbtime1.ptb.de";
-          burst = "absence";
+          burst = false;
         }
       ];
-      step = {
+      clock_correction = {
         threshold.milliseconds = 500;
         limit = -1;
       };
@@ -243,8 +221,8 @@ in
     };
   }
   {
-    name = "a chrony without a step only slews the clock";
-    outcome = configuration_lines { step = null; };
+    name = "a chrony without a clock correction only slews the clock";
+    outcome = configuration_lines { clock_correction = null; };
     expectation = [
       "pool pool.ntp.org iburst"
       "driftfile /var/lib/chrony/drift"

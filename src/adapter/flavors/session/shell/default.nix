@@ -8,21 +8,9 @@ let
     structure
     type
     ;
-  inherit (builtins) listToAttrs;
   inherit (structure) field;
-  languages = [ "zsh" ];
-  language_field = language: {
-    name = language;
-    value = field (type.option type.text) { default = null; };
-  };
-  language_text = structure "shell language text" (
-    listToAttrs (map language_field languages)
-  );
-  language_texts = field language_text { default = { }; };
-  initialization = structure "shell initialization" {
-    body = language_texts;
-    conclusion = language_texts;
-  };
+  inherit (ports.flavors) applications;
+  role = role_port: type.map (type.adapter role_port);
   history_scopes = type.enumeration [
     "session"
     "account"
@@ -48,18 +36,26 @@ port {
   adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
-  dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
+  dependencies = {
+    theme = type.option (type.adapter ports.flavors.appearance.theme);
+    applications = {
+      terminal = role applications.terminal;
+      text.editors = role applications.text.editors;
+      files = {
+        manager = role applications.files.manager;
+        remote_storage = role applications.files.remote_storage;
+      };
+      development.version_control.clients = role applications.development.version_control.clients;
+      package_manager = role applications.package_manager;
+    };
+    multiplexer = role ports.flavors.session.shell.multiplexer;
+  };
   settings = structure "shell" {
     appearance = field cymenixos.appearance.structures.exception { default = { }; };
     history = field history { default = { }; };
     line_editor = field line_editor { default = { }; };
   };
-  reception.structure = structure "shell work" {
-    aliases = field (type.map type.text) { default = { }; };
-    initialization = field initialization { default = { }; };
-  };
   interface = structure "shell interface" {
-    login_path = field type.text { };
     package = field type.derivation { };
   };
 }

@@ -110,6 +110,7 @@ mod tests {
     use transition_core_storage_table::designation::Designation;
     use transition_core_storage_table::reference::Reference;
     use transition_core_storage_table::scheme::Scheme;
+    use transition_core_storage_table::scheme::carrier::Carrier;
     use transition_core_storage_table::scheme::limit::Limit;
     use transition_core_storage_table::scheme::parts::SchemeParts;
     use transition_core_storage_table::scheme::reserve::Reserve;
@@ -129,6 +130,7 @@ mod tests {
             },
             slots,
             limit: Limit::Unbounded,
+            carrier: Carrier::Table,
         };
         Scheme::from(parts)
     }

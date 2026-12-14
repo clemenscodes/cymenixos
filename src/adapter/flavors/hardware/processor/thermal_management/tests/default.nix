@@ -20,8 +20,8 @@ in
   }
   {
     name = "thermal management is an option a flavor may leave out";
-    outcome = thermal_management.presence.name;
-    expectation = "option";
+    outcome = thermal_management.adapters.name;
+    expectation = "optional";
   }
   {
     name = "thermal management belongs to the authority of the machine";

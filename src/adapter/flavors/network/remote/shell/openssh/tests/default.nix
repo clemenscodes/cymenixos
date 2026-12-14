@@ -1,8 +1,9 @@
-{ cymenixos, ... }:
+{ cymenixos, fixture }:
 let
   inherit (builtins)
+    match
+    attrNames
     baseNameOf
-    concatStringsSep
     elem
     filter
     head
@@ -29,6 +30,27 @@ let
   text_packages = cymenixos.packages // {
     writeText = _: text: text;
   };
+  script_packages = cymenixos.packages // {
+    writeText = _: text: text;
+    writeShellApplication =
+      application: "/${application.name}\n${application.text}";
+  };
+  openssh_script = import ../. {
+    cymenixos = cymenixos // {
+      packages = script_packages;
+    };
+  };
+  script_outcome =
+    adapter_settings:
+    openssh_script.implementation (outcome_arguments false { } adapter_settings);
+  preparation_text =
+    adapter_settings:
+    (head (head (script_outcome adapter_settings).interface.realization.root)
+      .phases.transition).program;
+  daemon_text =
+    (head (head (script_outcome { }).interface.realization.services).services)
+    .invocation.program;
+  script_presence = pattern: text: match "[^%]*${pattern}[^%]*" text != null;
   openssh_text = import ../. {
     cymenixos = cymenixos // {
       packages = text_packages;
@@ -48,8 +70,7 @@ let
       inherit authorized_keys;
     };
     settings = filled_settings adapter_settings;
-    dependencies = { };
-    contributions = [ ];
+    dependencies.secrets = fixture.secret_placements;
     collection = { };
     entries = { };
     manifest = { };
@@ -58,7 +79,7 @@ let
   login_outcome =
     password: authorized_keys:
     openssh.implementation (outcome_arguments password authorized_keys { });
-  key_outcome = login_outcome "refusal";
+  key_outcome = login_outcome false;
   implementation = key_outcome { alice = [ "ssh-ed25519 AAAA alice" ]; };
   configuration_lines =
     password: adapter_settings:
@@ -66,11 +87,8 @@ let
       outcome = openssh_text.implementation (
         outcome_arguments password { } adapter_settings
       );
-      receiver_presence =
-        contribution: receiver_name contribution == "flavors.base.hierarchy";
-      outcome_hierarchy =
-        (head (filter receiver_presence outcome.contributions)).value;
-      configuration_file = head outcome_hierarchy.configuration_files;
+      outcome_root_work = head outcome.interface.realization.root;
+      configuration_file = head outcome_root_work.configuration_files;
     in
     filter isString (split "\n" configuration_file.source);
   setting_lines =
@@ -78,7 +96,7 @@ let
     let
       keyword_presence = line: elem (head (split " " line)) keywords;
     in
-    filter keyword_presence (configuration_lines "refusal" adapter_settings);
+    filter keyword_presence (configuration_lines false adapter_settings);
   forwarding_keywords = [
     "AllowAgentForwarding"
     "AllowTcpForwarding"
@@ -91,22 +109,46 @@ let
     "PermitRootLogin"
     "AuthorizedKeysFile"
   ];
-  receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  receiver_contribution =
-    receiver:
-    let
-      receiver_presence = contribution: receiver_name contribution == receiver;
-    in
-    (head (filter receiver_presence implementation.contributions)).value;
-  hierarchy = receiver_contribution "flavors.base.hierarchy";
-  firewall_work = receiver_contribution "flavors.network.protection.firewall";
-  service = head (receiver_contribution "flavors.startup.init").services;
-  step = head hierarchy.steps.transition;
+  realization_value =
+    channel: head implementation.interface.realization.${channel};
+  root_work = realization_value "root";
+  firewall_work = realization_value "firewall";
+  service = head (realization_value "services").services;
+  preparation_invocation = head root_work.phases.transition;
   argument_text = argument: argument.text;
   error_path = stated_error: stated_error.path;
+  host_key_outcome =
+    private_host_key:
+    openssh.implementation (
+      outcome_arguments false { } { inherit private_host_key; }
+    );
   file_path = file: file.path;
 in
 [
+  {
+    name = "a private host key is a secret that the start places at the file of the host key";
+    outcome =
+      (head (host_key_outcome fixture.secret).interface.realization.secrets).secrets;
+    expectation = [
+      {
+        name = "remote_shell/host_key";
+        source = "${fixture.secret}";
+        owner = null;
+        provision_path = "/etc/ssh/ssh_host_ed25519_key";
+      }
+    ];
+  }
+  {
+    name = "a private host key that no adapter of the secrets claims is an error at its setting";
+    outcome = map error_path (host_key_outcome fixture.unclaimed_secret).errors;
+    expectation = [
+      [
+        "adapters"
+        "openssh"
+        "private_host_key"
+      ]
+    ];
+  }
   {
     name = "an openssh accepts or refuses passwords as the login of the port states";
     outcome =
@@ -118,8 +160,8 @@ in
           )
         )
         [
-          "acceptance"
-          "refusal"
+          true
+          false
         ];
     expectation = [
       [ "PasswordAuthentication yes" ]
@@ -128,7 +170,7 @@ in
   }
   {
     name = "the password of the login is no setting of openssh but of its port";
-    outcome = settings_errors { login.password = "acceptance"; };
+    outcome = settings_errors { login.password = true; };
     expectation = [ "field_excess" ];
   }
   {
@@ -159,42 +201,70 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "an openssh contributes to four receivers";
-    outcome = map receiver_name implementation.contributions;
+    name = "an openssh offers its realization in six channels";
+    outcome = attrNames implementation.interface.realization;
     expectation = [
-      "flavors.startup.init"
-      "flavors.security.authentication.stack"
-      "flavors.network.protection.firewall"
-      "flavors.base.hierarchy"
+      "authentication"
+      "firewall"
+      "probes"
+      "root"
+      "secrets"
+      "services"
     ];
   }
   {
-    name = "an openssh runs the daemon in the foreground with its file";
+    name =
+      "an openssh runs the daemon in the foreground with its file once the host key exists,"
+      + " and never starts it without one";
     outcome = {
       inherit (service) name;
       program = baseNameOf service.invocation.program;
       arguments = map argument_text service.invocation.arguments;
+      daemon = script_presence "exec [^ ]*/bin/sshd -D -e -f /etc/ssh/sshd_config" daemon_text;
+      refusal = script_presence "exec sleep infinity" daemon_text;
     };
     expectation = {
       name = "sshd";
-      program = "sshd";
-      arguments = [
-        "-D"
-        "-e"
-        "-f"
-        "/etc/ssh/sshd_config"
-      ];
+      program = "sshd-start";
+      arguments = [ ];
+      daemon = true;
+      refusal = true;
+    };
+  }
+  {
+    name =
+      "an openssh generates a host key only where it declares none, and with a declared private"
+      + " host key a missing key is an error, never a new key";
+    outcome = {
+      generated = script_presence "ssh-keygen -q -t ed25519" (preparation_text { });
+      declared = script_presence "ssh-keygen -q -t ed25519" (preparation_text {
+        private_host_key = fixture.secret;
+      });
+      refused =
+        script_presence "error: prepare-ssh: no provisioned host key"
+          (preparation_text {
+            private_host_key = fixture.secret;
+          });
+    };
+    expectation = {
+      generated = true;
+      declared = false;
+      refused = true;
     };
   }
   {
     name = "an openssh hands the authentication and the firewall their work";
     outcome = {
-      authentication =
-        (receiver_contribution "flavors.security.authentication.stack").services;
+      authentication = (realization_value "authentication").services;
       inherit (firewall_work) openings;
     };
     expectation = {
-      authentication = [ { name = "sshd"; } ];
+      authentication = [
+        {
+          name = "sshd";
+          purpose = "remote_login";
+        }
+      ];
       openings = [
         {
           protocol = "transmission_control_protocol";
@@ -209,7 +279,7 @@ in
   }
   {
     name = "an openssh installs its configuration and the keys of its accounts";
-    outcome = map file_path hierarchy.configuration_files;
+    outcome = map file_path root_work.configuration_files;
     expectation = [
       "/etc/ssh/sshd_config"
       "/etc/ssh/ssh_known_hosts"
@@ -219,14 +289,11 @@ in
   {
     name = "an openssh keeps its account and prepares its keys";
     outcome = {
-      accounts = hierarchy.service_accounts;
-      inherit (step) name predecessors;
-      program = baseNameOf step.invocation.program;
+      accounts = root_work.service_accounts;
+      program = baseNameOf preparation_invocation.program;
     };
     expectation = {
       accounts = [ { name = "sshd"; } ];
-      name = "ssh_preparation";
-      predecessors = [ "activation" ];
       program = "prepare-ssh";
     };
   }
@@ -254,7 +321,7 @@ in
       root_login = setting_lines { login.root = "key"; } [ "PermitRootLogin" ];
       inherit
         (openssh.implementation (
-          outcome_arguments "refusal" { root = [ "ssh-ed25519 AAAA" ]; } {
+          outcome_arguments false { root = [ "ssh-ed25519 AAAA" ]; } {
             login.root = "key";
           }
         ))
@@ -265,6 +332,11 @@ in
       root_login = [ "PermitRootLogin prohibit-password" ];
       errors = [ ];
     };
+  }
+  {
+    name = "an openssh that admits root by its password permits every login of root";
+    outcome = setting_lines { login.root = "password"; } [ "PermitRootLogin" ];
+    expectation = [ "PermitRootLogin yes" ];
   }
   {
     name = "an openssh refuses keyboard interaction and reads the keys of a home by default";
@@ -278,8 +350,8 @@ in
   {
     name = "a declared login and keys of the machine alone reach the configuration";
     outcome = setting_lines {
-      login.keyboard_interaction = "acceptance";
-      authorized_keys.home_files = "refusal";
+      login.keyboard_interaction = true;
+      authorized_keys.home_files = false;
     } login_keywords;
     expectation = [
       "KbdInteractiveAuthentication yes"
@@ -302,11 +374,11 @@ in
     name = "a declared forwarding reaches the configuration";
     outcome = setting_lines {
       forwarding = {
-        local = "refusal";
-        gateway = "admission";
-        agent = "refusal";
-        display = "admission";
-        socket.leftover = "removal";
+        local_ports = false;
+        gateway = true;
+        agent = false;
+        display = true;
+        socket.removal = true;
       };
     } forwarding_keywords;
     expectation = [

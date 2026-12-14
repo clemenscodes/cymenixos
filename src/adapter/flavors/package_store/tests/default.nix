@@ -40,21 +40,19 @@ in
     outcome = nix_settings.build;
     expectation = {
       account_count = 32;
-      error = "halt";
+      continuation = false;
       substitution = "machine";
-      sandbox.fallback = "permission";
+      sandbox.fallback = true;
     };
   }
   {
-    name = "a package store substitutes from the public cache of nix by default";
+    name = "a package store names no cache and no key by default";
     outcome = {
-      inherit (store_settings) substituters public_keys;
+      inherit (store_settings) caches public_keys;
     };
     expectation = {
-      substituters = [ "https://cache.nixos.org/" ];
-      public_keys = [
-        "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-      ];
+      caches = [ ];
+      public_keys = [ ];
     };
   }
   {
@@ -71,7 +69,7 @@ in
         ;
     };
     expectation = {
-      signatures = "requirement";
+      signatures = true;
       collection = null;
       cores = 0;
       jobs = null;
@@ -90,14 +88,14 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a collection older than half a day is refused, since nix counts whole days";
+    name = "a collection older than half a day conforms, since the port counts no days";
     outcome = store_errors {
       collection = {
         time.hour = 4;
         age.milliseconds = 43200000;
       };
     };
-    expectation = [ "type_mismatch" ];
+    expectation = [ ];
   }
   {
     name = "a collection older than thirty days conforms";

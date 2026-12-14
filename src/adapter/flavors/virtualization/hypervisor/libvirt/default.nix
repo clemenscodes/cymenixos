@@ -1,5 +1,7 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (builtins)
     attrValues
     hashString
@@ -9,7 +11,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     permission
     ports
@@ -40,7 +41,6 @@ let
     optionals
     ;
   inherit (structure) field;
-  inherit (cymenixos.contribution) values;
   type_mismatch = cymenixos.error.mismatch.type;
   state_directory = "/var/lib/libvirt";
   emulator_configuration = {
@@ -58,6 +58,18 @@ let
       mode = "0711";
     }
   ];
+  default_networks.default = {
+    bridge = "virbr0";
+    automation = true;
+    gateway = {
+      address = "192.168.122.1";
+      prefix = 24;
+    };
+    leases = {
+      first_address = "192.168.122.2";
+      last_address = "192.168.122.254";
+    };
+  };
   network_directory = "${state_directory}/qemu/networks";
   digest = name: hashString "sha256" "libvirt-network-${name}";
   digest_part =
@@ -84,7 +96,7 @@ let
     leases:
     optionals (leases != null) [
       "    <dhcp>"
-      "      <range start='${leases.first}' end='${leases.last}'/>"
+      "      <range start='${leases.first_address}' end='${leases.last_address}'/>"
       "    </dhcp>"
     ];
   network_text =
@@ -124,7 +136,7 @@ let
     path = "${network_directory}/autostart/${name}.xml";
     target = "${network_directory}/${name}.xml";
   };
-  automatic_start = _: network: network.start == "automation";
+  automatic_start = _: network: network.automation;
   network_files = networks: attrValues (mapAttrs network_file networks);
   network_links =
     networks:
@@ -139,12 +151,11 @@ let
     runtimeInputs = [ coreutils ];
     text = readFile ./definitions.sh;
   };
-  definitions_step =
+  definitions_invocation =
     libvirt:
-    process.program_step "libvirt_definitions"
-      "${definitions_program}/bin/libvirt-definitions"
-      [ "${libvirt}" ]
-      [ "activation" ];
+    process.invocation "${definitions_program}/bin/libvirt-definitions" [
+      "${libvirt}"
+    ];
   environment_line = name: value: "${name}=${value}";
   argument_text = argument: argument.text;
   moment_entries =
@@ -209,7 +220,7 @@ let
     groups = [ "kvm" ];
   };
   hardware_virtualization_need = permission.need {
-    principal = permission.principal.service_identity emulator_account.name;
+    principal = permission.principal.service_account emulator_account.name;
     resource = permission.resources.hardware_virtualization;
     actions = [ "use" ];
     mechanisms = [ "group" ];
@@ -247,49 +258,59 @@ let
       networks,
     }:
     {
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = map (daemon_service libvirt) [
-            "libvirtd"
-            "virtlogd"
-          ];
-        })
-        (contribution ports.flavors.security.authorization {
-          providers = [ libvirt ] ++ offers.authorization;
-          needs = [ hardware_virtualization_need ];
-          realizations = hypervisor_realizations;
-        })
-        (contribution ports.flavors.network.protection.firewall {
-          bridges = map network_bridge (attrValues networks);
-        })
-        (contribution ports.flavors.base.hierarchy (
-          offers.hierarchy
-          // {
-            groups = [ "kvm" ];
-            service_accounts = [ emulator_account ];
-            configuration_files = [
-              emulator_configuration
-            ]
-            ++ network_files networks
-            ++ [ (hooks_file hooks) ];
-            links = offers.hierarchy.links ++ network_links networks;
-            inherit directories;
-            steps.transition = [ (definitions_step libvirt) ];
+      interface.realization = {
+        services = [
+          {
+            services = map (daemon_service libvirt) [
+              "libvirtd"
+              "virtlogd"
+            ];
           }
-        ))
-      ];
+        ];
+        authorization = [
+          {
+            providers = [ libvirt ] ++ offers.authorization;
+            needs = [ hardware_virtualization_need ];
+            realizations = hypervisor_realizations;
+          }
+        ];
+        firewall = [
+          {
+            bridges = map network_bridge (attrValues networks);
+          }
+        ];
+        root = [
+          (
+            offers.root_work
+            // {
+              groups = [ "kvm" ];
+              service_accounts = [ emulator_account ];
+              configuration_files = [
+                emulator_configuration
+              ]
+              ++ network_files networks
+              ++ [ (hooks_file hooks) ];
+              links = offers.root_work.links ++ network_links networks;
+              inherit directories;
+              phases.transition = [ (definitions_invocation libvirt) ];
+            }
+          )
+        ];
+      };
     };
   account_outcome =
     { offers, hooks, ... }:
     {
       errors = optional (hooks != [ ]) hook_error;
-      contributions = [
-        (contribution ports.flavors.security.authorization {
-          providers = offers.authorization;
-          realizations = hypervisor_realizations;
-        })
-        (contribution ports.flavors.base.hierarchy offers.hierarchy)
-      ];
+      interface.realization = {
+        authorization = [
+          {
+            providers = offers.authorization;
+            realizations = hypervisor_realizations;
+          }
+        ];
+        root = [ offers.root_work ];
+      };
     };
   outcomes = {
     machine = machine_outcome;
@@ -299,11 +320,20 @@ in
 adapter {
   port = ports.flavors.virtualization.hypervisor;
   name = "libvirt";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.security.authorization
-    ports.flavors.network.protection.firewall
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    processor = type.adapter ports.system.hardware.processor;
+    realizations.hypervisor = type.realizations "hypervisor" channels.hypervisor;
+  };
+  realizations = [
+    "services"
+    "authorization"
+    "firewall"
+    "root"
+  ];
+  required_realizations = [
+    "authorization"
+    "root"
   ];
   settings = structure "libvirt" {
     package = field type.derivation { default = packages.libvirt; };
@@ -313,14 +343,15 @@ adapter {
     {
       node,
       settings,
-      contributions,
+      dependencies,
       ...
     }:
     let
       libvirt = settings.package;
-      hooks = values [ "hooks" ] contributions;
+      receptions = cymenixos.linux.offer_values dependencies.realizations.hypervisor;
+      hooks = field_values [ "hooks" ] receptions;
       inherit (node) guests;
-      presence = offer: guests.${offer} == "presence";
+      presence = offer: guests.${offer};
       module_presence = presence "trusted_platform_module";
       sharing_presence = presence "directory_sharing";
       redirection_presence = presence "device_redirection";
@@ -334,7 +365,7 @@ adapter {
       };
       offers = {
         authorization = optional redirection_presence spice-glib;
-        hierarchy = {
+        root_work = {
           programs = [
             libvirt
             settings.emulator.package
@@ -351,6 +382,6 @@ adapter {
     in
     outcomes.${node.authority} {
       inherit libvirt offers hooks;
-      inherit (node) networks;
+      networks = if node.networks == { } then default_networks else node.networks;
     };
 }

@@ -1,13 +1,20 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
     attrNames
     baseNameOf
     elemAt
+    filter
+    head
     mapAttrs
+    match
+    readFile
     ;
   inherit (cymenixos)
-    contribution
     filling
     packages
     type
@@ -20,10 +27,19 @@ let
     writeText
     ;
   inherit (lib) concatMapStrings getExe;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
+  home_values =
+    stated_instance:
+    map (
+      value:
+      cymenixos.filling {
+        type = cymenixos.linux.structures.channels.home;
+        inherit value;
+      }
+    ) stated_instance.realization.home;
   adapter = cymenixos.tree.nodes."flavors/session/audio".adapters.pipewire;
   clock_path = ".config/pipewire/pipewire.conf.d/10-clock.conf";
   alsa_path = ".config/alsa/asoundrc";
+  switch_text = readFile ../output_switch.sh;
   audio_flavor = {
     audio.server.adapter = "pipewire";
     services.message_bus.adapter = "dbus";
@@ -43,7 +59,7 @@ let
       }
       // arguments
     );
-  quantum_preference.session.audio.clock.quantum = {
+  period_preference.session.audio.clock.period = {
     size = 256;
     minimum = 64;
     maximum = 4096;
@@ -57,9 +73,9 @@ let
   compatibility_preference.session.audio.adapters.pipewire.compatibility.package =
     compatibility_package;
   default_audio = audio_instance { };
-  quantum_audio = audio_instance { alice = quantum_preference; };
-  quantum_audio_bob = audio_instance {
-    alice = quantum_preference;
+  period_audio = audio_instance { alice = period_preference; };
+  period_audio_bob = audio_instance {
+    alice = period_preference;
     user = "bob";
   };
   rate_audio = audio_instance { alice = rate_preference; };
@@ -78,25 +94,25 @@ let
   output_audio = audio_instance { alice = output_preference; };
   limit_audio = audio_instance {
     alice.session.audio.volume = {
-      step = 2;
+      increment = 2;
       limit = 150;
     };
   };
   server_package = packages.emptyDirectory;
   server_audio = audio_instance {
     flavor = audio_flavor // {
-      audio.server = {
+      session.audio = {
         adapter = "pipewire";
         adapters.pipewire.package = server_package;
       };
     };
   };
   server_programs = map (service: service.invocation.program) (
-    contribution.values [
+    cymenixos.linux.field_values [
       "session"
       "services"
       "login"
-    ] server_audio.contributions
+    ] (home_values server_audio)
   );
   volume_program = "${wireplumber}/bin/wpctl";
   argument_text = argument: argument.text;
@@ -114,8 +130,8 @@ let
     key = "audio";
     flavor.session.audio.adapter = "pipewire";
   };
-  clock_source = audio: fixture.file_source clock_path audio.contributions;
-  alsa_source = audio: fixture.file_source alsa_path audio.contributions;
+  clock_source = audio: fixture.file_source clock_path (home_values audio);
+  alsa_source = audio: fixture.file_source alsa_path (home_values audio);
   clock_file =
     {
       rate,
@@ -140,7 +156,7 @@ let
     minimum_quantum = "32";
     maximum_quantum = "2048";
   };
-  quantum_clock = flavor_clock // {
+  period_clock = flavor_clock // {
     quantum = "256";
     minimum_quantum = "64";
     maximum_quantum = "4096";
@@ -197,13 +213,17 @@ let
         inherit value;
       }
     );
-  dependency_key = name: adapter.dependencies.${name}.port.key;
-  receiver_key = receiver: receiver.key;
-  login_services = contribution.values [
+  dependency_key =
+    name:
+    let
+      dependency = adapter.dependencies.${name};
+    in
+    (dependency.element or dependency).port.key;
+  login_services = cymenixos.linux.field_values [
     "session"
     "services"
     "login"
-  ] default_audio.contributions;
+  ] (home_values default_audio);
   service_name = service: service.name;
   pulse_program = (elemAt login_services 2).invocation.program;
   error_summary = stated_error: {
@@ -217,6 +237,11 @@ let
     "session"
     "audio"
   ];
+  wrapper_hooks =
+    package:
+    filter (name: match ".*(make-.*wrapper-hook|wrap-.*hook).*" name != null) (
+      map (input: input.name or "") (package.nativeBuildInputs or [ ])
+    );
 in
 [
   {
@@ -230,14 +255,20 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "pipewire needs the audio of the machine";
+    name = "pipewire needs the audio of the machine and reads its realtime priority";
     outcome = map dependency_key (attrNames adapter.dependencies);
-    expectation = [ "flavors.(flavor).audio.server" ];
+    expectation = [
+      "flavors.(flavor).audio.server"
+      "flavors.(flavor).security.realtime_priority"
+    ];
   }
   {
-    name = "pipewire contributes the home of its user alone";
-    outcome = map receiver_key adapter.receivers;
-    expectation = [ "preferences.(user)" ];
+    name = "pipewire offers the home and the audio of the interface linux";
+    outcome = adapter.realizations;
+    expectation = [
+      "home"
+      "audio"
+    ];
   }
   {
     name = "a machine with pipewire as the sound server of its users assembles";
@@ -246,7 +277,7 @@ in
   }
   {
     name = "the home receives the programs of the sound server and no mixer by default";
-    outcome = fixture.program_names default_audio.contributions;
+    outcome = fixture.program_names (home_values default_audio);
     expectation = [
       "pipewire"
       "wireplumber"
@@ -255,7 +286,7 @@ in
   }
   {
     name = "the mixer alice names reaches her home";
-    outcome = fixture.program_names mixer_audio.contributions;
+    outcome = fixture.program_names (home_values mixer_audio);
     expectation = [
       "pipewire"
       "wireplumber"
@@ -265,7 +296,7 @@ in
   }
   {
     name = "the home receives the clock and the configuration of alsa";
-    outcome = fixture.entry_paths "files" default_audio.contributions;
+    outcome = fixture.entry_paths "files" (home_values default_audio);
     expectation = [
       clock_path
       alsa_path
@@ -273,20 +304,20 @@ in
   }
   {
     name = "the home keeps the volumes and default devices of wireplumber across starts";
-    outcome = cymenixos.contribution.values [
+    outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] default_audio.contributions;
+    ] (home_values default_audio);
     expectation = [ ".local/state/wireplumber" ];
   }
   {
     name = "pipewire offers the switch of the outputs only where the port states outputs";
     outcome = {
       plain = builtins.elem "audio-output-switch" (
-        fixture.program_names default_audio.contributions
+        fixture.program_names (home_values default_audio)
       );
       switching = builtins.elem "audio-output-switch" (
-        fixture.program_names output_audio.contributions
+        fixture.program_names (home_values output_audio)
       );
     };
     expectation = {
@@ -310,26 +341,26 @@ in
   }
   {
     name = "pipewire sets no variable of the session, so no library path leaks";
-    outcome = fixture.session_variables default_audio.contributions;
+    outcome = fixture.session_variables (home_values default_audio);
     expectation = [ ];
   }
   {
     name =
-      "the clock states the rate, the allowed rates and the quantum "
-      + "of the port with its bounds";
+      "the clock states the rate, the allowed rates and the period of the port with its bounds,"
+      + " the quantum of pipewire";
     outcome = clock_source default_audio;
     expectation = "${clock_file flavor_clock}";
   }
   {
     name =
-      "the quantum and the bounds alice prefers reach her clock, "
+      "the period and the bounds alice prefers reach her clock as its quantum, "
       + "and bob keeps those of the flavor";
     outcome = {
-      alice = clock_source quantum_audio;
-      bob = clock_source quantum_audio_bob;
+      alice = clock_source period_audio;
+      bob = clock_source period_audio_bob;
     };
     expectation = {
-      alice = "${clock_file quantum_clock}";
+      alice = "${clock_file period_clock}";
       bob = "${clock_file flavor_clock}";
     };
   }
@@ -366,11 +397,19 @@ in
   }
   {
     name = "pipewire offers the socket of Pulse below the runtime directory of its user";
-    outcome = default_audio.interface.socket;
+    outcome = (head default_audio.realization.audio).socket;
     expectation = {
       protocol = "pulseaudio";
       path = "pulse/native";
     };
+  }
+  {
+    name = "pipewire serves its clients the protocols pipewire and pulseaudio";
+    outcome = (head default_audio.realization.audio).protocols;
+    expectation = [
+      "pipewire"
+      "pulseaudio"
+    ];
   }
   {
     name = "pipewire offers no mixer and no switch of the outputs without them";
@@ -393,20 +432,31 @@ in
     expectation = "audio-output-switch";
   }
   {
+    name = "the switch of the outputs responds with the title and sends no notification";
+    outcome = {
+      response = match ".*printf [^\n]*titles.*" switch_text != null;
+      notification = match ".*notify-send.*" switch_text != null;
+    };
+    expectation = {
+      response = true;
+      notification = false;
+    };
+  }
+  {
     name = "pipewire raises, lowers and mutes the default output by five percent through wpctl";
     outcome = action_summaries default_audio.interface.volume.sink;
     expectation = {
-      raise = volume_invocation [
+      raising = volume_invocation [
         "set-volume"
         "@DEFAULT_AUDIO_SINK@"
         "5%+"
       ];
-      lower = volume_invocation [
+      lowering = volume_invocation [
         "set-volume"
         "@DEFAULT_AUDIO_SINK@"
         "5%-"
       ];
-      mute = volume_invocation [
+      muting = volume_invocation [
         "set-mute"
         "@DEFAULT_AUDIO_SINK@"
         "toggle"
@@ -414,22 +464,22 @@ in
     };
   }
   {
-    name = "the step and the limit alice states reach the actions of her default input";
+    name = "the increment and the limit alice states reach the actions of her default input";
     outcome = action_summaries limit_audio.interface.volume.source;
     expectation = {
-      raise = volume_invocation [
+      raising = volume_invocation [
         "set-volume"
         "--limit"
         "1.50"
         "@DEFAULT_AUDIO_SOURCE@"
         "2%+"
       ];
-      lower = volume_invocation [
+      lowering = volume_invocation [
         "set-volume"
         "@DEFAULT_AUDIO_SOURCE@"
         "2%-"
       ];
-      mute = volume_invocation [
+      muting = volume_invocation [
         "set-mute"
         "@DEFAULT_AUDIO_SOURCE@"
         "toggle"
@@ -437,7 +487,7 @@ in
     };
   }
   {
-    name = "the package of the audio of the machine runs the services of the sound server";
+    name = "the package of its settings runs the services of the sound server";
     outcome = server_programs;
     expectation = [
       "${server_package}/bin/pipewire"
@@ -446,8 +496,30 @@ in
     ];
   }
   {
-    name = "the package of the audio of the machine names the plugins and devices of alsa";
+    name = "the package of its settings names the plugins and devices of alsa";
     outcome = alsa_source server_audio;
     expectation = "${server_alsa_file}";
+  }
+  {
+    name = "pipewire offers the check of a machine the probes of its sound server and its realtime";
+    outcome = map (stated_probe: stated_probe.expectation) (
+      cymenixos.linux.field_values [ "probes" ] (home_values default_audio)
+    );
+    expectation = [
+      "pipewire running for alice"
+      "wireplumber running for alice"
+      "pipewire of alice in realtime"
+    ];
+  }
+  {
+    name = "pipewire and wireplumber run under their own names, which nixpkgs wraps in no program";
+    outcome = map wrapper_hooks [
+      cymenixos.packages.pipewire
+      cymenixos.packages.wireplumber
+    ];
+    expectation = [
+      [ ]
+      [ ]
+    ];
   }
 ]

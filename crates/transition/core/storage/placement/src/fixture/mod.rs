@@ -19,6 +19,7 @@ use transition_core_storage_size::size::Size;
 use transition_core_storage_table::designation::Designation;
 use transition_core_storage_table::reference::Reference;
 use transition_core_storage_table::scheme::Scheme;
+use transition_core_storage_table::scheme::carrier::Carrier;
 use transition_core_storage_table::scheme::identity::Identity;
 use transition_core_storage_table::scheme::limit::Limit;
 use transition_core_storage_table::scheme::parts::SchemeParts;
@@ -43,6 +44,7 @@ pub fn unbounded_scheme() -> Scheme {
         },
         slots: Slots::Unbounded,
         limit: Limit::Unbounded,
+        carrier: Carrier::Table,
     };
     Scheme::from(parts)
 }
@@ -60,6 +62,7 @@ pub fn slotted_scheme() -> Scheme {
             sector_count: 1 << 32,
             alternative: Designation::from("unbounded"),
         },
+        carrier: Carrier::Table,
     };
     Scheme::from(parts)
 }

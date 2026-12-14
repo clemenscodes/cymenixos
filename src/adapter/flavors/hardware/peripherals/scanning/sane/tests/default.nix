@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     derivation
-    filter
     head
     match
     ;
@@ -22,22 +22,14 @@ let
         type = sane.settings;
         inherit value;
       };
-      contributions = [ ];
       dependencies = { };
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
-  receiver_match = key: contribution: contribution.receiver.key == key;
-  port_key = key: "flavors.(flavor).${key}";
   received_value =
-    value: key:
-    let
-      inherit (outcome value) contributions;
-      received = filter (receiver_match (port_key key)) contributions;
-    in
-    (head received).value;
+    value: channel: head (outcome value).interface.realization.${channel};
   store_name = path: head (match "/nix/store/[a-z0-9]+-([^/]*).*" "${path}");
   package_name =
     path:
@@ -48,15 +40,14 @@ let
     if versioned == null then name else head versioned;
   package_file = path: head (match "/nix/store/[a-z0-9]+-[^/]*(.*)" "${path}");
   argument_text = argument: argument.text;
-  hierarchy = value: received_value value "base.hierarchy";
-  default_rules = (received_value { } "hardware.devices").rules;
-  backend_rules =
-    (received_value { backends = [ backend ]; } "hardware.devices").rules;
-  lock_step = head (hierarchy { }).steps.transition;
+  root_work = value: received_value value "root";
+  default_rules = (received_value { } "devices").rules;
+  backend_rules = (received_value { backends = [ backend ]; } "devices").rules;
+  lock_invocation = head (root_work { }).phases.transition;
   configuration_path =
     value:
     let
-      files = (hierarchy value).configuration_files;
+      files = (root_work value).configuration_files;
     in
     (head files).source;
   setting_variants =
@@ -70,20 +61,16 @@ let
 in
 [
   {
-    name = "sane contributes to the devices and to the hierarchy";
-    outcome =
-      map (contribution: contribution.receiver.key)
-        (outcome { }).contributions;
+    name = "sane offers its realization in the channels devices and root";
+    outcome = attrNames (outcome { }).interface.realization;
     expectation = [
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).base.hierarchy"
+      "devices"
+      "root"
     ];
   }
   {
     name = "the devices receive the backends and the network file as rules";
-    outcome =
-      map package_name
-        (received_value { } "hardware.devices").rules.derivations;
+    outcome = map package_name (received_value { } "devices").rules.derivations;
     expectation = [
       "sane-backends"
       "net.conf"
@@ -104,16 +91,16 @@ in
     expectation = [ "99-sane.rules" ];
   }
   {
-    name = "the hierarchy installs the backends and the configuration of sane";
-    outcome = map package_name (hierarchy { }).programs;
+    name = "the root installs the backends and the configuration of sane";
+    outcome = map package_name (root_work { }).programs;
     expectation = [
       "sane-backends"
       "sane-config"
     ];
   }
   {
-    name = "the hierarchy states the groups of scanners and printers";
-    outcome = (hierarchy { }).groups;
+    name = "the root states the groups of scanners and printers";
+    outcome = (root_work { }).groups;
     expectation = [
       "scanner"
       "lp"
@@ -123,7 +110,7 @@ in
     name = "the configuration is the directory /etc/sane.d of its package";
     outcome =
       let
-        file = head (hierarchy { }).configuration_files;
+        file = head (root_work { }).configuration_files;
       in
       {
         inherit (file) path;
@@ -144,7 +131,7 @@ in
   }
   {
     name = "a session finds the configuration and the libraries of sane";
-    outcome = (hierarchy { }).session_variables;
+    outcome = (root_work { }).session_variables;
     expectation = [
       {
         name = "SANE_CONFIG_DIR";
@@ -160,17 +147,11 @@ in
   {
     name = "the transition creates the lock directory of the scanner group";
     outcome = {
-      inherit (lock_step) name predecessors;
-      package = package_name lock_step.invocation.program;
-      file = package_file lock_step.invocation.program;
-      arguments = map argument_text lock_step.invocation.arguments;
+      package = package_name lock_invocation.program;
+      file = package_file lock_invocation.program;
+      arguments = map argument_text lock_invocation.arguments;
     };
     expectation = {
-      name = "scanner_locks";
-      predecessors = [
-        "activation"
-        "lock_directory"
-      ];
       package = "coreutils";
       file = "/bin/install";
       arguments = [

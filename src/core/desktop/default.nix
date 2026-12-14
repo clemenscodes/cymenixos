@@ -7,36 +7,28 @@ let
     modifiers = list_field type.text;
     key = field type.text { };
   };
-  repetitions = type.enumeration [
-    "single_activation"
-    "repeated_activation"
-  ];
-  validities = type.enumeration [
-    "lock_exclusion"
-    "lock_inclusion"
-  ];
   key_binding = structure "desktop key binding" {
     chord = field chord { };
     command = field type.text { };
-    repetition = field repetitions { default = "single_activation"; };
-    validity = field validities { default = "lock_exclusion"; };
+    repetition = field type.boolean { default = false; };
+    lock_validity = field type.boolean { default = false; };
   };
   position = structure "notifications position" {
-    horizontal = field (type.enumeration [
+    horizontal_alignment = field (type.enumeration [
       "left"
       "center"
       "right"
     ]) { default = "right"; };
-    vertical = field (type.enumeration [
+    vertical_alignment = field (type.enumeration [
       "top"
       "center"
       "bottom"
     ]) { default = "top"; };
   };
   expiry = structure "notifications expiry" {
-    low = field (type.option duration) { default.milliseconds = 5000; };
-    normal = field (type.option duration) { default.milliseconds = 10000; };
-    critical = field (type.option duration) { default = null; };
+    low_urgency = field (type.option duration) { default.milliseconds = 5000; };
+    normal_urgency = field (type.option duration) { default.milliseconds = 10000; };
+    critical_urgency = field (type.option duration) { default = null; };
   };
   popup = structure "notifications popup" {
     width = field type.integer { default = 500; };
@@ -50,6 +42,16 @@ let
   notification_service = structure "notification service" {
     sender = field type.text { };
   };
+  window_arrangements = type.enumeration [
+    "tiled_window"
+    "floating_window"
+  ];
+  window_rule = structure "desktop window rule" {
+    class = field type.text { };
+    arrangement = field window_arrangements { default = "tiled_window"; };
+    centering = field type.boolean { default = false; };
+    opacity = field (type.option type.text) { default = null; };
+  };
 in
 {
   structures = {
@@ -58,6 +60,7 @@ in
       key_binding
       notifications
       notification_service
+      window_rule
       ;
   };
 }

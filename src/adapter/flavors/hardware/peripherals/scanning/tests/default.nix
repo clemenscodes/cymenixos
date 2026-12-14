@@ -20,8 +20,8 @@ in
   }
   {
     name = "scanning is an option a flavor may leave out";
-    outcome = scanning.presence.name;
-    expectation = "option";
+    outcome = scanning.adapters.name;
+    expectation = "optional";
   }
   {
     name = "scanning belongs to the authority of the machine";

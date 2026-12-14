@@ -1,13 +1,14 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling;
+  inherit (cymenixos) filling;
   inherit (builtins) head match toJSON;
   inherit (cymenixos.packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     file_source
-    implementation_values
     instance
     program_names
     ;
@@ -24,7 +25,6 @@ let
           type = adapter.settings;
           value = { };
         };
-        node = port_node;
         dependencies = {
           inherit desktop;
           theme = null;
@@ -32,14 +32,10 @@ let
         };
       };
       program = head (
-        contribution.values [ "programs" ] (implementation_values outcome)
+        cymenixos.linux.field_values [ "programs" ] outcome.interface.realization.home
       );
     in
     match wayland_pattern (program.installPhase or "") != null;
-  port_node = filling {
-    type = cymenixos.tree.ports.flavors.applications.chat.clients.settings;
-    value = { };
-  };
   client =
     {
       flavor ? { },
@@ -61,20 +57,23 @@ let
     language = "de_DE.UTF-8";
   };
   themed_assembly = client { flavor = catppuccin; };
-  configuration = assembly: file_source configuration_path assembly.contributions;
+  configuration =
+    assembly: file_source configuration_path assembly.realization.home;
   expected_configuration =
     value: "${writeText "element-config.json" (toJSON value)}";
-  file_paths = assembly: entry_paths "files" assembly.contributions;
+  file_paths = assembly: entry_paths "files" assembly.realization.home;
   installation =
     assembly:
-    (head (contribution.values [ "programs" ] assembly.contributions)).installPhase;
+    (head (cymenixos.linux.field_values [ "programs" ] assembly.realization.home))
+    .installPhase;
   dark_presence =
     assembly: match ".*--force-dark-mode.*" (installation assembly) != null;
-  inherit (default_assembly) contributions interface;
-  persistent_paths = contribution.values [
+  inherit (default_assembly) interface;
+  homes = default_assembly.realization.home;
+  persistent_paths = cymenixos.linux.field_values [
     "persistence"
     "directories"
-  ] contributions;
+  ] homes;
 in
 [
   {
@@ -84,7 +83,7 @@ in
   }
   {
     name = "element installs element-desktop for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "element-desktop" ];
   }
   {
@@ -95,15 +94,27 @@ in
   {
     name = "element names its command, desktop entry and links";
     outcome = interface;
-    expectation.application = {
-      command = "element-desktop";
-      desktop_entry = "element-desktop.desktop";
-      media_types = [
-        "x-scheme-handler/element"
-        "x-scheme-handler/io.element.desktop"
-      ];
-      window_class = null;
+    expectation = {
+      aliases = { };
+      application = {
+        command = "element-desktop";
+        media_types = [
+          "x-scheme-handler/element"
+          "x-scheme-handler/io.element.desktop"
+        ];
+      };
     };
+  }
+  {
+    name = "element offers Linux its desktop entry";
+    outcome = default_assembly.realization.applications;
+    expectation = [
+      {
+        command = "element-desktop";
+        desktop_entry = "element-desktop.desktop";
+        window_class = null;
+      }
+    ];
   }
   {
     name = "element on a desktop of Wayland runs as a client of Wayland";
@@ -130,7 +141,6 @@ in
               features.activations = [ "WebRTCPipeWireCapturer" ];
             };
           };
-          node = port_node;
           dependencies = {
             desktop = null;
             theme = null;
@@ -138,7 +148,7 @@ in
           };
         };
         program = head (
-          contribution.values [ "programs" ] (implementation_values outcome)
+          cymenixos.linux.field_values [ "programs" ] outcome.interface.realization.home
         );
       in
       match ".*--hidden --enable-features=WebRTCPipeWireCapturer.*" (
@@ -161,7 +171,7 @@ in
     outcome =
       configuration themed_assembly == configuration (client {
         flavor = catppuccin;
-        node.appearance.theme.palette.accent = "#ed8796";
+        node.adapters.element.appearance.theme.palette.accent = "#ed8796";
       });
     expectation = false;
   }
@@ -180,7 +190,7 @@ in
     name = "an absence of the theme in its exception keeps the look of element";
     outcome = file_paths (client {
       flavor = catppuccin;
-      node.appearance.theme.presence = "absence";
+      node.adapters.element.appearance.theme = null;
     });
     expectation = [ ];
   }
@@ -192,7 +202,7 @@ in
       });
       absence = file_paths (client {
         flavor = german;
-        node.region.presence = "absence";
+        node.adapters.element.region = null;
       });
     };
     expectation = {
@@ -207,6 +217,6 @@ in
         type = adapter.settings;
         value = { };
       }).package.pname;
-    expectation = head (program_names contributions);
+    expectation = head (program_names homes);
   }
 ]

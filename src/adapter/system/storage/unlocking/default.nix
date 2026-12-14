@@ -9,6 +9,12 @@ let
     type
     ;
   inherit (cymenixos.storage.structures) block_device;
+  inherit (cymenixos.startup.structures) early_kernel;
+  early_opening = structure "unlocking early opening" {
+    text = structure.field type.text { };
+    programs = structure.list_field type.text;
+    kernel = structure.field early_kernel { default = { }; };
+  };
   writer = structure "unlocking writer" {
     program = structure.field type.text { };
     overhead = structure.field type.integer { };
@@ -19,9 +25,16 @@ let
     salt = structure.field type.text { };
     card_fingerprints = structure.field (type.map type.text) { default = { }; };
   };
+  enrollment_passphrase = structure "unlocking enrollment passphrase" {
+    source = structure.field type.text { };
+    name = structure.field type.text { };
+    decryption = structure.field type.text { };
+  };
   enrollment = structure "unlocking enrollment" {
     cards = structure.field (type.list enrollment_card) { };
-    passphrase_source = structure.field (type.option type.text) { default = null; };
+    passphrase = structure.field (type.option enrollment_passphrase) {
+      default = null;
+    };
     firmware_source = structure.field (type.option type.text) { default = null; };
     addition = structure.field type.text { };
   };
@@ -43,16 +56,6 @@ port {
   dependencies = {
     factors = type.map (type.adapter ports.system.storage.unlocking.factors);
   };
-  reception = {
-    structure = structure "unlocking work" {
-      places =
-        structure.field (type.list cymenixos.storage.structures.encrypted_place)
-          {
-            default = [ ];
-          };
-    };
-    presence = cymenixos.presence.requirement;
-  };
   settings = structure "unlocking" {
     policy = structure.field cymenixos.authentication.policy {
       cost = cost.reboot;
@@ -67,6 +70,9 @@ port {
     pipe = structure.field (type.option type.text) { default = null; };
     writer = structure.field (type.option writer) { default = null; };
     installation = structure.field (type.option installation) {
+      default = null;
+    };
+    early_opening = structure.field (type.option early_opening) {
       default = null;
     };
   };

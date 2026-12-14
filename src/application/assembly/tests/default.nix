@@ -1,4 +1,8 @@
-{ module_system }:
+{
+  module_system,
+  recursion_fixture,
+  tree_fixture,
+}:
 let
   inherit (builtins)
     attrNames
@@ -12,36 +16,31 @@ let
   inherit (module_system)
     adapter
     cardinality
-    contribution
     cost
     port
-    presence
     structure
     type
     ;
   assembly = import ../. { inherit module_system; };
-  fixture = import ../../../core/module_system/tree/tests/fixture {
-    inherit module_system;
-  };
-  inherit (fixture) directory scope;
+  inherit (tree_fixture) directory scope;
   machine_assembly =
     configuration:
     assembly {
-      inherit (fixture) tree;
+      inherit (tree_fixture) tree;
       inherit configuration;
       keys = [
         "system"
         "flavors"
       ];
     };
-  machine = machine_assembly fixture.machine;
+  machine = machine_assembly tree_fixture.machine;
   menu_entries = "desktop:vmlinuz-6.18 gaming:cachyos-6.19";
   init_interface = flavor: machine.interfaces."flavors.${flavor}.startup.init";
   kernel_image = flavor: (init_interface flavor).kernel_image;
   editor_machine = machine_assembly (
-    fixture.machine
+    tree_fixture.machine
     // {
-      system = fixture.machine.system // fixture.editors.system;
+      system = tree_fixture.machine.system // tree_fixture.editors.system;
     }
   );
   single_flavor = {
@@ -82,48 +81,146 @@ let
       });
     in
     dependency_loop;
-  stray_tree =
+  kernel_interface_tree =
     let
-      inherit (stray) ports;
-      stray = module_system.tree (scope {
-        log =
-          directory
-            (port {
-              adapters = cardinality.optional;
-              adapter_cost = cost.activation;
-            })
-            {
-              svlogd = directory (adapter {
-                port = ports.log;
-                name = "svlogd";
-                implementation = _: {
-                  contributions = [ (contribution ports.sink { line = "x"; }) ];
-                };
-              }) { };
-            };
-        sink =
-          directory
-            (port {
-              adapters = cardinality.optional;
-              adapter_cost = cost.activation;
-              reception.structure = structure "sink contribution" {
-                line = structure.field type.text { };
-              };
-            })
-            {
-              file = directory (adapter {
-                port = ports.sink;
-                name = "file";
-                implementation = _: { };
-              }) { };
-            };
+      inherit (system_interface) ports;
+      kernel_port = port {
+        adapters = cardinality.optional;
+        adapter_cost = cost.activation;
+        markers = [ (module_system.marker "startup.kernel") ];
+        interface = structure "kernel interface" {
+          interface = structure.field type.text { };
+        };
+      };
+      tool_port = port {
+        adapters = cardinality.optional;
+        adapter_cost = cost.activation;
+      };
+      tool_adapter =
+        name: kernel_interfaces:
+        directory (adapter {
+          port = ports.tool;
+          inherit name kernel_interfaces;
+          implementation = _: { };
+        }) { };
+      offering_adapter =
+        name: kernel_interfaces:
+        directory (adapter {
+          port = ports.tool;
+          inherit name kernel_interfaces;
+          realizations = [ "notes" ];
+          implementation = _: { };
+        }) { };
+      system_interface = module_system.tree (scope {
+        kernel = directory kernel_port {
+          first_kernel = directory (adapter {
+            port = ports.kernel;
+            name = "first_kernel";
+            implementation = _: { interface.interface = "first_system"; };
+          }) { };
+        };
+        tool = directory tool_port {
+          bound = tool_adapter "bound" [ "second_system" ];
+          fitting = tool_adapter "fitting" [ "first_system" ];
+          free = tool_adapter "free" [ ];
+          unstated = offering_adapter "unstated" [ ];
+          stated = offering_adapter "stated" [ "first_system" ];
+        };
       });
     in
-    stray;
+    system_interface;
+  realization_tree =
+    let
+      inherit (realization_scope) ports;
+      plain_port = port {
+        adapters = cardinality.optional;
+        adapter_cost = cost.activation;
+      };
+      reader_port = port {
+        adapters = cardinality.optional;
+        adapter_cost = cost.activation;
+        dependencies.offers = type.realizations "services" (
+          structure "service offer" { name = structure.field type.text { }; }
+        );
+        interface = structure "reader interface" {
+          names = structure.list_field type.text;
+        };
+      };
+      realization_scope = module_system.tree (scope {
+        provider = directory plain_port {
+          demanding = directory (adapter {
+            port = ports.provider;
+            name = "demanding";
+            kernel_interfaces = [ "fixture_system" ];
+            realizations = [ "services" ];
+            required_realizations = [ "services" ];
+            implementation = _: {
+              interface.realization.services = [ { name = "first_service"; } ];
+            };
+          }) { };
+          misshapen = directory (adapter {
+            port = ports.provider;
+            name = "misshapen";
+            kernel_interfaces = [ "fixture_system" ];
+            realizations = [ "services" ];
+            implementation = _: { interface.realization.services = [ { name = 1; } ]; };
+          }) { };
+          offering = directory (adapter {
+            port = ports.provider;
+            name = "offering";
+            kernel_interfaces = [ "fixture_system" ];
+            realizations = [ "services" ];
+            implementation = _: {
+              interface.realization.services = [ { name = "first_service"; } ];
+            };
+          }) { };
+        };
+        bystander = directory plain_port {
+          silent = directory (adapter {
+            port = ports.bystander;
+            name = "silent";
+            implementation = _: { interface.realization.services.name = "hidden_service"; };
+          }) { };
+        };
+        reader = directory reader_port {
+          collecting = directory (adapter {
+            port = ports.reader;
+            name = "collecting";
+            kernel_interfaces = [ "fixture_system" ];
+            implementation =
+              { dependencies, ... }:
+              {
+                interface.names = map (offer: offer.value.name) dependencies.offers;
+              };
+          }) { };
+        };
+      });
+    in
+    realization_scope;
+  realization_machine = assembly {
+    tree = realization_tree;
+    configuration = {
+      provider.adapter = "offering";
+      bystander.adapter = "silent";
+      reader.adapter = "collecting";
+    };
+  };
+  kernel_interface_errors =
+    tool:
+    let
+      outcome = assembly {
+        tree = kernel_interface_tree;
+        configuration = {
+          kernel.adapter = "first_kernel";
+          tool.adapter = tool;
+        };
+      };
+    in
+    map (stated_error: stated_error.path) outcome.errors;
   filling_tree =
     let
       inherit (filling) ports;
-      sink_contribution = structure "sink contribution" {
+      sink_line = structure "sink line" {
         line = structure.field type.text { };
         level = structure.field type.text { default = "info"; };
       };
@@ -138,9 +235,10 @@ let
               svlogd = directory (adapter {
                 port = ports.log;
                 name = "svlogd";
-                receivers = [ ports.sink ];
+                kernel_interfaces = [ "fixture_system" ];
+                realizations = [ "sink" ];
                 implementation = _: {
-                  contributions = [ (contribution ports.sink { line = "x"; }) ];
+                  interface.realization.sink = [ { line = "x"; } ];
                 };
               }) { };
             };
@@ -149,19 +247,20 @@ let
             (port {
               adapters = cardinality.optional;
               adapter_cost = cost.activation;
-              reception.structure = sink_contribution;
               interface = structure "sink interface" {
-                lines = structure.field (type.list sink_contribution) { };
+                lines = structure.field (type.list sink_line) { };
               };
             })
             {
               file = directory (adapter {
                 port = ports.sink;
                 name = "file";
+                kernel_interfaces = [ "fixture_system" ];
+                dependencies.lines = type.realizations "sink" sink_line;
                 implementation =
-                  { contributions, ... }:
+                  { dependencies, ... }:
                   {
-                    interface.lines = contributions;
+                    interface.lines = map (offer: offer.value) dependencies.lines;
                   };
               }) { };
             };
@@ -186,7 +285,6 @@ let
               fixed = directory (adapter {
                 port = ports.source;
                 name = "fixed";
-                receivers = [ ports.sink ];
                 implementation = _: port_outcome ports;
               }) { };
             };
@@ -211,29 +309,6 @@ let
                   };
               }) { };
             };
-        sink =
-          directory
-            (port {
-              adapters = cardinality.optional;
-              adapter_cost = cost.activation;
-              reception.structure = structure "sink contribution" {
-                line = structure.field type.text { };
-              };
-              interface = structure "sink interface" {
-                lines = structure.field (type.list type.text) { };
-              };
-            })
-            {
-              file = directory (adapter {
-                port = ports.sink;
-                name = "file";
-                implementation =
-                  { contributions, ... }:
-                  {
-                    interface.lines = map (stated: stated.line + "!") contributions;
-                  };
-              }) { };
-            };
       });
       malformed_view = assembly_error: {
         inherit (assembly_error) variant path;
@@ -245,15 +320,14 @@ let
         configuration = {
           source.adapter = "fixed";
           reader.adapter = "adder";
-          sink.adapter = "file";
         };
       }).errors;
   specification_tree =
     let
       inherit (specification) ports;
-      sink_contribution =
+      sink_line =
         structure.specification
-          (structure "sink contribution" {
+          (structure "sink line" {
             line = structure.field type.text { };
           })
           {
@@ -281,9 +355,10 @@ let
               svlogd = directory (adapter {
                 port = ports.log;
                 name = "svlogd";
-                receivers = [ ports.sink ];
+                kernel_interfaces = [ "fixture_system" ];
+                realizations = [ "sink" ];
                 implementation = _: {
-                  contributions = [ (contribution ports.sink { line = ""; }) ];
+                  interface.realization.sink = [ { line = ""; } ];
                 };
               }) { };
             };
@@ -292,12 +367,13 @@ let
             (port {
               adapters = cardinality.optional;
               adapter_cost = cost.activation;
-              reception.structure = sink_contribution;
             })
             {
               file = directory (adapter {
                 port = ports.sink;
                 name = "file";
+                kernel_interfaces = [ "fixture_system" ];
+                dependencies.lines = type.realizations "sink" sink_line;
                 implementation = _: { };
               }) { };
             };
@@ -307,7 +383,7 @@ let
   record_tree =
     let
       inherit (records) ports;
-      contributor_path = record: record.path;
+      provider_path = offer: offer.path;
       records = module_system.tree (scope {
         log =
           directory
@@ -319,9 +395,10 @@ let
               svlogd = directory (adapter {
                 port = ports.log;
                 name = "svlogd";
-                receivers = [ ports.sink ];
+                kernel_interfaces = [ "fixture_system" ];
+                realizations = [ "sink" ];
                 implementation = _: {
-                  contributions = [ (contribution ports.sink { line = "x"; }) ];
+                  interface.realization.sink = [ { line = "x"; } ];
                 };
               }) { };
             };
@@ -330,21 +407,24 @@ let
             (port {
               adapters = cardinality.optional;
               adapter_cost = cost.activation;
-              reception.structure = structure "sink contribution" {
-                line = structure.field type.text { };
-              };
               interface = structure "sink interface" {
-                contributors = structure.field (type.list (type.list type.text)) { };
+                providers = structure.field (type.list (type.list type.text)) { };
               };
             })
             {
               file = directory (adapter {
                 port = ports.sink;
                 name = "file";
+                kernel_interfaces = [ "fixture_system" ];
+                dependencies.lines = type.realizations "sink" (
+                  structure "sink line" {
+                    line = structure.field type.text { };
+                  }
+                );
                 implementation =
-                  { contribution_records, ... }:
+                  { dependencies, ... }:
                   {
-                    interface.contributors = map contributor_path contribution_records;
+                    interface.providers = map provider_path dependencies.lines;
                   };
               }) { };
             };
@@ -396,7 +476,6 @@ let
     in
     role_machine.interfaces."preferences.${user_name}.${terminal_path}";
   desktop_interface = key: role_machine.interfaces."flavors.desktop.${key}";
-  home_presence = record: record.receiver_path == [ "preferences" ];
   delivery_tree =
     let
       inherit (delivery) ports;
@@ -407,26 +486,36 @@ let
           flavor_name = structure.field type.text { };
         };
       };
-      line_reception = structure "line" {
+      line = structure "line" {
         line = structure.field type.text { };
       };
       delivery = module_system.tree (scope {
         system = scope {
+          address = directory source_port {
+            hint = directory (adapter {
+              port = ports.system.address;
+              name = "hint";
+              kernel_interfaces = [ "fixture_system" ];
+              realizations = [ "sink" ];
+              required_realizations = [ "sink" ];
+              implementation =
+                { node, ... }:
+                {
+                  interface.realization.sink.entries.${node.flavor_name} = {
+                    line = "one flavor";
+                  };
+                };
+            }) { };
+          };
           source = directory source_port {
             writer = directory (adapter {
               port = ports.system.source;
               name = "writer";
-              receivers = [ ports.flavors.sink ];
-              implementation =
-                { node, ... }:
-                {
-                  contributions = [
-                    (contribution ports.flavors.sink { line = "every flavor"; })
-                    (contribution.addressed_contribution ports.flavors.sink {
-                      flavor = node.flavor_name;
-                    } { line = "one flavor"; })
-                  ];
-                };
+              kernel_interfaces = [ "fixture_system" ];
+              realizations = [ "sink" ];
+              implementation = _: {
+                interface.realization.sink = [ { line = "every flavor"; } ];
+              };
             }) { };
           };
         };
@@ -445,8 +534,6 @@ let
                   (port {
                     adapters = cardinality.optional;
                     adapter_cost = cost.activation;
-                    reception.structure = line_reception;
-                    reception.presence = presence.requirement;
                     interface = structure "sink interface" {
                       lines = structure.list_field type.text;
                     };
@@ -455,10 +542,12 @@ let
                     file = directory (adapter {
                       port = ports.flavors.sink;
                       name = "file";
+                      kernel_interfaces = [ "fixture_system" ];
+                      dependencies.lines = type.realizations "sink" line;
                       implementation =
-                        { contributions, ... }:
+                        { dependencies, ... }:
                         {
-                          interface.lines = map (line: line.line) contributions;
+                          interface.lines = map (offer: offer.value.line) dependencies.lines;
                         };
                     }) { };
                   };
@@ -471,9 +560,15 @@ let
     assembly {
       tree = delivery_tree;
       configuration = {
-        system.source = {
-          adapter = "writer";
-          inherit flavor_name;
+        system = {
+          address = {
+            adapter = "hint";
+            inherit flavor_name;
+          };
+          source = {
+            adapter = "writer";
+            inherit flavor_name;
+          };
         };
         inherit flavors;
       };
@@ -486,9 +581,6 @@ let
     default_flavor = "desktop";
     desktop.sink.adapter = "file";
     gaming.sink.adapter = "file";
-  };
-  bare_gaming = sink_flavors // {
-    gaming = { };
   };
   sink_lines =
     flavor:
@@ -591,11 +683,11 @@ let
       git.adapter = "git";
     };
   };
-  reception_cycle_tree =
+  realization_cycle_tree =
     let
-      inherit (reception_loop) ports;
+      inherit (realization_loop) ports;
       role_marker = module_system.marker "role";
-      reception_loop = module_system.tree (scope {
+      realization_loop = module_system.tree (scope {
         system = scope {
           users = directory (port {
             adapters = cardinality.optional;
@@ -629,13 +721,10 @@ let
                     kitty = directory (adapter {
                       port = ports.flavors.terminal;
                       name = "kitty";
-                      receivers = [ ports.preferences ];
+                      kernel_interfaces = [ "fixture_system" ];
+                      realizations = [ "home" ];
                       implementation = _: {
-                        contributions = [
-                          (contribution ports.preferences {
-                            files = [ "kitty" ];
-                          })
-                        ];
+                        interface.realization.home = [ { files = [ "kitty" ]; } ];
                       };
                     }) { };
                   };
@@ -644,12 +733,17 @@ let
                   (port {
                     adapters = cardinality.optional;
                     adapter_cost = cost.activation;
-                    dependencies.homes = type.reception ports.preferences;
                   })
                   {
                     runner = directory (adapter {
                       port = ports.flavors.services;
                       name = "runner";
+                      kernel_interfaces = [ "fixture_system" ];
+                      dependencies.homes = type.realizations "home" (
+                        structure "home" {
+                          files = structure.list_field type.text;
+                        }
+                      );
                       implementation = _: { };
                     }) { };
                   };
@@ -666,15 +760,12 @@ let
             port = ports.flavors;
             marker = role_marker;
           };
-          reception.structure = structure "home" {
-            files = structure.list_field type.text;
-          };
         }) { };
       });
     in
-    reception_loop;
-  reception_cycle = assembly {
-    tree = reception_cycle_tree;
+    realization_loop;
+  realization_cycle = assembly {
+    tree = realization_cycle_tree;
     configuration = {
       system.users.accounts.alice = { };
       flavors = {
@@ -705,7 +796,7 @@ let
         };
         interface = structure "browser interface" {
           command = structure.field type.text { };
-          default = structure.field type.boolean { };
+          default_selection = structure.field type.boolean { };
         };
       };
       launcher_port = port {
@@ -723,9 +814,8 @@ let
       history_port = port {
         adapters = cardinality.optional;
         adapter_cost = cost.activation;
-        reception.structure = page;
         interface = structure "history interface" {
-          pages = structure.field (type.map (type.list page)) { };
+          pages = structure.field (type.list page) { };
         };
       };
       browser =
@@ -733,19 +823,20 @@ let
         adapter {
           port = ports.browsers;
           inherit name;
-          receivers = [ ports.history ];
+          kernel_interfaces = [ "fixture_system" ];
+          realizations = [ "history" ];
           implementation =
             { node, ... }:
             {
               interface = {
                 command = name;
-                default = node.default_browser == name;
+                default_selection = node.default_browser == name;
+                realization.history = [ { address = name; } ];
               };
-              contributions = [ (contribution ports.history { address = name; }) ];
             };
         };
       command = browser_interface: browser_interface.command;
-      default_presence = browser_interface: browser_interface.default;
+      default_presence = browser_interface: browser_interface.default_selection;
       browser_scope = module_system.tree (scope {
         browsers = directory browsers_port {
           brave = directory (browser "brave") { };
@@ -755,11 +846,12 @@ let
           journal = directory (adapter {
             port = ports.history;
             name = "journal";
-            dependencies.pages = type.reception ports.history;
+            kernel_interfaces = [ "fixture_system" ];
+            dependencies.pages = type.realizations "history" page;
             implementation =
               { dependencies, ... }:
               {
-                interface.pages = dependencies.pages;
+                interface.pages = map (offer: offer.value) dependencies.pages;
               };
           }) { };
         };
@@ -798,17 +890,14 @@ let
       history.adapter = "journal";
     };
   };
-  recursive = import ../../../core/module_system/recursion/tests/fixture {
-    inherit module_system;
-  };
   recursive_assembly =
     configuration:
     assembly {
-      inherit (recursive) tree;
+      inherit (recursion_fixture) tree;
       inherit configuration;
       keys = [ "system" ];
     };
-  recursive_machine = recursive_assembly recursive.machine;
+  recursive_machine = recursive_assembly recursion_fixture.machine;
   recursive_descriptions =
     configuration:
     map module_system.error.description (recursive_assembly configuration).errors;
@@ -908,10 +997,10 @@ in
   }
   {
     name =
-      "the contributions of the adapters of a port of a list reach a reception under the"
-      + " entries of their places, never under the names of the adapters";
+      "the realizations of the adapters of a port of a list reach a reader as one list of"
+      + " values";
     outcome = browser_assembly.interfaces.history.pages;
-    expectation."" = [
+    expectation = [
       { address = "brave"; }
       { address = "firefox"; }
     ];
@@ -938,7 +1027,7 @@ in
     ];
   }
   {
-    name = "a contribution of system reaches its receiver in every flavor";
+    name = "a realization of system reaches its reader in every flavor";
     outcome =
       map (flavor: machine.interfaces."flavors.${flavor}.startup.init".programs)
         [
@@ -1073,9 +1162,9 @@ in
         editor_digests =
           default_editor:
           let
-            editor_configuration = fixture.machine // {
-              system = fixture.machine.system // {
-                text.editors = fixture.editors.system.text.editors // {
+            editor_configuration = tree_fixture.machine // {
+              system = tree_fixture.machine.system // {
+                text.editors = tree_fixture.editors.system.text.editors // {
                   inherit default_editor;
                 };
               };
@@ -1116,7 +1205,7 @@ in
     name = "a required node stated without an adapter is an adapter selection absence";
     outcome =
       (assembly {
-        inherit (fixture) tree;
+        inherit (tree_fixture) tree;
         configuration = {
           flavors = {
             default_flavor = "desktop";
@@ -1155,6 +1244,123 @@ in
     expectation = "timeout=5 default=desktop desktop:vmlinuz-6.18";
   }
   {
+    name = "a reader pulls the realization of every adapter that offers its channel and no other";
+    outcome = {
+      inherit (realization_machine) errors;
+      names = realization_machine.interfaces.reader.names;
+    };
+    expectation = {
+      errors = [ ];
+      names = [ "first_service" ];
+    };
+  }
+  {
+    name = "a realization that misses the structure of its reader is an error at its provider";
+    outcome =
+      let
+        misshapen_outcome = assembly {
+          tree = realization_tree;
+          configuration = {
+            provider.adapter = "misshapen";
+            reader.adapter = "collecting";
+          };
+        };
+      in
+      map (stated_error: stated_error.path) misshapen_outcome.errors;
+    expectation = [
+      [
+        "provider"
+        "realization"
+        "services"
+        0
+        "name"
+      ]
+    ];
+  }
+  {
+    name = "the assembly yields the realizations of every instance by its path";
+    outcome = {
+      inherit (realization_machine.realizations) provider reader;
+    };
+    expectation = {
+      provider.services = [ { name = "first_service"; } ];
+      reader = null;
+    };
+  }
+  {
+    name = "a required realization that no selected adapter reads is an error at its provider";
+    outcome =
+      let
+        unread_outcome = assembly {
+          tree = realization_tree;
+          configuration.provider.adapter = "demanding";
+        };
+        read_outcome = assembly {
+          tree = realization_tree;
+          configuration = {
+            provider.adapter = "demanding";
+            reader.adapter = "collecting";
+          };
+        };
+      in
+      {
+        unread_paths = map (stated_error: stated_error.path) unread_outcome.errors;
+        read_errors = read_outcome.errors;
+      };
+    expectation = {
+      unread_paths = [
+        [
+          "provider"
+          "realization"
+          "services"
+        ]
+      ];
+      read_errors = [ ];
+    };
+  }
+  {
+    name = "the realization of an adapter is no field of the interface its readers receive";
+    outcome = realization_machine.interfaces.provider ? realization;
+    expectation = false;
+  }
+  {
+    name = "an adapter that lacks the interface of the kernel is an error at its interfaces";
+    outcome = kernel_interface_errors "bound";
+    expectation = [
+      [
+        "tool"
+        "kernel_interfaces"
+      ]
+    ];
+  }
+  {
+    name = "an adapter that supports the interface of the kernel, or states none, conforms";
+    outcome = {
+      fitting = kernel_interface_errors "fitting";
+      free = kernel_interface_errors "free";
+    };
+    expectation = {
+      fitting = [ ];
+      free = [ ];
+    };
+  }
+  {
+    name = "an adapter that offers a channel but states no interface of the kernel is an error";
+    outcome = {
+      unstated = kernel_interface_errors "unstated";
+      stated = kernel_interface_errors "stated";
+    };
+    expectation = {
+      unstated = [
+        [
+          "tool"
+          "kernel_interfaces"
+        ]
+      ];
+      stated = [ ];
+    };
+  }
+  {
     name = "two nodes that depend on each other are a cycle";
     outcome =
       (assembly {
@@ -1175,31 +1381,7 @@ in
     ];
   }
   {
-    name =
-      "a contribution to a port that is not among the receivers of "
-      + "its adapter is a receiver absence";
-    outcome =
-      (assembly {
-        tree = stray_tree;
-        configuration = {
-          log.adapter = "svlogd";
-          sink.adapter = "file";
-        };
-      }).errors;
-    expectation = [
-      {
-        variant = "receiver_absence";
-        path = [
-          "log"
-          "contributions"
-          0
-        ];
-        key = "sink";
-      }
-    ];
-  }
-  {
-    name = "a contribution reaches its receiver filled with its defaults";
+    name = "a realization reaches its reader filled with its defaults";
     outcome =
       (assembly {
         tree = filling_tree;
@@ -1216,7 +1398,7 @@ in
     ];
   }
   {
-    name = "a contribution that breaks a specification of its reception is an error at it";
+    name = "a realization that breaks a specification of its channel is an error at it";
     outcome =
       map
         (assembly_error: {
@@ -1234,7 +1416,8 @@ in
         variant = "type_mismatch";
         path = [
           "log"
-          "contributions"
+          "realization"
+          "sink"
           0
         ];
       }
@@ -1257,59 +1440,6 @@ in
     ];
   }
   {
-    name = "a contribution that is no contribution is a type mismatch that reaches no receiver";
-    outcome = malformed_errors (_: {
-      interface.count = 3;
-      contributions = [ "line" ];
-    });
-    expectation = [
-      {
-        variant = "type_mismatch";
-        path = [
-          "source"
-          "contributions"
-          0
-        ];
-      }
-    ];
-  }
-  {
-    name = "a contribution that breaks its reception reaches no receiver";
-    outcome = malformed_errors (ports: {
-      interface.count = 3;
-      contributions = [ (contribution ports.sink { line = 3; }) ];
-    });
-    expectation = [
-      {
-        variant = "type_mismatch";
-        path = [
-          "source"
-          "contributions"
-          0
-          "line"
-        ];
-      }
-    ];
-  }
-  {
-    name = "a contribution without a receiver is a type mismatch at its receiver";
-    outcome = malformed_errors (_: {
-      interface.count = 3;
-      contributions = [ { line = 3; } ];
-    });
-    expectation = [
-      {
-        variant = "type_mismatch";
-        path = [
-          "source"
-          "contributions"
-          0
-          "receiver"
-        ];
-      }
-    ];
-  }
-  {
     name = "a result of an implementation that is no set is a type mismatch";
     outcome = malformed_errors (_: "three");
     expectation = [
@@ -1320,7 +1450,7 @@ in
     ];
   }
   {
-    name = "an implementation receives the record of every contribution with its contributor";
+    name = "a reader receives every offer of its channel with the path of its provider";
     outcome =
       (assembly {
         tree = record_tree;
@@ -1328,7 +1458,7 @@ in
           log.adapter = "svlogd";
           sink.adapter = "file";
         };
-      }).interfaces.sink.contributors;
+      }).interfaces.sink.providers;
     expectation = [ [ "log" ] ];
   }
   {
@@ -1358,8 +1488,8 @@ in
     expectation = [ "entry_absence" ];
   }
   {
-    name = "a required port is a presence that the fixture states";
-    outcome = fixture.kernel_port.presence == presence.requirement;
+    name = "a required port of the fixture takes exactly one adapter";
+    outcome = tree_fixture.kernel_port.adapters == cardinality.required;
     expectation = true;
   }
   {
@@ -1445,8 +1575,8 @@ in
   }
   {
     name =
-      "a port of the machine receives what the roles of every user "
-      + "contribute to a port, by the name of the user";
+      "a port of the machine reads what the roles of every user "
+      + "offer in a channel, by the name of the user";
     outcome = (desktop_interface "session.services").user_files;
     expectation = {
       alice = [ ".config/kitty/kitty.conf" ];
@@ -1455,8 +1585,8 @@ in
   }
   {
     name =
-      "a port of system receives what the roles of every user contribute "
-      + "to a port, below the names of the flavor and the user";
+      "a port of system reads what the roles of every user offer in a "
+      + "channel, by the names of the flavor and the user";
     outcome = role_machine.interfaces."system.archive".user_files;
     expectation = {
       "desktop.alice" = [ ".config/kitty/kitty.conf" ];
@@ -1465,57 +1595,27 @@ in
   }
   {
     name =
-      "a role that depends on a port which receives the contributions "
-      + "of that role is a cycle";
-    outcome = map module_system.error.description reception_cycle.errors;
-    expectation = [
-      (
-        "preferences.alice.flavors.desktop.terminal -> "
-        + "flavors.desktop.services: cycle of dependencies"
-      )
-    ];
+      "a role that depends on a port which reads the realization "
+      + "of that role is no cycle, since a realization orders nothing";
+    outcome = map module_system.error.description realization_cycle.errors;
+    expectation = [ ];
   }
   {
-    name =
-      "a contribution record names its contributor, the key of its port, "
-      + "its entries, its receiver and its value";
-    outcome = filter home_presence role_machine.contribution_records;
-    expectation = [
-      {
-        path = [
-          "preferences"
-          "alice"
-          "flavors"
-          "desktop"
-          "applications"
-          "terminal"
-        ];
-        key = "flavors.(flavor).applications.terminal";
-        entry_names = {
-          flavor = "desktop";
-          user = "alice";
-        };
-        receiver_path = [ "preferences" ];
-        value.files = [ ".config/kitty/kitty.conf" ];
-      }
-      {
-        path = [
-          "preferences"
-          "bob"
-          "flavors"
-          "desktop"
-          "applications"
-          "terminal"
-        ];
-        key = "flavors.(flavor).applications.terminal";
-        entry_names = {
-          flavor = "desktop";
-          user = "bob";
-        };
-        receiver_path = [ "preferences" ];
-        value.files = [ ".config/kitty/kitty.conf" ];
-      }
-    ];
+    name = "the assembly yields the realization of every role of every user by its path";
+    outcome = {
+      inherit (role_machine.realizations)
+        "preferences.alice.flavors.desktop.applications.terminal"
+        "preferences.bob.flavors.desktop.applications.terminal"
+        ;
+    };
+    expectation = {
+      "preferences.alice.flavors.desktop.applications.terminal".home = [
+        { files = [ ".config/kitty/kitty.conf" ]; }
+      ];
+      "preferences.bob.flavors.desktop.applications.terminal".home = [
+        { files = [ ".config/kitty/kitty.conf" ]; }
+      ];
+    };
   }
   {
     name = "the manifest records the entries of every node";
@@ -1535,34 +1635,34 @@ in
   }
   {
     name =
-      "a contribution reaches every node of its receiver whose entries "
-      + "agree, and an addressed one the node of its address alone";
+      "a realization reaches every reader whose entries agree, and one "
+      + "offered to an entry the readers of that entry alone";
     outcome = {
       desktop = sink_lines "desktop";
       gaming = sink_lines "gaming";
     };
     expectation = {
       desktop = [
-        "every flavor"
         "one flavor"
+        "every flavor"
       ];
       gaming = [ "every flavor" ];
     };
   }
   {
     name =
-      "a contribution that reaches no node of a port that loses none "
-      + "is a delivery absence";
+      "a required realization offered to an entry that no reader of that entry reads is an"
+      + " error at its provider";
     outcome =
-      let
-        inherit (delivery_machine "gaming" bare_gaming) errors;
-      in
-      map module_system.error.description errors;
+      map (stated_error: stated_error.path)
+        (delivery_machine "gaming" (sink_flavors // { gaming = { }; })).errors;
     expectation = [
-      (
-        "system.source.contributions[1]: contribution lost, no reachable "
-        + "node of port flavors.(flavor).sink"
-      )
+      [
+        "system"
+        "address"
+        "realization"
+        "sink"
+      ]
     ];
   }
   {
@@ -1649,8 +1749,8 @@ in
   }
   {
     name =
-      "a reception below a recursion groups the contributions of its own "
-      + "depth by the names of the entries the receiver lacks";
+      "a reader below a recursion receives the realizations of its own depth, which it "
+      + "groups by the names of their entries";
     outcome = {
       outer = recursive_machine.interfaces."${disk_text}.subpool".offers;
       depths = mapAttrs (_: subpool: subpool.offers) subpool_interfaces;
@@ -1669,8 +1769,8 @@ in
   }
   {
     name =
-      "an address of one name reaches the innermost entry of that name at "
-      + "every depth, and an address of a list of names the path it states";
+      "a realization offered to an entry reaches every reader whose innermost entry "
+      + "has that name, at every depth";
     outcome = {
       outer = recursive_machine.interfaces."${outer_root_text}.filesystem".notes;
       second = (depth_interfaces ".filesystem").second.notes;
@@ -1678,10 +1778,7 @@ in
     };
     expectation = {
       outer = [ "innermost root" ];
-      second = [
-        "innermost root"
-        "root below vault"
-      ];
+      second = [ "innermost root" ];
       third = [ ];
     };
   }

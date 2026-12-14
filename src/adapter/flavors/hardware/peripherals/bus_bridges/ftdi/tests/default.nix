@@ -1,12 +1,11 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) head;
+  inherit (builtins) attrNames head;
   node = cymenixos.tree.nodes."flavors/hardware/peripherals/bus_bridges";
   inherit (node.adapters) ftdi;
   outcome = ftdi.implementation {
     node = { };
     settings = { };
-    contributions = [ ];
     dependencies = { };
     collection = { };
     entries = {
@@ -16,14 +15,14 @@ let
     manifest = { };
     context = { };
   };
-  receiver_key = contribution: contribution.receiver.key;
-  devices = (head outcome.contributions).value;
+  inherit (outcome.interface) realization;
+  devices = head realization.devices;
 in
 [
   {
-    name = "ftdi contributes to the device manager alone";
-    outcome = map receiver_key outcome.contributions;
-    expectation = [ "flavors.(flavor).hardware.devices" ];
+    name = "ftdi offers its realization in the channel devices alone";
+    outcome = attrNames realization;
+    expectation = [ "devices" ];
   }
   {
     name = "ftdi names the FT2232H, the FT4232H and the FT232H as bridges of buses";

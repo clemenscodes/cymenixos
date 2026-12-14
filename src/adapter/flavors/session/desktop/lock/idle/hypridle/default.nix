@@ -10,7 +10,6 @@ let
     replaceStrings
     ;
   inherit (packages)
-    brightnessctl
     hypridle
     lib
     playerctl
@@ -25,7 +24,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -54,11 +52,7 @@ let
       '';
     };
   template = readFile ./foreign_code/hypridle.conf;
-  brightness_program = "${brightnessctl}/bin/brightnessctl";
-  inhibitor_disregards = {
-    respect = "false";
-    disregard = "true";
-  };
+
   seconds = delay: toString (delay.milliseconds / 1000);
   hyprlang_text = text: replaceStrings [ "#" ] [ "##" ] text;
   listener_text =
@@ -87,14 +81,14 @@ let
       expiry = hyprlang_text "${sender} ${escapeShellArg warning.message}";
     };
   dimming_listeners =
-    dimming: sender:
+    dimming: sender: backlight:
     optionals (dimming != null) (
       warning_listeners sender dimming.warning
       ++ [
         {
           inherit (dimming) delay;
-          expiry = "${brightness_program} --save set ${toString dimming.reduction}%-";
-          resumption = "${brightness_program} --restore";
+          expiry = "${backlight.commands.dimming} ${toString dimming.reduction}";
+          resumption = backlight.commands.restoration;
         }
       ]
     );
@@ -118,7 +112,7 @@ let
     };
   suspension_command =
     suspension: actions:
-    if suspension.playback_exception == "presence" then
+    if suspension.playback_exception then
       getExe (playback_program actions.suspension)
     else
       actions.suspension;
@@ -134,9 +128,10 @@ let
       actions,
       sender,
       power,
+      backlight,
     }:
     concatLists [
-      (dimming_listeners stages.dimming sender)
+      (dimming_listeners stages.dimming sender backlight)
       (lock_listeners stages.lock actions sender)
       (display_listeners stages.display power)
       (suspension_listeners stages.suspension actions)
@@ -195,11 +190,37 @@ let
     };
   delay_errors =
     stages: map delay_error (filter fractional_delay (delay_entries stages));
-  action_error = error.mismatch.type {
-    path = [ "adapter" ];
-    expectation = "a login that states the actions of a session";
-    finding = "a login without actions";
-  };
+  lock_paths =
+    node:
+    optional (node.stages.lock != null) [
+      "stages"
+      "lock"
+    ]
+    ++ optional node.sleep.lock [
+      "sleep"
+      "lock"
+    ];
+  action_paths =
+    node:
+    lock_paths node
+    ++ optional (node.stages.suspension != null) [
+      "stages"
+      "suspension"
+    ];
+  action_error =
+    path:
+    error.mismatch.type {
+      inherit path;
+      expectation = "a login that states the actions of a session";
+      finding = "no login with actions";
+    };
+  screen_error =
+    path:
+    error.mismatch.type {
+      inherit path;
+      expectation = "a lock screen that offers the command that locks";
+      finding = "no lock screen";
+    };
   stated_warning_names =
     stages:
     let
@@ -233,6 +254,17 @@ let
   };
   power_errors =
     stages: power: optional (stages.display != null && power == null) power_error;
+  backlight_error = error.mismatch.type {
+    path = [
+      "stages"
+      "dimming"
+    ];
+    expectation = "a backlight that offers the commands of its dimming and its restoration";
+    finding = "no backlight";
+  };
+  backlight_errors =
+    stages: backlight:
+    optional (stages.dimming != null && backlight == null) backlight_error;
   panel_service = panel: panel.notifications;
   service_presence = service: service != null;
   service_sender = service: service.sender;
@@ -254,18 +286,25 @@ let
       screen,
       sender,
       power,
+      backlight,
     }:
     let
-      sleep_lock = if node.sleep.lock == "presence" then actions.lock else "";
-      inhibitor_disregard = inhibitor_disregards.${settings.inhibitors};
+      sleep_lock = if node.sleep.lock then actions.lock else "";
+      inhibitor_disregard = if settings.inhibitors then "false" else "true";
       stage_listeners = listeners {
         inherit (node) stages;
-        inherit actions sender power;
+        inherit
+          actions
+          sender
+          power
+          backlight
+          ;
       };
       listener_texts = map listener_text stage_listeners;
+      screen_command = if screen == null then "" else screen.command;
       replacements = [
         sleep_lock
-        screen.command
+        screen_command
         inhibitor_disregard
         (concatStringsSep "\n\n" listener_texts)
       ];
@@ -282,12 +321,10 @@ adapter {
   port = desktop.lock.idle;
   name = "hypridle";
   settings = structure "hypridle" {
-    inhibitors = structure.field (type.enumeration [
-      "respect"
-      "disregard"
-    ]) { default = "respect"; };
+    inhibitors = structure.field type.boolean { default = true; };
   };
-  receivers = [ ports.preferences ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   implementation =
     {
       node,
@@ -296,18 +333,28 @@ adapter {
       ...
     }:
     let
-      inherit (dependencies) login screen desktop;
-      inherit (login) actions;
+      inherit (dependencies)
+        login
+        screen
+        desktop
+        backlight
+        ;
+      actions = if login == null then null else login.actions;
       sender = notification_sender {
         inherit (dependencies) notifications panels;
       };
       power = if desktop == null then null else desktop.display.power;
-      action_errors = optional (actions == null) action_error;
+      action_errors =
+        if actions == null then map action_error (action_paths node) else [ ];
+      screen_errors =
+        if screen == null then map screen_error (lock_paths node) else [ ];
       errors =
         delay_errors node.stages
         ++ action_errors
+        ++ screen_errors
         ++ sender_errors node.stages sender
-        ++ power_errors node.stages power;
+        ++ power_errors node.stages power
+        ++ backlight_errors node.stages backlight;
       idle_configuration = configuration {
         inherit
           node
@@ -316,22 +363,21 @@ adapter {
           screen
           sender
           power
+          backlight
           ;
       };
-      outcome = {
-        contributions = [
-          (contribution ports.preferences {
-            session.services.graphical_session = [ idle_service ];
-            programs = [ hypridle ];
-            files = [
-              {
-                path = ".config/hypr/hypridle.conf";
-                source = "${idle_configuration}";
-              }
-            ];
-          })
-        ];
-      };
+      outcome.interface.realization.home = [
+        {
+          session.services.graphical_session = [ idle_service ];
+          programs = [ hypridle ];
+          files = [
+            {
+              path = ".config/hypr/hypridle.conf";
+              source = "${idle_configuration}";
+            }
+          ];
+        }
+      ];
     in
     if errors == [ ] then outcome else { inherit errors; };
 }

@@ -1,9 +1,7 @@
-{ module_system }:
+{ module_system, secrets }:
 let
   inherit (builtins)
     all
-    filter
-    length
     match
     toString
     ;
@@ -26,17 +24,17 @@ let
   trusted_errors =
     { value, path, ... }:
     let
-      trusted = value.trusted or [ ];
+      trusted = value.trusted_names or [ ];
       interface_conformity = interface: match interface_pattern interface != null;
       trusted_error = error.mismatch.type {
-        path = path ++ [ "trusted" ];
+        path = path ++ [ "trusted_names" ];
         expectation = "names of interfaces, such as wg0 or podman*";
         finding = "the texts ${toString trusted}";
       };
     in
     if all interface_conformity trusted then [ ] else [ trusted_error ];
   firewall_interfaces = structure.specification (structure "firewall interfaces" {
-    trusted = list_field type.text;
+    trusted_names = list_field type.text;
   }) { errors = trusted_errors; };
   source_pattern = "([0-9.]+|[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*)(/[0-9]{1,3})?";
   source_conformity = source: match source_pattern source != null;
@@ -56,8 +54,8 @@ let
       };
       range_error = error.mismatch.type {
         path = path ++ [ "range" ];
-        expectation = "a first port no greater than the last port";
-        finding = "the range ${toString range.first} to ${toString range.last}";
+        expectation = "a start port no greater than the end port";
+        finding = "the range ${toString range.start} to ${toString range.end}";
       };
       source_error = error.mismatch.type {
         path = path ++ [ "sources" ];
@@ -65,7 +63,7 @@ let
         finding = "the texts ${toString sources}";
       };
       port_conformity = port_presence != range_presence;
-      range_conformity = !range_presence || range.first <= range.last;
+      range_conformity = !range_presence || range.start <= range.end;
       source_list_conformity = all source_conformity sources;
     in
     (if port_conformity then [ ] else [ port_error ])
@@ -73,8 +71,8 @@ let
     ++ (if source_list_conformity then [ ] else [ source_error ]);
   opening_errors = arguments: interface_errors arguments ++ port_errors arguments;
   port_range = structure "port range" {
-    first = field type.integer { };
-    last = field type.integer { };
+    start = field type.integer { };
+    end = field type.integer { };
   };
   firewall_opening = structure.specification (structure "firewall opening" {
     protocol = field (type.enumeration [
@@ -90,12 +88,13 @@ let
     bridges = list_field type.text;
     openings = list_field firewall_opening;
   };
-  addressing_method = type.enumeration [
-    "automatic"
-    "link_local"
-    "shared"
-    "disabled"
-  ];
+  addressing_method = type.option (
+    type.enumeration [
+      "automatic"
+      "link_local"
+      "shared"
+    ]
+  );
   fixed_address = structure "fixed address" {
     address = field type.text { };
     gateway = field type.text { };
@@ -112,62 +111,36 @@ let
       default = null;
     };
   };
-  passphrase_sources = [
-    "file"
-    "variable"
-  ];
-  variable_pattern = "[A-Za-z_][A-Za-z0-9_]*";
-  passphrase_errors =
+  name_errors =
     { value, path, ... }:
     let
-      source_presence = source: (value.${source} or null) != null;
-      stated_sources = filter source_presence passphrase_sources;
-      variable = value.variable or null;
-      variable_conformity =
-        variable == null || match variable_pattern variable != null;
-      source_error = error.mismatch.type {
+      plain_presence = (value.name or null) != null;
+      secret_presence = (value.secret_name or null) != null;
+      name_error = error.mismatch.type {
         inherit path;
-        expectation = "exactly one source of the passphrase, its file or its variable";
-        finding = "${toString (length stated_sources)} sources";
+        expectation = "exactly one name of the network, its name or its secret name";
+        finding = if plain_presence then "both" else "neither";
       };
-      variable_error = error.mismatch.type {
-        path = path ++ [ "variable" ];
-        expectation = "the name of a variable of the file of secrets, such as home_psk";
-        finding = "the text ${variable}";
-      };
-      source_errors = if length stated_sources == 1 then [ ] else [ source_error ];
-      variable_errors = if variable_conformity then [ ] else [ variable_error ];
     in
-    source_errors ++ variable_errors;
-  wifi_passphrase = structure.specification (structure "wifi passphrase" {
-    file = field (type.option type.text) { default = null; };
-    variable = field (type.option type.text) { default = null; };
-  }) { errors = passphrase_errors; };
-  network_start = type.enumeration [
-    "automatic"
-    "manual"
-  ];
-  wifi_network = structure "wifi network" {
-    name = field type.text { };
-    passphrase = field wifi_passphrase { };
+    if plain_presence != secret_presence then [ ] else [ name_error ];
+  wifi_network = structure.specification (structure "wifi network" {
+    name = field (type.option type.text) { default = null; };
+    secret_name = field (type.option secrets.structures.secret) { default = null; };
+    passphrase = field secrets.structures.secret { };
     key_management = field (type.enumeration [
       "pre_shared_key"
-      "simultaneous_authentication_of_equals"
+      "simultaneous_peer_authentication"
     ]) { default = "pre_shared_key"; };
-    visibility = field (type.enumeration [
-      "broadcast"
-      "concealment"
-    ]) { default = "broadcast"; };
-    start = field network_start { default = "automatic"; };
+    concealment = field type.boolean { default = false; };
+    automatic_connection = field type.boolean { default = true; };
     priority = field type.integer { default = 0; };
     addressing = field addressing { default = { }; };
-  };
+  }) { errors = name_errors; };
   wifi_settings = structure "wifi" {
     networks = field (type.map wifi_network) { default = { }; };
-    secret_file = field (type.option type.text) { default = null; };
   };
   ethernet_network = structure "ethernet network" {
-    start = field network_start { default = "automatic"; };
+    automatic_connection = field type.boolean { default = true; };
     priority = field type.integer { default = 0; };
     addressing = field addressing { default = { }; };
   };
@@ -190,7 +163,6 @@ in
     inherit addressing;
     wifi = {
       network = wifi_network;
-      passphrase = wifi_passphrase;
       settings = wifi_settings;
     };
     ethernet = {

@@ -3,21 +3,21 @@ let
   inherit (cymenixos)
     cardinality
     cost
-    linux
+    login
     port
     structure
     type
     ;
   inherit (structure) field;
   account = structure "account" (
-    linux.structures.login.login.fields
+    login.structures.login.fields
     // {
       identifier = field (type.option type.integer) { default = null; };
     }
   );
 in
 port {
-  adapters = cardinality.required;
+  adapters = cardinality.optional;
   adapter_cost = cost.migration;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "users" {

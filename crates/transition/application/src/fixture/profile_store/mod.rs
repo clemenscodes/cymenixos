@@ -29,6 +29,12 @@ impl ProfileStore for ProfileStoreFixture {
         Ok(generations)
     }
 
+    fn try_read_generation_ordinal(&self, path: &str) -> Result<Option<u64>, Self::Error> {
+        let generations = self.generations.borrow();
+        let maybe_position = generations.iter().position(|generation| generation == path);
+        Ok(maybe_position.and_then(|position| u64::try_from(position + 1).ok()))
+    }
+
     fn try_remove_generation(&self, path: &str) -> Result<(), Self::Error> {
         self.generations
             .borrow_mut()

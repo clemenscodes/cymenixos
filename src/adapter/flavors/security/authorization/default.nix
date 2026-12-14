@@ -6,7 +6,6 @@ let
     permission
     port
     ports
-    presence
     structure
     type
     ;
@@ -21,8 +20,6 @@ port {
     login = type.option (type.adapter ports.flavors.session.login);
   };
   settings = permission.structures.authorization;
-  reception.structure = cymenixos.linux.structures.permission.work;
-  reception.presence = presence.requirement;
   interface = structure "authorization interface" {
     grants = structure.list_field permission.structures.grant_record;
     mechanism = structure.field permission.structures.mechanism { };

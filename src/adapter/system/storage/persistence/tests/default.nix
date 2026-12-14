@@ -2,11 +2,11 @@
 let
   inherit (builtins) attrNames;
   inherit (cymenixos) filling type;
-  persistence = import ../. {
-    cymenixos = cymenixos // {
-      inherit (cymenixos.tree) ports;
-    };
+  tree_cymenixos = cymenixos // {
+    inherit (cymenixos.tree) ports;
   };
+  persistence = import ../. { cymenixos = tree_cymenixos; };
+  bind_mount = import ../bind_mount { cymenixos = tree_cymenixos; };
   errors =
     value:
     map (entry: entry.variant) (
@@ -27,25 +27,21 @@ in
     expectation = "reboot";
   }
   {
-    name =
-      "the persistence depends on the file systems of partitions and volumes"
-      + " and on the homes of the users";
+    name = "the persistence depends on the file systems of partitions and volumes";
     outcome = attrNames persistence.dependencies;
     expectation = [
       "partition_file_systems"
-      "preferences"
       "volume_file_systems"
     ];
   }
   {
-    name = "the persistence reads the homes of every user in every flavor";
+    name = "the bind mounts of the persistence read the homes of every user in every flavor";
     outcome = {
-      inherit (persistence.dependencies.preferences) variant;
-      port = persistence.dependencies.preferences.port.key;
+      inherit (bind_mount.dependencies.realizations.home) variant channel;
     };
     expectation = {
-      variant = "reception";
-      port = "preferences.(user)";
+      variant = "realizations";
+      channel = "home";
     };
   }
   {

@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     filter
     head
     match
@@ -23,12 +24,15 @@ let
         type = libvirt.settings;
         value = settings;
       };
-      dependencies = { };
-      contributions = [
-        (filling {
-          type = node.port.reception.structure;
-          value = { inherit hooks; };
-        })
+      dependencies.realizations.hypervisor = [
+        {
+          path = [ "provider" ];
+          entry_names = { };
+          value = filling {
+            type = cymenixos.linux.structures.channels.hypervisor;
+            value = { inherit hooks; };
+          };
+        }
       ];
       collection = { };
       entries = {
@@ -40,21 +44,20 @@ let
     };
   machine.hypervisor.authority = "machine";
   bare_guests.guests = {
-    trusted_platform_module = "absence";
-    directory_sharing = "absence";
-    device_redirection = "absence";
+    trusted_platform_module = false;
+    directory_sharing = false;
+    device_redirection = false;
   };
-  receiver_key = contribution: contribution.receiver.key;
-  receiver_keys = arguments: map receiver_key (outcome arguments).contributions;
-  port_key = key: "flavors.(flavor).${key}";
-  received_value =
-    arguments: key:
+  channel_names =
+    arguments:
     let
-      receiver_match = contribution: contribution.receiver.key == port_key key;
-      received = filter receiver_match (outcome arguments).contributions;
+      inherit ((outcome arguments).interface) realization;
+      offer_presence = channel: realization.${channel} != [ ];
     in
-    (head received).value;
-  hierarchy = arguments: received_value arguments "base.hierarchy";
+    filter offer_presence (attrNames realization);
+  received_value =
+    arguments: channel: head (outcome arguments).interface.realization.${channel};
+  root_work = arguments: received_value arguments "root";
   store_name = path: head (match "/nix/store/[a-z0-9]+-([^/]*).*" "${path}");
   store_name_or_path =
     path:
@@ -82,9 +85,9 @@ let
   };
   program_name = program: program.pname;
   bare_arguments.hypervisor = bare_guests;
-  bare_hierarchy = hierarchy bare_arguments;
-  bare_authorization = received_value bare_arguments "security.authorization";
-  machine_hierarchy = hierarchy machine;
+  bare_root_work = root_work bare_arguments;
+  bare_authorization = received_value bare_arguments "authorization";
+  machine_root_work = root_work machine;
   lighting_hook = {
     name = "lighting";
     devices = [ "0000:03:00.0" ];
@@ -98,7 +101,7 @@ let
     arguments:
     let
       path_match = file: file.path == "/var/lib/libvirt/hooks/qemu";
-      files = (hierarchy arguments).configuration_files;
+      files = (root_work arguments).configuration_files;
     in
     head (filter path_match files);
   hook_error = {
@@ -110,10 +113,10 @@ let
     package = package_name file.source;
     file = package_file file.source;
   };
-  account_hierarchy = hierarchy { };
-  machine_services = (received_value machine "startup.init").services;
-  machine_authorization = received_value machine "security.authorization";
-  transition_step = head machine_hierarchy.steps.transition;
+  account_root_work = root_work { };
+  machine_services = (received_value machine "services").services;
+  machine_authorization = received_value machine "authorization";
+  transition_invocation = head machine_root_work.phases.transition;
   need_summary = need: {
     identity = need.principal.name;
     kind = need.resource.kind.name;
@@ -131,20 +134,18 @@ in
 [
   {
     name = "libvirt of the accounts starts no service of the machine";
-    outcome = receiver_keys { };
+    outcome = channel_names { };
     expectation = [
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).base.hierarchy"
+      "authorization"
+      "root"
     ];
   }
   {
     name = "a hypervisor offers its emulator, a module, sharing and devices";
     outcome = {
-      programs = map program_name account_hierarchy.programs;
-      helpers = map helper_record account_hierarchy.privileged_programs;
-      authorization =
-        map package_name
-          (received_value { } "security.authorization").providers;
+      programs = map program_name account_root_work.programs;
+      helpers = map helper_record account_root_work.privileged_programs;
+      authorization = map package_name (received_value { } "authorization").providers;
     };
     expectation = {
       programs = [
@@ -167,8 +168,8 @@ in
   {
     name = "guests without offers receive the emulator alone";
     outcome = {
-      programs = map program_name bare_hierarchy.programs;
-      inherit (bare_hierarchy) privileged_programs;
+      programs = map program_name bare_root_work.programs;
+      inherit (bare_root_work) privileged_programs;
       inherit (bare_authorization) providers;
     };
     expectation = {
@@ -191,7 +192,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the daemons of the machine find the emulator in the hierarchy";
+    name = "the daemons of the machine find the emulator in the root";
     outcome = map service_record machine_services;
     expectation = [
       {
@@ -212,7 +213,7 @@ in
     name = "libvirt realizes the use and the administration of the hypervisor by its actions";
     outcome = {
       machine = machine_authorization.realizations;
-      account = (received_value { } "security.authorization").realizations;
+      account = (received_value { } "authorization").realizations;
     };
     expectation =
       let
@@ -237,7 +238,7 @@ in
   {
     name = "the grants of the authorization alone administer the hypervisor";
     outcome = {
-      inherit (machine_hierarchy) groups;
+      inherit (machine_root_work) groups;
       providers = map package_name machine_authorization.providers;
     };
     expectation = {
@@ -250,7 +251,7 @@ in
   }
   {
     name = "the emulator of the machine runs as an account of the group kvm";
-    outcome = machine_hierarchy.service_accounts;
+    outcome = machine_root_work.service_accounts;
     expectation = [
       {
         name = "qemu-libvirtd";
@@ -260,7 +261,7 @@ in
   }
   {
     name = "the daemon of the machine reads its configuration from its state";
-    outcome = map (file: file.path) machine_hierarchy.configuration_files;
+    outcome = map (file: file.path) machine_root_work.configuration_files;
     expectation = [
       "/var/lib/libvirt/qemu.conf"
       "/var/lib/libvirt/qemu/networks/default.xml"
@@ -272,7 +273,7 @@ in
     outcome = map (link: {
       inherit (link) path;
       target = store_name_or_path link.target;
-    }) account_hierarchy.links;
+    }) account_root_work.links;
     expectation = [
       {
         path = "/var/lib/qemu/firmware";
@@ -288,24 +289,21 @@ in
     name = "the descriptions of the firmware follow the emulator";
     outcome =
       let
-        firmware_target = arguments: (head (hierarchy arguments).links).target;
+        firmware_target = arguments: (head (root_work arguments).links).target;
         emulator_settings.settings.emulator.package = cymenixos.packages.qemu_kvm;
       in
       firmware_target { } != firmware_target emulator_settings;
     expectation = true;
   }
   {
-    name = "every activation places the filters of the package the machine lacks";
+    name = "every transition places the filters of the package the machine lacks";
     outcome = {
-      inherit (transition_step) name predecessors;
-      package = package_name transition_step.invocation.program;
+      package = package_name transition_invocation.program;
       arguments = map package_name (
-        map (argument: argument.text) transition_step.invocation.arguments
+        map (argument: argument.text) transition_invocation.arguments
       );
     };
     expectation = {
-      name = "libvirt_definitions";
-      predecessors = [ "activation" ];
       package = "libvirt-definitions";
       arguments = [ "libvirt" ];
     };
@@ -320,7 +318,7 @@ in
     };
   }
   {
-    name = "every hook a port contributes changes the hook of libvirt";
+    name = "every hook a port offers changes the hook of libvirt";
     outcome = (hook_file machine).source != (hook_file hooked_machine).source;
     expectation = true;
   }
@@ -342,7 +340,7 @@ in
   }
   {
     name = "the firewall admits addresses and names for the guests on virbr0";
-    outcome = (received_value machine "network.protection.firewall").bridges;
+    outcome = (received_value machine "firewall").bridges;
     expectation = [ "virbr0" ];
   }
   {
@@ -375,29 +373,36 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the hypervisor defines the network default of libvirt by default";
+    name = "libvirt defines the network default of libvirt where the port states none";
     outcome =
-      (filling {
-        type = node.port.settings;
-        value = { };
-      }).networks;
-    expectation.default = {
-      bridge = "virbr0";
-      start = "automation";
-      gateway = {
-        address = "192.168.122.1";
-        prefix = 24;
-      };
-      leases = {
-        first = "192.168.122.2";
-        last = "192.168.122.254";
-      };
-    };
+      let
+        network_source =
+          arguments:
+          let
+            path_match = file: file.path == "/var/lib/libvirt/qemu/networks/default.xml";
+          in
+          (head (filter path_match (root_work arguments).configuration_files)).source;
+        stated_machine.hypervisor = machine.hypervisor // {
+          networks.default = {
+            bridge = "virbr0";
+            gateway = {
+              address = "192.168.122.1";
+              prefix = 24;
+            };
+            leases = {
+              first_address = "192.168.122.2";
+              last_address = "192.168.122.254";
+            };
+          };
+        };
+      in
+      network_source machine == network_source stated_machine;
+    expectation = true;
   }
   {
     name = "a network that starts automatically is linked below autostart";
     outcome = map (link: link.path) (
-      filter (link: match ".*/autostart/.*" link.path != null) machine_hierarchy.links
+      filter (link: match ".*/autostart/.*" link.path != null) machine_root_work.links
     );
     expectation = [ "/var/lib/libvirt/qemu/networks/autostart/default.xml" ];
   }
@@ -412,17 +417,17 @@ in
               address = "10.0.5.1";
               prefix = 24;
             };
-            start = "manual_control";
+            automation = false;
           };
         };
-        manual_hierarchy = hierarchy manual_machine;
+        manual_root_work = root_work manual_machine;
       in
       {
         links = map (link: link.path) (
-          filter (link: match ".*/autostart/.*" link.path != null) manual_hierarchy.links
+          filter (link: match ".*/autostart/.*" link.path != null) manual_root_work.links
         );
-        inherit (received_value manual_machine "network.protection.firewall") bridges;
-        files = map (file: file.path) manual_hierarchy.configuration_files;
+        inherit (received_value manual_machine "firewall") bridges;
+        files = map (file: file.path) manual_root_work.configuration_files;
       };
     expectation = {
       links = [ ];
@@ -443,7 +448,7 @@ in
           let
             path_match = file: file.path == "/var/lib/libvirt/qemu/networks/default.xml";
           in
-          (head (filter path_match (hierarchy arguments).configuration_files)).source;
+          (head (filter path_match (root_work arguments).configuration_files)).source;
         moved_machine.hypervisor = machine.hypervisor // {
           networks.default = {
             bridge = "virbr0";

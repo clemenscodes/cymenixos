@@ -40,21 +40,19 @@ in
       inherit (bare_port)
         module_system_variant
         entry
-        reception
         admission
         binding
         ;
-      presence = bare_port.presence.name;
+      adapters = bare_port.adapters.name;
       adapter_cost = bare_port.adapter_cost.name;
       settings = attrNames bare_port.settings.fields;
     };
     expectation = {
       module_system_variant = "port";
       entry = null;
-      reception = null;
       admission = null;
       binding = null;
-      presence = "option";
+      adapters = "optional";
       adapter_cost = "reboot";
       settings = [ ];
     };
@@ -64,7 +62,7 @@ in
     outcome =
       map
         (stated: {
-          presence = stated.presence.name;
+          adapters = stated.adapters.name;
           inherit (stated) entry;
         })
         [
@@ -74,15 +72,15 @@ in
         ];
     expectation = [
       {
-        presence = "requirement";
+        adapters = "required";
         entry = null;
       }
       {
-        presence = "option";
+        adapters = "optional";
         entry = null;
       }
       {
-        presence = "option";
+        adapters = "multiple";
         entry = "flavor";
       }
     ];
@@ -99,27 +97,5 @@ in
       marker = "role";
       entry = "flavor";
     };
-  }
-  {
-    name = "a port receives its contributions as an option unless it requires them";
-    outcome = map (reception_port: reception_port.reception.presence.name) [
-      (module_system.port {
-        adapters = cardinality.optional;
-        adapter_cost = module_system.cost.activation;
-        reception.structure = module_system.structure "work" { };
-      })
-      (module_system.port {
-        adapters = cardinality.optional;
-        adapter_cost = module_system.cost.activation;
-        reception = {
-          structure = module_system.structure "work" { };
-          presence = module_system.presence.requirement;
-        };
-      })
-    ];
-    expectation = [
-      "option"
-      "requirement"
-    ];
   }
 ]

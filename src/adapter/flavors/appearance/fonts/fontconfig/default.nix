@@ -8,8 +8,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
-    packages
     ports
     ;
   inherit (cymenixos.packages) fontconfig lib writeText;
@@ -21,7 +19,6 @@ let
     optionalString
     unique
     ;
-  inherit (cymenixos.ports) preferences;
   generic_families = fonts: {
     text = [ "sans-serif" ] ++ optional (fonts.serif == null) "serif";
     serif = [ "serif" ];
@@ -29,7 +26,10 @@ let
     symbols = [ "emoji" ];
   };
   foreign_text = name: readFile (./foreign_code + "/${name}");
-  inherit (cymenixos.linux.font_configuration) cache preference;
+  inherit (cymenixos.tree.families."flavors/display/fonts/fontconfig_family")
+    cache
+    preference
+    ;
   font_directory =
     package:
     replaceStrings [ "@package@" ] [ "${package}" ] (foreign_text "directory.conf");
@@ -49,7 +49,8 @@ in
 adapter {
   port = ports.flavors.appearance.fonts;
   name = "fontconfig";
-  receivers = [ preferences ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   implementation =
     { dependencies, ... }:
     let
@@ -57,7 +58,7 @@ adapter {
       stated_fonts = filter font_presence (attrValues fonts);
       font_packages = unique (map font_package stated_fonts);
       directories = concatMapStrings font_directory font_packages;
-      font_cache = cache packages font_packages;
+      font_cache = cache font_packages;
       cache_line = "<cachedir>${font_cache}</cachedir>";
       use_texts = mapAttrsToList (use_preferences fonts) fonts;
       preference_text = concatStrings use_texts;
@@ -73,8 +74,8 @@ adapter {
       );
     in
     {
-      contributions = [
-        (contribution preferences {
+      interface.realization.home = [
+        {
           programs = [ fontconfig ];
           files = [
             {
@@ -82,7 +83,7 @@ adapter {
               source = "${configuration}";
             }
           ];
-        })
+        }
       ];
     };
 }

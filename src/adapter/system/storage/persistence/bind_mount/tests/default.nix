@@ -1,6 +1,38 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) filter head;
+  inherit (builtins)
+    attrNames
+    concatMap
+    elemAt
+    filter
+    head
+    length
+    ;
+  inherit (cymenixos.packages.lib) splitString;
+  persistence_offer = value: {
+    path = [ "provider" ];
+    entry_names = { };
+    inherit value;
+  };
+  home_offers =
+    preferences:
+    let
+      key_offers =
+        key:
+        let
+          names = splitString "." key;
+          home_offer = value: {
+            path = names;
+            entry_names = {
+              flavor = elemAt names 0;
+              user = elemAt names 1;
+            };
+            inherit value;
+          };
+        in
+        map home_offer preferences.${key};
+    in
+    concatMap key_offers (attrNames preferences);
   ports = {
     system.storage.persistence = {
       key = "system.storage.persistence";
@@ -8,7 +40,6 @@ let
     };
     flavors = {
       startup.initramfs.key = "flavors.(flavor).startup.initramfs";
-      base.hierarchy.key = "flavors.(flavor).base.hierarchy";
     };
   };
   bind_mount = import ../. {
@@ -45,7 +76,7 @@ let
   };
   file_system = {
     mount_point = "/persist";
-    mount_plan = "initramfs";
+    mount_stage = "initramfs";
     subvolumes.keep.mount_point = "/keep";
   };
   outcome =
@@ -63,132 +94,101 @@ let
     bind_mount.implementation {
       node = { inherit location directories files; };
       dependencies = {
-        inherit partition_file_systems volume_file_systems preferences;
+        inherit partition_file_systems volume_file_systems;
+        realizations = {
+          persistence = map persistence_offer received;
+          home = home_offers preferences;
+        };
       };
-      contributions = received;
     };
-  root_steps =
-    arguments: (head (outcome arguments).contributions).value.steps.root;
+  early_phases =
+    arguments: (head (outcome arguments).interface.realization.early).phases;
+  persistence_invocations = arguments: (early_phases arguments).persistence;
   home_persistence = directories: files: {
     persistence = { inherit directories files; };
   };
   key_path = "/home/alice/.config/sops/age/keys.txt";
   key_home = home_persistence [ ".gnupg" ] [ ".config/sops/age/keys.txt" ];
   alice_preferences."desktop.alice" = [ key_home ];
-  receiver_key = contribution: contribution.receiver.key;
-  hierarchy_key = "flavors.(flavor).base.hierarchy";
-  receiver_keys = arguments: map receiver_key (outcome arguments).contributions;
-  start_steps =
+  offered_channels =
     arguments:
     let
-      hierarchy_presence = stated: receiver_key stated == hierarchy_key;
-      inherit (outcome arguments) contributions;
-      hierarchy = head (filter hierarchy_presence contributions);
+      inherit ((outcome arguments).interface) realization;
+      channel_presence = channel: realization.${channel} != [ ];
     in
-    hierarchy.value.steps.start;
-  step_names = arguments: map (step: step.name) (root_steps arguments);
-  step_record = step: {
-    inherit (step) name predecessors;
-    inherit (step.invocation) program;
-    arguments = map (argument: argument.text) step.invocation.arguments;
+    filter channel_presence bind_mount.realizations;
+  start_invocations =
+    arguments: (head (outcome arguments).interface.realization.root).phases.start;
+  argument_texts = invocation: map (argument: argument.text) invocation.arguments;
+  invocation_record = invocation: {
+    inherit (invocation) program;
+    arguments = argument_texts invocation;
   };
-  step_named =
-    name: arguments: head (filter (step: step.name == name) (root_steps arguments));
+  invocation_line =
+    invocation:
+    let
+      texts = argument_texts invocation;
+    in
+    "${baseNameOf invocation.program} ${elemAt texts (length texts - 1)}";
+  persistence_lines =
+    arguments: map invocation_line (persistence_invocations arguments);
+  first_line = arguments: head (persistence_lines arguments);
+  ancestor_lines = path: [
+    "mkdir /mnt-root${path}"
+    "chown /mnt-root${path}"
+    "chmod /mnt-root${path}"
+  ];
   error_place = entry: { inherit (entry) variant path; };
 in
 [
   {
     name =
-      "a bind_mount belongs to the persistence and reaches the initramfs"
-      + " and the hierarchy";
+      "a bind_mount belongs to the persistence and offers the channels early,"
+      + " root and probes of linux";
     outcome = {
       port = bind_mount.port.key;
-      inherit (bind_mount) name;
-      receivers = map (receiver: receiver.key) bind_mount.receivers;
+      inherit (bind_mount) name realizations kernel_interfaces;
     };
     expectation = {
       port = "system.storage.persistence";
       name = "bind_mount";
-      receivers = [
-        "flavors.(flavor).startup.initramfs"
-        "flavors.(flavor).base.hierarchy"
+      realizations = [
+        "early"
+        "root"
+        "probes"
       ];
+      kernel_interfaces = [ "linux" ];
     };
   }
   {
-    name = "a persistence without directories and files yields no step";
-    outcome = root_steps { };
+    name = "a persistence without directories and files yields no invocation";
+    outcome = persistence_invocations { };
     expectation = [ ];
   }
   {
-    name = "a directory is created in the location, behind its mount";
-    outcome = step_record (
-      step_named "persistence /var/lib directory" {
-        directories = [ persisted_directory ];
-      }
-    );
-    expectation = {
-      name = "persistence /var/lib directory";
-      predecessors = [ "mount /persist" ];
-      program = "/coreutils/bin/install";
-      arguments = [
-        "--directory"
-        "--mode=0700"
-        "/mnt-root/persist/var/lib"
-      ];
-    };
-  }
-  {
-    name = "a directory is bound into the root behind its creation";
-    outcome = step_record (
-      step_named "persistence /var/lib" {
-        directories = [ persisted_directory ];
-      }
-    );
-    expectation = {
-      name = "persistence /var/lib";
-      predecessors = [
-        "root"
-        "persistence /var/lib directory"
-        "persistence ancestor /var mode"
-      ];
-      program = "/util-linux/bin/mount";
-      arguments = [
-        "--bind"
-        "--mkdir"
-        "/mnt-root/persist/var/lib"
-        "/mnt-root/var/lib"
-      ];
-    };
-  }
-  {
-    name = "every ancestor of a directory is created, owned and moded alike";
-    outcome = step_names { directories = [ persisted_directory ]; };
-    expectation = [
-      "persistence /var/lib directory"
-      "persistence ancestor /var"
-      "persistence ancestor /var owner"
-      "persistence ancestor /var mode"
-      "persistence /var/lib"
-    ];
-  }
-  {
-    name = "an ancestor takes its owner and mode from the location";
-    outcome = map step_record [
-      (step_named "persistence ancestor /var owner" {
-        directories = [ persisted_directory ];
-      })
-      (step_named "persistence ancestor /var mode" {
-        directories = [ persisted_directory ];
-      })
-    ];
+    name =
+      "a directory is created in the location, its ancestor in the root takes its owner and"
+      + " mode from the location, and the directory is bound into the root";
+    outcome = map invocation_record (persistence_invocations {
+      directories = [ persisted_directory ];
+    });
     expectation = [
       {
-        name = "persistence ancestor /var owner";
-        predecessors = [
-          "persistence ancestor /var"
-          "persistence /var/lib directory"
+        program = "/coreutils/bin/install";
+        arguments = [
+          "--directory"
+          "--mode=0700"
+          "/mnt-root/persist/var/lib"
         ];
+      }
+      {
+        program = "/coreutils/bin/mkdir";
+        arguments = [
+          "--parents"
+          "/mnt-root/var"
+        ];
+      }
+      {
         program = "/coreutils/bin/chown";
         arguments = [
           "--reference=/mnt-root/persist/var"
@@ -196,33 +196,59 @@ in
         ];
       }
       {
-        name = "persistence ancestor /var mode";
-        predecessors = [ "persistence ancestor /var owner" ];
         program = "/coreutils/bin/chmod";
         arguments = [
           "--reference=/mnt-root/persist/var"
           "/mnt-root/var"
         ];
       }
+      {
+        program = "/util-linux/bin/mount";
+        arguments = [
+          "--bind"
+          "--mkdir"
+          "/mnt-root/persist/var/lib"
+          "/mnt-root/var/lib"
+        ];
+      }
     ];
   }
   {
     name = "a file is touched in the location and in the root, then bound";
-    outcome = map step_record [
-      (step_named "persistence /etc/machine-id files" {
-        files = [ persisted_file ];
-      })
-      (step_named "persistence /etc/machine-id" {
-        files = [ persisted_file ];
-      })
-    ];
+    outcome = map invocation_record (persistence_invocations {
+      files = [ persisted_file ];
+    });
     expectation = [
       {
-        name = "persistence /etc/machine-id files";
-        predecessors = [
-          "persistence /etc/machine-id directories"
-          "persistence ancestor /etc mode"
+        program = "/coreutils/bin/install";
+        arguments = [
+          "--directory"
+          "--mode=0755"
+          "/mnt-root/persist/etc"
         ];
+      }
+      {
+        program = "/coreutils/bin/mkdir";
+        arguments = [
+          "--parents"
+          "/mnt-root/etc"
+        ];
+      }
+      {
+        program = "/coreutils/bin/chown";
+        arguments = [
+          "--reference=/mnt-root/persist/etc"
+          "/mnt-root/etc"
+        ];
+      }
+      {
+        program = "/coreutils/bin/chmod";
+        arguments = [
+          "--reference=/mnt-root/persist/etc"
+          "/mnt-root/etc"
+        ];
+      }
+      {
         program = "/coreutils/bin/touch";
         arguments = [
           "/mnt-root/persist/etc/machine-id"
@@ -230,8 +256,6 @@ in
         ];
       }
       {
-        name = "persistence /etc/machine-id";
-        predecessors = [ "persistence /etc/machine-id files" ];
         program = "/util-linux/bin/mount";
         arguments = [
           "--bind"
@@ -242,8 +266,8 @@ in
     ];
   }
   {
-    name = "two persisted paths below one ancestor share its steps";
-    outcome = step_names {
+    name = "two persisted paths below one ancestor share its invocations";
+    outcome = persistence_lines {
       directories = [
         persisted_directory
         {
@@ -254,88 +278,57 @@ in
       ];
     };
     expectation = [
-      "persistence /var/lib directory"
-      "persistence /var/log directory"
-      "persistence ancestor /var"
-      "persistence ancestor /var owner"
-      "persistence ancestor /var mode"
-      "persistence /var/lib"
-      "persistence /var/log"
+      "install /mnt-root/persist/var/lib"
+      "install /mnt-root/persist/var/log"
+    ]
+    ++ ancestor_lines "/var"
+    ++ [
+      "mount /mnt-root/var/lib"
+      "mount /mnt-root/var/log"
     ];
-  }
-  {
-    name = "a location on the root waits for the step root";
-    outcome =
-      (step_record (
-        step_named "persistence /var/lib directory" {
-          directories = [ persisted_directory ];
-          partition_file_systems."system.data".mount_point = "/";
-        }
-      )).predecessors;
-    expectation = [ "root" ];
   }
   {
     name = "a location on the root joins its paths without a second slash";
-    outcome =
-      (step_record (
-        step_named "persistence /var/lib directory" {
-          directories = [ persisted_directory ];
-          partition_file_systems."system.data".mount_point = "/";
-        }
-      )).arguments;
-    expectation = [
-      "--directory"
-      "--mode=0700"
-      "/mnt-root/var/lib"
-    ];
+    outcome = first_line {
+      directories = [ persisted_directory ];
+      partition_file_systems."system.data".mount_point = "/";
+    };
+    expectation = "install /mnt-root/var/lib";
   }
   {
     name = "a subvolume of the file system locates the persistence by its mount";
-    outcome = step_record (
-      step_named "persistence /var/lib directory" {
-        location = partition_location // {
-          subvolume = "keep";
-        };
-        directories = [ persisted_directory ];
-      }
-    );
-    expectation = {
-      name = "persistence /var/lib directory";
-      predecessors = [ "mount /keep" ];
-      program = "/coreutils/bin/install";
-      arguments = [
-        "--directory"
-        "--mode=0700"
-        "/mnt-root/keep/var/lib"
-      ];
+    outcome = first_line {
+      location = partition_location // {
+        subvolume = "keep";
+      };
+      directories = [ persisted_directory ];
     };
+    expectation = "install /mnt-root/keep/var/lib";
   }
   {
     name = "a volume locates the persistence in the file system of the volume";
-    outcome =
-      (step_record (
-        step_named "persistence /var/lib directory" {
-          location = partition_location // {
-            volume = "home";
-          };
-          directories = [ persisted_directory ];
-          partition_file_systems = { };
-          volume_file_systems."system.data.home" = {
-            mount_point = "/home";
-            mount_plan = "initramfs";
-          };
-        }
-      )).predecessors;
-    expectation = [ "mount /home" ];
+    outcome = first_line {
+      location = partition_location // {
+        volume = "home";
+      };
+      directories = [ persisted_directory ];
+      partition_file_systems = { };
+      volume_file_systems."system.data.home" = {
+        mount_point = "/home";
+        mount_stage = "initramfs";
+      };
+    };
+    expectation = "install /mnt-root/home/var/lib";
   }
   {
-    name = "every step of the persistence reaches the initramfs";
-    outcome =
-      map (contribution: contribution.receiver.key)
-        (outcome {
-          directories = [ persisted_directory ];
-        }).contributions;
-    expectation = [ "flavors.(flavor).startup.initramfs" ];
+    name = "every invocation of the persistence reaches the initramfs, beside its probe";
+    outcome = offered_channels {
+      directories = [ persisted_directory ];
+    };
+    expectation = [
+      "early"
+      "probes"
+    ];
   }
   {
     name =
@@ -346,14 +339,14 @@ in
         result = outcome {
           partition_file_systems."system.data" = {
             mount_point = "/persist";
-            mount_plan = "start";
+            mount_stage = "start";
           };
           directories = [ persisted_directory ];
         };
       in
       {
         errors = map error_place result.errors;
-        contributions = result.contributions or [ ];
+        early = result.interface.realization.early or [ ];
       };
     expectation = {
       errors = [
@@ -362,11 +355,13 @@ in
           path = [ "location" ];
         }
       ];
-      contributions = [ ];
+      early = [ ];
     };
   }
   {
-    name = "a location on the root binds in the initramfs whatever the plan of its file system";
+    name =
+      "a location on the root binds in the initramfs whatever the mount stage of its file"
+      + " system";
     outcome =
       (outcome {
         partition_file_systems."system.data".mount_point = "/";
@@ -385,7 +380,7 @@ in
       in
       {
         errors = map error_place result.errors;
-        contributions = result.contributions or [ ];
+        early = result.interface.realization.early or [ ];
       };
     expectation = {
       errors = [
@@ -394,7 +389,7 @@ in
           path = [ "location" ];
         }
       ];
-      contributions = [ ];
+      early = [ ];
     };
   }
   {
@@ -425,7 +420,7 @@ in
       in
       {
         errors = map error_place result.errors;
-        contributions = result.contributions or [ ];
+        early = result.interface.realization.early or [ ];
       };
     expectation = {
       errors = [
@@ -448,17 +443,17 @@ in
           ];
         }
       ];
-      contributions = [ ];
+      early = [ ];
     };
   }
   {
     name = "the home of an account is created in the location as its own";
-    outcome = step_record (
-      step_named "persistence home alice" { preferences = alice_preferences; }
+    outcome = invocation_record (
+      head (persistence_invocations {
+        preferences = alice_preferences;
+      })
     );
     expectation = {
-      name = "persistence home alice";
-      predecessors = [ "mount /persist" ];
       program = "/coreutils/bin/install";
       arguments = [
         "--directory"
@@ -468,137 +463,80 @@ in
     };
   }
   {
-    name = "a directory of a home is created in the location behind the home";
-    outcome = step_record (
-      step_named "persistence /home/alice/.gnupg directory" {
-        preferences = alice_preferences;
-      }
-    );
-    expectation = {
-      name = "persistence /home/alice/.gnupg directory";
-      predecessors = [
-        "mount /persist"
-        "persistence home alice"
-      ];
-      program = "/coreutils/bin/install";
-      arguments = [
-        "--directory"
-        "--mode=0700"
-        "/mnt-root/persist/home/alice/.gnupg"
-      ];
-    };
-  }
-  {
     name = "the paths of a home are kept beside the paths of the machine";
-    outcome = step_names {
+    outcome = persistence_lines {
       directories = [ persisted_directory ];
       preferences = alice_preferences;
     };
     expectation = [
-      "persistence home alice"
-      "persistence /var/lib directory"
-      "persistence /home/alice/.gnupg directory"
-      "persistence /home/alice/.config/sops/age/keys.txt directories"
-      "persistence ancestor /var"
-      "persistence ancestor /var owner"
-      "persistence ancestor /var mode"
-      "persistence ancestor /home"
-      "persistence ancestor /home owner"
-      "persistence ancestor /home mode"
-      "persistence ancestor /home/alice"
-      "persistence ancestor /home/alice owner"
-      "persistence ancestor /home/alice mode"
-      "persistence ancestor /home/alice/.config"
-      "persistence ancestor /home/alice/.config owner"
-      "persistence ancestor /home/alice/.config mode"
-      "persistence ancestor /home/alice/.config/sops"
-      "persistence ancestor /home/alice/.config/sops owner"
-      "persistence ancestor /home/alice/.config/sops mode"
-      "persistence ancestor /home/alice/.config/sops/age"
-      "persistence ancestor /home/alice/.config/sops/age owner"
-      "persistence ancestor /home/alice/.config/sops/age mode"
-      "persistence /var/lib"
-      "persistence /home/alice/.gnupg"
-      "persistence /home/alice/.config/sops/age/keys.txt files"
-      "persistence /home/alice/.config/sops/age/keys.txt"
+      "install /mnt-root/persist/home/alice"
+      "install /mnt-root/persist/var/lib"
+      "install /mnt-root/persist/home/alice/.gnupg"
+      "install /mnt-root/persist/home/alice/.config/sops/age"
+    ]
+    ++ concatMap ancestor_lines [
+      "/var"
+      "/home"
+      "/home/alice"
+      "/home/alice/.config"
+      "/home/alice/.config/sops"
+      "/home/alice/.config/sops/age"
+    ]
+    ++ [
+      "mount /mnt-root/var/lib"
+      "mount /mnt-root/home/alice/.gnupg"
+      "touch /mnt-root${key_path}"
+      "mount /mnt-root${key_path}"
     ];
   }
   {
-    name = "a file of a home is bound like a file of the machine";
-    outcome = step_record (
-      step_named "persistence /home/alice/.config/sops/age/keys.txt" {
-        preferences = alice_preferences;
-      }
-    );
-    expectation = {
-      name = "persistence /home/alice/.config/sops/age/keys.txt";
-      predecessors = [ "persistence ${key_path} files" ];
-      program = "/util-linux/bin/mount";
-      arguments = [
-        "--bind"
-        "/mnt-root/persist/home/alice/.config/sops/age/keys.txt"
-        "/mnt-root/home/alice/.config/sops/age/keys.txt"
-      ];
-    };
-  }
-  {
     name = "a path that one account persists in two flavors is bound once";
-    outcome = step_names {
+    outcome = persistence_lines {
       preferences = {
         "desktop.alice" = [ (home_persistence [ ".gnupg" ] [ ]) ];
         "gaming.alice" = [ (home_persistence [ ".gnupg" ] [ ]) ];
       };
     };
     expectation = [
-      "persistence home alice"
-      "persistence /home/alice/.gnupg directory"
-      "persistence ancestor /home"
-      "persistence ancestor /home owner"
-      "persistence ancestor /home mode"
-      "persistence ancestor /home/alice"
-      "persistence ancestor /home/alice owner"
-      "persistence ancestor /home/alice mode"
-      "persistence /home/alice/.gnupg"
-    ];
+      "install /mnt-root/persist/home/alice"
+      "install /mnt-root/persist/home/alice/.gnupg"
+    ]
+    ++ ancestor_lines "/home"
+    ++ ancestor_lines "/home/alice"
+    ++ [ "mount /mnt-root/home/alice/.gnupg" ];
   }
   {
     name = "a directory below a persisted directory is bound after it";
     outcome =
-      (step_record (
-        step_named "persistence /home/alice/.local/share/mpd" {
+      let
+        lines = persistence_lines {
           preferences."desktop.alice" = [
             (home_persistence
               [
-                ".local/share"
                 ".local/share/mpd"
+                ".local/share"
               ]
               [ ]
             )
           ];
-        }
-      )).predecessors;
+        };
+      in
+      filter (line: builtins.match "mount .*" line != null) lines;
     expectation = [
-      "root"
-      "persistence /home/alice/.local/share/mpd directory"
-      "persistence ancestor /home mode"
-      "persistence ancestor /home/alice mode"
-      "persistence ancestor /home/alice/.local mode"
-      "persistence ancestor /home/alice/.local/share mode"
-      "persistence /home/alice/.local/share"
+      "mount /mnt-root/home/alice/.local/share"
+      "mount /mnt-root/home/alice/.local/share/mpd"
     ];
   }
   {
     name =
       "an account owns its home, the directories above its persisted paths"
-      + " and those paths, in the root and in the location, after the"
-      + " activation";
-    outcome = map step_record (start_steps {
+      + " and those paths, in the root and in the location, at the start"
+      + " of the activation";
+    outcome = map invocation_record (start_invocations {
       preferences = alice_preferences;
     });
     expectation = [
       {
-        name = "persistence owner alice";
-        predecessors = [ "activation" ];
         program = "/coreutils/bin/chown";
         arguments = [
           "--no-dereference"
@@ -621,13 +559,12 @@ in
   }
   {
     name = "a location on the root names every path of an owner once";
-    outcome =
-      (head (
-        map step_record (start_steps {
-          preferences."desktop.alice" = [ (home_persistence [ ".gnupg" ] [ ]) ];
-          partition_file_systems."system.data".mount_point = "/";
-        })
-      )).arguments;
+    outcome = argument_texts (
+      head (start_invocations {
+        preferences."desktop.alice" = [ (home_persistence [ ".gnupg" ] [ ]) ];
+        partition_file_systems."system.data".mount_point = "/";
+      })
+    );
     expectation = [
       "--no-dereference"
       "alice:"
@@ -637,57 +574,57 @@ in
   }
   {
     name = "every account that persists a path owns it, and no other account";
-    outcome = map (step: step.name) (start_steps {
-      preferences = {
-        "desktop.alice" = [ key_home ];
-        "desktop.bob" = [ (home_persistence [ ] [ ]) ];
-        "desktop.carol" = [ (home_persistence [ "Music" ] [ ]) ];
-      };
-    });
+    outcome =
+      map (invocation: elemAt (argument_texts invocation) 1)
+        (start_invocations {
+          preferences = {
+            "desktop.alice" = [ key_home ];
+            "desktop.bob" = [ (home_persistence [ ] [ ]) ];
+            "desktop.carol" = [ (home_persistence [ "Music" ] [ ]) ];
+          };
+        });
     expectation = [
-      "persistence owner alice"
-      "persistence owner carol"
+      "alice:"
+      "carol:"
     ];
   }
   {
     name = "a role with an entry of its own persists the paths of the account it serves";
-    outcome =
-      (step_named "persistence home alice" {
-        preferences."desktop.alice.brave" = [ key_home ];
-      }).name;
-    expectation = "persistence home alice";
+    outcome = first_line {
+      preferences."desktop.alice.brave" = [ key_home ];
+    };
+    expectation = "install /mnt-root/persist/home/alice";
   }
   {
-    name = "a persistence without paths of a home leaves the hierarchy alone";
-    outcome = receiver_keys {
+    name = "a persistence without paths of a home leaves the root alone";
+    outcome = offered_channels {
       directories = [ persisted_directory ];
       preferences."desktop.bob" = [ (home_persistence [ ] [ ]) ];
     };
-    expectation = [ "flavors.(flavor).startup.initramfs" ];
+    expectation = [
+      "early"
+      "probes"
+    ];
   }
   {
     name = "a directory another port hands the persistence is bound like its own";
-    outcome = step_names {
+    outcome = persistence_lines {
       directories = [ ];
       received = [ { directories = [ persisted_directory ]; } ];
     };
     expectation = [
-      "persistence /var/lib directory"
-      "persistence ancestor /var"
-      "persistence ancestor /var owner"
-      "persistence ancestor /var mode"
-      "persistence /var/lib"
-    ];
+      "install /mnt-root/persist/var/lib"
+    ]
+    ++ ancestor_lines "/var"
+    ++ [ "mount /mnt-root/var/lib" ];
   }
   {
     name = "a directory of the machine that names its owner belongs to that account";
-    outcome = map step_record (start_steps {
+    outcome = map invocation_record (start_invocations {
       directories = [ checkout_directory ];
     });
     expectation = [
       {
-        name = "persistence owner dave";
-        predecessors = [ "activation" ];
         program = "/coreutils/bin/chown";
         arguments = [
           "--no-dereference"

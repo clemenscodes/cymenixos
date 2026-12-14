@@ -1,4 +1,5 @@
 {
+  board_image,
   callPackage,
   cbfstool,
   dropbear,
@@ -10,16 +11,20 @@
   stdenvNoCC,
 }:
 let
-  configuration = ./foreign_code/w541_configuration;
+  configuration = callPackage ./board_configuration {
+    configuration_source = ./foreign_code/w541_configuration;
+  };
   system = lib.recursiveUpdate emulation.system {
     hardware.firmware.flash = {
       adapter = "coreboot";
-      rescue.authorized_keys = [
-        (builtins.readFile ./foreign_code/owner_key.pub)
-      ];
       signature.public_keys = [ "${./foreign_code/card_public.gpg}" ];
-      menu.password_hash = "grub.pbkdf2.sha512.10000.AA.BB";
-      protection.configuration = "${configuration}";
+      adapters.coreboot = {
+        rescue.authorized_keys = [
+          (builtins.readFile ./foreign_code/owner_key.pub)
+        ];
+        menu.password_hash = "grub.pbkdf2.sha512.10000.AA.BB";
+        protection.configuration = "${configuration}";
+      };
     };
   };
   machine = platform.machine {
@@ -31,7 +36,6 @@ let
   };
   flash =
     (emulation.machine_outcome machine).interfaces."system.hardware.firmware.flash";
-  board_image = ../../../../src/adapter/system/hardware/firmware/flash/coreboot/board_image;
   board = callPackage board_image { inherit configuration; };
   locked_board = callPackage board_image {
     inherit configuration;
@@ -65,7 +69,7 @@ stdenvNoCC.mkDerivation {
       exit 1
     fi
     layout=$(cbfstool ${board} layout -w | grep "^'BIOS'")
-    if [ "$layout" != "'BIOS' (read-only, size 8388608, offset 4194304)" ]; then
+    if [ "$layout" != "'BIOS' (read-only, size 12386304, offset 196608)" ]; then
       echo "error: flash_protection: the BIOS of the board is $layout" >&2
       exit 1
     fi
@@ -75,6 +79,7 @@ stdenvNoCC.mkDerivation {
     dropbearkey -t ed25519 -f host_key
     cp ${board} saved.rom
     chmod u+w saved.rom
+    dd if=${./foreign_code/w541_descriptor} of=saved.rom conv=notrunc status=none
     cbfstool saved.rom add -f board_configuration -n marker -t raw
     ${lib.getExe flash.writer} saved.rom flash.rom host_key
     if cbfstool flash.rom print | grep --quiet '^marker '; then
@@ -89,7 +94,8 @@ stdenvNoCC.mkDerivation {
         echo "error: flash_protection: rescue/$name of the flash is empty" >&2
         exit 1
       fi
-      if ! gpg --batch --verify "rescue-$name.sig" "rescue-$name" 2> /dev/null; then
+      if ! gpg --batch --verify "rescue-$name.sig" "rescue-$name" 2> "verification-$name.log"; then
+        cat "verification-$name.log" >&2
         echo "error: flash_protection: rescue/$name.sig does not verify rescue/$name" >&2
         exit 1
       fi

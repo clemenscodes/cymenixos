@@ -10,7 +10,7 @@ their own `src`, as a real machine brings the adapter of its model with the modu
 and its keyboard need early, and the flavor is the flavor of real hardware, with `linux_pam` as
 its stack of authentication, since `login` needs the service of the login. The gate types
 `/run/installation/modules`, `/run/installation/install --overwrite cymenixos-target`,
-`/run/installation/plan` and `/run/installation/boot_entry`; the boot entry `cymenixos` must
+`/run/installation/storage_report` and `/run/installation/boot_entry`; the boot entry `cymenixos` must
 appear, and the target must then boot alone through OVMF to its login prompt. Without `atkbd` in
 the model, `modules` names it as missing and nothing is written. `usb_installation_image` builds
 the stick of real hardware for the same machine.

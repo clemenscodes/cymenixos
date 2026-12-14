@@ -1,17 +1,20 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
   inherit (builtins)
     concatMap
     concatStringsSep
     dirOf
+    elemAt
     filter
     foldl'
+    genList
     hashString
     head
+    length
     ;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     structure
@@ -41,7 +44,7 @@ let
   keepalive_lines =
     peer:
     let
-      inherit (peer.keepalive) interval;
+      interval = peer.keepalive_interval;
     in
     optional (interval != null)
       "PersistentKeepalive = ${toString (interval.milliseconds / 1000)}";
@@ -55,15 +58,6 @@ let
       ]
       ++ keepalive_lines peer
     );
-  preshared_lines =
-    peer:
-    let
-      inherit (peer) preshared_key_file;
-      peer_setting = "${wg} set %i peer ${peer.public_key}";
-    in
-    optional (
-      preshared_key_file != null
-    ) "PostUp = ${peer_setting} preshared-key ${preshared_key_file}";
   address_line = address: "Address = ${address}";
   endpoint_presence = peer: peer.endpoint != null;
   pin_name = peer: "pin_endpoint_${hashString "sha256" peer.public_key}";
@@ -86,9 +80,6 @@ let
     refresh = field duration { default = refresh_default; };
     retry = field duration { default = retry_default; };
   };
-  keepalive_structure = structure "wg_quick keepalive" {
-    interval = field (type.option duration) { default = null; };
-  };
   endpoint_structure = structure "wg_quick endpoint" {
     name = field type.text { };
     port = field type.integer { };
@@ -96,15 +87,14 @@ let
   };
   peer_structure = structure "wg_quick peer" {
     public_key = field type.text { };
-    preshared_key_file = field (type.option type.text) { default = null; };
+    preshared_key = field (type.option cymenixos.secrets.structures.secret) {
+      default = null;
+    };
     allowed_addresses = list_field type.text;
-    keepalive = field keepalive_structure { default = { }; };
+    keepalive_interval = field (type.option duration) { default = null; };
     endpoint = field (type.option endpoint_structure) { default = null; };
   };
   retry_interval = peer: peer.endpoint.intervals.retry.milliseconds;
-  listen_structure = structure "wg_quick listen" {
-    port = field (type.option type.integer) { default = null; };
-  };
   option_line = value: key: optional (value != null) "${key} = ${toString value}";
   name_server_error = cymenixos.error.mismatch.type {
     path = [ "name_servers" ];
@@ -115,16 +105,26 @@ in
 adapter {
   port = ports.flavors.network.tunnels;
   name = "wg_quick";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.base.hierarchy
-    ports.flavors.network.protection.firewall
+  dependencies.secrets = type.required_map (
+    type.adapter ports.flavors.security.secrets
+  );
+  dependencies.realizations = {
+    name_resolution = type.realizations "name_resolution" channels.name_resolution;
+  };
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "probes"
+    "services"
+    "root"
+    "firewall"
+    "secrets"
   ];
+  required_realizations = [ "root" ];
   settings = structure "wg_quick" {
     routing_table = field type.text { default = "off"; };
-    private_key_file = field type.text { };
+    private_key = field cymenixos.secrets.structures.secret { };
     peers = list_field peer_structure;
-    listen = field listen_structure { default = { }; };
+    listening_port = field (type.option type.integer) { default = null; };
     firewall_mark = field (type.option type.integer) { default = null; };
   };
   implementation =
@@ -135,15 +135,16 @@ adapter {
       ...
     }:
     let
-      inherit (settings) peers private_key_file;
+      inherit (settings) peers;
       inherit (node)
         addresses
         interface_name
         routes
         ;
       configuration_path = "/etc/wireguard/${interface_name}.conf";
-      inherit (dependencies) name_resolution;
-      listen_port = settings.listen.port;
+      resolution_offers = dependencies.realizations.name_resolution;
+      resolution_directory = offer: dirOf offer.value.resolvconf_program;
+      listen_port = settings.listening_port;
       name_server_text = concatStringsSep ", " node.name_servers;
       interface_lines = concatStringsSep "\n" (
         map address_line addresses
@@ -152,24 +153,58 @@ adapter {
         ++ option_line settings.firewall_mark "FwMark"
         ++ optional (node.name_servers != [ ]) "DNS = ${name_server_text}"
       );
-      resolution_directories = optional (name_resolution != null) (
-        dirOf name_resolution.record_program
-      );
+      resolution_directories = map resolution_directory resolution_offers;
       path_line = directory: "PATH=\"$PATH:${directory}\"\n";
       resolution_path_text = concatStringsSep "" (
         map path_line resolution_directories
       );
-      resolution_absence = node.name_servers != [ ] && name_resolution == null;
+      resolution_absence = node.name_servers != [ ] && resolution_offers == [ ];
       listen_opening = {
         protocol = "user_datagram_protocol";
         port = listen_port;
       };
-      firewall_contributions = optional (listen_port != null) (
-        contribution ports.flavors.network.protection.firewall {
-          openings = [ listen_opening ];
-        }
-      );
-      preshared_entries = concatMap preshared_lines peers;
+      firewall_realizations = optional (listen_port != null) {
+        openings = [ listen_opening ];
+      };
+      secret_directory = "tunnels/${interface_name}";
+      secret_reading =
+        path: name: source:
+        cymenixos.secrets.reading {
+          placements = dependencies.secrets;
+          path = [
+            "adapters"
+            "wg_quick"
+          ]
+          ++ path;
+          inherit name source;
+        };
+      private_key_reading = secret_reading [
+        "private_key"
+      ] "${secret_directory}/private_key" settings.private_key;
+      peer_positions = genList (position: position) (length peers);
+      preshared_presence = position: (elemAt peers position).preshared_key != null;
+      preshared_positions = filter preshared_presence peer_positions;
+      preshared_reading =
+        position:
+        secret_reading
+          [
+            "peers"
+            (toString position)
+            "preshared_key"
+          ]
+          "${secret_directory}/peers/${toString position}/preshared_key"
+          (elemAt peers position).preshared_key;
+      preshared_line =
+        position:
+        "PostUp = ${wg} set %i peer ${(elemAt peers position).public_key} "
+        + "preshared-key ${(preshared_reading position).path}";
+      tunnel_readings = [
+        private_key_reading
+      ]
+      ++ map preshared_reading preshared_positions;
+      tunnel_secrets = map (reading: reading.offer) tunnel_readings;
+      secret_errors = concatMap (reading: reading.errors) tunnel_readings;
+      preshared_entries = map preshared_line preshared_positions;
       post_up_entries = preshared_entries ++ map route_line routes;
       post_up_lines = concatStringsSep "\n" post_up_entries;
       peer_lines = concatStringsSep "\n\n" (map peer_line peers);
@@ -177,7 +212,7 @@ adapter {
         [Interface]
         ${interface_lines}
         Table = ${settings.routing_table}
-        PostUp = ${wg} set %i private-key ${private_key_file}
+        PostUp = ${wg} set %i private-key ${private_key_reading.path}
         ${post_up_lines}
 
         ${peer_lines}
@@ -239,30 +274,41 @@ adapter {
           done
         '';
       };
+      tunnel_probe = cymenixos.linux.probe {
+        name = "tunnel_${interface_name}";
+        expectation = "${interface_name} present";
+        text = "test -d /sys/class/net/${interface_name}";
+      };
     in
     {
-      errors = optional resolution_absence name_server_error;
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = [
-            {
-              name = "tunnel_${interface_name}";
-              log.name = "tunnel_${interface_name}";
-              invocation = process.invocation service_path [ ];
-            }
-          ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ wireguard-tools ];
-          configuration_files = [
-            {
-              path = configuration_path;
-              source = "${configuration}";
-              mode = "0600";
-            }
-          ];
-        })
-      ]
-      ++ firewall_contributions;
+      errors = optional resolution_absence name_server_error ++ secret_errors;
+      interface.realization = {
+        probes = [ { probes = [ tunnel_probe ]; } ];
+        secrets = [ { secrets = tunnel_secrets; } ];
+        services = [
+          {
+            services = [
+              {
+                name = "tunnel_${interface_name}";
+                log.name = "tunnel_${interface_name}";
+                invocation = process.invocation service_path [ ];
+              }
+            ];
+          }
+        ];
+        root = [
+          {
+            programs = [ wireguard-tools ];
+            configuration_files = [
+              {
+                path = configuration_path;
+                source = "${configuration}";
+                mode = "0600";
+              }
+            ];
+          }
+        ];
+        firewall = firewall_realizations;
+      };
     };
 }

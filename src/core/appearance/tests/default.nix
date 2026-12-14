@@ -103,13 +103,12 @@ let
     builder = "/bin/sh";
   };
   font_exception = {
-    presence = null;
     family = null;
     size = null;
   };
   font_features = {
-    ligatures = "presence";
-    icons = "absence";
+    ligatures = true;
+    icons = false;
   };
   empty_exception = filling {
     type = structures.exception;
@@ -224,14 +223,14 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a feature of a font is a presence, never a boolean";
+    name = "a feature of a font is a boolean, never a presence";
     outcome = errors structures.font {
       family = "Iosevka";
       size = 12;
       package = font_package;
       file = "/fonts/iosevka/Iosevka-Regular.ttf";
       features = font_features // {
-        ligatures = true;
+        ligatures = "presence";
       };
     };
     expectation = [ "type_mismatch" ];
@@ -242,23 +241,23 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "an exception declines the theme by its absence";
-    outcome = exception_errors { theme.presence = "absence"; };
+    name = "an exception declines the theme by its absence, null";
+    outcome = exception_errors { theme = null; };
     expectation = [ ];
   }
   {
-    name = "an exception declines a font and the cursor by their absence";
+    name = "an exception declines a font, the cursor and the icons by their absence, null";
     outcome = exception_errors {
-      fonts.monospace.presence = "absence";
-      cursor.presence = "absence";
-      icons.presence = "absence";
+      fonts.monospace = null;
+      cursor = null;
+      icons = null;
     };
     expectation = [ ];
   }
   {
-    name = "the presence of an exception is a presence, never a boolean";
-    outcome = exception_errors { theme.presence = false; };
-    expectation = [ "type_mismatch" ];
+    name = "an exception knows no field presence, since its absence is null";
+    outcome = exception_errors { theme.presence = "absence"; };
+    expectation = [ "field_excess" ];
   }
   {
     name = "an exception states the corner radius of the theme";
@@ -289,12 +288,10 @@ in
     };
     expectation = {
       cursor = {
-        presence = null;
         name = null;
         size = null;
       };
       icons = {
-        presence = null;
         name = null;
       };
       fonts = {
@@ -304,7 +301,6 @@ in
         serif = font_exception;
       };
       theme = {
-        presence = null;
         name = null;
         mode = null;
         shape.corner_radius = null;
@@ -443,5 +439,30 @@ in
       null
       null
     ];
+  }
+  {
+    name = "the nearest color is the name whose channels come closest";
+    outcome = core.appearance.nearest_color {
+      blue = "#3584e4";
+      red = "#e62d42";
+      slate = "#6f8396";
+    } "#8aadf4";
+    expectation = "blue";
+  }
+  {
+    name = "an exact color is its own nearest color, in capitals as well";
+    outcome = core.appearance.nearest_color {
+      blue = "#3584E4";
+      red = "#e62d42";
+    } "#E62D42";
+    expectation = "red";
+  }
+  {
+    name = "the first name in order is the nearest of two equally close colors";
+    outcome = core.appearance.nearest_color {
+      dark = "#000000";
+      light = "#202020";
+    } "#101010";
+    expectation = "dark";
   }
 ]

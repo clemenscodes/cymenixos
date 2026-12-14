@@ -1,5 +1,7 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (builtins)
     concatStringsSep
     filter
@@ -19,14 +21,13 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
     type
     ;
   inherit (ports.flavors.display) portals;
-  inherit (portals.reception.structure.fields) backends;
+  inherit (channels.portals.fields) backends;
   inherit (structure) field;
   backend_line =
     interface: backend_names:
@@ -58,29 +59,28 @@ let
     path = "/etc/xdg/xdg-desktop-portal/${file_name}";
     source = "${writeText file_name (preference_text file_backends)}";
   };
-  openings = type.enumeration [
-    "application"
-    "portal"
-  ];
-  opening_variable = {
-    name = "NIXOS_XDG_OPEN_USE_PORTAL";
-    value = "1";
-  };
 in
 adapter {
   port = portals;
   name = "xdg_desktop_portal";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.portals = type.realizations "portals" channels.portals;
+  realizations = [ "root" ];
+  required_realizations = [ "root" ];
   settings = structure "xdg_desktop_portal" {
     frontend = field type.derivation { default = xdg-desktop-portal; };
     inherit backends;
-    opening = field openings { default = "application"; };
   };
   implementation =
-    { settings, contributions, ... }:
+    {
+      settings,
+      dependencies,
+      ...
+    }:
     let
-      portal_opening = settings.opening == "portal";
-      received_backends = contribution.values [ "backends" ] contributions;
+      offers = dependencies.realizations.portals;
+      receptions = cymenixos.linux.offer_values offers;
+      received_backends = field_values [ "backends" ] receptions;
       all_backends = unique (settings.backends ++ received_backends);
       desktop_backend = backend: backend.desktop != null;
       generic_backend = backend: backend.desktop == null;
@@ -102,12 +102,11 @@ adapter {
       backend_packages = unique (map backend_package all_backends);
     in
     {
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
+      interface.realization.root = [
+        {
           programs = [ settings.frontend ] ++ backend_packages;
           inherit configuration_files;
-          session_variables = optional portal_opening opening_variable;
-        })
+        }
       ];
     };
 }

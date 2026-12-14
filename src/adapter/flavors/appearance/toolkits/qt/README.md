@@ -15,9 +15,9 @@ keeps the palette or the font of Qt itself.
 Its setting `style`, none by default, is the style of every program of Qt, such as `kvantum`,
 Kvantum in the theme it brings itself, since the format of a theme of Kvantum takes more than the
 colors of a palette; `QT_STYLE_OVERRIDE` names it as well. Without a style, Qt draws its own. Its
-setting `window_decoration`, none by default, is `absence` where the compositor decorates the
+setting `window_decoration`, none by default, is false where the compositor decorates the
 windows and no program of Qt draws a decoration of its own, through
-`QT_WAYLAND_DISABLE_WINDOWDECORATION`, or `presence`, where every program keeps the decoration Qt
+`QT_WAYLAND_DISABLE_WINDOWDECORATION`, or true, where every program keeps the decoration Qt
 draws, as it does without the setting.
 
 The variables of the session select qt5ct as the platform theme and scale by the screen, and where
@@ -25,3 +25,7 @@ the user has a desktop, `QT_QPA_PLATFORM` prefers the protocol of its display: W
 its fallback, or X11 alone. The user gains the plugins of Kvantum for both versions, qt5ct, qt6ct
 and the plugins of Wayland for both versions, which Qt finds beside the programs of the profile of
 its user.
+
+It is built for the interface `linux` of the system, which it states in its `kernel_interfaces`, and
+offers its realization in the channel `home` of that interface, each a list of values in the
+structure of its channel.

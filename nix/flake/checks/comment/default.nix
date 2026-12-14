@@ -9,11 +9,25 @@
 let
   inherit (builtins) concatStringsSep readFile;
   inherit (python3Packages) tree-sitter tree-sitter-grammars;
+  capsule_grammar =
+    grammar:
+    grammar.overrideAttrs (previous: {
+      postPatch = (previous.postPatch or "") + ''
+        integer_text='PyLong_FromVoidPtr(\(.*\)());'
+        capsule_text='PyCapsule_New(\1(), "tree_sitter.Language", NULL);'
+        for binding in */binding.c; do
+          sed "s/$integer_text/$capsule_text/" "$binding" > binding.c.new
+          rm "$binding"
+          mv binding.c.new "$binding"
+          grep --quiet PyCapsule_New "$binding"
+        done
+      '';
+    });
   libraries = [
     tree-sitter
-    tree-sitter-grammars.tree-sitter-bash
-    tree-sitter-grammars.tree-sitter-nix
-    tree-sitter-grammars.tree-sitter-rust
+    (capsule_grammar tree-sitter-grammars.tree-sitter-bash)
+    (capsule_grammar tree-sitter-grammars.tree-sitter-nix)
+    (capsule_grammar tree-sitter-grammars.tree-sitter-rust)
   ];
   comment_search = writers.writePython3Bin "comment-search" {
     inherit libraries;

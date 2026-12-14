@@ -9,7 +9,7 @@ let
     ;
 in
 port {
-  adapters = cardinality.required;
+  adapters = cardinality.optional;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.machine_marker ];
   settings = structure "host name" {

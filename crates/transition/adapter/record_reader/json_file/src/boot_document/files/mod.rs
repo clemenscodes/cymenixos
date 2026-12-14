@@ -1,6 +1,6 @@
 use serde::Deserialize;
-use transition_application::boot_record::files::Files;
-use transition_application::boot_record::files::parts::FilesParts;
+use transition_application::boot::record::files::Files;
+use transition_application::boot::record::files::parts::FilesParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]

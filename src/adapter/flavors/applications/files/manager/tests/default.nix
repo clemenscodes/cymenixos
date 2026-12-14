@@ -32,8 +32,8 @@ in
 [
   {
     name = "the manager of files of a flavor is an option";
-    outcome = manager.presence.name;
-    expectation = "option";
+    outcome = manager.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the manager of files needs an activation";
@@ -70,9 +70,14 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "an application of the manager has no desktop entry by default";
-    outcome = interface.application.desktop_entry;
-    expectation = null;
+    name = "an application of the manager knows no desktop entry";
+    outcome = errors {
+      application = {
+        command = "yazi";
+        desktop_entry = "yazi.desktop";
+      };
+    };
+    expectation = [ "field_excess" ];
   }
   {
     name = "an application of the manager opens no media type by default";
@@ -80,7 +85,7 @@ in
     expectation = [ ];
   }
   {
-    name = "the manager reads the directories and the theme of the person";
+    name = "the manager reads the directories and the theme of the account";
     outcome = attrNames manager.dependencies;
     expectation = [
       "directories"
@@ -99,8 +104,8 @@ in
     };
     expectation = {
       listing = {
-        hidden_files = "concealment";
-        link_targets = "display";
+        hidden_files = false;
+        link_targets = true;
       };
       deletion = "trash";
       shell.binding = null;

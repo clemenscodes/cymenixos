@@ -3,11 +3,13 @@ let
   inherit (cymenixos)
     cost
     filling
-    presence
     type
     ;
   inherit (builtins) attrNames;
   inherit (cymenixos.tree.ports.flavors.applications.documents) viewer;
+  inherit (cymenixos.tree.nodes."flavors/applications/documents/viewer".adapters)
+    zathura
+    ;
   filled_interface = filling {
     type = viewer.interface;
     value.application.command = "tool";
@@ -39,8 +41,8 @@ in
   }
   {
     name = "a flavor may leave out the viewer of documents";
-    outcome = viewer.presence;
-    expectation = presence.option;
+    outcome = viewer.adapters.name;
+    expectation = "list";
   }
   {
     name = "the viewers of documents are a list of adapters with their default and their exception";
@@ -60,18 +62,20 @@ in
     };
   }
   {
-    name = "the viewers of documents read the theme, the monospace font and the editors";
+    name = "the viewers read the theme and the monospace font, and zathura the editors";
     outcome = {
       theme =
         viewer.dependencies.theme == type.option (type.adapter appearance.theme);
       monospace =
         viewer.dependencies.fonts.monospace
         == type.option (type.adapter appearance.fonts.monospace);
-      editors = viewer.dependencies.editors == type.map (type.adapter editors);
+      port_editors = viewer.dependencies ? editors;
+      editors = zathura.dependencies.editors == type.map (type.adapter editors);
     };
     expectation = {
       theme = true;
       monospace = true;
+      port_editors = false;
       editors = true;
     };
   }
@@ -106,12 +110,13 @@ in
   {
     name = "the viewer of documents states its command and nothing else by default";
     outcome = filled_interface;
-    expectation.default = false;
-    expectation.application = {
-      command = "tool";
-      desktop_entry = null;
-      media_types = [ ];
-      window_class = null;
+    expectation = {
+      default_selection = false;
+      aliases = { };
+      application = {
+        command = "tool";
+        media_types = [ ];
+      };
     };
   }
   {

@@ -1,6 +1,9 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling;
+  inherit (cymenixos) filling;
   inherit (builtins)
     storeDir
     filter
@@ -12,12 +15,10 @@ let
     ;
   inherit (cymenixos.ports.flavors.applications) mail;
   inherit (cymenixos.packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     entry_paths
     file_source
-    implementation_values
     second_capture
     program_names
     ;
@@ -40,7 +41,7 @@ let
     display_name = "Alice";
     login = {
       name = "alice";
-      password_file = "/run/secrets/mail";
+      password = fixture.secret;
     };
     servers = {
       submission.host = "smtp.example.com";
@@ -74,20 +75,22 @@ let
     work = work_account;
   };
   default_assembly = synchronization { };
-  inherit (default_assembly) contributions interface;
+  inherit (default_assembly) interface;
+  homes = default_assembly.realization.home;
   account_filling =
     _: value:
     filling {
       type = mail.accounts.settings;
       inherit value;
     };
-  text_contributions =
+  text_interface =
     {
       node ? { },
       accounts ? {
         default_account = "private";
         private = private_account;
       },
+      notifications ? null,
     }:
     let
       inherit (accounts) default_account;
@@ -97,9 +100,13 @@ let
           type = mail.synchronization.settings;
           value = node;
         };
-        dependencies.accounts = {
-          entries = mapAttrs account_filling account_entries;
-          settings = { inherit default_account; };
+        dependencies = {
+          accounts = {
+            entries = mapAttrs account_filling account_entries;
+            settings = { inherit default_account; };
+          };
+          inherit notifications;
+          secrets = fixture.secret_placements;
         };
         entries = {
           user = "alice";
@@ -107,12 +114,13 @@ let
         };
       };
     in
-    implementation_values outcome;
-  synchronization_text = file_source ".config/isyncrc" (text_contributions { });
+    outcome.interface;
+  text_homes = arguments: (text_interface arguments).realization.home;
+  synchronization_text = file_source ".config/isyncrc" (text_homes { });
   password_command = head (
     match ".*\nPassCmd \"([^\n]*)\"\n.*" synchronization_text
   );
-  double_contributions =
+  double_homes =
     default_account:
     let
       accounts = double_accounts default_account;
@@ -120,7 +128,7 @@ let
     (synchronization {
       inherit accounts;
       node = inbox_push;
-    }).contributions;
+    }).realization.home;
   inbox_push.push.folders = [ "Inbox" ];
   arrival_notification.push = inbox_push.push // {
     notification = {
@@ -144,9 +152,9 @@ let
       };
     };
   };
-  starttls_contributions =
+  starttls_homes =
     node:
-    text_contributions {
+    text_homes {
       inherit node;
       accounts = {
         default_account = "private";
@@ -156,34 +164,38 @@ let
   isync_path = ".config/isyncrc";
   watch_path = ".config/imapnotify/imapnotify-alice-example.com-config.json";
   watch_configuration =
-    stated_contributions:
-    fromJSON (
-      unsafeDiscardStringContext (file_source watch_path stated_contributions)
-    );
+    stated_homes:
+    fromJSON (unsafeDiscardStringContext (file_source watch_path stated_homes));
   arrival_program =
     node:
-    (watch_configuration (text_contributions {
+    (watch_configuration (text_homes {
       inherit node;
     })).onNewMailPost;
+  center.sender = "/bin/notify-send";
+  center_arrival_program =
+    node:
+    (watch_configuration (text_homes {
+      inherit node;
+      notifications = center;
+    })).onNewMailPost;
   service_names =
-    stated_contributions:
+    stated_homes:
     map entry_name (
-      contribution.values [
+      cymenixos.linux.field_values [
         "session"
         "services"
         "login"
-      ] stated_contributions
+      ] stated_homes
     );
-  double_text_contributions =
+  double_text_homes =
     default_account:
     let
       accounts = double_accounts default_account;
     in
-    text_contributions { inherit accounts; };
-  msmtp_pattern = "/nix/store/[a-z0-9]+-msmtp-[0-9.]+/bin/msmtp";
+    text_homes { inherit accounts; };
   entry_name = entry: entry.name;
   entry_value = entry: entry.value;
-  persistent_paths = contribution.values [
+  persistent_paths = cymenixos.linux.field_values [
     "persistence"
     "directories"
   ];
@@ -194,25 +206,24 @@ let
     in
     map (directory: directory.path) (filter private_presence directories);
   file_value =
-    path: pattern: stated_contributions:
+    path: pattern: stated_homes:
     let
-      text = file_source path stated_contributions;
+      text = file_source path stated_homes;
     in
     second_capture (match "(.*\n)?${pattern}(\n.*)?" text);
   service_pause = node: match ".*sleep ([0-9]+)\n.*" (service_program node);
   index_path = ".config/notmuch/default/config";
-  submission_path = ".config/msmtp/config";
   service_program =
     node:
     let
       services =
-        contribution.values
+        cymenixos.linux.field_values
           [
             "session"
             "services"
             "login"
           ]
-          (text_contributions {
+          (text_homes {
             inherit node;
           });
     in
@@ -226,15 +237,14 @@ in
   }
   {
     name = "the configuration of isync in the machine is the text of its implementation";
-    outcome = file_source ".config/isyncrc" contributions;
+    outcome = file_source ".config/isyncrc" homes;
     expectation = "${writeText "isyncrc" synchronization_text}";
   }
   {
     name = "isync places its configuration in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [
       ".config/isyncrc"
-      ".config/msmtp/config"
       ".config/notmuch/default/config"
     ];
   }
@@ -242,23 +252,22 @@ in
     name = "isync places a watch of every account where the port pushes folders";
     outcome =
       entry_paths "files"
-        (synchronization { node = inbox_push; }).contributions;
+        (synchronization { node = inbox_push; }).realization.home;
     expectation = [
       ".config/isyncrc"
-      ".config/msmtp/config"
       ".config/notmuch/default/config"
       watch_path
     ];
   }
   {
     name = "isync watches no folder and starts only the synchronization by default";
-    outcome = service_names contributions;
+    outcome = service_names homes;
     expectation = [ "mail_synchronization" ];
   }
   {
     name = "the watch of isync waits on the folders the port pushes";
     outcome =
-      (watch_configuration (text_contributions {
+      (watch_configuration (text_homes {
         node = inbox_push;
       })).boxes;
     expectation = [ "Inbox" ];
@@ -266,7 +275,7 @@ in
   {
     name = "the watch of isync verifies the certificate of its server";
     outcome =
-      (watch_configuration (text_contributions {
+      (watch_configuration (text_homes {
         node = inbox_push;
       })).tlsOptions;
     expectation = {
@@ -276,7 +285,7 @@ in
   }
   {
     name = "the watch of isync turns on TLS through STARTTLS where the server asks for it";
-    outcome = (watch_configuration (starttls_contributions inbox_push)).tlsOptions;
+    outcome = (watch_configuration (starttls_homes inbox_push)).tlsOptions;
     expectation = {
       rejectUnauthorized = true;
       starttls = true;
@@ -288,89 +297,84 @@ in
     expectation = null;
   }
   {
-    name = "isync notifies the desktop of an arrival with the declared texts";
+    name = "isync notifies an arrival through the sender of the center of the notifications";
     outcome =
-      match ".*\nnotify-send Mail 'Mail received'\n.*" (
-        arrival_program arrival_notification
+      match ".*\n/bin/notify-send Mail 'Mail received'\n.*" (
+        center_arrival_program arrival_notification
       ) != null;
     expectation = true;
   }
   {
-    name = "isync retrieves over IMAPS and submits over implicit TLS by default";
+    name = "isync beside a center of the notifications announces nothing to the panel";
+    outcome =
+      (text_interface {
+        node = arrival_notification;
+        notifications = center;
+      }).announcement;
+    expectation = null;
+  }
+  {
+    name = "isync without a center sends nothing itself and lets the panel announce the arrival";
     outcome = {
-      retrieval = file_value isync_path "TLSType ([^\n]*)" (text_contributions { });
-      submission = file_value submission_path "tls_starttls ([^\n]*)" (
-        text_contributions { }
-      );
+      sender = match ".*notify-send.*" (arrival_program arrival_notification);
+      inherit (text_interface { node = arrival_notification; }) announcement;
     };
     expectation = {
-      retrieval = "IMAPS";
-      submission = "off";
+      sender = null;
+      announcement = {
+        summary = "Mail";
+        body = "Mail received";
+      };
     };
+  }
+  {
+    name = "isync gives the panel its mailbox directory through its interface";
+    outcome = (text_interface { }).mailbox_directory;
+    expectation = ".local/share/mail";
+  }
+  {
+    name = "isync retrieves over IMAPS by default";
+    outcome = file_value isync_path "TLSType ([^\n]*)" (text_homes { });
+    expectation = "IMAPS";
   }
   {
     name = "isync turns on TLS through STARTTLS for a server of STARTTLS";
     outcome = {
-      retrieval = file_value isync_path "TLSType ([^\n]*)" (
-        starttls_contributions { }
-      );
-      submission = file_value submission_path "tls_starttls ([^\n]*)" (
-        starttls_contributions { }
-      );
-      port = file_value isync_path "Port ([^\n]*)" (starttls_contributions { });
+      retrieval = file_value isync_path "TLSType ([^\n]*)" (starttls_homes { });
+      port = file_value isync_path "Port ([^\n]*)" (starttls_homes { });
     };
     expectation = {
       retrieval = "STARTTLS";
-      submission = "on";
       port = "143";
     };
   }
   {
-    name = "isync and msmtp pick the mechanism of a login by default";
-    outcome = {
-      retrieval = file_value isync_path "AuthMechs ([^\n]*)" (text_contributions { });
-      submission = file_value submission_path "auth ([^\n]*)" (
-        text_contributions { }
-      );
-    };
-    expectation = {
-      retrieval = "*";
-      submission = "on";
-    };
+    name = "isync picks the mechanism of a login by default";
+    outcome = file_value isync_path "AuthMechs ([^\n]*)" (text_homes { });
+    expectation = "*";
   }
   {
-    name = "the mechanism of each server reaches isync and msmtp";
-    outcome = {
-      retrieval = file_value isync_path "AuthMechs ([^\n]*)" (
-        starttls_contributions { }
-      );
-      submission = file_value submission_path "auth ([^\n]*)" (
-        starttls_contributions { }
-      );
-    };
-    expectation = {
-      retrieval = "LOGIN";
-      submission = "plain";
-    };
+    name = "the mechanism of the server of the retrieval reaches isync";
+    outcome = file_value isync_path "AuthMechs ([^\n]*)" (starttls_homes { });
+    expectation = "LOGIN";
   }
   {
     name = "isync keeps every message by default";
-    outcome = file_value isync_path "MaxMessages ([^\n]*)" (text_contributions { });
+    outcome = file_value isync_path "MaxMessages ([^\n]*)" (text_homes { });
     expectation = "0";
   }
   {
     name = "the retention of the port limits the messages isync keeps";
-    outcome = file_value isync_path "MaxMessages ([^\n]*)" (text_contributions {
+    outcome = file_value isync_path "MaxMessages ([^\n]*)" (text_homes {
       node.retention.messages = 10000;
     });
     expectation = "10000";
   }
   {
     name = "isync installs its programs";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [
       "isync"
-      "msmtp"
       "notmuch"
       "openssl"
       "mailcap"
@@ -378,7 +382,7 @@ in
   }
   {
     name = "isync creates the mailbox directory and one for every account";
-    outcome = entry_paths "directories" contributions;
+    outcome = entry_paths "directories" homes;
     expectation = [
       ".local/share/mail"
       ".local/share/mail/alice@example.com"
@@ -386,12 +390,12 @@ in
   }
   {
     name = "isync keeps the mailbox directory";
-    outcome = persistent_paths contributions;
+    outcome = persistent_paths homes;
     expectation = [ ".local/share/mail" ];
   }
   {
     name = "isync starts the synchronization and a watch of every account where the port pushes";
-    outcome = service_names (double_contributions "private");
+    outcome = service_names (double_homes "private");
     expectation = [
       "mail_synchronization"
       "imapnotify_alice-example.com"
@@ -399,31 +403,27 @@ in
     ];
   }
   {
-    name = "isync sets the variables of the session for msmtp and notmuch";
+    name = "isync sets the variables of the session for notmuch";
     outcome = map entry_name (
-      contribution.values [
+      cymenixos.linux.field_values [
         "session"
         "variables"
-      ] contributions
+      ] homes
     );
     expectation = [
-      "MSMTPQ_Q"
-      "MSMTPQ_LOG"
       "NOTMUCH_CONFIG"
       "NMBGIT"
     ];
   }
   {
-    name = "isync names the paths of msmtp and notmuch by their place in the home";
+    name = "isync names the paths of notmuch by their place in the home";
     outcome = map entry_value (
-      contribution.values [
+      cymenixos.linux.field_values [
         "session"
         "variables"
-      ] contributions
+      ] homes
     );
     expectation = [
-      "/home/alice/.local/share/msmtp/queue"
-      "/home/alice/.local/share/msmtp/queue.log"
       "/home/alice/.config/notmuch/default/config"
       "/home/alice/.local/share/notmuch/nmbug"
     ];
@@ -431,7 +431,7 @@ in
   {
     name = "every account of isync gets a private directory of its mailboxes";
     outcome = private_paths (
-      contribution.values [ "directories" ] (double_contributions "private")
+      cymenixos.linux.field_values [ "directories" ] (double_homes "private")
     );
     expectation = [
       ".local/share/mail/alice@example.com"
@@ -444,7 +444,7 @@ in
       persistent_paths
         (synchronization {
           node.mailbox_directory = "Mail";
-        }).contributions;
+        }).realization.home;
     expectation = [ "Mail" ];
   }
   {
@@ -456,25 +456,10 @@ in
     name = "the default account is the primary address of notmuch";
     outcome = {
       private = file_value index_path "primary_email=([^\n]*)" (
-        double_text_contributions "private"
+        double_text_homes "private"
       );
       work = file_value index_path "primary_email=([^\n]*)" (
-        double_text_contributions "work"
-      );
-    };
-    expectation = {
-      private = "alice@example.com";
-      work = "alice@example.org";
-    };
-  }
-  {
-    name = "the default account is the default of msmtp";
-    outcome = {
-      private = file_value submission_path "account default : ([^\n]*)" (
-        double_text_contributions "private"
-      );
-      work = file_value submission_path "account default : ([^\n]*)" (
-        double_text_contributions "work"
+        double_text_homes "work"
       );
     };
     expectation = {
@@ -488,9 +473,9 @@ in
     expectation = ".local/share/mail";
   }
   {
-    name = "the interface names msmtp as the program that submits mail";
-    outcome = match msmtp_pattern interface.submission_program;
-    expectation = [ ];
+    name = "the interface of isync offers no program that submits mail";
+    outcome = interface ? submission_program;
+    expectation = false;
   }
   {
     name = "isync without accounts of mail is an error of every user";
@@ -509,30 +494,25 @@ in
     ];
   }
   {
-    name = "isync reads a relative password file below the home of its user";
-    outcome =
-      let
-        relative_account = private_account // {
-          login = private_account.login // {
-            password_file = ".config/secrets/mail";
-          };
-        };
-        text = file_source ".config/isyncrc" (text_contributions {
-          accounts = {
-            default_account = "private";
-            private = relative_account;
-          };
-        });
-      in
-      match ".*\nPassCmd \"[^\n]* /home/alice/.config/secrets/mail\"\n.*" text
-      != null;
-    expectation = true;
+    name = "isync offers the password of every account as a secret of the account";
+    outcome = cymenixos.linux.field_values [ "secrets" ] homes;
+    expectation = [
+      {
+        name = "mail/private/password";
+        source = "${fixture.secret}";
+        owner = "alice";
+        mode = "0400";
+        provision_path = null;
+      }
+    ];
   }
   {
     name = "isync reads the password of an account with cat, never with a viewer of text";
     outcome =
-      match "${storeDir}/[^/]*-coreutils-[^/]*/bin/cat /run/secrets/mail" password_command
-      != null;
+      match (
+        "${storeDir}/[^/]*-coreutils-[^/]*/bin/cat"
+        + " ${fixture.placed_secret "alice" "mail/private/password"}"
+      ) password_command != null;
     expectation = true;
   }
 ]

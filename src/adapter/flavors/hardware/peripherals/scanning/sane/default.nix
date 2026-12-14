@@ -11,7 +11,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     structure
@@ -27,26 +26,23 @@ let
   access_rules = writeText "99-sane.rules" (
     replaceStrings [ "@acl@" ] [ "${acl}" ] rule_template
   );
-  lock_directory = process.invocation "${coreutils}/bin/install" [
+  lock_directory_invocation = process.invocation "${coreutils}/bin/install" [
     "--directory"
     "--group=scanner"
     "--mode=0770"
     "/var/lock/sane"
   ];
-  lock_step = process.step "scanner_locks" lock_directory {
-    predecessors = [
-      "activation"
-      "lock_directory"
-    ];
-  };
+
 in
 adapter {
   port = ports.flavors.hardware.peripherals.scanning;
   name = "sane";
-  receivers = [
-    ports.flavors.hardware.devices
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "devices"
+    "root"
   ];
+  required_realizations = [ "root" ];
   settings = structure "sane" {
     backends = list_field type.derivation;
   };
@@ -61,41 +57,45 @@ adapter {
       configuration = mkSaneConfig { paths = backend_packages; };
     in
     {
-      contributions = [
-        (contribution ports.flavors.hardware.devices {
-          rules = {
-            derivations = backend_packages;
-            files = [ "${access_rules}" ];
-          };
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [
-            sane-backends
-            configuration
-          ];
-          groups = [
-            "scanner"
-            "lp"
-          ];
-          steps.transition = [ lock_step ];
-          configuration_files = [
-            {
-              path = "/etc/sane.d";
-              source = "${configuration}/etc/sane.d";
-            }
-          ];
-          session_variables = [
-            {
-              name = "SANE_CONFIG_DIR";
-              value = "/etc/sane.d";
-            }
-            {
-              name = "LD_LIBRARY_PATH";
-              separator = ":";
-              value = "/usr/lib/sane";
-            }
-          ];
-        })
-      ];
+      interface.realization = {
+        devices = [
+          {
+            rules = {
+              derivations = backend_packages;
+              files = [ "${access_rules}" ];
+            };
+          }
+        ];
+        root = [
+          {
+            programs = [
+              sane-backends
+              configuration
+            ];
+            groups = [
+              "scanner"
+              "lp"
+            ];
+            phases.transition = [ lock_directory_invocation ];
+            configuration_files = [
+              {
+                path = "/etc/sane.d";
+                source = "${configuration}/etc/sane.d";
+              }
+            ];
+            session_variables = [
+              {
+                name = "SANE_CONFIG_DIR";
+                value = "/etc/sane.d";
+              }
+              {
+                name = "LD_LIBRARY_PATH";
+                separator = ":";
+                value = "/usr/lib/sane";
+              }
+            ];
+          }
+        ];
+      };
     };
 }

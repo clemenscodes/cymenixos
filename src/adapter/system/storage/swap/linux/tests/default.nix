@@ -1,18 +1,15 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) elemAt head match;
-  ports = {
-    system = {
-      storage.swap = {
-        key = "system.storage.swap";
-        dependencies = { };
-      };
-      startup.bootloader.key = "system.startup.bootloader";
-    };
-    flavors = {
-      base.hierarchy.key = "flavors.(flavor).base.hierarchy";
-      startup.initramfs.key = "flavors.(flavor).startup.initramfs";
-    };
+  inherit (builtins)
+    elemAt
+    filter
+    head
+    length
+    match
+    ;
+  ports.system.storage.swap = {
+    key = "system.storage.swap";
+    dependencies = { };
   };
   lib = {
     optionals = condition: elements: if condition then elements else [ ];
@@ -25,7 +22,6 @@ let
       cymenixos = cymenixos // {
         inherit ports;
         packages = {
-          btrfs-progs = "/btrfs-progs";
           coreutils = "/coreutils";
           e2fsprogs = "/e2fsprogs";
           gawk = "/gawk";
@@ -42,6 +38,49 @@ let
   texted_linux = adapter (
     application: "/${application.name}\n${application.text}"
   );
+  root_file_system = {
+    mount_point = "/";
+    subvolumes = { };
+    swap_file = null;
+  };
+  swap_file_system = {
+    mount_point = null;
+    subvolumes.swap.mount_point = "/swap";
+    swap_file = {
+      creation = "/format-swap-file-creation";
+      offset = "/format-swap-file-offset";
+    };
+  };
+  linux_dependencies = {
+    partition_file_systems."system.root" = root_file_system;
+    volume_file_systems = { };
+  };
+  format_dependencies = linux_dependencies // {
+    volume_file_systems."system.vault.swap" = swap_file_system;
+  };
+  texted_outcome =
+    dependencies:
+    texted_linux.implementation {
+      node = {
+        file = {
+          path = "/swap/swapfile";
+          size = "8G";
+        };
+        resumption = true;
+      };
+      inherit dependencies;
+    };
+  texted_programs =
+    dependencies:
+    let
+      result = texted_outcome dependencies;
+      start = (head result.interface.realization.root).phases.start;
+      preparation = (elemAt result.interface.realization.root 1).phases.preparation;
+    in
+    {
+      file = (head start).program;
+      location = (head preparation).program;
+    };
   texted_installation =
     (texted_linux.implementation {
       node = {
@@ -49,8 +88,9 @@ let
           path = "/swap/swapfile";
           size = null;
         };
-        resumption = "attempt";
+        resumption = true;
       };
+      dependencies = linux_dependencies;
     }).interface.installation;
   sized_outcome =
     size: resumption:
@@ -62,70 +102,76 @@ let
         };
         inherit resumption;
       };
+      dependencies = linux_dependencies;
     };
   outcome = sized_outcome null;
-  sized = sized_outcome "8G" "omission";
-  step_record = step: {
-    inherit (step) name predecessors;
-    inherit (step.invocation) program;
-    arguments = map (argument: argument.text) step.invocation.arguments;
+  sized = sized_outcome "8G" false;
+  invocation_record = invocation: {
+    inherit (invocation) program;
+    arguments = map (argument: argument.text) invocation.arguments;
   };
-  omission = outcome "omission";
-  attempt = outcome "attempt";
-  value = index: (elemAt attempt.contributions index).value;
+  omission = outcome false;
+  attempt = outcome true;
+  root_value = index: elemAt attempt.interface.realization.root index;
+  channel_value = channel: head attempt.interface.realization.${channel};
+  channel_presence =
+    result: channel: result.interface.realization.${channel} != [ ];
+  offered_channels = result: filter (channel_presence result) linux.realizations;
 in
 [
   {
-    name = "a linux swap reaches the hierarchy, the initramfs and the bootloader";
+    name = "a linux swap offers the channels root, early and boot of linux";
     outcome = {
       port = linux.port.key;
-      inherit (linux) name;
-      receivers = map (receiver: receiver.key) linux.receivers;
+      inherit (linux) name realizations kernel_interfaces;
     };
     expectation = {
       port = "system.storage.swap";
       name = "linux";
-      receivers = [
-        "flavors.(flavor).base.hierarchy"
-        "flavors.(flavor).startup.initramfs"
-        "system.startup.bootloader"
+      realizations = [
+        "root"
+        "early"
+        "boot"
       ];
+      kernel_interfaces = [ "linux" ];
     };
   }
   {
-    name = "a swap without resumption hands the initramfs no step";
-    outcome = map (contribution: contribution.receiver.key) omission.contributions;
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
+    name = "a swap without resumption hands the initramfs nothing";
+    outcome = offered_channels omission;
+    expectation = [ "root" ];
   }
   {
     name = "a swap file is switched on at the start with swapon";
-    outcome = map step_record (head omission.contributions).value.steps.start;
+    outcome = map invocation_record (head omission.interface.realization.root)
+    .phases.start;
     expectation = [
       {
-        name = "swap /swap/swapfile";
-        predecessors = [ "activation" ];
         program = "/util-linux/bin/swapon";
         arguments = [ "/swap/swapfile" ];
       }
     ];
   }
   {
-    name = "a swap with resumption adds three receivers to the first one";
-    outcome = map (contribution: contribution.receiver.key) attempt.contributions;
-    expectation = [
-      "flavors.(flavor).base.hierarchy"
-      "flavors.(flavor).base.hierarchy"
-      "system.startup.bootloader"
-      "flavors.(flavor).startup.initramfs"
-    ];
+    name = "a swap with resumption adds a second root value, the boot and the early start";
+    outcome = {
+      channels = offered_channels attempt;
+      root_count = length attempt.interface.realization.root;
+    };
+    expectation = {
+      channels = [
+        "root"
+        "early"
+        "boot"
+      ];
+      root_count = 2;
+    };
   }
   {
-    name = "the location of the resumption is recorded before the start";
-    outcome = map step_record (value 1).steps.preparation;
+    name = "the location of the resumption is recorded in the preparation, before the start";
+    outcome = map invocation_record (root_value 1).phases.preparation;
     expectation = [
       {
-        name = "resumption /swap/swapfile location";
-        predecessors = [ "runtime" ];
         program = "/swap-location/bin/swap-location";
         arguments = [
           "/swap/swapfile"
@@ -137,12 +183,12 @@ in
   {
     name = "the start never resumes, since its file systems are mounted for writing already";
     outcome = {
-      resumption = (value 1).steps ? start;
-      start = map (step: step.name) (head attempt.contributions).value.steps.start;
+      resumption = (root_value 1).phases ? start;
+      start = map (invocation: invocation.program) (root_value 0).phases.start;
     };
     expectation = {
       resumption = false;
-      start = [ "swap /swap/swapfile" ];
+      start = [ "/util-linux/bin/swapon" ];
     };
   }
   {
@@ -171,7 +217,7 @@ in
   }
   {
     name = "the bootloader receives the location of the resumption as an early file";
-    outcome = (value 2).early_files;
+    outcome = (channel_value "boot").early_files;
     expectation = [
       {
         path = "/swap/resumption";
@@ -180,16 +226,14 @@ in
     ];
   }
   {
-    name = "the initramfs resumes once the block devices exist";
+    name = "the initramfs resumes in the phase of the resumption, once the block devices exist";
     outcome = {
-      steps = map step_record (value 3).steps.resumption;
-      inherit (value 3) contents;
+      resumption = map invocation_record (channel_value "early").phases.resumption;
+      inherit (channel_value "early") contents;
     };
     expectation = {
-      steps = [
+      resumption = [
         {
-          name = "resumption /swap/swapfile";
-          predecessors = [ "block_devices" ];
           program = "/swap-resumption/bin/swap-resumption";
           arguments = [ "/swap/resumption" ];
         }
@@ -199,11 +243,10 @@ in
   }
   {
     name = "a swap file with a size is created where it is absent, then switched on";
-    outcome = map step_record (head sized.contributions).value.steps.start;
+    outcome = map invocation_record (head sized.interface.realization.root)
+    .phases.start;
     expectation = [
       {
-        name = "swap /swap/swapfile file";
-        predecessors = [ "activation" ];
         program = "/swap-file/bin/swap-file";
         arguments = [
           "/swap/swapfile"
@@ -211,11 +254,6 @@ in
         ];
       }
       {
-        name = "swap /swap/swapfile";
-        predecessors = [
-          "activation"
-          "swap /swap/swapfile file"
-        ];
         program = "/util-linux/bin/swapon";
         arguments = [ "/swap/swapfile" ];
       }
@@ -223,7 +261,7 @@ in
   }
   {
     name = "a swap file without a size has nothing to install";
-    outcome = (outcome "omission").interface.installation;
+    outcome = (outcome false).interface.installation;
     expectation = null;
   }
   {
@@ -232,6 +270,40 @@ in
     expectation = {
       probe = "/swap-probe/bin/swap-probe";
       creation = "/swap-creation/bin/swap-creation";
+    };
+  }
+  {
+    name = "a swap file on a format without tools of its own is made and located by Linux";
+    outcome =
+      let
+        programs = texted_programs linux_dependencies;
+        creation_pattern = ".*mkswap.*/bin/swap-file-creation \"[$]swap_file\".*";
+        offset_pattern = ".*filefrag.*/bin/swap-file-offset \"[$]swap_file\".*";
+      in
+      {
+        creation = match creation_pattern programs.file != null;
+        offset = match offset_pattern programs.location != null;
+      };
+    expectation = {
+      creation = true;
+      offset = true;
+    };
+  }
+  {
+    name = "a swap file takes the tools of the file system at the deepest mount point above it";
+    outcome =
+      let
+        programs = texted_programs format_dependencies;
+        creation_pattern = ".*/format-swap-file-creation \"[$]swap_file\".*";
+        offset_pattern = ".*/format-swap-file-offset \"[$]swap_file\".*";
+      in
+      {
+        creation = match creation_pattern programs.file != null;
+        offset = match offset_pattern programs.location != null;
+      };
+    expectation = {
+      creation = true;
+      offset = true;
     };
   }
 ]

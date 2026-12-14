@@ -4,8 +4,8 @@ pub mod firmware;
 use environment::EnvironmentDocument;
 use firmware::FirmwareDocument;
 use serde::Deserialize;
-use transition_application::boot_record::menu::Menu;
-use transition_application::boot_record::menu::parts::MenuParts;
+use transition_application::boot::record::menu::Menu;
+use transition_application::boot::record::menu::parts::MenuParts;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
 #[serde(deny_unknown_fields)]

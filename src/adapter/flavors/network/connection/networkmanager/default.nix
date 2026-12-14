@@ -1,8 +1,9 @@
 { cymenixos, ... }:
 let
+  network_wake = cymenixos.tree.families."flavors/network/connection/wake";
+  inherit (cymenixos.linux.structures) channels;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
@@ -21,10 +22,7 @@ let
   hardware_address = structure "networkmanager hardware address" {
     ethernet = field address_kind { default = "preservation"; };
     wifi = field address_kind { default = "preservation"; };
-    scan = field (type.enumeration [
-      "randomization"
-      "permanence"
-    ]) { default = "randomization"; };
+    scan_randomization = field type.boolean { default = true; };
   };
   scan_intervals = structure "networkmanager background scan intervals" {
     weak_signal = field duration { };
@@ -36,25 +34,25 @@ let
   };
   supplicant = structure "networkmanager supplicant" {
     frame_protection =
-      field (type.enumeration (attrNames frame_protection_values))
+      field (type.option (type.enumeration (attrNames frame_protection_values)))
         {
-          default = "absence";
+          default = null;
         };
     background_scan = field (type.option background_scan) { default = null; };
   };
+  frame_protection_value =
+    protection:
+    if protection == null then "0" else frame_protection_values.${protection};
   frame_protection_values = {
-    absence = "0";
     option = "1";
     requirement = "2";
   };
   key_management_values = {
     pre_shared_key = "wpa-psk";
-    simultaneous_authentication_of_equals = "sae";
+    simultaneous_peer_authentication = "sae";
   };
-  concealment_attributes = {
-    broadcast = { };
-    concealment.hidden = true;
-  };
+  concealment_attributes =
+    concealment: if concealment then { hidden = true; } else { };
   interval_seconds = interval: toString (interval.milliseconds / 1000);
   background_scan_lines =
     scan:
@@ -66,11 +64,12 @@ let
     optional (
       scan != null
     ) "bgscan=\"simple:${weak_signal}:${threshold}:${strong_signal}\"";
+  addressing_method =
+    method: if method == null then "disabled" else addressing_methods.${method};
   addressing_methods = {
     automatic = "auto";
     link_local = "link-local";
     shared = "shared";
-    disabled = "disabled";
   };
   inherit (builtins)
     attrNames
@@ -78,7 +77,9 @@ let
     concatMap
     concatStringsSep
     elem
-    replaceStrings
+    filter
+    head
+    mapAttrs
     ;
   inherit (cymenixos.packages)
     coreutils
@@ -93,8 +94,14 @@ let
     writeShellApplication
     writeText
     ;
-  inherit (lib) mapAttrsToList optional;
-  inherit (process) program_step;
+  inherit (lib)
+    concatStrings
+    hasPrefix
+    mapAttrsToList
+    optional
+    optionalAttrs
+    ;
+  inherit (process) invocation;
   inherit (packages) networkmanager;
   ini = formats.ini { };
   connection_directory = "/run/NetworkManager/system-connections";
@@ -117,50 +124,34 @@ let
       "ctrl_interface=/run/wpa_supplicant/control"
       "ctrl_interface_group=wpa_supplicant"
       "update_config=1"
-      "pmf=${frame_protection_values.${stated_supplicant.frame_protection}}"
+      "pmf=${frame_protection_value stated_supplicant.frame_protection}"
     ]
     ++ background_scan_lines stated_supplicant.background_scan;
   install_program = "${coreutils}/bin/install";
   mkdir_program = "${coreutils}/bin/mkdir";
   module_loader = "${kmod}/bin/modprobe";
   setpriv_program = "${util-linux}/bin/setpriv";
-  manager_program = "${networkmanager}/bin/NetworkManager";
-  dispatcher_program = "${networkmanager}/libexec/nm-dispatcher";
-  module_step =
-    program_step "counter_mode_module" module_loader
-      [ "ctr" ]
-      [
-        "activation"
+  resolution_prefix = "-Dresolvconf=";
+  retained_flag = flag: !hasPrefix resolution_prefix flag;
+  resolution_package =
+    resolvconf_program:
+    networkmanager.overrideAttrs (previous: {
+      mesonFlags = filter retained_flag previous.mesonFlags ++ [
+        "${resolution_prefix}${resolvconf_program}"
       ];
-  supplicant_directory_step =
-    {
-      name,
-      path,
-      mode,
-      predecessors,
-    }:
-    let
-      arguments = [
-        "--directory"
-        "--owner=wpa_supplicant"
-        "--group=wpa_supplicant"
-        "--mode=${mode}"
-        path
-      ];
-    in
-    program_step name install_program arguments predecessors;
-  runtime_step = supplicant_directory_step {
-    name = "wireless_runtime";
-    path = "/run/wpa_supplicant";
-    mode = "0755";
-    predecessors = [ "activation" ];
-  };
-  client_step = supplicant_directory_step {
-    name = "wireless_clients";
-    path = "/run/wpa_supplicant/client";
-    mode = "0770";
-    predecessors = [ "wireless_runtime" ];
-  };
+    });
+  module_invocation = invocation module_loader [ "ctr" ];
+  supplicant_directory_invocation =
+    path: mode:
+    invocation install_program [
+      "--directory"
+      "--owner=wpa_supplicant"
+      "--group=wpa_supplicant"
+      "--mode=${mode}"
+      path
+    ];
+  runtime_invocation = supplicant_directory_invocation "/run/wpa_supplicant" "0755";
+  client_invocation = supplicant_directory_invocation "/run/wpa_supplicant/client" "0770";
   supplicant_arguments = [
     "--reuid=wpa_supplicant"
     "--regid=wpa_supplicant"
@@ -188,7 +179,13 @@ let
     actions = [ action_name ];
     action_identities = map network_action identities;
   };
+  observation_realization = {
+    resource_name = "network_connections";
+    actions = [ "observe" ];
+    messages = [ { destination = "org.freedesktop.NetworkManager"; } ];
+  };
   connection_realizations = [
+    observation_realization
     (connection_realization "connect" [ "network-control" ])
     (connection_realization "configure" [
       "settings.modify.system"
@@ -198,9 +195,7 @@ let
     ])
   ];
   bus_port = ports.flavors.services.message_bus;
-  entry_placeholder = name: "(${name})";
-  manifest_path = manifest_entry: concatStringsSep "." manifest_entry.path;
-  base_services = authorization_ports: [
+  base_services = manager_package: [
     {
       name = "wpa_supplicant";
       log.name = "wpa_supplicant";
@@ -210,13 +205,16 @@ let
     {
       name = "network_manager";
       log.name = "network_manager";
-      invocation = process.invocation manager_program manager_arguments;
-      dependencies = [ bus_port ] ++ authorization_ports;
+      invocation = process.invocation "${manager_package}/bin/NetworkManager" manager_arguments;
+      dependencies = [ bus_port ];
+      awaited_ports = [ authorization_port ];
     }
     {
       name = "network_manager_dispatcher";
       log.name = "network_manager_dispatcher";
-      invocation = process.invocation dispatcher_program [ "--persist" ];
+      invocation = process.invocation "${manager_package}/libexec/nm-dispatcher" [
+        "--persist"
+      ];
       dependencies = [ bus_port ];
     }
   ];
@@ -230,29 +228,24 @@ let
       mode = "0700";
     }
   ];
-  modem_service = authorization_ports: modem_package: {
+  modem_service = modem_package: {
     name = "modem_manager";
     log.name = "modem_manager";
     invocation = process.invocation "${modem_package}/bin/ModemManager" [
       "--log-file=/dev/stderr"
     ];
-    dependencies = [ bus_port ] ++ authorization_ports;
+    dependencies = [ bus_port ];
+    awaited_ports = [ authorization_port ];
   };
-  passphrase_text =
-    passphrase:
-    if passphrase.file == null then
-      "$" + passphrase.variable
-    else
-      "$wifi_passphrase";
-  passphrase_lines =
-    passphrase:
-    if passphrase.file == null then
-      ""
-    else
-      ''
-        wifi_passphrase="$(cat "${passphrase.file}")"
-        export wifi_passphrase
-      '';
+  secret_line = variable: path: ''
+    ${variable}="$(cat "${path}")"
+    export ${variable}
+  '';
+  network_lines =
+    paths:
+    concatStrings (
+      map (name: secret_line "wifi_${name}" paths.${name}) (attrNames paths)
+    );
   name_server_text = name_server: "${name_server};";
   version_4_addressing =
     addressing:
@@ -260,7 +253,7 @@ let
       fixed = addressing.fixed_address_version_4;
     in
     if fixed == null then
-      { method = addressing_methods.${addressing.internet_protocol_version_4}; }
+      { method = addressing_method addressing.internet_protocol_version_4; }
     else
       {
         method = "manual";
@@ -273,21 +266,20 @@ let
       connection = {
         id = profile_name;
         type = "wifi";
-        autoconnect = network.start == "automatic";
+        autoconnect = network.automatic_connection;
         autoconnect-priority = network.priority;
       };
       wifi = {
-        ssid = network.name;
+        ssid = if network.name == null then "$wifi_name" else network.name;
         mode = "infrastructure";
       }
-      // concealment_attributes.${network.visibility};
+      // concealment_attributes network.concealment;
       wifi-security = {
         key-mgmt = key_management_values.${network.key_management};
-        psk = passphrase_text network.passphrase;
+        psk = "$wifi_passphrase";
       };
       ipv4 = version_4_addressing network.addressing;
-      ipv6.method =
-        addressing_methods.${network.addressing.internet_protocol_version_6};
+      ipv6.method = addressing_method network.addressing.internet_protocol_version_6;
     };
   ethernet_profile =
     profile_name: network:
@@ -295,12 +287,11 @@ let
       connection = {
         id = profile_name;
         type = "ethernet";
-        autoconnect = network.start == "automatic";
+        autoconnect = network.automatic_connection;
         autoconnect-priority = network.priority;
       };
       ipv4 = version_4_addressing network.addressing;
-      ipv6.method =
-        addressing_methods.${network.addressing.internet_protocol_version_6};
+      ipv6.method = addressing_method network.addressing.internet_protocol_version_6;
     };
   ethernet_line =
     profile_name: network:
@@ -311,25 +302,46 @@ let
       install --mode=0600 ${ethernet_profile profile_name network} "${profile_path}"
     '';
   profile_line =
-    profile_name: network:
+    secret_paths: profile_name: network:
     let
       profile_path = "${connection_directory}/${profile_name}.nmconnection";
       profile_template = wifi_profile profile_name network;
     in
     ''
-      ${passphrase_lines network.passphrase}envsubst < ${profile_template} > "${profile_path}"
+      ${
+        network_lines secret_paths.${profile_name}
+      }envsubst < ${profile_template} > "${profile_path}"
     '';
+  process_probe = cymenixos.linux.probe {
+    name = "network_manager";
+    expectation = "NetworkManager running";
+    text = "pgrep --quiet --full NetworkManager";
+  };
 in
 adapter {
   port = ports.flavors.network.connection;
   name = "networkmanager";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.services.message_bus
-    ports.flavors.hardware.devices
-    ports.flavors.security.authorization
-    ports.flavors.base.hierarchy
-    ports.system.storage.persistence
+  dependencies.secrets = type.required_map (
+    type.adapter ports.flavors.security.secrets
+  );
+  dependencies.realizations = {
+    name_resolution = type.realizations "name_resolution" channels.name_resolution;
+  };
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "probes"
+    "services"
+    "bus"
+    "devices"
+    "authorization"
+    "root"
+    "persistence"
+    "secrets"
+  ];
+  required_realizations = [
+    "bus"
+    "authorization"
+    "root"
   ];
   settings = structure "networkmanager" {
     hardware_address = field hardware_address { default = { }; };
@@ -340,8 +352,6 @@ adapter {
       node,
       settings,
       dependencies,
-      entries,
-      manifest,
       ...
     }:
     let
@@ -349,13 +359,19 @@ adapter {
       address = settings.hardware_address;
       supplicant_text = concatStringsSep "\n" (supplicant_lines settings.supplicant);
       supplicant_configuration = writeText "wpa_supplicant.conf" supplicant_text;
-      wake = cymenixos.linux.network_wake dependencies.network_interfaces;
+      wake = network_wake.wake dependencies.network_interfaces;
       device_exceptions = map device_exception (
         concatMap (kind: device_types.${kind}) managed_device_kinds
       );
       unmanaged_devices = concatStringsSep ";" ([ "*" ] ++ device_exceptions);
-      resolution_manager =
-        if dependencies.name_resolution == null then "file" else "resolvconf";
+      resolution_offers = dependencies.realizations.name_resolution;
+      resolution_presence = resolution_offers != [ ];
+      resolution_manager = if resolution_presence then "resolvconf" else "file";
+      manager_package =
+        if resolution_presence then
+          resolution_package (head resolution_offers).value.resolvconf_program
+        else
+          networkmanager;
       configuration = ini.generate "NetworkManager.conf" {
         main = {
           plugins = "keyfile";
@@ -376,45 +392,54 @@ adapter {
           "wifi.cloned-mac-address" = address_values.${address.wifi};
         };
         device = {
-          "wifi.scan-rand-mac-address" = address.scan == "randomization";
+          "wifi.scan-rand-mac-address" = address.scan_randomization;
           "wifi.backend" = "wpa_supplicant";
         };
       };
       modem_packages = optional (elem "wwan" managed_device_kinds) modemmanager;
-      entry_placeholders = map entry_placeholder (attrNames entries);
-      authorization_path =
-        replaceStrings entry_placeholders (attrValues entries)
-          authorization_port.key;
-      manifest_paths = map manifest_path manifest;
-      authorization_presence = elem authorization_path manifest_paths;
-      authorization_ports = optional authorization_presence authorization_port;
-      modem_services = map (modem_service authorization_ports) modem_packages;
+      modem_services = map modem_service modem_packages;
       profile_lines = concatStringsSep "\n" (
-        mapAttrsToList profile_line wifi.networks
+        mapAttrsToList (profile_line secret_paths) wifi.networks
         ++ mapAttrsToList ethernet_line ethernet.networks
       );
-      secret_lines =
-        if wifi.secret_file == null then
-          ""
-        else
-          ''
-            while IFS='=' read -r name value || [ -n "$name" ]; do
-              if [ -n "$name" ]; then
-                export "$name=$value"
-              fi
-            done < "${wifi.secret_file}"
-          '';
+      secret_reading =
+        profile_name: setting: source:
+        cymenixos.secrets.reading {
+          placements = dependencies.secrets;
+          path = [
+            "wifi"
+            "networks"
+            profile_name
+            setting
+          ];
+          name = "network/wifi/${profile_name}/${setting}";
+          inherit source;
+        };
+      network_readings =
+        profile_name: network:
+        {
+          passphrase = secret_reading profile_name "passphrase" network.passphrase;
+        }
+        // optionalAttrs (network.secret_name != null) {
+          name = secret_reading profile_name "secret_name" network.secret_name;
+        };
+      secret_readings = mapAttrs network_readings wifi.networks;
+      secret_paths = mapAttrs (
+        _: readings: mapAttrs (_: reading: reading.path) readings
+      ) secret_readings;
+      reading_list = concatMap attrValues (attrValues secret_readings);
+      secret_offers = map (reading: reading.offer) reading_list;
+      secret_errors = concatMap (reading: reading.errors) reading_list;
       profile_script = writeShellApplication {
         name = "ensure-network-profiles";
         runtimeInputs = [
           envsubst
           coreutils
-          networkmanager
+          manager_package
         ];
         text = ''
           umask 0177
           mkdir --parents "${connection_directory}"
-          ${secret_lines}
           ${profile_lines}
           if nmcli general status > /dev/null 2>&1; then
             nmcli connection reload
@@ -426,79 +451,87 @@ adapter {
         "/var/lib/misc"
       ];
       profile_program = "${profile_script}/bin/ensure-network-profiles";
-      profile_step =
-        program_step "network_manager_profiles" profile_program
-          [ ]
-          [
-            "activation"
-          ];
+      profile_invocation = invocation profile_program [ ];
       profile_presence = wifi.networks != { } || ethernet.networks != { };
-      profile_steps = optional profile_presence profile_step;
+      profile_invocations = optional profile_presence profile_invocation;
       state_arguments = [ "--parents" ] ++ state_directories;
-      state_step =
-        program_step "network_manager_state" mkdir_program state_arguments
-          [ "activation" ];
+      state_invocation = invocation mkdir_program state_arguments;
     in
     {
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = base_services authorization_ports ++ modem_services;
-          shutdown_steps = wake.steps [ ];
-        })
-        (contribution ports.flavors.services.message_bus {
-          providers = [
-            networkmanager
-            wpa_supplicant
-          ]
-          ++ modem_packages;
-        })
-        (contribution ports.flavors.hardware.devices {
-          rules.derivations = [ networkmanager ] ++ modem_packages;
-          rules.files = wake.rule_files;
-        })
-        (contribution ports.flavors.security.authorization {
-          providers = [
-            networkmanager
-          ]
-          ++ modem_packages;
-          realizations = connection_realizations;
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [
-            networkmanager
-            wpa_supplicant
-            wireless-regdb
-          ]
-          ++ modem_packages;
-          service_accounts = [ { name = "wpa_supplicant"; } ];
-          directories = managed_directories;
-          configuration_files = [
-            {
-              path = "/etc/NetworkManager/NetworkManager.conf";
-              source = "${configuration}";
-            }
-            {
-              path = supplicant_configuration_path;
-              source = "${supplicant_configuration}";
-            }
-          ];
-          steps.transition = [
-            state_step
-            module_step
-            runtime_step
-            client_step
-          ]
-          ++ profile_steps
-          ++ wake.steps [ "activation" ];
-        })
-        (contribution ports.system.storage.persistence {
-          directories = [
-            {
-              path = state_directory;
-              mode = "0755";
-            }
-          ];
-        })
-      ];
+      errors = secret_errors;
+      interface.realization = {
+        probes = [ { probes = [ process_probe ]; } ];
+        secrets = [ { secrets = secret_offers; } ];
+        services = [
+          {
+            services = base_services manager_package ++ modem_services;
+            phases.shutdown = wake.invocations;
+          }
+        ];
+        bus = [
+          {
+            providers = [
+              manager_package
+              wpa_supplicant
+            ]
+            ++ modem_packages;
+          }
+        ];
+        devices = [
+          {
+            rules.derivations = [ manager_package ] ++ modem_packages;
+            rules.files = wake.rule_files;
+          }
+        ];
+        authorization = [
+          {
+            providers = [
+              manager_package
+            ]
+            ++ modem_packages;
+            realizations = connection_realizations;
+          }
+        ];
+        root = [
+          {
+            programs = [
+              manager_package
+              wpa_supplicant
+              wireless-regdb
+            ]
+            ++ modem_packages;
+            service_accounts = [ { name = "wpa_supplicant"; } ];
+            directories = managed_directories;
+            configuration_files = [
+              {
+                path = "/etc/NetworkManager/NetworkManager.conf";
+                source = "${configuration}";
+              }
+              {
+                path = supplicant_configuration_path;
+                source = "${supplicant_configuration}";
+              }
+            ];
+            phases.transition = [
+              state_invocation
+              module_invocation
+              runtime_invocation
+              client_invocation
+            ]
+            ++ profile_invocations
+            ++ wake.invocations;
+          }
+        ];
+        persistence = [
+          {
+            directories = [
+              {
+                path = state_directory;
+                mode = "0755";
+              }
+            ];
+          }
+        ];
+      };
     };
 }

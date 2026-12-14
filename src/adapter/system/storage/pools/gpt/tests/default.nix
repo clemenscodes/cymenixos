@@ -4,7 +4,8 @@ let
     fromJSON
     head
     ;
-  inherit (cymenixos.storage) identifiers;
+  disk_identifiers =
+    cymenixos.tree.families."system/storage/pools/disk_identifiers";
   data_type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
   system_type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
   ports = {
@@ -24,7 +25,6 @@ let
     };
     flavors = {
       startup.initramfs.key = "flavors.(flavor).startup.initramfs";
-      base.hierarchy.key = "flavors.(flavor).base.hierarchy";
     };
   };
   lib = {
@@ -54,36 +54,34 @@ let
   second_serial = "S6B0NL0W000002";
   identifier =
     serial: partition:
-    identifiers.partition {
+    disk_identifiers.partition {
       inherit serial partition;
       pool = "system";
     };
   plaintext = {
     position = 1;
     size = "100%";
-    encryption = "plaintext";
+    encryption = false;
     preservation = null;
-    type = data_type;
   };
   ciphertext = {
     position = 2;
     size = "100G";
-    encryption = "ciphertext";
+    encryption = true;
     preservation = null;
-    type = data_type;
   };
   system_partition = {
     position = 1;
     size = "300M";
-    encryption = "plaintext";
+    encryption = false;
     preservation = null;
-    type = system_type;
   };
   outcome =
     {
       partition_reference ? "identifier",
       roles ? [ "system" ],
       partitions,
+      boot_places ? [ ],
     }:
     gpt.implementation {
       settings = { inherit partition_reference; };
@@ -95,8 +93,16 @@ let
           data.serial = second_serial;
         };
         partitions.entries = partitions;
+        realizations.boot_partitions = map (value: { inherit value; }) boot_places;
       };
     };
+  system_place = partition: {
+    efi_system = {
+      pool = "system";
+      inherit partition;
+    };
+    bios_boot = null;
+  };
   encrypted_pair = outcome {
     partitions = {
       vault = ciphertext // {
@@ -108,6 +114,7 @@ let
     };
   };
   system_pool = outcome {
+    boot_places = [ (system_place "efi") ];
     partitions = {
       efi = system_partition;
       root = plaintext // {
@@ -119,6 +126,7 @@ let
     preservation.identifier = "6f1e2a7c-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
   };
   shared_pool = outcome {
+    boot_places = [ (system_place "windows") ];
     partitions = {
       windows = foreign_system;
       root = plaintext // {
@@ -131,49 +139,97 @@ in
 [
   {
     name =
-      "a gpt belongs to the pools and reaches the unlocking, the initramfs, the hierarchy "
-      + "and the bootloader";
+      "a gpt keeps no code of a bootloader in a gap, so a place of the BIOS boot without a"
+      + " partition is an error";
+    outcome = error_variants (outcome {
+      partitions.root = plaintext;
+      boot_places = [
+        {
+          efi_system = null;
+          bios_boot = {
+            pool = "system";
+            partition = null;
+          };
+        }
+      ];
+    });
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a place of another pool leaves the types of this pool alone";
+    outcome =
+      map (partition: partition.type)
+        (fromJSON
+          (outcome {
+            partitions.root = plaintext;
+            boot_places = [
+              {
+                efi_system = {
+                  pool = "data";
+                  partition = "root";
+                };
+                bios_boot = null;
+              }
+            ];
+          }).interface.tables.system
+        ).partitions;
+    expectation = [ data_type ];
+  }
+  {
+    name = "a gpt belongs to the pools and offers the channels unlocking and probes of linux";
     outcome = {
       port = gpt.port.key;
-      inherit (gpt) name;
-      receivers = map (receiver: receiver.key) gpt.receivers;
+      inherit (gpt) name realizations kernel_interfaces;
+      inherit (gpt) required_realizations;
     };
     expectation = {
       port = "system.storage.pools.(pool)";
       name = "gpt";
-      receivers = [
-        "system.storage.unlocking"
-        "flavors.(flavor).startup.initramfs"
-        "flavors.(flavor).base.hierarchy"
-        "system.startup.bootloader"
+      realizations = [
+        "unlocking"
+        "probes"
       ];
+      kernel_interfaces = [ "linux" ];
+      required_realizations = [ "unlocking" ];
     };
   }
   {
-    name = "the partitions of a pool follow the order of their positions and are numbered from 1";
-    outcome = map (record: {
-      inherit (record) name number;
-    }) encrypted_pair.interface.partitions;
+    name = "a gpt offers the probe that links every partition of the system by its label";
+    outcome = map (probe: {
+      inherit (probe) name;
+      arguments = map (argument: argument.text) probe.invocation.arguments;
+    }) (head shared_pool.interface.realization.probes).probes;
     expectation = [
       {
-        name = "vault";
-        number = 1;
-      }
-      {
-        name = "root";
-        number = 2;
+        name = "partition_labels";
+        arguments = [ "root" ];
       }
     ];
   }
   {
-    name = "a partition record states its type, size, ownership and the identifier of every copy";
+    name = "the partitions of a pool follow the order of their positions and are numbered from 1";
+    outcome = map (record: {
+      inherit (record) name index;
+    }) encrypted_pair.interface.partitions;
+    expectation = [
+      {
+        name = "vault";
+        index = 1;
+      }
+      {
+        name = "root";
+        index = 2;
+      }
+    ];
+  }
+  {
+    name = "a partition record states its size, ownership and the identifier of every copy";
     outcome = head (outcome { partitions.root = plaintext; }).interface.partitions;
     expectation = {
       name = "root";
       position = 1;
-      number = 1;
+      index = 1;
       size = "100%";
-      type = data_type;
       ownership = "system";
       identifiers.system = identifier first_serial "root";
       identifier = identifier first_serial "root";
@@ -217,40 +273,31 @@ in
     expectation = {
       root = {
         path = "PARTUUID=${identifier first_serial "root"}";
-        step = null;
         firmware_drivers = [ ];
       };
       vault = {
         path = "PARTUUID=${identifier first_serial "vault"}";
-        step = null;
         firmware_drivers = [ ];
       };
     };
   }
   {
     name =
-      "an EFI system partition is a partition the machine declares with its type, and the pool"
-      + " adds no partition of a firmware";
-    outcome = map (record: {
-      inherit (record)
-        name
-        type
-        size
-        number
-        ;
-    }) system_pool.interface.partitions;
+      "an EFI system partition is a partition the machine declares, the bootloader names it,"
+      + " the table types it, and the pool adds no partition of a firmware";
+    outcome = map (partition: {
+      inherit (partition) name type size;
+    }) (fromJSON system_pool.interface.tables.system).partitions;
     expectation = [
       {
         name = "efi";
         type = system_type;
         size = "300M";
-        number = 1;
       }
       {
         name = "root";
         type = data_type;
         size = "100%";
-        number = 2;
       }
     ];
   }
@@ -268,12 +315,13 @@ in
           dependencies = {
             disks.entries.system.serial = first_serial;
             partitions.entries.root = plaintext;
+            realizations.boot_partitions = [ ];
           };
         };
       in
       {
         errors = map cymenixos.error.description result.errors;
-        inherit (result) contributions;
+        unlocking = result.interface.realization.unlocking or [ ];
       };
     expectation = {
       errors = [
@@ -282,24 +330,21 @@ in
           + "entry spare"
         )
       ];
-      contributions = [ ];
+      unlocking = [ ];
     };
   }
   {
-    name = "a pool of plaintext partitions contributes nothing";
-    outcome = (outcome { partitions.root = plaintext; }).contributions;
+    name = "a pool of plaintext partitions offers nothing to the unlocking";
+    outcome =
+      (outcome { partitions.root = plaintext; }).interface.realization.unlocking;
     expectation = [ ];
   }
   {
     name = "the ciphertext partitions alone reach the unlocking";
-    outcome = map (contribution: {
-      receiver = contribution.receiver.key;
-      inherit (contribution) value;
-    }) encrypted_pair.contributions;
+    outcome = encrypted_pair.interface.realization.unlocking;
     expectation = [
       {
-        receiver = "system.storage.unlocking";
-        value.places = [
+        places = [
           {
             place = [
               "system"
@@ -308,10 +353,7 @@ in
             copies = [
               {
                 role = "system";
-                device = {
-                  path = "/dev/disk/by-partuuid/${identifier first_serial "vault"}";
-                  step = null;
-                };
+                device.path = "/dev/disk/by-partuuid/${identifier first_serial "vault"}";
               }
             ];
           }
@@ -405,11 +447,10 @@ in
     expectation = [ ];
   }
   {
-    name = "a foreign EFI system partition keeps its identifier and its type";
+    name = "a foreign EFI system partition keeps its identifier";
     outcome = map (record: {
       inherit (record)
         name
-        type
         ownership
         identifier
         ;
@@ -417,13 +458,11 @@ in
     expectation = [
       {
         name = "windows";
-        type = system_type;
         ownership = "foreign";
         identifier = "6f1e2a7c-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
       }
       {
         name = "root";
-        type = data_type;
         ownership = "system";
         identifier = identifier first_serial "root";
       }

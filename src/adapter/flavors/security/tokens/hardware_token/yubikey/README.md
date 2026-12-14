@@ -5,29 +5,113 @@ of Yubico that the accounts of the machine use. Its tools are programs of the ge
 of yubikey-manager, yubikey-personalization, the Yubico Authenticator of yubioath-flutter,
 yubico-piv-tool and the touch detector. GnuPG is the tool of the key agent of an account,
 `preferences.(user).applications.keys.agent`, never of this adapter, and never a program of the
-hierarchy below `/usr/bin`: every program that runs as root and reaches an agent of GnuPG, the
+root below `/usr/bin`: every program that runs as root and reaches an agent of GnuPG, the
 `card-pinentry` of `cymenixos` that requests a PIN under `sudo` from the agent of `SUDO_UID` and the
-signature of the boot files, runs gpg by its path in the store, and the race of the cards of
+programs of signature of this adapter, runs gpg by its path in the store, and the race of the cards of
 `cymenixos` reaches the keys of PIV through `pkcs11_module` and pcscd, without GnuPG. Its interface states `libykcs11.so` of
 yubico-piv-tool as its `pkcs11_module`, through which a program reaches the keys of the PIV
-application of a YubiKey.
+application of a YubiKey, and hands the command `cymenixos` of the machine that module as
+`PKCS11_MODULE`. `age-plugin-yubikey` is a program of the generation too, through which `sops` and
+`age` reach the PIV of a YubiKey for the account that edits a file of secrets, and `libfido2`,
+whose `fido2-token`, `fido2-cred` and `fido2-assert` the command `cymenixos` runs to reach the
+FIDO2 of a YubiKey.
 
 Two files of device rules give the account at a seat access to a key. `69-yubikey.rules` of
 yubikey-personalization marks a key as a security token, which the login of the machine grants to
 that account, so a challenge and response works from a program of the account. The rules of the
 token readers, the file `60-scdaemon.rules` that Debian ships for the smart card readers a program
-reaches through its own driver of CCID, mark every such reader. The adapter runs nothing as root when a key arrives or leaves: which key
+reaches through its own driver of CCID, mark every such reader. The rules `70-u2f.rules` of libfido2 give the group `plugdev`, which the
+adapter offers in the channel `root`, access to the FIDO2 of every key, through which the login, the
+module of PAM for U2F and the command `cymenixos` reach it. The adapter runs nothing as root when a key arrives or leaves: which key
 of SSH an account offers for which YubiKey is a matter of the roles of that account, never of the
 machine.
 
 The touch detector is a service of the graphical session of every account. It notices when a key
 waits for a touch to sign, to decrypt or to authenticate and offers that event on its socket below
-the runtime directory of the account. It follows the setting `notifications` of the port: `presence` also shows a notification
-on the desktop through the switch `YUBIKEY_TOUCH_DETECTOR_NOTIFY`, and `absence` shows none, so the
-detector only offers the event on its socket. Where the port states neither, it shows a
+the runtime directory of the account. It follows the setting `notifications` of the adapter: `true` also shows a
+notification on the desktop through the switch `YUBIKEY_TOUCH_DETECTOR_NOTIFY`, and `false` shows none, so the
+detector only offers the event on its socket. Where the adapter states neither, it shows a
 notification where some user of its flavor has a notification service, through a center of
 notifications or a panel that serves them, and none elsewhere. It never watches SSH: its watcher would move
 the socket `SSH_AUTH_SOCK` of the agent aside and put a proxy in its place, and once that agent
 restarts, as at a switch, the proxy reaches no agent, accepts no connection any more and leaves
 every client of SSH waiting, `git` among them. The platform patches the detector with the switch
 `YUBIKEY_TOUCH_DETECTOR_NOSSH`, which the service sets.
+
+For that, the adapter reads the channel `notifications` of the interface `linux`, which a center
+of the notifications of a user and a panel that serves them itself offer. A channel orders nothing,
+so the token depends on no panel and no center, and a panel that depends on a mail client, which
+depends on a package manager that needs a secret, which age decrypts with this token, is no cycle.
+
+Its interface also states its `decryption_program`, `yubikey_decryption`, the script
+`decryption.sh`, which opens files of age sealed for the PIV of the YubiKeys of the accounts in one
+attempt, through `cymenixos card decryption` with `libykcs11.so` and the client of p11-kit, so it
+races every YubiKey the account that switches reaches. With `--start` no agent runs yet: it serves
+the YubiKey plugged into the machine through the `standalone_server` of
+`flavors.(flavor).security.tokens.smart_card`, where its flavor has one, which it ends when it
+ends, and asks the PIV PIN on the console through `pinentry-tty`. For that, the adapter depends
+optionally on the smart card of its flavor. An adapter that decrypts with the tokens of the flavor,
+such as one of the secrets, reads this program from the interface of the port and knows nothing
+of a YubiKey. Its `PINENTRY_PROGRAM` is the first of the `passphrase.prompts` it reads from the
+channel `tokens`, such as the pinentry of an agent of keys, which asks the account at whatever
+machine the account works, or else the console pinentry `pinentry-tty` itself, so the platform names
+no pinentry.
+
+The adapter realizes the `arrival.programs` offered in the channel `tokens`: where it reads any,
+every account at a seat runs the service `token_arrival` from its first login, its
+`arrival_program`, which reads every two seconds the interfaces of USB of the class of smart cards,
+`0b`, below `/sys/bus/usb/devices`, and runs every arrival program of that account, the programs
+offered for the entry of that user and those of offers that name no user, whenever that set
+changes and is not empty, until every program succeeds or five times, so a token plugged in reaches
+every program once, a token that a program cannot learn, such as a card of PIV alone for an agent of
+OpenPGP, is not asked every two seconds without end, and no token is addressed while nothing
+changes. An account without an arrival program waits without watching.
+
+Its interface also states its `signature`, the two programs with which the signature of the start
+signs with the YubiKeys, so no adapter of a signature knows a YubiKey.
+
+`image_program`, `yubikey_image_signature`, the script `image_signature.sh`, signs the programs of
+EFI of its arguments with Authenticode through `osslsigncode` and the PKCS#11 provider of OpenSSL,
+`pkcs11-provider`, with a configuration of OpenSSL of its own, so the key of `--key` is a URI of
+PKCS#11, such as `pkcs11:id=%02;type=private`, the slot 9c of a YubiKey, whose touch policy may
+demand a touch for every signature. Every reachable card races: the card plugged into this machine
+through `libykcs11.so`, where `pkcs11-tool` lists a YubiKey, and every card forwarded by the role
+`keys.card` below `/run/user/<id>/p11-kit-remote/<machine>/pkcs11` that answers, through
+`p11-kit-client.so`. Each card has a worker of its own that asks the agent of GnuPG of the machine
+of its card for the PIN with `GET_PASSPHRASE`, the agent of the account on this machine for the card
+plugged in here and the agent forwarded below `/run/user/<id>/gnupg-remote/<machine>` for the card
+of that machine, so the pinentry appears next to the card, writes the PIN into a file of the mode
+0600 below `/run/cymenixos/token_signature/image` that its own configuration of the provider names,
+reads the certificate of the key of the URI from its card, and signs every program with it into a
+directory of its own, so each card signs with its own key of `db`. The first worker that signed
+every program wins: its programs take the place of the unsigned ones, the other workers stop, and
+the program removes every PIN and copy again. No PIN of a card ever comes from a terminal.
+
+`file_program`, `yubikey_file_signature`, the script `file_signature.sh`, writes the detached
+OpenPGP signatures of the boot files with the OpenPGP key of a card. It keeps no keyring: it
+creates one below `/run/cymenixos/token_signature/file` at every run, imports the public keys of
+`--public-key`, lets `gpg --card-status` learn the keys of the card plugged into the machine,
+through `pcscd` with `disable-ccid` and `pcsc-shared` in `scdaemon.conf`, and removes the keyring
+again, after its agent and scdaemon have ended, whether the signing succeeded or failed. It signs
+with every card it reaches, side by side: the card plugged into the machine and every agent of
+GnuPG of another machine that answers, the one the account that runs it through `sudo` forwarded to
+`/run/user/<uid>/gnupg/S.gpg-agent.remote` and every one forwarded below
+`/run/user/<uid>/gnupg-remote/<machine>/S.gpg-agent`, each through a keyring of its own whose
+socket leads to that agent. The card here asks for its PIN once in the graphical session of the
+account, with `pinentry-gnome3` as that account on the first Wayland display of their runtime
+directory and the bus of their session, and only where that session gives no PIN, on the terminal
+of `GPG_TTY` without its echo. A forwarded agent asks for the PIN once with `GET_PASSPHRASE` and the
+pinentry of its own machine. Every worker hands its PIN to every signature through the loopback of
+the pinentry, so a run of many files needs one PIN; the loopback needs the standard socket of the
+agent, which the extra socket refuses, so every machine forwards its standard socket. Each signs
+into a directory of its own, the first that signs every file wins, only its signatures reach the
+files, and the program then ends the others from the top and kills them from the bottom, so a
+pinentry ends before the program that reads its answer, gives the terminal its echo back and stops
+the agent of its own keyring, never a forwarded one. Without any card, and where every card
+failed, it ends with an error.
+
+It reads the arrival programs and the prompts the selected adapters offer in the channel `tokens`
+of the interface `linux`.
+It offers its device rules in the channel `devices`, its services of the accounts in the channel
+`account_services`, and its programs, group and command in the channel `root` of the interface
+`linux`.

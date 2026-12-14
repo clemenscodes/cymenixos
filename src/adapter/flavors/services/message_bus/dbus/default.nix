@@ -1,19 +1,23 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (builtins)
     attrNames
     attrValues
+    concatLists
     concatMap
     concatStringsSep
     elem
     filter
+    groupBy
+    length
     match
     readFile
     replaceStrings
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
     ports
     process
@@ -24,12 +28,19 @@ let
     callPackage
     coreutils
     dbus
+    gnugrep
     lib
+    linkFarm
     writeShellApplication
     writeText
     ;
-  inherit (lib) concatStrings optional unique;
-  inherit (process) program_step;
+  inherit (lib)
+    concatStrings
+    escapeShellArg
+    mapAttrsToList
+    optional
+    unique
+    ;
   foreign_text = name: readFile (./foreign_code + "/${name}");
   filled_text =
     name: replacements:
@@ -74,13 +85,10 @@ let
       "@account@" = account;
       "@messages@" = concatStrings (map message_line messages);
     };
-  directory_step =
-    program_step "bus_directory" "${coreutils}/bin/mkdir"
-      [
-        "--parents"
-        "/run/dbus"
-      ]
-      [ "runtime" ];
+  directory_invocation = process.invocation "${coreutils}/bin/mkdir" [
+    "--parents"
+    "/run/dbus"
+  ];
   socket_path = "/run/dbus/system_bus_socket";
   readiness_program = writeShellApplication {
     name = "bus-readiness";
@@ -91,6 +99,44 @@ let
     '';
   };
   socket_probe = process.invocation "${readiness_program}/bin/bus-readiness" [ ];
+  name_presence_program = writeShellApplication {
+    name = "bus-name-presence";
+    runtimeInputs = [
+      dbus
+      gnugrep
+    ];
+    text = ''
+      if [ ! -S ${socket_path} ]; then
+        exit 1
+      fi
+      dbus-send --system --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+        org.freedesktop.DBus.NameHasOwner "string:$1" |
+        grep --quiet "boolean true"
+    '';
+  };
+  name_probe =
+    process.invocation "${name_presence_program}/bin/bus-name-presence"
+      [ ];
+  private_bus_daemon = writeShellApplication {
+    name = "private-bus-daemon";
+    text = ''
+      exec ${dbus}/bin/dbus-daemon --syslog-only "$@"
+    '';
+  };
+  private_bus_program = writeShellApplication {
+    name = "private-session-bus";
+    runtimeInputs = [ dbus ];
+    text = concatStringsSep "\n" [
+      "daemon_program=${private_bus_daemon}/bin/private-bus-daemon"
+      "configuration_file=${./foreign_code/private_bus.conf}"
+      (readFile ./private_session_bus.sh)
+    ];
+  };
+  private_bus =
+    process.invocation "${private_bus_program}/bin/private-session-bus"
+      [ ];
+  session_socket = "bus";
+  session_variables.DBUS_SESSION_BUS_ADDRESS = "unix:path=\${XDG_RUNTIME_DIR}/${session_socket}";
   configuration_path = "/etc/dbus-1/system.conf";
   reload_program = writeShellApplication {
     name = "bus-reload";
@@ -102,10 +148,7 @@ let
       fi
     '';
   };
-  reload_step =
-    program_step "bus_reload" "${reload_program}/bin/bus-reload"
-      [ ]
-      [ "activation" ];
+  reload_invocation = process.invocation "${reload_program}/bin/bus-reload" [ ];
   identifier_path = "/etc/machine-id";
   identifier_pattern = "[0-9a-f]{32}";
   identifier_error =
@@ -124,20 +167,75 @@ let
   identifier_file = identifier: writeText "machine-id" "${identifier}\n";
   identifier_placement =
     identifier:
-    program_step "machine_identifier" "${coreutils}/bin/install"
-      [
-        "--mode=0444"
-        "${identifier_file identifier}"
-        identifier_path
-      ]
-      [ "activation" ];
-  identifier_generation =
-    program_step "machine_identifier" "${dbus}/bin/dbus-uuidgen"
-      [
-        "--ensure=${identifier_path}"
-      ]
-      [ "activation" ];
-  identifier_step =
+    process.invocation "${coreutils}/bin/install" [
+      "--mode=0444"
+      "${identifier_file identifier}"
+      identifier_path
+    ];
+  identifier_generation = process.invocation "${dbus}/bin/dbus-uuidgen" [
+    "--ensure=${identifier_path}"
+  ];
+  argument_text = argument: escapeShellArg argument.text;
+  command_text =
+    invocation:
+    concatStringsSep " " (
+      [ (escapeShellArg invocation.program) ]
+      ++ map argument_text invocation.arguments
+    );
+  service_file =
+    service:
+    let
+      file_name = "${service.name}.service";
+      text = filled_text "service.service" {
+        "@name@" = service.name;
+        "@command@" = command_text service.invocation;
+      };
+    in
+    {
+      name = file_name;
+      path = writeText file_name text;
+    };
+  record_services =
+    record:
+    let
+      provider_service = service: {
+        inherit service;
+        provider = record.path;
+      };
+    in
+    map provider_service record.value.session.services;
+  entry_name = entry: entry.service.name;
+  entry_service = entry: entry.service;
+  entry_provider = entry: entry.provider;
+  service_collisions =
+    name: entries:
+    let
+      services = unique (map entry_service entries);
+      collision = error.collision.offer {
+        path = [
+          "session"
+          "services"
+          name
+        ];
+        providers = map entry_provider entries;
+      };
+    in
+    optional (length services > 1) collision;
+  environment_error =
+    service:
+    error.mismatch.type {
+      path = [
+        "session"
+        "services"
+        service.name
+        "invocation"
+        "environment"
+      ];
+      expectation = "no environment, which a service file of D-Bus cannot state";
+      finding = "an environment";
+    };
+  environment_presence = service: service.invocation.environment != { };
+  identifier_invocation =
     identifier:
     if identifier == null then
       identifier_generation
@@ -147,24 +245,33 @@ in
 adapter {
   port = ports.flavors.services.message_bus;
   name = "dbus";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.session.account_services
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.bus = type.realizations "bus" channels.bus;
+  realizations = [
+    "services"
+    "account_services"
+    "root"
   ];
+  required_realizations = [ "root" ];
   settings = structure "dbus" {
     machine_identifier = structure.field (type.option type.text) {
       default = null;
     };
   };
   implementation =
-    { contributions, settings, ... }:
+    {
+      dependencies,
+      settings,
+      ...
+    }:
     let
       inherit (settings) machine_identifier;
-      provided_packages = contribution.values [ "providers" ] contributions;
+      offers = dependencies.realizations.bus;
+      receptions = cymenixos.linux.offer_values offers;
+      provided_packages = field_values [ "providers" ] receptions;
       bus_packages = [ dbus ] ++ provided_packages;
       directory_texts = map bus_directories bus_packages;
-      accesses = contribution.values [ "access" ] contributions;
+      accesses = field_values [ "access" ] receptions;
       access_account_names = unique (concatMap access_accounts accesses);
       policy_texts = map (account_policy accesses) access_account_names;
       configuration = writeText "system.conf" (
@@ -187,7 +294,26 @@ adapter {
           "--nosyslog"
         ];
       };
-      session_configuration = callPackage ./session_configuration { };
+      session_services = unique (
+        field_values [
+          "session"
+          "services"
+        ] receptions
+      );
+      service_entries = concatMap record_services offers;
+      named_entries = groupBy entry_name service_entries;
+      collision_errors = concatLists (
+        mapAttrsToList service_collisions named_entries
+      );
+      environment_errors = map environment_error (
+        filter environment_presence session_services
+      );
+      service_directory = linkFarm "session-bus-services" (
+        map service_file session_services
+      );
+      session_configuration = callPackage ./session_configuration {
+        inherit service_directory;
+      };
       session_bus = {
         name = "session_bus";
         invocation = process.invocation "${dbus}/bin/dbus-daemon" [
@@ -199,45 +325,62 @@ adapter {
       };
     in
     {
-      errors = identifier_errors machine_identifier;
-      interface.activation =
-        process.invocation "${dbus}/bin/dbus-update-activation-environment"
-          [ "--all" ];
-      contributions = [
-        (contribution ports.flavors.startup.init { services = [ service ]; })
-        (contribution ports.flavors.session.account_services {
-          services.login = [ session_bus ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ dbus ];
-          configuration_files = [
-            {
-              path = "/etc/dbus-1/session.conf";
-              source = "${session_configuration}";
-            }
-            {
-              path = configuration_path;
-              source = "${configuration}";
-            }
-          ];
-          service_accounts = [
-            {
-              name = "messagebus";
-              home = "/run/dbus";
-            }
-          ];
-          links = [
-            {
-              path = "/var/lib/dbus/machine-id";
-              target = identifier_path;
-            }
-          ];
-          steps.transition = [
-            directory_step
-            (identifier_step machine_identifier)
-            reload_step
-          ];
-        })
-      ];
+      errors =
+        identifier_errors machine_identifier ++ collision_errors ++ environment_errors;
+      interface.session = {
+        activation =
+          process.invocation "${dbus}/bin/dbus-update-activation-environment"
+            [ "--all" ];
+        socket = session_socket;
+        variables = session_variables;
+        inherit private_bus;
+      };
+      interface.realization = {
+        services = [
+          {
+            services = [ service ];
+            probes.bus_name = name_probe;
+          }
+        ];
+        account_services = [
+          {
+            services.login = [ session_bus ];
+          }
+        ];
+        root = [
+          {
+            programs = [ dbus ];
+            configuration_files = [
+              {
+                path = "/etc/dbus-1/session.conf";
+                source = "${session_configuration}";
+              }
+              {
+                path = configuration_path;
+                source = "${configuration}";
+              }
+            ];
+            service_accounts = [
+              {
+                name = "messagebus";
+                home = "/run/dbus";
+              }
+            ];
+            links = [
+              {
+                path = "/var/lib/dbus/machine-id";
+                target = identifier_path;
+              }
+            ];
+            phases = {
+              preparation = [ directory_invocation ];
+              transition = [
+                (identifier_invocation machine_identifier)
+                reload_invocation
+              ];
+            };
+          }
+        ];
+      };
     };
 }

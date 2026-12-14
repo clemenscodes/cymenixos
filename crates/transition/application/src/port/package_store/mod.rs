@@ -15,6 +15,8 @@ pub struct ConfigurationRequest {
 pub trait PackageStore {
     type Error: core::error::Error;
 
+    fn store_directory(&self) -> &str;
+
     fn try_realise_generation(&self, store_path: &str, root: &str) -> Result<String, Self::Error>;
 
     fn try_realise_configuration(

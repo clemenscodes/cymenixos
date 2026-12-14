@@ -24,10 +24,7 @@ let
         inherit value;
       }
     );
-  interface = {
-    mailbox_directory = ".local/share/mail";
-    submission_program = "/usr/bin/msmtp";
-  };
+  interface.mailbox_directory = ".local/share/mail";
 in
 [
   {
@@ -37,8 +34,8 @@ in
   }
   {
     name = "a flavor may leave out the synchronization of mail";
-    outcome = synchronization.presence.name;
-    expectation = "option";
+    outcome = synchronization.adapters.name;
+    expectation = "list";
   }
   {
     name = "an adapter of the synchronization of mail costs an activation";
@@ -66,9 +63,9 @@ in
     expectation = true;
   }
   {
-    name = "the synchronization keeps the mail in .local/share/mail by default";
+    name = "the synchronization leaves the directory of the mailboxes to its adapter by default";
     outcome = filled_settings.mailbox_directory;
-    expectation = ".local/share/mail";
+    expectation = null;
   }
   {
     name = "the synchronization of mail runs every ten minutes by default";
@@ -97,13 +94,38 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the interface offers the mailboxes and the program of submission";
+    name = "the interface offers the mailboxes";
     outcome = interface_errors interface;
     expectation = [ ];
   }
   {
-    name = "an interface without the program of submission misses a field";
-    outcome = interface_errors (removeAttrs interface [ "submission_program" ]);
+    name = "the interface announces the arrival of mail to a panel with a summary and a body";
+    outcome = interface_errors (
+      interface
+      // {
+        announcement = {
+          summary = "New mail";
+          body = null;
+        };
+      }
+    );
+    expectation = [ ];
+  }
+  {
+    name = "an announcement without its summary misses a field";
+    outcome = interface_errors (interface // { announcement.body = "Mail"; });
     expectation = [ "field_absence" ];
+  }
+  {
+    name = "an interface without the mailboxes misses a field";
+    outcome = interface_errors { };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "the interface of the synchronization offers no program of submission";
+    outcome = interface_errors (
+      interface // { submission_program = "/usr/bin/msmtp"; }
+    );
+    expectation = [ "field_excess" ];
   }
 ]

@@ -1,8 +1,9 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    filter
+    attrNames
     head
+    removeAttrs
     parseDrvName
     ;
   inherit (cymenixos) filling type;
@@ -19,23 +20,14 @@ let
     rtkit.implementation {
       node = filled_node value;
       settings = { };
-      contributions = [ ];
     };
   defaults = yielded { };
-  receiver_key = contribution: contribution.receiver.key;
-  receiving = key: contribution: receiver_key contribution == key;
-  contributed =
-    value: key:
-    let
-      stated = yielded value;
-      received = filter (receiving key) stated.contributions;
-    in
-    (head received).value;
-  init_key = "flavors.(flavor).startup.init";
-  init = contributed { } init_key;
-  bus = contributed { } "flavors.(flavor).services.message_bus";
-  authorization = contributed { } "flavors.(flavor).security.authorization";
-  hierarchy = contributed { } "flavors.(flavor).base.hierarchy";
+  offered_value =
+    value: channel: head (yielded value).interface.realization.${channel};
+  init = offered_value { } "services";
+  bus = offered_value { } "bus";
+  authorization = offered_value { } "authorization";
+  root_work = offered_value { } "root";
   package_name = package: (parseDrvName package.name).name;
   service_name = service: service.name;
   argument_text = argument: argument.text;
@@ -43,7 +35,7 @@ let
   daemon_arguments =
     value:
     let
-      service = head (contributed value init_key).services;
+      service = head (offered_value value "services").services;
     in
     map argument_text service.invocation.arguments;
   error_texts = value: map cymenixos.error.description (yielded value).errors;
@@ -68,13 +60,13 @@ in
     expectation = { };
   }
   {
-    name = "rtkit contributes to the init, the bus, the authorization and the hierarchy";
-    outcome = map receiver_key defaults.contributions;
+    name = "rtkit offers its realization in the channels services, bus, authorization and root";
+    outcome = attrNames defaults.interface.realization;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).services.message_bus"
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).base.hierarchy"
+      "authorization"
+      "bus"
+      "root"
+      "services"
     ];
   }
   {
@@ -127,10 +119,12 @@ in
   {
     name = "the interface of rtkit is the ceiling and the time bound";
     outcome =
-      (yielded {
-        ceiling = 30;
-        time_bound.milliseconds = 100;
-      }).interface;
+      removeAttrs
+        (yielded {
+          ceiling = 30;
+          time_bound.milliseconds = 100;
+        }).interface
+        [ "realization" ];
     expectation = {
       ceiling = 30;
       time_bound.milliseconds = 100;
@@ -172,10 +166,10 @@ in
     expectation = [ "rtkit" ];
   }
   {
-    name = "the hierarchy receives the program and the account of rtkit";
+    name = "the root receives the program and the account of rtkit";
     outcome = {
-      programs = map package_name hierarchy.programs;
-      inherit (hierarchy) service_accounts;
+      programs = map package_name root_work.programs;
+      inherit (root_work) service_accounts;
     };
     expectation = {
       programs = [ "rtkit" ];

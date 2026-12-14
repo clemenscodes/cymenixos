@@ -240,7 +240,7 @@ PanelWindow {
             tooltipHostWindow: bar
 
             // Reads /sys/class/power_supply/<device> of the settings directly (like
-            // Brightness reads brightnessctl), no upower daemon needed. Without a
+            // Brightness reads the backlight), no upower daemon needed. Without a
             // device in the settings, or where it does not exist, the poll yields
             // nothing and the pill stays hidden.
             property bool available: false

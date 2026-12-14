@@ -61,6 +61,9 @@ let
     integer = _: "an integer";
     boolean = _: "a boolean";
     derivation = _: "a derivation";
+    file = _: "a file, as a path or a text";
+    opaque = _: "any value";
+    realizations = type: "the realizations ${type.channel} of the system";
     list = _: "a list";
     map = _: "a map";
     option = type: "nothing or ${expectation type.element}";
@@ -71,7 +74,6 @@ let
     port = _: "a port";
     adapter = type: "an adapter of ${dependency_port type}";
     collection = type: "the collection of ${dependency_port type}";
-    reception = type: "the contributions of ${dependency_port type}";
     enclosing = type: "the enclosing node of ${dependency_port type}";
   };
   expectation = type: expectations.${type.variant} type;
@@ -81,6 +83,9 @@ let
     integer = _: isInt;
     boolean = _: isBool;
     derivation = _: derivation_presence;
+    file = _: value: isPath value || isString value;
+    opaque = _: _: true;
+    realizations = refusal;
     list = _: isList;
     map = _: attribute_set_presence;
     option = _: _: true;
@@ -91,7 +96,6 @@ let
     port = _: port_presence;
     adapter = refusal;
     collection = refusal;
-    reception = refusal;
     enclosing = refusal;
   };
   conformity =
@@ -160,13 +164,15 @@ let
     integer = leaf_listing;
     boolean = leaf_listing;
     derivation = leaf_listing;
+    file = leaf_listing;
     enumeration = leaf_listing;
     entry = leaf_listing;
     selection = leaf_listing;
     port = leaf_listing;
     adapter = leaf_listing;
     collection = leaf_listing;
-    reception = leaf_listing;
+    opaque = leaf_listing;
+    realizations = leaf_listing;
     enclosing = leaf_listing;
     list = list_items;
     map = map_items;
@@ -308,8 +314,18 @@ in
   boolean = {
     variant = "boolean";
   };
+  file = {
+    variant = "file";
+  };
   derivation = {
     variant = "derivation";
+  };
+  opaque = {
+    variant = "opaque";
+  };
+  realizations = channel: structure: {
+    variant = "realizations";
+    inherit channel structure;
   };
   entry = {
     variant = "entry";
@@ -328,6 +344,11 @@ in
     variant = "map";
     inherit element;
   };
+  required_map = element: {
+    variant = "map";
+    inherit element;
+    required = true;
+  };
   option = element: {
     variant = "option";
     inherit element;
@@ -342,10 +363,6 @@ in
   };
   collection = port: {
     variant = "collection";
-    inherit port;
-  };
-  reception = port: {
-    variant = "reception";
     inherit port;
   };
   enclosing = port: {

@@ -75,6 +75,17 @@ pub enum Request {
         #[command(subcommand)]
         request: CardRequest,
     },
+    Extract {
+        document: String,
+        name: String,
+        #[arg(long)]
+        key_file: String,
+    },
+    Split {
+        directory: String,
+        #[arg(long = "recipient", required = true)]
+        recipients: Vec<String>,
+    },
     Seal {
         encrypted_file: String,
         #[arg(long = "recipient", required = true)]
@@ -92,7 +103,7 @@ pub enum Request {
     Migrate {
         generation: String,
         #[arg(long)]
-        plan: bool,
+        report: bool,
         #[arg(long)]
         confirmation: bool,
         #[arg(long)]

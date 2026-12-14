@@ -17,7 +17,24 @@ pub enum CardRequest {
         relying_party: String,
     },
     Decryption {
-        encrypted_file: String,
+        #[arg(required = true)]
+        encrypted_files: Vec<String>,
+        #[arg(long, conflicts_with_all = ["identity", "output"])]
+        place: Option<String>,
+        #[arg(long)]
+        identity: Option<String>,
+        #[arg(long)]
+        output: Vec<String>,
+    },
+    Split {
+        document: String,
+        directory: String,
+        #[arg(long = "kind", required = true)]
+        kinds: Vec<String>,
+        #[arg(long = "recipient")]
+        recipients: Vec<String>,
+    },
+    Recipients {
         #[arg(long)]
         place: Option<String>,
     },

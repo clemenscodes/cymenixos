@@ -35,7 +35,7 @@ pub enum TransitionStatus {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
 pub enum Privilege {
-    Person,
+    Account,
     Root,
 }
 

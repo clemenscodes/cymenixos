@@ -2,8 +2,11 @@
 
 Every case assembles the machine of the cases of the roles with the adapter `zsh` in its flavor
 and reads the instance of alice or of bob, or reads the settings of the adapter and of its port. It
-checks the files, the program, the directories and the variables of the session zsh contributes to
-the home of its user, its interface with its program alone, the defaults of the history, the key
+checks the files, the program, the directories and the variables of the session zsh offers for
+the home of its user, its interface with its package alone, whose main program is `zsh`, the error at
+the path of a provider whose initialization has texts but none in the language `z_shell`, no error
+for an offer with a text in `z_shell` beside texts in other languages, whose text in `z_shell` alone
+reaches the run commands, the defaults of the history, the key
 map, the framework, the suggestions, the highlighting, the aliases, the options, the initialization
 and the variables, each that of zsh itself or nothing, which leave the variable of a Wayland
 desktop to the desktop, the refused values and the flat keys of the history, and the run commands
@@ -17,6 +20,6 @@ environment with and without a framework and the profile of the login initializa
 
 No case reads a file that a build produced, so the cases evaluate without building anything. A
 case states the run commands it expects, built from `foreign_code/zshrc` and its sections with the
-settings, the contributions the machine hands to the shell of the user and the palette of the
+settings, the offers the machine hands to the shell of the user and the palette of the
 theme, compares the path in the store that the adapter names with the path of `writeText` of that
 text, which is the same exactly when the text is the same, and reads its lines from that text.

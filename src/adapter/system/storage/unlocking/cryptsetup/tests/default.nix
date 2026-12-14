@@ -15,10 +15,6 @@ let
     // {
       key = "system.storage.unlocking.factors.(factor)";
     };
-  receiver = port {
-    adapters = cardinality.optional;
-    adapter_cost = cost.reboot;
-  };
   ports = {
     system.storage.unlocking =
       port {
@@ -28,14 +24,6 @@ let
       // {
         factors = factors_port;
       };
-    flavors = {
-      startup = {
-        initramfs = receiver;
-        kernel = receiver;
-      };
-      base.hierarchy = receiver;
-      hardware.devices = receiver;
-    };
   };
   lib = {
     optional = condition: element: if condition then [ element ] else [ ];
@@ -48,20 +36,33 @@ let
       bin = "/cryptsetup";
       outPath = "/cryptsetup";
     };
+    busybox = "/busybox";
     coreutils = "/coreutils";
     device_mapper_rules = "/device-mapper-rules";
     writeShellApplication = program: "/${program.name}\n${program.text}";
   };
-  plan_file.executable = name: plan: "${name} ${(head plan.steps).name}";
+  invocation_program.executable =
+    arguments: "${arguments.name} ${(head arguments.invocations).program}";
+  linux = cymenixos.linux // {
+    inherit invocation_program;
+  };
   cryptsetup = import ../. {
     cymenixos = cymenixos // {
-      inherit ports packages plan_file;
+      inherit ports packages linux;
     };
   };
   identifier = "5f39a1fb-7219-4124-8f2e-f5ee1ed3e2ca";
   referenced_outcome = header_outcome null;
+  place_work = reference: { places = [ (partition_place reference) ]; };
   header_outcome =
-    header: reference: policy: recovery:
+    header: reference: received_outcome [ (place_work reference) ] header;
+  unlocking_offer = value: {
+    path = [ "provider" ];
+    entry_names = { };
+    inherit value;
+  };
+  received_outcome =
+    unlocking_values: header: policy: recovery:
     cryptsetup.implementation {
       node = { inherit policy recovery; };
       settings = {
@@ -76,8 +77,9 @@ let
           identifier = header;
         };
         cipher_modules = [ "xts" ];
-        discard_requests = "refusal";
+        discard_requests = false;
       };
+      dependencies.realizations.unlocking = map unlocking_offer unlocking_values;
       dependencies.factors = {
         key.key = {
           origin = "file";
@@ -89,7 +91,6 @@ let
           path = null;
         };
       };
-      contributions = [ { places = [ (partition_place reference) ]; } ];
     };
   reference_paths = {
     identifier = "/dev/disk/by-partuuid/${identifier}";
@@ -103,10 +104,7 @@ let
     copies = [
       {
         role = "first";
-        device = {
-          path = reference_paths.${reference};
-          step = null;
-        };
+        device.path = reference_paths.${reference};
       }
     ];
   };
@@ -127,14 +125,14 @@ let
         identifier = null;
       };
       cipher_modules = [ "xts" ];
-      discard_requests = "refusal";
+      discard_requests = false;
     };
     dependencies.factors.key.key = {
       origin = "file";
       path = "/luks.key";
       source = "/persist/luks.key";
     };
-    contributions = [
+    dependencies.realizations.unlocking = map unlocking_offer [
       {
         places = [
           {
@@ -146,10 +144,7 @@ let
             copies = [
               {
                 role = null;
-                device = {
-                  path = "/dev/mapper/group-vault";
-                  step = "subpool system.disk";
-                };
+                device.path = "/dev/mapper/group-vault";
               }
             ];
           }
@@ -158,17 +153,69 @@ let
     ];
   };
   outcome = referenced_outcome "identifier";
-  label_steps =
-    (elemAt (referenced_outcome "label" key_policy null).contributions 2)
-    .value.steps.block_device;
+  early_phases = result: (head result.interface.realization.early).phases;
+  opening_invocations =
+    result: (head (early_phases result).block_device).invocations;
+  label_invocations = opening_invocations (
+    referenced_outcome "label" key_policy null
+  );
   key_policy = authentication.factor "key";
   conjunction = authentication.conjunction [
     key_policy
     (authentication.factor "phrase")
   ];
-  step_order = step: {
-    inherit (step) name;
-    predecessors = step.predecessors or [ ];
+  invocation_texts = invocation: {
+    inherit (invocation) program;
+    arguments = map (argument: argument.text) invocation.arguments;
+    retry = invocation.retry or null;
+  };
+  work_texts = work: {
+    inherit (work) place stage;
+    invocations = map invocation_texts work.invocations;
+  };
+  phase_texts = phases: {
+    devices = map invocation_texts phases.devices;
+    block_device = map work_texts phases.block_device;
+    completion = map invocation_texts phases.completion;
+  };
+  lock_texts = {
+    program = "/coreutils/bin/mkdir";
+    arguments = [
+      "--parents"
+      "/run/cryptsetup"
+    ];
+    retry = null;
+  };
+  device_texts = device: {
+    program = "/coreutils/bin/test";
+    arguments = [
+      "-e"
+      device
+    ];
+    retry = cymenixos.storage.device_retry;
+  };
+  key_removal_texts = {
+    program = "/busybox/bin/busybox";
+    arguments = [
+      "rm"
+      "-f"
+      "/run/cymenixos/unlocking.key"
+    ];
+    retry = null;
+  };
+  unlock_texts = device: name: {
+    program = "/cryptsetup/bin/cryptsetup";
+    arguments = [
+      "open"
+      "--type"
+      "luks"
+      "--disable-keyring"
+      "--key-file"
+      "/luks.key"
+      device
+      name
+    ];
+    retry = null;
   };
   error_place = entry: { inherit (entry) variant path; };
   phrase_policy = authentication.factor "phrase";
@@ -177,9 +224,8 @@ let
     (header_outcome identifier "identifier" key_policy null).interface.writer;
   phrase_writer = (outcome phrase_policy null).interface.writer;
   writer_presence = pattern: match pattern key_writer.program != null;
-  early_steps =
-    policy: recovery:
-    (elemAt (outcome policy recovery).contributions 2).value.steps.block_device;
+  early_invocations =
+    policy: recovery: opening_invocations (outcome policy recovery);
 in
 [
   {
@@ -220,100 +266,102 @@ in
     };
   }
   {
+    name =
+      "the keys of sealed files land in the keyring under the prefix it offers "
+      + "in the channel sealed_keys";
+    outcome = (outcome key_policy null).interface.realization.sealed_keys;
+    expectation = [ { keyring_prefix = "cymenixos:sealed:"; } ];
+  }
+  {
     name = "an encrypted partition opens as /dev/mapper/<pool>-<partition>, keyed by its place";
     outcome = (outcome key_policy null).interface.devices;
     expectation."system.vault" = [
       {
         path = "/dev/mapper/system-vault";
-        step = "unlocking system-vault";
         firmware_drivers = null;
       }
     ];
   }
   {
-    name = "an encrypted volume opens by its place after the step of its subpool";
+    name = "an encrypted volume opens by its place, which the assembly of its subpool precedes";
     outcome = {
       inherit (volume_outcome.interface) devices;
-      steps = map step_order (elemAt volume_outcome.contributions 2)
-      .value.steps.block_device;
+      phases = phase_texts (early_phases volume_outcome);
     };
     expectation = {
       devices."system.disk.vault" = [
         {
           path = "/dev/mapper/system-disk-vault";
-          step = "unlocking system-disk-vault";
           firmware_drivers = null;
         }
       ];
-      steps = [
-        {
-          name = "unlocking locks";
-          predecessors = [ ];
-        }
-        {
-          name = "unlocking system-disk-vault device";
-          predecessors = [
-            "modules"
-            "device_preparation"
-            "console"
-            "subpool system.disk"
-          ];
-        }
-        {
-          name = "unlocking system-disk-vault";
-          predecessors = [
-            "unlocking system-disk-vault device"
-            "unlocking locks"
-          ];
-        }
-        {
-          name = "unlocking key removal";
-          predecessors = [ "unlocking system-disk-vault" ];
-        }
-      ];
+      phases = {
+        devices = [ lock_texts ];
+        block_device = [
+          {
+            place = [
+              "system"
+              "disk"
+              "vault"
+            ];
+            stage = "opening";
+            invocations = [
+              (device_texts "/dev/mapper/group-vault")
+              (unlock_texts "/dev/mapper/group-vault" "system-disk-vault")
+            ];
+          }
+        ];
+        completion = [ key_removal_texts ];
+      };
     };
   }
   {
-    name = "the unlocking waits for its device and the directory of locks, then forgets its key";
-    outcome = map step_order (early_steps key_policy null);
-    expectation = [
-      {
-        name = "unlocking locks";
-        predecessors = [ ];
-      }
-      {
-        name = "unlocking system-vault device";
-        predecessors = [
-          "modules"
-          "device_preparation"
-          "console"
-        ];
-      }
-      {
-        name = "unlocking system-vault";
-        predecessors = [
-          "unlocking system-vault device"
-          "unlocking locks"
-        ];
-      }
-      {
-        name = "unlocking key removal";
-        predecessors = [ "unlocking system-vault" ];
-      }
-    ];
+    name =
+      "the unlocking prepares the directory of locks with the devices, waits for its device,"
+      + " opens it, and forgets its key at the completion";
+    outcome = phase_texts (early_phases (outcome key_policy null));
+    expectation = {
+      devices = [ lock_texts ];
+      block_device = [
+        {
+          place = [
+            "system"
+            "vault"
+          ];
+          stage = "opening";
+          invocations = [
+            (device_texts "/dev/disk/by-partuuid/${identifier}")
+            (unlock_texts "/dev/disk/by-partuuid/${identifier}" "system-vault")
+          ];
+        }
+      ];
+      completion = [ key_removal_texts ];
+    };
+  }
+  {
+    name = "an unlocking without encrypted places opens nothing and forgets no key";
+    outcome =
+      phase_texts
+        (head (received_outcome [ ] null key_policy null).interface.realization.early)
+        .phases;
+    expectation = {
+      devices = [ lock_texts ];
+      block_device = [ ];
+      completion = [ ];
+    };
   }
   {
     name = "the factors of the policy come first, those of the recovery after";
     outcome =
-      (elemAt (early_steps key_policy (authentication.factor "phrase")) 2)
-      .invocation.program;
-    expectation = "unlock-system-vault key";
+      (elemAt (early_invocations key_policy (authentication.factor "phrase")) 1)
+      .program;
+    expectation = "unlock-system-vault /cryptsetup/bin/cryptsetup";
   }
   {
     name = "a single factor with a key file opens the partition with that file";
-    outcome =
-      map (argument: argument.text)
-        (elemAt (early_steps key_policy null) 2).invocation.arguments;
+    outcome = map (
+      argument: argument.text
+    ) (elemAt (early_invocations key_policy null) 1).arguments;
     expectation = [
       "open"
       "--type"
@@ -326,10 +374,8 @@ in
     ];
   }
   {
-    name = "a copy opens through the device its contributor states, such as its label";
-    outcome =
-      map (argument: argument.text)
-        (elemAt label_steps 2).invocation.arguments;
+    name = "a copy opens through the device its provider states, such as its label";
+    outcome = map (argument: argument.text) (elemAt label_invocations 1).arguments;
     expectation = [
       "open"
       "--type"
@@ -358,8 +404,26 @@ in
   }
   {
     name = "the devices receive the rules of the device mapper";
-    outcome = (elemAt (outcome key_policy null).contributions 3).value;
+    outcome = head (outcome key_policy null).interface.realization.devices;
     expectation.rules.derivations = [ "/device-mapper-rules" ];
+  }
+  {
+    name = "cryptsetup offers seven channels of linux";
+    outcome = {
+      inherit (cryptsetup) realizations kernel_interfaces;
+    };
+    expectation = {
+      realizations = [
+        "drivers"
+        "root"
+        "early"
+        "devices"
+        "sealed_keys"
+        "probes"
+        "emulation"
+      ];
+      kernel_interfaces = [ "linux" ];
+    };
   }
   {
     name = "a conjunction is a policy cryptsetup cannot realize";
@@ -390,6 +454,26 @@ in
       format = true;
       slot = true;
       key_source = "/persist/luks.key";
+    };
+  }
+  {
+    name =
+      "the probe reports every plaintext file system as a migration and names no format, "
+      + "so the installer decides from the shrinkage of the file system";
+    outcome =
+      let
+        inherit (cymenixos.packages.lib) hasInfix;
+        probe =
+          (header_outcome identifier "identifier" key_policy null)
+          .interface.installation.probe;
+      in
+      {
+        usage = hasInfix "--usages filesystem" probe;
+        format = hasInfix "ext4" probe || hasInfix "btrfs" probe;
+      };
+    expectation = {
+      usage = true;
+      format = false;
     };
   }
   {
@@ -425,7 +509,7 @@ in
                 identifier = null;
               };
               cipher_modules = [ "xts" ];
-              discard_requests = "refusal";
+              discard_requests = false;
             };
             dependencies.factors = {
               card.key = {
@@ -440,7 +524,9 @@ in
                 source = "/persist/luks.key";
               };
             };
-            contributions = [ { places = [ (partition_place "identifier") ]; } ];
+            dependencies.realizations.unlocking = map unlocking_offer [
+              { places = [ (partition_place "identifier") ]; }
+            ];
           };
         card_policy = authentication.factor "card";
         disjunction = authentication.disjunction [
@@ -488,14 +574,14 @@ in
             identifier = null;
           };
           cipher_modules = [ "xts" ];
-          discard_requests = "refusal";
+          discard_requests = false;
         };
         dependencies.factors.key.key = {
           origin = "file";
           path = "/luks.key";
           source = "/persist/luks.key";
         };
-        contributions = [
+        dependencies.realizations.unlocking = map unlocking_offer [
           {
             places = [
               {
@@ -506,17 +592,11 @@ in
                 copies = [
                   {
                     role = "first";
-                    device = {
-                      path = "/dev/disk/by-partlabel/first";
-                      step = null;
-                    };
+                    device.path = "/dev/disk/by-partlabel/first";
                   }
                   {
                     role = "second";
-                    device = {
-                      path = "/dev/disk/by-partlabel/second";
-                      step = null;
-                    };
+                    device.path = "/dev/disk/by-partlabel/second";
                   }
                 ];
               }
@@ -527,12 +607,10 @@ in
     expectation = [
       {
         path = "/dev/mapper/system-vault";
-        step = "unlocking system-vault";
         firmware_drivers = null;
       }
       {
         path = "/dev/mapper/system-vault--second";
-        step = "unlocking system-vault";
         firmware_drivers = null;
       }
     ];
@@ -553,6 +631,122 @@ in
     expectation = {
       opening = true;
       growth = true;
+    };
+  }
+  {
+    name =
+      "a passphrase with a card and the firmware asks the card through its assertion, mixes in"
+      + " the digest of the firmware, and opens the places in an image of its own as well";
+    outcome =
+      let
+        platform_cryptsetup = import ../. {
+          cymenixos = cymenixos // {
+            inherit ports linux;
+          };
+        };
+        result = platform_cryptsetup.implementation {
+          node = {
+            policy = authentication.conjunction [
+              (authentication.factor "phrase")
+              (authentication.factor "card")
+              (authentication.factor "flash")
+            ];
+            recovery = null;
+          };
+          settings = {
+            format = {
+              version = "luks2";
+              cipher = "aes-xts-plain64";
+              hash = "sha512";
+              key = {
+                size = 512;
+                derivation = "argon2id";
+              };
+              identifier = null;
+            };
+            cipher_modules = [ "xts" ];
+            discard_requests = false;
+          };
+          dependencies.factors = {
+            phrase.key = {
+              origin = "console";
+              path = null;
+            };
+            card = {
+              key = {
+                origin = "card";
+                path = null;
+                relying_party = "nani";
+                salt = "salt";
+                modules = [ "usbhid" ];
+              };
+              assertion = {
+                challenge = "nani salt\n";
+                text = "card_secrets() {\n  :\n}\n";
+                contents = [ "/libfido2/bin/fido2-assert" ];
+                programs = [ "/early/bin/fido2-assert" ];
+              };
+              kernel.options = [ "HIDRAW" ];
+            };
+            flash = {
+              key = {
+                origin = "firmware";
+                path = null;
+                source = "/dev/mtd0";
+                modules = [ "spi_intel_pci" ];
+              };
+              kernel.options = [ "MTD" ];
+            };
+          };
+          dependencies.realizations.unlocking = map unlocking_offer [
+            { places = [ (partition_place "identifier") ]; }
+          ];
+        };
+        early = result.interface.early_opening;
+        initramfs = head result.interface.realization.early;
+      in
+      {
+        errors = result.errors or [ ];
+        modules = initramfs.modules.start;
+        contents = map baseNameOf initramfs.contents;
+        firmware = match ".*sha256sum < /dev/mtd0.*" early.text != null;
+        challenge =
+          match ".*printf '%s' 'nani salt\n' > /run/unlocker.challenge.*" early.text
+          != null;
+        opening =
+          match ".*open_places[(][)].*card_keys \"[$]phrase\".*" early.text != null;
+        programs = map baseNameOf early.programs;
+        kernel = builtins.filter (
+          option: option == "HIDRAW" || option == "MTD"
+        ) early.kernel.options;
+        enrollment = result.interface.installation.enrollment.firmware_source;
+      };
+    expectation = {
+      errors = [ ];
+      modules = [
+        "dm_mod"
+        "dm_crypt"
+        "xts"
+        "usbhid"
+        "spi_intel_pci"
+      ];
+      contents = [
+        "cryptsetup"
+        "keyctl"
+        "fido2-assert"
+      ];
+      firmware = true;
+      challenge = true;
+      opening = true;
+      programs = [
+        "cryptsetup"
+        "fido2-assert"
+      ];
+      kernel = [
+        "HIDRAW"
+        "MTD"
+      ];
+      enrollment = "/dev/mtd0";
     };
   }
 ]

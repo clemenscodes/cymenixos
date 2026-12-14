@@ -10,8 +10,9 @@ without a setting. Its setting `log.level`, none by default, so seatd logs at it
 as its argument `-l`. The service is ready once its socket exists, so a display manager that orders
 its service after the seat starts no session before it.
 
-It states to the authorization one realization: `seat.use` through the members of the group
-`seat`, which it contributes to the hierarchy, so an account reaches the socket only through a
+It offers its realization in the channels `services`, `authorization` and `root` of the interface
+linux. It states to the authorization one realization: `seat.use` through the members of the group
+`seat`, which it offers in the channel `root`, so an account reaches the socket only through a
 grant of `seat.use`. A grant of `seat.administer` has no mechanism.
 
 A login whose interface states that it manages the seats itself, such as elogind, is an error of

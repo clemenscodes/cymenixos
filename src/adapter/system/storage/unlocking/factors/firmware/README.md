@@ -11,3 +11,9 @@ SHA-256 of the image in hexadecimal, in hexadecimal. So a flash whose content ch
 or by an attacker, derives another key and opens nothing, and every new image of the flash needs a
 slot of its own before it is written, which `cymenixos enroll --firmware-image` derives from the
 file of that image.
+
+Its interface states as well the `kernel` of an early image that reads the flash, such as the
+image of the bootloader that opens the disks before it starts the kernel: the options `MTD`, `MTD_SPI_NOR`, `SPI`, `SPI_MEM` and
+`SPI_INTEL_PCI`, built in, since such a kernel loads no module.
+
+In a machine that QEMU emulates it offers in the channel `emulation` to read `/sys/class/block/sda/size`, which the installer and the unlocker read alike, in place of the flash that QEMU does not have, and as its refusal `/sys/class/block/sda/ro`, an image other than the one the enrollment read.

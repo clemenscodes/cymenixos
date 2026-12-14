@@ -3,14 +3,17 @@ let
   inherit (builtins)
     attrNames
     attrValues
+    concatMap
+    concatStringsSep
+    elem
     filter
     head
     length
+    listToAttrs
     readFile
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
     permission
     ports
@@ -22,6 +25,7 @@ let
     acl
     coreutils
     lib
+    socat
     sunshine
     util-linux
     writeShellApplication
@@ -33,13 +37,14 @@ let
     filterAttrs
     mapAttrsToList
     optional
+    optionalString
     unique
     ;
   inherit (permission) resources;
   need =
     resource: action: mechanisms:
     permission.need {
-      principal = permission.principal.service_identity "sunshine";
+      principal = permission.principal.service_account "sunshine";
       inherit resource mechanisms;
       actions = [ action ];
     };
@@ -89,6 +94,7 @@ let
     "--ambient-caps=${capability}"
     "--"
     "${sunshine}/bin/sunshine"
+    configuration_path
   ];
   setpriv_program = "${util-linux}/bin/setpriv";
   socket_line = user: interface: "${user} ${interface.socket.path}\n";
@@ -167,6 +173,10 @@ let
         HOME = state_directory;
       };
     };
+  root_record = offer: {
+    inherit (offer) path;
+    variables = offer.value.session_variables or [ ];
+  };
   graphics_record = device: interface: {
     path = [
       "graphics"
@@ -175,52 +185,92 @@ let
     variables = interface.session_variables;
   };
   region_code = region: region.language.code;
-  state_arguments = [
-    "--directory"
-    "--owner=sunshine"
-    "--group=sunshine"
-    "--mode=0700"
+  install_program = "${coreutils}/bin/install";
+  configuration_directory = "${state_directory}/.config/sunshine";
+  configuration_path = "${configuration_directory}/sunshine.conf";
+  owned_directories = [
+    state_directory
+    "${state_directory}/.config"
+    configuration_directory
+    "${configuration_directory}/credentials"
+  ];
+  directory_invocation =
+    directory:
+    process.invocation install_program [
+      "--directory"
+      "--owner=sunshine"
+      "--group=sunshine"
+      "--mode=0700"
+      directory
+    ];
+  writability_invocation = process.invocation "${coreutils}/bin/chmod" [
+    "--recursive"
+    "u+w"
     state_directory
   ];
-  install_program = "${coreutils}/bin/install";
-  state_invocation = process.invocation install_program state_arguments;
-  state_step = process.step "remote_desktop_state" state_invocation {
-    predecessors = [ "activation" ];
+  state_invocations = map directory_invocation owned_directories ++ [
+    writability_invocation
+  ];
+  pairing_settings = structure "sunshine pairing" {
+    state = structure.field cymenixos.secrets.structures.secret { };
+    certificate = structure.field cymenixos.secrets.structures.secret { };
+    key = structure.field cymenixos.secrets.structures.secret { };
   };
-  configuration_directory = "${state_directory}/.config/sunshine";
-  state_files = structure "sunshine state" {
-    state_file = structure.field type.text { };
-    certificate_file = structure.field type.text { };
-    key_file = structure.field type.text { };
+  placement_invocation =
+    source: target:
+    process.invocation install_program [
+      "-D"
+      "--owner=sunshine"
+      "--group=sunshine"
+      "--mode=0600"
+      source
+      "${configuration_directory}/${target}"
+    ];
+  configuration_invocation =
+    configuration: placement_invocation "${configuration}" "sunshine.conf";
+  pairing_secrets = [
+    {
+      field = "state";
+      name = "sunshine/state";
+      target = "sunshine_state.json";
+    }
+    {
+      field = "certificate";
+      name = "sunshine/certificate";
+      target = "credentials/cacert.pem";
+    }
+    {
+      field = "key";
+      name = "sunshine/key";
+      target = "credentials/cakey.pem";
+    }
+  ];
+  web_interface_settings = structure "sunshine web interface" {
+    account = structure.field type.text { };
+    password = structure.field cymenixos.secrets.structures.secret { };
   };
-  placement_step =
-    name: source: target:
-    process.step "remote_desktop_${name}"
-      (process.invocation install_program [
-        "-D"
-        "--owner=sunshine"
-        "--group=sunshine"
-        "--mode=0600"
-        source
-        "${configuration_directory}/${target}"
-      ])
-      {
-        predecessors = [ state_step.name ];
-      };
-  configuration_steps =
-    configuration:
-    optional (configuration != null) (
-      placement_step "configuration" "${configuration}" "sunshine.conf"
-    );
-  placement_steps =
-    stated:
-    if stated == null then
-      [ ]
-    else
+  password_name = "sunshine/web_interface_password";
+  credential_program =
+    password_path:
+    writeShellApplication {
+      name = "sunshine-credentials";
+      runtimeInputs = [ coreutils ];
+      text = ''
+        configuration_file="$1"
+        account="$2"
+        password="$(cat ${password_path})"
+        exec ${setpriv_program} --reuid=sunshine --regid=sunshine --init-groups -- \
+          env HOME=${state_directory} ${sunshine}/bin/sunshine "$configuration_file" \
+          --creds "$account" "$password"
+      '';
+    };
+  credential_invocation =
+    web_interface: password_path:
+    process.invocation
+      "${credential_program password_path}/bin/sunshine-credentials"
       [
-        (placement_step "state_file" stated.state_file "sunshine_state.json")
-        (placement_step "certificate" stated.certificate_file "credentials/cacert.pem")
-        (placement_step "key" stated.key_file "credentials/cakey.pem")
+        configuration_path
+        web_interface.account
       ];
   listening_ports = {
     transmission_control_protocol = [
@@ -250,28 +300,63 @@ in
 adapter {
   port = ports.flavors.network.remote.desktop;
   name = "sunshine";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.security.authorization
-    ports.flavors.network.protection.firewall
-    ports.flavors.hardware.devices
-    ports.flavors.startup.initramfs
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "probes"
+    "services"
+    "authorization"
+    "firewall"
+    "devices"
+    "early"
+    "root"
+    "secrets"
   ];
+  required_realizations = [
+    "authorization"
+    "root"
+  ];
+  dependencies = {
+    login = type.option (type.adapter ports.flavors.session.login);
+    secrets = type.required_map (type.adapter ports.flavors.security.secrets);
+    realizations.audio = type.realizations "audio" cymenixos.linux.structures.channels.audio;
+    realizations.root = type.realizations "root" cymenixos.linux.structures.channels.root;
+    graphics = type.map (type.adapter ports.flavors.hardware.graphics);
+    region = type.map (type.adapter ports.flavors.region);
+  };
   settings = structure "sunshine" {
-    state = structure.field (type.option state_files) { default = null; };
+    pairing = structure.field (type.option pairing_settings) { default = null; };
+    web_interface = structure.field (type.option web_interface_settings) {
+      default = null;
+    };
+    region = structure.field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
   };
   implementation =
     {
-      node,
       dependencies,
       settings,
       ...
     }:
     let
-      inherit (dependencies) login audio;
-      graphics_records = mapAttrsToList graphics_record dependencies.graphics;
-      graphics_environment = cymenixos.linux.session_environment graphics_records;
+      inherit (dependencies) login;
+      audio_entry = offer: {
+        name = offer.entry_names.user;
+        inherit (offer) value;
+      };
+      audio = listToAttrs (map audio_entry dependencies.realizations.audio);
+      root_records = map root_record (dependencies.realizations.root or [ ]);
+      root_variables = concatMap (record: record.variables) root_records;
+      graphics_variable_absence = variable: !(elem variable root_variables);
+      remaining_record =
+        record:
+        record // { variables = filter graphics_variable_absence record.variables; };
+      graphics_records = map remaining_record (
+        mapAttrsToList graphics_record dependencies.graphics
+      );
+      daemon_environment = cymenixos.linux.session_environment (
+        root_records ++ graphics_records
+      );
       regions = attrValues dependencies.region;
       region_codes = unique (map region_code regions);
       region_agreement = length region_codes == 1;
@@ -279,16 +364,14 @@ adapter {
       region_concern = cymenixos.concern {
         port = ports.flavors.region;
         interface = region;
-        exception = node.region;
+        exception = settings.region;
         path = [ "region" ];
       };
       locale =
         if region_concern.value == null then null else region_code region_concern.value;
-      configuration =
-        if locale == null then
-          null
-        else
-          writeText "sunshine.conf" "locale = ${locale}\n";
+      configuration = writeText "sunshine.conf" (
+        optionalString (locale != null) "locale = ${locale}\n"
+      );
       presence = if login == null then null else login.presence;
       sound_presence = presence != null;
       account_program = if sound_presence then presence.account_program else "";
@@ -299,58 +382,157 @@ adapter {
       protocol_errors = map (protocol_error audio) foreign_users;
       socket_lines = mapAttrsToList socket_line sound_audio;
       socket_table = writeText "sunshine-sound-sockets" (concatStrings socket_lines);
+      secret_reading =
+        path: name: source:
+        cymenixos.secrets.reading {
+          placements = dependencies.secrets;
+          path = [
+            "adapters"
+            "sunshine"
+          ]
+          ++ path;
+          inherit name source;
+        };
+      pairing_reading =
+        entry:
+        entry
+        // {
+          reading = secret_reading [
+            "pairing"
+            entry.field
+          ] entry.name settings.pairing.${entry.field};
+        };
+      pairing_readings =
+        if settings.pairing == null then [ ] else map pairing_reading pairing_secrets;
+      password_readings = optional (settings.web_interface != null) (
+        secret_reading [
+          "web_interface"
+          "password"
+        ] password_name settings.web_interface.password
+      );
+      secret_readings =
+        map (entry: entry.reading) pairing_readings ++ password_readings;
+      secret_offers = map (reading: reading.offer) secret_readings;
+      secret_errors = concatMap (reading: reading.errors) secret_readings;
+      pairing_placement = entry: placement_invocation entry.reading.path entry.target;
+      placement_invocations = map pairing_placement pairing_readings;
+      credential_invocations = map (
+        reading: credential_invocation settings.web_interface reading.path
+      ) password_readings;
       sound = { inherit account_program socket_table; };
+      sound_probe = cymenixos.linux.probe {
+        name = "sunshine_sound";
+        expectation = "sunshine running, sound socket of its session open";
+        runtime_inputs = [ socat ];
+        text = ''
+          sunshine_process=$(pgrep --uid sunshine --oldest)
+          sunshine_environment=$(tr '\0' '\n' < "/proc/$sunshine_process/environ")
+          sound_line=$(grep "^PULSE_SERVER=unix:" <<< "$sunshine_environment")
+          sound_socket=''${sound_line#PULSE_SERVER=unix:}
+          while IFS= read -r session_variable; do
+            variable_name=''${session_variable%%=*}
+            if ! grep --quiet "^$variable_name=" <<< "$sunshine_environment"; then
+              echo "probe: $variable_name missing for sunshine"
+              exit 1
+            fi
+          done < /etc/environment
+          setpriv --reuid=sunshine --regid=sunshine --init-groups \
+            socat -u OPEN:/dev/null "UNIX-CONNECT:$sound_socket"
+        '';
+      };
+      pairing_probe = cymenixos.linux.probe {
+        name = "sunshine_pairing";
+        expectation = "pairings of sunshine placed";
+        text = ''
+          for target in ${
+            concatStringsSep " " (map (entry: entry.target) pairing_readings)
+          }; do
+            record=$(stat --format "%U %a" "${configuration_directory}/$target")
+            if [ "$record" != "sunshine 600" ]; then
+              echo "probe: ${configuration_directory}/$target is $record"
+              exit 1
+            fi
+          done
+          certificate=${configuration_directory}/credentials/cacert.pem
+          header="-----BEGIN CERTIFICATE-----"
+          if ! grep --quiet --fixed-strings --line-regexp -- "$header" "$certificate"; then
+            echo "probe: the certificate of sunshine contains no certificate"
+            exit 1
+          fi
+        '';
+      };
     in
     {
       errors =
         (if sound_presence then [ ] else [ sound_error ])
         ++ protocol_errors
-        ++ graphics_environment.errors
-        ++ region_concern.errors;
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = [
-            {
-              name = "sunshine";
-              log.name = "sunshine";
-              invocation = daemon_invocation sound graphics_environment.variables;
-              dependencies = [ ports.flavors.session.login ];
-            }
-          ];
-        })
-        (contribution ports.flavors.security.authorization { inherit needs; })
-        (contribution ports.flavors.network.protection.firewall {
-          inherit openings;
-        })
-        (contribution ports.flavors.hardware.devices {
-          rules.derivations = [ device_rules ];
-        })
-        (contribution ports.flavors.startup.initramfs {
-          modules.start = [
-            "uinput"
-            "uhid"
-          ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          groups = [ "uinput" ];
-          service_accounts = [
-            {
-              name = "sunshine";
-              home = state_directory;
-              groups = [
-                "input"
-                "uinput"
-                "render"
-                "video"
-              ];
-            }
-          ];
-          steps.transition = [
-            state_step
-          ]
-          ++ configuration_steps configuration
-          ++ placement_steps settings.state;
-        })
-      ];
+        ++ daemon_environment.errors
+        ++ region_concern.errors
+        ++ secret_errors;
+      interface.realization = {
+        probes = [
+          {
+            probes = [ sound_probe ] ++ optional (pairing_readings != [ ]) pairing_probe;
+          }
+        ];
+        secrets = [
+          {
+            secrets = secret_offers;
+          }
+        ];
+        services = [
+          {
+            services = [
+              {
+                name = "sunshine";
+                log.name = "sunshine";
+                invocation = daemon_invocation sound daemon_environment.variables;
+                dependencies = [ ports.flavors.session.login ];
+              }
+            ];
+          }
+        ];
+        authorization = [ { inherit needs; } ];
+        firewall = [
+          {
+            inherit openings;
+          }
+        ];
+        devices = [
+          {
+            rules.derivations = [ device_rules ];
+          }
+        ];
+        early = [
+          {
+            modules.start = [
+              "uinput"
+              "uhid"
+            ];
+          }
+        ];
+        root = [
+          {
+            groups = [ "uinput" ];
+            service_accounts = [
+              {
+                name = "sunshine";
+                home = state_directory;
+                groups = [
+                  "input"
+                  "uinput"
+                  "render"
+                  "video"
+                ];
+              }
+            ];
+            phases.transition =
+              state_invocations
+              ++ [ (configuration_invocation configuration) ]
+              ++ placement_invocations
+              ++ credential_invocations;
+          }
+        ];
+      };
     };
 }

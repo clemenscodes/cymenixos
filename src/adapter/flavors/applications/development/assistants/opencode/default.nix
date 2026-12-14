@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -11,7 +10,6 @@ let
   inherit (builtins) readFile toJSON;
   inherit (packages) lib writeText;
   inherit (lib) optional optionals;
-  inherit (ports) preferences;
   palette_template = readFile ./foreign_code/palette.json;
   palette_theme =
     palette:
@@ -41,8 +39,15 @@ in
 adapter {
   port = ports.flavors.applications.development.assistants;
   name = "opencode";
-  receivers = [ preferences ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    theme = type.option (type.adapter ports.flavors.appearance.theme);
+  };
   settings = structure "opencode" {
+    appearance = structure.field cymenixos.appearance.structures.exception {
+      default = { };
+    };
     package = structure.field type.derivation { default = packages.opencode; };
   };
   implementation =
@@ -56,7 +61,7 @@ adapter {
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
-        exception = node.appearance.theme;
+        exception = settings.appearance.theme;
         path = [
           "appearance"
           "theme"
@@ -72,13 +77,15 @@ adapter {
     in
     {
       inherit (theme_concern) errors;
-      contributions = [
-        (contribution preferences {
-          programs = [ settings.package ];
-          files =
-            optionals theme_presence (theme_entries (palette_theme theme.palette))
-            ++ instructions_entries;
-        })
-      ];
+      interface.realization = {
+        home = [
+          {
+            programs = [ settings.package ];
+            files =
+              optionals theme_presence (theme_entries (palette_theme theme.palette))
+              ++ instructions_entries;
+          }
+        ];
+      };
     };
 }

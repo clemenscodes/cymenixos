@@ -1,13 +1,14 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) attrNames;
   module = import ../. { inherit cymenixos; };
   marker_name = marker: marker.name;
 in
 [
   {
     name = "a trusted platform module is an option of its flavor";
-    outcome = module.presence.name;
-    expectation = "option";
+    outcome = module.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a trusted platform module has no entry";
@@ -30,8 +31,26 @@ in
     expectation = { };
   }
   {
-    name = "a trusted platform module offers its dependents no interface";
-    outcome = module.interface.fields;
-    expectation = { };
+    name = "a trusted platform module offers its sealing and its unsealing in the initramfs";
+    outcome = {
+      interface = attrNames module.interface.fields;
+      sealing = attrNames module.interface.fields.sealing.type.fields;
+      unsealing = attrNames module.interface.fields.unsealing.type.fields;
+    };
+    expectation = {
+      interface = [
+        "sealing"
+        "unsealing"
+      ];
+      sealing = [
+        "program"
+        "verification"
+      ];
+      unsealing = [
+        "contents"
+        "modules"
+        "program"
+      ];
+    };
   }
 ]

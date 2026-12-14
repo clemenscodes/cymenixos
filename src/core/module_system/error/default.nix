@@ -17,9 +17,10 @@ let
       element
     else
       "${text}.${element}";
-  path_steps = path: foldl' path_element "" path;
+  path_segments = path: foldl' path_element "" path;
   configuration_text = "the configuration";
-  path_text = path: if path == [ ] then configuration_text else path_steps path;
+  path_text =
+    path: if path == [ ] then configuration_text else path_segments path;
   directory_text =
     path:
     if path == [ ] then
@@ -153,7 +154,7 @@ let
     dependency_shape =
       error:
       "${directory error}: dependency ${error.dependency_name} "
-      + "is no place of adapters, collection, reception or enclosing node";
+      + "is no place of adapters, collection, realizations or enclosing node";
     dependency_absence =
       error:
       let
@@ -168,22 +169,12 @@ let
       in
       "${place error}: dependency ${dependency_name} "
       + "takes one node of port ${key}, found ${toString count}";
-    receiver_absence =
-      error:
-      "${place error}: contribution to port ${error.key}, "
-      + "not a receiver of the adapter";
-    reception_absence =
-      error: "${place error}: port ${error.key} receives no contributions";
-    delivery_absence =
-      error:
-      "${place error}: contribution lost, "
-      + "no reachable node of port ${error.key}";
-    contribution_collision =
+    offer_collision =
       error:
       let
-        contributor_texts = map path_text error.contributors;
+        provider_texts = map path_text error.providers;
       in
-      "${place error}: different values from " + name_listing contributor_texts;
+      "${place error}: different values from " + name_listing provider_texts;
     cycle =
       error:
       let
@@ -261,18 +252,6 @@ in
       "dependency_name"
       "key"
     ];
-    receiver = error_value "receiver_absence" [
-      "path"
-      "key"
-    ];
-    reception = error_value "reception_absence" [
-      "path"
-      "key"
-    ];
-    delivery = error_value "delivery_absence" [
-      "path"
-      "key"
-    ];
     field = error_value "field_absence" [
       "path"
       "structure_name"
@@ -289,9 +268,9 @@ in
       "entry_name"
     ];
     declaration = error_value "declaration_collision" [ "directory" ];
-    contribution = error_value "contribution_collision" [
+    offer = error_value "offer_collision" [
       "path"
-      "contributors"
+      "providers"
     ];
     name = error_value "name_collision" [
       "directory"

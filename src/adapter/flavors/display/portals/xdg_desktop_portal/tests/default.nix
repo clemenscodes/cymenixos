@@ -46,14 +46,20 @@ let
         inherit value;
       }
     );
-  contributions =
+  realization_roots =
     value: backends:
     (portals.implementation {
       node = { };
       settings = fill value;
-      contributions = [ { inherit backends; } ];
-    }).contributions;
-  hierarchy = value: backends: (head (contributions value backends)).value;
+      dependencies.realizations.portals = [
+        {
+          path = [ "session" ];
+          entry_names = { };
+          value = { inherit backends; };
+        }
+      ];
+    }).interface.realization.root;
+  root_work = value: backends: head (realization_roots value backends);
   file_sources =
     value: backends:
     let
@@ -62,7 +68,7 @@ let
         value = file.source;
       };
     in
-    listToAttrs (map file_entry (hierarchy value backends).configuration_files);
+    listToAttrs (map file_entry (root_work value backends).configuration_files);
   hyprland_backend = {
     package = "/portal-hyprland";
     name = "hyprland";
@@ -94,23 +100,18 @@ let
 in
 [
   {
-    name = "the portals open applications and name no backend by default";
-    outcome = {
-      inherit (fill { }) opening backends;
-    };
-    expectation = {
-      opening = "application";
-      backends = [ ];
-    };
+    name = "the portals name no backend by default";
+    outcome = (fill { }).backends;
+    expectation = [ ];
   }
   {
-    name = "the portals contribute to the hierarchy of the base alone";
-    outcome = map (contribution: contribution.receiver.key) (contributions { } [ ]);
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
+    name = "the portals offer the root of the interface linux alone";
+    outcome = portals.realizations;
+    expectation = [ "root" ];
   }
   {
     name = "the portals install their frontend and every backend they name or receive";
-    outcome = map (backends: (hierarchy machine_backends backends).programs) [
+    outcome = map (backends: (root_work machine_backends backends).programs) [
       [ ]
       [ hyprland_backend ]
     ];
@@ -130,11 +131,11 @@ in
   }
   {
     name = "no backend yields no file";
-    outcome = (hierarchy { } [ ]).configuration_files;
+    outcome = (root_work { } [ ]).configuration_files;
     expectation = [ ];
   }
   {
-    name = "the backend a session contributes for its desktop comes before every other backend";
+    name = "the backend a session offers for its desktop comes before every other backend";
     outcome = (file_sources machine_backends [ hyprland_backend ]).${desktop_file};
     expectation = ''
       [preferred]
@@ -166,24 +167,14 @@ in
     '';
   }
   {
-    name = "the portals set no variable while applications open files";
-    outcome = (hierarchy { } [ ]).session_variables;
-    expectation = [ ];
+    name = "the portals name no variable of the tool that opens files";
+    outcome = (root_work { } [ ]) ? session_variables;
+    expectation = false;
   }
   {
-    name = "the portals open files through the portal when their setting requests it";
-    outcome = (hierarchy { opening = "portal"; } [ ]).session_variables;
-    expectation = [
-      {
-        name = "NIXOS_XDG_OPEN_USE_PORTAL";
-        value = "1";
-      }
-    ];
-  }
-  {
-    name = "an opening that is no application and no portal is a mismatch";
-    outcome = errors { opening = "browser"; };
-    expectation = [ "type_mismatch" ];
+    name = "the way a file opens is no setting of the portals";
+    outcome = errors { opening = "portal"; };
+    expectation = [ "field_excess" ];
   }
   {
     name = "a backend without its name misses a field";
@@ -200,7 +191,7 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a backend the toolkits of two users contribute alike counts once";
+    name = "a backend the toolkits of two users offer alike counts once";
     outcome =
       (file_sources { backends = [ chooser_backend ]; } [
         hyprland_backend

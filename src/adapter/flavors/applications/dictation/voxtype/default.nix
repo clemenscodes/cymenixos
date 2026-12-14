@@ -8,7 +8,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     structure
     type
@@ -20,7 +19,6 @@ let
     ;
   inherit (lib) filterAttrsRecursive;
   inherit (cymenixos.process) invocation;
-  inherit (ports.flavors.session) desktop;
   inherit (structure) field;
   model = structure "voxtype model" {
     url = field type.text { };
@@ -31,7 +29,7 @@ let
     hash = "sha256-H8cPd0046xaZk6w5Huo1fvR8iHV+9y7llDh5t+jivGk=";
   };
   graphics_voxtype = voxtype.override { vulkanSupport = true; };
-  vulkan_presence = device: device.vulkan == "presence";
+  vulkan_presence = device: device.vulkan;
   graphics_package =
     graphics:
     if any vulkan_presence (attrValues graphics) then graphics_voxtype else voxtype;
@@ -50,18 +48,15 @@ let
     pasting = "paste";
   };
   output_mode = target: if target == null then null else output_modes.${target};
-  switch_value =
-    presence: if presence == null then null else presence == "presence";
   value_presence = _: value: value != null;
   chord_presence = binding: binding.chord != null;
 in
 adapter {
   port = ports.flavors.applications.dictation;
   name = "voxtype";
-  receivers = [
-    desktop
-    ports.preferences
-  ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
+  dependencies.graphics = type.map (type.adapter ports.flavors.hardware.graphics);
   settings = structure "voxtype" {
     package = field (type.option type.derivation) { default = null; };
     model = field model { default = turbo_model; };
@@ -93,18 +88,18 @@ adapter {
         engine = "whisper";
         state_file = "auto";
         hotkey.enabled = false;
-        text.spoken_punctuation = switch_value transcription.punctuation;
+        text.spoken_punctuation = transcription.punctuation;
         whisper = {
           model = "${model_file}";
           inherit language;
-          translate = switch_value transcription.translation;
+          translate = transcription.translation;
         };
         output = {
           mode = output_mode node.output.target;
           notification = {
-            on_recording_start = switch_value notifications.start;
-            on_recording_stop = switch_value notifications.stop;
-            on_transcription = switch_value notifications.transcription;
+            on_recording_start = notifications.start;
+            on_recording_stop = notifications.stop;
+            on_transcription = notifications.transcription;
           };
         };
       };
@@ -113,7 +108,7 @@ adapter {
       );
       chord_bindings = [
         {
-          chord = node.chords.toggle;
+          chord = node.chords.toggling;
           command = "${program} record toggle";
         }
         {
@@ -125,29 +120,31 @@ adapter {
     in
     {
       inherit (region_concern) errors;
-      interface.status = invocation program [
-        "status"
-        "--follow"
-        "--format"
-        "json"
-      ];
-      contributions = [
-        (contribution desktop { inherit key_bindings; })
-        (contribution ports.preferences {
-          programs = [ package ];
-          files = [
-            {
-              path = ".config/voxtype/config.toml";
-              source = "${configuration}";
-            }
-          ];
-          session.services.graphical_session = [
-            {
-              name = "voxtype";
-              invocation = invocation program [ "daemon" ];
-            }
-          ];
-        })
-      ];
+      interface = {
+        inherit key_bindings;
+        status = invocation program [
+          "status"
+          "--follow"
+          "--format"
+          "json"
+        ];
+        realization.home = [
+          {
+            programs = [ package ];
+            files = [
+              {
+                path = ".config/voxtype/config.toml";
+                source = "${configuration}";
+              }
+            ];
+            session.services.graphical_session = [
+              {
+                name = "voxtype";
+                invocation = invocation program [ "daemon" ];
+              }
+            ];
+          }
+        ];
+      };
     };
 }

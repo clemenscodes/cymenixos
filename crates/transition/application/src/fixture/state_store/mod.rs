@@ -3,7 +3,7 @@ use core::cell::RefCell;
 use transition_core_account::allocation::Allocation;
 use transition_core_entry::entry::Entry;
 
-use crate::current_generation::CurrentGeneration;
+use crate::current::generation::CurrentGeneration;
 use crate::fixture::error::FixtureError;
 use crate::port::state_store::StateStore;
 

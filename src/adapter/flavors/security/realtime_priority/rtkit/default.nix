@@ -5,12 +5,11 @@ let
   inherit (lib) optional range;
   inherit (cymenixos)
     adapter
-    contribution
     error
     ports
     process
     ;
-  inherit (ports.flavors.security) authorization realtime_priority;
+  inherit (ports.flavors.security) realtime_priority;
   inherit (ports.flavors.services) message_bus;
   daemon_program = "${rtkit}/libexec/rtkit-daemon";
   realtime_action = name: "org.freedesktop.RealtimeKit1.${name}";
@@ -49,11 +48,17 @@ in
 adapter {
   port = realtime_priority;
   name = "rtkit";
-  receivers = [
-    ports.flavors.startup.init
-    message_bus
-    authorization
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "bus"
+    "authorization"
+    "root"
+  ];
+  required_realizations = [
+    "bus"
+    "authorization"
+    "root"
   ];
   implementation =
     { node, ... }:
@@ -78,29 +83,39 @@ adapter {
     in
     {
       errors = ceiling_errors ++ time_bound_errors;
-      interface = { inherit ceiling time_bound; };
-      contributions = [
-        (contribution ports.flavors.startup.init {
+      interface = {
+        inherit ceiling time_bound;
+        realization = {
           services = [
             {
-              name = "rtkit";
-              log.name = "rtkit";
-              invocation = daemon_invocation;
-              dependencies = [ message_bus ];
+              services = [
+                {
+                  name = "rtkit";
+                  log.name = "rtkit";
+                  invocation = daemon_invocation;
+                  dependencies = [ message_bus ];
+                }
+              ];
             }
           ];
-        })
-        (contribution message_bus {
-          providers = [ rtkit ];
-        })
-        (contribution authorization {
-          providers = [ rtkit ];
-          realizations = [ scheduling_realization ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ rtkit ];
-          service_accounts = [ { name = "rtkit"; } ];
-        })
-      ];
+          bus = [
+            {
+              providers = [ rtkit ];
+            }
+          ];
+          authorization = [
+            {
+              providers = [ rtkit ];
+              realizations = [ scheduling_realization ];
+            }
+          ];
+          root = [
+            {
+              programs = [ rtkit ];
+              service_accounts = [ { name = "rtkit"; } ];
+            }
+          ];
+        };
+      };
     };
 }

@@ -9,8 +9,8 @@ mod manifest_document;
 use std::fs;
 
 use serde::de::DeserializeOwned;
-use transition_application::boot_record::BootRecord;
-use transition_application::flavor_record::FlavorRecord;
+use transition_application::boot::record::BootRecord;
+use transition_application::flavor::record::FlavorRecord;
 use transition_application::port::record_reader;
 use transition_core_account::account::Account;
 use transition_core_entry::entry::Entry;
@@ -34,6 +34,12 @@ impl From<()> for RecordReader {
     }
 }
 
+const RECORD_EXTENSION: &str = ".json";
+
+fn record_file(path: &str) -> String {
+    format!("{path}{RECORD_EXTENSION}")
+}
+
 fn try_decode<T: DeserializeOwned>(path: &str) -> Result<T, Error> {
     let text = fs::read_to_string(path).map_err(|source| {
         Error::from(ErrorParts {
@@ -52,7 +58,12 @@ fn try_decode<T: DeserializeOwned>(path: &str) -> Result<T, Error> {
 impl record_reader::RecordReader for RecordReader {
     type Error = Error;
 
+    fn record_file(&self, path: &str) -> String {
+        record_file(path)
+    }
+
     fn try_read_entries(&self, path: &str) -> Result<Vec<Entry>, Self::Error> {
+        let path = &record_file(path);
         let documents: Vec<EntryDocument> = try_decode(path)?;
         documents
             .into_iter()
@@ -68,21 +79,25 @@ impl record_reader::RecordReader for RecordReader {
     }
 
     fn try_read_accounts(&self, path: &str) -> Result<Vec<Account>, Self::Error> {
+        let path = &record_file(path);
         let documents: Vec<AccountDocument> = try_decode(path)?;
         Ok(documents.into_iter().map(Into::into).collect())
     }
 
     fn try_read_group_names(&self, path: &str) -> Result<Vec<String>, Self::Error> {
+        let path = &record_file(path);
         let documents: Vec<GroupDocument> = try_decode(path)?;
         Ok(documents.into_iter().map(String::from).collect())
     }
 
     fn try_read_boot_record(&self, path: &str) -> Result<BootRecord, Self::Error> {
+        let path = &record_file(path);
         let document: BootDocument = try_decode(path)?;
         Ok(document.into())
     }
 
     fn try_read_flavor_record(&self, path: &str) -> Result<FlavorRecord, Self::Error> {
+        let path = &record_file(path);
         let document: FlavorDocument = try_decode(path)?;
         FlavorRecord::try_from(document).map_err(|source| {
             Error::from(ErrorParts {
@@ -93,6 +108,7 @@ impl record_reader::RecordReader for RecordReader {
     }
 
     fn try_read_manifest(&self, path: &str) -> Result<Manifest, Self::Error> {
+        let path = &record_file(path);
         let document: ManifestDocument = try_decode(path)?;
         Manifest::try_from(document).map_err(|source| {
             Error::from(ErrorParts {

@@ -1,8 +1,6 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    any
-    attrValues
     filter
     fromJSON
     readFile
@@ -10,6 +8,7 @@ let
     toJSON
     toString
     ;
+  inherit (lib) getExe;
   inherit (packages)
     lib
     libnotify
@@ -18,10 +17,10 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
+    process
     structure
     type
     ;
@@ -32,12 +31,12 @@ let
     inherit source;
   };
   bus_service = name: {
-    path = ".local/share/dbus-1/services/${name}";
-    source = "${swaynotificationcenter}/share/dbus-1/services/${name}";
+    inherit name;
+    invocation = process.invocation (getExe swaynotificationcenter) [ ];
   };
   bus_services = map bus_service [
-    "org.erikreider.swaync.service"
-    "org.erikreider.swaync.cc.service"
+    "org.freedesktop.Notifications"
+    "org.erikreider.swaync.cc"
   ];
   palette_template = readFile ./foreign_code/palette.css;
   default_colors = readFile ./foreign_code/colors.css;
@@ -61,9 +60,9 @@ let
     if radius == null then default_radii else theme_radii radius;
   seconds = expiry: if expiry == null then 0 else expiry.milliseconds / 1000;
   urgencies = [
-    "low"
-    "normal"
-    "critical"
+    "low_urgency"
+    "normal_urgency"
+    "critical_urgency"
   ];
   fractional_expiry =
     expiry: urgency:
@@ -94,17 +93,17 @@ let
     in
     base_configuration
     // {
-      "positionX" = position.horizontal;
-      "positionY" = position.vertical;
-      "control-center-margin-top" = center.margin.top;
-      "control-center-margin-bottom" = center.margin.bottom;
-      "control-center-margin-right" = center.margin.right;
-      "control-center-margin-left" = center.margin.left;
+      "positionX" = position.horizontal_alignment;
+      "positionY" = position.vertical_alignment;
+      "control-center-margin-top" = center.margin.top_edge;
+      "control-center-margin-bottom" = center.margin.bottom_edge;
+      "control-center-margin-right" = center.margin.right_edge;
+      "control-center-margin-left" = center.margin.left_edge;
       "notification-body-image-height" = images.body.height;
       "notification-body-image-width" = images.body.width;
-      "timeout" = seconds expiry.normal;
-      "timeout-low" = seconds expiry.low;
-      "timeout-critical" = seconds expiry.critical;
+      "timeout" = seconds expiry.normal_urgency;
+      "timeout-low" = seconds expiry.low_urgency;
+      "timeout-critical" = seconds expiry.critical_urgency;
       "control-center-width" = center.size.width;
       "control-center-height" = center.size.height;
       "notification-window-width" = node.popup.width;
@@ -112,10 +111,10 @@ let
       inherit (center) widgets;
     };
   margin = structure "swaync center margin" {
-    top = field type.integer { default = 0; };
-    bottom = field type.integer { default = 0; };
-    left = field type.integer { default = 0; };
-    right = field type.integer { default = 0; };
+    top_edge = field type.integer { default = 0; };
+    bottom_edge = field type.integer { default = 0; };
+    left_edge = field type.integer { default = 0; };
+    right_edge = field type.integer { default = 0; };
   };
   center_size = structure "swaync center size" {
     width = field type.integer { default = 500; };
@@ -140,6 +139,8 @@ let
   images = structure "swaync images" {
     body = field body_image { default = { }; };
   };
+  notification_probe =
+    cymenixos.tree.families."flavors/session/desktop/notification_probe";
 in
 adapter {
   port = desktop.notifications;
@@ -148,23 +149,22 @@ adapter {
     center = field center { default = { }; };
     images = field images { default = { }; };
   };
-  receivers = [ ports.preferences ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "home"
+    "bus"
+    "notifications"
+  ];
+  required_realizations = [ "bus" ];
   implementation =
     {
       node,
       settings,
       dependencies,
+      entries,
       ...
     }:
     let
-      service_presence = panel: panel.notifications != null;
-      panel_service_presence = any service_presence (attrValues dependencies.panels);
-      service_errors = lib.optional panel_service_presence (
-        error.collision.notification_service {
-          path = [ "adapter" ];
-          inherit (desktop.panel) key;
-        }
-      );
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
@@ -222,20 +222,27 @@ adapter {
     in
     {
       errors =
-        service_errors
-        ++ expiry_errors node.expiry
-        ++ theme_concern.errors
-        ++ text_font_concern.errors;
-      interface.sender = "${libnotify}/bin/notify-send";
-      contributions = [
-        (contribution ports.preferences {
-          programs = [ swaynotificationcenter ];
-          files = [
-            (swaync_file "config.json" "${configuration}")
-            (swaync_file "style.css" "${style}")
-          ]
-          ++ bus_services;
-        })
-      ];
+        expiry_errors node.expiry ++ theme_concern.errors ++ text_font_concern.errors;
+      interface = {
+        sender = "${libnotify}/bin/notify-send";
+        realization = {
+          notifications = [ { sender = "${libnotify}/bin/notify-send"; } ];
+          home = [
+            {
+              programs = [ swaynotificationcenter ];
+              files = [
+                (swaync_file "config.json" "${configuration}")
+                (swaync_file "style.css" "${style}")
+              ];
+              probes = notification_probe.probes {
+                account = entries.user;
+                service_name = "swaync";
+                owner_pattern = "swaync";
+              };
+            }
+          ];
+          bus = [ { session.services = bus_services; } ];
+        };
+      };
     };
 }

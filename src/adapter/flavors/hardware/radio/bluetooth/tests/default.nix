@@ -24,8 +24,8 @@ in
   }
   {
     name = "bluetooth is an option a flavor may leave out";
-    outcome = bluetooth.presence.name;
-    expectation = "option";
+    outcome = bluetooth.adapters.name;
+    expectation = "optional";
   }
   {
     name = "bluetooth belongs to the authority of the machine";
@@ -46,27 +46,27 @@ in
     ];
   }
   {
-    name = "a connection beside normal and fast is refused";
-    outcome = error_places { controller.connection = "slow_connection"; };
+    name = "a fast connection that is no boolean is refused";
+    outcome = error_places { controller.fast_connection = "fast"; };
     expectation = [
       {
         variant = "type_mismatch";
         path = [
           "controller"
-          "connection"
+          "fast_connection"
         ];
       }
     ];
   }
   {
-    name = "a power state beside manual control and automation is refused";
-    outcome = error_places { controller.power = "always_on"; };
+    name = "an automatic power that is no boolean is refused";
+    outcome = error_places { controller.automatic_power = "always_on"; };
     expectation = [
       {
         variant = "type_mismatch";
         path = [
           "controller"
-          "power"
+          "automatic_power"
         ];
       }
     ];

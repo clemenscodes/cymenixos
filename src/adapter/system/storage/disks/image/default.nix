@@ -1,10 +1,15 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.type) realizations;
+  bootloader_channel = cymenixos.linux.structures.channels.bootloader;
+  bootloader_work =
+    dependencies: (builtins.head dependencies.realizations.bootloader).value;
   inherit (builtins)
     attrNames
     attrValues
     concatStringsSep
     filter
+    fromJSON
     hasAttr
     head
     sort
@@ -14,7 +19,6 @@ let
   inherit (cymenixos)
     adapter
     error
-    linux
     packages
     ports
     table
@@ -25,7 +29,7 @@ let
     optional
     optionalString
     ;
-  image_writer = linux.image_writer { inherit cymenixos; };
+  image_writer = cymenixos.tree.families."system/storage/disks/image_writer";
   type_mismatch = error.mismatch.type;
   disk_file = "disk.raw";
   early_archive_file = "early_files.cpio";
@@ -33,7 +37,7 @@ let
   named_records =
     pool: name: filter (record: record.name == name) pool.partitions;
   partition_selection =
-    record: "--noheadings --nr ${toString record.number} ${disk_file}";
+    record: "--noheadings --nr ${toString record.index} ${disk_file}";
   format_error =
     file_system:
     type_mismatch {
@@ -191,7 +195,7 @@ let
       partition_commands = ''
         core_start=$(partx --show --output START ${partition_selection record})
         core_sectors=$(partx --show --output SECTORS ${partition_selection record})
-        ${installation.tool} ${disk_file} "$core_start" "$core_sectors" ${toString record.number}
+        ${installation.tool} ${disk_file} "$core_start" "$core_sectors" ${toString record.index}
       '';
       gap_commands = ''
         first_start=$(partx --show --output START --noheadings --nr 1 ${disk_file})
@@ -202,23 +206,33 @@ let
       ""
     else if bios_records != [ ] then
       partition_commands
-    else if pool.table == "mbr" then
-      gap_commands
     else
-      "";
+      gap_commands;
   format_text =
     {
       stated_root,
       dependencies,
     }:
     let
-      inherit (dependencies) bootloader;
+      bootloader = bootloader_work dependencies;
       inherit (stated_root) pool encryption subpool;
       inherit (bootloader) installation files;
       role = head pool.disks;
       encryption_writer = if encryption == null then null else encryption.writer;
       overhead = if encryption_writer == null then 0 else encryption_writer.overhead;
       root_selection = partition_selection stated_root.partition;
+      table_description = fromJSON pool.tables.${role};
+      root_location_text =
+        if table_description.partitions == [ ] then
+          ''
+            root_start=0
+            root_sectors=$(($(stat --format %s ${disk_file}) / 512))
+          ''
+        else
+          ''
+            root_start=$(partx --show --output START ${root_selection})
+            root_sectors=$(partx --show --output SECTORS ${root_selection})
+          '';
       system_code = installation.efi_system;
       system_tree_texts = optionalString (
         system_code != null && system_code.pool == stated_root.pool_name
@@ -242,9 +256,7 @@ let
       size="$2"
       truncate --size "$size" ${disk_file}
       cymenixos table ${writeText "table.json" pool.tables.${role}} ${disk_file}
-      root_start=$(partx --show --output START ${root_selection})
-      root_sectors=$(partx --show --output SECTORS ${root_selection})
-      partition_bytes=$((root_sectors * 512))
+      ${root_location_text}partition_bytes=$((root_sectors * 512))
       content_bytes=$((partition_bytes - ${toString overhead}))
       ${optionalString (encryption_writer != null) (key_text encryption_writer)}${
         optionalString (bootloader.early_archive != null) (
@@ -274,11 +286,11 @@ let
     { dependencies, ... }:
     let
       inherit (dependencies)
-        bootloader
         disks
         partition_file_systems
         volume_file_systems
         ;
+      bootloader = bootloader_work dependencies;
       stated_root = image_writer.root dependencies;
       inherit (stated_root) pool pool_name file_system;
       format_errors = optional (file_system.writer == null) (
@@ -301,7 +313,7 @@ let
       };
       writer = writer_program (
         image_writer.text {
-          inherit dependencies;
+          inherit dependencies bootloader;
           boot_root = "$root";
           boot_location = table.identity;
           format_text = format_text { inherit stated_root dependencies; };
@@ -321,5 +333,7 @@ in
 adapter {
   port = ports.system.storage.disks;
   name = "image";
+  dependencies.realizations.bootloader = realizations "bootloader" bootloader_channel;
+  kernel_interfaces = [ "linux" ];
   implementation = image;
 }

@@ -16,7 +16,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -49,14 +48,14 @@ let
     }:
     let
       storage =
-        if copy == "clipboard_presence" then
+        if copy then
           [
             ''tee "$file"''
             "wl-copy"
           ]
         else
           [ ];
-      destination = if copy == "clipboard_presence" then "" else " > \"$file\"";
+      destination = if copy then "" else " > \"$file\"";
     in
     concatStringsSep " | " ([ capture ] ++ trimming ++ storage) + destination;
   screenshot_program =
@@ -89,10 +88,9 @@ in
 adapter {
   port = desktop.capture.screenshots;
   name = "grim";
-  receivers = [
-    desktop
-    ports.preferences
-  ];
+  dependencies.directories = type.adapter ports.flavors.applications.files.directories;
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   settings = structure "grim" {
     package = field type.derivation { default = packages.grim; };
     selection = field selection { default = { }; };
@@ -128,7 +126,7 @@ adapter {
         border.width > 0
       ) "magick - -shave ${width}x${width} ${format}:-";
       trimming_inputs = optional (border.width > 0) imagemagick;
-      clipboard_inputs = copy: optional (copy == "clipboard_presence") wl-clipboard;
+      clipboard_inputs = copy: optional copy wl-clipboard;
       area_screenshot = screenshot_program {
         name = "screenshot";
         inputs = trimming_inputs ++ clipboard_inputs clipboard.area;
@@ -155,8 +153,7 @@ adapter {
         ];
       };
       clipboard_programs = optional (
-        clipboard.area == "clipboard_presence"
-        || clipboard.display == "clipboard_presence"
+        clipboard.area || clipboard.display
       ) wl-clipboard;
       programs = [
         package
@@ -173,9 +170,9 @@ adapter {
     in
     {
       inherit (theme_concern) errors;
-      contributions = [
-        (contribution desktop { inherit key_bindings; })
-        (contribution ports.preferences { inherit programs; })
-      ];
+      interface = {
+        inherit key_bindings;
+        realization.home = [ { inherit programs; } ];
+      };
     };
 }

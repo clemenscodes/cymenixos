@@ -1,11 +1,13 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling;
+  inherit (cymenixos) filling;
   inherit (builtins) head match;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   machine_network = {
     adapter = "mullvad";
-    account_file = "/run/secrets/mullvad";
+    adapters.mullvad.account_identifier = fixture.secret;
   };
   application_instance = declared_instance { };
   declared_instance =
@@ -21,7 +23,7 @@ let
   application = application_instance {
     virtual_private_network = machine_network;
   };
-  values = path: contribution.values path application.contributions;
+  values = path: cymenixos.linux.field_values path application.realization.home;
   services = values [
     "session"
     "services"
@@ -36,18 +38,18 @@ let
   declared_application =
     declared_instance
       {
-        startup.minimization = "presence";
-        notifications = "absence";
-        adapters.mullvad.icon.palette = "single_color";
+        startup.minimization = true;
+        notifications = false;
+        adapters.mullvad.icon.single_color = true;
       }
       {
         virtual_private_network = machine_network;
       };
-  declared_services = contribution.values [
+  declared_services = cymenixos.linux.field_values [
     "session"
     "services"
     "graphical_session"
-  ] declared_application.contributions;
+  ] declared_application.realization.home;
   error_variant = stated_error: stated_error.variant;
   mullvad =
     cymenixos.tree.nodes."flavors/applications/network/virtual_private_network".adapters.mullvad;
@@ -79,11 +81,11 @@ let
           inherit notifications panels region;
         };
       };
-      service_values = contribution.values [
+      service_values = cymenixos.linux.field_values [
         "session"
         "services"
         "graphical_session"
-      ] (fixture.implementation_values outcome);
+      ] outcome.interface.realization.home;
     in
     map argument_text (head service_values).invocation.arguments;
   networkless_errors = map error_variant (application_instance { }).errors;
@@ -167,7 +169,7 @@ in
     name = "stated notifications of Mullvad win over the absence of a service";
     outcome = filter_arguments {
       notifications = null;
-      node_value.notifications = "presence";
+      node_value.notifications = true;
     };
     expectation = [ ".enableSystemNotifications = true" ];
   }
@@ -180,7 +182,7 @@ in
     name = "the program of Mullvad keeps its language where the node declines the region";
     outcome = filter_arguments {
       region = german_region;
-      node_value.region.presence = "absence";
+      node_value.region = null;
     };
     expectation = [ ];
   }

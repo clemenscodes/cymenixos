@@ -24,7 +24,6 @@ port {
   dependencies = {
     theme = type.option (type.adapter appearance.theme);
     fonts.monospace = type.option (type.adapter appearance.fonts.monospace);
-    editors = type.map (type.adapter ports.flavors.applications.text.editors);
   };
   settings = structure "viewer" {
     default_viewer = structure.field (type.option type.selection) {
@@ -35,5 +34,5 @@ port {
     };
     selection = structure.field selection { default = { }; };
   };
-  interface = cymenixos.linux.structures.applications.tool_interface;
+  interface = cymenixos.applications.structures.tool_interface;
 }

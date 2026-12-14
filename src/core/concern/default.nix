@@ -62,9 +62,8 @@ in
   path,
 }:
 let
-  declination = exception.presence or null == "absence";
-  overlay_exception = removeAttrs exception [ "presence" ];
-  stated_exception = stated_values overlay_exception;
+  declination = exception == null;
+  stated_exception = if declination then { } else stated_values exception;
   exception_presence = stated_exception != { };
   absence_error = error.absence.concern {
     inherit path;

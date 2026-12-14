@@ -10,20 +10,13 @@ let
   inherit (core) process;
   inherit (emulation)
     account_process_probe
-    report_invocation
+    probe_step
+    probe_summary
     rest_invocation
-    retried_step
-    successor_step
     ;
   socket = "unix:/tmp/alice";
   configuration_path = "/home/alice/.config/kitty/kitty.conf";
-  report_text = text: report_invocation "probe: ${text}";
-  placement_report = report_text "kitty configuration in home of alice";
-  ownership_report = report_text "kitty configuration owned by alice";
-  preference_report = report_text "socket of alice preferred";
-  agent_report = report_text "key agent of alice running";
   absence_text = "key agent of alice absent for bob";
-  absence_report = report_text absence_text;
   placement_probe = process.invocation "${coreutils}/bin/test" [
     "-f"
     configuration_path
@@ -62,18 +55,25 @@ let
   absence_probe = process.invocation absence_path [ ];
   agent_probe = account_process_probe "alice" "gpg-agent";
   bus_probe = account_process_probe "bob" "dbus-daemon";
-  probe_steps = [
-    (retried_step "placement" placement_probe [ ])
-    (successor_step "placement_report" placement_report [ "placement" ])
-    (successor_step "ownership" ownership_probe [ "placement_report" ])
-    (successor_step "ownership_report" ownership_report [ "ownership" ])
-    (successor_step "preference" preference_probe [ "ownership_report" ])
-    (successor_step "preference_report" preference_report [ "preference" ])
-    (retried_step "agent" agent_probe [ "preference_report" ])
-    (successor_step "agent_report" agent_report [ "agent" ])
-    (retried_step "bus" bus_probe [ "agent_report" ])
-    (successor_step "absence" absence_probe [ "bus" ])
-    (successor_step "absence_report" absence_report [ "absence" ])
+  ledger = "/run/preferences-probe-failures";
+  step =
+    invocation: expectation: retry_bound:
+    probe_step {
+      inherit
+        ledger
+        invocation
+        expectation
+        retry_bound
+        ;
+    };
+  probe_invocations = [
+    (step placement_probe "kitty configuration in home of alice" 15000)
+    (step ownership_probe "kitty configuration owned by alice" 0)
+    (step preference_probe "socket of alice preferred" 0)
+    (step agent_probe "key agent of alice running" 15000)
+    (step bus_probe "session bus of bob running" 15000)
+    (step absence_probe absence_text 0)
+    (probe_summary ledger)
   ];
 in
 {
@@ -86,9 +86,9 @@ in
     "probe: ${absence_text}"
   ];
   program = {
-    adapter = "plan";
+    adapter = "shell";
     output = "console";
-    steps = probe_steps;
+    invocations = probe_invocations;
     handoff = rest_invocation;
     rescue = rest_invocation;
   };

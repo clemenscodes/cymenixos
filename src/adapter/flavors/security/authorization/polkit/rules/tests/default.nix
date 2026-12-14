@@ -17,7 +17,7 @@ let
     rules.text {
       inherit grant_rules;
       governed_identities = [ reboot ];
-      retention = "omission";
+      retention = false;
     };
   reboot_rule = rule_condition: {
     principal_name = "alice";
@@ -129,7 +129,7 @@ in
               rules.text {
                 grant_rules = [ (reboot_rule confirmation) ];
                 governed_identities = [ reboot ];
-                retention = "retention";
+                retention = true;
               }
             )
           )

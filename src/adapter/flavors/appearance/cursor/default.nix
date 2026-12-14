@@ -4,11 +4,12 @@ let
     authority
     cardinality
     cost
+    generation
     port
     structure
     type
     ;
-  inherit (structure) field;
+  inherit (structure) field list_field;
 in
 port {
   adapters = cardinality.optional;
@@ -21,5 +22,6 @@ port {
     name = field type.text { };
     size = field type.integer { };
     package = field type.derivation { };
+    session_variables = list_field generation.structures.session_variable;
   };
 }

@@ -1,5 +1,6 @@
 { cymenixos, ... }:
 let
+  inherit (builtins) attrNames;
   inherit (cymenixos) type;
   swap = import ../. { inherit cymenixos; };
   errors =
@@ -15,7 +16,7 @@ in
   {
     name = "a swap omits the resumption unless it states one";
     outcome = swap.settings.fields.resumption.default;
-    expectation = "omission";
+    expectation = false;
   }
   {
     name = "a swap file with its path and size and a resumption conforms";
@@ -24,13 +25,13 @@ in
         path = "/swap/swapfile";
         size = "16G";
       };
-      resumption = "attempt";
+      resumption = true;
     };
     expectation = [ ];
   }
   {
     name = "a swap without its file misses a field";
-    outcome = errors { resumption = "attempt"; };
+    outcome = errors { resumption = true; };
     expectation = [ "field_absence" ];
   }
   {
@@ -42,5 +43,13 @@ in
       };
     };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a swap reads the file systems of the partitions and of the volumes";
+    outcome = attrNames swap.dependencies;
+    expectation = [
+      "partition_file_systems"
+      "volume_file_systems"
+    ];
   }
 ]

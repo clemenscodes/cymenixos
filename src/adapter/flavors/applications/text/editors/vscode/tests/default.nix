@@ -1,12 +1,15 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos)
-    contribution
     filling
     packages
     type
     ;
   inherit (builtins)
+    baseNameOf
     fromJSON
     length
     head
@@ -15,13 +18,10 @@ let
     unsafeDiscardStringContext
     ;
   inherit (packages.lib) recursiveUpdate;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   view_order_text = readFile ../foreign_code/view_order.sh;
   view_order_presence = pattern: match pattern view_order_text != null;
   inherit (fixture)
     instance
-    shell_work
-    implementation_values
     program_names
     entry_paths
     file_source
@@ -52,28 +52,24 @@ let
       inherit key;
     };
   default_assembly = editor_instance { };
-  inherit (default_assembly) contributions interface;
-  step_name = step: step.name;
-  step_names = map step_name (
-    contribution.values [
-      "activation"
-      "steps"
-    ] contributions
+  inherit (default_assembly) interface;
+  homes = default_assembly.realization.home;
+  invocation_program_name = invocation: baseNameOf invocation.program;
+  activation_program_names = map invocation_program_name (
+    cymenixos.linux.field_values [ "activation" ] homes
   );
-  persistence = contribution.values [
+  persistence = cymenixos.linux.field_values [
     "persistence"
     "directories"
-  ] contributions;
+  ] homes;
   settings_source =
     settings:
-    file_source ".config/Code/User/settings.json" (
-      implementation_values (settings_outcome settings plain_node { })
-    );
+    file_source ".config/Code/User/settings.json"
+      (settings_outcome settings plain_node { }).interface.realization.home;
   bindings_source =
     settings:
-    file_source ".config/Code/User/keybindings.json" (
-      implementation_values (settings_outcome settings plain_node { })
-    );
+    file_source ".config/Code/User/keybindings.json"
+      (settings_outcome settings plain_node { }).interface.realization.home;
   behaviour_keys = [
     "editor.formatOnSave"
     "files.autoSave"
@@ -97,7 +93,7 @@ let
     map (behaviour_value document) behaviour_keys;
   behaviour = {
     editing = {
-      formatting.trigger = "save";
+      formatting.saving = true;
       saving = {
         trigger = "delay";
         delay.milliseconds = 300;
@@ -105,22 +101,29 @@ let
       line_ending = "lf";
     };
     layout = {
-      minimap = "hidden";
-      scroll_bars = "hidden";
+      minimap = false;
+      scroll_bars = false;
     };
     terminal = {
       scrollback = {
         lines = 50000;
         restoration.lines = 10000;
       };
-      selection.copying = "automatic";
+      selection.copying_automation = true;
     };
     trust = {
-      banner = "never";
+      banner = null;
       untrusted_files = "opening";
     };
   };
-  null_values = map (_: null) behaviour_keys;
+  default_values = map (
+    key:
+    {
+      "files.autoSave" = "off";
+      "security.workspace.trust.banner" = "untilDismissed";
+    }
+    .${key} or null
+  ) behaviour_keys;
   stated_bindings = [
     {
       key = "ctrl+e";
@@ -133,7 +136,7 @@ let
       arguments = "<C-/>";
     }
   ];
-  shell_aliases = (shell_work contributions).aliases;
+  shell_aliases = default_assembly.interface.aliases;
   filled_settings = filling {
     type = adapter.settings;
     value = { };
@@ -148,10 +151,10 @@ let
     version = "1.0.0";
   };
   machine_links =
-    contribution.values [ "links" ]
+    cymenixos.linux.field_values [ "links" ]
       (editor_instance {
         extensions.packages.machine = [ extension ];
-      }).contributions;
+      }).realization.home;
   link_path = link: link.path;
   store_pattern = "/nix/store/[a-z0-9]+-extension";
   extension_path = "share/vscode/extensions/publisher.extension";
@@ -185,7 +188,7 @@ let
       settings = direct_settings settings;
       entries.adapter = "vscode";
       dependencies = {
-        keyring = null;
+        realizations.keyring = [ ];
         fonts.monospace = null;
         terminals = { };
         theme = null;
@@ -195,7 +198,13 @@ let
   direct_outcome = settings_outcome { };
   plain_outcome = direct_outcome plain_node { };
   keyring_outcome = direct_outcome plain_node {
-    keyring.protocol = "secret_service";
+    realizations.keyring = [
+      {
+        path = [ "keyring" ];
+        entry_names = { };
+        value.protocol = "secret_service";
+      }
+    ];
   };
   wayland_pattern =
     ".*--password-store=gnome-libsecret --ozone-platform-hint=auto "
@@ -214,19 +223,19 @@ let
           default_editor = "neovim";
         };
         inherit key;
-      }).contributions;
+      }).realization.home;
   font = size: {
     family = "Lilex";
     inherit size;
     features = {
-      ligatures = "presence";
-      icons = "absence";
+      ligatures = true;
+      icons = false;
     };
   };
   plain_font.fonts.monospace = font 12 // {
     features = {
-      ligatures = "absence";
-      icons = "absence";
+      ligatures = false;
+      icons = false;
     };
   };
   plain_font_outcome = direct_outcome plain_node plain_font;
@@ -286,8 +295,8 @@ let
   dark_settings = themed_settings "dark_mode";
   declined_node = port_node {
     appearance = {
-      theme.presence = "absence";
-      fonts.monospace.presence = "absence";
+      theme = null;
+      fonts.monospace = null;
     };
   };
   declined_settings = outcome_settings (
@@ -335,9 +344,9 @@ let
   font_settings_source =
     size: entry:
     let
-      font_contributions = (font_instance size entry).contributions;
+      font_homes = (font_instance size entry).realization.home;
     in
-    file_source settings_paths.${entry} font_contributions;
+    file_source settings_paths.${entry} font_homes;
   font_machine_errors = (font_instance 12 "vscode").errors;
   source_document = text: fromJSON (unsafeDiscardStringContext text);
   font_path = "preferences.alice.flavors.console.appearance.fonts";
@@ -351,14 +360,13 @@ let
       text = interfaces."${font_path}.text" or null;
     };
   machine_texts = size: {
-    vscode = file_source settings_paths.vscode (
-      implementation_values (
-        direct_outcome exception_node { fonts = machine_fonts size; }
-      )
-    );
-    zed = file_source settings_paths.zed (
-      implementation_values (
-        zed_adapter.implementation {
+    vscode =
+      file_source settings_paths.vscode
+        (direct_outcome exception_node { fonts = machine_fonts size; })
+        .interface.realization.home;
+    zed =
+      file_source settings_paths.zed
+        (zed_adapter.implementation {
           node = filling {
             type = editors_node.port.settings;
             value = {
@@ -380,9 +388,7 @@ let
             clients = { };
             assistants = { };
           };
-        }
-      )
-    );
+        }).interface.realization.home;
   };
   machine_text =
     size: entry:
@@ -399,7 +405,7 @@ let
   zed_size =
     size: (source_document (machine_text size "zed").text).buffer_font_size;
   machine_identity = size: entry: (machine_text size entry).identity;
-  installed_package = head (contribution.values [ "programs" ] contributions);
+  installed_package = head (cymenixos.linux.field_values [ "programs" ] homes);
   program = "${installed_package}/bin/code";
   argument_text = argument: argument.text;
   comparison_summary = part: {
@@ -410,13 +416,13 @@ let
   outcome_program =
     outcome:
     let
-      values = implementation_values outcome;
+      values = outcome.interface.realization.home;
     in
-    head (contribution.values [ "programs" ] values);
+    head (cymenixos.linux.field_values [ "programs" ] values);
   outcome_settings =
     outcome:
     let
-      values = implementation_values outcome;
+      values = outcome.interface.realization.home;
     in
     source_document (file_source ".config/Code/User/settings.json" values);
   password_store =
@@ -449,16 +455,18 @@ in
   }
   {
     name = "vscode places its settings and its key bindings in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [
       ".config/Code/User/settings.json"
       ".config/Code/User/keybindings.json"
     ];
   }
   {
-    name = "vscode leaves editing, layout, terminal and trust to VS Code by default";
+    name =
+      "vscode saves by hand, shows the banner of trust until its dismissal and leaves the"
+      + " rest to VS Code by default";
     outcome = behaviour_values { };
-    expectation = null_values;
+    expectation = default_values;
   }
   {
     name = "the declared editing, layout, terminal and trust reach the settings of vscode";
@@ -508,12 +516,12 @@ in
   }
   {
     name = "vscode installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "vscode" ];
   }
   {
     name = "vscode as the default editor states code in EDITOR";
-    outcome = session_variables contributions;
+    outcome = session_variables homes;
     expectation = [
       {
         name = "EDITOR";
@@ -545,10 +553,10 @@ in
   }
   {
     name = "vscode renews the registry of its extensions and sorts its activity bar";
-    outcome = step_names;
+    outcome = activation_program_names;
     expectation = [
-      "vscode_extension_registry"
-      "vscode_view_order"
+      "vscode-extension-registry"
+      "vscode-view-order"
     ];
   }
   {
@@ -566,13 +574,11 @@ in
   }
   {
     name = "a declared alias of vscode reaches the shell";
-    outcome =
-      (shell_work (editor_instance { shell.aliases.vsc = "code ."; }).contributions)
-      .aliases;
+    outcome = (editor_instance { shell.aliases.vsc = "code ."; }).interface.aliases;
     expectation.vsc = "code .";
   }
   {
-    name = "vscode names its command and its desktop entry";
+    name = "vscode names its command";
     outcome = {
       inherit (interface) application surface;
       difference = comparison_summary interface.comparison.difference;
@@ -581,9 +587,7 @@ in
     expectation = {
       application = {
         command = "code";
-        desktop_entry = "code.desktop";
         media_types = [ ];
-        window_class = null;
       };
       surface = "window";
       difference = {
@@ -613,13 +617,24 @@ in
     };
   }
   {
-    name = "vscode installs twenty-seven extensions of the marketplace by default";
+    name = "vscode offers Linux its desktop entry";
+    outcome = default_assembly.realization.applications;
+    expectation = [
+      {
+        command = "code";
+        desktop_entry = "code.desktop";
+        window_class = null;
+      }
+    ];
+  }
+  {
+    name = "vscode installs twenty-six extensions of the marketplace by default";
     outcome = {
       marketplace = length filled_extensions.packages.marketplace;
       machine = length filled_extensions.packages.machine;
     };
     expectation = {
-      marketplace = 27;
+      marketplace = 26;
       machine = 0;
     };
   }
@@ -750,7 +765,7 @@ in
     };
   }
   {
-    name = "the default terminal of the person is the external terminal of vscode";
+    name = "the default terminal of the account is the external terminal of vscode";
     outcome = (outcome_settings terminal_outcome)."terminal.external.linuxExec";
     expectation = "kitty";
   }

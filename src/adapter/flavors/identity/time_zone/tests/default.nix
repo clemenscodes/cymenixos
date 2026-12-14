@@ -14,8 +14,8 @@ in
 [
   {
     name = "the time zone is an option of the flavor";
-    outcome = time_zone.presence.name;
-    expectation = "option";
+    outcome = time_zone.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the time zone costs an activation";

@@ -3,14 +3,18 @@ let
   inherit (cymenixos)
     account_home
     adapter
-    contribution
     error
     packages
     ports
     structure
     type
     ;
-  inherit (builtins) listToAttrs readFile replaceStrings;
+  inherit (builtins)
+    concatMap
+    listToAttrs
+    readFile
+    replaceStrings
+    ;
   inherit (packages)
     coreutils
     lib
@@ -22,6 +26,7 @@ let
     ;
   inherit (structure) field option_field;
   inherit (lib)
+    boolToString
     concatMapStrings
     fixedWidthNumber
     getExe
@@ -30,32 +35,26 @@ let
     optionalString
     toUpper
     ;
-  inherit (ports) preferences;
-  inherit (ports.flavors.session) shell;
   inherit (ports.flavors.base) userspace_file_systems;
   inherit (ports.flavors.applications.files) manager;
   inherit (cymenixos.selection) default_interface;
   inherit (cymenixos.process.structures) duration;
   inherit (cymenixos.services) service;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
-  client_files = structure "rclone client" {
-    identifier = field type.text { };
-    secret = field type.text { };
+  inherit (cymenixos.secrets.structures) secret;
+  client_secrets = structure "rclone client" {
+    identifier = field secret { };
+    secret = field secret { };
   };
-  encryption_files = structure "rclone encryption" {
-    password = field type.text { };
-    salt = field type.text { };
+  encryption_secrets = structure "rclone encryption" {
+    password = field secret { };
+    salt = field secret { };
   };
-  secret_files = structure "rclone secret files" {
-    client = field client_files { };
-    token = field type.text { };
-    encryption = option_field encryption_files;
+  secrets = structure "rclone secrets" {
+    client = field client_secrets { };
+    token = field secret { };
+    encryption = option_field encryption_secrets;
   };
   cache_modes = type.enumeration [
-    "off"
     "minimal"
     "writes"
     "full"
@@ -65,7 +64,7 @@ let
     "runtime"
   ];
   cache = structure "rclone cache" {
-    mode = field cache_modes { default = "off"; };
+    mode = field (type.option cache_modes) { default = null; };
     size = option_field type.text;
     directory = field cache_directories { default = "cache"; };
   };
@@ -86,11 +85,6 @@ let
   file_name_encryptions = {
     standard = "standard";
     obfuscation = "obfuscate";
-    absence = "off";
-  };
-  directory_name_encryptions = {
-    presence = "true";
-    absence = "false";
   };
   seconds_text =
     interval:
@@ -112,29 +106,28 @@ let
     path = [
       "adapters"
       "rclone"
-      "secret_files"
+      "secrets"
       "encryption"
     ];
-    structure_name = "rclone secret files";
+    structure_name = "rclone secrets";
   };
 in
 adapter {
   port = ports.flavors.applications.files.remote_storage;
   name = "rclone";
-  receivers = [
-    preferences
-    shell
-  ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   dependencies = {
     file_systems = type.adapter userspace_file_systems;
+    secrets = type.required_map (type.adapter ports.flavors.security.secrets);
     managers = type.map (type.adapter manager);
   };
   settings = structure "rclone" {
-    secret_files = field secret_files { };
+    secrets = field secrets { };
     cache = field cache { default = { }; };
     polling = field polling { default = { }; };
     synchronization = field synchronization { default = { }; };
-    browser = field presences { default = "absence"; };
+    browser = field type.boolean { default = false; };
   };
   implementation =
     {
@@ -147,11 +140,51 @@ adapter {
     let
       inherit (node) name mount encryption;
       node_synchronization = node.synchronization;
-      inherit (settings.secret_files) client token;
-      encryption_secrets = settings.secret_files.encryption;
+      inherit (settings.secrets) client token;
+      stated_encryption = settings.secrets.encryption;
       encryption_presence = encryption != null;
-      encryption_secret_presence = encryption_secrets != null;
+      encryption_secret_presence = stated_encryption != null;
       encryption_configuration = encryption_presence && encryption_secret_presence;
+      stated_secret =
+        path: secret_name: file:
+        cymenixos.secrets.reading {
+          placements = dependencies.secrets;
+          path = [
+            "adapters"
+            "rclone"
+            "secrets"
+          ]
+          ++ path;
+          name = "rclone/${name}/${secret_name}";
+          source = file;
+          owner = entries.user;
+        };
+      identifier_secret = stated_secret [
+        "client"
+        "identifier"
+      ] "client_identifier" client.identifier;
+      client_secret = stated_secret [
+        "client"
+        "secret"
+      ] "client_secret" client.secret;
+      token_secret = stated_secret [ "token" ] "token" token;
+      password_secret = stated_secret [
+        "encryption"
+        "password"
+      ] "encryption_password" stated_encryption.password;
+      salt_secret = stated_secret [
+        "encryption"
+        "salt"
+      ] "encryption_salt" stated_encryption.salt;
+      account_secrets = [
+        identifier_secret
+        client_secret
+        token_secret
+      ]
+      ++ optionals encryption_configuration [
+        password_secret
+        salt_secret
+      ];
       mount_presence = mount != null;
       synchronization_presence = node_synchronization != null;
       home = account_home entries.user;
@@ -166,8 +199,13 @@ adapter {
             "@directory_name_encryption@"
           ]
           [
-            file_name_encryptions.${encryption.file_names}
-            directory_name_encryptions.${encryption.directory_names}
+            (
+              if encryption.file_names == null then
+                "off"
+              else
+                file_name_encryptions.${encryption.file_names}
+            )
+            (boolToString encryption.directory_names)
           ]
           (readFile ./foreign_code/crypt.conf);
       remote_template =
@@ -196,8 +234,8 @@ adapter {
           ]
           remote_template;
       encryption_lines = optionalString encryption_configuration (
-        secret_line "encryption_password" encryption_secrets.password
-        + secret_line "encryption_salt" encryption_secrets.salt
+        secret_line "encryption_password" password_secret.path
+        + secret_line "encryption_salt" salt_secret.path
       );
       default_manager = default_interface dependencies.managers;
       manager_application = default_manager.application or null;
@@ -214,12 +252,10 @@ adapter {
       synchronization_aliases = optional (
         synchronization_presence && node_synchronization.alias != null
       ) (alias_entry node_synchronization.alias synchronization_variable);
-      aliases = listToAttrs (mount_aliases ++ synchronization_aliases);
-      alias_presence = aliases != { };
-      shell_contribution = contribution shell { inherit aliases; };
-      shell_contributions = optional (
-        manager_presence && alias_presence
-      ) shell_contribution;
+      alias_entries = optionals manager_presence (
+        mount_aliases ++ synchronization_aliases
+      );
+      aliases = listToAttrs alias_entries;
       configuration_program = writeShellApplication {
         name = "configure-${name}";
         runtimeInputs = [ coreutils ];
@@ -230,9 +266,9 @@ adapter {
           mkdir --parents "$configuration_directory"
           replacement="$(mktemp "$configuration_file.XXXXXX")"
         ''
-        + secret_line "client_identifier" client.identifier
-        + secret_line "client_secret" client.secret
-        + secret_line "token" token
+        + secret_line "client_identifier" identifier_secret.path
+        + secret_line "client_secret" client_secret.path
+        + secret_line "token" token_secret.path
         + encryption_lines
         + ''
           cat > "$replacement" <<CONFIGURATION
@@ -282,7 +318,9 @@ adapter {
         settings.cache.directory == "runtime"
       ) "--cache-dir \"$XDG_RUNTIME_DIR\"";
       mount_arguments = [
-        "--vfs-cache-mode ${settings.cache.mode}"
+        "--vfs-cache-mode ${
+          if settings.cache.mode == null then "off" else settings.cache.mode
+        }"
       ]
       ++ cache_size_arguments
       ++ [
@@ -358,7 +396,7 @@ adapter {
           done
         '';
       };
-      browser_programs = optional (settings.browser == "presence") rclone-browser;
+      browser_programs = optional settings.browser rclone-browser;
       mount_programs = optionals mount_presence [
         mount_program
         unmount_program
@@ -384,23 +422,26 @@ adapter {
       ) encryption_error;
     in
     {
-      errors = encryption_errors;
-      contributions = [
-        (contribution preferences {
-          programs = [
-            rclone
-            configuration_program
-          ]
-          ++ browser_programs
-          ++ mount_programs
-          ++ synchronization_programs;
-          session = {
-            variables = mount_variables ++ synchronization_variables;
-            services.login = mount_services ++ synchronization_services;
-          };
-          persistence.directories = synchronization_directories;
-        })
-      ]
-      ++ shell_contributions;
+      errors = encryption_errors ++ concatMap (stated: stated.errors) account_secrets;
+      interface = {
+        inherit aliases;
+        realization.home = [
+          {
+            programs = [
+              rclone
+              configuration_program
+            ]
+            ++ browser_programs
+            ++ mount_programs
+            ++ synchronization_programs;
+            secrets = map (stated: stated.offer) account_secrets;
+            session = {
+              variables = mount_variables ++ synchronization_variables;
+              services.login = mount_services ++ synchronization_services;
+            };
+            persistence.directories = synchronization_directories;
+          }
+        ];
+      };
     };
 }

@@ -1,9 +1,9 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
   inherit (cymenixos)
     account_home
     adapter
-    contribution
     packages
     ports
     process
@@ -12,12 +12,12 @@ let
     ;
   inherit (builtins) readFile replaceStrings;
   inherit (packages)
-    card_pinentry
     coreutils
     gnused
     gnupg
     lib
     pinentry-curses
+    procps
     writeShellApplication
     writeText
     ;
@@ -28,11 +28,8 @@ let
     getExe
     optional
     optionals
-    toLower
     ;
   inherit (structure) field;
-  inherit (ports) preferences;
-  inherit (ports.flavors.session) shell;
   passphrase = structure "gnupg passphrase" {
     prompt = field (type.option type.derivation) { default = null; };
   };
@@ -50,29 +47,50 @@ let
     else
       [ ];
   passphrase_prompt =
-    stated_prompt: authentication:
-    if stated_prompt != null then
-      stated_prompt
-    else if authentication != null then
-      authentication.passphrase_prompt
-    else
-      pinentry-curses;
+    stated_prompt: if stated_prompt != null then stated_prompt else pinentry-curses;
   private_directory = cymenixos.linux.private_directory ".gnupg";
   option_line = option: "${option}\n";
   trust_line = key: "${key.fingerprint}:6:\n";
-  import_step_name = key: "gnupg_key_${toLower key.fingerprint}";
-  ownertrust_step_name = "gnupg_ownertrust";
   agent_template = readFile ./foreign_code/gpg-agent.conf;
   prompt_placeholders = [ "@pinentry@" ];
   shell_initialization = readFile ./foreign_code/initialization.zsh;
+  identifier_variable = offer: offer.value.identifier_variable;
+  card_pinentry =
+    offers:
+    import ./card_pinentry {
+      inherit packages;
+      identifier_variables = map identifier_variable offers;
+    };
+  agent_probe =
+    account:
+    let
+      program = writeShellApplication {
+        name = "gpg-agent-probe";
+        runtimeInputs = [ procps ];
+        text = ''
+          pgrep --quiet --uid ${escapeShellArg account} --exact gpg-agent
+        '';
+      };
+    in
+    {
+      name = "key_agent";
+      invocation = process.invocation "${program}/bin/gpg-agent-probe" [ ];
+      expectation = "gpg-agent running for ${account}";
+    };
 in
 adapter {
   port = ports.flavors.applications.keys.agent;
   name = "gnupg";
-  receivers = [
-    shell
-    preferences
+  realizations = [
+    "home"
+    "shell"
+    "root"
+    "shells"
+    "tokens"
   ];
+  required_realizations = [ "root" ];
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.elevation = type.realizations "elevation" channels.elevation;
   settings = structure "gnupg" {
     package = field type.derivation { default = gnupg; };
     passphrase = field passphrase { default = { }; };
@@ -88,6 +106,8 @@ adapter {
     }:
     let
       inherit (node) trusted_keys;
+      card_program = card_pinentry dependencies.realizations.elevation;
+      card_prompt = getExe card_program;
       card_concern = cymenixos.concern {
         port = ports.flavors.security.tokens.smart_card;
         interface = dependencies.smart_card;
@@ -100,7 +120,7 @@ adapter {
           card_options card_concern.value
         else
           stated_options;
-      prompt = passphrase_prompt settings.passphrase.prompt dependencies.authentication;
+      prompt = passphrase_prompt settings.passphrase.prompt;
       inherit (settings) package;
       home = account_home entries.user;
       program = "${package}/bin/gpg";
@@ -122,7 +142,7 @@ adapter {
         name = "agent-pinentry";
         text = ''
           export CARD_LOCAL_PINENTRY=${local_prompt_program}
-          exec ${getExe card_pinentry}
+          exec ${card_prompt}
         '';
       };
       prompt_programs = [ (getExe agent_prompt) ];
@@ -138,28 +158,17 @@ adapter {
           "--import"
           key.file
         ];
-      import_step =
-        key: process.step (import_step_name key) (import_invocation key) { };
       ownertrust_invocation = invocation [
         "--import-ownertrust"
         "${ownertrust}"
       ];
-      ownertrust_predecessors.predecessors = map import_step_name trusted_keys;
-      ownertrust_step =
-        process.step ownertrust_step_name ownertrust_invocation
-          ownertrust_predecessors;
       trust_database_invocation = invocation [
         "--yes"
         "--check-trustdb"
       ];
-      trust_database_step =
-        process.step "gnupg_trust_database" trust_database_invocation
-          {
-            predecessors = [ ownertrust_step_name ];
-          };
-      trust_steps = optionals (trusted_keys != [ ]) [
-        ownertrust_step
-        trust_database_step
+      trust_invocations = optionals (trusted_keys != [ ]) [
+        ownertrust_invocation
+        trust_database_invocation
       ];
       agent_anchor = writeShellApplication {
         name = "gpg-agent-anchor";
@@ -180,7 +189,11 @@ adapter {
           while true; do
             sleep infinity &
             rest_process=$!
-            wait "$rest_process" || :
+            rest_status=0
+            wait "$rest_process" || rest_status=$?
+            if [ "$rest_status" -lt 128 ]; then
+              echo "error: gpg-agent-anchor: rest ended with status $rest_status" >&2
+            fi
           done
         '';
       };
@@ -217,32 +230,21 @@ adapter {
         text = ''
           unset GPG_TTY
           bound_state=""
+          display_variable=WAYLAND_DISPLAY
+          if [ -z "''${WAYLAND_DISPLAY-}" ]; then
+            display_variable=DISPLAY
+          fi
+          display_name="''${!display_variable-}"
+          reported_status=0
           while true; do
-            display_name=""
-            display_variable=""
-            for socket_path in "$XDG_RUNTIME_DIR"/wayland-*; do
-              socket_name="''${socket_path##*/}"
-              case "$socket_name" in
-              *.lock | *-*-*) continue ;;
-              esac
-              if [ -S "$socket_path" ]; then
-                display_name="$socket_name"
-                display_variable="WAYLAND_DISPLAY"
-                break
-              fi
-            done
-            if [ -z "$display_name" ]; then
-              for socket_path in /tmp/.X11-unix/X*; do
-                if [ -S "$socket_path" ]; then
-                  display_name=":''${socket_path##*/X}"
-                  display_variable="DISPLAY"
-                  break
-                fi
-              done
-            fi
+            agent_status=0
             agent_reply=$(
               gpg-connect-agent --no-autostart "GETINFO pid" /bye < /dev/null 2>&1
-            ) || true
+            ) || agent_status=$?
+            if [ "$agent_status" != 0 ] && [ "$agent_status" != "$reported_status" ]; then
+              echo "gpg-agent-session: agent unreachable, status $agent_status: $agent_reply" >&2
+            fi
+            reported_status=$agent_status
             agent_pid=$(sed -n 's/^D //p' <<< "$agent_reply")
             current_state="$display_name $agent_pid"
             binding_presence=yes
@@ -270,15 +272,8 @@ adapter {
       };
       card_learning = writeShellApplication {
         name = "gpg-card-learning";
-        runtimeInputs = [
-          package
-          coreutils
-        ];
+        runtimeInputs = [ package ];
         text = readFile ./card_learning.sh;
-      };
-      card_learning_service = {
-        name = "gpg_card_learning";
-        invocation = process.invocation (getExe card_learning) [ ];
       };
       forwarded_agents = node.forwardings.origins;
       forwarding_presence = forwarded_agents != [ ];
@@ -324,39 +319,65 @@ adapter {
           encryption = program;
         };
         sockets = {
-          local = "gnupg/S.gpg-agent";
+          local_path = "gnupg/S.gpg-agent";
           forwarding_directory = "gnupg-remote";
         };
+        default_selection = node.default_agent == entries.adapter;
       };
-      contributions = [
-        (contribution shell {
-          initialization.body.zsh = shell_initialization;
-        })
-        (contribution preferences {
-          programs = [ package ];
-          directories = [ private_directory ];
-          files = [
-            {
-              path = ".gnupg/gpg-agent.conf";
-              source = "${agent_configuration}";
-            }
-            {
-              path = ".gnupg/scdaemon.conf";
-              source = "${card_configuration}";
-            }
-          ];
-          session.services.login = [
-            {
-              name = "gpg_agent";
-              invocation = agent_invocation;
-            }
-            card_learning_service
-          ]
-          ++ optional forwarding_presence directory_service;
-          session.services.graphical_session = [ session_binding_service ];
-          activation.steps = map import_step trusted_keys ++ trust_steps;
-          persistence.directories = [ ".gnupg" ];
-        })
-      ];
+      interface.realization = {
+        home = [
+          {
+            programs = [ package ];
+            directories = [ private_directory ];
+            files = [
+              {
+                path = ".gnupg/gpg-agent.conf";
+                source = "${agent_configuration}";
+              }
+              {
+                path = ".gnupg/scdaemon.conf";
+                source = "${card_configuration}";
+              }
+            ];
+            session.services.login = [
+              {
+                name = "gpg_agent";
+                invocation = agent_invocation;
+              }
+            ]
+            ++ optional forwarding_presence directory_service;
+            session.services.graphical_session = [ session_binding_service ];
+            activation = map import_invocation trusted_keys ++ trust_invocations;
+            persistence.directories = [ ".gnupg" ];
+            probes = [ (agent_probe entries.user) ];
+          }
+        ];
+        shell = [
+          {
+            initialization.body.z_shell = shell_initialization;
+          }
+        ];
+        root = [
+          {
+            command.variables = [
+              {
+                name = "PINENTRY_PROGRAM";
+                value = card_prompt;
+              }
+            ];
+          }
+        ];
+        shells = [
+          {
+            terminal_variables = [ "GPG_TTY" ];
+          }
+        ];
+        tokens = [
+          {
+            arrival.programs = [ (getExe card_learning) ];
+            passphrase.prompts = [ card_prompt ];
+          }
+        ];
+      };
     };
 }

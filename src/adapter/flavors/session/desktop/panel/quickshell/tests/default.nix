@@ -1,6 +1,11 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
+    concatStringsSep
     filter
     fromJSON
     head
@@ -19,11 +24,26 @@ let
     ;
   inherit (cymenixos.packages.lib) getExe recursiveUpdate;
   inherit (cymenixos)
-    contribution
     filling
     type
     ;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        channel: structure:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) (realization.${channel} or [ ]);
+    in
+    [ stated_instance.interface ]
+    ++ channel_values "desktop" cymenixos.linux.structures.channels.desktop
+    ++ channel_values "home" cymenixos.linux.structures.channels.home;
   quickshell =
     cymenixos.tree.nodes."flavors/session/desktop/panel".adapters.quickshell;
   chord = modifiers: key: { inherit modifiers key; };
@@ -42,28 +62,20 @@ let
     night_light = {
       chords = {
         brightness = {
-          increase = night_light_chord "UP";
-          decrease = night_light_chord "DOWN";
+          increment = night_light_chord "UP";
+          decrement = night_light_chord "DOWN";
         };
         temperature = {
-          decrease = night_light_chord "LEFT";
-          increase = night_light_chord "RIGHT";
+          decrement = night_light_chord "LEFT";
+          increment = night_light_chord "RIGHT";
         };
         warmth = night_light_chord "N";
         display = night_light_chord "D";
         reset = night_light_chord "BACKSPACE";
       };
-      temperature = {
-        minimum = 2500;
-        maximum = 6500;
-        warmth = 3400;
-        step = 250;
-      };
-      brightness.step = 5;
     };
     power_menu.lock.delay.milliseconds = 1000;
     battery = {
-      device = "BAT0";
       levels = {
         warning = 30;
         danger = 15;
@@ -79,14 +91,50 @@ let
     audio.mixer = "pavucontrol";
     taskbar.exclusions = [ "explorer.exe" ];
   };
-  panel = adapter_settings: port_settings: {
-    adapter = "hyprland";
-    panel = {
-      adapter = [ "quickshell" ];
-      adapters.quickshell = adapter_settings;
-    }
-    // port_settings;
+  declared_light = {
+    adapter = "hyprsunset";
+    temperature = {
+      minimum = 2500;
+      maximum = 6500;
+      warmth = 3400;
+      increment = 250;
+    };
+    brightness.increment = 5;
   };
+  desktop_panel =
+    adapter_settings: port_settings: desktop_settings:
+    {
+      adapter = "hyprland";
+      panel = {
+        adapter = [ "quickshell" ];
+        adapters.quickshell = adapter_settings;
+      }
+      // port_settings;
+    }
+    // desktop_settings;
+  panel =
+    adapter_settings: port_settings:
+    desktop_panel adapter_settings port_settings { };
+  light_desktop = desktop_panel { } declared_settings {
+    night_light = declared_light;
+  };
+  battery_extension.hardware.battery = {
+    adapter = "thinkpad";
+    charge = {
+      start = 75;
+      stop = 80;
+    };
+  };
+  light_instance = fixture.instance {
+    scope = "session";
+    key = "desktop.panel.adapters.quickshell";
+    flavor = fixture.desktop_flavor light_desktop // battery_extension;
+  };
+  light_key = "preferences.alice.flavors.console.session.desktop.night_light";
+  light_interface =
+    (fixture.machine {
+      flavor = fixture.desktop_flavor light_desktop;
+    }).outcome.interfaces.${light_key};
   port_instance =
     adapter_settings: port_settings: extension:
     fixture.instance {
@@ -98,16 +146,21 @@ let
   panel_instance = adapter_settings: port_instance adapter_settings { };
   values =
     adapter_settings: path:
-    contribution.values path (panel_instance adapter_settings { }).contributions;
+    cymenixos.linux.field_values path (
+      offered_values (panel_instance adapter_settings { })
+    );
   default_values = values { };
   declared_values =
+    path: cymenixos.linux.field_values path (offered_values light_instance);
+  unlit_values =
     path:
-    contribution.values path
-      (port_instance { } declared_settings { }).contributions;
+    cymenixos.linux.field_values path (
+      offered_values (port_instance { } declared_settings { })
+    );
   instance_source =
     instance:
     let
-      files = contribution.values [ "files" ] instance.contributions;
+      files = cymenixos.linux.field_values [ "files" ] (offered_values instance);
     in
     (head files).source;
   panel_source = extension: instance_source (panel_instance { } extension);
@@ -190,7 +243,6 @@ let
     graphics_load = interval 5000;
     keyboard_switch = interval 1000;
     lighting = interval 5000;
-    key_lights = interval 5000;
   };
   neutral_notifications = {
     position = {
@@ -210,15 +262,7 @@ let
       power_menu = null;
       night_light.reset = null;
     };
-    night_light = {
-      temperature = {
-        minimum = 1000;
-        maximum = 20000;
-        warmth = 6000;
-        step = 100;
-      };
-      brightness.step = 1;
-    };
+    night_light = null;
     battery = {
       device = null;
       levels = {
@@ -244,7 +288,8 @@ let
     };
     keyboards.profiles = null;
     lighting = null;
-    links.program = "${xdg-utils}/bin/xdg-open";
+    backlight = null;
+    links.program = null;
     notifications = neutral_notifications;
     taskbar.exclusions = [ ];
     inherit intervals;
@@ -257,14 +302,16 @@ let
       night_light.reset = "SUPER+ALT+BACKSPACE";
     };
     night_light = {
-      inherit (declared_settings.night_light) temperature brightness;
+      inherit (light_interface) temperature brightness commands;
     };
     temperature = {
       sensor = null;
       danger = 80;
     };
+    battery = declared_settings.battery // {
+      device = "BAT0";
+    };
     inherit (declared_settings)
-      battery
       power_supply
       taskbar
       ;
@@ -333,6 +380,23 @@ let
   dictation_directory = settings_directory default_theme (
     neutral_settings // { dictation.status = dictation_status; }
   ) unlocked_command;
+  backlight_extension.display.backlight.adapter = "brightnessctl";
+  backlight_commands =
+    let
+      assembly = fixture.machine {
+        flavor = fixture.desktop_flavor (panel { } { }) // backlight_extension;
+      };
+      backlight_key = "flavors.console.display.backlight";
+    in
+    assembly.outcome.interfaces.${backlight_key}.commands;
+  backlight_directory = settings_directory default_theme (
+    neutral_settings
+    // {
+      backlight = {
+        inherit (backlight_commands) level setting;
+      };
+    }
+  ) unlocked_command;
   declared_configuration = {
     geometry = {
       bar = {
@@ -380,13 +444,13 @@ let
             "@graphics_load@"
             "@keyboard_switch@"
             "@lighting@"
-            "@key_lights@"
+            "@audio@"
           ]
           [
             "false"
             "false"
             "false"
-            "false"
+            "true"
           ]
           (readFile ../foreign_code/cymenix/Widgets.qml)
       );
@@ -407,10 +471,10 @@ let
   port_variables =
     port_settings: extension:
     map variable_summary (
-      contribution.values [
+      cymenixos.linux.field_values [
         "session"
         "variables"
-      ] (port_instance { } port_settings extension).contributions
+      ] (offered_values (port_instance { } port_settings extension))
     );
   session_variables = port_variables { };
   icons_extension.appearance.icons.adapter = "papirus";
@@ -455,8 +519,12 @@ let
     flavor = fixture.desktop_flavor (panel { } { }) // lighting_extension;
   };
   lighting_key = "flavors.console.hardware.peripherals.lighting.adapters.openrgb";
-  lighting_commands =
+  lighting_interface_commands =
     lighting_assembly.outcome.interfaces.${lighting_key}.commands;
+  lighting_commands = {
+    inherit (lighting_interface_commands) status brightness;
+    toggle = lighting_interface_commands.toggling;
+  };
   lighting_directory = callPackage ../panel_configuration {
     source = ../foreign_code/cymenix;
     theme_file = writeText "Theme.qml" default_theme;
@@ -470,23 +538,108 @@ let
           "@graphics_load@"
           "@keyboard_switch@"
           "@lighting@"
-          "@key_lights@"
+          "@audio@"
         ]
         [
           "false"
           "false"
           "true"
-          "false"
+          "true"
         ]
         (readFile ../foreign_code/cymenix/Widgets.qml)
     );
   };
-  mail_text =
+  mail_presence = program: program.name == "qs-mail";
+  program_mail_text = programs: (head (filter mail_presence programs)).text;
+  mail_text = program_mail_text (default_values [ "programs" ]);
+  bare_dependencies = synchronization: {
+    theme = null;
+    icons = null;
+    cursor = null;
+    fonts = {
+      monospace = null;
+      text = null;
+      symbols = null;
+    };
+    region = null;
+    audio = null;
+    night_light = null;
+    backlight = null;
+    login = null;
+    notifications = null;
+    mail = {
+      clients = { };
+      inherit synchronization;
+    };
+    applications = {
+      dictation = null;
+      opening = null;
+    };
+    hardware = {
+      graphics = { };
+      keyboards = { };
+      lighting = { };
+    };
+    realizations.audio = [ ];
+  };
+  sound_outcome =
+    protocols:
+    quickshell.implementation {
+      node = filling {
+        type = quickshell.port.settings;
+        value = { };
+      };
+      settings = filling {
+        type = quickshell.settings;
+        value = { };
+      };
+      entries.user = "alice";
+      dependencies = bare_dependencies { } // {
+        audio = {
+          mixer = null;
+          output_switch = null;
+          volume = { };
+        };
+        realizations.audio = [
+          {
+            path = [ "audio" ];
+            entry_names = { };
+            value = { inherit protocols; };
+          }
+        ];
+      };
+    };
+  sound_errors =
+    protocols: map cymenixos.error.description (sound_outcome protocols).errors;
+  bare_outcome =
+    synchronization:
+    quickshell.implementation {
+      node = filling {
+        type = quickshell.port.settings;
+        value = { };
+      };
+      settings = filling {
+        type = quickshell.settings;
+        value = { };
+      };
+      entries.user = "alice";
+      dependencies = bare_dependencies synchronization;
+    };
+  bare_mail_text =
+    synchronization:
     let
-      programs = default_values [ "programs" ];
-      mail_presence = program: program.name == "qs-mail";
+      inherit ((bare_outcome synchronization).interface) realization;
     in
-    (head (filter mail_presence programs)).text;
+    program_mail_text (
+      cymenixos.linux.field_values [ "programs" ] (
+        realization.desktop ++ realization.home
+      )
+    );
+  bare_synchronization.isync = {
+    mailbox_directory = ".local/share/mail/INBOX";
+    announcement = null;
+    default = true;
+  };
   entry_path = entry: entry.path;
   argument_text = argument: argument.text;
   service_summary = service: {
@@ -508,7 +661,7 @@ let
       ];
   declared_bindings = declared_values [ "key_bindings" ];
   reset_command = (head (filter reset_presence declared_bindings)).command;
-  repetition_presence = binding: binding.repetition == "repeated_activation";
+  repetition_presence = binding: binding.repetition;
   repeated_bindings = filter repetition_presence declared_bindings;
   settings_errors =
     value:
@@ -562,11 +715,11 @@ let
   cursor_arguments =
     port_settings: extension:
     let
-      services = contribution.values [
+      services = cymenixos.linux.field_values [
         "session"
         "services"
         "graphical_session"
-      ] (port_instance { } port_settings extension).contributions;
+      ] (offered_values (port_instance { } port_settings extension));
       arguments = map argument_text (head services).invocation.arguments;
     in
     filter cursor_presence arguments;
@@ -575,6 +728,14 @@ let
     adapter = "glibc";
     language = "de_DE.UTF-8";
   };
+  opening_extension.applications = {
+    files.directories.adapter = "xdg_user_dirs";
+    associations = {
+      adapter = "xdg_mime";
+      opening.adapter = "xdg_open";
+    };
+  };
+  opening_source = instance_source (port_instance { } { } opening_extension);
   region_source =
     port_settings:
     instance_source (port_instance { } port_settings region_extension);
@@ -592,7 +753,7 @@ let
         display_name = "Alice";
         login = {
           name = "alice";
-          password_file = "/run/secrets/mail";
+          password = fixture.secret;
         };
         servers = {
           submission.host = "smtp.example.com";
@@ -607,6 +768,24 @@ let
   };
   mail_source =
     port_settings: instance_source (port_instance { } port_settings mail_extension);
+  synchronized_extension = recursiveUpdate mail_extension {
+    applications.mail.synchronization = {
+      adapter = [ "isync" ];
+      push = {
+        folders = [ "INBOX" ];
+        notification.summary = "New mail";
+      };
+    };
+  };
+  synchronized_mail_text =
+    adapter_settings:
+    program_mail_text (
+      cymenixos.linux.field_values [
+        "programs"
+      ] (offered_values (port_instance adapter_settings { } synchronized_extension))
+    );
+  silent_service.configuration.notification_service = false;
+  mailbox_line = summary: ".*count_mailbox .local/share/mail ${summary}.*";
   mixer_source =
     port_settings:
     instance_source (
@@ -633,13 +812,13 @@ let
         "@graphics_load@"
         "@keyboard_switch@"
         "@lighting@"
-        "@key_lights@"
+        "@audio@"
       ]
       [
         "false"
         "true"
         "false"
-        "false"
+        "true"
       ]
       (readFile ../foreign_code/cymenix/Widgets.qml)
   );
@@ -677,7 +856,7 @@ in
     ];
   }
   {
-    name = "quickshell binds no key where the person declares no chord";
+    name = "quickshell binds no key where the account declares no chord";
     outcome = default_values [ "key_bindings" ];
     expectation = [ ];
   }
@@ -704,35 +883,97 @@ in
     expectation = [
       {
         key = "UP";
-        repetition = "repeated_activation";
+        repetition = true;
       }
       {
         key = "DOWN";
-        repetition = "repeated_activation";
+        repetition = true;
       }
       {
         key = "LEFT";
-        repetition = "repeated_activation";
+        repetition = true;
       }
       {
         key = "RIGHT";
-        repetition = "repeated_activation";
+        repetition = true;
       }
     ];
   }
   {
-    name = "the neutral light resets hyprsunset itself where quickshell is down";
+    name = "the neutral light resets the night light itself where quickshell is down";
     outcome = match ".*/bin/night-light-reset" reset_command != null;
     expectation = true;
   }
   {
-    name = "the settings of the panel are neutral where the person declares none";
+    name = "quickshell binds no chord of the night light but the display where the flavor has none";
+    outcome = map binding_key (unlit_values [ "key_bindings" ]);
+    expectation = [
+      "D"
+      "BACKSPACE"
+      "N"
+      "SEMICOLON"
+      "D"
+    ];
+  }
+  {
+    name = "the configuration cymenix requires the sockets of hyprland of the desktop";
+    outcome = default_values [ "control_protocols" ];
+    expectation = [ "hyprland_socket" ];
+  }
+  {
+    name = "a configuration of its own states the control protocols it requires";
+    outcome = values { configuration.protocols.control = [ ]; } [
+      "control_protocols"
+    ];
+    expectation = [ ];
+  }
+  {
+    name = "a control protocol of quickshell is a control protocol of the desktop";
+    outcome = settings_errors {
+      configuration.protocols.control = [ "sway_socket" ];
+    };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the configuration cymenix speaks the protocol pipewire to the sound server";
+    outcome =
+      (filling {
+        type = quickshell.settings;
+        value = { };
+      }).configuration.protocols.audio;
+    expectation = [ "pipewire" ];
+  }
+  {
+    name = "a sound server that serves pipewire meets the panel";
+    outcome = sound_errors [
+      "pipewire"
+      "pulseaudio"
+    ];
+    expectation = [ ];
+  }
+  {
+    name = "a sound server without the protocol pipewire is an error at the audio protocols";
+    outcome = sound_errors [ "pulseaudio" ];
+    expectation = [
+      (
+        "configuration.protocols.audio: expected a sound server of the protocol pipewire,"
+        + " which quickshell speaks, found a sound server without it"
+      )
+    ];
+  }
+  {
+    name = "an audio protocol of quickshell is a protocol of the sound channel of Linux";
+    outcome = settings_errors { configuration.protocols.audio = [ "jack" ]; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the settings of the panel are neutral where the account declares none";
     outcome = panel_source { };
     expectation = "${panel_directory default_look.palette}";
   }
   {
     name = "the declared settings of the panel reach its settings and its power menu";
-    outcome = instance_source (port_instance { } declared_settings { });
+    outcome = instance_source light_instance;
     expectation = "${owner_directory}";
   }
   {
@@ -751,6 +992,11 @@ in
       };
     };
     expectation = "${dictation_directory}";
+  }
+  {
+    name = "the pill of the brightness runs the level and the setting of the backlight";
+    outcome = panel_source backlight_extension;
+    expectation = "${backlight_directory}";
   }
   {
     name = "a chord of the panel is a desktop chord, never a text";
@@ -812,7 +1058,7 @@ in
     };
   }
   {
-    name = "quickshell names no theme of icons where the person has no icons";
+    name = "quickshell names no theme of icons where the account has no icons";
     outcome = session_variables { };
     expectation = [ ];
   }
@@ -834,9 +1080,45 @@ in
     expectation = null;
   }
   {
-    name = "qs-mail counts no mail where the person has no synchronization of mail";
-    outcome = match ".*mailbox_directory=\"\"\n.*" mail_text != null;
+    name = "qs-mail counts the mailbox of every synchronization of mail of the account";
+    outcome =
+      match ".*count_mailbox [.]local/share/mail/INBOX.*" (
+        bare_mail_text bare_synchronization
+      ) != null;
     expectation = true;
+  }
+  {
+    name = "qs-mail counts no mail where the account has no synchronization of mail";
+    outcome = match ".*count_mailbox '.*" mail_text;
+    expectation = null;
+  }
+  {
+    name = "the panel that serves the notifications announces the new mail of a push";
+    outcome =
+      match (mailbox_line "'New mail' ''") (synchronized_mail_text { }) != null;
+    expectation = true;
+  }
+  {
+    name = "a panel that serves no notifications counts the mail and announces nothing";
+    outcome =
+      match (mailbox_line "'' ''") (synchronized_mail_text silent_service) != null;
+    expectation = true;
+  }
+  {
+    name = "a panel that serves the notifications beside a center of notifications is a collision";
+    outcome =
+      map (stated_error: stated_error.variant)
+        (fixture.instance {
+          scope = "session";
+          key = "desktop.panel.adapters.quickshell";
+          flavor = fixture.desktop_flavor (
+            panel { } { } // { notifications.adapter = "swaync"; }
+          );
+        }).errors;
+    expectation = [
+      "notification_service_collision"
+      "notification_service_collision"
+    ];
   }
   {
     name = "the configuration cymenix states that the panel serves the notifications";
@@ -851,7 +1133,7 @@ in
   {
     name = "the configuration cymenix hosts the tray";
     outcome = (panel_instance { } { }).interface.tray;
-    expectation = "presence";
+    expectation = true;
   }
   {
     name = "the power menu restarts through the program restart of the login";
@@ -868,7 +1150,7 @@ in
     name = "a configuration that serves no notifications states no notification service";
     outcome =
       (panel_instance {
-        configuration.notification_service = "absence";
+        configuration.notification_service = false;
       } { }).interface.notifications;
     expectation = null;
   }
@@ -879,7 +1161,7 @@ in
   }
   {
     name = "a panel that declines the theme keeps its default look";
-    outcome = theme_source { appearance.theme.presence = "absence"; };
+    outcome = theme_source { appearance.theme = null; };
     expectation = "${panel_directory default_look.palette}";
   }
   {
@@ -907,10 +1189,17 @@ in
   }
   {
     name = "a panel that declines the symbols font draws its emoji in the default family";
-    outcome = fonts_source { appearance.fonts.symbols.presence = "absence"; };
+    outcome = fonts_source { appearance.fonts.symbols = null; };
     expectation = "${font_directory (
       appearance_fonts // { symbols.family = ""; }
     )}";
+  }
+  {
+    name = "quickshell opens the link of a notification with the opening of the account";
+    outcome = opening_source;
+    expectation = "${neutral_directory {
+      links.program = "${xdg-utils}/bin/xdg-open";
+    }}";
   }
   {
     name = "quickshell starts with the cursor of the appearance";
@@ -921,29 +1210,29 @@ in
     ];
   }
   {
-    name = "the exception of the panel lays its size over the cursor";
+    name = "quickshell starts with the variables of the cursor, whatever size the panel states";
     outcome = cursor_arguments { appearance.cursor.size = 32; } cursor_extension;
     expectation = [
       "XCURSOR_THEME=Bibata-Modern-Classic"
-      "XCURSOR_SIZE=32"
+      "XCURSOR_SIZE=16"
     ];
   }
   {
-    name = "quickshell names no cursor where the person has none";
+    name = "quickshell names no cursor where the account has none";
     outcome = cursor_arguments { } { };
     expectation = [ ];
   }
   {
     name = "a panel that declines the cursor starts without the cursor of the appearance";
     outcome = cursor_arguments {
-      appearance.cursor.presence = "absence";
+      appearance.cursor = null;
     } cursor_extension;
     expectation = [ ];
   }
   {
     name = "a panel that declines the icons names no theme of icons";
     outcome = port_variables {
-      appearance.icons.presence = "absence";
+      appearance.icons = null;
     } icons_extension;
     expectation = [ ];
   }
@@ -988,7 +1277,7 @@ in
   }
   {
     name = "a panel that declines the region keeps the locale of its process";
-    outcome = region_source { region.presence = "absence"; };
+    outcome = region_source { region = null; };
     expectation = "${panel_directory default_look.palette}";
   }
   {
@@ -1016,9 +1305,9 @@ in
     outcome = instance_source (
       port_instance { } {
         notifications = {
-          position.horizontal = "left";
+          position.horizontal_alignment = "left";
           popup.width = 400;
-          expiry.normal.milliseconds = 5000;
+          expiry.normal_urgency.milliseconds = 5000;
         };
       } { }
     );
@@ -1064,5 +1353,55 @@ in
       } { } lighting_extension
     );
     expectation = "${lighting_directory}";
+  }
+  {
+    name = "quickshell depends on what its widgets read, beside the dependencies of its port";
+    outcome = {
+      dictation = quickshell.dependencies.applications.dictation.element.port.key;
+      graphics = quickshell.dependencies.hardware.graphics.element.port.key;
+      keyboards = quickshell.dependencies.hardware.keyboards.element.port.key;
+      lighting = quickshell.dependencies.hardware.lighting.element.port.key;
+    };
+    expectation = {
+      dictation = "flavors.(flavor).applications.dictation";
+      graphics = "flavors.(flavor).hardware.graphics.(device)";
+      keyboards = "flavors.(flavor).hardware.peripherals.input.keyboards";
+      lighting = "flavors.(flavor).hardware.peripherals.lighting";
+    };
+  }
+  {
+    name = "quickshell offers the check of a machine the probes of its panel and its notifications";
+    outcome = {
+      serving = map (stated_probe: stated_probe.name) (default_values [ "probes" ]);
+      silent = map (stated_probe: stated_probe.name) (
+        values silent_service [ "probes" ]
+      );
+      inherit (head (default_values [ "probes" ])) expectation;
+    };
+    expectation = {
+      serving = [
+        "panel"
+        "notification"
+        "notification_service"
+      ];
+      silent = [ "panel" ];
+      expectation = "quickshell running for alice";
+    };
+  }
+  {
+    name = "the probe of the panel finds the command line of quickshell through its wrapper";
+    outcome =
+      let
+        service = head (default_values [
+          "session"
+          "services"
+          "graphical_session"
+        ]);
+        command_line = concatStringsSep " " (
+          [ service.invocation.program ] ++ map argument_text service.invocation.arguments
+        );
+      in
+      match ".*quickshell.*cymenix.*" command_line != null;
+    expectation = true;
   }
 ]

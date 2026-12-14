@@ -8,7 +8,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     process
@@ -42,12 +41,17 @@ in
 adapter {
   port = ports.flavors.virtualization.android;
   name = "waydroid";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.services.message_bus
-    ports.flavors.startup.kernel
-    ports.flavors.network.protection.firewall
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "bus"
+    "drivers"
+    "firewall"
+    "root"
+  ];
+  required_realizations = [
+    "bus"
+    "root"
   ];
   settings = structure "waydroid" {
     package = structure.field type.derivation {
@@ -105,24 +109,34 @@ adapter {
     in
     {
       errors = locale_concern.errors ++ time_zone_concern.errors;
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = [ container_service ];
-        })
-        (contribution ports.flavors.services.message_bus {
-          providers = [ waydroid ];
-        })
-        (contribution ports.flavors.startup.kernel {
-          parameters = [ "psi=1" ];
-        })
-        (contribution ports.flavors.network.protection.firewall {
-          bridges = [ "waydroid0" ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ waydroid ];
-          configuration_files = [ binder_file ];
-          inherit directories;
-        })
-      ];
+      interface.realization = {
+        services = [
+          {
+            services = [ container_service ];
+          }
+        ];
+        bus = [
+          {
+            providers = [ waydroid ];
+          }
+        ];
+        drivers = [
+          {
+            parameters = [ "psi=1" ];
+          }
+        ];
+        firewall = [
+          {
+            bridges = [ "waydroid0" ];
+          }
+        ];
+        root = [
+          {
+            programs = [ waydroid ];
+            configuration_files = [ binder_file ];
+            inherit directories;
+          }
+        ];
+      };
     };
 }

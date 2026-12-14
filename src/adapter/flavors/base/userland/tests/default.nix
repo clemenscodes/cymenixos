@@ -3,6 +3,7 @@ let
   inherit (builtins) attrNames map;
   inherit (cymenixos) process type;
   userland = import ../. { inherit cymenixos; };
+  work = cymenixos.linux.structures.channels.userland;
   shell = {
     program = "/nix/store/a-shell/bin/sh";
     login = {
@@ -14,11 +15,11 @@ let
   commands = {
     memory_mount = process.invocation "/nix/store/a-mount/bin/mount" [ ];
     directory_creation = process.invocation "/nix/store/a-mkdir/bin/mkdir" [ ];
-    marker = process.invocation "/nix/store/a-true/bin/true" [ ];
   };
   interface = {
     inherit shell commands;
     packages = [ ];
+    configuration_files = [ ];
     privileged_programs = [
       {
         path = "/usr/bin/su";
@@ -30,16 +31,16 @@ let
     value:
     map (entry: entry.variant) (
       type.errors {
-        type = userland.interface;
+        type = cymenixos.linux.structures.channels.userland;
         inherit value;
       }
     );
 in
 [
   {
-    name = "every flavor with a base requires its userland";
-    outcome = userland.presence.name;
-    expectation = "requirement";
+    name = "a flavor may leave its userland out";
+    outcome = userland.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the userland costs an activation";
@@ -47,22 +48,25 @@ in
     expectation = "activation";
   }
   {
-    name = "the userland has no entry, no setting and no dependency";
+    name = "the userland has no entry, dependency or interface, and its settings state programs";
     outcome = {
       inherit (userland) entry dependencies;
-      settings = userland.settings.fields;
+      settings = attrNames userland.settings.fields;
+      interface = attrNames userland.interface.fields;
     };
     expectation = {
       entry = null;
       dependencies = { };
-      settings = { };
+      settings = [ "programs" ];
+      interface = [ ];
     };
   }
   {
-    name = "the userland offers its shell, its packages and its commands";
-    outcome = attrNames userland.interface.fields;
+    name = "a userland of Linux offers its shell, its packages, its files and its commands";
+    outcome = attrNames work.fields;
     expectation = [
       "commands"
+      "configuration_files"
       "packages"
       "privileged_programs"
       "shell"
@@ -70,7 +74,7 @@ in
   }
   {
     name = "the shell of a userland is its program, its login and its refusal";
-    outcome = attrNames userland.interface.fields.shell.type.fields;
+    outcome = attrNames work.fields.shell.type.fields;
     expectation = [
       "login"
       "program"
@@ -79,18 +83,17 @@ in
   }
   {
     name = "the login of a userland is its default path and the paths of its login shells";
-    outcome = attrNames userland.interface.fields.shell.type.fields.login.type.fields;
+    outcome = attrNames work.fields.shell.type.fields.login.type.fields;
     expectation = [
       "default_path"
       "paths"
     ];
   }
   {
-    name = "the commands of the userland mount, create and mark";
-    outcome = attrNames userland.interface.fields.commands.type.fields;
+    name = "the commands of the userland mount and create";
+    outcome = attrNames work.fields.commands.type.fields;
     expectation = [
       "directory_creation"
-      "marker"
       "memory_mount"
     ];
   }
@@ -110,7 +113,7 @@ in
       interface
       // {
         commands = commands // {
-          marker = "true";
+          directory_creation = "mkdir";
         };
       }
     );

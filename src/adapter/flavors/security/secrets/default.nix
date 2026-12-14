@@ -4,17 +4,11 @@ let
     cardinality
     cost
     port
-    structure
-    type
     ;
 in
 port {
-  adapters = cardinality.optional;
+  adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.machine_marker ];
-  settings = structure "secrets" {
-    files = structure.field (type.list cymenixos.linux.structures.secrets.secret) {
-      default = [ ];
-    };
-  };
+  interface = cymenixos.secrets.structures.placement;
 }

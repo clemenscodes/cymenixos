@@ -5,11 +5,6 @@ let
     filling
     ;
   login = import ../login { inherit cymenixos; };
-  account_services = import ../account_services {
-    cymenixos = cymenixos // {
-      ports = { };
-    };
-  };
   stated_actions =
     (filling {
       type = login.settings;
@@ -26,7 +21,11 @@ in
     name =
       "the services of the accounts receive the services of the login "
       + "and of the graphical session";
-    outcome = attrNames account_services.reception.structure.fields.services.type.fields;
+    outcome =
+      let
+        inherit (cymenixos.linux.structures.channels) account_services;
+      in
+      attrNames account_services.fields.services.type.fields;
     expectation = [
       "graphical_session"
       "login"
@@ -41,7 +40,7 @@ in
     expectation = {
       lid_switch = {
         machine = "suspension";
-        dock = "inaction";
+        dock = null;
       };
       power = "power_off";
     };

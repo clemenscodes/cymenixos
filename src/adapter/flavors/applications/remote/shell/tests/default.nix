@@ -1,7 +1,7 @@
-{ cymenixos }:
+{ cymenixos, fixture }:
 let
-  inherit (builtins) attrNames;
-  inherit (cymenixos) cost presence type;
+  inherit (cymenixos.tree.ports.flavors.applications) keys;
+  inherit (cymenixos) cost type;
   shell = import ../. { inherit cymenixos; };
   settings_errors =
     value:
@@ -19,7 +19,7 @@ let
 in
 [
   {
-    name = "the remote shell of a person belongs to an account";
+    name = "the remote shell of an account belongs to an account";
     outcome = map marker_name shell.markers;
     expectation = [ "authority.account" ];
   }
@@ -30,8 +30,8 @@ in
   }
   {
     name = "a flavor may leave out the remote shell";
-    outcome = shell.presence;
-    expectation = presence.option;
+    outcome = shell.adapters.name;
+    expectation = "list";
   }
   {
     name = "every remote shell is one of a list of adapters";
@@ -61,16 +61,16 @@ in
         account = "alice";
         key_alias = "server";
         identity = {
-          file = "~/.ssh/id_ed25519";
-          offering = "exclusivity";
+          key = fixture.secret;
+          exclusivity = true;
         };
       }
     );
     expectation = [ ];
   }
   {
-    name = "an identity offers itself as an inclusion or as an exclusivity";
-    outcome = host_errors (server // { identity.offering = "preference"; });
+    name = "the exclusivity of an identity is a boolean, never a text";
+    outcome = host_errors (server // { identity.exclusivity = "preference"; });
     expectation = [ "type_mismatch" ];
   }
   {
@@ -93,7 +93,7 @@ in
     outcome = host_errors (
       server
       // {
-        forwardings.remote = [
+        forwardings.remote_sockets = [
           {
             host_socket = "/run/user/1000/gnupg/d.remote/S.gpg-agent";
             local_socket = "/run/user/1000/gnupg/S.gpg-agent.extra";
@@ -108,7 +108,7 @@ in
     outcome = host_errors (
       server
       // {
-        forwardings.remote = [
+        forwardings.remote_sockets = [
           { host_socket = "/run/user/1000/gnupg/d.remote/S.gpg-agent"; }
         ];
       }
@@ -116,25 +116,24 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "the remote shell starts no agent and states no defaults by default";
-    outcome = {
-      agent = shell.settings.fields.agent.default;
-      defaults = shell.settings.fields.defaults.default;
-    };
-    expectation = {
-      agent = null;
-      defaults = { };
-    };
+    name = "the remote shell states no defaults by default";
+    outcome = shell.settings.fields.defaults.default;
+    expectation = { };
   }
   {
-    name = "a host states its port, its jump, its keep alive and its agent forwarding";
+    name = "the remote shell starts no agent of its own, which the agent of the keys is";
+    outcome = settings_errors { agent.key_lifetime.milliseconds = 3600000; };
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "a host states its port, its jump, its interval of keepalive and its agent forwarding";
     outcome = host_errors (
       server
       // {
         port = 2222;
         jump = "gateway";
-        keep_alive.interval.milliseconds = 30000;
-        forwardings.agent = "presence";
+        keepalive_interval.milliseconds = 30000;
+        forwardings.agent = true;
       }
     );
     expectation = [ ];
@@ -145,34 +144,32 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "the agent keeps its keys for a duration";
-    outcome = settings_errors { agent.key_lifetime.milliseconds = 3600000; };
-    expectation = [ ];
-  }
-  {
-    name = "a host forwards the agent and the card of the keys of the person";
+    name = "a host forwards the agent and the card of the keys of the account";
     outcome = host_errors (
       server
       // {
         forwardings.keys = {
-          agent = "presence";
-          card = "absence";
+          agent = true;
+          card = false;
         };
       }
     );
     expectation = [ ];
   }
   {
-    name = "the forwarding of the keys is a presence, never a boolean";
-    outcome = host_errors (server // { forwardings.keys.agent = true; });
+    name = "the forwarding of the keys is a boolean, never a text";
+    outcome = host_errors (server // { forwardings.keys.agent = "presence"; });
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the remote shell reads the agent and the card of the keys where the flavor has them";
-    outcome = attrNames shell.dependencies.keys;
-    expectation = [
-      "agent"
-      "card"
-    ];
+    name = "the remote shell reads every agent and every card of the keys of the flavor";
+    outcome = {
+      agents = shell.dependencies.keys.agents == type.map (type.adapter keys.agent);
+      cards = shell.dependencies.keys.cards == type.map (type.adapter keys.card);
+    };
+    expectation = {
+      agents = true;
+      cards = true;
+    };
   }
 ]

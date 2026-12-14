@@ -10,7 +10,23 @@ let
     ;
   inherit (cymenixos.tree.ports.flavors.base) userland;
   adapter = cymenixos.tree.nodes."flavors/base/userland".adapters.gnu;
-  inherit (adapter.implementation { }) interface;
+  node.programs = [ ];
+  settings.configuration_files = [ ];
+  stated_file = {
+    path = "/etc/greeting";
+    source = "/nix/store/a-greeting";
+  };
+  stated_node.programs = [ cymenixos.packages.hello ];
+  stated_settings.configuration_files = [ stated_file ];
+  userland_work =
+    arguments:
+    builtins.head (adapter.implementation arguments).interface.realization.userland;
+  interface = userland_work { inherit node settings; };
+  stated_interface = userland_work {
+    node = stated_node;
+    settings = stated_settings;
+  };
+  base_packages = map program_name interface.packages;
   inherit (interface) commands shell;
   program_name = program: (parseDrvName program.name).name;
   argument_text = argument: argument.text;
@@ -34,9 +50,9 @@ in
     expectation = userland.key;
   }
   {
-    name = "the gnu userland contributes to no port";
-    outcome = adapter.receivers;
-    expectation = [ ];
+    name = "the gnu userland offers the userland of the interface linux";
+    outcome = adapter.realizations;
+    expectation = [ "userland" ];
   }
   {
     name = "the shell at bin sh of the gnu userland is bash";
@@ -53,12 +69,12 @@ in
     ];
   }
   {
-    name = "an account of a service logs in to nologin of the hierarchy, no path of the store";
+    name = "an account of a service logs in to nologin of the root, no path of the store";
     outcome = shell.refusal;
     expectation = "/usr/bin/nologin";
   }
   {
-    name = "the packages of the gnu userland are the base of the hierarchy";
+    name = "the packages of the gnu userland are the base of the root";
     outcome = map program_name interface.packages;
     expectation = [
       "bash-interactive"
@@ -111,12 +127,20 @@ in
     };
   }
   {
-    name = "the gnu userland marks a point of a plan with true";
-    outcome = command_record commands.marker;
-    expectation = {
-      program = "true";
-      arguments = [ ];
+    name = "the gnu userland adds the programs and the configuration files of its settings";
+    outcome = {
+      packages = map program_name stated_interface.packages;
+      inherit (stated_interface) configuration_files;
     };
+    expectation = {
+      packages = base_packages ++ [ "hello" ];
+      configuration_files = [ stated_file ];
+    };
+  }
+  {
+    name = "the gnu userland states no configuration file of its own";
+    outcome = interface.configuration_files;
+    expectation = [ ];
   }
   {
     name = "seven programs of the gnu userland are privileged";
@@ -154,7 +178,7 @@ in
     expectation = "su";
   }
   {
-    name = "an account of the gnu userland logs in with /bin/bash of the hierarchy";
+    name = "an account of the gnu userland logs in with /bin/bash of the root";
     outcome = shell.login.default_path;
     expectation = "/bin/bash";
   }

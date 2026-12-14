@@ -10,15 +10,16 @@ let
     genList
     isString
     length
+    listToAttrs
     split
     ;
   inherit (cymenixos) adapter error ports;
   inherit (cymenixos.storage)
-    container_device
     growth_chain
     growth_errors
-    mapper_name
+    installation_tool
     ;
+  inherit (cymenixos.linux.place_devices) container_device mapper_name;
   inherit (ports.system.storage) pools;
   keys = {
     pool = pools.key;
@@ -27,9 +28,6 @@ let
   };
   growth = cymenixos.linux.volume_growth { inherit cymenixos; };
   place_names = place: filter isString (split "[.]" place);
-  installation_tool =
-    installation: name:
-    if installation == null then null else installation.${name} or null;
   device_path = device: device.path;
   nested_place =
     dependencies: place:
@@ -77,7 +75,7 @@ let
         container
         ;
       rule = volume.growth;
-      ciphertext_presence = record.encryption == "ciphertext";
+      ciphertext_presence = record.encryption;
       unlocking_installation =
         if unlocking == null then null else unlocking.installation;
       volume_installation = installation_tool container.installation "volumes";
@@ -120,7 +118,7 @@ let
         if ciphertext_presence then
           {
             tool = opening_tool;
-            mapper_name = mapper_name names;
+            name = mapper_name names;
           }
         else
           null;
@@ -135,7 +133,7 @@ let
           arguments = [ device.path ];
         };
       };
-      growth_contributions = growth.contributions {
+      growth_realization = growth.realization {
         name = mapper_name names;
         inherit layers;
         sources = map device_path (attrValues subpool.devices);
@@ -145,15 +143,24 @@ let
     in
     {
       inherit errors;
-      contributions = if errors == [ ] then growth_contributions else [ ];
+      realization = if errors == [ ] then growth_realization else { };
     };
   record_errors = record: record.errors;
-  record_contributions = record: record.contributions;
+  channel_realization =
+    records: channel:
+    let
+      record_values = record: record.realization.${channel} or [ ];
+    in
+    {
+      name = channel;
+      value = concatMap record_values records;
+    };
 in
 adapter {
   port = ports.system.storage;
   name = "linux";
-  inherit (growth) receivers;
+  kernel_interfaces = [ "linux" ];
+  inherit (growth) realizations;
   implementation =
     { node, dependencies, ... }:
     let
@@ -170,11 +177,15 @@ adapter {
       };
     in
     {
-      interface = { inherit (node) root; };
+      interface = {
+        inherit (node) root;
+        realization = listToAttrs (
+          map (channel_realization growth_records) growth.realizations
+        );
+      };
       errors =
         root_errors
         ++ map dataset_error dataset_records
         ++ concatMap record_errors growth_records;
-      contributions = concatMap record_contributions growth_records;
     };
 }

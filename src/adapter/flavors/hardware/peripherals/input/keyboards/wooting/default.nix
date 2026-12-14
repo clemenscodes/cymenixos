@@ -28,7 +28,6 @@ let
     ;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     ;
   wootility = callPackage ./wootility { };
@@ -75,21 +74,27 @@ in
 adapter {
   port = ports.flavors.hardware.peripherals.input.keyboards;
   name = "wooting";
-  receivers = [
-    ports.flavors.hardware.devices
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "devices"
+    "root"
   ];
+  required_realizations = [ "root" ];
   implementation = _: {
-    interface.commands.profiles = profile_commands;
-    contributions = [
-      (contribution ports.flavors.hardware.devices { kinds = [ keyboard_kind ]; })
-      (contribution ports.flavors.base.hierarchy {
-        programs = [
-          wootility
-          wootswitch
-        ]
-        ++ libraries;
-      })
-    ];
+    interface = {
+      commands.profiles = profile_commands;
+      realization = {
+        devices = [ { kinds = [ keyboard_kind ]; } ];
+        root = [
+          {
+            programs = [
+              wootility
+              wootswitch
+            ]
+            ++ libraries;
+          }
+        ];
+      };
+    };
   };
 }

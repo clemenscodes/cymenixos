@@ -8,7 +8,7 @@ use command::Command;
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Parser)]
 #[command(
     name = "cymenixos",
-    about = "Activates, boots and switches the generations of a machine, installs its storage and follows its plans"
+    about = "Activates, boots and switches the generations of a machine and installs its storage"
 )]
 pub struct Arguments {
     #[command(subcommand)]

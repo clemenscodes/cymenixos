@@ -1,7 +1,7 @@
 # Region
 
 The port `flavors.(flavor).region`: the language, the formats, the clock and the time zone a
-person reads, defined once for every program. It is a role of a user: its node in a flavor is the
+account reads, defined once for every program. It is a role of a user: its node in a flavor is the
 region of every user, and an entry of `preferences.(user)` states what one user prefers, such as
 `preferences.alice.region.language = "de_DE.UTF-8"`. It depends on the `locale` of the machine,
 `flavors.(flavor).identity.locale`, and on its `time_zone`, `flavors.(flavor).identity.time_zone`,
@@ -14,12 +14,12 @@ both optional, so a region that states no language or no zone reads that of the 
 - `formats` states a locale for each format that differs from the language: `time`, the dates
   and the times, `numerals`, `currency`, `measurement`, the units, `paper`, the size of a page,
   `collation`, the order in which text is sorted, `address`, the form of a postal address,
-  `telephone`, the form of a telephone number, and `names`, the form of the name of a person,
-  such as `de_DE.UTF-8` for the dates of a person who reads English messages. A format left out
+  `telephone`, the form of a telephone number, and `names`, the form of the name of an account,
+  such as `de_DE.UTF-8` for the dates of an account that reads English messages. A format left out
   follows the language.
 - `fallback_languages`, none by default, are the languages of the messages, in their order, of a
   program that has no messages in the language, such as `en_US`.
-- `time_zone` is the time zone a person reads, by its name in the database of time zones, such as
+- `time_zone` is the time zone an account reads, by its name in the database of time zones, such as
   `Europe/Berlin`. Left out, a program reads the clock of the machine.
 - `clock` states how a program shows the time and the date: its `hour_cycle`,
   `twelve_hour_cycle` or `twenty_four_hour_cycle`, and its `patterns` of the `date` and the

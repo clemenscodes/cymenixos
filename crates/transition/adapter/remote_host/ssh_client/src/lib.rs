@@ -9,6 +9,7 @@ use std::fs::File;
 use std::io;
 use std::io::Write;
 use std::os::unix::fs::FileTypeExt as _;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -22,6 +23,7 @@ use transition_application::port::remote_host::ImagePresence;
 use transition_application::port::remote_host::InstallationPassphrase;
 use transition_application::port::remote_host::RemoteAddress;
 use transition_application::port::remote_host::RemoteInstallation;
+use transition_application::port::remote_host::Sealing;
 use transition_application::storage::secret_placement::SecretPlacement;
 
 pub use error::Error;
@@ -43,6 +45,9 @@ const ATTEMPT_PAUSE: Duration = Duration::from_secs(2);
 const SCAN_ATTEMPTS: u32 = 3;
 const CHALLENGE_FILE: &str = "/run/cymenixos/unlocking.challenge";
 const UNLOCK_PROGRAM: &str = "/bin/unlock";
+const SEALING_DIRECTORY: &str = "/etc/cymenixos/sealings";
+const LOCAL_SEALING_DIRECTORY: &str = "cymenixos/sealings";
+const PRIVATE_MODE: u32 = 0o700;
 const CARD_SOCKET_VARIABLE: &str = "PCSCLITE_CSOCK_NAME";
 const CARD_SOCKET_DEFAULT: &str = "/run/pcscd/pcscd.comm";
 const CARD_SOCKET: &str = "/run/cymenixos/deployment/card.socket";
@@ -351,6 +356,27 @@ impl RemoteHost {
         }
         report("start program sent", start);
         Ok(())
+    }
+
+    fn try_read_endpoint_output(
+        &self,
+        address: &RemoteAddress,
+        remote_command: &str,
+    ) -> Result<Vec<u8>, Error> {
+        let output = self
+            .session(address, HostKind::Endpoint)
+            .arg(remote_command)
+            .stdin(Stdio::null())
+            .stderr(Stdio::inherit())
+            .output()
+            .map_err(|error| command_error("ssh", &error))?;
+        if !output.status.success() {
+            return Err(command_error(
+                "ssh",
+                &format!("{remote_command}: {}", output.status),
+            ));
+        }
+        Ok(output.stdout)
     }
 
     fn try_create_control_directory(&self) -> Result<(), Error> {
@@ -1045,6 +1071,55 @@ impl remote_host::RemoteHost for RemoteHost {
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
     }
 
+    fn try_read_sealings(&self, address: &RemoteAddress) -> Result<Vec<Sealing>, Self::Error> {
+        self.try_create_control_directory()?;
+        let listing_command = format!("[ ! -d {SEALING_DIRECTORY} ] || ls -1 {SEALING_DIRECTORY}");
+        let listing = self.try_read_endpoint_output(address, &listing_command)?;
+        let names: Vec<String> = String::from_utf8_lossy(&listing)
+            .lines()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .collect();
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let Some(runtime_directory) = env::var_os(RUNTIME_VARIABLE) else {
+            return Err(command_error(
+                RUNTIME_VARIABLE,
+                &"names no directory for the sealings of the endpoint",
+            ));
+        };
+        let directory = PathBuf::from(runtime_directory).join(LOCAL_SEALING_DIRECTORY);
+        let directory_name = directory.display().to_string();
+        fs::create_dir_all(&directory).map_err(|error| command_error(&directory_name, &error))?;
+        let permissions = fs::Permissions::from_mode(PRIVATE_MODE);
+        fs::set_permissions(&directory, permissions)
+            .map_err(|error| command_error(&directory_name, &error))?;
+        let mut sealings = Vec::new();
+        for name in names {
+            let valid = name.chars().all(|character| {
+                character.is_ascii_alphanumeric() || character == '_' || character == '-'
+            });
+            if !valid {
+                return Err(command_error(
+                    SEALING_DIRECTORY,
+                    &format!("a sealing named {name}"),
+                ));
+            }
+            let reading_command = format!("cat {SEALING_DIRECTORY}/{name}");
+            let content = self.try_read_endpoint_output(address, &reading_command)?;
+            let path = directory.join(&name);
+            let path_name = path.display().to_string();
+            fs::write(&path, &content).map_err(|error| command_error(&path_name, &error))?;
+            sealings.push(Sealing {
+                name,
+                document: path_name,
+            });
+        }
+        Ok(sealings)
+    }
+
     fn try_read_firmware_digest(
         &self,
         address: &RemoteAddress,
@@ -1265,7 +1340,7 @@ mod tests {
     }
 
     #[test]
-    fn a_person_beside_root_reaches_the_running_system_through_sudo() {
+    fn an_account_beside_root_reaches_the_running_system_through_sudo() {
         let remote_host = RemoteHost::from(RemoteHostParts {
             source_account: "clemens".to_owned(),
         });

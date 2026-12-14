@@ -1,12 +1,11 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) filter head parseDrvName;
+  inherit (builtins) attrNames head parseDrvName;
   node = cymenixos.tree.nodes."flavors/hardware/peripherals/input/keyboards";
   inherit (node.adapters) wooting;
   outcome = wooting.implementation {
     node = { };
     settings = { };
-    contributions = [ ];
     dependencies = { };
     collection = { };
     entries = {
@@ -16,29 +15,23 @@ let
     manifest = { };
     context = { };
   };
-  receiver_key = contribution: contribution.receiver.key;
-  received_value =
-    key:
-    let
-      receiver_match =
-        contribution: receiver_key contribution == "flavors.(flavor).${key}";
-    in
-    (head (filter receiver_match outcome.contributions)).value;
+  inherit (outcome.interface) realization;
+  received_value = channel: head realization.${channel};
   program_name = program: (parseDrvName program.name).name;
   switch_program = "${cymenixos.packages.wootswitch}/bin/wootswitch";
 in
 [
   {
-    name = "wooting contributes to the device manager and the hierarchy";
-    outcome = map receiver_key outcome.contributions;
+    name = "wooting offers its realization in the channels devices and root";
+    outcome = attrNames realization;
     expectation = [
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).base.hierarchy"
+      "devices"
+      "root"
     ];
   }
   {
     name = "wooting names the raw devices of both vendors of Wooting as keyboards to configure";
-    outcome = (received_value "hardware.devices").kinds;
+    outcome = (received_value "devices").kinds;
     expectation = [
       {
         name = "keyboard_configuration";
@@ -51,7 +44,7 @@ in
   }
   {
     name = "wooting gives the flavor Wootility, wootswitch and the libraries Wootility loads";
-    outcome = map program_name (received_value "base.hierarchy").programs;
+    outcome = map program_name (received_value "root").programs;
     expectation = [
       "wootility"
       "wootswitch"

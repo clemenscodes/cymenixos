@@ -3,7 +3,7 @@ let
   inherit (builtins) attrNames head;
   inherit (cymenixos) filling type;
   inherit (cymenixos.tree.ports.flavors.security.authentication) stack;
-  work = stack.reception.structure;
+  work = cymenixos.linux.structures.channels.authentication;
   errors =
     value:
     map (work_error: work_error.variant) (
@@ -17,12 +17,21 @@ let
     value.services = [ { name = "login"; } ];
   };
   marker_name = marker: marker.name;
+  u2f_module = {
+    path = "/pam_u2f/lib/security/pam_u2f.so";
+    arguments = [ "authfile=/etc/u2f_keys" ];
+  };
 in
 [
   {
-    name = "the stack of authentication is a requirement of its flavor";
-    outcome = stack.presence.name;
-    expectation = "requirement";
+    name = "the stack of authentication is an option of its flavor";
+    outcome = stack.adapters.name;
+    expectation = "optional";
+  }
+  {
+    name = "the stack states no interface of modules, which only its adapter knows";
+    outcome = attrNames stack.interface.fields;
+    expectation = [ ];
   }
   {
     name = "the stack of authentication belongs to the machine";
@@ -42,7 +51,7 @@ in
   {
     name = "a service of the stack refuses the empty password by default";
     outcome = (head filled.services).empty_password;
-    expectation = "refusal";
+    expectation = false;
   }
   {
     name = "a service requests the authentication of the machine authority by default";
@@ -72,42 +81,41 @@ in
       participants = [
         {
           kind = "keyring";
-          kinds.keyring = { };
           phase = "account";
+          modules = { };
         }
       ];
     };
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a factor of its kind with the settings of its kind conforms";
+    name = "a factor with the modules of its provider conforms";
     outcome = errors {
       factors = [
         {
-          kind = "u2f";
-          kinds.u2f.key_file = "/etc/u2f_keys";
-          module = "/pam_u2f/lib/security/pam_u2f.so";
+          purposes = [ "elevation" ];
+          modules.pam = u2f_module;
         }
       ];
     };
     expectation = [ ];
   }
   {
-    name = "a factor that names a module without its kind is an error";
-    outcome = errors { factors = [ { module = "pam_example.so"; } ]; };
+    name = "a factor without the modules of its provider is an error";
+    outcome = errors { factors = [ { purposes = [ "console_login" ]; } ]; };
     expectation = [ "field_absence" ];
   }
   {
-    name = "a factor that names its kind without the module of its contributor is an error";
+    name = "a factor names no service of a stack, only purposes";
     outcome = errors {
       factors = [
         {
-          kind = "u2f";
-          kinds.u2f.key_file = "/etc/u2f_keys";
+          services = [ "sudo" ];
+          modules.pam = u2f_module;
         }
       ];
     };
-    expectation = [ "field_absence" ];
+    expectation = [ "field_excess" ];
   }
   {
     name = "the stack receives no list of registrations beside the participants";

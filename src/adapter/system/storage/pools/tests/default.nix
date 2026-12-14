@@ -25,7 +25,6 @@ let
   };
   interface = {
     disks = [ "system" ];
-    table = "gpt";
     partitions = [ partition ];
     devices.root = device;
   };
@@ -81,7 +80,7 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "an interface with its disks, table, partitions and devices conforms";
+    name = "an interface with its disks, partitions and devices conforms";
     outcome = errors pools.interface interface;
     expectation = [ ];
   }

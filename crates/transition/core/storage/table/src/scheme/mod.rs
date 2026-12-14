@@ -1,6 +1,7 @@
 use domain_driven_design_core::layer::DomainLayer;
 use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::value_object::ValueObject;
+pub mod carrier;
 pub mod identity;
 pub mod limit;
 pub mod parts;
@@ -8,6 +9,7 @@ pub mod reserve;
 pub mod slots;
 
 use crate::designation::Designation;
+use carrier::Carrier;
 use identity::Identity;
 use limit::Limit;
 use parts::SchemeParts;
@@ -21,6 +23,7 @@ pub struct Scheme {
     reserve: Reserve,
     slots: Slots,
     limit: Limit,
+    carrier: Carrier,
 }
 
 impl From<SchemeParts> for Scheme {
@@ -31,6 +34,7 @@ impl From<SchemeParts> for Scheme {
             reserve,
             slots,
             limit,
+            carrier,
         } = parts;
         Self {
             designation,
@@ -38,6 +42,7 @@ impl From<SchemeParts> for Scheme {
             reserve,
             slots,
             limit,
+            carrier,
         }
     }
 }
@@ -66,6 +71,11 @@ impl Scheme {
     #[must_use]
     pub fn limit(&self) -> &Limit {
         &self.limit
+    }
+
+    #[must_use]
+    pub fn carrier(&self) -> Carrier {
+        self.carrier
     }
 }
 

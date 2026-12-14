@@ -165,7 +165,6 @@ mod tests {
             description: Some("# Zsh\n\nThe shell zsh. It reads its history.".to_owned()),
             settings: vec![history_setting()],
             dependencies: vec!["flavors.(flavor).session.shell.prompt".to_owned()],
-            receivers: Vec::new(),
         })
     }
 

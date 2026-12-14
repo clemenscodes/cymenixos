@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (cymenixos) adapter contribution ports;
+  inherit (cymenixos) adapter ports;
   inherit (cymenixos.packages) stevenblack-blocklist;
   category_lists = {
     advertising = stevenblack-blocklist.ads;
@@ -14,14 +14,18 @@ in
 adapter {
   port = ports.flavors.network.names.block_lists;
   name = "stevenblack";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "root" ];
+  required_realizations = [ "root" ];
   implementation =
     { node, ... }:
     {
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
-          host_names.tables = map host_table node.categories;
-        })
-      ];
+      interface.realization = {
+        root = [
+          {
+            host_names.tables = map host_table node.categories;
+          }
+        ];
+      };
     };
 }

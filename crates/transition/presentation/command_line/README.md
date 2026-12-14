@@ -2,13 +2,13 @@
 
 The program `cymenixos`. A machine generation contains every flavor of the machine, each a flavor
 generation `<machine generation>/flavors/<flavor>`. `cymenixos activate <entry>` activates the
-flavor generation of an entry, a flavor generation or a file directly inside it such as its plan
+flavor generation of an entry, a flavor generation or a file directly inside it such as its program
 `activation`, while the machine starts; `cymenixos boot <generation>` makes a machine generation the
 one the machine boots next, with an entry in the menu for every flavor of every machine generation
-of the profile and its default flavor as the first, and follows its plan `boot`, so it also runs on
+of the profile and its default flavor as the first, and starts its program `boot`, so it also runs on
 a machine that another system, such as NixOS, runs now; with `--root <directory>`, it makes the
 generation the one the machine below that directory boots, such as the root an installation mounts
-at `/mnt`: its profile, its boot files and its menu below that directory, and its plan `boot` inside
+at `/mnt`: its profile, its boot files and its menu below that directory, and its program `boot` inside
 it through `chroot`; `cymenixos switch <generation>` switches the running machine to a machine
 generation whose change costs at most an activation, in the flavor that runs now where the
 generation has it and in its default flavor where it does not; `cymenixos roll-back` switches to the
@@ -20,7 +20,7 @@ generation where it names none, by writing it into the environment of the bootlo
 reached from afar starts an older generation or another flavor without a hand at its menu; for a
 flavor whose boot record names a `firmware_selection`, a flavor the firmware starts itself, it runs
 that program instead with the generation as its single argument, and the program sets `BootNext` of
-the firmware to the entry of that generation of that flavor; run by a person, it
+the firmware to the entry of that generation of that flavor; run by an account, it
 runs itself again through `sudo` with the same flavor and generation, as root it selects the start
 at once; `cymenixos place <home generation> <state directory>` places the generation of a home with
 the rights of whoever runs it, writing every file beside its path and renaming it over the path, and
@@ -30,7 +30,7 @@ the machine runs with the rights of every account and the home of the machine, p
 of the home the account runs now, its own where it has switched to one and the home of the machine
 otherwise; `cymenixos home switch <home generation>` realises a generation of a home through the
 package store, without privilege, roots it in the profile of the homes of the account and places it;
-`cymenixos home roll-back` places the generation before the current one, and the home of the machine
+`cymenixos home roll-back` places the home that ran before the last switch, such as the home of the machine
 after the first generation of the account; `boot` and `switch` resolve the generation they receive
 to its path in the store, so a link to it, such as `result` of `nix build`, never reaches the
 profile or the menu; each `home` request finds the state directory of the account at
@@ -45,28 +45,28 @@ than an activation, which ends with the status 3, so a script tells that the gen
 and a restart from every other error without reading the text; the status 2 stays the one of an
 argument the program does not take.
 
-Without a generation, `cymenixos switch` and `cymenixos boot` build one first, as the person who
+Without a generation, `cymenixos switch` and `cymenixos boot` build one first, as the account that
 runs them and without privilege, so a private input of the flake reaches the agent of the keys of
-that person. They build the flake that `--flake` names, or the directory of the variable `FLAKE`,
+that account. They build the flake that `--flake` names, or the directory of the variable `FLAKE`,
 at the machine of the host name in `/etc/hostname` where the reference names no attribute after
 `#`, such as `cymenixos switch --flake .#nani`, through `nom build` with `--accept-flake-config`
 and every argument after `--`, such as `cymenixos switch -- --show-trace`. They compare the machine
 generation that runs now with the new one through `nvd diff` and hand the new one to `sudo
 cymenixos switch <generation>` or `sudo cymenixos boot <generation>`, so only the transition runs as
 root, and end with its status. As root, such as through `sudo cymenixos switch`, they build
-nothing and end with `error: cymenixos: build: refused as root, run without sudo`. `--root` takes a
+nothing and end with `error: cymenixos: build: refused as root, run without elevated privileges`. `--root` takes a
 generation only.
 
 `cymenixos install <generation>` installs the storage the generation declares and the generation
-itself onto the real disks below `/mnt`; with `--plan` it reports every layer and changes nothing,
+itself onto the real disks below `/mnt`; with `--report` it reports every layer and changes nothing,
 ending with 0 where every layer is there, 4 where one is missing, 7 where one waits for a
-migration and 5 where one contradicts. A contradicting disk is overwritten only once the person
+migration and 5 where one contradicts. A contradicting disk is overwritten only once the account
 types its serial at the terminal, or with `--overwrite <serial>` for exactly that disk; otherwise
 the request ends with 5 before anything changes. `--key-file` names the key of the encrypted
 partitions, `--passphrase-file` a passphrase every new encryption gains, and `--closure` the
 directory of `closureInfo` of the generation. `cymenixos migrate <generation>` performs the
-migrations the storage waits for, once the person types `yes` or with `--confirmation`, and ends
-with 2 without either; `--plan` reports as `install --plan` does. `cymenixos table <description>
+migrations the storage waits for, once the owner types `yes` or with `--confirmation`, and ends
+with 2 without either; `--report` reports as `install --report` does. `cymenixos table <description>
 <disk>` writes the table of a description onto an empty disk or image. `cymenixos boot` of a
 generation whose change costs a migration or an installation on a running machine refuses it while
 the storage does not agree with the generation.
@@ -94,18 +94,20 @@ generation names by its serial, since a deployment states the whole machine: a l
 with the declaration stays as it is, and a layer the declaration preserves as well, while every
 other layer of those disks is written anew without a question. `cymenixos deploy <host> --flake <flake>#<machine>`
 builds the generation, its closure and its image in memory from the machine of that flake first, as
-the person who deploys. Where neither `--key-file` nor `--passphrase-file` is named and the
-unlocking of the generation enrolls cards, `deploy` enrolls them itself: it decrypts the passphrase
-from the file of age the factor of the passphrase names with any card of the person, PIN and touch,
+the account that deploys. Where neither `--key-file` nor `--passphrase-file` is named and the
+unlocking of the generation enrolls cards, `deploy` enrolls them itself: it reads the passphrase
+through the `decryption` of the adapter of the secrets that claims the secret the factor of the
+passphrase names, a program of the generation that races every card of the owner, here and
+forwarded, PIN and touch,
 or else asks for it twice at the terminal, makes the credential of the relying party of each card of
 the declaration on every plugged card, and sends the key each card derives with its salt, one line
 each, as the passphrase of the installation, so every plugged card opens the disks. `--secret <source>:<target>` places a file of
-the person below the root of the installation and `--image-secret <source>:<target>` below the
+the account below the root of the installation and `--image-secret <source>:<target>` below the
 root of the system in memory, such as its host key, and `install` takes `--secret` as well. The
-installation reaches the card of the person through the socket of pcscd it forwards, so a provision
-decrypts the keys of the machine with the card of the person who deploys. `--account` names the
+installation reaches the card of the owner through the socket of pcscd it forwards, so a provision
+decrypts the keys of the machine with the card of the owner who deploys. `--account` names the
 account through which `deploy` reaches the running machine, `root` unless it names another, such as
-a person of a machine of CymenixOS, whose SSH admits no root, who places the image and starts it
+an account of a machine of CymenixOS, whose SSH admits no root, who places the image and starts it
 through `sudo -n`.
 `cymenixos wake <hardware address>` sends the magic packet of that address to port 9 of the
 broadcast address `--broadcast`, or without it to the broadcast address of every network attached
@@ -116,17 +118,26 @@ starts, even where a tunnel takes the default route, through which `255.255.255.
 `cymenixos enroll --salt <salt> --output <file>` makes a resident credential of the relying party
 `--relying-party`, `cymenixos` unless it names another, on every card of FIDO2 plugged into the
 client, a touch for each, which replaces a credential of the same relying party a card already
-keeps, so every machine names a relying party of its own. It reads the passphrase from the file of
-age of `--encrypted-passphrase`, which the cards of the person decrypt with their PIN and a touch,
+keeps, so every machine names a relying party of its own. It reads the passphrase from the secret
+`--passphrase-source` of the name `--passphrase-name` by running the program
+`--passphrase-decryption` of the adapter of the secrets that claims it, which races every card of
+the owner, here and forwarded, with their PIN and a touch and prints the passphrase,
 or else asks for it twice at the terminal, and writes the key derived from the passphrase and the
 hmac-secret of each card for the salt, one line for each card, to a new file of mode `0600`, which
 `install` and `deploy` take with `--passphrase-file`, where every line gains a key slot of its own,
 so every card opens the disks. `cymenixos unlock <host>` reads the challenge of the initramfs of the
-machine over SSH at `--port`, 22 unless it names another, asks the person for the passphrase at the
+machine over SSH at `--port`, 22 unless it names another, asks the owner for the passphrase at the
 terminal, asks every card of the client for the hmac-secret of every card of the challenge and
 sends the derived keys to `/bin/unlock` of the endpoint, so the machine opens its volumes with
-nobody at its console and no key stored on it, from the passphrase the person knows and a touch of
-the card.
+nobody at its console and no key stored on it, from the passphrase the owner knows and a touch of
+the card. Where the initramfs waits for a passphrase alone, its challenge is empty, and the unlock
+sends the passphrase itself. It also copies every key of a file of secrets that the initramfs
+contains as sealed for the cards, below `/etc/cymenixos/sealings`, into
+`$XDG_RUNTIME_DIR/cymenixos/sealings` of the client, lets the cards of the owner unseal all of them
+in one race, as `card decryption` does, and sends them first, on a line `sealed:` of their own,
+one word `<sealing>:<key in hexadecimal>` for each, so the machine opens its secrets with the card
+that unlocked it. Where no card unseals them, the unlock names it and still sends the keys of the
+disks, and the start of the machine asks a card for its secrets.
 
 `cymenixos admit <host> --flake <flake>#<machine>` adds the plugged cards to the disks of a
 machine that is installed and running, reached as `--account` at `--port` as `deploy` reaches it.
@@ -138,10 +149,10 @@ slot to it. It sends the key of every card to `cymenixos accept` on the machine,
 from its standard input and runs the `addition` of the enrollment of its current generation, so
 every volume gains a slot for each key that does not open it yet.
 
-`deploy`, `unlock`, `admit` and `enroll` reach the cards of the person on every machine, whichever
+`deploy`, `unlock`, `admit` and `enroll` reach the cards of the owner on every machine, whichever
 machine the request runs on, and race them as the signature of the boot does: the card plugged in
-here and every card a machine forwards here while its session of the person reaches this one, so a
-request on a machine without a card answers with the card on the desk of the person. A file of age
+here and every card a machine forwards here while its session of the account reaches this one, so a
+request on a machine without a card answers with the card on the desk of the owner. A file of age
 is decrypted through PKCS#11, with the card here and every card forwarded below
 `$XDG_RUNTIME_DIR/p11-kit-remote/<machine>`, each asking for its PIV PIN through the agent of GnuPG
 of its own machine, and the first card that decrypts wins. An hmac-secret or a credential of FIDO2
@@ -150,7 +161,7 @@ is asked of the cards here and, over SSH as `ssh <machine>`, of the cards of eve
 that machine, so the touch and the FIDO2 PIN happen where the card is. The unlocking takes the
 first machine whose cards answer, since any one card opens the disks, while `deploy`, `enroll` and
 `admit` wait for every machine and take every card that answers, so every card reachable from the
-desk of the person opens the disks afterwards. Where only the card here is reachable, nothing races.
+desk of the owner opens the disks afterwards. Where only the card here is reachable, nothing races.
 
 `cymenixos card secret --relying-party <relying party> --salt <salt>` asks every card of FIDO2
 plugged into this machine for the hmac-secret of its credential of that relying party and prints
@@ -162,10 +173,60 @@ card as it is; both ask only the cards here, all of them at once, and where thei
 input is no terminal, they end with it, so the client of a race stops them by closing the session.
 `cymenixos card decryption <file>` races every card for the file of age and prints the secret byte
 for byte to the standard output, and with `--place <place>`, `here` or the name of a machine whose
-card is forwarded here, it decrypts with that card alone, as each worker of the race does.
+card is forwarded here, it decrypts with that card alone, as each worker of the race does. A file of
+`sops` in JSON, whose metadata `sops.age` seals its key once for every recipient, yields that key,
+the 32 bytes that open its values. `--identity <file>` decrypts with the keys of age of that file in
+place of a card, for a machine without one, such as a gate.
 
-`cymenixos seal <file> --recipient <recipient>` asks the person twice for a passphrase at the
+`cymenixos extract <document> <name> --key-file <file>` opens the value `<name>` of a document of
+`sops` in JSON, the path of its keys joined by `/`, with the key in that file, which `card
+decryption` unsealed, checks the digest of every value of the document, and prints the value byte
+for byte to the standard output.
+
+`cymenixos seal <file> --recipient <recipient>` asks the owner twice for a passphrase at the
 terminal and encrypts it with age for every `--recipient`, such as the key of age in a slot of PIV
-of each card of the person, `age1yubikey1...`, into that file, which the factor of the passphrase
-of a machine then names as its `encrypted_file`, so `deploy` and `enroll` decrypt the passphrase
-the person types only at `unlock`.
+of each card of the owner, `age1yubikey1...`, into that file, which the factor of the passphrase
+of a machine then names as its `passphrase`, so `deploy` and `enroll` decrypt the passphrase
+the owner types only at `unlock`.
+
+`cymenixos split <directory> --recipient <recipient>` reads a document of secrets as JSON from its
+standard input, such as the output of `sops --decrypt --output-type json` of a file of sops, and
+encrypts every value with age for every `--recipient` into a file of its own,
+`<directory>/<name>.age`, where the name is the path of the value, its keys joined by `/`, such as
+`email/me@example.org/password`. A number or a truth value becomes its text, and a list is an
+error, since its items have no names. The plaintext exists only in the pipe and in the memory of
+the command, so a machine that moves from sops to the adapter `age` of its secrets turns its file
+into one file of age for each secret with one command and the card of the owner.
+
+`cymenixos card recipients` reads the recipient of age of every key in a retired slot of PIV, the
+slots where `age-plugin-yubikey` keeps its keys, of every card the race reaches, here and forwarded
+here, and prints the serial of each card with its recipient, `age1yubikey1...`; it needs no PIN and
+no touch, since a public key is no secret. With `--place <place>` it reads that card alone, as each
+worker does, and with `--identity <file>` of the decryption the recipients are the public keys of
+that file.
+
+`cymenixos card split <document> <directory> --kind <kind>=<file>` divides a sealed document whose lines are `<group>_<kind>=<value>`, such as the former secret of
+the wifi of a machine, into one sealed file for each line. It decrypts the document in the race of
+the cards, every card on every device here and forwarded here, as `card decryption` does, splits
+the key of each line at its last `_` into its group and its kind, and seals the value for every
+recipient into `<directory>/<group>/<file>`, the file each `--kind` names for its kind, with
+the extension the encryption adds. A line whose kind no `--kind` names, a line without `=` or
+`_`, a group or a file that leaves the directory, two lines of one file and a file that already
+exists are errors before anything is sealed, so a division never replaces a file. The recipients are those of every card the race reaches, as `card
+recipients` reads them, and the command prints the serial and the recipient of each card before it
+seals anything; where it reaches no card, it refuses. Every `--recipient` replaces them with the
+recipients it names. The plaintext exists only in the memory of the command and in the pipe to the
+encryption, never on a disk.
+
+The former secret of the wifi of a machine names the SSID of a network as `<network>_uuid` and its
+passphrase as `<network>_psk`, which become `<network>/secret_name.age` and
+`<network>/passphrase.age` beside the setting of the connection. In the directory of the
+connections of each machine, the owner runs once, with the cards of the owner reachable:
+
+```sh
+cymenixos card split wifi.age . --kind psk=passphrase --kind uuid=secret_name
+```
+
+It seals for every card of the owner it reaches, so every card of the owner that should open the
+new files is plugged in here or forwarded here. Once the new files decrypt, `wifi.age` leaves the
+repository.

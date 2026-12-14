@@ -1,8 +1,11 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
-  inherit (builtins) attrNames parseDrvName;
+  inherit (builtins) attrNames head parseDrvName;
   inherit (cymenixos) error filling;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
   adapter = cymenixos.tree.nodes."flavors/audio/server".adapters.pipewire;
   filled_settings =
     value:
@@ -15,12 +18,9 @@ let
   outcome = implementation { };
   foreign_package = cymenixos.packages.emptyDirectory;
   foreign_outcome = implementation { package = foreign_package; };
-  foreign_devices = fixture.receiver_work devices_key foreign_outcome.contributions;
-  devices_key = "flavors.(flavor).hardware.devices";
-  hierarchy_key = "flavors.(flavor).base.hierarchy";
-  devices = fixture.receiver_work devices_key outcome.contributions;
-  hierarchy = fixture.receiver_work hierarchy_key outcome.contributions;
-  receiver_key = receiver: receiver.key;
+  foreign_devices = head foreign_outcome.interface.realization.devices;
+  devices = head outcome.interface.realization.devices;
+  root_work = head outcome.interface.realization.root;
   package_name = package: (parseDrvName package.name).name;
   dependency_key = name: adapter.dependencies.${name}.port.key;
   audio_flavor.audio.server.adapter = "pipewire";
@@ -46,28 +46,22 @@ in
     expectation = "pipewire";
   }
   {
-    name = "pipewire offers its package to the sound server of every person";
-    outcome = package_name outcome.interface.package;
-    expectation = "pipewire";
-  }
-  {
-    name = "pipewire serves the protocols of pipewire, pulseaudio, alsa and jack";
+    name = "pipewire serves the protocols of pulseaudio, alsa and jack";
     outcome = outcome.interface.protocols;
     expectation = [
-      "pipewire"
       "pulseaudio"
       "alsa"
       "jack"
     ];
   }
   {
-    name = "a package of the server reaches the interface and the rules of the devices";
+    name = "a package of the server reaches the rules of the devices, never the interface";
     outcome = {
-      inherit (foreign_outcome.interface) package;
+      interface = removeAttrs foreign_outcome.interface [ "realization" ] ? package;
       inherit (foreign_devices.rules) derivations;
     };
     expectation = {
-      package = foreign_package;
+      interface = false;
       derivations = [ foreign_package ];
     };
   }
@@ -77,11 +71,11 @@ in
     expectation = [ "flavors.(flavor).security.realtime_priority" ];
   }
   {
-    name = "pipewire contributes to the devices and the hierarchy alone";
-    outcome = map receiver_key adapter.receivers;
+    name = "pipewire offers the devices and the root of the interface linux alone";
+    outcome = adapter.realizations;
     expectation = [
-      devices_key
-      hierarchy_key
+      "devices"
+      "root"
     ];
   }
   {
@@ -90,8 +84,8 @@ in
     expectation = [ "pipewire" ];
   }
   {
-    name = "the hierarchy receives the tools of the sound of the kernel alone";
-    outcome = fixture.program_names [ hierarchy ];
+    name = "the root receives the tools of the sound of the kernel alone";
+    outcome = fixture.program_names [ root_work ];
     expectation = [ "alsa-utils" ];
   }
   {

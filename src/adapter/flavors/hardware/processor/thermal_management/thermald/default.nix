@@ -3,7 +3,6 @@ let
   inherit (cymenixos.packages) thermald;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     ;
@@ -20,18 +19,23 @@ in
 adapter {
   port = ports.flavors.hardware.processor.thermal_management;
   name = "thermald";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.services.message_bus
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "bus"
+    "root"
+    "emulation"
+  ];
+  required_realizations = [
+    "bus"
+    "root"
   ];
   implementation = _: {
-    contributions = [
-      (contribution ports.flavors.startup.init { services = [ service ]; })
-      (contribution ports.flavors.services.message_bus {
-        providers = [ thermald ];
-      })
-      (contribution ports.flavors.base.hierarchy { programs = [ thermald ]; })
-    ];
+    interface.realization = {
+      services = [ { services = [ service ]; } ];
+      bus = [ { providers = [ thermald ]; } ];
+      root = [ { programs = [ thermald ]; } ];
+      emulation = [ { removal = true; } ];
+    };
   };
 }

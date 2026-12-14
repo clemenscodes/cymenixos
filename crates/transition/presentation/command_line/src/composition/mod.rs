@@ -8,23 +8,24 @@ impl composition::Composition for Composition {
     type StateStore = transition_adapter_state_store_file_system::StateStore;
     type AccountDatabase = transition_adapter_account_database_etc_files::AccountDatabase;
     type ProfileStore = transition_adapter_profile_store_nix_profile::ProfileStore;
-    type PlanRunner = transition_adapter_plan_runner_child_process::PlanRunner;
+    type ProgramRunner = transition_adapter_program_runner_child_process::ProgramRunner;
     type PackageStore = transition_adapter_package_store_nix_daemon::PackageStore;
     type VolumeGrowth = transition_adapter_volume_growth_child_process::VolumeGrowth;
     type RemoteHost = transition_adapter_remote_host_ssh_client::RemoteHost;
     type WakeSender = transition_adapter_wake_sender_udp_socket::WakeSender;
-    type BroadcastSource = transition_adapter_broadcast_source_proc_route::BroadcastSource;
+    type BroadcastSource = transition_adapter_source_broadcast_proc_route::BroadcastSource;
     type CardReader = transition_adapter_card_reader_libfido2::CardReader<
-        transition_adapter_passphrase_source_pinentry::PassphraseSource,
+        transition_adapter_source_passphrase_pinentry::PassphraseSource,
     >;
-    type PassphraseSource = transition_adapter_passphrase_source_pinentry::PassphraseSource;
+    type PassphraseSource = transition_adapter_source_passphrase_pinentry::PassphraseSource;
     type SecretDecryption = transition_adapter_secret_decryption_pkcs11::SecretDecryption<
-        transition_adapter_passphrase_source_pinentry::PassphraseSource,
+        transition_adapter_source_passphrase_pinentry::PassphraseSource,
     >;
     type SecretEncryption = transition_adapter_secret_encryption_age::SecretEncryption;
+    type SecretExtraction = transition_adapter_secret_extraction_sops::SecretExtraction;
     type GenerationComparison = transition_adapter_generation_comparison_nvd::GenerationComparison;
     type PrivilegeElevation = transition_adapter_privilege_elevation_sudo::PrivilegeElevation;
-    type ReferenceSource = transition_adapter_reference_source_json_file::ReferenceSource;
+    type ReferenceSource = transition_adapter_source_reference_json_file::ReferenceSource;
 }
 
 impl transition_application::storage::composition::StorageComposition for Composition {

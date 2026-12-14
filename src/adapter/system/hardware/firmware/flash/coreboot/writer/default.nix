@@ -3,8 +3,10 @@
   coreutils,
   cpio,
   findutils,
+  gawk,
   gnugrep,
   gnupg,
+  ifdtool,
   util-linux,
   writeShellApplication,
   text,
@@ -16,8 +18,10 @@ writeShellApplication {
     coreutils
     cpio
     findutils
+    gawk
     gnugrep
     gnupg
+    ifdtool
     util-linux
   ];
   inherit text;

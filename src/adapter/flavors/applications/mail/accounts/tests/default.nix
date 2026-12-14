@@ -1,4 +1,8 @@
-{ cymenixos, module_system }:
+{
+  cymenixos,
+  fixture,
+  module_system,
+}:
 let
   inherit (module_system) configuration tree;
   inherit (cymenixos) filling type;
@@ -40,7 +44,7 @@ let
     display_name = "Alice";
     login = {
       name = "alice";
-      password_file = "/run/secrets/mail";
+      password = fixture.secret;
     };
     servers = {
       submission.host = "smtp.example.com";
@@ -86,8 +90,8 @@ in
   }
   {
     name = "a flavor may leave out the accounts of mail";
-    outcome = accounts.presence.name;
-    expectation = "option";
+    outcome = accounts.adapters.name;
+    expectation = "multiple";
   }
   {
     name = "a change of an account of mail costs an activation";
@@ -180,9 +184,9 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "an account of mail without the file of its password misses a field";
+    name = "an account of mail without the secret of its password misses a field";
     outcome = settings_errors (
-      account // { login = removeAttrs account.login [ "password_file" ]; }
+      account // { login = removeAttrs account.login [ "password" ]; }
     );
     expectation = [ "field_absence" ];
   }

@@ -26,8 +26,8 @@ in
   }
   {
     name = "the updates of firmware are an option a flavor may leave out";
-    outcome = updates.presence.name;
-    expectation = "option";
+    outcome = updates.adapters.name;
+    expectation = "optional";
   }
   {
     name = "the updates of firmware belong to the authority of the machine";
@@ -43,7 +43,7 @@ in
     name = "the catalog offers the stable releases and refreshes every hour by default";
     outcome = (filled_settings { }).catalog;
     expectation = {
-      stage = "stable_release";
+      testing_release = false;
       refresh = {
         hour = null;
         minute = 0;
@@ -53,12 +53,12 @@ in
   }
   {
     name = "a catalog that offers the testing releases conforms";
-    outcome = setting_variants { catalog.stage = "testing_release"; };
+    outcome = setting_variants { catalog.testing_release = true; };
     expectation = [ ];
   }
   {
-    name = "a stage beside the stable and the testing release is refused";
-    outcome = setting_variants { catalog.stage = "embargo"; };
+    name = "a testing release that is no boolean is refused";
+    outcome = setting_variants { catalog.testing_release = "embargo"; };
     expectation = [ "type_mismatch" ];
   }
   {

@@ -5,7 +5,6 @@ let
   inherit (lib) optional;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     structure
     type
@@ -19,7 +18,6 @@ let
     passage = field type.text { default = "sudo_passage"; };
   };
   lecture_values = {
-    omission = "never";
     first_elevation = "once";
     every_elevation = "always";
   };
@@ -42,12 +40,12 @@ let
     file = field (type.option type.text) { default = null; };
   };
   setting_lines =
-    { settings, node }:
+    settings:
     let
       inherit (settings.prompt) timeout;
       inherit (settings.timestamp) scope;
       inherit (settings.logging) file;
-      directories = node.search_directories;
+      directories = settings.search_directories;
       directory_path = concatStringsSep ":" directories;
       timeout_line = "Defaults passwd_timeout = ${minutes timeout}";
       scope_line = "Defaults timestamp_type = ${timestamp_scopes.${scope}}";
@@ -90,7 +88,11 @@ let
     let
       inherit (elevation_groups) confirmation conjunction passage;
       elevated_principals = "root,%${confirmation},%${conjunction},%${passage}";
-      lecture_value = lecture_values.${settings.lecture};
+      lecture_value =
+        if settings.lecture == null then
+          "never"
+        else
+          lecture_values.${settings.lecture};
     in
     [
       "Defaults lecture = ${lecture_value}"
@@ -99,7 +101,7 @@ let
       "Defaults:${elevated_principals} env_keep+=TERMINFO"
     ]
     ++ confirmation_lines node.confirmation
-    ++ setting_lines { inherit settings node; };
+    ++ setting_lines settings;
   elevation_rules = elevation_groups: [
     {
       accounts = [ "root" ];
@@ -153,17 +155,28 @@ in
 adapter {
   port = ports.flavors.security.privilege_elevation;
   name = "sudo";
-  receivers = [
-    ports.flavors.security.authorization
-    ports.flavors.security.authentication.stack
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "probes"
+    "authorization"
+    "authentication"
+    "root"
+    "elevation"
+  ];
+  required_realizations = [
+    "authorization"
+    "authentication"
+    "root"
   ];
   settings = structure "sudo" {
     groups = field groups { default = { }; };
-    lecture = field lecture { default = "first_elevation"; };
+    lecture = field (type.option lecture) { default = "first_elevation"; };
     prompt = field prompt { default = { }; };
     timestamp = field timestamp { default = { }; };
     logging = field logging { default = { }; };
+    search_directories = field (type.option (type.list type.text)) {
+      default = null;
+    };
   };
   implementation =
     { node, settings, ... }:
@@ -178,49 +191,81 @@ adapter {
 
         ${concatStringsSep "\n" defaults}
       '';
+      passage_probe = cymenixos.linux.probe {
+        name = "elevation";
+        expectation = "sudo working for every account of ${elevation_groups.passage}";
+        text = ''
+          group_line=$(grep "^${elevation_groups.passage}:" /etc/group)
+          members=$(echo "$group_line" | cut --delimiter : --fields 4 | tr "," " ")
+          for member in $members; do
+            elevated_account=$(setpriv --reuid="$member" --regid="$member" --init-groups \
+              /usr/bin/sudo --non-interactive "$(command -v id)" --user --name)
+            if [ "$elevated_account" != root ]; then
+              echo "probe: sudo for $member runs as $elevated_account"
+              exit 1
+            fi
+          done
+        '';
+      };
     in
     {
-      contributions = [
-        (contribution ports.flavors.security.authorization {
-          realizations = [ (authority_realization elevation_groups) ];
-        })
-        (contribution ports.flavors.security.authentication.stack {
-          services = [
-            {
-              name = "sudo";
-              session = null;
-            }
-            {
-              name = conjunction_service;
-              session = null;
-              factor_combination = "conjunction";
-            }
-          ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          groups = [
-            elevation_groups.confirmation
-            elevation_groups.conjunction
-            elevation_groups.passage
-          ];
-          privileged_programs = [
-            {
-              path = "/usr/bin/sudo";
-              source = "${sudo}/bin/sudo";
-            }
-            {
-              path = "/usr/bin/sudoedit";
-              source = "${sudo}/bin/sudoedit";
-            }
-          ];
-          configuration_files = [
-            {
-              path = "/etc/sudoers";
-              source = "${sudoers}";
-              mode = "0440";
-            }
-          ];
-        })
-      ];
+      interface.realization = {
+        probes = [ { probes = [ passage_probe ]; } ];
+        elevation = [ { identifier_variable = "SUDO_UID"; } ];
+        authorization = [
+          {
+            realizations = [ (authority_realization elevation_groups) ];
+          }
+        ];
+        authentication = [
+          {
+            services = [
+              {
+                name = "sudo";
+                purpose = "elevation";
+                session = null;
+              }
+              {
+                name = conjunction_service;
+                purpose = "elevation";
+                session = null;
+                factor_combination = "conjunction";
+              }
+            ];
+          }
+        ];
+        root = [
+          {
+            groups = [
+              elevation_groups.confirmation
+              elevation_groups.conjunction
+              elevation_groups.passage
+            ];
+            command.variables = [
+              {
+                name = "ELEVATION_PROGRAM";
+                value = "/usr/bin/sudo";
+              }
+            ];
+            privileged_programs = [
+              {
+                path = "/usr/bin/sudo";
+                source = "${sudo}/bin/sudo";
+              }
+              {
+                path = "/usr/bin/sudoedit";
+                source = "${sudo}/bin/sudoedit";
+              }
+            ];
+            configuration_files = [
+              {
+                path = "/etc/sudoers";
+                source = "${sudoers}";
+                mode = "0440";
+              }
+            ];
+          }
+        ];
+      };
     };
 }

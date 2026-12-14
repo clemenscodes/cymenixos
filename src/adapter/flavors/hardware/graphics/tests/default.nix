@@ -26,8 +26,8 @@ in
   }
   {
     name = "graphics are an option a flavor may leave out";
-    outcome = graphics.presence.name;
-    expectation = "option";
+    outcome = graphics.adapters.name;
+    expectation = "multiple";
   }
   {
     name = "graphics belong to the authority of the machine";

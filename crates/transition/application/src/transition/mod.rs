@@ -19,31 +19,32 @@ use transition_core_menu::menu::parts::MenuParts;
 
 use crate::Error;
 use crate::account_kind::AccountKind;
-use crate::boot_record::BootRecord;
-use crate::boot_record::files::Files;
-use crate::boot_space::BootSpaceParts;
-use crate::boot_space::BootSpaceRule;
-use crate::boot_space::BootSpaceStep;
-use crate::boot_space::boot_file_name;
+use crate::boot::record::BootRecord;
+use crate::boot::record::files::Files;
+use crate::boot::space::BootSpaceDecision;
+use crate::boot::space::BootSpaceParts;
+use crate::boot::space::BootSpaceRule;
+use crate::boot::space::boot_file_name;
 use crate::composition::Composition;
-use crate::current_generation::CurrentGeneration;
-use crate::database_account::DatabaseAccount;
-use crate::database_account::parts::DatabaseAccountParts;
-use crate::database_group::DatabaseGroup;
-use crate::database_group::parts::DatabaseGroupParts;
+use crate::current::generation::CurrentGeneration;
+use crate::database::account::DatabaseAccount;
+use crate::database::account::parts::DatabaseAccountParts;
+use crate::database::group::DatabaseGroup;
+use crate::database::group::parts::DatabaseGroupParts;
 use crate::error::file_system_error;
 use crate::error::profile_error;
 use crate::error::record_error;
 use crate::error::state_error;
-use crate::flavor_generation::FlavorGeneration;
-use crate::flavor_generation::parts::FlavorGenerationParts;
-use crate::flavor_record::FlavorRecord;
-use crate::home_owner::HomeOwner;
+use crate::flavor::generation::FlavorGeneration;
+use crate::flavor::generation::parts::FlavorGenerationParts;
+use crate::flavor::record::FlavorRecord;
+use crate::home::owner::HomeOwner;
 use crate::machine_root::MachineRoot;
 use crate::port::account_database::AccountDatabase;
 use crate::port::file_system::FileSystem;
-use crate::port::plan_runner::PlanRunner;
+use crate::port::package_store::PackageStore;
 use crate::port::profile_store::ProfileStore;
+use crate::port::program_runner::ProgramRunner;
 use crate::port::record_reader::RecordReader;
 use crate::port::state_store::StateStore;
 use crate::port::volume_growth::Growth;
@@ -62,8 +63,9 @@ pub struct Transition<C: Composition> {
     state_store: C::StateStore,
     account_database: C::AccountDatabase,
     profile_store: C::ProfileStore,
-    plan_runner: C::PlanRunner,
+    program_runner: C::ProgramRunner,
     volume_growth: C::VolumeGrowth,
+    package_store: C::PackageStore,
     root: MachineRoot,
 }
 
@@ -82,8 +84,9 @@ impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
             state_store,
             account_database,
             profile_store,
-            plan_runner,
+            program_runner,
             volume_growth,
+            package_store,
             root,
         } = parts;
         Self {
@@ -92,8 +95,9 @@ impl<C: Composition> From<TransitionParts<C>> for Transition<C> {
             state_store,
             account_database,
             profile_store,
-            plan_runner,
+            program_runner,
             volume_growth,
+            package_store,
             root,
         }
     }
@@ -179,6 +183,15 @@ impl<C: Composition> Transition<C> {
         synchronizer.try_mark_current_generation(generation)
     }
 
+    pub fn try_read_generation_ordinal(
+        &self,
+        machine_generation: &str,
+    ) -> Result<Option<u64>, Error> {
+        self.profile_store
+            .try_read_generation_ordinal(machine_generation)
+            .map_err(|error| profile_error(&error))
+    }
+
     pub fn try_boot(&self, machine_generation: &str) -> Result<(), Error> {
         let mut machine_generations = self
             .profile_store
@@ -193,7 +206,7 @@ impl<C: Composition> Transition<C> {
         };
         let newest_flavor_generation = FlavorGeneration::from(newest_flavor_generation_parts);
         let newest_generation = newest_flavor_generation.to_string();
-        let newest_record_path = record_path(&newest_generation, "boot.json");
+        let newest_record_path = record_path(&newest_generation, "boot");
         let newest_record = self
             .record_reader
             .try_read_boot_record(&newest_record_path)
@@ -258,7 +271,7 @@ impl<C: Composition> Transition<C> {
             }
         }
         self.synchronizer()
-            .try_follow_plan(newest_generation, "boot")?;
+            .try_complete_program(newest_generation, "boot")?;
         let record_menu = newest_record.menu();
         let default_flavor = FlavorGeneration::try_from(newest_generation)?
             .flavor()
@@ -293,7 +306,7 @@ impl<C: Composition> Transition<C> {
                 .map_err(|error| file_system_error(&environment_path, &error))?;
         }
         self.synchronizer()
-            .try_follow_plan(newest_generation, "signature")
+            .try_complete_program(newest_generation, "signature")
     }
 
     fn try_save_boot_directories(
@@ -357,7 +370,7 @@ impl<C: Composition> Transition<C> {
         let mut growth_presence = !files.growths().is_empty();
         let mut released_generations = Vec::new();
         loop {
-            let placements = self.try_plan_boot_files(machine_generations)?;
+            let placements = self.try_compose_boot_placements(machine_generations)?;
             let present_names = self.try_read_boot_file_names(placed_files_directory)?;
             let stale_names = stale_boot_file_names(&placements, &present_names);
             let stale_bytes = self.try_read_stale_bytes(placed_files_directory, &stale_names)?;
@@ -375,20 +388,20 @@ impl<C: Composition> Transition<C> {
                     .len()
                     .saturating_sub(retention.max(KEPT_GENERATION_COUNT)),
             };
-            match BootSpaceRule.decide_step(parts) {
-                BootSpaceStep::Placement => return Ok((placements, released_generations)),
-                BootSpaceStep::Removal => {
+            match BootSpaceRule.decision(parts) {
+                BootSpaceDecision::Placement => return Ok((placements, released_generations)),
+                BootSpaceDecision::Removal => {
                     self.try_remove_boot_files(placed_files_directory, &stale_names)?;
                 }
-                BootSpaceStep::Growth => {
+                BootSpaceDecision::Growth => {
                     growth_presence =
                         self.try_grow_boot_volume(files.growths(), &placed_mount_point)?;
                 }
-                BootSpaceStep::Release => {
+                BootSpaceDecision::Release => {
                     let oldest = machine_generations.remove(0);
                     released_generations.push(oldest);
                 }
-                BootSpaceStep::Shortage {
+                BootSpaceDecision::Shortage {
                     needed_bytes,
                     available_bytes,
                 } => {
@@ -401,7 +414,7 @@ impl<C: Composition> Transition<C> {
         }
     }
 
-    fn try_plan_boot_files(
+    fn try_compose_boot_placements(
         &self,
         machine_generations: &[String],
     ) -> Result<Vec<BootPlacement>, Error> {
@@ -415,13 +428,14 @@ impl<C: Composition> Transition<C> {
                 };
                 let flavor_generation = FlavorGeneration::from(flavor_generation_parts);
                 let generation = flavor_generation.to_string();
-                let path = record_path(&generation, "boot.json");
+                let path = record_path(&generation, "boot");
                 let record = self
                     .record_reader
                     .try_read_boot_record(&path)
                     .map_err(|error| record_error(&path, &error))?;
-                let kernel_name = boot_file_name(record.kernel());
-                let initramfs_name = boot_file_name(record.initramfs());
+                let store_directory = self.package_store.store_directory();
+                let kernel_name = boot_file_name(store_directory, record.kernel());
+                let initramfs_name = boot_file_name(store_directory, record.initramfs());
                 placements.push(BootPlacement {
                     flavor_generation,
                     record,
@@ -548,16 +562,16 @@ impl<C: Composition> Transition<C> {
                 flavor: flavor.to_owned(),
             };
             let flavor_generation = FlavorGeneration::from(flavor_parts).to_string();
-            let flavor_record_path = record_path(&flavor_generation, "boot.json");
+            let flavor_record_path = record_path(&flavor_generation, "boot");
             let flavor_boot_record = self
                 .record_reader
                 .try_read_boot_record(&flavor_record_path)
                 .map_err(|error| record_error(&flavor_record_path, &error))?;
             if let Some(selection) = flavor_boot_record.maybe_firmware_selection() {
                 let arguments = vec![ordinal.to_string()];
-                self.plan_runner
-                    .try_follow_plan(selection, &arguments)
-                    .map_err(|error| Error::Plan {
+                self.program_runner
+                    .try_complete_program(selection, &arguments)
+                    .map_err(|error| Error::Program {
                         path: selection.to_owned(),
                         description: error.to_string(),
                     })?;
@@ -568,7 +582,7 @@ impl<C: Composition> Transition<C> {
             machine_generation: newest_generation.clone(),
             flavor: newest_flavor_record.default_flavor().to_owned(),
         };
-        let record_path_text = record_path(&FlavorGeneration::from(parts).to_string(), "boot.json");
+        let record_path_text = record_path(&FlavorGeneration::from(parts).to_string(), "boot");
         let record = self
             .record_reader
             .try_read_boot_record(&record_path_text)
@@ -597,7 +611,7 @@ impl<C: Composition> Transition<C> {
         }
         self.try_activate(&generation)?;
         self.try_boot(machine_generation)?;
-        synchronizer.try_follow_plan(&generation, "switch")?;
+        synchronizer.try_complete_program(&generation, "switch")?;
         Ok(cost)
     }
 
@@ -625,13 +639,13 @@ impl<C: Composition> Transition<C> {
             record_reader: &self.record_reader,
             state_store: &self.state_store,
             profile_store: &self.profile_store,
-            plan_runner: &self.plan_runner,
+            program_runner: &self.program_runner,
         };
         Synchronizer::from(parts)
     }
 
     fn try_read_flavor_record(&self, machine_generation: &str) -> Result<FlavorRecord, Error> {
-        let path = record_path(machine_generation, "flavors.json");
+        let path = record_path(machine_generation, "flavors");
         self.record_reader
             .try_read_flavor_record(&path)
             .map_err(|error| record_error(&path, &error))
@@ -710,7 +724,7 @@ impl<C: Composition> Transition<C> {
         generation: &str,
         previous_allocation: Allocation,
     ) -> Result<(Vec<Account>, BTreeSet<String>, Allocation), Error> {
-        let path = record_path(generation, "accounts.json");
+        let path = record_path(generation, "accounts");
         let accounts = self
             .record_reader
             .try_read_accounts(&path)
@@ -728,7 +742,7 @@ impl<C: Composition> Transition<C> {
                 }
             }
         }
-        let groups_path = record_path(generation, "groups.json");
+        let groups_path = record_path(generation, "groups");
         let declared_group_names = self
             .record_reader
             .try_read_group_names(&groups_path)
@@ -829,7 +843,7 @@ impl<C: Composition> Transition<C> {
         };
         let kind = match account.identifier_source() {
             IdentifierSource::ServiceAllocation => AccountKind::Service,
-            IdentifierSource::Allocation | IdentifierSource::Fixed { .. } => AccountKind::Person,
+            IdentifierSource::Allocation | IdentifierSource::Fixed { .. } => AccountKind::Account,
         };
         let parts = DatabaseAccountParts {
             kind,
@@ -848,9 +862,9 @@ fn try_realize_groups(
     group_names: &BTreeSet<String>,
     allocation: &Allocation,
 ) -> Result<Vec<DatabaseGroup>, Error> {
-    let personal_names = accounts.iter().map(|account| account.name().to_owned());
+    let account_group_names = accounts.iter().map(|account| account.name().to_owned());
     let mut groups = Vec::new();
-    for name in personal_names.chain(group_names.iter().cloned()) {
+    for name in account_group_names.chain(group_names.iter().cloned()) {
         let identifier =
             allocation
                 .maybe_identifier(&name)
@@ -878,20 +892,20 @@ mod tests {
     use transition_core_entry::content::Content;
     use transition_core_entry::entry::Entry;
 
-    use crate::boot_record::BootRecord;
-    use crate::boot_record::files::Files;
-    use crate::boot_record::files::parts::FilesParts;
-    use crate::boot_record::menu::Menu as RecordMenu;
-    use crate::boot_record::menu::firmware::Firmware;
-    use crate::boot_record::menu::firmware::parts::FirmwareParts;
-    use crate::boot_record::menu::parts::MenuParts as RecordMenuParts;
-    use crate::boot_record::parts::BootRecordParts;
+    use crate::boot::record::BootRecord;
+    use crate::boot::record::files::Files;
+    use crate::boot::record::files::parts::FilesParts;
+    use crate::boot::record::menu::Menu as RecordMenu;
+    use crate::boot::record::menu::firmware::Firmware;
+    use crate::boot::record::menu::firmware::parts::FirmwareParts;
+    use crate::boot::record::menu::parts::MenuParts as RecordMenuParts;
+    use crate::boot::record::parts::BootRecordParts;
     use crate::fixture;
     use crate::fixture::composition::CompositionFixture;
     use crate::fixture::record_reader::RecordReaderFixture;
 
     #[test]
-    fn an_activation_writes_the_personal_group_every_declared_group_and_every_group_of_a_membership()
+    fn an_activation_writes_the_group_of_every_account_every_declared_group_and_every_group_of_a_membership()
      {
         let records = fixture::records_factory("/nix/store/a-generation", "a");
         let transition = fixture::transition_factory(records);
@@ -899,7 +913,7 @@ mod tests {
         let outcome = transition.try_activate("/nix/store/a-generation");
 
         let groups = transition.account_database.groups();
-        let personal_group = DatabaseGroup::from(DatabaseGroupParts {
+        let account_group = DatabaseGroup::from(DatabaseGroupParts {
             name: "clemens".to_owned(),
             identifier: 1000,
             member_names: Vec::new(),
@@ -915,7 +929,7 @@ mod tests {
             member_names: vec!["clemens".to_owned()],
         });
         assert_eq!(outcome, Ok(()));
-        assert_eq!(groups, vec![personal_group, input, wheel]);
+        assert_eq!(groups, vec![account_group, input, wheel]);
     }
 
     #[test]
@@ -971,7 +985,7 @@ mod tests {
             fixture::mirror_factory("/usr/lib", "/nix/store/a-lib"),
             fixture::file_factory("/usr/lib/polkit-1/helper", "/nix/store/b-polkit/helper"),
         ];
-        records.insert_entries("/nix/store/a-generation/configuration.json", entries);
+        records.insert_entries("/nix/store/a-generation/configuration", entries);
         let transition = fixture::transition_factory(records);
         transition
             .file_system
@@ -1158,10 +1172,7 @@ mod tests {
         let selection = "/nix/store/c-selection/bin/firmware-selection-gaming";
         let gaming_record =
             fixture::firmware_record_factory("/nix/store/a-generation/flavors/gaming", selection);
-        records.insert_boot_record(
-            "/nix/store/a-generation/flavors/gaming/boot.json",
-            gaming_record,
-        );
+        records.insert_boot_record("/nix/store/a-generation/flavors/gaming/boot", gaming_record);
         let transition = fixture::transition_factory(records);
         let addition = transition
             .profile_store
@@ -1169,10 +1180,10 @@ mod tests {
 
         let outcome = transition.try_select_next("gaming", None);
 
-        let plans = transition.plan_runner.plans();
+        let programs = transition.program_runner.programs();
         assert_eq!(addition, Ok(()));
         assert_eq!(outcome, Ok("gaming through the firmware".to_owned()));
-        assert_eq!(plans, vec![format!("{selection} 1")]);
+        assert_eq!(programs, vec![format!("{selection} 1")]);
     }
 
     #[test]
@@ -1184,10 +1195,7 @@ mod tests {
         let selection = "/nix/store/c-selection/bin/firmware-selection-gaming";
         let gaming_record =
             fixture::firmware_record_factory("/nix/store/b-generation/flavors/gaming", selection);
-        records.insert_boot_record(
-            "/nix/store/b-generation/flavors/gaming/boot.json",
-            gaming_record,
-        );
+        records.insert_boot_record("/nix/store/b-generation/flavors/gaming/boot", gaming_record);
         let transition = fixture::transition_factory(records);
         let first_addition = transition
             .profile_store
@@ -1198,11 +1206,11 @@ mod tests {
 
         let outcome = transition.try_select_next("gaming", Some(1));
 
-        let plans = transition.plan_runner.plans();
+        let programs = transition.program_runner.programs();
         assert_eq!(first_addition, Ok(()));
         assert_eq!(second_addition, Ok(()));
         assert_eq!(outcome, Ok("gaming through the firmware".to_owned()));
-        assert_eq!(plans, vec![format!("{selection} 1")]);
+        assert_eq!(programs, vec![format!("{selection} 1")]);
     }
 
     #[test]
@@ -1213,10 +1221,7 @@ mod tests {
         let selection = "/nix/store/c-selection/bin/firmware-selection-gaming";
         let gaming_record =
             fixture::firmware_record_factory("/nix/store/a-generation/flavors/gaming", selection);
-        records.insert_boot_record(
-            "/nix/store/a-generation/flavors/gaming/boot.json",
-            gaming_record,
-        );
+        records.insert_boot_record("/nix/store/a-generation/flavors/gaming/boot", gaming_record);
         let transition = fixture::transition_factory(records);
         let addition = transition
             .profile_store
@@ -1224,7 +1229,7 @@ mod tests {
 
         let outcome = transition.try_select_next("gaming", Some(2));
 
-        let plans = transition.plan_runner.plans();
+        let programs = transition.program_runner.programs();
         assert_eq!(addition, Ok(()));
         assert_eq!(
             outcome,
@@ -1233,7 +1238,7 @@ mod tests {
                 generation_count: 1,
             })
         );
-        assert!(plans.is_empty(), "{plans:?}");
+        assert!(programs.is_empty(), "{programs:?}");
     }
 
     #[test]
@@ -1243,7 +1248,7 @@ mod tests {
         let mut flavors = BTreeMap::new();
         flavors.insert("gaming".to_owned(), 0xC3);
         let firmware_parts = FirmwareParts {
-            entry_template: "bootnext @boot_number@ @title@\n".to_owned(),
+            entry_template: "bootnext @boot_index@ @title@\n".to_owned(),
             flavors,
             list_path: "/boot/grub/firmware_generations".to_owned(),
         };
@@ -1267,7 +1272,7 @@ mod tests {
             firmware_selection: None,
         };
         records.insert_boot_record(
-            "/nix/store/a-generation/flavors/desktop/boot.json",
+            "/nix/store/a-generation/flavors/desktop/boot",
             BootRecord::from(record_parts),
         );
         let transition = fixture::transition_factory(records);
@@ -1317,7 +1322,7 @@ mod tests {
     }
 
     #[test]
-    fn a_boot_follows_the_plan_boot_of_the_default_flavor_of_the_newest_generation() {
+    fn a_boot_completes_the_program_boot_of_the_default_flavor_of_the_newest_generation() {
         let mut records = RecordReaderFixture::default();
         records.insert_machine_generation("/nix/store/a-generation", "a");
         records.insert_machine_generation("/nix/store/b-generation", "b");
@@ -1326,11 +1331,11 @@ mod tests {
 
         let second = transition.try_boot("/nix/store/b-generation");
 
-        let plans = transition.plan_runner.plans();
+        let programs = transition.program_runner.programs();
         assert_eq!(first, Ok(()));
         assert_eq!(second, Ok(()));
         assert_eq!(
-            plans,
+            programs,
             vec![
                 "/nix/store/a-generation/flavors/desktop/boot",
                 "/nix/store/a-generation/flavors/desktop/signature",
@@ -1348,7 +1353,7 @@ mod tests {
         records.insert_machine_generation("/nix/store/b-generation", "b");
         let flavor_record_parts =
             fixture::flavor_record_parts_factory("gaming", &["desktop", "gaming"]);
-        records.insert_flavor_record("/nix/store/b-generation/flavors.json", flavor_record_parts);
+        records.insert_flavor_record("/nix/store/b-generation/flavors", flavor_record_parts);
         let gaming_menu_parts = RecordMenuParts {
             path: "/boot/grub/gaming.cfg".to_owned(),
             header: "set timeout=5\n".to_owned(),
@@ -1373,10 +1378,7 @@ mod tests {
             firmware_selection: None,
         };
         let gaming_record = BootRecord::from(gaming_record_parts);
-        records.insert_boot_record(
-            "/nix/store/b-generation/flavors/gaming/boot.json",
-            gaming_record,
-        );
+        records.insert_boot_record("/nix/store/b-generation/flavors/gaming/boot", gaming_record);
         let transition = fixture::transition_factory(records);
         let first = transition.try_boot("/nix/store/a-generation");
 
@@ -1404,13 +1406,13 @@ mod tests {
         records.insert_machine_generation("/nix/store/a-generation", "a");
         let flavor_record_parts =
             fixture::flavor_record_parts_factory("server", &["desktop", "gaming"]);
-        records.insert_flavor_record("/nix/store/a-generation/flavors.json", flavor_record_parts);
+        records.insert_flavor_record("/nix/store/a-generation/flavors", flavor_record_parts);
         let transition = fixture::transition_factory(records);
 
         let outcome = transition.try_boot("/nix/store/a-generation");
 
         let expectation = Err(Error::Record {
-            path: "/nix/store/a-generation/flavors.json".to_owned(),
+            path: "/nix/store/a-generation/flavors".to_owned(),
             description: "default flavor server not among desktop, gaming".to_owned(),
         });
         assert_eq!(outcome, expectation);
@@ -1439,7 +1441,7 @@ mod tests {
     }
 
     #[test]
-    fn a_switch_keeps_the_flavor_that_runs_now_and_follows_its_plan() {
+    fn a_switch_keeps_the_flavor_that_runs_now_and_completes_its_program() {
         let mut records = RecordReaderFixture::default();
         records.insert_machine_generation("/nix/store/a-generation", "a");
         records.insert_machine_generation("/nix/store/b-generation", "a");
@@ -1449,13 +1451,13 @@ mod tests {
         let outcome = transition.try_switch("/nix/store/b-generation");
 
         let generations = transition.profile_store.generations();
-        let plans = transition.plan_runner.plans();
+        let programs = transition.program_runner.programs();
         let current = transition.state_store.maybe_current_generation();
         assert_eq!(activation, Ok(()));
         assert_eq!(outcome, Ok(Cost::Sameness));
         assert_eq!(generations, vec!["/nix/store/b-generation"]);
         assert_eq!(
-            plans,
+            programs,
             vec![
                 "/nix/store/b-generation/flavors/desktop/boot",
                 "/nix/store/b-generation/flavors/desktop/signature",
@@ -1474,18 +1476,18 @@ mod tests {
         records.insert_machine_generation("/nix/store/a-generation", "a");
         records.insert_machine_generation("/nix/store/b-generation", "a");
         let flavor_record_parts = fixture::flavor_record_parts_factory("desktop", &["desktop"]);
-        records.insert_flavor_record("/nix/store/b-generation/flavors.json", flavor_record_parts);
+        records.insert_flavor_record("/nix/store/b-generation/flavors", flavor_record_parts);
         let transition = fixture::transition_factory(records);
         let activation = transition.try_activate("/nix/store/a-generation/flavors/gaming");
 
         let outcome = transition.try_switch("/nix/store/b-generation");
 
-        let plans = transition.plan_runner.plans();
+        let programs = transition.program_runner.programs();
         let current = transition.state_store.maybe_current_generation();
         assert_eq!(activation, Ok(()));
         assert_eq!(outcome, Ok(Cost::Sameness));
         assert_eq!(
-            plans,
+            programs,
             vec![
                 "/nix/store/b-generation/flavors/desktop/boot",
                 "/nix/store/b-generation/flavors/desktop/signature",
@@ -1502,17 +1504,11 @@ mod tests {
     fn a_switch_whose_activation_fails_leaves_the_profile_and_the_menu_alone() {
         let mut records = RecordReaderFixture::default();
         let flavor_record_parts = fixture::flavor_record_parts_factory("desktop", &["desktop"]);
-        records.insert_flavor_record("/nix/store/b-generation/flavors.json", flavor_record_parts);
+        records.insert_flavor_record("/nix/store/b-generation/flavors", flavor_record_parts);
         let boot_record = fixture::boot_record_factory("/nix/store/b-generation/flavors/desktop");
-        records.insert_boot_record(
-            "/nix/store/b-generation/flavors/desktop/boot.json",
-            boot_record,
-        );
+        records.insert_boot_record("/nix/store/b-generation/flavors/desktop/boot", boot_record);
         let manifest = fixture::manifest_factory("b");
-        records.insert_manifest(
-            "/nix/store/b-generation/flavors/desktop/manifest.json",
-            manifest,
-        );
+        records.insert_manifest("/nix/store/b-generation/flavors/desktop/manifest", manifest);
         let transition = fixture::transition_factory(records);
 
         let outcome = transition.try_switch("/nix/store/b-generation");
@@ -1533,11 +1529,11 @@ mod tests {
 
         let outcome = transition.try_switch("/nix/store/a-generation");
 
-        let plans = transition.plan_runner.plans();
+        let programs = transition.program_runner.programs();
         let current = transition.state_store.maybe_current_generation();
         assert_eq!(outcome, Ok(Cost::Activation));
         assert_eq!(
-            plans,
+            programs,
             vec![
                 "/nix/store/a-generation/flavors/desktop/boot",
                 "/nix/store/a-generation/flavors/desktop/signature",
@@ -1562,7 +1558,7 @@ mod tests {
 
         let outcome = transition.try_roll_back();
 
-        let plans = transition.plan_runner.plans();
+        let programs = transition.program_runner.programs();
         let current = transition.state_store.maybe_current_generation();
         let texts = transition.file_system.texts();
         let menu_expectation = concat!(
@@ -1577,7 +1573,7 @@ mod tests {
         assert_eq!(activation, Ok(()));
         assert_eq!(outcome, Ok(Cost::Sameness));
         assert_eq!(
-            plans,
+            programs,
             vec![
                 "/nix/store/a-generation/flavors/desktop/boot",
                 "/nix/store/a-generation/flavors/desktop/signature",
@@ -1637,17 +1633,19 @@ mod tests {
         records.insert_machine_generation("/nix/store/b-generation", "a");
         let transition = fixture::transition_factory(records);
         let first_switch = transition.try_switch("/nix/store/a-generation");
-        transition.plan_runner.insert_failing_plan_name("signature");
+        transition
+            .program_runner
+            .insert_error_program_name("signature");
         let second_switch = transition.try_switch("/nix/store/b-generation");
         let failed_current = transition.state_store.maybe_current_generation();
-        transition.plan_runner.clear_failing_plan_names();
+        transition.program_runner.clear_error_program_names();
 
         let outcome = transition.try_roll_back();
 
         let current = transition.state_store.maybe_current_generation();
         assert_eq!(first_switch, Ok(Cost::Activation));
         assert!(
-            matches!(second_switch, Err(Error::Plan { .. })),
+            matches!(second_switch, Err(Error::Program { .. })),
             "{second_switch:?}"
         );
         assert_eq!(
@@ -1708,7 +1706,7 @@ mod tests {
             records.insert_machine_generation(machine_generation, digest);
             let generation = format!("{machine_generation}/flavors/desktop");
             let record = fixture::boot_files_record_factory(&generation, retention, growths);
-            records.insert_boot_record(&format!("{generation}/boot.json"), record);
+            records.insert_boot_record(&format!("{generation}/boot"), record);
         }
         let transition = fixture::transition_factory(records);
         for machine_generation in machine_generations {
@@ -1844,7 +1842,7 @@ mod tests {
         records.insert_machine_generation("/nix/store/b-generation", "b");
         let shared_record = fixture::boot_record_factory("/nix/store/a-generation/flavors/desktop");
         records.insert_boot_record(
-            "/nix/store/b-generation/flavors/desktop/boot.json",
+            "/nix/store/b-generation/flavors/desktop/boot",
             shared_record,
         );
         let transition = fixture::transition_factory(records);
@@ -1919,14 +1917,16 @@ mod tests {
         transition
             .file_system
             .insert_text(archive_path, "archive of a");
-        transition.plan_runner.insert_failing_plan_name("signature");
+        transition
+            .program_runner
+            .insert_error_program_name("signature");
 
         let second = transition.try_boot("/nix/store/b-generation");
 
         let texts = transition.file_system.texts();
         let operations = transition.file_system.operations();
         assert_eq!(first, Ok(()));
-        assert!(matches!(second, Err(Error::Plan { .. })), "{second:?}");
+        assert!(matches!(second, Err(Error::Program { .. })), "{second:?}");
         assert_eq!(texts.get(menu_path).cloned(), first_menu);
         assert_eq!(
             texts.get(archive_path).map(String::as_str),
@@ -1953,7 +1953,7 @@ mod tests {
         let outcome = transition.try_boot("/nix/store/a-generation");
 
         let operations = transition.file_system.operations();
-        let plans = transition.plan_runner.plans();
+        let programs = transition.program_runner.programs();
         let removal_position = operations
             .iter()
             .position(|operation| operation == "remove /boot/cymenixos/files/stale-kernel");
@@ -1962,7 +1962,7 @@ mod tests {
             .position(|operation| operation == "remove /run/cymenixos/boot_snapshot");
         assert_eq!(outcome, Ok(()));
         assert_eq!(
-            plans.last().map(String::as_str),
+            programs.last().map(String::as_str),
             Some("/nix/store/a-generation/flavors/desktop/signature")
         );
         assert!(removal_position.is_some(), "{operations:?}");

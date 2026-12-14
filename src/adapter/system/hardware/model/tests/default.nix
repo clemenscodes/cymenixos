@@ -6,11 +6,11 @@ in
   {
     name = "a machine may leave out its model, and the machine marker binds it";
     outcome = {
-      presence = model.presence.name;
+      adapters = model.adapters.name;
       markers = map (marker: marker.name) model.markers;
     };
     expectation = {
-      presence = "option";
+      adapters = "list";
       markers = [ cymenixos.authority.machine_marker.name ];
     };
   }

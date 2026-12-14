@@ -31,50 +31,61 @@ let
   yielded =
     terminals: value:
     elogind.implementation {
-      inherit settings;
-      node = {
+      settings = settings // {
         inherit terminals;
+      };
+      node = {
         actions = null;
       }
       // value;
     };
-  contributions = value: (yielded [ "ttyS0" ] value).contributions;
-  receiver_key = contribution: contribution.receiver.key;
-  contribution_value =
-    position: value: (elemAt (contributions value) position).value;
-  hierarchy = value: contribution_value 5 value;
-  stack = contribution_value 3 { };
-  stack_port = cymenixos.tree.ports.flavors.security.authentication.stack;
+  realization = value: (yielded [ "ttyS0" ] value).interface.realization;
+  power_expectation = identity: {
+    resource_name = "power";
+    actions = [ identity.action ];
+    action_identities = [
+      "org.freedesktop.login1.${identity.name}"
+      "org.freedesktop.login1.${identity.name}-multiple-sessions"
+    ];
+  };
+  offer_value =
+    position: value:
+    head (realization value).${elemAt elogind.realizations position};
+  root_work = value: offer_value 5 value;
+  stack = offer_value 3 { };
   stack_arguments = {
-    type = stack_port.reception.structure;
+    type = cymenixos.linux.structures.channels.authentication;
     value = stack;
   };
-  configuration = value: (head (hierarchy value).configuration_files).source;
+  configuration = value: (head (root_work value).configuration_files).source;
   service_name = service: service.name;
   argument_text = argument: argument.text;
-  init_services = terminals: (head (yielded terminals { }).contributions).value;
+  init_services =
+    terminals: head (yielded terminals { }).interface.realization.services;
   terminal_service = terminal: elemAt (init_services [ terminal ]).services 1;
   terminal_arguments =
     terminal: map argument_text (terminal_service terminal).invocation.arguments;
 in
 [
   {
-    name = "elogind contributes to six receivers in the order of its needs";
-    outcome = map receiver_key (contributions { });
+    name = "elogind offers eight channels of the interface linux in the order of its needs";
+    outcome = elogind.realizations;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).services.message_bus"
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).security.authentication.stack"
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).base.hierarchy"
+      "services"
+      "bus"
+      "devices"
+      "authentication"
+      "authorization"
+      "root"
+      "login"
+      "probes"
     ];
   }
   {
     name = "elogind runs as the service elogind";
     outcome =
       let
-        service = head (contribution_value 0 { }).services;
+        service = head (offer_value 0 { }).services;
       in
       {
         inherit (service) name;
@@ -83,6 +94,14 @@ in
     expectation = {
       name = "elogind";
       program = "/elogind/libexec/elogind";
+    };
+  }
+  {
+    name = "elogind is ready once it owns its name on the bus";
+    outcome = (head (offer_value 0 { }).services).readiness;
+    expectation = {
+      variant = "bus_name";
+      bus_name = "org.freedesktop.login1";
     };
   }
   {
@@ -106,12 +125,12 @@ in
       arguments = terminal_arguments "tty1";
     };
     expectation = {
-      program = "/util-linux/bin/agetty";
+      program = "${cymenixos.packages.util-linux}/bin/agetty";
       arguments = [
         "--noclear"
         "--keep-baud"
         "--login-program"
-        "/shadow/bin/login"
+        "${cymenixos.packages.shadow}/bin/login"
         "tty1"
         "115200,38400,9600"
         "linux"
@@ -131,8 +150,8 @@ in
   {
     name = "elogind provides policies to the bus and to the authorization";
     outcome = [
-      (contribution_value 1 { }).providers
-      (contribution_value 4 { }).providers
+      (offer_value 1 { }).providers
+      (offer_value 4 { }).providers
     ];
     expectation = [
       [ "/elogind" ]
@@ -140,8 +159,30 @@ in
     ];
   }
   {
+    name = "elogind realizes the grants of the power through its own actions of polkit";
+    outcome = (offer_value 4 { }).realizations;
+    expectation = map power_expectation [
+      {
+        action = "suspend";
+        name = "suspend";
+      }
+      {
+        action = "hibernate";
+        name = "hibernate";
+      }
+      {
+        action = "reboot";
+        name = "reboot";
+      }
+      {
+        action = "power_off";
+        name = "power-off";
+      }
+    ];
+  }
+  {
     name = "elogind hands its rules of devices to the manager of devices";
-    outcome = (contribution_value 2 { }).rules.files;
+    outcome = (offer_value 2 { }).rules.files;
     expectation = [
       "/elogind/lib/udev/rules.d/70-power-switch.rules"
       "/elogind/lib/udev/rules.d/71-seat.rules"
@@ -154,8 +195,7 @@ in
     expectation = [
       {
         kind = "session_registration";
-        kinds.session_registration = { };
-        module = "/elogind/lib/security/pam_elogind.so";
+        modules.pam.path = "/elogind/lib/security/pam_elogind.so";
       }
     ];
   }
@@ -165,13 +205,14 @@ in
     expectation = [
       {
         name = "login";
-        empty_password = "acceptance";
-        login_record = "retention";
+        purpose = "console_login";
+        empty_password = true;
+        login_record = true;
       }
     ];
   }
   {
-    name = "the contribution of elogind to the stack conforms to its reception";
+    name = "the realization of elogind for the stack conforms to its channel";
     outcome =
       type.errors stack_arguments ++ type.specification_errors stack_arguments;
     expectation = [ ];
@@ -190,7 +231,7 @@ in
   }
   {
     name = "elogind hands a device to the active session through the marker uaccess";
-    outcome = (yielded [ ] { }).interface.presence.device_marker;
+    outcome = (offer_value 6 { }).device_marker;
     expectation = "uaccess";
   }
   {
@@ -200,17 +241,17 @@ in
   }
   {
     name = "elogind creates the runtime directories of the accounts";
-    outcome = (yielded [ ] { }).interface.runtime_directories;
-    expectation = "creation";
+    outcome = (offer_value 6 { }).runtime_directory_creation;
+    expectation = true;
   }
   {
     name = "elogind manages the seats itself";
     outcome = (yielded [ ] { }).interface.seats;
-    expectation = "management";
+    expectation = true;
   }
   {
-    name = "elogind places no link of an action in the hierarchy";
-    outcome = (hierarchy { }) ? links;
+    name = "elogind places no link of an action in the root";
+    outcome = (root_work { }) ? links;
     expectation = false;
   }
   {
@@ -238,9 +279,9 @@ in
         };
         keys = {
           power = "suspension_then_hibernation";
-          suspension = "inaction";
-          hibernation = "inaction";
-          reboot = "inaction";
+          suspension = null;
+          hibernation = null;
+          reboot = null;
         };
         idle = {
           action = "lock";
@@ -262,23 +303,28 @@ in
   }
   {
     name = "elogind places its configuration in the directory of its drop-ins";
-    outcome = (head (hierarchy { }).configuration_files).path;
+    outcome = (head (root_work { }).configuration_files).path;
     expectation = "/etc/elogind/logind.conf.d/machine.conf";
   }
   {
-    name = "elogind leaves the control groups to the hierarchy";
-    outcome = (hierarchy { }).steps or { };
+    name = "elogind leaves the control groups to the root";
+    outcome = (root_work { }).phases or { };
     expectation = { };
   }
   {
-    name = "elogind installs itself in the hierarchy";
-    outcome = (hierarchy { }).programs;
+    name = "elogind installs itself in the root";
+    outcome = (root_work { }).programs;
     expectation = [ "/elogind" ];
   }
   {
-    name = "the actions of the login are no setting of elogind, which states its package alone";
+    name =
+      "the actions of the login are no setting of elogind, which states its package and "
+      + "its terminals alone";
     outcome = attrNames elogind.settings.fields;
-    expectation = [ "package" ];
+    expectation = [
+      "package"
+      "terminals"
+    ];
   }
   {
     name = "elogind runs the package of the platform by default";
@@ -290,14 +336,34 @@ in
     outcome =
       let
         stated = elogind.implementation {
-          settings.package = "/other-elogind";
-          node = {
+          settings = {
+            package = "/other-elogind";
             terminals = [ ];
+          };
+          node = {
             actions = null;
           };
         };
       in
-      (head (head stated.contributions).value.services).invocation.program;
+      (head (head stated.interface.realization.services).services).invocation.program;
     expectation = "/other-elogind/libexec/elogind";
+  }
+  {
+    name =
+      "elogind offers the check of a machine the probes of its state and of the session"
+      + " on tty1";
+    outcome = map (stated_probe: {
+      inherit (stated_probe) name expectation;
+    }) (head (realization { }).probes).probes;
+    expectation = [
+      {
+        name = "login_state";
+        expectation = "elogind state only below /run/elogind";
+      }
+      {
+        name = "terminal_session";
+        expectation = "a session on tty1";
+      }
+    ];
   }
 ]

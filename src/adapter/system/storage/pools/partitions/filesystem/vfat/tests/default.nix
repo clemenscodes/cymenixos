@@ -11,7 +11,6 @@ let
     };
     flavors = {
       startup.initramfs.key = "flavors.(flavor).startup.initramfs";
-      base.hierarchy.key = "flavors.(flavor).base.hierarchy";
     };
   };
   lib = {
@@ -32,7 +31,6 @@ let
   };
   device = {
     path = "PARTUUID=5f39a1fb";
-    step = null;
   };
   outcome =
     root_partition: mount_point:
@@ -56,7 +54,7 @@ let
             identifier = "5f39a1fb";
           }
         ];
-        partitions.entries.boot.encryption = "plaintext";
+        partitions.entries.boot.encryption = false;
         unlocking = null;
         storage.root = {
           pool = "system";

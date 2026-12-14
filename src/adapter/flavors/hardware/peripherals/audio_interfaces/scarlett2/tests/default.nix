@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     concatStringsSep
     filter
     head
@@ -18,7 +19,6 @@ let
         value = { inherit devices; };
       };
       settings = { };
-      contributions = [ ];
       dependencies = { };
       collection = { };
       entries = {
@@ -29,7 +29,8 @@ let
       context = { };
     };
   received_rules =
-    devices: (head (outcome devices).contributions).value.rules.derivations;
+    devices:
+    (head (outcome devices).interface.realization.devices).rules.derivations;
   rule_text = devices: (head (received_rules devices)).text;
   program_pattern = "/nix/store/[a-z0-9]+-scarlett2-controls/bin/[a-z0-9-]+";
   placeholder_text =
@@ -51,8 +52,8 @@ let
     position = 1;
     controls = {
       gain_decibels = 35;
-      phantom_power = "supply";
-      clip_protection = "activity";
+      phantom_power = true;
+      clip_protection = true;
     };
   };
   studio = {
@@ -61,8 +62,8 @@ let
   };
   muted_microphone = microphone // {
     controls = {
-      phantom_power = "absence";
-      clip_protection = "inactivity";
+      phantom_power = false;
+      clip_protection = false;
     };
   };
   muted_studio = studio // {
@@ -86,11 +87,9 @@ let
 in
 [
   {
-    name = "scarlett2 contributes to the devices alone";
-    outcome =
-      map (contribution: contribution.receiver.key)
-        (outcome { inherit studio; }).contributions;
-    expectation = [ "flavors.(flavor).hardware.devices" ];
+    name = "scarlett2 offers its realization in the channel devices alone";
+    outcome = attrNames (outcome { inherit studio; }).interface.realization;
+    expectation = [ "devices" ];
   }
   {
     name = "the devices receive one file of rules";
@@ -118,7 +117,7 @@ in
     ];
   }
   {
-    name = "the absence of phantom power and of clip protection is off";
+    name = "a phantom power and a clip protection that are false are off";
     outcome = rule_lines { studio = muted_studio; };
     expectation = [
       (control_line [

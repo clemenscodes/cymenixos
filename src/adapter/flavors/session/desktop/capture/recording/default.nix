@@ -10,9 +10,8 @@ let
     ;
   inherit (structure) field list_field option_field;
   inherit (ports.flavors) appearance;
-  inherit (ports.flavors.applications.files) directories;
   inherit (cymenixos.process.structures) duration;
-  inherit (cymenixos.desktop.structures) chord;
+  inherit (cymenixos.desktop.structures) chord key_binding;
   containers = type.enumeration [
     "mkv"
     "mp4"
@@ -64,9 +63,13 @@ port {
   adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
-  interface = cymenixos.linux.structures.applications.application;
+  interface = structure "recording interface" (
+    cymenixos.applications.structures.application.fields
+    // {
+      key_bindings = list_field key_binding;
+    }
+  );
   dependencies = {
-    directories = type.adapter directories;
     theme = type.option (type.adapter appearance.theme);
     fonts.text = type.option (type.adapter appearance.fonts.text);
   };

@@ -1,8 +1,7 @@
 # Appearance
 
 The structures that the roles of the appearance and every role that reads the appearance share.
-`mode` is the type of the mode of a theme, `dark_mode` or `light_mode`, and `presences` the type of
-a presence, `presence` or `absence`. `structures.palette` is the palette of a theme, every color a
+`mode` is the type of the mode of a theme, `dark_mode` or `light_mode`. `structures.palette` is the palette of a theme, every color a
 program reads by its role, from `background` to `highlight`, among them the `surface`, the raised
 background of a toolbar, a tab strip or an input field, apart from the `background` and the
 `selection`, and the `hint`, a text fainter than the `subtext`, such as the label of
@@ -17,7 +16,7 @@ theme, its `corner_radius` in pixels or none, which a program then keeps as its 
 `structures.font` is the interface of the font of a use, its `family`, its `size`, the `package` of
 its files, the `file` of its regular outline in that package, which a program that renders its own
 glyphs, such as a bootloader, converts, and its `features`: its `ligatures` and its `icons`, the
-glyphs of icons of Nerd Fonts, each a presence. `structures.font_settings` are the settings of the
+glyphs of icons of Nerd Fonts, each a boolean. `structures.font_settings` are the settings of the
 port of a use, its `size`, `12` by default.
 
 `structures.exception` is the exception of the appearance that a role states where its program
@@ -26,9 +25,10 @@ terminal alone. Every field of it is optional and left out by default: the `them
 its `mode`, every color of its `palette` down to a single color of the terminal or its list of
 marks, and its `shape`, the `cursor` by its `name` and its `size`, the
 `icons` by their `name`, and the `fonts` of every use, `text`, `monospace`, `symbols` and `serif`, each by
-its `family` and its `size`. The `theme`, the `cursor`, the `icons` and every font also take a
-`presence`: `absence` declines the concern for the role, so its program keeps its native look
-while the flavor states the concern, and `concern` yields no value for it. A role port that reads the appearance states it as
+its `family` and its `size`. The `theme`, the `cursor`, the `icons` and every font are options, an
+empty exception by default: `null`, such as `fonts.monospace = null`, declines the concern for the
+role, so its program keeps its native look while the flavor states the concern, and `concern`
+yields no value for it. A role port that reads the appearance states it as
 its setting `appearance`, and its adapter binds it with the interface it reads through
 `concern`.
 
@@ -50,3 +50,10 @@ fonts of the machine, follows the users where they agree and keeps its own where
 `package`, the `file` of its regular outline relative to that package and its `features`, and
 yields the adapter whose interface offers that family, the size of the port, the package of its
 settings, the file inside that package and the features.
+
+`nearest_color` takes a map from names to colors in the form `#rrggbb` and a color of that form,
+and yields the name of the color whose red, green and blue come closest to those of the color, by
+the sum of the squares of their differences, the first name in order where two are as close. Every
+adapter that offers a fixed set of named colors, such as the folders of an icon theme or the accents
+of a toolkit, picks its name from a color of the palette through it, so no adapter keeps a copy of
+its own.

@@ -2,7 +2,6 @@
 let
   inherit (builtins) concatStringsSep;
   inherit (cymenixos)
-    contribution
     cost
     error
     packages
@@ -20,7 +19,7 @@ let
     writeShellApplication
     ;
   inherit (lib) optional;
-  inherit (process) invocation step;
+  inherit (process) invocation;
   inherit (structure) field;
   retry = cymenixos.storage.device_retry;
   mount = "${util-linux}/bin/mount";
@@ -62,6 +61,7 @@ let
   upper_directory = "${memory_directory}/upper";
   work_directory = "${memory_directory}/work";
   seed_directory = "/layers/seed";
+  layer_handoff = cymenixos.linux.layer_handoff { inherit cymenixos; };
   layer_invocation = invocation "${busybox}/bin/sh" [
     "-c"
     (concatStringsSep "\n" [
@@ -71,9 +71,6 @@ let
       "fi"
     ])
   ];
-  layer_step = step "root layers" layer_invocation {
-    predecessors = [ "root memory" ];
-  };
   overlay_options = concatStringsSep "," [
     "lowerdir=${image_directory}"
     "upperdir=${upper_directory}"
@@ -87,12 +84,6 @@ let
     "overlay"
     "/mnt-root"
   ];
-  overlay_step = step "root" overlay_invocation {
-    predecessors = [
-      "root layers"
-      "root image"
-    ];
-  };
   mount_point_error =
     mount_point:
     error.mismatch.type {
@@ -118,10 +109,6 @@ let
         "tmpfs"
         memory_directory
       ];
-      memory_step = step "root memory" memory_invocation {
-        predecessors = [ "resumption" ];
-      };
-      device_predecessors = optional (device.step != null) device.step;
       image_invocation = invocation mount [
         "--mkdir"
         "--types"
@@ -131,21 +118,20 @@ let
         device.path
         image_directory
       ];
-      image_step = step "root image" image_invocation {
-        predecessors = [ "resumption" ] ++ device_predecessors;
-        inherit retry;
-      };
-      root_contribution = contribution ports.flavors.startup.initramfs {
+
+      root_work = {
         modules.start = [
           "loop"
           "squashfs"
           "overlay"
         ];
-        steps.root = [
-          memory_step
-          layer_step
-          image_step
-          overlay_step
+        phases.root = [
+          memory_invocation
+          layer_invocation
+          (image_invocation // { inherit retry; })
+          overlay_invocation
+          (layer_handoff image_directory)
+          (layer_handoff memory_directory)
         ];
       };
       root_presence = mount_point == "/";
@@ -157,20 +143,21 @@ let
         format = "squashfs";
         device = device.path;
         inherit mount_point;
-        mount_plan = "initramfs";
+        mount_stage = "initramfs";
         subvolumes = { };
         writer = "${writer settings.compression}/bin/squashfs-writer";
+        realization.early = optional root_presence root_work;
       };
-      contributions = optional root_presence root_contribution;
       inherit errors;
     };
 in
-cymenixos.storage.file_system_adapter.partition {
+cymenixos.linux.place_devices.file_system_adapter.partition {
   port = ports.system.storage.pools.partitions.filesystem;
   inherit (ports.system) storage;
   name = "squashfs";
   declaration = {
-    receivers = [ ports.flavors.startup.initramfs ];
+    kernel_interfaces = [ "linux" ];
+    realizations = [ "early" ];
     inherit implementation;
     settings = squashfs_settings;
   };

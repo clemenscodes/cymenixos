@@ -16,9 +16,9 @@ use transition_core_storage_declaration::mount_point::MountPoint;
 use transition_core_storage_declaration::opening::Opening;
 use transition_core_storage_declaration::opening::parts::OpeningParts;
 use transition_core_storage_declaration::overhead::Overhead;
+use transition_core_storage_declaration::partition_index::PartitionIndex;
 use transition_core_storage_declaration::partition_layer::PartitionLayer;
 use transition_core_storage_declaration::partition_layer::parts::PartitionLayerParts;
-use transition_core_storage_declaration::partition_number::PartitionNumber;
 use transition_core_storage_declaration::pool::Pool;
 use transition_core_storage_declaration::pool::parts::PoolParts;
 use transition_core_storage_declaration::pool_name::PoolName;
@@ -47,6 +47,7 @@ use transition_core_storage_size::size::Size;
 use transition_core_storage_table::designation::Designation;
 use transition_core_storage_table::reference::Reference;
 use transition_core_storage_table::scheme::Scheme;
+use transition_core_storage_table::scheme::carrier::Carrier;
 use transition_core_storage_table::scheme::identity::Identity;
 use transition_core_storage_table::scheme::limit::Limit;
 use transition_core_storage_table::scheme::parts::SchemeParts;
@@ -71,6 +72,7 @@ pub fn table_factory() -> Table {
         },
         slots: Slots::Unbounded,
         limit: Limit::Unbounded,
+        carrier: Carrier::Table,
     };
     let partition_parts = PartitionParts {
         name: Name::from("root"),
@@ -135,7 +137,7 @@ pub fn dataset_declaration_factory() -> Declaration {
     };
     let partition_parts = PartitionLayerParts {
         name: LayerName::from("root"),
-        number: PartitionNumber::from(1),
+        index: PartitionIndex::from(1),
         container: Container::from(container_parts),
     };
     partition_declaration_factory(PartitionLayer::from(partition_parts), None)
@@ -167,7 +169,7 @@ fn root_partition_layer() -> PartitionLayer {
     };
     let partition_parts = PartitionLayerParts {
         name: LayerName::from("root"),
-        number: PartitionNumber::from(1),
+        index: PartitionIndex::from(1),
         container: Container::from(container_parts),
     };
     PartitionLayer::from(partition_parts)
@@ -221,7 +223,7 @@ fn volume_factory(name: &str, device: &str, container: Container) -> Volume {
 fn disk_partition_layer(container: Container) -> PartitionLayer {
     let parts = PartitionLayerParts {
         name: LayerName::from("disk"),
-        number: PartitionNumber::from(1),
+        index: PartitionIndex::from(1),
         container,
     };
     PartitionLayer::from(parts)
@@ -302,13 +304,45 @@ pub fn enrolled_declaration_factory(enrollment: Enrollment) -> Declaration {
     partition_declaration_factory(root_partition_layer(), Some(unlocking))
 }
 
+pub fn entire_disk_table_factory() -> Table {
+    let scheme_parts = SchemeParts {
+        designation: Designation::from("entire_disk"),
+        identity: Identity::Stored,
+        reserve: Reserve::Absence,
+        slots: Slots::Unbounded,
+        limit: Limit::Unbounded,
+        carrier: Carrier::Disk,
+    };
+    let parts = TableParts {
+        scheme: Scheme::from(scheme_parts),
+        identifier: Identifier::from(STORAGE_SERIAL),
+        reference: Reference::Identifier,
+        partitions: Vec::new(),
+    };
+    Table::from(parts)
+}
+
+pub fn entire_disk_declaration_factory() -> Declaration {
+    let table = entire_disk_table_factory();
+    pool_declaration_factory(root_partition_layer(), None, table)
+}
+
 fn partition_declaration_factory(
     partition: PartitionLayer,
     unlocking: Option<Unlocking>,
 ) -> Declaration {
+    let table = table_factory();
+    pool_declaration_factory(partition, unlocking, table)
+}
+
+fn pool_declaration_factory(
+    partition: PartitionLayer,
+    unlocking: Option<Unlocking>,
+    table: Table,
+) -> Declaration {
     let role_table_parts = RoleTableParts {
         role: Role::from("target"),
-        table: table_factory(),
+        table,
     };
     let pool_parts = PoolParts {
         name: PoolName::from("system"),

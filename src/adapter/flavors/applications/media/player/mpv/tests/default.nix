@@ -1,13 +1,16 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos)
-    contribution
     filling
     packages
     type
     ;
   inherit (cymenixos.appearance) palette_text;
   inherit (builtins)
+    attrNames
     head
     length
     match
@@ -17,7 +20,6 @@ let
     scripts = [ packages.mpvScripts.mpris ];
   };
   inherit (packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
     program_names
@@ -29,7 +31,7 @@ let
     applications.media.player.adapter = [ "mpv" ];
     key = "media.player.adapters.mpv";
   };
-  inherit (player) contributions;
+  homes = player.realization.home;
   inherit (player.interface) application;
   key = "media.player.adapters.mpv";
   theme_flavor.appearance.theme.adapter = "catppuccin";
@@ -85,7 +87,7 @@ let
   };
   configuration_path = ".config/mpv/mpv.conf";
   configuration_source =
-    stated_player: file_source configuration_path stated_player.contributions;
+    stated_player: file_source configuration_path stated_player.realization.home;
   template = readFile ../foreign_code/mpv.conf;
   background_placeholder = match "background-color='([^']*)'\n.*" template;
   theme_machine = fixture.machine { flavor = theme_flavor; };
@@ -94,7 +96,6 @@ let
   exception_palette = theme_palette // exception.theme.palette;
   configuration_file =
     palette: "${writeText "mpv.conf" (palette_text palette template)}";
-  receiver_path = record: record.receiver_path;
   absent_dependencies = {
     theme = null;
     fonts.text = null;
@@ -104,6 +105,7 @@ let
   implementation_source =
     {
       node_value ? { },
+      settings_value ? { },
       dependencies ? { },
     }:
     let
@@ -112,11 +114,14 @@ let
           type = mpv.port.settings;
           value = node_value;
         };
-        settings = filled_settings;
+        settings = filling {
+          type = mpv.settings;
+          value = settings_value;
+        };
         entries.adapter = "mpv";
         dependencies = absent_dependencies // dependencies;
       };
-      values = fixture.implementation_values outcome;
+      values = outcome.interface.realization.home;
     in
     {
       inherit (outcome) errors;
@@ -166,18 +171,21 @@ in
     expectation = [ ];
   }
   {
-    name = "mpv fills the home of its user and nothing else";
-    outcome = map receiver_path player.records;
-    expectation = [ [ "preferences" ] ];
+    name = "mpv fills the home of its user and names itself to Linux, and nothing else";
+    outcome = attrNames player.realization;
+    expectation = [
+      "applications"
+      "home"
+    ];
   }
   {
     name = "mpv installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "mpv-with-scripts" ];
   }
   {
     name = "mpv without settings and a theme keeps its own configuration";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [ ];
   }
   {
@@ -187,19 +195,19 @@ in
   }
   {
     name = "the theme adds the configuration of the colors of mpv";
-    outcome = entry_paths "files" themed_player.contributions;
+    outcome = entry_paths "files" themed_player.realization.home;
     expectation = [ ".config/mpv/mpv.conf" ];
   }
   {
     name = "declared bindings, options and a mixture of tracks reach the files of mpv";
     outcome =
       let
-        inherit (declared_player) contributions;
+        homes = declared_player.realization.home;
       in
       {
-        paths = entry_paths "files" contributions;
-        bindings = file_source ".config/mpv/input.conf" contributions;
-        options = file_source configuration_path contributions;
+        paths = entry_paths "files" homes;
+        bindings = file_source ".config/mpv/input.conf" homes;
+        options = file_source configuration_path homes;
       };
     expectation = {
       paths = [
@@ -228,7 +236,9 @@ in
     name = "declared scripts reach the package of mpv";
     outcome =
       let
-        programs = contribution.values [ "programs" ] declared_player.contributions;
+        programs = cymenixos.linux.field_values [
+          "programs"
+        ] declared_player.realization.home;
         package = head programs;
       in
       package.drvPath;
@@ -266,7 +276,8 @@ in
   {
     name = "mpv starts from its desktop entry and opens sixteen types of video";
     outcome = {
-      inherit (application) command desktop_entry;
+      inherit (application) command;
+      inherit (head player.realization.applications) desktop_entry;
       count = length application.media_types;
     };
     expectation = {
@@ -276,7 +287,7 @@ in
     };
   }
   {
-    name = "the text font of the person is the font of the display and the subtitles of mpv";
+    name = "the text font of the account is the font of the display and the subtitles of mpv";
     outcome = implementation_source { dependencies.fonts.text = font; };
     expectation = {
       errors = [ ];
@@ -303,12 +314,12 @@ in
     name = "an absence of the font at the player leaves mpv its own font";
     outcome = implementation_source {
       dependencies.fonts.text = font;
-      node_value.appearance.fonts.text.presence = "absence";
+      node_value.appearance.fonts.text = null;
     };
     expectation = plain_outcome;
   }
   {
-    name = "screenshots go to the collection of screenshots of the person";
+    name = "screenshots go to the collection of screenshots of the account";
     outcome = implementation_source { dependencies = { inherit directories; }; };
     expectation = {
       errors = [ ];
@@ -322,7 +333,7 @@ in
     name = "screenshots stay in the working directory where the player states it";
     outcome = implementation_source {
       dependencies = { inherit directories; };
-      node_value.screenshots.directory = "working_directory";
+      settings_value.screenshots.directory = "working_directory";
     };
     expectation = plain_outcome;
   }
@@ -339,7 +350,7 @@ in
     name = "an absence of the languages at the player leaves the tracks to mpv";
     outcome = implementation_source {
       dependencies = { inherit region; };
-      node_value.languages = "absence";
+      node_value.languages = null;
     };
     expectation = plain_outcome;
   }

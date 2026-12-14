@@ -1,8 +1,10 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos) filling type;
   inherit (builtins) match;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   key = "development.assistants.adapters.opencode";
   port_node = cymenixos.tree.nodes."flavors/applications/development/assistants";
@@ -52,35 +54,37 @@ let
     mode = "dark_mode";
     palette = stated_palette;
   };
-  settings = filling {
-    type = adapter.settings;
-    value = { };
-  };
+  settings =
+    value:
+    filling {
+      type = adapter.settings;
+      inherit value;
+    };
   node =
     value:
     filling {
       type = port_node.port.settings;
       inherit value;
     };
-  text_contributions =
-    value: theme:
+  text_homes =
+    node_value: settings_value: theme:
     let
       outcome = text_adapter.implementation {
-        node = node value;
-        inherit settings;
+        node = node node_value;
+        settings = settings settings_value;
         dependencies = { inherit theme; };
       };
     in
-    fixture.implementation_values outcome;
-  palette_contributions =
-    stated_palette: text_contributions { } (palette_theme stated_palette);
+    outcome.interface.realization.home;
+  palette_homes =
+    stated_palette: text_homes { } { } (palette_theme stated_palette);
   exception = {
     appearance.theme.palette.accent = "#102030";
   };
   theme_color =
-    name: contributions:
+    name: homes:
     match ".*\"${name}\": \"([^\"]*)\".*" (
-      fixture.file_source ".config/opencode/themes/palette.json" contributions
+      fixture.file_source ".config/opencode/themes/palette.json" homes
     );
   instructions = {
     instructions = "Be brief.";
@@ -108,18 +112,18 @@ in
     expectation = [ ];
   }
   {
-    name = "opencode is a program of the person";
-    outcome = program_names plain_instance.contributions;
+    name = "opencode is a program of the account";
+    outcome = program_names plain_instance.realization.home;
     expectation = [ "opencode" ];
   }
   {
     name = "opencode places no file without a theme and without instructions";
-    outcome = entry_paths "files" plain_instance.contributions;
+    outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [ ];
   }
   {
     name = "the theme of the flavor becomes the theme of OpenCode built from its palette";
-    outcome = entry_paths "files" themed_instance.contributions;
+    outcome = entry_paths "files" themed_instance.realization.home;
     expectation = [
       ".config/opencode/themes/palette.json"
       ".config/opencode/tui.json"
@@ -128,8 +132,8 @@ in
   {
     name = "the accent of the palette is the primary color of OpenCode";
     outcome = {
-      theme = theme_color "primary" (text_contributions { } flavor_theme);
-      palette = theme_color "primary" (palette_contributions palette);
+      theme = theme_color "primary" (text_homes { } { } flavor_theme);
+      palette = theme_color "primary" (palette_homes palette);
     };
     expectation = {
       theme = [ "#8aadf4" ];
@@ -138,15 +142,15 @@ in
   }
   {
     name = "the exception of the appearance of the assistant wins over the theme";
-    outcome = theme_color "primary" (text_contributions exception flavor_theme);
+    outcome = theme_color "primary" (text_homes { } exception flavor_theme);
     expectation = [ "#102030" ];
   }
   {
     name = "the instructions of the role are AGENTS.md of OpenCode";
     outcome = {
-      paths = entry_paths "files" instructed_instance.contributions;
+      paths = entry_paths "files" instructed_instance.realization.home;
       text = fixture.file_source ".config/opencode/AGENTS.md" (
-        text_contributions instructions null
+        text_homes instructions { } null
       );
     };
     expectation = {

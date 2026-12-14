@@ -24,8 +24,8 @@ in
       {
         name = "pool.ntp.org";
         kind = "pool";
-        burst = "initial";
-        authentication = "absence";
+        burst = true;
+        authentication = null;
       }
     ];
   }
@@ -37,7 +37,7 @@ in
         {
           name = "nts.example.org";
           kind = "server";
-          burst = "absence";
+          burst = false;
           authentication = "network_time_security";
         }
       ];
@@ -76,7 +76,7 @@ in
   }
   {
     name = "a synchronization steps by a second in its first three updates by default";
-    outcome = filled.step;
+    outcome = filled.clock_correction;
     expectation = {
       threshold.milliseconds = 1000;
       limit = 3;

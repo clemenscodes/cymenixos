@@ -29,7 +29,7 @@ use transition_application::port::card_reader;
 use transition_application::port::card_reader::CardChallenge;
 use transition_application::port::card_reader::CardGathering;
 use transition_application::port::card_reader::CredentialAbsence;
-use transition_application::port::passphrase_source::PassphraseSource;
+use transition_application::port::source::passphrase::PassphraseSource;
 
 use assertion_outcome::AssertionOutcome;
 use card_place::CardPlace;
@@ -638,8 +638,8 @@ impl<P: PassphraseSource + Sync> CardReader<P> {
                 errors.push(error.clone());
             }
         }
-        let found_secrets = device_secrets(&outcomes);
-        if found_secrets.is_empty() && !errors.is_empty() {
+        let claimed_secrets = device_secrets(&outcomes);
+        if claimed_secrets.is_empty() && !errors.is_empty() {
             let descriptions: Vec<String> = errors.iter().map(ToString::to_string).collect();
             let description = descriptions.join("; ");
             return Err(program_error("fido2", &description));
@@ -647,7 +647,7 @@ impl<P: PassphraseSource + Sync> CardReader<P> {
         for error in &errors {
             eprintln!("error: {error}");
         }
-        Ok(found_secrets)
+        Ok(claimed_secrets)
     }
 
     fn try_answer_here(&self, request: CardRequest<'_>) -> Result<Vec<String>, Error> {
@@ -889,9 +889,12 @@ mod tests {
     fn the_report_of_another_machine_names_every_secret_on_a_line() {
         let report = "cymenixos: secret first\ncymenixos: secret second\n";
 
-        let found_secrets = reported_secrets(report);
+        let claimed_secrets = reported_secrets(report);
 
-        assert_eq!(found_secrets, vec!["first".to_owned(), "second".to_owned()]);
+        assert_eq!(
+            claimed_secrets,
+            vec!["first".to_owned(), "second".to_owned()]
+        );
     }
 
     #[test]
@@ -1005,9 +1008,12 @@ mod tests {
             },
         ];
 
-        let found_secrets = device_secrets(&outcomes);
+        let claimed_secrets = device_secrets(&outcomes);
 
-        assert_eq!(found_secrets, vec!["first".to_owned(), "second".to_owned()]);
+        assert_eq!(
+            claimed_secrets,
+            vec!["first".to_owned(), "second".to_owned()]
+        );
         assert!(answer_presence(&outcomes));
     }
 

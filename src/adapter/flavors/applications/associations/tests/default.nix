@@ -24,8 +24,8 @@ in
 [
   {
     name = "the associations of a flavor are an option";
-    outcome = associations.presence.name;
-    expectation = "option";
+    outcome = associations.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the associations needs an activation";
@@ -62,6 +62,7 @@ in
       "documents.office"
       "documents.viewer"
       "files.manager"
+      "files.sharing"
       "games.launchers"
       "images.editor"
       "images.viewer"

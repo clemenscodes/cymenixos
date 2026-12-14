@@ -34,8 +34,8 @@ let
         (seatd.implementation {
           settings = stated_settings { log.level = "debugging"; };
           dependencies.login = null;
-        }).contributions
-      ).value.services;
+        }).interface.realization.services
+      ).services;
   settings_errors =
     value:
     map error_variant (
@@ -44,23 +44,22 @@ let
         inherit value;
       }
     );
-  agetty_login.seats = "omission";
-  elogind_login.seats = "management";
-  inherit (yielded agetty_login) contributions;
-  receiver_key = contribution: contribution.receiver.key;
-  contribution_value = position: (elemAt contributions position).value;
-  service = head (contribution_value 0).services;
+  agetty_login.seats = false;
+  elogind_login.seats = true;
+  inherit ((yielded agetty_login).interface) realization;
+  offer_value = position: head realization.${elemAt seatd.realizations position};
+  service = head (offer_value 0).services;
   argument_text = argument: argument.text;
   error_variant = adapter_error: adapter_error.variant;
 in
 [
   {
-    name = "seatd contributes to the init, the authorization and the hierarchy";
-    outcome = map receiver_key contributions;
+    name = "seatd offers the services, the authorization and the root of the interface linux";
+    outcome = seatd.realizations;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).base.hierarchy"
+      "services"
+      "authorization"
+      "root"
     ];
   }
   {
@@ -117,7 +116,7 @@ in
   }
   {
     name = "seatd realizes the use of the seat through the group seat";
-    outcome = (contribution_value 1).realizations;
+    outcome = (offer_value 1).realizations;
     expectation = [
       {
         resource_name = "seat";
@@ -127,13 +126,13 @@ in
     ];
   }
   {
-    name = "seatd places the group seat in the hierarchy";
-    outcome = (contribution_value 2).groups;
+    name = "seatd places the group seat in the root";
+    outcome = (offer_value 2).groups;
     expectation = [ "seat" ];
   }
   {
     name = "seatd serves a flavor without a login";
-    outcome = (yielded null) ? contributions;
+    outcome = (yielded null) ? interface;
     expectation = true;
   }
   {

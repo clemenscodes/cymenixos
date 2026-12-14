@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     filter
     head
     match
@@ -23,7 +24,6 @@ let
         value = settings;
       };
       dependencies = { };
-      contributions = [ ];
       collection = { };
       entries = {
         flavor = "desktop";
@@ -39,19 +39,29 @@ let
     pruning.hour = 4;
   };
   emulating_machine = machine // {
-    settings.docker_compatibility = "emulation";
+    settings.docker_compatibility = true;
   };
-  receiver_key = contribution: contribution.receiver.key;
-  receiver_keys = arguments: map receiver_key (outcome arguments).contributions;
-  port_key = key: "flavors.(flavor).${key}";
-  received_value =
-    arguments: key:
+  pruning_arguments =
+    pruning:
     let
-      receiver_match = contribution: contribution.receiver.key == port_key key;
-      received = filter receiver_match (outcome arguments).contributions;
+      stated_settings = {
+        engine = pruning_machine.engine // {
+          inherit pruning;
+        };
+      };
+      scheduler = received_value stated_settings "tasks";
     in
-    (head received).value;
-  hierarchy = arguments: received_value arguments "base.hierarchy";
+    map argument_text (head scheduler.tasks).invocation.arguments;
+  channel_names =
+    arguments:
+    let
+      inherit ((outcome arguments).interface) realization;
+      offer_presence = channel: realization.${channel} != [ ];
+    in
+    filter offer_presence (attrNames realization);
+  received_value =
+    arguments: channel: head (outcome arguments).interface.realization.${channel};
+  root_work = arguments: received_value arguments "root";
   store_name = path: head (match "/nix/store/[a-z0-9]+-([^/]*).*" "${path}");
   package_name =
     path:
@@ -68,20 +78,18 @@ let
     file = package_file service.invocation.program;
     arguments = map argument_text service.invocation.arguments;
   };
-  account_service =
-    head
-      (received_value { } "session.account_services").services.login;
-  machine_service = head (received_value machine "startup.init").services;
+  account_service = head (received_value { } "account_services").services.login;
+  machine_service = head (received_value machine "services").services;
   network_source =
     arguments: file_source arguments "/etc/containers/networks/podman.json";
   file_paths =
-    arguments: map (file: file.path) (hierarchy arguments).configuration_files;
+    arguments: map (file: file.path) (root_work arguments).configuration_files;
   file_source =
     arguments: path:
     let
       path_match = file: file.path == path;
     in
-    (head (filter path_match (hierarchy arguments).configuration_files)).source;
+    (head (filter path_match (root_work arguments).configuration_files)).source;
   registries_source =
     arguments: file_source arguments "/etc/containers/registries.conf";
   default_settings = filling {
@@ -105,10 +113,10 @@ in
 [
   {
     name = "podman of the accounts serves the interface in every account";
-    outcome = receiver_keys { };
+    outcome = channel_names { };
     expectation = [
-      "flavors.(flavor).session.account_services"
-      "flavors.(flavor).base.hierarchy"
+      "account_services"
+      "root"
     ];
   }
   {
@@ -159,14 +167,14 @@ in
   {
     name = "podman of the machine serves the interface through the init";
     outcome = {
-      receivers = receiver_keys machine;
+      channels = channel_names machine;
       service = service_record machine_service;
     };
     expectation = {
-      receivers = [
-        "flavors.(flavor).startup.init"
-        "flavors.(flavor).network.protection.firewall"
-        "flavors.(flavor).base.hierarchy"
+      channels = [
+        "firewall"
+        "root"
+        "services"
       ];
       service = {
         name = "podman";
@@ -198,8 +206,8 @@ in
   {
     name = "podman without compatibility offers no command docker";
     outcome = {
-      programs = map package_name (hierarchy machine).programs;
-      inherit (hierarchy machine) links;
+      programs = map package_name (root_work machine).programs;
+      inherit (root_work machine) links;
     };
     expectation = {
       programs = [ "podman" ];
@@ -209,8 +217,8 @@ in
   {
     name = "podman that emulates docker offers its command and its socket";
     outcome = {
-      programs = map package_name (hierarchy emulating_machine).programs;
-      inherit (hierarchy emulating_machine) links;
+      programs = map package_name (root_work emulating_machine).programs;
+      inherit (root_work emulating_machine) links;
     };
     expectation = {
       programs = [
@@ -229,7 +237,7 @@ in
     name = "podman of the machine hands its socket to no account";
     outcome = {
       errors = (outcome machine).errors or [ ];
-      groups = (hierarchy machine).groups or [ ];
+      groups = (root_work machine).groups or [ ];
     };
     expectation = {
       errors = [ ];
@@ -240,7 +248,7 @@ in
     name = "an engine of the machine that prunes hands a task to the scheduler";
     outcome =
       let
-        scheduler = received_value pruning_machine "services.task_scheduler";
+        scheduler = received_value pruning_machine "tasks";
         task = head scheduler.tasks;
       in
       {
@@ -263,13 +271,38 @@ in
     };
   }
   {
+    name = "a pruning of podman of every image and the volumes adds their flags";
+    outcome = pruning_arguments {
+      images = "all";
+      volume_removal = true;
+    };
+    expectation = [
+      "system"
+      "prune"
+      "--force"
+      "--all"
+      "--volumes"
+    ];
+  }
+  {
+    name = "a pruning of podman with an age removes only what is older than its seconds";
+    outcome = pruning_arguments { age.milliseconds = 5400000; };
+    expectation = [
+      "system"
+      "prune"
+      "--force"
+      "--filter"
+      "until=5400s"
+    ];
+  }
+  {
     name = "podman leaves the pruning of an engine of the accounts to its port";
     outcome = (outcome { engine.pruning = { }; }).errors or [ ];
     expectation = [ ];
   }
   {
     name = "the firewall admits the names of the containers on their bridges";
-    outcome = (received_value machine "network.protection.firewall").openings;
+    outcome = (received_value machine "firewall").openings;
     expectation = [
       {
         protocol = "user_datagram_protocol";
@@ -284,7 +317,7 @@ in
     ];
   }
   {
-    name = "a compatibility beside absence and emulation is refused";
+    name = "the compatibility with docker is a boolean, never a text";
     outcome = setting_variants { docker_compatibility = "alias"; };
     expectation = [ "type_mismatch" ];
   }
@@ -307,18 +340,15 @@ in
       }).network;
     expectation = {
       bridge = "podman0";
-      name_resolution = "omission";
+      name_resolution = false;
     };
   }
   {
     name = "podman of the machine hands its bridge to the firewall";
-    outcome =
-      map
-        (arguments: (received_value arguments "network.protection.firewall").bridges)
-        [
-          machine
-          (machine // { settings.network.bridge = "containers0"; })
-        ];
+    outcome = map (arguments: (received_value arguments "firewall").bridges) [
+      machine
+      (machine // { settings.network.bridge = "containers0"; })
+    ];
     expectation = [
       [ "podman0" ]
       [ "containers0" ]
@@ -328,7 +358,7 @@ in
     name = "a bridge, a resolution of names and a subnet change the network";
     outcome = map (arguments: network_source arguments == network_source machine) [
       (machine // { settings.network.bridge = "containers0"; })
-      (machine // { settings.network.name_resolution = "activation"; })
+      (machine // { settings.network.name_resolution = true; })
       {
         engine = machine.engine // {
           network.subnets = [
@@ -362,8 +392,22 @@ in
     expectation = true;
   }
   {
-    name = "a resolution of names that guesses is no state";
+    name = "the resolution of names is a boolean, never a text";
     outcome = setting_variants { network.name_resolution = "guess"; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "podman refuses a pruning with an age that removes volumes";
+    outcome =
+      map (entry: entry.variant)
+        (outcome {
+          engine = machine.engine // {
+            pruning = {
+              volume_removal = true;
+              age.milliseconds = 3600000;
+            };
+          };
+        }).errors;
     expectation = [ "type_mismatch" ];
   }
 ]

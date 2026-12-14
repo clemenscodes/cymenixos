@@ -17,8 +17,8 @@ in
 [
   {
     name = "the seat of a flavor is an option";
-    outcome = seat.presence.name;
-    expectation = "option";
+    outcome = seat.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the seat needs a reboot";

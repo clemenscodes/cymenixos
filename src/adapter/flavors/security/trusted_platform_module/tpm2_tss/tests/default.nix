@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     filter
     fromJSON
     head
@@ -14,18 +15,9 @@ let
   yielded = tpm2_tss.implementation {
     node = { };
     settings = { };
-    contributions = [ ];
   };
-  receiver_key = contribution: contribution.receiver.key;
-  receiving = key: contribution: receiver_key contribution == key;
-  value_for =
-    key:
-    let
-      received = filter (receiving key) yielded.contributions;
-    in
-    (head received).value;
-  hierarchy = value_for "flavors.(flavor).base.hierarchy";
-  inherit (hierarchy) configuration_files;
+  root_work = head yielded.interface.realization.root;
+  inherit (root_work) configuration_files;
   store_pattern = "/nix/store/[a-z0-9]{32}";
   store_name = text: head (match "${store_pattern}-(.*)" text);
   package_name = program: (parseDrvName (store_name "${program}")).name;
@@ -45,7 +37,14 @@ let
   profile_pattern = "${store_pattern}-tpm2-tss-[0-9.]+/${profile_directory}";
   variable_name = variable: variable.name;
   variable_value = variable: variable.value;
-  port_key = port: port.key;
+  inherit (yielded.interface) unsealing;
+  content_name =
+    content:
+    let
+      name = baseNameOf content;
+      store_match = match "[a-z0-9]{32}-(.*)" name;
+    in
+    if store_match == null then name else head store_match;
 in
 [
   {
@@ -63,22 +62,22 @@ in
   }
   {
     name = "tpm2_tss hands the device manager no rule of its own";
-    outcome = map port_key tpm2_tss.receivers;
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
+    outcome = tpm2_tss.realizations;
+    expectation = [ "root" ];
   }
   {
-    name = "tpm2_tss contributes to the hierarchy alone";
-    outcome = map receiver_key yielded.contributions;
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
+    name = "tpm2_tss offers its realization in the channel root alone";
+    outcome = attrNames yielded.interface.realization;
+    expectation = [ "root" ];
   }
   {
     name = "tpm2_tss gives the machine no group, a grant reaches the module";
-    outcome = hierarchy ? groups;
+    outcome = root_work ? groups;
     expectation = false;
   }
   {
     name = "the tools of the module are programs of the generation";
-    outcome = map package_name hierarchy.programs;
+    outcome = map package_name root_work.programs;
     expectation = [
       "tpm2-tss"
       "tpm2-tools"
@@ -87,8 +86,8 @@ in
     ];
   }
   {
-    name = "the hierarchy receives the outputs out and bin of tpm2-pkcs11";
-    outcome = map output_name hierarchy.programs;
+    name = "the root receives the outputs out and bin of tpm2-pkcs11";
+    outcome = map output_name root_work.programs;
     expectation = [
       "out"
       "out"
@@ -98,7 +97,7 @@ in
   }
   {
     name = "every session names the resource manager to the tools";
-    outcome = map variable_name hierarchy.session_variables;
+    outcome = map variable_name root_work.session_variables;
     expectation = [
       "TPM2TOOLS_TCTI"
       "TPM2_PKCS11_TCTI"
@@ -106,7 +105,7 @@ in
   }
   {
     name = "the tools reach the module through the resource manager";
-    outcome = map variable_value hierarchy.session_variables;
+    outcome = map variable_value root_work.session_variables;
     expectation = [
       "device:/dev/tpmrm0"
       "device:/dev/tpmrm0"
@@ -132,7 +131,7 @@ in
     expectation = "device:/dev/tpmrm0";
   }
   {
-    name = "the feature API keeps its state at the paths of the hierarchy";
+    name = "the feature API keeps its state at the paths of the root";
     outcome = {
       inherit (feature_configuration)
         profile_dir
@@ -148,15 +147,45 @@ in
   }
   {
     name = "the key store and the event log of the system belong to root";
-    outcome = hierarchy.directories;
+    outcome = root_work.directories;
     expectation = [
       { path = "/var/lib/tpm2-tss/system/keystore"; }
       { path = "/run/tpm2-tss/eventlog"; }
     ];
   }
   {
-    name = "tpm2_tss adds no step to the activation";
-    outcome = hierarchy ? steps;
+    name = "tpm2_tss offers the sealing and the verification of its parts";
+    outcome = map baseNameOf [
+      yielded.interface.sealing.program
+      yielded.interface.sealing.verification
+    ];
+    expectation = [
+      "measurement-sealing"
+      "measurement-verification"
+    ];
+  }
+  {
+    name =
+      "the unsealing of tpm2_tss brings its program, tpm2 and the device transmission"
+      + " into the initramfs and loads efivarfs on demand";
+    outcome = {
+      program = yielded.interface.unsealing.program == head unsealing.contents;
+      contents = map content_name unsealing.contents;
+      inherit (unsealing) modules;
+    };
+    expectation = {
+      program = true;
+      contents = [
+        "measurement-unsealing"
+        ".tpm2-wrapped"
+        "libtss2-tcti-device.so.0"
+      ];
+      modules = [ "efivarfs" ];
+    };
+  }
+  {
+    name = "tpm2_tss adds no phase to the activation";
+    outcome = root_work ? phases;
     expectation = false;
   }
 ]

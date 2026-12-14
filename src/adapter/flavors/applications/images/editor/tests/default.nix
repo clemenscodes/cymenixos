@@ -19,8 +19,8 @@ in
 [
   {
     name = "the editor of images is an option of a flavor";
-    outcome = editor.presence.name;
-    expectation = "option";
+    outcome = editor.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the editor of images needs an activation";
@@ -57,14 +57,9 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "the editor of images has no entry and no media type by default";
-    outcome = {
-      inherit (filled_interface.application) desktop_entry media_types;
-    };
-    expectation = {
-      desktop_entry = null;
-      media_types = [ ];
-    };
+    name = "the editor of images opens no media type by default";
+    outcome = filled_interface.application.media_types;
+    expectation = [ ];
   }
   {
     name = "every editor of images reads the theme where the flavor has one";
@@ -79,7 +74,7 @@ in
       (filling {
         type = editor.settings;
         value = { };
-      }).appearance.theme.presence;
+      }).appearance.theme.name;
     expectation = null;
   }
 ]

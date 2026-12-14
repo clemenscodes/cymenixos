@@ -1,4 +1,4 @@
 # Base
 
-The base of a flavor that every other part builds on: its file hierarchy, its userland, its
-logging, its login shells, its manual pages and its file systems in userspace.
+The base of a flavor that every other part builds on: its userland, its
+logging, its login shells, its manual pages, its file systems in userspace and its name service.

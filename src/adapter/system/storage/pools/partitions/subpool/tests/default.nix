@@ -55,10 +55,7 @@ in
   {
     name = "the interface of a subpool maps its volumes to block devices";
     outcome = errors subpool.interface {
-      devices.root = {
-        path = "/dev/mapper/vault-root";
-        step = "subpool vault";
-      };
+      devices.root.path = "/dev/mapper/vault-root";
       volume_kind = "block_device";
     };
     expectation = [ ];
@@ -74,7 +71,7 @@ in
   {
     name = "a device of a subpool without its path misses a field";
     outcome = errors subpool.interface {
-      devices.root.step = "subpool vault";
+      devices.root.firmware_drivers = null;
       volume_kind = "block_device";
     };
     expectation = [ "field_absence" ];

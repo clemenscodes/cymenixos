@@ -3,7 +3,7 @@ let
   inherit (builtins) attrNames mapAttrs typeOf;
   concept_types = mapAttrs (_: typeOf) core;
   module_system_names = attrNames core.module_system;
-  step = core.process.program_step "mount" "/mount" [ "--all" ] [ "root" ];
+  invocation = core.process.invocation "/mount" [ "--all" ];
 in
 [
   {
@@ -67,15 +67,14 @@ in
       "adapter"
       "cardinality"
       "configuration"
-      "contribution"
       "cost"
       "dependency"
       "error"
+      "family"
       "filling"
       "marker"
       "overlay"
       "port"
-      "presence"
       "record"
       "recursion"
       "reference"
@@ -100,13 +99,14 @@ in
     expectation = "a.b: port k required, no node of it";
   }
   {
-    name = "a step of the process is plain data with its name and predecessors";
+    name = "an invocation of the process is plain data with its program and its arguments";
     outcome = {
-      inherit (step) name predecessors;
+      inherit (invocation) program;
+      arguments = map (argument: argument.text) invocation.arguments;
     };
     expectation = {
-      name = "mount";
-      predecessors = [ "root" ];
+      program = "/mount";
+      arguments = [ "--all" ];
     };
   }
 ]

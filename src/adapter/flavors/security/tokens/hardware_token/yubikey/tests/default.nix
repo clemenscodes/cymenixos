@@ -1,59 +1,174 @@
-{ cymenixos, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    filter
     head
     match
     parseDrvName
+    readFile
     ;
+  inherit (cymenixos) filling type;
+  inherit (cymenixos.packages.lib) hasInfix;
+  file_text = readFile ../file_signature.sh;
+  image_text = readFile ../image_signature.sh;
   yubikey =
     cymenixos.tree.nodes."flavors/security/tokens/hardware_token".adapters.yubikey;
   served =
     dependencies: notifications:
     yubikey.implementation {
-      node = { inherit notifications; };
-      settings = { };
+      node = { };
+      settings = { inherit notifications; };
       inherit dependencies;
-      contributions = [ ];
     };
+  received_value =
+    records:
+    yubikey.implementation {
+      node = { };
+      settings.notifications = null;
+      dependencies = silence // {
+        realizations.tokens = map (
+          record: record // { path = [ "provider" ]; }
+        ) records;
+      };
+    };
+  token_record = user: programs: prompts: {
+    entry_names = {
+      flavor = "desktop";
+    }
+    // (if user == null then { } else { inherit user; });
+    value = {
+      arrival.programs = programs;
+      passphrase.prompts = prompts;
+    };
+  };
+  learning_records = [
+    (token_record "alice"
+      [ "/nix/store/learning/bin/learning" ]
+      [ "/nix/store/prompt/bin/prompt" ]
+    )
+    (token_record null [ "/nix/store/shared/bin/shared" ] [ ])
+  ];
+  learning_yield = received_value learning_records;
+  arrival_services =
+    stated_yield: (value_in stated_yield "account_services").services.login;
+
   silence = {
-    notifications = { };
-    panels = { };
+    realizations.tokens = [ ];
+    realizations.notifications = [ ];
   };
   service.sender = "/bin/notify-send";
+  notification_offer = provider: {
+    path = [ provider ];
+    entry_names.user = "alice";
+    value = service;
+  };
   center = silence // {
-    notifications.alice = service;
+    realizations.notifications = [ (notification_offer "swaync") ];
   };
   panel_center = silence // {
-    panels."alice.panel".notifications = service;
+    realizations.notifications = [ (notification_offer "quickshell") ];
   };
   declared = served silence;
-  receiver_key = contribution: contribution.receiver.key;
-  receiving = key: contribution: receiver_key contribution == key;
-  value_in =
-    yielded: key: (head (filter (receiving key) yielded.contributions)).value;
+  value_in = yielded: channel: head yielded.interface.realization.${channel};
   yielded = declared null;
   value_for = value_in yielded;
-  devices = value_for "flavors.(flavor).hardware.devices";
-  hierarchy = value_for "flavors.(flavor).base.hierarchy";
+  devices = value_for "devices";
+  root_work = value_for "root";
   store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
   package_name = package: (parseDrvName (store_name "${package}")).name;
   detector_in =
     stated_yield:
-    head (value_in stated_yield "flavors.(flavor).session.account_services")
-      .services.graphical_session;
+    head (value_in stated_yield "account_services").services.graphical_session;
   detector = detector_in yielded;
-  presence_detector = detector_in (declared "presence");
+  stated_detector = detector_in (declared true);
   center_detector = detector_in (served center null);
   panel_detector = detector_in (served panel_center null);
-  absence_detector = detector_in (served center "absence");
+  silent_detector = detector_in (served center false);
 in
 [
   {
     name = "a yubikey offers libykcs11 of yubico-piv-tool as its module of pkcs11";
     outcome = baseNameOf yielded.interface.pkcs11_module;
     expectation = "libykcs11.so";
+  }
+  {
+    name = "a yubikey offers its own program of decryption for the files of age";
+    outcome =
+      match ".*/bin/yubikey_decryption" yielded.interface.decryption_program != null;
+    expectation = true;
+  }
+  {
+    name = "a yubikey offers its own programs that sign the images of EFI and the boot files";
+    outcome = {
+      image = baseNameOf yielded.interface.signature.image_program;
+      file = baseNameOf yielded.interface.signature.file_program;
+    };
+    expectation = {
+      image = "yubikey_image_signature";
+      file = "yubikey_file_signature";
+    };
+  }
+  {
+    name =
+      "the boot files are signed through every agent the account forwarded and the card here,"
+      + " side by side, and the first wins";
+    outcome = {
+      socket = hasInfix "$runtime_directory/gnupg/S.gpg-agent.remote" file_text;
+      machines = hasInfix "\"$runtime_directory\"/gnupg-remote/*/S.gpg-agent" file_text;
+      autostart = hasInfix "--no-autostart" file_text;
+      prompt = hasInfix "\"$GRAPHICAL_PINENTRY\"" file_text;
+      account = hasInfix "setpriv --reuid=\"$account_identifier\"" file_text;
+      remote = hasInfix "sign_pending \"$remote_name\" \"$remote_home\" \"$card_pin\"" file_text;
+      reader = hasInfix "disable-ccid\\npcsc-shared" file_text;
+      race =
+        match ".*sign_here &.*sign_there \"[$]remote_name\" &.*wait -n -p finished.*" file_text
+        != null;
+    };
+    expectation = {
+      socket = true;
+      machines = true;
+      autostart = true;
+      prompt = true;
+      account = true;
+      remote = true;
+      reader = true;
+      race = true;
+    };
+  }
+  {
+    name =
+      "the images of EFI are signed by the card here and every forwarded card, side by side,"
+      + " each with the PIN from the agent of the machine of its card";
+    outcome = {
+      local_presence = hasInfix "card_presence \"$CARD_MODULE\"" image_text;
+      forwarded_presence = hasInfix "\"$runtime_directory\"/p11-kit-remote/*/pkcs11" image_text;
+      pin = hasInfix "GET_PASSPHRASE" image_text;
+      provider = hasInfix "osslsigncode sign -key \"$signer_key\"" image_text;
+      race = match ".*card_worker .*&.*wait -n -p finished_pid.*" image_text != null;
+    };
+    expectation = {
+      local_presence = true;
+      forwarded_presence = true;
+      pin = true;
+      provider = true;
+      race = true;
+    };
+  }
+  {
+    name = "a yubikey depends optionally on the smart card of its flavor";
+    outcome = {
+      inherit (yubikey.dependencies.smart_card) variant;
+      inherit (yubikey.dependencies.smart_card.element.port) key;
+    };
+    expectation = {
+      variant = "option";
+      key = "flavors.(flavor).security.tokens.smart_card";
+    };
   }
   {
     name = "a yubikey shows no notification of a touch where no user has notifications";
@@ -72,36 +187,97 @@ in
   }
   {
     name = "a stated absence of notifications keeps a center of a user away from the detector";
-    outcome = absence_detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_NOTIFY;
+    outcome = silent_detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_NOTIFY;
     expectation = "";
   }
   {
     name = "a stated presence of notifications reaches the touch detector";
-    outcome =
-      presence_detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_NOTIFY;
+    outcome = stated_detector.invocation.environment.YUBIKEY_TOUCH_DETECTOR_NOTIFY;
     expectation = "1";
   }
   {
-    name = "a yubikey declares no settings of its own";
-    outcome = yubikey.settings.fields;
-    expectation = { };
+    name =
+      "a yubikey reads the notification services of its users from their channel, "
+      + "which orders nothing, and depends on no panel and no center";
+    outcome = {
+      dependencies = attrNames yubikey.dependencies;
+      inherit (yubikey.dependencies.realizations.notifications) variant channel;
+    };
+    expectation = {
+      dependencies = [
+        "realizations"
+        "smart_card"
+      ];
+      variant = "realizations";
+      channel = "notifications";
+    };
   }
   {
-    name = "a yubikey contributes to the devices, the account services and the hierarchy";
-    outcome = map receiver_key yielded.contributions;
+    name = "a yubikey follows the notifications of its users unless it states them";
+    outcome = filling {
+      type = yubikey.settings;
+      value = { };
+    };
+    expectation.notifications = null;
+  }
+  {
+    name = "a yubikey states the presence or the absence of its notifications";
+    outcome =
+      map
+        (
+          notifications:
+          type.errors {
+            type = yubikey.settings;
+            value = { inherit notifications; };
+          }
+        )
+        [
+          true
+          false
+        ];
     expectation = [
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).session.account_services"
-      "flavors.(flavor).base.hierarchy"
+      [ ]
+      [ ]
     ];
   }
   {
-    name = "a yubikey hands the devices the rules of personalization and of the token readers";
+    name = "a yubikey refuses notifications beside presence and absence";
+    outcome = map (settings_error: settings_error.variant) (
+      type.errors {
+        type = yubikey.settings;
+        value.notifications = "desktop";
+      }
+    );
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a yubikey offers its realization in the channels devices, account_services and root";
+    outcome = attrNames yielded.interface.realization;
+    expectation = [
+      "account_services"
+      "devices"
+      "root"
+    ];
+  }
+  {
+    name =
+      "a yubikey hands the devices the rules of yubikey-personalization and of the token readers"
+      + " ";
     outcome = map package_name devices.rules.derivations;
     expectation = [
       "yubikey-personalization"
       "token-reader-udev-rules"
     ];
+  }
+  {
+    name = "a yubikey hands the devices the rules of libfido2 for every FIDO2 key";
+    outcome = map baseNameOf devices.rules.files;
+    expectation = [ "70-u2f.rules" ];
+  }
+  {
+    name = "a yubikey offers the root the group plugdev that the rules of FIDO2 grant";
+    outcome = root_work.groups;
+    expectation = [ "plugdev" ];
   }
   {
     name = "the touch detector of a yubikey is a service of the graphical session";
@@ -121,14 +297,81 @@ in
     expectation = "1";
   }
   {
-    name = "a yubikey hands the hierarchy the tools of the keys and leaves gnupg to the key agent";
-    outcome = map package_name hierarchy.programs;
+    name = "a yubikey hands the command its module of PKCS#11 and that of a forwarded card";
+    outcome = map (variable: variable.name) root_work.command.variables;
+    expectation = [
+      "PKCS11_MODULE"
+      "PKCS11_CLIENT_MODULE"
+    ];
+  }
+  {
+    name = "a yubikey hands the command age, its plugin and the tools of FIDO2";
+    outcome = map package_name root_work.command.programs;
+    expectation = [
+      "age"
+      "age-plugin-yubikey"
+      "libfido2"
+    ];
+  }
+  {
+    name = "a yubikey offers the root the tools of the keys and leaves gnupg to the key agent";
+    outcome = map package_name root_work.programs;
     expectation = [
       "python3.14-yubikey-manager"
       "yubikey-personalization"
       "yubikey-touch-detector"
       "yubioath-flutter"
       "yubico-piv-tool"
+      "age-plugin-yubikey"
     ];
+  }
+  {
+    name = "a yubikey without arrival programs starts no service of the arrival";
+    outcome = arrival_services yielded;
+    expectation = [ ];
+  }
+  {
+    name = "a yubikey runs the arrival programs it receives as the service token_arrival";
+    outcome = map (service: service.name) (arrival_services learning_yield);
+    expectation = [ "token_arrival" ];
+  }
+  {
+    name = "the decryption of a yubikey asks through the prompt it receives";
+    outcome =
+      learning_yield.interface.decryption_program
+      != yielded.interface.decryption_program;
+    expectation = true;
+  }
+  {
+    name =
+      "a package manager, its directories, a player, a mail client, the panel, a yubikey "
+      + "and age assemble without a cycle, since the yubikey reads notifications by channel";
+    outcome =
+      let
+        chain_desktop = fixture.desktop_flavor {
+          adapter = "hyprland";
+          panel.adapter = [ "quickshell" ];
+        };
+        chain_machine = fixture.machine {
+          flavor = chain_desktop // {
+            package_store.adapter = "nix";
+            security = chain_desktop.security // {
+              tokens.hardware_token.adapter = [ "yubikey" ];
+              secrets = {
+                adapter = [ "age" ];
+                adapters.age.decryption.hardware_tokens = true;
+              };
+            };
+          };
+          applications = {
+            package_manager.adapter = [ "nix" ];
+            media.player.adapter = [ "mpv" ];
+            mail.clients.adapter = [ "neomutt" ];
+          };
+        };
+        cycle_presence = stated_error: stated_error.variant == "cycle";
+      in
+      builtins.filter cycle_presence chain_machine.errors;
+    expectation = [ ];
   }
 ]

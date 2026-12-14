@@ -2,18 +2,13 @@
 let
   inherit (cymenixos) filling type;
   token = import ../. { inherit cymenixos; };
-  inherit
-    (cymenixos.tree.ports.flavors.security.tokens.hardware_token.dependencies)
-    notifications
-    panels
-    ;
   marker_name = marker: marker.name;
 in
 [
   {
     name = "a hardware token is an option of its flavor";
-    outcome = token.presence.name;
-    expectation = "option";
+    outcome = token.adapters.name;
+    expectation = "list";
   }
   {
     name = "a flavor selects its hardware tokens side by side as a list of adapters";
@@ -37,34 +32,43 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "a hardware token depends on the notifications of every user";
+    name = "a hardware token depends on no port and states no settings";
     outcome = {
-      inherit (notifications) variant;
-      inherit (notifications.element.port) key;
+      inherit (token) dependencies;
+      settings = token.settings.fields;
     };
     expectation = {
-      variant = "map";
-      key = "flavors.(flavor).session.desktop.notifications";
+      dependencies = { };
+      settings = { };
     };
   }
   {
-    name = "a hardware token depends on the panels of every user";
-    outcome = {
-      inherit (panels) variant;
-      inherit (panels.element.port) key;
-    };
-    expectation = {
-      variant = "map";
-      key = "flavors.(flavor).session.desktop.panel";
-    };
-  }
-  {
-    name = "a hardware token states no module of pkcs11 by default";
+    name =
+      "a hardware token states no module of pkcs11 and no program of decryption or of"
+      + " signature by default";
     outcome = filling {
       type = token.interface;
       value = { };
     };
-    expectation.pkcs11_module = null;
+    expectation = {
+      pkcs11_module = null;
+      decryption_program = null;
+      signature = {
+        image_program = null;
+        file_program = null;
+      };
+    };
+  }
+  {
+    name = "a hardware token states its programs that sign images and files";
+    outcome = type.errors {
+      type = token.interface;
+      value.signature = {
+        image_program = "/bin/image_signature";
+        file_program = "/bin/file_signature";
+      };
+    };
+    expectation = [ ];
   }
   {
     name = "a hardware token states the path of its module of pkcs11";
@@ -75,41 +79,14 @@ in
     expectation = [ ];
   }
   {
-    name = "a hardware token follows the notifications of its users unless it states them";
+    name = "a hardware token receives the programs of an arrival and the prompts of a passphrase";
     outcome = filling {
-      type = token.settings;
+      type = cymenixos.linux.structures.channels.tokens;
       value = { };
     };
-    expectation.notifications = null;
-  }
-  {
-    name = "a hardware token states the presence or the absence of its notifications";
-    outcome =
-      map
-        (
-          notifications:
-          type.errors {
-            type = token.settings;
-            value = { inherit notifications; };
-          }
-        )
-        [
-          "presence"
-          "absence"
-        ];
-    expectation = [
-      [ ]
-      [ ]
-    ];
-  }
-  {
-    name = "a hardware token refuses notifications beside presence and absence";
-    outcome = map (settings_error: settings_error.variant) (
-      type.errors {
-        type = token.settings;
-        value.notifications = "desktop";
-      }
-    );
-    expectation = [ "type_mismatch" ];
+    expectation = {
+      arrival.programs = [ ];
+      passphrase.prompts = [ ];
+    };
   }
 ]

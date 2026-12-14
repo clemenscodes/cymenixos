@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -10,13 +9,17 @@ let
     ;
   inherit (packages) fractal;
   inherit (structure) field;
-  inherit (ports) preferences;
   inherit (ports.flavors.applications.chat) clients;
+  command = "fractal";
 in
 adapter {
   port = clients;
   name = "fractal";
-  receivers = [ preferences ];
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
   settings = structure "fractal" {
     package = field type.derivation { default = fractal; };
   };
@@ -24,13 +27,16 @@ adapter {
     { settings, ... }:
     {
       interface.application = {
-        command = "fractal";
-        desktop_entry = "org.gnome.Fractal.desktop";
-        window_class = "org.gnome.Fractal";
+        inherit command;
         media_types = [ ];
       };
-      contributions = [
-        (contribution preferences { programs = [ settings.package ]; })
-      ];
+      interface.realization = {
+        applications = {
+          inherit command;
+          desktop_entry = "org.gnome.Fractal.desktop";
+          window_class = "org.gnome.Fractal";
+        };
+        home = [ { programs = [ settings.package ]; } ];
+      };
     };
 }

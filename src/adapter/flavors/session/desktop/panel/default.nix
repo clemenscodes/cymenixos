@@ -12,14 +12,13 @@ let
   inherit (ports.flavors)
     appearance
     applications
-    hardware
     session
     ;
   inherit (cymenixos.process.structures) duration;
   inherit (cymenixos.desktop.structures) chord;
   level_chords = structure "panel level chords" {
-    increase = option_field chord;
-    decrease = option_field chord;
+    increment = option_field chord;
+    decrement = option_field chord;
   };
   chords = structure "panel chords" {
     launcher = option_field chord;
@@ -34,19 +33,8 @@ let
     display = option_field chord;
     reset = option_field chord;
   };
-  temperature_range = structure "panel night light temperature" {
-    minimum = field type.integer { default = 1000; };
-    maximum = field type.integer { default = 20000; };
-    warmth = field type.integer { default = 6000; };
-    step = field type.integer { default = 100; };
-  };
-  brightness_range = structure "panel night light brightness" {
-    step = field type.integer { default = 1; };
-  };
   night_light = structure "panel night light" {
     chords = field night_light_chords { default = { }; };
-    temperature = field temperature_range { default = { }; };
-    brightness = field brightness_range { default = { }; };
   };
   lock = structure "panel power menu lock" {
     delay = field duration { };
@@ -59,7 +47,6 @@ let
     danger = option_field type.integer;
   };
   battery = structure "panel battery" {
-    device = option_field type.text;
     levels = field battery_levels { default = { }; };
   };
   temperature = structure "panel temperature" {
@@ -85,10 +72,6 @@ let
   taskbar = structure "panel taskbar" {
     exclusions = list_field type.text;
   };
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
 in
 port {
   adapters = cardinality.list;
@@ -105,23 +88,23 @@ port {
     };
     region = type.option (type.adapter ports.flavors.region);
     audio = type.option (type.adapter session.audio);
+    night_light = type.option (type.adapter session.desktop.night_light);
+    backlight = type.option (type.adapter ports.flavors.display.backlight);
+    battery = type.option (type.adapter ports.flavors.hardware.battery);
     login = type.option (type.adapter session.login);
+    notifications = type.option (type.adapter session.desktop.notifications);
     mail = {
-      synchronizers = type.map (type.adapter applications.mail.synchronization);
       clients = type.map (type.adapter applications.mail.clients);
-    };
-    dictation = type.option (type.adapter applications.dictation);
-    hardware = {
-      graphics = type.map (type.adapter hardware.graphics);
-      keyboards = type.map (type.adapter hardware.peripherals.input.keyboards);
-      lighting = type.map (type.adapter hardware.peripherals.lighting);
+      synchronization = type.map (type.adapter applications.mail.synchronization);
     };
   };
   settings = structure "panel" {
     appearance = field cymenixos.appearance.structures.exception {
       default = { };
     };
-    region = field cymenixos.region.structures.exception { default = { }; };
+    region = field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
     chords = field chords { default = { }; };
     night_light = field night_light { default = { }; };
     power_menu = field power_menu { default = { }; };
@@ -139,6 +122,7 @@ port {
   };
   interface = structure "panel interface" {
     notifications = option_field cymenixos.desktop.structures.notification_service;
-    tray = field presences { };
+    tray = field type.boolean { };
+    key_bindings = list_field cymenixos.desktop.structures.key_binding;
   };
 }

@@ -1,6 +1,11 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) elemAt head length;
+  inherit (builtins)
+    elemAt
+    head
+    length
+    removeAttrs
+    ;
   packages = {
     lib.optional = condition: value: if condition then [ value ] else [ ];
     shadow = "/shadow";
@@ -11,38 +16,65 @@ let
       inherit packages;
     };
   };
-  node = terminals: {
-    inherit terminals;
+  node = {
     actions = null;
   };
-  outcome = terminals: agetty.implementation { node = node terminals; };
-  contributions = terminals: (outcome terminals).contributions;
-  action_node = node [ "tty1" ] // {
+  outcome =
+    terminals:
+    agetty.implementation {
+      inherit node;
+      settings = { inherit terminals; };
+    };
+  realization = terminals: (outcome terminals).interface.realization;
+  action_node = node // {
     actions = {
       lid_switch = {
         machine = "suspension";
-        dock = "inaction";
+        dock = null;
       };
       keys.power = "power_off";
     };
   };
-  action_errors = (agetty.implementation { node = action_node; }).errors;
+  action_errors =
+    (agetty.implementation {
+      node = action_node;
+      settings.terminals = [ "tty1" ];
+    }).errors;
   error_summary = stated_error: {
     inherit (stated_error) variant path;
   };
-  receiver_key = contribution: contribution.receiver.key;
-  init = terminals: (head (contributions terminals)).value;
-  stack = terminals: (elemAt (contributions terminals) 1).value;
+  init = terminals: head (realization terminals).services;
+  stack = terminals: head (realization terminals).authentication;
   argument_text = argument: argument.text;
   service_arguments = service: map argument_text service.invocation.arguments;
 in
 [
   {
-    name = "agetty contributes to the init and to the authentication stack";
-    outcome = map receiver_key (contributions [ "tty1" ]);
+    name = "agetty offers the first terminal by default and takes a list of terminals";
+    outcome = {
+      stated_value =
+        (cymenixos.filling {
+          type = agetty.settings;
+          value = { };
+        }).terminals;
+      errors = map (stated_error: stated_error.variant) (
+        cymenixos.type.errors {
+          type = agetty.settings;
+          value.terminals = "tty1";
+        }
+      );
+    };
+    expectation = {
+      stated_value = [ "tty1" ];
+      errors = [ "type_mismatch" ];
+    };
+  }
+  {
+    name = "agetty offers the services and the authentication of the interface linux";
+    outcome = agetty.realizations;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).security.authentication.stack"
+      "services"
+      "authentication"
     ];
   }
   {
@@ -69,12 +101,12 @@ in
         arguments = service_arguments service;
       };
     expectation = {
-      program = "/util-linux/bin/agetty";
+      program = "${cymenixos.packages.util-linux}/bin/agetty";
       arguments = [
         "--noclear"
         "--keep-baud"
         "--login-program"
-        "/shadow/bin/login"
+        "${cymenixos.packages.shadow}/bin/login"
         "tty1"
         "115200,38400,9600"
         "linux"
@@ -97,8 +129,9 @@ in
     expectation = [
       {
         name = "login";
-        empty_password = "acceptance";
-        login_record = "retention";
+        purpose = "console_login";
+        empty_password = true;
+        login_record = true;
       }
     ];
   }
@@ -111,12 +144,11 @@ in
     name =
       "agetty states no actions of a session, knows no active session,"
       + " creates no runtime directory and manages no seat";
-    outcome = (outcome [ "tty1" ]).interface;
+    outcome = removeAttrs (outcome [ "tty1" ]).interface [ "realization" ];
     expectation = {
       actions = null;
       presence = null;
-      runtime_directories = "omission";
-      seats = "omission";
+      seats = false;
     };
   }
   {

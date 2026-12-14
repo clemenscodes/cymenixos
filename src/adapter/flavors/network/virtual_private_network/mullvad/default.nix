@@ -1,9 +1,15 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) attrNames concatStringsSep dirOf;
+  inherit (cymenixos.linux.structures) channels;
+  inherit (builtins)
+    attrNames
+    concatMap
+    concatStringsSep
+    dirOf
+    head
+    ;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     structure
@@ -21,7 +27,7 @@ let
     ;
   inherit (lib) optional optionals;
   inherit (structure) field list_field;
-  inherit (process) program_step;
+  inherit (process) invocation;
   account_filter = "sed --quiet '/account:/s/.* //p'";
   content_options = {
     advertisements = "ads";
@@ -32,10 +38,8 @@ let
     social_media = "social-media";
   };
   content_kind = type.enumeration (attrNames content_options);
-  local_network_lines = {
-    access = "mullvad lan set allow";
-    isolation = "mullvad lan set block";
-  };
+  local_network_line =
+    access: if access then "mullvad lan set allow" else "mullvad lan set block";
   blocking_option = kind: "--block-${content_options.${kind}}";
   device_directory = "/etc/mullvad-vpn";
   cache_directory = "/var/cache/mullvad-vpn";
@@ -47,23 +51,18 @@ let
   ];
   directory_arguments = [ "--parents" ] ++ state_directories;
   directory_program = "${coreutils}/bin/mkdir";
-  activation_predecessors = [ "activation" ];
   module_program = "${kmod}/bin/modprobe";
-  directory_step =
-    program_step "mullvad_directories" directory_program directory_arguments
-      activation_predecessors;
-  module_step = program_step "mullvad_tunnel_module" module_program [
-    "tun"
-  ] activation_predecessors;
-  transition_steps = [
-    directory_step
-    module_step
+  directory_invocation = invocation directory_program directory_arguments;
+  module_invocation = invocation module_program [ "tun" ];
+  transition_invocations = [
+    directory_invocation
+    module_invocation
   ];
   daemon_program = "${mullvad}/bin/mullvad-daemon";
   device_marker = "/run/mullvad-vpn-device-placed";
   device_placement_text =
-    device_file:
-    if device_file == null then
+    device_path:
+    if device_path == null then
       ""
     else
       ''
@@ -72,14 +71,14 @@ let
         if [ -e "$device_state" ] && grep -q logged_in "$device_state"; then
           login_state=presence
         fi
-        if [ -r "${device_file}" ] && [ "$login_state" = absence ]; then
-          install -D --mode 0600 "${device_file}" ${device_directory}/device.json
+        if [ -r "${device_path}" ] && [ "$login_state" = absence ]; then
+          install -D --mode 0600 "${device_path}" ${device_directory}/device.json
           touch ${device_marker}
           echo "mullvad: the declared device was placed"
         fi
       '';
   daemon_start =
-    device_file:
+    device_path:
     writeShellApplication {
       name = "mullvad-daemon-start";
       runtimeInputs = [
@@ -92,14 +91,14 @@ let
           sleep 0.5
         done
       ''
-      + device_placement_text device_file
+      + device_placement_text device_path
       + ''
         exec ${daemon_program} -v --disable-stdout-timestamps
       '';
     };
   daemon_invocation =
-    device_file:
-    process.invocation "${daemon_start device_file}/bin/mullvad-daemon-start" [ ];
+    device_path:
+    process.invocation "${daemon_start device_path}/bin/mullvad-daemon-start" [ ];
   configuration_retry.seconds = 5;
   reconnection_error = cymenixos.error.mismatch.type {
     path = [
@@ -134,7 +133,6 @@ let
   };
   obfuscation_values = {
     automation = "auto";
-    absence = "off";
     wireguard_port = "wireguard-port";
     transmission_control_encapsulation = "udp2tcp";
     shadowsocks = "shadowsocks";
@@ -150,7 +148,7 @@ let
     obfuscation =
       field (type.option (type.enumeration (attrNames obfuscation_values)))
         {
-          default = null;
+          default = "automation";
         };
   };
   reconnection = structure "mullvad reconnection" {
@@ -186,7 +184,8 @@ let
     let
       inherit (stated_tunnel) obfuscation quantum_resistance;
       defense = stated_tunnel.traffic_analysis_defense;
-      obfuscation_value = obfuscation_values.${obfuscation};
+      obfuscation_value =
+        if obfuscation == null then "off" else obfuscation_values.${obfuscation};
       version_6_state = switch_state stated_tunnel.internet_protocol_version_6;
       resistance_state = switch_state quantum_resistance;
       defense_state = switch_state defense;
@@ -195,10 +194,10 @@ let
     [ "${tunnel_setting} ipv6 ${version_6_state}" ]
     ++ optional_line quantum_resistance "${tunnel_setting} quantum-resistant ${resistance_state}"
     ++ optional_line defense "${tunnel_setting} daita ${defense_state}"
-    ++ optional_line obfuscation "mullvad anti-censorship set mode ${obfuscation_value}";
+    ++ [ "mullvad anti-censorship set mode ${obfuscation_value}" ];
   pause_text = cymenixos.process.seconds_text;
   connection_lines =
-    start: stated_reconnection:
+    automation: stated_reconnection:
     let
       reconnection_lines = [
         "mullvad disconnect"
@@ -208,23 +207,41 @@ let
         "mullvad connect"
       ];
     in
-    if start == "automatic" then connect_lines else [ ];
+    if automation then connect_lines else [ ];
+  process_probe = cymenixos.linux.probe {
+    name = "mullvad";
+    expectation = "mullvad-daemon running";
+    text = "pgrep --quiet --full mullvad-daemon";
+  };
 in
 adapter {
   port = ports.flavors.network.virtual_private_network;
   name = "mullvad";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.base.hierarchy
-    ports.system.storage.persistence
+  dependencies.secrets = type.required_map (
+    type.adapter ports.flavors.security.secrets
+  );
+  dependencies.realizations = {
+    name_resolution = type.realizations "name_resolution" channels.name_resolution;
+  };
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "probes"
+    "services"
+    "root"
+    "persistence"
+    "secrets"
   ];
+  required_realizations = [ "root" ];
   settings = structure "mullvad" {
+    account_identifier = field cymenixos.secrets.structures.secret { };
     blocked_content = list_field content_kind;
     lockdown = field type.boolean { default = false; };
     relay = field relay { default = { }; };
     tunnel = field tunnel { default = { }; };
     reconnection = field (type.option reconnection) { default = null; };
-    device_file = field (type.option type.text) { default = null; };
+    device = field (type.option cymenixos.secrets.structures.secret) {
+      default = null;
+    };
   };
   implementation =
     {
@@ -234,29 +251,54 @@ adapter {
       ...
     }:
     let
-      inherit (dependencies) name_resolution;
-      local_network_line = local_network_lines.${node.local_network};
+      secret_reading =
+        setting: name: source:
+        cymenixos.secrets.reading {
+          placements = dependencies.secrets;
+          path = [
+            "adapters"
+            "mullvad"
+            setting
+          ];
+          inherit name source;
+        };
+      account_reading =
+        secret_reading "account_identifier" "mullvad/account_identifier"
+          settings.account_identifier;
+      device_readings = optional (settings.device != null) (
+        secret_reading "device" "mullvad/device" settings.device
+      );
+      account_path = account_reading.path;
+      device_path =
+        if device_readings == [ ] then null else (head device_readings).path;
+      secret_offers = map (reading: reading.offer) (
+        [ account_reading ] ++ device_readings
+      );
+      secret_errors = concatMap (reading: reading.errors) (
+        [ account_reading ] ++ device_readings
+      );
+      resolution_offers = dependencies.realizations.name_resolution;
+      resolution_directory = offer: dirOf offer.value.resolvconf_program;
+      stated_local_network_line = local_network_line node.local_network.access;
       lockdown_state = switch_state settings.lockdown;
-      automatic_start = node.connection.start == "automatic";
+      automatic_start = node.connection.automation;
       setting_lines = concatStringsSep "\n" (
         relay_lines settings.relay
         ++ tunnel_lines settings.tunnel
         ++ [
-          local_network_line
+          stated_local_network_line
           "mullvad dns set default ${blocking_options}"
         ]
-        ++ connection_lines node.connection.start settings.reconnection
+        ++ connection_lines node.connection.automation settings.reconnection
       );
-      early_firewall_step = program_step "mullvad_early_firewall" daemon_program [
+      early_firewall_invocation = invocation daemon_program [
         "--initialize-early-boot-firewall"
-      ] activation_predecessors;
-      start_steps = optional settings.lockdown early_firewall_step;
+      ];
+      start_invocations = optional settings.lockdown early_firewall_invocation;
       blocking_options = concatStringsSep " " (
         map blocking_option settings.blocked_content
       );
-      resolution_directories = optional (name_resolution != null) (
-        dirOf name_resolution.record_program
-      );
+      resolution_directories = map resolution_directory resolution_offers;
       daemon_path = concatStringsSep ":" (
         [ "${iproute2}/bin" ] ++ resolution_directories
       );
@@ -268,7 +310,7 @@ adapter {
           gnused
         ];
         text = ''
-          account="$(cat "${node.account_file}")"
+          account="$(cat "${account_path}")"
           current_account="$(mullvad account get | ${account_filter})"
           if [ "$current_account" != "$account" ]; then
             printf '%s\n' "$account" | mullvad account login
@@ -303,49 +345,59 @@ adapter {
       reconnection_absence = settings.reconnection == null;
     in
     {
-      errors = optional (
-        !(automatic_start || reconnection_absence)
-      ) reconnection_error;
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = [
-            {
-              name = "mullvad_daemon";
-              log.name = "mullvad_daemon";
-              invocation = daemon_invocation settings.device_file // {
-                environment.PATH = daemon_path;
-              };
-            }
-            {
-              name = "mullvad_setup";
-              log.name = "mullvad_setup";
-              invocation = process.invocation setup_program [ ];
-            }
-          ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ mullvad ];
-          privileged_programs = [
-            {
-              path = "/usr/bin/mullvad-exclude";
-              source = "${mullvad}/bin/mullvad-exclude";
-            }
-          ];
-          steps.transition = transition_steps;
-          steps.start = start_steps;
-        })
-        (contribution ports.system.storage.persistence {
-          directories = [
-            {
-              path = device_directory;
-              mode = "0700";
-            }
-            {
-              path = cache_directory;
-              mode = "0755";
-            }
-          ];
-        })
-      ];
+      errors =
+        optional (!(automatic_start || reconnection_absence)) reconnection_error
+        ++ secret_errors;
+      interface.realization = {
+        probes = [ { probes = [ process_probe ]; } ];
+        secrets = [ { secrets = secret_offers; } ];
+        services = [
+          {
+            services = [
+              {
+                name = "mullvad_daemon";
+                log.name = "mullvad_daemon";
+                invocation = daemon_invocation device_path // {
+                  environment.PATH = daemon_path;
+                };
+              }
+              {
+                name = "mullvad_setup";
+                log.name = "mullvad_setup";
+                invocation = process.invocation setup_program [ ];
+              }
+            ];
+          }
+        ];
+        root = [
+          {
+            programs = [ mullvad ];
+            privileged_programs = [
+              {
+                path = "/usr/bin/mullvad-exclude";
+                source = "${mullvad}/bin/mullvad-exclude";
+              }
+            ];
+            phases = {
+              start = start_invocations;
+              transition = transition_invocations;
+            };
+          }
+        ];
+        persistence = [
+          {
+            directories = [
+              {
+                path = device_directory;
+                mode = "0700";
+              }
+              {
+                path = cache_directory;
+                mode = "0755";
+              }
+            ];
+          }
+        ];
+      };
     };
 }

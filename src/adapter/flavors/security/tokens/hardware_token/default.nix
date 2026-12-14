@@ -4,28 +4,21 @@ let
     cardinality
     cost
     port
-    ports
     structure
     type
     ;
-  inherit (ports.flavors.session) desktop;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
+  signature = structure "hardware token signature" {
+    image_program = structure.option_field type.text;
+    file_program = structure.option_field type.text;
+  };
 in
 port {
   adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.machine_marker ];
-  dependencies = {
-    notifications = type.map (type.adapter desktop.notifications);
-    panels = type.map (type.adapter desktop.panel);
-  };
-  settings = structure "hardware token" {
-    notifications = structure.option_field presences;
-  };
   interface = structure "hardware token interface" {
     pkcs11_module = structure.option_field type.text;
+    decryption_program = structure.option_field type.text;
+    signature = structure.field signature { default = { }; };
   };
 }

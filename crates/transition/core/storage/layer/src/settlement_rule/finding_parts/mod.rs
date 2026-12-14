@@ -6,6 +6,7 @@ use crate::consent::Consent;
 use crate::finding::Finding;
 use crate::growth_mode::GrowthMode;
 use crate::layer_state::LayerState;
+use crate::migration_admission::MigrationAdmission;
 use crate::phase::Phase;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Copy)]
@@ -15,6 +16,7 @@ pub struct FindingParts {
     pub finding: Finding,
     pub consent: Consent,
     pub growth_mode: GrowthMode,
+    pub migration_admission: MigrationAdmission,
 }
 
 impl Layer for FindingParts {

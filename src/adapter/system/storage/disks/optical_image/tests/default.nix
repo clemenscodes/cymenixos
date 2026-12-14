@@ -8,13 +8,14 @@ let
       init.adapter = "runit";
     };
     base = {
-      hierarchy.adapter = "linux";
       userland.adapter = "gnu";
       logging.adapter = "svlogd";
     };
+    security.authentication.stack.adapter = "linux_pam";
+    security.secrets.adapter = [ "age" ];
     session.login = {
       adapter = "agetty";
-      terminals = [ "ttyS0" ];
+      adapters.agetty.terminals = [ "ttyS0" ];
     };
     identity.host_name = {
       adapter = "linux";
@@ -43,6 +44,7 @@ let
     }:
     platform.machine {
       system = {
+        platform.adapter = "linux";
         users.adapter = "account_database";
         hardware = {
           disks.system.serial = "cymenixos-medium";
@@ -56,7 +58,7 @@ let
               {
                 bios_boot = {
                   pool = "system";
-                  partition = null;
+                  partition = if pool == "gpt" then "bios_boot" else null;
                 };
               }
             else
@@ -68,9 +70,7 @@ let
           pools.system = {
             adapter = pool;
             disks = roles;
-            partitions = builtins.mapAttrs (
-              _: partition: { type = "0fc63daf-8483-4772-8e79-3d69d8477de4"; } // partition
-            ) partitions;
+            inherit partitions;
           };
           disks.adapter = "optical_image";
         };
@@ -107,11 +107,17 @@ let
           };
           volume_file_systems = { };
           bootloader = interfaces."system.startup.bootloader";
-          hierarchies.console = interfaces."flavors.console.base.hierarchy";
+          kernels.console = interfaces."flavors.console.startup.kernel";
+          initramfs.console = interfaces."flavors.console.startup.initramfs";
           flavors.settings.default_flavor = "console";
         };
       }).errors;
+  bios_boot_partition = {
+    position = 0;
+    size = "1M";
+  };
   root_volume = {
+    bios_boot = bios_boot_partition;
     root = {
       position = 1;
       subpool = {
@@ -128,6 +134,7 @@ let
     };
   };
   gpt_partitions = {
+    bios_boot = bios_boot_partition;
     root = squashfs_root // {
       position = 1;
     };

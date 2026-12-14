@@ -9,7 +9,7 @@ appearance.font_adapter {
   package = packages.dejavu_fonts;
   file = "share/fonts/truetype/DejaVuSerif.ttf";
   features = {
-    ligatures = "absence";
-    icons = "absence";
+    ligatures = false;
+    icons = false;
   };
 }

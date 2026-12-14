@@ -39,10 +39,10 @@ impl LinkName {
         let Some((target, unit)) = instance.split_once(INSTANCE_SEPARATOR) else {
             return &self.text;
         };
-        let number_presence = |text: &str| {
+        let index_presence = |text: &str| {
             !text.is_empty() && text.chars().all(|character| character.is_ascii_digit())
         };
-        if number_presence(target) && number_presence(unit) {
+        if index_presence(target) && index_presence(unit) {
             stem
         } else {
             &self.text

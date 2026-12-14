@@ -4,17 +4,18 @@ The port `system.storage.persistence`: the state of the machine that persists wh
 the root is renewed. Its `location` is the file system it persists to, named by its pool, its
 partition, its volume where the partition is a subpool, and its subvolume where the file system
 has subvolumes. Its `directories` persist on it, each with its path, its mode and its `owner`, none by default, the
-account that owns a directory below its home, such as the checkouts of a person, and its `files`,
+account that owns a directory below its home, such as the checkouts of an account, and its `files`,
 each with its path and its `directory`, whose `mode` is 0755 by default. It reads the file systems
 of the partitions and of the volumes, each under the names of its pool, its partition and its
 volume, to find the mount point of its location.
 
-It also reads the home of every user in every flavor, through a dependency of the place
-`type.reception` on the port `preferences`, and keeps the paths of every home that the roles of
+Its adapter also reads the home of every user in every flavor from the channel `home` of the
+interface `linux`, and keeps the paths of every home that the roles of
 its user name in `persistence.directories` and `persistence.files` on the same location, each a
 path below the home that belongs to its user.
 
-The port receives the `directories` and `files` that other ports persist, such as the state of the
+Its adapter also reads the `directories` and `files` that other adapters persist from the channel
+`persistence`, such as the state of the
 connection of the network, in the same form as its settings.
 
 Its interface states its `installation`: the `probe` and the `creation` of every directory the

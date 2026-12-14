@@ -26,7 +26,9 @@ port {
   settings = structure "clients" {
     default_client = field (type.option type.selection) { default = null; };
     appearance = field cymenixos.appearance.structures.exception { default = { }; };
-    region = field cymenixos.region.structures.exception { default = { }; };
+    region = field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
   };
-  interface = cymenixos.linux.structures.applications.tool_interface;
+  interface = cymenixos.applications.structures.tool_interface;
 }

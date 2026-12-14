@@ -5,8 +5,7 @@ set pgp_use_gpg_agent = yes
 set mbox_type = Maildir
 
 # MTA section
-set sendmail='@submission_program@ -a @address@'
-
+@submission@
 # Sidebar
 set sidebar_visible = @sidebar_visibility@
 set sidebar_short_path = yes

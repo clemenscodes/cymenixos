@@ -1,11 +1,12 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     elemAt
-    filter
     head
     match
     ;
+  inherit (cymenixos.packages.lib) last;
   inherit (cymenixos) filling type;
   node = cymenixos.tree.nodes."flavors/hardware/devices";
   inherit (node.adapters) eudev;
@@ -15,48 +16,45 @@ let
   };
   outcome = devices_outcome { };
   devices_outcome =
-    devices: contributions:
+    devices: device_values:
     eudev.implementation {
       node = filling {
         type = node.port.settings;
         value = devices;
       };
-      inherit settings contributions;
-      dependencies = { };
+      inherit settings;
+      dependencies.realizations.devices = map (value: {
+        path = [ "provider" ];
+        entry_names = { };
+        inherit value;
+      }) device_values;
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
-  receiver_key = contribution: contribution.receiver.key;
-  receiver_match = key: contribution: receiver_key contribution == key;
   received_value =
-    contributions: key:
-    (head (
-      filter (receiver_match "flavors.(flavor).${key}") (outcome contributions)
-      .contributions
-    )).value;
+    device_values: channel:
+    head (outcome device_values).interface.realization.${channel};
   store_parts =
     path: match "/nix/store/[a-z0-9]+-(.*)-[0-9][^/-]*(/.*)?" "${path}";
   package_name = path: head (store_parts path);
   package_file = path: elemAt (store_parts path) 1;
   argument_text = argument: argument.text;
-  step_summary = step: {
-    inherit (step) name;
-    predecessors = step.predecessors or [ ];
-    arguments = map argument_text step.invocation.arguments;
-    program = package_file step.invocation.program;
+  invocation_summary = invocation: {
+    arguments = map argument_text invocation.arguments;
+    program = package_file invocation.program;
   };
+  initramfs_rules = "${cymenixos.packages.eudev}/var/lib/udev/rules.d";
   rules_pattern = "/nix/store/[a-z0-9]+-udev-rules";
-  inherit (received_value [ ] "startup.init") start_steps;
-  initramfs_work = received_value [ ] "startup.initramfs";
-  step_name = step: step.name;
+  start_invocations = (received_value [ ] "services").phases.start;
+  initramfs_work = received_value [ ] "early";
   rules_source =
-    contributions:
+    device_values:
     let
-      hierarchy = received_value contributions "base.hierarchy";
+      root_work = received_value device_values "root";
     in
-    (head hierarchy.configuration_files).source;
+    (head root_work.configuration_files).source;
   keyboard_rule = {
     rules.files = [
       "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-keyboard/70-keyboard.rules"
@@ -104,34 +102,59 @@ let
 in
 [
   {
-    name = "eudev contributes to the hierarchy, the init and the initramfs";
-    outcome =
-      map (contribution: contribution.receiver.key)
-        (outcome [ ]).contributions;
+    name = "eudev offers its realization in the channels root, services and early";
+    outcome = attrNames (outcome [ ]).interface.realization;
     expectation = [
-      "flavors.(flavor).base.hierarchy"
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).startup.initramfs"
+      "early"
+      "root"
+      "services"
     ];
   }
   {
     name = "the initramfs receives the daemon, the trigger and the settlement of eudev";
-    outcome = map step_name initramfs_work.steps.devices;
+    outcome = map invocation_summary initramfs_work.phases.devices;
     expectation = [
-      "device_rule_directory"
-      "device_rules"
-      "device_daemon"
-      "device_trigger"
-      "device_settlement"
+      {
+        arguments = [
+          "--parents"
+          "/etc/udev"
+        ];
+        program = "/bin/mkdir";
+      }
+      {
+        arguments = [
+          "--symbolic"
+          "--no-target-directory"
+          initramfs_rules
+          "/etc/udev/rules.d"
+        ];
+        program = "/bin/ln";
+      }
+      {
+        arguments = [
+          "--daemon"
+          "--resolve-names=never"
+        ];
+        program = "/bin/udevd";
+      }
+      {
+        arguments = [
+          "trigger"
+          "--action=add"
+        ];
+        program = "/bin/udevadm";
+      }
+      {
+        arguments = [ "settle" ];
+        program = "/bin/udevadm";
+      }
     ];
   }
   {
-    name = "the daemon of the initramfs ends once every other early step has run";
-    outcome = map step_summary initramfs_work.steps.completion;
+    name = "the daemon of the initramfs ends once every other early invocation has run";
+    outcome = map invocation_summary initramfs_work.phases.completion;
     expectation = [
       {
-        name = "device_daemon_exit";
-        predecessors = [ ];
         arguments = [
           "control"
           "--exit"
@@ -141,8 +164,8 @@ in
     ];
   }
   {
-    name = "the hierarchy states the groups of the device nodes";
-    outcome = (received_value [ ] "base.hierarchy").groups;
+    name = "the root states the groups of the device nodes";
+    outcome = (received_value [ ] "root").groups;
     expectation = [
       "audio"
       "cdrom"
@@ -164,8 +187,7 @@ in
   }
   {
     name = "a static access makes its accounts members of the groups of its kind";
-    outcome =
-      (received_value [ virtualization_access ] "base.hierarchy").memberships;
+    outcome = (received_value [ virtualization_access ] "root").memberships;
     expectation = [
       {
         group = "kvm";
@@ -185,17 +207,13 @@ in
   }
   {
     name = "the init starts the daemon, then the triggers, then the settlement";
-    outcome = map step_summary start_steps;
+    outcome = map invocation_summary start_invocations;
     expectation = [
       {
-        name = "device_daemon";
-        predecessors = [ ];
         arguments = [ "--daemon" ];
         program = "/bin/udevd";
       }
       {
-        name = "device_trigger";
-        predecessors = [ "device_daemon" ];
         arguments = [
           "trigger"
           "--action=add"
@@ -204,8 +222,6 @@ in
         program = "/bin/udevadm";
       }
       {
-        name = "device_mapper_trigger";
-        predecessors = [ "device_trigger" ];
         arguments = [
           "trigger"
           "--action=change"
@@ -214,8 +230,6 @@ in
         program = "/bin/udevadm";
       }
       {
-        name = "device_settlement";
-        predecessors = [ "device_mapper_trigger" ];
         arguments = [ "settle" ];
         program = "/bin/udevadm";
       }
@@ -223,7 +237,7 @@ in
   }
   {
     name = "the daemon and the triggers come from the package eudev";
-    outcome = map (step: package_name step.invocation.program) start_steps;
+    outcome = map (invocation: package_name invocation.program) start_invocations;
     expectation = [
       "eudev"
       "eudev"
@@ -233,9 +247,7 @@ in
   }
   {
     name = "the rules are one directory at /etc/udev/rules.d";
-    outcome =
-      map (file: file.path)
-        (received_value [ ] "base.hierarchy").configuration_files;
+    outcome = map (file: file.path) (received_value [ ] "root").configuration_files;
     expectation = [ "/etc/udev/rules.d" ];
   }
   {
@@ -244,7 +256,7 @@ in
     expectation = true;
   }
   {
-    name = "a rule file that a port contributes changes the rules";
+    name = "a rule file that a port offers changes the rules";
     outcome = rules_source [ ] != rules_source [ keyboard_rule ];
     expectation = true;
   }
@@ -258,12 +270,12 @@ in
     expectation = true;
   }
   {
-    name = "a package of rules that a port contributes changes the rules";
+    name = "a package of rules that a port offers changes the rules";
     outcome = rules_source [ ] != rules_source [ package_rule ];
     expectation = true;
   }
   {
-    name = "the same contributions yield the same rules";
+    name = "the same offers yield the same rules";
     outcome = rules_source [ keyboard_rule ] == rules_source [ keyboard_rule ];
     expectation = true;
   }
@@ -290,19 +302,13 @@ in
         bounded = devices_outcome {
           settlement.time_bound.milliseconds = 30000;
         } [ ];
-        received =
-          key:
-          (head (filter (receiver_match "flavors.(flavor).${key}") bounded.contributions))
-          .value;
+        received_offer = channel: head bounded.interface.realization.${channel};
         settlement_arguments =
-          steps:
-          map argument_text
-            (head (filter (step: step.name == "device_settlement") steps))
-            .invocation.arguments;
+          invocations: map argument_text (last invocations).arguments;
       in
       {
-        start = settlement_arguments (received "startup.init").start_steps;
-        early = settlement_arguments (received "startup.initramfs").steps.devices;
+        start = settlement_arguments (received_offer "services").phases.start;
+        early = settlement_arguments (received_offer "early").phases.devices;
       };
     expectation = {
       start = [
@@ -322,12 +328,9 @@ in
         machine_rules = devices_outcome {
           rules."70-wake" = ''ACTION=="add", ATTR{power/wakeup}="disabled"'';
         } [ ];
-        hierarchy =
-          (head (
-            filter (receiver_match "flavors.(flavor).base.hierarchy") machine_rules.contributions
-          )).value;
+        root_work = head machine_rules.interface.realization.root;
       in
-      (head hierarchy.configuration_files).source == rules_source [ ];
+      (head root_work.configuration_files).source == rules_source [ ];
     expectation = false;
   }
 ]

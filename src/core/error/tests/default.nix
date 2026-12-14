@@ -158,20 +158,20 @@ in
     expectation = "node_absence";
   }
   {
-    name = "a collision of the notification service names the panel that serves them";
+    name = "a collision of the notification service names the center that serves them";
     outcome = error.description (
       error.collision.notification_service {
         path = [
           "preferences"
           "alice"
-          "notifications"
+          "panel"
         ];
-        key = "flavors.(flavor).session.desktop.panel";
+        key = "flavors.(flavor).session.desktop.notifications";
       }
     );
     expectation =
-      "preferences.alice.notifications: panel of "
-      + "flavors.(flavor).session.desktop.panel already serves the "
+      "preferences.alice.panel: center of "
+      + "flavors.(flavor).session.desktop.notifications already serves the "
       + "notifications";
   }
 ]

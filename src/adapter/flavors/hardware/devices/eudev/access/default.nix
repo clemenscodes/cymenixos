@@ -27,7 +27,7 @@ let
     trusted_platform_module = [ (device_rule resource_manager_match "tss") ];
   };
   rule_group = rule: rule.group;
-  contributed_kind =
+  offered_kind =
     device_kind:
     let
       kind_rule = match: device_rule match device_kind.name;
@@ -36,8 +36,7 @@ let
       inherit (device_kind) name;
       value = map kind_rule device_kind.matches;
     };
-  kind_table =
-    device_kinds: kinds // listToAttrs (map contributed_kind device_kinds);
+  kind_table = device_kinds: kinds // listToAttrs (map offered_kind device_kinds);
   mode_line = rule: ''${rule.match}, GROUP="${rule.group}", MODE="0660"'' + "\n";
   marker_line = marker: rule: ''${rule.match}, TAG+="${marker}"'' + "\n";
   access_kind_name = access: access.kind_name;

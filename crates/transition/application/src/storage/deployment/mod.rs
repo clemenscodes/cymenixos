@@ -5,7 +5,7 @@ use domain_driven_design_core::layer::ApplicationLayer;
 use domain_driven_design_core::layer::Layer;
 use domain_driven_design_core::query::SynchronousQueryHandler;
 use transition_core_generation::cost::Cost;
-use transition_core_storage_plan::plan_verdict::PlanVerdict;
+use transition_core_storage_report::report_verdict::ReportVerdict;
 
 use crate::Error;
 use crate::storage::composition::StorageComposition;
@@ -59,13 +59,13 @@ impl<C: StorageComposition> Deployment<C> {
             key_choice: KeyChoice::default(),
             consents: Vec::new(),
         };
-        let plan = self.storage.resolve_query(request)?;
-        match plan.verdict() {
-            PlanVerdict::Agreement => Ok(()),
-            PlanVerdict::Migration => Err(Error::StorageMigrationPending),
-            PlanVerdict::Change | PlanVerdict::Lock => Err(Error::StorageDifference),
-            PlanVerdict::Contradiction => {
-                let serials = plan
+        let storage_report = self.storage.resolve_query(request)?;
+        match storage_report.verdict() {
+            ReportVerdict::Agreement => Ok(()),
+            ReportVerdict::Migration => Err(Error::StorageMigrationPending),
+            ReportVerdict::Change | ReportVerdict::Lock => Err(Error::StorageDifference),
+            ReportVerdict::Contradiction => {
+                let serials = storage_report
                     .contradicting_serials()
                     .iter()
                     .map(ToString::to_string)

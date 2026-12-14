@@ -1,17 +1,19 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names;
   default_assembly = instance {
     applications.chat.clients.adapter = [ "fractal" ];
     key = "chat.clients.adapters.fractal";
   };
-  inherit (default_assembly) contributions interface;
-  persistent_paths = contribution.values [
+  inherit (default_assembly) interface;
+  homes = default_assembly.realization.home;
+  persistent_paths = cymenixos.linux.field_values [
     "persistence"
     "directories"
-  ] contributions;
+  ] homes;
 in
 [
   {
@@ -21,7 +23,7 @@ in
   }
   {
     name = "fractal installs fractal for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "fractal" ];
   }
   {
@@ -32,12 +34,24 @@ in
   {
     name = "fractal names its command, desktop entry and links";
     outcome = interface;
-    expectation.application = {
-      command = "fractal";
-      desktop_entry = "org.gnome.Fractal.desktop";
-      window_class = "org.gnome.Fractal";
-      media_types = [ ];
+    expectation = {
+      aliases = { };
+      application = {
+        command = "fractal";
+        media_types = [ ];
+      };
     };
+  }
+  {
+    name = "fractal offers Linux its desktop entry and the class of its window";
+    outcome = default_assembly.realization.applications;
+    expectation = [
+      {
+        command = "fractal";
+        desktop_entry = "org.gnome.Fractal.desktop";
+        window_class = "org.gnome.Fractal";
+      }
+    ];
   }
   {
     name = "the package of fractal is the program of its user";
@@ -49,7 +63,7 @@ in
             adapters.fractal.package = cymenixos.packages.element-desktop;
           };
           key = "chat.clients.adapters.fractal";
-        }).contributions;
+        }).realization.home;
     expectation = [ "element-desktop" ];
   }
 ]

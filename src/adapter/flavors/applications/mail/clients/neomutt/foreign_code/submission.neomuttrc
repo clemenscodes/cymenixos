@@ -1,0 +1,1 @@
+set sendmail='@submission_program@ -a @address@'

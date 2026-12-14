@@ -1,0 +1,54 @@
+# PKCS#11
+
+The adapter `pkcs11` of the port `SecretDecryption` of `transition_application`: a file of age,
+encrypted for the keys of age in the slots of PIV of the cards of the owner, such as the copy of
+the passphrase of the disks of a machine its declaration names, decrypted with whichever card of the
+account answers first, plugged into this machine or into any machine that forwards its card here. The
+secret is the content of the file, byte for byte.
+
+It decrypts the stanza `piv-p256` of `age-plugin-yubikey` itself, without the plugin and without
+PC/SC: the stanza names the tag of the recipient, the first four bytes of the SHA-256 of its
+compressed point, and the compressed point of an ephemeral key. The card derives the shared secret
+of its key and that point through `C_DeriveKey` with `CKM_ECDH1_DERIVE`, HKDF with SHA-256, the
+ephemeral point and the recipient as the salt and `piv-p256` as the label derives the key that
+unwraps the file key with ChaCha20-Poly1305, and the crate `age` decrypts the rest of the file with
+that file key, armored or not. A test decrypts a file that the real plugin encrypted for a key whose
+scalar the test knows.
+
+A file of `sops` in JSON is no file of age: its metadata `sops.age` names, for every recipient,
+the key of the document as a file of age of its own in `enc`, and the adapter tries each of them
+with the key of the card, so it yields the key of the document, 32 bytes, which the adapter `sops`
+of the port `SecretExtraction` opens the values with. The reach `Identity` decrypts a file of either
+kind with the keys of age of a file of identities in place of a card, for a machine without one,
+such as a gate. Every secret is bytes, so a key that is no text passes unchanged.
+
+Every card races, as the signature of the boot does: the card plugged in here through the module
+that `PKCS11_MODULE` names, `libykcs11` of yubico-piv-tool, and every card forwarded below
+`$XDG_RUNTIME_DIR/p11-kit-remote/<machine>/pkcs11` through the module that `PKCS11_CLIENT_MODULE`
+names, `p11-kit-client.so`, each in a worker of its own, the program itself as `cymenixos card
+decryption <file> --place <place>`, where the place is `here` or the name of the machine, since
+p11-kit reads the socket of its server from `P11_KIT_SERVER_ADDRESS` once per process. A worker
+finds the key whose tag the file names among the public keys of every token without a PIN, so a
+machine whose card keeps no such key ends without a prompt. Only then it asks for the PIV PIN,
+through the port `PassphraseSource` with `CARD_AGENT_SOCKET` set to the agent of GnuPG of the
+machine of the card, `$XDG_RUNTIME_DIR/gnupg/S.gpg-agent` for the card here and
+`$XDG_RUNTIME_DIR/gnupg-remote/<machine>/S.gpg-agent` for a forwarded one, so the prompt appears on
+the screen next to the card, logs in, and lets the card derive, which asks for its touch. A card
+that times out waiting for its touch fails the derivation with `CKR_FUNCTION_FAILED` after the
+prompt; its worker prompts again and asks the same card up to three more times before the card
+fails, so a touch that came too late does not end the race of that card. Every worker writes its messages to a pipe, and the client prints each of
+them as a whole line as soon as the line is complete, so the messages of the workers never run
+into each other while the request for a touch still appears at once. The first
+worker that prints the secret wins; every other worker runs in a process group of its own, which
+then receives `SIGTERM`, so its request for the PIN ends and the agent closes its prompt. Where no
+worker decrypts, the error names every place that raced.
+
+The recipients of the cards come from the same places. In the race, every place runs a worker,
+`cymenixos card recipients --place <place>`, and every worker opens its card read-only, without a
+PIN, and prints a line `<serial> <recipient>` for every public key of elliptic curve in a retired
+slot of PIV, whose identifier of PKCS#11 is 5 to 24, the slots of `age-plugin-yubikey`. The
+recipient is the compressed point of that key in Bech32 after `age1yubikey`, and the serial is
+that of the token. The race waits for every worker, prints the messages of each worker
+once it ends, notes a place whose socket answers without a token as `cymenixos: <place>: no card`,
+which is no error, notes every place whose worker fails, and keeps every recipient once. With an identity file, the recipients are the public keys of its
+identities, each with the serial `identity`.

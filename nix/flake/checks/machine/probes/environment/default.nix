@@ -18,16 +18,15 @@ let
     "list-sessions"
   ];
   inherit (emulation)
-    report_invocation
+    login_service_wait
+    probe_step
+    probe_summary
     rest_invocation
-    retried_step
-    successor_step
     ;
   machine_socket = "unix:/tmp/carol-machine";
   account_socket = "unix:/tmp/carol-account";
   kitty_path = "/home/carol/.config/kitty/kitty.conf";
   search_path = "/home/carol/.config/ripgrep/ripgreprc";
-  report_text = text: report_invocation "probe: ${text}";
   machine_text = "machine home in session of carol";
   switch_text = "home of carol switched without privilege";
   account_text = "own home in new session of carol";
@@ -158,33 +157,29 @@ let
   account_session_invocation = carol_invocation account_session_command;
   switch_invocation = carol_invocation switch_command;
   rollback_invocation = carol_invocation rollback_command;
-  machine_report = report_text machine_text;
-  switch_report = report_text switch_text;
-  account_report = report_text account_text;
-  rollback_report = report_text rollback_text;
-  success_report = report_text success_text;
-  probe_steps = [
-    (successor_step "registration" registration_invocation [ ])
-    (retried_step "daemon" socket_probe [ "registration" ])
-    (retried_step "login_service" login_service_probe [ ])
-    (retried_step "machine_session" machine_session_invocation [ "login_service" ])
-    (successor_step "machine_report" machine_report [ "machine_session" ])
-    (successor_step "switch" switch_invocation [
-      "daemon"
-      "machine_report"
-    ])
-    (successor_step "switch_report" switch_report [ "switch" ])
-    (successor_step "account_session" account_session_invocation [
-      "switch_report"
-    ])
-    (successor_step "account_report" account_report [ "account_session" ])
-    (successor_step "rollback" rollback_invocation [ "account_report" ])
-    (successor_step "rollback_report" rollback_report [ "rollback" ])
-    (retried_step "session_end" session_end_invocation [ "rollback_report" ])
-    (successor_step "rollback_session" machine_session_invocation [
-      "session_end"
-    ])
-    (successor_step "success_report" success_report [ "rollback_session" ])
+  ledger = "/run/environment-probe-failures";
+  step =
+    invocation: expectation: retry_bound:
+    probe_step {
+      inherit
+        ledger
+        invocation
+        expectation
+        retry_bound
+        ;
+    };
+  probe_invocations = [
+    (step registration_invocation "home of carol registered in the store" 0)
+    (step socket_probe "socket of the store ready" 15000)
+    (step login_service_wait "login service on the bus" 15000)
+    (step login_service_probe "sessions of the login service listed" 0)
+    (step machine_session_invocation machine_text 15000)
+    (step switch_invocation switch_text 0)
+    (step account_session_invocation account_text 0)
+    (step rollback_invocation rollback_text 0)
+    (step session_end_invocation "session of carol ended" 15000)
+    (step machine_session_invocation success_text 0)
+    (probe_summary ledger)
   ];
 in
 {
@@ -196,9 +191,9 @@ in
     success_text
   ];
   program = {
-    adapter = "plan";
+    adapter = "shell";
     output = "console";
-    steps = probe_steps;
+    invocations = probe_invocations;
     handoff = rest_invocation;
     rescue = rest_invocation;
   };

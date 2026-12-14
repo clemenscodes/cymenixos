@@ -1,14 +1,34 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
-  inherit (builtins) attrNames;
   inherit (cymenixos)
-    contribution
     type
     ;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        structure: values:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) values;
+      shell_structure = cymenixos.linux.structures.channels.shell;
+      home_structure = cymenixos.linux.structures.channels.home;
+    in
+    channel_values shell_structure (realization.shell or [ ])
+    ++ channel_values home_structure realization.home;
   inherit (fixture)
     instance
     shell_work
+    shell_languages
     program_names
     entry_paths
     file_source
@@ -31,14 +51,14 @@ let
   adapter =
     cymenixos.tree.nodes."flavors/session/shell/project_variables".adapters.direnv;
   stated_direnv = direnv_instance {
-    environment_difference = "concealment";
+    environment_difference = false;
     warning.timeout.milliseconds = 360000000;
     nix_extension = nix-direnv;
   };
   configuration_source =
-    outcome: file_source ".config/direnv/direnv.toml" outcome.contributions;
-  inherit (direnv) contributions;
-  work = shell_work contributions;
+    outcome: file_source ".config/direnv/direnv.toml" (offered_values outcome);
+  realization_values = offered_values direnv;
+  work = shell_work realization_values;
 in
 [
   {
@@ -48,12 +68,12 @@ in
   }
   {
     name = "direnv places its configuration alone in the home by default";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" realization_values;
     expectation = [ ".config/direnv/direnv.toml" ];
   }
   {
     name = "direnv installs direnv alone for its user by default";
-    outcome = program_names contributions;
+    outcome = program_names realization_values;
     expectation = [ "direnv" ];
   }
   {
@@ -64,8 +84,8 @@ in
   {
     name = "a stated extension of nix places its library and its program in the home";
     outcome = {
-      files = entry_paths "files" stated_direnv.contributions;
-      programs = program_names stated_direnv.contributions;
+      files = entry_paths "files" (offered_values stated_direnv);
+      programs = program_names (offered_values stated_direnv);
     };
     expectation = {
       files = [
@@ -88,7 +108,7 @@ in
     ''}";
   }
   {
-    name = "a difference of the environment direnv does not know is refused";
+    name = "the difference of the environment is a boolean, never a text";
     outcome = map (stated_error: stated_error.variant) (
       type.errors {
         type = adapter.settings;
@@ -99,15 +119,15 @@ in
   }
   {
     name = "direnv keeps the directory of its allowances across a boot";
-    outcome = contribution.values [
+    outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] contributions;
+    ] realization_values;
     expectation = [ ".local/share/direnv" ];
   }
   {
     name = "direnv hooks into the body of the initialization of zsh";
-    outcome = attrNames work.initialization.body;
-    expectation = [ "zsh" ];
+    outcome = shell_languages work.initialization.body;
+    expectation = [ "z_shell" ];
   }
 ]

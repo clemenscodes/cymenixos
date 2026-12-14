@@ -5,7 +5,6 @@ let
   inherit (lib) optional;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -14,11 +13,6 @@ let
   inherit (structure) field;
   inherit (cymenixos.process.structures) duration;
   inherit (ports.flavors.session) shell;
-  inherit (ports) preferences;
-  difference_states = type.enumeration [
-    "display"
-    "concealment"
-  ];
   warning = structure "direnv warning" {
     timeout = field (type.option duration) { default = null; };
   };
@@ -30,7 +24,7 @@ let
     let
       inherit (settings.warning) timeout;
       concealment_lines = optional (
-        settings.environment_difference == "concealment"
+        !settings.environment_difference
       ) "hide_env_diff = true";
       timeout_lines = optional (
         timeout != null
@@ -54,13 +48,14 @@ in
 adapter {
   port = shell.project_variables;
   name = "direnv";
-  receivers = [
-    shell
-    preferences
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "shell"
+    "home"
   ];
   settings = structure "direnv" {
     package = field type.derivation { default = packages.direnv; };
-    environment_difference = field difference_states { default = "display"; };
+    environment_difference = field type.boolean { default = true; };
     warning = field warning { default = { }; };
     nix_extension = field (type.option type.derivation) { default = null; };
   };
@@ -76,19 +71,21 @@ adapter {
       configuration = writeText "direnv.toml" (configuration_text settings);
     in
     {
-      contributions = [
-        (contribution shell { initialization.body.zsh = initialization; })
-        (contribution preferences {
-          programs = [ direnv ] ++ extensions;
-          persistence.directories = [ ".local/share/direnv" ];
-          files = [
-            {
-              path = ".config/direnv/direnv.toml";
-              source = "${configuration}";
-            }
-          ]
-          ++ map library_file extensions;
-        })
-      ];
+      interface.realization = {
+        shell = [ { initialization.body.z_shell = initialization; } ];
+        home = [
+          {
+            programs = [ direnv ] ++ extensions;
+            persistence.directories = [ ".local/share/direnv" ];
+            files = [
+              {
+                path = ".config/direnv/direnv.toml";
+                source = "${configuration}";
+              }
+            ]
+            ++ map library_file extensions;
+          }
+        ];
+      };
     };
 }

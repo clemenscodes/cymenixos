@@ -90,7 +90,7 @@ impl fmt::Display for Grant {
             Some(role_name) => format!("role {role_name}"),
             None => match principal {
                 Principal::Account { .. } => "own grant".to_owned(),
-                Principal::ServiceIdentity { .. } => "service need".to_owned(),
+                Principal::ServiceAccount { .. } => "service need".to_owned(),
             },
         };
         write!(formatter, "{principal}: {permission_list}, {basis}")?;
@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn the_need_of_a_service_reads_as_a_need() {
-        let principal = Principal::ServiceIdentity {
+        let principal = Principal::ServiceAccount {
             name: "mpd".to_owned(),
         };
         let role_name = None;
@@ -163,7 +163,7 @@ mod tests {
 
         let text = grant.to_string();
 
-        assert!(text.starts_with("service identity mpd: audio.use, service need"));
+        assert!(text.starts_with("service account mpd: audio.use, service need"));
     }
 
     #[test]

@@ -214,11 +214,6 @@ adapter {
     {
       interface = {
         name = "Catppuccin ${flavor_titles.${flavor}}";
-        identity = {
-          family = "catppuccin";
-          variant = flavor;
-          inherit accent;
-        };
         inherit (node) shape;
         inherit mode palette;
       };

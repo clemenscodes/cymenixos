@@ -14,22 +14,27 @@ signer_processes=()
 trap 'if [ "${#signer_processes[@]}" -gt 0 ]; then kill "${signer_processes[@]}"; fi
 rm --recursive --force "$work_directory"' EXIT
 cat > "$work_directory/payload"
-declare -A agent_of_process
+declare -A process_agents
 gpg "${gpg_arguments[@]}" < "$work_directory/payload" > "$work_directory/local.out" \
   2> "$work_directory/local.err" &
 signer_processes+=("$!")
-agent_of_process[$!]=local
+process_agents[$!]=local
 for agent_name in "${agent_names[@]}"; do
   agent_home="/run/user/$(id -u)/gnupg-remote/$agent_name"
   agent_socket=$(GNUPGHOME="$agent_home" gpgconf --list-dirs agent-socket)
   if [ ! -S "$agent_socket" ]; then
     continue
   fi
+  agent_status=0
   agent_reply=$(GNUPGHOME="$agent_home" timeout 3 \
-    gpg-connect-agent --no-autostart "GETINFO version" /bye < /dev/null 2>&1) || :
+    gpg-connect-agent --no-autostart "GETINFO version" /bye < /dev/null 2>&1) ||
+    agent_status=$?
   case "$agent_reply" in
     *"D "*) ;;
-    *) continue ;;
+    *)
+      echo "gpg-signature: agent $agent_name unreachable, status $agent_status: $agent_reply" >&2
+      continue
+      ;;
   esac
   for key_file in "${key_files[@]}"; do
     GNUPGHOME="$agent_home" gpg --batch --quiet --no-autostart --import "$key_file"
@@ -38,13 +43,13 @@ for agent_name in "${agent_names[@]}"; do
     < "$work_directory/payload" > "$work_directory/$agent_name.out" \
     2> "$work_directory/$agent_name.err" &
   signer_processes+=("$!")
-  agent_of_process[$!]=$agent_name
+  process_agents[$!]=$agent_name
 done
 signer_status=1
 while [ "${#signer_processes[@]}" -gt 0 ]; do
   finished_process=""
   if wait -n -p finished_process "${signer_processes[@]}"; then
-    winner=${agent_of_process[$finished_process]}
+    winner=${process_agents[$finished_process]}
     remaining_processes=()
     for signer_process in "${signer_processes[@]}"; do
       if [ "$signer_process" != "$finished_process" ]; then
@@ -57,7 +62,7 @@ while [ "${#signer_processes[@]}" -gt 0 ]; do
     exit 0
   else
     signer_status=$?
-    loser=${agent_of_process[$finished_process]}
+    loser=${process_agents[$finished_process]}
     remaining_processes=()
     for signer_process in "${signer_processes[@]}"; do
       if [ "$signer_process" != "$finished_process" ]; then

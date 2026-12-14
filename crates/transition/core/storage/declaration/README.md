@@ -21,7 +21,10 @@ name of a program that an adapter of the command line runs, so the decisions sta
 format.
 
 The `Unlocking` states the `KeySource`, the path of the key file of its factor in the root, and its
-`Overhead`, the bytes its header takes at the end of a partition it encrypts in place. The
+`Overhead`, the bytes its header takes at the end of a partition it encrypts in place. Its
+`Enrollment` names the `Card`s of the unlocking and its `PassphraseSecret`, none or the `source`,
+the `name` and the `decryption` of the secret of the passphrase, a `Tool` that prints the
+passphrase when a deployment runs it with the source and the name. The
 `BootCode` names its `DiskCode`, the program that writes the code of the bootloader for the BIOS
 with the pool and the BIOS boot partition it fills, none where the code lives in the gap of a
 table of MBR, its `SystemCode`, the tree of the EFI system partition with the pool and the partition

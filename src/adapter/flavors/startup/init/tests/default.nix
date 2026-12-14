@@ -3,7 +3,8 @@ let
   inherit (builtins) attrNames;
   inherit (cymenixos) filling type;
   inherit (cymenixos.tree.ports.flavors.startup) init;
-  inherit (init.dependencies) logging;
+  runit = cymenixos.tree.nodes."flavors/startup/init".adapters.runit;
+  inherit (runit.dependencies) logging;
   settings_errors =
     value:
     map (entry: entry.variant) (
@@ -24,8 +25,8 @@ in
 [
   {
     name = "every flavor requires an init";
-    outcome = init.presence.name;
-    expectation = "requirement";
+    outcome = init.adapters.name;
+    expectation = "required";
   }
   {
     name = "replacing the init costs a reboot";
@@ -33,36 +34,84 @@ in
     expectation = "reboot";
   }
   {
-    name = "the init depends on the logging of its flavor where there is one";
+    name =
+      "the init depends on no port, and runit on the logging of its flavor where there is one,"
+      + " on its userland and on the realizations of the channels bootloader, logging, root,"
+      + " services and userland";
     outcome = {
-      names = attrNames init.dependencies;
-      inherit (logging) variant;
-      port = logging.element.port.key;
+      port_names = attrNames init.dependencies;
+      adapter_names = attrNames runit.dependencies;
+      channels = attrNames runit.dependencies.realizations;
+      logging = {
+        inherit (logging) variant;
+        port = logging.element.port.key;
+      };
     };
     expectation = {
-      names = [ "logging" ];
-      variant = "option";
-      port = "flavors.(flavor).base.logging";
+      port_names = [ ];
+      adapter_names = [
+        "logging"
+        "realizations"
+        "userland"
+      ];
+      channels = [
+        "bootloader"
+        "logging"
+        "root"
+        "services"
+        "userland"
+      ];
+      logging = {
+        variant = "option";
+        port = "flavors.(flavor).base.logging";
+      };
     };
   }
   {
-    name = "an interface with a program conforms";
-    outcome = interface_errors { program = "/usr/bin/init"; };
+    name = "an interface with a program and the entries of its generation conforms";
+    outcome = interface_errors {
+      program = "/usr/bin/init";
+      generation_entries = [ ];
+    };
+    expectation = [ ];
+  }
+  {
+    name = "an interface states no probe of the kernel restart by default";
+    outcome =
+      (cymenixos.filling {
+        type = init.interface;
+        value = {
+          program = "/usr/bin/init";
+          generation_entries = [ ];
+        };
+      }).kernel_restart_probe;
+    expectation = null;
+  }
+  {
+    name = "an interface with a probe of the kernel restart conforms";
+    outcome = interface_errors {
+      program = "/usr/bin/init";
+      kernel_restart_probe = "/usr/bin/kernel-restart-probe";
+      generation_entries = [ ];
+    };
     expectation = [ ];
   }
   {
     name = "an interface without its program misses a field";
-    outcome = interface_errors { };
+    outcome = interface_errors { generation_entries = [ ]; };
     expectation = [ "field_absence" ];
   }
   {
     name = "a program that is a list is no text";
-    outcome = interface_errors { program = [ "init" ]; };
+    outcome = interface_errors {
+      program = [ "init" ];
+      generation_entries = [ ];
+    };
     expectation = [ "type_mismatch" ];
   }
   {
     name =
-      "the init restarts a service without a delay of its own, checks a dependency once"
+      "the init restarts a service without a delay of its own, waits ten seconds for a dependency"
       + " and ends every process two seconds after the signal TERM by default";
     outcome = filling {
       type = init.settings;
@@ -71,7 +120,10 @@ in
     expectation = {
       services = {
         restart.delay = null;
-        readiness.retry = null;
+        readiness.retry = {
+          interval.milliseconds = 100;
+          time_bound.milliseconds = 10000;
+        };
       };
       shutdown.termination.delay.milliseconds = 2000;
     };

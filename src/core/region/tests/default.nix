@@ -21,12 +21,11 @@ in
   {
     name = "an exception of the region leaves every field out by default";
     outcome = {
-      inherit (empty_exception) presence time_zone fallback_languages;
+      inherit (empty_exception) time_zone fallback_languages;
       inherit (empty_exception.clock) hour_cycle patterns;
       inherit (empty_exception.language) tag;
     };
     expectation = {
-      presence = null;
       time_zone = null;
       fallback_languages = null;
       hour_cycle = null;
@@ -43,9 +42,9 @@ in
     expectation = [ ];
   }
   {
-    name = "an exception declines the region by its absence";
+    name = "an exception knows no field presence, since a declined region is null";
     outcome = exception_errors { presence = "absence"; };
-    expectation = [ ];
+    expectation = [ "field_excess" ];
   }
   {
     name = "an exception states the cycle of the hours of the clock";
@@ -118,18 +117,17 @@ in
         };
       in
       {
-        inherit (filled) presence language_tag paper;
+        inherit (filled) language_tag paper;
         time_format = filled.formats.time;
       };
     expectation = {
-      presence = null;
       language_tag = null;
       paper = null;
       time_format = null;
     };
   }
   {
-    name = "an exception declines the locale or the time zone by its absence";
+    name = "an exception of the locale or the time zone knows no field presence";
     outcome =
       map (structure_value: errors structure_value { presence = "absence"; })
         [
@@ -137,8 +135,8 @@ in
           structures.time_zone_exception
         ];
     expectation = [
-      [ ]
-      [ ]
+      [ "field_excess" ]
+      [ "field_excess" ]
     ];
   }
   {

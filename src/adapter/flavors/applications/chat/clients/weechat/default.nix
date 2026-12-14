@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -16,23 +15,32 @@ let
     optionalString (time != null) "/set weechat.look.buffer_time_format ${time}";
   inherit (structure) field option_field;
   inherit (cymenixos.process) invocation;
-  inherit (ports) preferences;
   inherit (ports.flavors.applications.chat) clients;
   session = structure "weechat session" {
     name = option_field type.text;
   };
+  command = "weechat";
 in
 adapter {
   port = clients;
   name = "weechat";
-  receivers = [ preferences ];
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    region = type.option (type.adapter ports.flavors.region);
+  };
   settings = structure "weechat" {
+    region = field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
     scripts = field (type.list type.derivation) { default = [ ]; };
     session = field session { default = { }; };
   };
   implementation =
     {
-      node,
       settings,
       dependencies,
       ...
@@ -41,7 +49,7 @@ adapter {
       region_concern = cymenixos.concern {
         port = ports.flavors.region;
         interface = dependencies.region;
-        exception = node.region;
+        exception = settings.region;
         path = [ "region" ];
       };
       region = region_concern.value;
@@ -68,22 +76,27 @@ adapter {
     {
       inherit (region_concern) errors;
       interface.application = {
-        command = "weechat";
-        desktop_entry = "weechat.desktop";
+        inherit command;
         media_types = [
           "x-scheme-handler/irc"
           "x-scheme-handler/ircs"
         ];
       };
-      contributions = [
-        (contribution preferences {
-          programs = [ package ] ++ optional session_presence screen;
-          session.services.login = optionals session_presence [ session_service ];
-          persistence.directories = [
-            ".config/weechat"
-            ".local/share/weechat"
-          ];
-        })
-      ];
+      interface.realization = {
+        applications = {
+          inherit command;
+          desktop_entry = "weechat.desktop";
+        };
+        home = [
+          {
+            programs = [ package ] ++ optional session_presence screen;
+            session.services.login = optionals session_presence [ session_service ];
+            persistence.directories = [
+              ".config/weechat"
+              ".local/share/weechat"
+            ];
+          }
+        ];
+      };
     };
 }

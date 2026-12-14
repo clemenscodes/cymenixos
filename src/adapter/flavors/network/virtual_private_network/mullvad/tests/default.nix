@@ -1,6 +1,7 @@
-{ cymenixos, ... }:
+{ cymenixos, fixture }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
     concatStringsSep
     elem
@@ -21,11 +22,12 @@ let
   mullvad_package = packages.mullvad;
   node_path = "flavors/network/virtual_private_network";
   mullvad = cymenixos.tree.nodes.${node_path}.adapters.mullvad;
+  account.account_identifier = fixture.secret;
   filled_settings = filling {
     type = mullvad.settings;
-    value = { };
+    value = account;
   };
-  settings_errors =
+  bare_errors =
     value:
     map (stated_error: stated_error.variant) (
       type.errors {
@@ -33,18 +35,18 @@ let
         inherit value;
       }
     );
+  settings_errors = value: bare_errors (account // value);
   node = {
-    account_file = "/run/secrets/account";
-    local_network = "isolation";
-    connection.start = "manual";
+    local_network.access = false;
+    connection.automation = false;
   };
   implementation_outcome =
     stated_node: name_resolution:
     mullvad.implementation {
       node = stated_node;
       settings = filled_settings;
-      dependencies = { inherit name_resolution; };
-      contributions = [ ];
+      dependencies.realizations = { inherit name_resolution; };
+      dependencies.secrets = fixture.secret_placements;
       collection = { };
       entries = { };
       manifest = { };
@@ -56,22 +58,37 @@ let
     settings = filled_settings // {
       lockdown = true;
     };
-    dependencies.name_resolution = null;
-    contributions = [ ];
+    dependencies.realizations.name_resolution = [ ];
+    dependencies.secrets = fixture.secret_placements;
     collection = { };
     entries = { };
     manifest = { };
     context = { };
   };
-  isolated = implementation null;
-  device_file = "/run/secrets/device";
+  isolated_outcome = implementation [ ];
   declared_device = mullvad.implementation {
     inherit node;
-    settings = filled_settings // {
-      inherit device_file;
+    settings = filling {
+      type = mullvad.settings;
+      value = account // {
+        device = fixture.secret;
+      };
     };
-    dependencies.name_resolution = null;
-    contributions = [ ];
+    dependencies.realizations.name_resolution = [ ];
+    dependencies.secrets = fixture.secret_placements;
+    collection = { };
+    entries = { };
+    manifest = { };
+    context = { };
+  };
+  unclaimed_account = mullvad.implementation {
+    inherit node;
+    settings = filling {
+      type = mullvad.settings;
+      value.account_identifier = fixture.unclaimed_secret;
+    };
+    dependencies.realizations.name_resolution = [ ];
+    dependencies.secrets = fixture.secret_placements;
     collection = { };
     entries = { };
     manifest = { };
@@ -93,8 +110,8 @@ let
       if [ -e "$device_state" ] && grep -q logged_in "$device_state"; then
         login_state=presence
       fi
-      if [ -r "/run/secrets/device" ] && [ "$login_state" = absence ]; then
-        install -D --mode 0600 "/run/secrets/device" /etc/mullvad-vpn/device.json
+      if [ -r "/run/secrets/mullvad/device" ] && [ "$login_state" = absence ]; then
+        install -D --mode 0600 "/run/secrets/mullvad/device" /etc/mullvad-vpn/device.json
         touch /run/mullvad-vpn-device-placed
         echo "mullvad: the declared device was placed"
       fi
@@ -118,10 +135,10 @@ let
         node = stated_node;
         settings = filling {
           type = mullvad.settings;
-          value = stated_settings;
+          value = account // stated_settings;
         };
-        dependencies.name_resolution = null;
-        contributions = [ ];
+        dependencies.realizations.name_resolution = [ ];
+        dependencies.secrets = fixture.secret_placements;
         collection = { };
         entries = { };
         manifest = { };
@@ -149,10 +166,12 @@ let
         node = stated_node;
         settings = filling {
           type = mullvad.settings;
-          value.reconnection = { };
+          value = account // {
+            reconnection = { };
+          };
         };
-        dependencies.name_resolution = null;
-        contributions = [ ];
+        dependencies.realizations.name_resolution = [ ];
+        dependencies.secrets = fixture.secret_placements;
         collection = { };
         entries = { };
         manifest = { };
@@ -161,23 +180,17 @@ let
     in
     map (stated_error: stated_error.variant) outcome.errors;
   automatic_node = node // {
-    connection.start = "automatic";
+    connection.automation = true;
   };
-  resolved = implementation {
-    record_program = "/nix/store/hash-openresolv/bin/resolvconf";
-  };
-  receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  receiver_contribution =
-    outcome: receiver:
-    let
-      receiver_presence = contribution: receiver_name contribution == receiver;
-    in
-    (head (filter receiver_presence outcome.contributions)).value;
-  services =
-    outcome: (receiver_contribution outcome "flavors.startup.init").services;
+  resolved_outcome = implementation [
+    { value.resolvconf_program = "/nix/store/hash-openresolv/bin/resolvconf"; }
+  ];
+  realization_value =
+    outcome: channel: head outcome.interface.realization.${channel};
+  services = outcome: (realization_value outcome "services").services;
   daemon = outcome: head (services outcome);
   setup = outcome: elemAt (services outcome) 1;
-  hierarchy = outcome: receiver_contribution outcome "flavors.base.hierarchy";
+  root_work = outcome: realization_value outcome "root";
   search_path = outcome: (daemon outcome).invocation.environment.PATH;
   isolated_pattern = "/nix/store/[^:]*-iproute2-[^:]*/bin";
   resolved_pattern = "${isolated_pattern}:/nix/store/hash-openresolv/bin";
@@ -185,6 +198,55 @@ let
   program_path = program: program.path;
 in
 [
+  {
+    name = "the account number and the device of a mullvad are its secrets";
+    outcome = (realization_value declared_device "secrets").secrets;
+    expectation = [
+      {
+        name = "mullvad/account_identifier";
+        source = "${fixture.secret}";
+        owner = null;
+      }
+      {
+        name = "mullvad/device";
+        source = "${fixture.secret}";
+        owner = null;
+      }
+    ];
+  }
+  {
+    name = "an account number that no adapter of the secrets claims is an error at its setting";
+    outcome = map (stated_error: stated_error.path) unclaimed_account.errors;
+    expectation = [
+      [
+        "adapters"
+        "mullvad"
+        "account_identifier"
+      ]
+    ];
+  }
+  {
+    name = "a mullvad names the secret of its account number";
+    outcome = filled_settings.account_identifier;
+    expectation = "${fixture.secret}";
+  }
+  {
+    name = "a mullvad without the secret of its account number misses a field";
+    outcome = bare_errors { };
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "a secret of the account number that is a number is refused";
+    outcome = settings_errors { account_identifier = 1; };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the setup of a mullvad reads the account number from its placed secret";
+    outcome = elem ''account="$(cat "/run/secrets/mullvad/account_identifier")"'' (
+      setup_lines node { }
+    );
+    expectation = true;
+  }
   {
     name = "a mullvad blocks nothing by default";
     outcome = filled_settings.blocked_content;
@@ -210,14 +272,14 @@ in
     outcome =
       map
         (
-          local_network:
+          access:
           filter (line: match "mullvad lan .*" line != null) (
-            setup_lines (node // { inherit local_network; }) { }
+            setup_lines (node // { local_network = { inherit access; }; }) { }
           )
         )
         [
-          "access"
-          "isolation"
+          true
+          false
         ];
     expectation = [
       [ "mullvad lan set allow" ]
@@ -226,21 +288,25 @@ in
   }
   {
     name = "the local network is no setting of mullvad but of its port";
-    outcome = settings_errors { local_network = "access"; };
+    outcome = settings_errors { local_network.access = true; };
     expectation = [ "field_excess" ];
   }
   {
-    name = "a mullvad contributes to the init and to the hierarchy";
-    outcome = map receiver_name isolated.contributions;
+    name =
+      "a mullvad offers its realization in the channels persistence, probes, root, secrets"
+      + " and services";
+    outcome = attrNames isolated_outcome.interface.realization;
     expectation = [
-      "flavors.startup.init"
-      "flavors.base.hierarchy"
-      "system.storage.persistence"
+      "persistence"
+      "probes"
+      "root"
+      "secrets"
+      "services"
     ];
   }
   {
     name = "a mullvad keeps its device and its settings across a renewed root";
-    outcome = receiver_contribution isolated "system.storage.persistence";
+    outcome = realization_value isolated_outcome "persistence";
     expectation = {
       directories = [
         {
@@ -256,7 +322,7 @@ in
   }
   {
     name = "a mullvad runs its daemon and its setup as services";
-    outcome = map (service: service.name) (services isolated);
+    outcome = map (service: service.name) (services isolated_outcome);
     expectation = [
       "mullvad_daemon"
       "mullvad_setup"
@@ -265,8 +331,8 @@ in
   {
     name = "the daemon of a mullvad starts once the machine has a route and logs no debugging";
     outcome = {
-      program = baseNameOf (daemon isolated).invocation.program;
-      arguments = map argument_text (daemon isolated).invocation.arguments;
+      program = baseNameOf (daemon isolated_outcome).invocation.program;
+      arguments = map argument_text (daemon isolated_outcome).invocation.arguments;
     };
     expectation = {
       program = "mullvad-daemon-start";
@@ -276,12 +342,14 @@ in
   {
     name = "the daemon of a mullvad finds iproute2 and the resolution";
     outcome = {
-      isolated = match isolated_pattern (search_path isolated) != null;
-      resolved = match resolved_pattern (search_path resolved) != null;
+      isolated_outcome =
+        match isolated_pattern (search_path isolated_outcome) != null;
+      resolved_outcome =
+        match resolved_pattern (search_path resolved_outcome) != null;
     };
     expectation = {
-      isolated = true;
-      resolved = true;
+      isolated_outcome = true;
+      resolved_outcome = true;
     };
   }
   {
@@ -301,6 +369,7 @@ in
     expectation = [
       "mullvad auto-connect set off"
       "mullvad tunnel set ipv6 on"
+      "mullvad anti-censorship set mode auto"
     ];
   }
   {
@@ -309,6 +378,7 @@ in
     expectation = [
       "mullvad auto-connect set on"
       "mullvad tunnel set ipv6 on"
+      "mullvad anti-censorship set mode auto"
       "mullvad connect"
     ];
   }
@@ -320,6 +390,7 @@ in
     expectation = [
       "mullvad auto-connect set on"
       "mullvad tunnel set ipv6 on"
+      "mullvad anti-censorship set mode auto"
       "mullvad disconnect"
       "sleep 0.25"
       "mullvad connect"
@@ -372,6 +443,15 @@ in
     ];
   }
   {
+    name = "an obfuscation of null turns the obfuscation off";
+    outcome = command_lines node { tunnel.obfuscation = null; };
+    expectation = [
+      "mullvad auto-connect set off"
+      "mullvad tunnel set ipv6 on"
+      "mullvad anti-censorship set mode off"
+    ];
+  }
+  {
     name = "an obfuscation or an ownership that mullvad does not name is refused";
     outcome = map settings_errors [
       { tunnel.obfuscation = "tor"; }
@@ -384,44 +464,49 @@ in
   }
   {
     name = "without lockdown a mullvad sets no firewall at the start of the machine";
-    outcome = (hierarchy isolated).steps.start;
+    outcome = (root_work isolated_outcome).phases.start;
     expectation = [ ];
   }
   {
     name = "a mullvad in lockdown blocks the network from the start until its tunnel connects";
     outcome =
       let
-        start_step = head (hierarchy locked_down).steps.start;
+        start_invocation = head (root_work locked_down).phases.start;
       in
       {
-        inherit (start_step) name predecessors;
-        arguments = map argument_text start_step.invocation.arguments;
+        program = baseNameOf start_invocation.program;
+        arguments = map argument_text start_invocation.arguments;
       };
     expectation = {
-      name = "mullvad_early_firewall";
-      predecessors = [ "activation" ];
+      program = "mullvad-daemon";
       arguments = [ "--initialize-early-boot-firewall" ];
     };
   }
   {
-    name = "a mullvad makes its directories and loads tun after the activation";
-    outcome = map (step: {
-      inherit (step) name predecessors;
-    }) (hierarchy isolated).steps.transition;
+    name = "a mullvad makes its directories and loads tun in the transition";
+    outcome = map (invocation: {
+      program = baseNameOf invocation.program;
+      arguments = map argument_text invocation.arguments;
+    }) (root_work isolated_outcome).phases.transition;
     expectation = [
       {
-        name = "mullvad_directories";
-        predecessors = [ "activation" ];
+        program = "mkdir";
+        arguments = [
+          "--parents"
+          "/etc/mullvad-vpn"
+          "/var/cache/mullvad-vpn"
+          "/var/log/mullvad-vpn"
+        ];
       }
       {
-        name = "mullvad_tunnel_module";
-        predecessors = [ "activation" ];
+        program = "modprobe";
+        arguments = [ "tun" ];
       }
     ];
   }
   {
     name = "a mullvad offers the program that excludes a command";
-    outcome = map program_path (hierarchy isolated).privileged_programs;
+    outcome = map program_path (root_work isolated_outcome).privileged_programs;
     expectation = [ "/usr/bin/mullvad-exclude" ];
   }
   {

@@ -1,5 +1,5 @@
 sinks=$(wpctl status | sed --quiet '/Sinks:/,/Sources:/p')
-sink_number() {
+sink_identifier() {
   local pattern="$1"
   local line
   while IFS= read -r line; do
@@ -10,22 +10,22 @@ sink_number() {
   done <<<"$sinks"
   return 0
 }
-current_number=$(sink_number '*')
+current_identifier=$(sink_identifier '*')
 devices=(@devices@)
 titles=(@titles@)
 count=${#devices[@]}
 next_index=0
 for index in "${!devices[@]}"; do
-  if [ "$(sink_number "${devices[$index]}")" = "$current_number" ]; then
+  if [ "$(sink_identifier "${devices[$index]}")" = "$current_identifier" ]; then
     next_index=$(((index + 1) % count))
   fi
 done
 for ((offset = 0; offset < count; offset++)); do
   index=$(((next_index + offset) % count))
-  number=$(sink_number "${devices[$index]}")
-  if [ -n "$number" ]; then
-    wpctl set-default "$number"
-    notify-send "Audio" "${titles[$index]}" --icon=audio-card
+  sink=$(sink_identifier "${devices[$index]}")
+  if [ -n "$sink" ]; then
+    wpctl set-default "$sink"
+    printf '%s\n' "${titles[$index]}"
     exit 0
   fi
 done

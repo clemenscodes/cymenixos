@@ -1,12 +1,13 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling;
+  inherit (cymenixos) filling;
   inherit (builtins) head match;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     entry_paths
     file_source
-    implementation_values
     instance
     program_names
     ;
@@ -25,7 +26,6 @@ let
           type = adapter.settings;
           value = { };
         };
-        node = port_node;
         dependencies = {
           inherit desktop;
           theme = null;
@@ -35,14 +35,10 @@ let
         };
       };
       program = head (
-        contribution.values [ "programs" ] (implementation_values outcome)
+        cymenixos.linux.field_values [ "programs" ] outcome.interface.realization.home
       );
     in
     match wayland_pattern (program.buildCommand or "") != null;
-  port_node = filling {
-    type = cymenixos.tree.ports.flavors.applications.chat.clients.settings;
-    value = { };
-  };
   client =
     {
       flavor ? { },
@@ -63,21 +59,23 @@ let
     adapter = "glibc";
     language = "de_DE.UTF-8";
   };
-  configuration = assembly: file_source configuration_path assembly.contributions;
-  file_paths = assembly: entry_paths "files" assembly.contributions;
+  configuration =
+    assembly: file_source configuration_path assembly.realization.home;
+  file_paths = assembly: entry_paths "files" assembly.realization.home;
   expected_configuration =
     value: "${writeText "teams-for-linux-config.json" (toJSON value)}";
   installation =
     assembly:
-    (head (contribution.values [ "programs" ] assembly.contributions)).buildCommand
-      or "";
+    (head (cymenixos.linux.field_values [ "programs" ] assembly.realization.home))
+    .buildCommand or "";
   dark_presence =
     assembly: match ".*--force-dark-mode.*" (installation assembly) != null;
-  inherit (default_assembly) contributions interface;
-  persistent_paths = contribution.values [
+  inherit (default_assembly) interface;
+  homes = default_assembly.realization.home;
+  persistent_paths = cymenixos.linux.field_values [
     "persistence"
     "directories"
-  ] contributions;
+  ] homes;
 in
 [
   {
@@ -87,7 +85,7 @@ in
   }
   {
     name = "teams_for_linux installs teams-for-linux for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "teams-for-linux" ];
   }
   {
@@ -98,12 +96,24 @@ in
   {
     name = "teams_for_linux names its command, desktop entry and links";
     outcome = interface;
-    expectation.application = {
-      command = "teams-for-linux";
-      desktop_entry = "teams-for-linux.desktop";
-      media_types = [ "x-scheme-handler/msteams" ];
-      window_class = null;
+    expectation = {
+      aliases = { };
+      application = {
+        command = "teams-for-linux";
+        media_types = [ "x-scheme-handler/msteams" ];
+      };
     };
+  }
+  {
+    name = "teams_for_linux offers Linux its desktop entry";
+    outcome = default_assembly.realization.applications;
+    expectation = [
+      {
+        command = "teams-for-linux";
+        desktop_entry = "teams-for-linux.desktop";
+        window_class = null;
+      }
+    ];
   }
   {
     name = "teams_for_linux on a desktop of Wayland runs as a client of Wayland";
@@ -130,7 +140,6 @@ in
               features.activations = [ "WebRTCPipeWireCapturer" ];
             };
           };
-          node = port_node;
           dependencies = {
             desktop = null;
             theme = null;
@@ -140,7 +149,7 @@ in
           };
         };
         program = head (
-          contribution.values [ "programs" ] (implementation_values outcome)
+          cymenixos.linux.field_values [ "programs" ] outcome.interface.realization.home
         );
       in
       match ".*--hidden --enable-features=WebRTCPipeWireCapturer.*" (
@@ -175,11 +184,11 @@ in
     outcome = {
       files = file_paths (client {
         flavor = catppuccin;
-        node.appearance.theme.presence = "absence";
+        node.adapters.teams_for_linux.appearance.theme = null;
       });
       dark = dark_presence (client {
         flavor = catppuccin;
-        node.appearance.theme.presence = "absence";
+        node.adapters.teams_for_linux.appearance.theme = null;
       });
     };
     expectation = {
@@ -195,7 +204,7 @@ in
       });
       absence = file_paths (client {
         flavor = german;
-        node.region.presence = "absence";
+        node.adapters.teams_for_linux.region = null;
       });
     };
     expectation = {
@@ -206,14 +215,14 @@ in
   {
     name = "an absence of notifications turns off the notifications of teams_for_linux";
     outcome = configuration (client {
-      node.notifications = "absence";
+      node.adapters.teams_for_linux.notifications = false;
     });
     expectation = expected_configuration { disableNotifications = true; };
   }
   {
     name = "a presence of notifications without a service keeps teams_for_linux as it is";
     outcome = file_paths (client {
-      node.notifications = "presence";
+      node.adapters.teams_for_linux.notifications = true;
     });
     expectation = [ ];
   }
@@ -222,13 +231,9 @@ in
     outcome =
       let
         outcome = adapter.implementation {
-          node = filling {
-            type = cymenixos.tree.ports.flavors.applications.chat.clients.settings;
-            value.notifications = "presence";
-          };
           settings = filling {
             type = adapter.settings;
-            value = { };
+            value.notifications = true;
           };
           dependencies = {
             desktop = null;
@@ -239,7 +244,7 @@ in
           };
         };
       in
-      file_source configuration_path (implementation_values outcome);
+      file_source configuration_path outcome.interface.realization.home;
     expectation = expected_configuration { notificationMethod = "electron"; };
   }
   {
@@ -247,13 +252,9 @@ in
     outcome =
       let
         outcome = adapter.implementation {
-          node = filling {
-            type = cymenixos.tree.ports.flavors.applications.chat.clients.settings;
-            value.notifications = "presence";
-          };
           settings = filling {
             type = adapter.settings;
-            value = { };
+            value.notifications = true;
           };
           dependencies = {
             desktop = null;
@@ -264,7 +265,7 @@ in
           };
         };
       in
-      file_source configuration_path (implementation_values outcome);
+      file_source configuration_path outcome.interface.realization.home;
     expectation = expected_configuration { notificationMethod = "electron"; };
   }
   {
@@ -274,6 +275,6 @@ in
         type = adapter.settings;
         value = { };
       }).package.pname;
-    expectation = head (program_names contributions);
+    expectation = head (program_names homes);
   }
 ]

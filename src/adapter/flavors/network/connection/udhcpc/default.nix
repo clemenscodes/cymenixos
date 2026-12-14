@@ -1,9 +1,9 @@
 { cymenixos, ... }:
 let
+  network_wake = cymenixos.tree.families."flavors/network/connection/wake";
   inherit (builtins) attrNames elem;
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     ports
@@ -34,14 +34,14 @@ let
       ''
         if [ -n "$dns" ]; then
           for server in $dns; do
-            printf 'nameserver %s\n' "$server"
-          done | ${name_resolution.record_program} -a "$interface"
+            printf '%s\n' "$server"
+          done | ${name_resolution.record.addition} "$interface"
         fi
       '';
   release_text =
     name_resolution:
     optionalString (name_resolution != null) ''
-      ${name_resolution.record_program} -f -d "$interface"
+      ${name_resolution.record.removal} "$interface"
     '';
   lease_script =
     name_resolution:
@@ -138,11 +138,13 @@ in
 adapter {
   port = ports.flavors.network.connection;
   name = "udhcpc";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.base.hierarchy
-    ports.flavors.hardware.devices
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "root"
+    "devices"
   ];
+  required_realizations = [ "root" ];
   settings = structure "udhcpc" {
     discovery = structure.field discovery { default = { }; };
   };
@@ -154,7 +156,7 @@ adapter {
       ...
     }:
     let
-      wake = cymenixos.linux.network_wake dependencies.network_interfaces;
+      wake = network_wake.wake dependencies.network_interfaces;
       ethernet_presence = elem "ethernet" node.managed_device_kinds;
       client_service = {
         name = "udhcpc";
@@ -166,17 +168,23 @@ adapter {
       errors =
         optional (attrNames node.wifi.networks != [ ]) wifi_error
         ++ optional (attrNames node.ethernet.networks != [ ]) ethernet_error;
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          shutdown_steps = wake.steps [ ];
-          services = optional ethernet_presence client_service;
-        })
-        (contribution ports.flavors.base.hierarchy {
-          steps.transition = wake.steps [ "activation" ];
-        })
-        (contribution ports.flavors.hardware.devices {
-          rules.files = wake.rule_files;
-        })
-      ];
+      interface.realization = {
+        services = [
+          {
+            phases.shutdown = wake.invocations;
+            services = optional ethernet_presence client_service;
+          }
+        ];
+        root = [
+          {
+            phases.transition = wake.invocations;
+          }
+        ];
+        devices = [
+          {
+            rules.files = wake.rule_files;
+          }
+        ];
+      };
     };
 }

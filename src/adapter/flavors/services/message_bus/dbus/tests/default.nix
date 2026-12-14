@@ -1,8 +1,11 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     concatStringsSep
+    elemAt
     filter
+    fromJSON
     head
     isList
     length
@@ -11,12 +14,15 @@ let
     replaceStrings
     split
     tail
+    toJSON
     ;
   stub_packages = {
-    callPackage = _: _: "/session.conf";
+    callPackage = _: arguments: "/session.conf+${arguments.service_directory}";
     coreutils = "/coreutils";
     dbus = "/dbus";
+    gnugrep = "/gnugrep";
     inherit (cymenixos.packages) lib;
+    linkFarm = _: toJSON;
     writeText = _: text: text;
     writeShellApplication = attributes: {
       inherit (attributes) name text;
@@ -28,59 +34,50 @@ let
       packages = stub_packages;
     };
   };
-  init_key = "flavors.(flavor).startup.init";
-  hierarchy_key = "flavors.(flavor).base.hierarchy";
-  account_services_key = "flavors.(flavor).session.account_services";
-  contributions =
-    stated_contributions:
-    (dbus.implementation {
+  init_channel = "services";
+  root_channel = "root";
+  account_services_channel = "account_services";
+  record = value: {
+    path = [ "provider" ];
+    entry_names = { };
+    inherit value;
+  };
+  received_value =
+    bus_values:
+    dbus.implementation {
       node = { };
       settings.machine_identifier = null;
-      contributions = stated_contributions;
-    }).contributions;
+      dependencies.realizations.bus = map record bus_values;
+    };
+  realization = bus_values: (received_value bus_values).interface.realization;
   identified =
     machine_identifier:
     dbus.implementation {
       node = { };
       settings = { inherit machine_identifier; };
-      contributions = [ ];
+      dependencies.realizations.bus = [ ];
     };
-  identified_steps =
+  identified_invocation =
     machine_identifier:
     let
-      hierarchy_presence = contribution: receiver_key contribution == hierarchy_key;
-      identified_hierarchy = head (
-        filter hierarchy_presence (identified machine_identifier).contributions
-      );
+      identified_root_work = head (identified machine_identifier)
+        .interface.realization.root;
     in
-    identified_hierarchy.value.steps.transition;
-  identifier_step =
-    steps: head (filter (step: step.name == "machine_identifier") steps);
+    head identified_root_work.phases.transition;
   identifier = "0bec7d5ba0adb28aa909e9876b1a0b1b";
-  receiver_key = contribution: contribution.receiver.key;
-  keyed_value =
-    key: stated_contributions:
-    let
-      keyed = contribution: receiver_key contribution == key;
-      matching = filter keyed (contributions stated_contributions);
-    in
-    (head matching).value;
+  keyed_value = channel: bus_values: head (realization bus_values).${channel};
   argument_text = argument: argument.text;
-  service =
-    provided_contributions:
-    head (keyed_value init_key provided_contributions).services;
+  service = bus_values: head (keyed_value init_channel bus_values).services;
   arguments =
-    provided_contributions:
-    map argument_text (service provided_contributions).invocation.arguments;
+    bus_values: map argument_text (service bus_values).invocation.arguments;
   configuration_file =
-    provided_contributions:
+    bus_values:
     let
-      files = (keyed_value hierarchy_key provided_contributions).configuration_files;
+      files = (keyed_value root_channel bus_values).configuration_files;
       system_file = file: file.path == "/etc/dbus-1/system.conf";
     in
     head (filter system_file files);
-  configuration =
-    provided_contributions: (configuration_file provided_contributions).source;
+  configuration = bus_values: (configuration_file bus_values).source;
   system_includes = "<includedir>/dbus/share/dbus-1/system.d</includedir>";
   provider_includes = "<includedir>/elogind/share/dbus-1/system.d</includedir>";
   provider_directory = "/elogind/share/dbus-1/system-services";
@@ -92,8 +89,44 @@ let
       pieces = split pattern text;
     in
     length (filter isList pieces);
-  hierarchy = keyed_value hierarchy_key [ ];
-  step_name = step: step.name;
+  root_work = keyed_value root_channel [ ];
+  session_service = name: environment: {
+    inherit name;
+    invocation = {
+      program = "/swaync/bin/swaync";
+      arguments = [
+        {
+          variant = "text";
+          text = "--style";
+        }
+        {
+          variant = "text";
+          text = "a b";
+        }
+      ];
+      inherit environment;
+    };
+  };
+  notification_service = session_service "org.freedesktop.Notifications" { };
+  session_work = services: {
+    providers = [ ];
+    access = [ ];
+    session = { inherit services; };
+  };
+  session_source =
+    bus_values:
+    let
+      files = (keyed_value root_channel bus_values).configuration_files;
+      session_file = file: file.path == "/etc/dbus-1/session.conf";
+    in
+    (head (filter session_file files)).source;
+  service_files =
+    bus_values:
+    fromJSON (elemAt (match "/session.conf[+](.*)" (session_source bus_values)) 0);
+  error_variants =
+    bus_values:
+    map (stated_error: stated_error.variant) (received_value bus_values).errors;
+  invocation_program = invocation: baseNameOf invocation.program;
   provided = [ { providers = [ "/elogind" ]; } ];
   bluez_message = interface: member: {
     destination = "org.bluez";
@@ -133,19 +166,19 @@ let
 in
 [
   {
-    name = "D-Bus contributes to the init, the account services and the hierarchy";
-    outcome = map receiver_key (contributions [ ]);
+    name = "D-Bus offers its realization in the channels services, account_services and root";
+    outcome = attrNames (realization [ ]);
     expectation = [
-      init_key
-      account_services_key
-      hierarchy_key
+      account_services_channel
+      root_channel
+      init_channel
     ];
   }
   {
     name = "D-Bus starts the session bus of every account from /etc/dbus-1";
     outcome =
       let
-        session_bus = head (keyed_value account_services_key [ ]).services.login;
+        session_bus = head (keyed_value account_services_channel [ ]).services.login;
       in
       {
         inherit (session_bus) name;
@@ -243,7 +276,7 @@ in
   }
   {
     name = "D-Bus keeps the account messagebus with its runtime directory";
-    outcome = hierarchy.service_accounts;
+    outcome = root_work.service_accounts;
     expectation = [
       {
         name = "messagebus";
@@ -253,7 +286,7 @@ in
   }
   {
     name = "D-Bus links the machine identifier of its state to /etc/machine-id";
-    outcome = hierarchy.links;
+    outcome = root_work.links;
     expectation = [
       {
         path = "/var/lib/dbus/machine-id";
@@ -263,20 +296,69 @@ in
   }
   {
     name = "D-Bus links the session configuration into /etc/dbus-1";
-    outcome = head hierarchy.configuration_files;
+    outcome = head root_work.configuration_files;
     expectation = {
       path = "/etc/dbus-1/session.conf";
-      source = "/session.conf";
+      source = "/session.conf+[]";
     };
   }
   {
-    name = "D-Bus creates its directory and identifier and reloads a running bus in the transition";
-    outcome = map step_name hierarchy.steps.transition;
+    name = "a session service is a service file in the directory of the session bus";
+    outcome = service_files [ (session_work [ notification_service ]) ];
     expectation = [
-      "bus_directory"
-      "machine_identifier"
-      "bus_reload"
+      {
+        name = "org.freedesktop.Notifications.service";
+        path = ''
+          [D-BUS Service]
+          Name=org.freedesktop.Notifications
+          Exec=/swaync/bin/swaync --style 'a b'
+        '';
+      }
     ];
+  }
+  {
+    name = "the same session service of two providers is one service file";
+    outcome = map (file: file.name) (service_files [
+      (session_work [ notification_service ])
+      (session_work [ notification_service ])
+    ]);
+    expectation = [ "org.freedesktop.Notifications.service" ];
+  }
+  {
+    name = "two different session services of one name collide";
+    outcome = error_variants [
+      (session_work [ notification_service ])
+      (session_work [
+        (session_service "org.freedesktop.Notifications" { A = "b"; })
+      ])
+    ];
+    expectation = [
+      "offer_collision"
+      "type_mismatch"
+    ];
+  }
+  {
+    name = "a session service with an environment is refused, since D-Bus cannot state one";
+    outcome = error_variants [
+      (session_work [
+        (session_service "org.freedesktop.Notifications" { A = "b"; })
+      ])
+    ];
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "D-Bus creates its directory before the activation, then its identifier and the reload";
+    outcome = {
+      preparation = map invocation_program root_work.phases.preparation;
+      transition = map invocation_program root_work.phases.transition;
+    };
+    expectation = {
+      preparation = [ "mkdir" ];
+      transition = [
+        "dbus-uuidgen"
+        "bus-reload"
+      ];
+    };
   }
   {
     name = "the configuration of the bus is its template of foreign code, filled";
@@ -300,15 +382,7 @@ in
     name = "D-Bus hands every variable of a session to the activation of the session bus";
     outcome =
       let
-        inherit
-          ((dbus.implementation {
-            node = { };
-            settings.machine_identifier = null;
-            contributions = [ ];
-          }).interface
-          )
-          activation
-          ;
+        inherit ((received_value [ ]).interface.session) activation;
       in
       {
         inherit (activation) program;
@@ -320,24 +394,55 @@ in
     };
   }
   {
+    name = "D-Bus names the socket of the session bus below the runtime directory and its address";
+    outcome = {
+      inherit ((received_value [ ]).interface.session) socket variables;
+    };
+    expectation = {
+      socket = "bus";
+      variables.DBUS_SESSION_BUS_ADDRESS = "unix:path=\${XDG_RUNTIME_DIR}/bus";
+    };
+  }
+  {
+    name = "D-Bus runs a command inside a private session bus through its own program";
+    outcome =
+      let
+        inherit ((received_value [ ]).interface.session) private_bus;
+      in
+      {
+        inherit (private_bus) program;
+        arguments = map argument_text private_bus.arguments;
+      };
+    expectation = {
+      program = "/private-session-bus/bin/private-session-bus";
+      arguments = [ ];
+    };
+  }
+  {
+    name = "D-Bus hands the init the probe of a name on the bus of the system";
+    outcome =
+      let
+        init_work = keyed_value init_channel [ ];
+      in
+      init_work.probes.bus_name.program;
+    expectation = "/bus-name-presence/bin/bus-name-presence";
+  }
+  {
     name = "D-Bus generates a machine identifier only where none is declared";
-    outcome = map argument_text (identifier_step hierarchy.steps.transition)
-    .invocation.arguments;
+    outcome = map argument_text (head root_work.phases.transition).arguments;
     expectation = [ "--ensure=/etc/machine-id" ];
   }
   {
     name = "a declared machine identifier is placed by every activation and outlasts every start";
     outcome =
       let
-        step = identifier_step (identified_steps identifier);
+        identifier_invocation = identified_invocation identifier;
       in
       {
-        inherit (step) predecessors;
-        program = step.invocation.program;
-        arguments = map argument_text step.invocation.arguments;
+        inherit (identifier_invocation) program;
+        arguments = map argument_text identifier_invocation.arguments;
       };
     expectation = {
-      predecessors = [ "activation" ];
       program = "/coreutils/bin/install";
       arguments = [
         "--mode=0444"

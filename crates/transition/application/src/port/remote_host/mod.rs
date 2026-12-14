@@ -30,6 +30,12 @@ pub struct RemoteInstallation {
     pub copies: Vec<SecretPlacement>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Sealing {
+    pub name: String,
+    pub document: String,
+}
+
 pub trait RemoteHost {
     type Error: core::error::Error;
 
@@ -72,6 +78,8 @@ pub trait RemoteHost {
     fn try_admit_keys(&self, address: &RemoteAddress, keys: &str) -> Result<(), Self::Error>;
 
     fn try_read_challenge(&self, address: &RemoteAddress) -> Result<String, Self::Error>;
+
+    fn try_read_sealings(&self, address: &RemoteAddress) -> Result<Vec<Sealing>, Self::Error>;
 
     fn try_read_firmware_digest(
         &self,

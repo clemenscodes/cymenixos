@@ -17,13 +17,13 @@ let
 in
 [
   {
-    name = "the users are required and belong to the machine";
+    name = "the users are an option that belongs to the machine";
     outcome = {
-      presence = users.presence.name;
+      adapters = users.adapters.name;
       markers = map (marker: marker.name) users.markers;
     };
     expectation = {
-      presence = "requirement";
+      adapters = "optional";
       markers = [ "authority.machine" ];
     };
   }
@@ -39,10 +39,7 @@ in
   {
     name = "an account with its login conforms to the users";
     outcome = errors {
-      accounts.alice = {
-        inherit shell;
-        password_file = "/persist/secrets/alice";
-      };
+      accounts.alice.shell = shell;
     };
     expectation = [ ];
   }
@@ -51,7 +48,7 @@ in
     outcome =
       (filling {
         type = users.settings;
-        value.accounts.alice.password_file = "/persist/secrets/alice";
+        value.accounts.alice = { };
       }).accounts.alice.identifier;
     expectation = null;
   }
@@ -59,6 +56,11 @@ in
     name = "an account with an identifier conforms to the users";
     outcome = errors { accounts.alice.identifier = 1000; };
     expectation = [ ];
+  }
+  {
+    name = "the users know no file of a password, which only an adapter knows";
+    outcome = errors { accounts.alice.password_file = "/persist/secrets/alice"; };
+    expectation = [ "field_excess" ];
   }
   {
     name = "a shell of an account is a package and never a path";

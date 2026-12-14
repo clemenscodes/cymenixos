@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     derivation
     filter
     head
@@ -22,21 +23,27 @@ let
         type = mesa.settings;
         inherit value;
       };
-      contributions = [ ];
       dependencies = { };
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
-  hierarchy = value: (head (outcome value).contributions).value;
+  realization = value: (outcome value).interface.realization;
+  root_work = value: head (realization value).root;
+  offered_channels =
+    value:
+    let
+      offered_presence = channel: (realization value).${channel} != [ ];
+    in
+    filter offered_presence (attrNames (realization value));
   store_parts =
     path: match "/nix/store/[a-z0-9]+-(.*)-[0-9][^/-]*(/.*)?" "${path}";
   package_name = path: head (store_parts path);
   variable_value =
     value: name:
     let
-      variables = (hierarchy value).session_variables;
+      variables = (root_work value).session_variables;
       named = filter (variable: variable.name == name) variables;
     in
     (head named).value;
@@ -59,11 +66,9 @@ let
 in
 [
   {
-    name = "mesa without a kernel driver contributes to the hierarchy alone";
-    outcome =
-      map (contribution: contribution.receiver.key)
-        (outcome { }).contributions;
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
+    name = "mesa without a kernel driver offers its realization in the channel root alone";
+    outcome = offered_channels { };
+    expectation = [ "root" ];
   }
   {
     name =
@@ -71,17 +76,19 @@ in
       + " shows the prompts of the unlocking where no firmware hands over its picture";
     outcome =
       let
-        inherit (outcome { kernel_driver = "amdgpu"; }) contributions;
-        initramfs = builtins.elemAt contributions 1;
+        driver_value = {
+          kernel_driver = "amdgpu";
+        };
+        initramfs = head (realization driver_value).early;
       in
       {
-        receivers = map (contribution: contribution.receiver.key) contributions;
-        modules = initramfs.value.modules.start;
+        channels = offered_channels driver_value;
+        modules = initramfs.modules.start;
       };
     expectation = {
-      receivers = [
-        "flavors.(flavor).base.hierarchy"
-        "flavors.(flavor).startup.initramfs"
+      channels = [
+        "early"
+        "root"
       ];
       modules = [ "amdgpu" ];
     };
@@ -95,24 +102,24 @@ in
         inherit (outcome { }) interface;
       in
       {
-        variables = interface.session_variables == (hierarchy { }).session_variables;
+        variables = interface.session_variables == (root_work { }).session_variables;
         inherit (interface) vulkan;
         commands = interface ? commands;
       };
     expectation = {
       variables = true;
-      vulkan = "presence";
+      vulkan = true;
       commands = false;
     };
   }
   {
-    name = "the hierarchy installs the package mesa by default";
-    outcome = map package_name (hierarchy { }).programs;
+    name = "the root installs the package mesa by default";
+    outcome = map package_name (root_work { }).programs;
     expectation = [ "mesa" ];
   }
   {
     name = "a driver that a configuration adds follows the package mesa";
-    outcome = map package_name (hierarchy { drivers = [ driver ]; }).programs;
+    outcome = map package_name (root_work { drivers = [ driver ]; }).programs;
     expectation = [
       "mesa"
       "driver"
@@ -129,7 +136,7 @@ in
   {
     name = "a machine without drivers of 32 bits states no layout of 32 bits";
     outcome = {
-      programs = map package_name (hierarchy { }).programs;
+      programs = map package_name (root_work { }).programs;
       backends = variable_value { } "GBM_BACKENDS_PATH";
     };
     expectation = {
@@ -139,16 +146,16 @@ in
   }
   {
     name =
-      "drivers of 32 bits are one layout of the hierarchy at /usr/lib32 and"
+      "drivers of 32 bits are one layout of the root at /usr/lib32 and"
       + " /usr/share, never a link and never a file below /etc";
     outcome = {
-      programs = map (program: program.name) (hierarchy i686_value).programs;
-      links = (hierarchy i686_value).links or [ ];
-      configuration_files = (hierarchy i686_value).configuration_files or [ ];
+      programs = map (program: program.name) (root_work i686_value).programs;
+      links = (root_work i686_value).links or [ ];
+      configuration_files = (root_work i686_value).configuration_files or [ ];
     };
     expectation = {
       programs = [
-        (head (hierarchy { }).programs).name
+        (head (root_work { }).programs).name
         "i686-drivers"
       ];
       links = [ ];

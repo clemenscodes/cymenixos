@@ -6,9 +6,9 @@ let
 in
 [
   {
-    name = "the removable storage of a person is an option of a flavor";
-    outcome = removable_storage.presence.name;
-    expectation = "option";
+    name = "the removable storage of an account is an option of a flavor";
+    outcome = removable_storage.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the adapter of the removable storage needs an activation";

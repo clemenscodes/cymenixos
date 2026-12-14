@@ -6,7 +6,10 @@ let
     type
     ;
   inherit (cymenixos.tree.ports.flavors.session.desktop.capture) screenshots;
-  inherit (screenshots.dependencies) directories theme;
+  inherit (screenshots.dependencies) theme;
+  grim =
+    cymenixos.tree.nodes."flavors/session/desktop/capture/screenshots".adapters.grim;
+  inherit (grim.dependencies) directories;
   marker_name = marker: marker.name;
   errors =
     value:
@@ -36,18 +39,18 @@ in
   }
   {
     name = "a tool of screenshots states no exception of the theme by default";
-    outcome = appearance_settings.appearance.theme.presence;
+    outcome = appearance_settings.appearance.theme.name;
     expectation = null;
   }
   {
     name = "a tool of screenshots may decline the theme of the flavor";
-    outcome = errors { appearance.theme.presence = "absence"; };
+    outcome = errors { appearance.theme = null; };
     expectation = [ ];
   }
   {
     name = "a flavor may leave out the tools of screenshots";
-    outcome = screenshots.presence.name;
-    expectation = "option";
+    outcome = screenshots.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the adapter of a tool of screenshots needs an activation";
@@ -88,8 +91,8 @@ in
         format = "png";
       };
       clipboard = {
-        area = "clipboard_absence";
-        display = "clipboard_absence";
+        area = false;
+        display = false;
       };
     };
   }
@@ -104,7 +107,7 @@ in
         name = "%s";
         format = "jpeg";
       };
-      clipboard.area = "clipboard_presence";
+      clipboard.area = true;
     };
     expectation = [ ];
   }
@@ -119,7 +122,7 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "every tool of screenshots requires the directories of the person";
+    name = "grim requires the directories of the account, which the port leaves optional";
     outcome = {
       inherit (directories) variant;
       inherit (directories.port) key;

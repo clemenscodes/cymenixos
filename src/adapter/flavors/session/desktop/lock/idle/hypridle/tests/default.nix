@@ -1,4 +1,8 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
     elemAt
@@ -11,12 +15,23 @@ let
     split
     ;
   inherit (cymenixos)
-    contribution
     filling
     ;
-  fixture = import ../../../../../../tests/fixture {
-    inherit cymenixos platform;
-  };
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        channel: structure:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) (realization.${channel} or [ ]);
+    in
+    channel_values "home" cymenixos.linux.structures.channels.home;
   lock_node = idle: {
     screen.adapter = "hyprlock";
     idle = {
@@ -36,7 +51,8 @@ let
       inherit flavor;
     };
   timer = idle: idle_instance (fixture.desktop_flavor (desktop idle));
-  values = idle: path: contribution.values path (timer idle).contributions;
+  values =
+    idle: path: cymenixos.linux.field_values path (offered_values (timer idle));
   entry_path = entry: entry.path;
   service_name = service: service.name;
   inherit (fixture) program_name;
@@ -64,12 +80,17 @@ let
     interfaces."preferences.alice.flavors.console.session.desktop";
   notification_sender = "${cymenixos.packages.libnotify}/bin/notify-send";
   panel_sender = "/run/panel/bin/notification-sender";
+  backlight.commands = {
+    dimming = "/run/backlight/bin/backlight-dimming";
+    restoration = "/run/backlight/bin/backlight-restoration";
+  };
   dependencies = {
     login.actions = actions;
     inherit screen;
     desktop = desktop_interface;
     notifications.sender = notification_sender;
     panels = { };
+    inherit backlight;
   };
   panel_dependencies = dependencies // {
     notifications = null;
@@ -80,6 +101,9 @@ let
   };
   powerless_dependencies = dependencies // {
     desktop.display.power = null;
+  };
+  backlightless_dependencies = dependencies // {
+    backlight = null;
   };
   senderless_dependencies = dependencies // {
     notifications = null;
@@ -105,7 +129,9 @@ let
     stated_dependencies: idle:
     let
       outcome = implementation_outcome stated_dependencies idle;
-      files = contribution.values [ "files" ] (fixture.implementation_values outcome);
+      files = cymenixos.linux.field_values [
+        "files"
+      ] outcome.interface.realization.home;
     in
     (head files).source;
   text_line = line: !isList line;
@@ -154,7 +180,7 @@ let
     display.delay = seconds 3030;
     suspension = {
       delay = seconds 6000;
-      playback_exception = "presence";
+      playback_exception = true;
     };
   };
   staged_idle = { inherit stages; };
@@ -163,7 +189,19 @@ let
     adapter = "hyprland";
     lock.idle.adapter = "hypridle";
   };
+  locking_screenless_desktop = screenless_desktop // {
+    lock.idle = {
+      adapter = "hypridle";
+      stages.lock.delay = seconds 60;
+    };
+  };
   idle_flavor = fixture.desktop_flavor (desktop { });
+  suspending_flavor = fixture.desktop_flavor (desktop playback_idle);
+  suspending_actionless_flavor = suspending_flavor // {
+    session = suspending_flavor.session // {
+      login.adapter = "agetty";
+    };
+  };
   actionless_flavor = idle_flavor // {
     session = idle_flavor.session // {
       login.adapter = "agetty";
@@ -227,10 +265,34 @@ in
     outcome = genList (elemAt (expiries staged_idle)) 4;
     expectation = [
       "${notification_sender} 'Idle! dimming colors soon...'"
-      "${cymenixos.packages.brightnessctl}/bin/brightnessctl --save set 10%-"
+      "${backlight.commands.dimming} 10"
       "${notification_sender} 'Locking session soon...'"
       actions.lock
     ];
+  }
+  {
+    name = "hypridle restores the brightness through the backlight at the next input";
+    outcome = head (resumptions {
+      stages.dimming = stages.dimming // {
+        warning = null;
+      };
+    });
+    expectation = backlight.commands.restoration;
+  }
+  {
+    name = "a dimming of hypridle without a backlight is an error of the adapter";
+    outcome = implementation_errors backlightless_dependencies {
+      stages.dimming = {
+        delay = seconds 60;
+        reduction = 10;
+      };
+    };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "hypridle without a dimming needs no backlight";
+    outcome = implementation_errors backlightless_dependencies display_idle;
+    expectation = [ ];
   }
   {
     name = "hypridle doubles a hash of a message, so hyprlang reads no comment in it";
@@ -300,14 +362,14 @@ in
   }
   {
     name = "hypridle locks before sleep where the lock of sleep is stated";
-    outcome = general_value "before_sleep_cmd" { sleep.lock = "presence"; };
+    outcome = general_value "before_sleep_cmd" { sleep.lock = true; };
     expectation = actions.lock;
   }
   {
     name = "hypridle respects every inhibitor by default and disregards them where stated";
     outcome = map (general_value "ignore_dbus_inhibit") [
       { }
-      { adapters.hypridle.inhibitors = "disregard"; }
+      { adapters.hypridle.inhibitors = false; }
     ];
     expectation = [
       "false"
@@ -328,16 +390,26 @@ in
     expectation = [ ];
   }
   {
-    name = "hypridle without a lock screen is an error of its dependency";
+    name = "hypridle without a lock screen and without a stage that locks assembles";
     outcome = error_variants (fixture.desktop_flavor screenless_desktop);
+    expectation = [ ];
+  }
+  {
+    name = "hypridle with a stage that locks and without a lock screen is an error";
+    outcome = error_variants (fixture.desktop_flavor locking_screenless_desktop);
     expectation = [
-      "dependency_absence"
-      "dependency_absence"
+      "type_mismatch"
+      "type_mismatch"
     ];
   }
   {
-    name = "hypridle with a login that offers no actions is an error of the adapter";
+    name = "hypridle with a login that offers no actions and without a stage assembles";
     outcome = error_variants actionless_flavor;
+    expectation = [ ];
+  }
+  {
+    name = "hypridle with a stage that suspends and a login without actions is an error";
+    outcome = error_variants suspending_actionless_flavor;
     expectation = [
       "type_mismatch"
       "type_mismatch"

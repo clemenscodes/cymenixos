@@ -1,7 +1,7 @@
 use transition_core_account::allocation::Allocation;
 use transition_core_entry::entry::Entry;
 
-use crate::current_generation::CurrentGeneration;
+use crate::current::generation::CurrentGeneration;
 
 pub trait StateStore {
     type Error: core::error::Error;

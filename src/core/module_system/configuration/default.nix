@@ -371,7 +371,7 @@ let
         let
           inherit (walk_item) subtree_node;
           child = child_node subtree_node name;
-          requirement_presence = child.port.presence.name == "requirement";
+          requirement_presence = child.port.adapters.name == "required";
         in
         child.variant == "port"
         && requirement_presence
@@ -662,7 +662,7 @@ let
     walk_item:
     let
       inherit (walk_item.tree_node) port key;
-      requirement_presence = port.presence.name == "requirement";
+      requirement_presence = port.adapters.name == "required";
       emptiness = entry_names walk_item == [ ] && requirement_presence;
     in
     if emptiness then

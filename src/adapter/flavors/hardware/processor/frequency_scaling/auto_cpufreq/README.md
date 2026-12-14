@@ -11,7 +11,13 @@ finds the driver of the battery of a laptop. Without `lsmod` the daemon ends at 
 service manager starts it again and again.
 
 Its `power_sources` state, for the `charger` and the `battery`, the `governor` the daemon sets on
-that power source and its `turbo`: `automation`, which boosts by the load, `activation`, which
-always boosts, or `omission`, which never does. Each is none by default, the choice of the daemon itself,
-and only a declared one becomes a line of `/etc/auto-cpufreq.conf`, which the machine has only where
+that power source and its `turbo`: true, which always boosts, or false, which never does. Each is
+none by default, the choice of the daemon itself, which boosts by the load where the `turbo` is
+none, and only a declared one becomes a line of `/etc/auto-cpufreq.conf`, which the machine has only where
 a power source states one.
+
+It is built for the interface `linux` of the system, which it states in its `kernel_interfaces`, and
+offers its realization in the channels `services` and `root` of that interface, each a list of
+values in the structure of its channel.
+
+It offers the probe `auto_cpufreq` in the channel `probes`, which expects auto-cpufreq to run.

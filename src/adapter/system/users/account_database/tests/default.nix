@@ -1,7 +1,12 @@
-{ cymenixos, ... }:
+{ cymenixos, fixture }:
 let
-  inherit (builtins) head;
-  inherit (cymenixos) cardinality cost port;
+  inherit (builtins) attrNames attrValues head;
+  inherit (cymenixos)
+    cardinality
+    cost
+    filling
+    port
+    ;
   ports = {
     system.users =
       port {
@@ -17,10 +22,6 @@ let
         adapter_cost = cost.reboot;
       }
       // {
-        base.hierarchy = port {
-          adapters = cardinality.optional;
-          adapter_cost = cost.activation;
-        };
         base.userland = port {
           adapters = cardinality.optional;
           adapter_cost = cost.activation;
@@ -31,7 +32,7 @@ let
         };
       };
   };
-  lib.unique = elements: elements;
+  lib = { inherit (cymenixos.packages.lib) unique; };
   packages = {
     inherit lib;
     util-linux = "/util-linux";
@@ -57,64 +58,133 @@ let
       gaming = { };
     };
     shells = { };
-    userlands = {
-      desktop.shell.login.default_path = "/bin/bash";
-      gaming.shell.login.default_path = "/bin/bash";
+    secrets = {
+      "desktop.age" = fixture.secret_placements.age;
+      "gaming.age" = fixture.secret_placements.age;
+    };
+    realizations.userland = userland_offers {
+      desktop = "/bin/bash";
+      gaming = "/bin/bash";
     };
   };
+  userland_offer = flavor: default_path: {
+    path = [
+      "flavors"
+      flavor
+      "base"
+      "userland"
+    ];
+    entry_names = { inherit flavor; };
+    value.shell.login = { inherit default_path; };
+  };
+  userland_offers =
+    default_paths:
+    map (flavor: userland_offer flavor default_paths.${flavor}) (
+      attrNames default_paths
+    );
+  database_settings =
+    value:
+    filling {
+      type = account_database.settings;
+      inherit value;
+    };
+  passwords.accounts.alice.password = fixture.secret;
   outcome =
     dependencies: accounts:
     account_database.implementation {
       node = { inherit accounts; };
+      settings = database_settings passwords;
       inherit dependencies;
     };
-  contributions =
-    accounts:
-    let
-      flavor_outcome = outcome flavor_dependencies accounts;
-    in
-    flavor_outcome.contributions;
-  value = accounts: (head (contributions accounts)).value;
+  alice_outcome =
+    stated_settings:
+    account_database.implementation {
+      node.accounts = { inherit alice; };
+      settings = database_settings stated_settings;
+      dependencies = flavor_dependencies;
+    };
+  unclaimed_errors =
+    (alice_outcome { accounts.alice.password = fixture.unclaimed_secret; }).errors;
+  error_variants =
+    stated_settings:
+    map (stated_error: stated_error.variant) (alice_outcome stated_settings).errors;
+  locked_value = head (
+    head (attrValues (alice_outcome { }).interface.realization.root.entries)
+  );
+  root_entries =
+    dependencies: accounts:
+    (outcome dependencies accounts).interface.realization.root.entries;
+  flavor_values =
+    dependencies: accounts:
+    map head (attrValues (root_entries dependencies accounts));
+  value = accounts: head (flavor_values flavor_dependencies accounts);
   fish_dependencies = flavor_dependencies // {
     shells."desktop.alice" = {
-      login_path = "/usr/bin/fish";
       package = {
         type = "derivation";
         outPath = "/fish";
+        meta.mainProgram = "fish";
       };
     };
   };
   flavor_shells =
     let
-      fish_contributions =
-        (outcome fish_dependencies { inherit alice; }).contributions;
-      alice_shell = contribution: (head contribution.value.accounts).shell;
+      fish_values = flavor_values fish_dependencies { inherit alice; };
+      alice_shell = root_value: (head root_value.accounts).shell;
     in
-    map alice_shell fish_contributions;
+    map alice_shell fish_values;
   alice = {
-    password_file = "/persist/secrets/alice";
     shell = zsh;
     identifier = null;
   };
 in
 [
   {
+    name =
+      "the password of an account is a secret of every flavor at "
+      + "accounts/<account>/password";
+    outcome = cymenixos.packages.lib.unique (
+      map head (
+        attrValues
+          (outcome flavor_dependencies { inherit alice; })
+          .interface.realization.secrets.entries
+      )
+    );
+    expectation = [
+      {
+        secrets = [
+          {
+            name = "accounts/alice/password";
+            source = "${fixture.secret}";
+            owner = null;
+          }
+        ];
+      }
+    ];
+  }
+  {
     name = "the account database belongs to the users";
     outcome = {
       port = account_database.port.key;
-      inherit (account_database) name;
+      inherit (account_database) name realizations kernel_interfaces;
     };
     expectation = {
       port = "system.users";
       name = "account_database";
+      realizations = [
+        "probes"
+        "root"
+        "secrets"
+      ];
+      kernel_interfaces = [ "linux" ];
     };
   }
   {
-    name = "the account database addresses the hierarchy of every flavor";
-    outcome = map (contribution: contribution.address) (contributions { });
+    name = "the account database offers the root of every flavor its own entry";
+    outcome = attrNames (root_entries flavor_dependencies { });
     expectation = [
-      { flavor = "desktop"; }
-      { flavor = "gaming"; }
+      "desktop"
+      "gaming"
     ];
   }
   {
@@ -137,7 +207,7 @@ in
     expectation = [
       {
         name = "alice";
-        password_file = "/persist/secrets/alice";
+        password_file = "/run/secrets/accounts/alice/password";
         groups = [ ];
         shell = "/usr/bin/zsh";
         home = "/home/alice";
@@ -155,7 +225,7 @@ in
   }
   {
     name =
-      "the login shell of the shell role of a user, a path of the hierarchy, "
+      "the login shell of the shell role of a user, a path of the root, "
       + "is the shell of the account in that flavor, and its own elsewhere";
     outcome = flavor_shells;
     expectation = [
@@ -179,7 +249,7 @@ in
     ];
   }
   {
-    name = "the shell of an account becomes a program of the hierarchy";
+    name = "the shell of an account becomes a program of the root";
     outcome = map (program: program.outPath) (value { inherit alice; }).programs;
     expectation = [ "/zsh" ];
   }
@@ -187,63 +257,91 @@ in
     name =
       "the home of every account is activated after the machine "
       + "with the rights and the environment of the account";
-    outcome = (value { inherit alice; }).steps.transition;
+    outcome = (value { inherit alice; }).phases.home_activation;
     expectation = [
       {
-        name = "home_alice";
-        invocation = {
-          program = "/util-linux/bin/setpriv";
-          arguments = map cymenixos.process.argument.text [
-            "--reuid"
-            "alice"
-            "--regid"
-            "alice"
-            "--init-groups"
-            "--reset-env"
-            "/cymenixos/bin/cymenixos"
-            "home"
-            "activate"
-            "/generation/homes/alice"
-          ];
-        };
-        predecessors = [ "activation" ];
+        program = "/util-linux/bin/setpriv";
+        arguments = map cymenixos.process.argument.text [
+          "--reuid"
+          "alice"
+          "--regid"
+          "alice"
+          "--init-groups"
+          "--reset-env"
+          "/cymenixos/bin/cymenixos"
+          "home"
+          "activate"
+          "/generation/homes/alice"
+        ];
       }
     ];
   }
   {
     name = "root has no home of preferences";
-    outcome = (value { }).steps.transition;
+    outcome = (value { }).phases.home_activation;
     expectation = [ ];
   }
   {
     name = "an account without a shell takes the login shell of each userland";
-    outcome =
-      map (contribution: (head contribution.value.accounts).shell)
-        (outcome (
-          flavor_dependencies
-          // {
-            userlands = {
-              desktop.shell.login.default_path = "/bin/bash";
-              gaming.shell.login.default_path = "/bin/sh";
-            };
-          }
-        ) { }).contributions;
+    outcome = map (root_value: (head root_value.accounts).shell) (
+      flavor_values (
+        flavor_dependencies
+        // {
+          realizations.userland = userland_offers {
+            desktop = "/bin/bash";
+            gaming = "/bin/sh";
+          };
+        }
+      ) { }
+    );
     expectation = [
       "/bin/bash"
       "/bin/sh"
     ];
   }
   {
-    name = "the package of the shell role of a user becomes a program of the hierarchy";
+    name = "the package of the shell role of a user becomes a program of the root";
     outcome =
       let
-        fish_value =
-          (head (outcome fish_dependencies { inherit alice; }).contributions).value;
+        fish_value = head (flavor_values fish_dependencies { inherit alice; });
       in
       map (program: program.outPath) fish_value.programs;
     expectation = [
       "/zsh"
       "/fish"
+    ];
+  }
+  {
+    name = "the account database states the password of an account it receives";
+    outcome = database_settings { };
+    expectation.accounts = { };
+  }
+  {
+    name = "the password of an account the users do not state is an error";
+    outcome = error_variants {
+      accounts.bob.password = fixture.secret;
+    };
+    expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "the password of an account without a password stays locked";
+    outcome = map (record: record.password_file) locked_value.accounts;
+    expectation = [
+      null
+      null
+    ];
+  }
+  {
+    name = "a password that no adapter of the secrets claims is an error at its setting";
+    outcome = map (stated_error: stated_error.path) unclaimed_errors;
+    expectation = [
+      [
+        "adapters"
+        "account_database"
+        "accounts"
+        "alice"
+        "password"
+      ]
     ];
   }
 ]

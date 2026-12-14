@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     elemAt
-    filter
     head
     match
     ;
@@ -16,27 +16,19 @@ let
   outcome = udisks.implementation {
     node = { };
     inherit settings;
-    contributions = [ ];
     dependencies = { };
     collection = { };
     entries = { };
     manifest = { };
     context = { };
   };
-  receiver_key = contribution: contribution.receiver.key;
-  receiver_match = key: contribution: receiver_key contribution == key;
-  port_key = key: "flavors.(flavor).${key}";
-  received_value =
-    key:
-    let
-      matches = filter (receiver_match (port_key key)) outcome.contributions;
-    in
-    (head matches).value;
+  inherit (outcome.interface) realization;
+  received_value = channel: head realization.${channel};
   store_parts =
     path: match "/nix/store/[a-z0-9]+-(.*)-[0-9][^/-]*(/.*)?" "${path}";
   package_name = path: head (store_parts path);
   package_file = path: elemAt (store_parts path) 1;
-  service = head (received_value "startup.init").services;
+  service = head (received_value "services").services;
   setting_variants =
     value:
     map (settings_error: settings_error.variant) (
@@ -48,14 +40,14 @@ let
 in
 [
   {
-    name = "udisks contributes to five ports of the flavor";
-    outcome = map receiver_key outcome.contributions;
+    name = "udisks offers its realization in five channels of the interface linux";
+    outcome = attrNames realization;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).services.message_bus"
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).base.hierarchy"
+      "authorization"
+      "bus"
+      "devices"
+      "root"
+      "services"
     ];
   }
   {
@@ -80,14 +72,14 @@ in
   }
   {
     name = "the devices receive the rule file of udisks";
-    outcome = map package_file (received_value "hardware.devices").rules.files;
+    outcome = map package_file (received_value "devices").rules.files;
     expectation = [ "/lib/udev/rules.d/80-udisks2.rules" ];
   }
   {
     name = "the bus and the authorization receive the policies of udisks";
     outcome = map (map package_name) [
-      (received_value "services.message_bus").providers
-      (received_value "security.authorization").providers
+      (received_value "bus").providers
+      (received_value "authorization").providers
     ];
     expectation = [
       [ "udisks" ]
@@ -96,7 +88,7 @@ in
   }
   {
     name = "udisks realizes the mount, the unmount and the format of removable storage";
-    outcome = (received_value "security.authorization").realizations;
+    outcome = (received_value "authorization").realizations;
     expectation = [
       {
         resource_name = "removable_storage";
@@ -122,10 +114,10 @@ in
     ];
   }
   {
-    name = "the hierarchy installs udisks and keeps its two directories";
+    name = "the root installs udisks and keeps its two directories";
     outcome = {
-      programs = map package_name (received_value "base.hierarchy").programs;
-      inherit (received_value "base.hierarchy") directories;
+      programs = map package_name (received_value "root").programs;
+      inherit (received_value "root") directories;
     };
     expectation = {
       programs = [ "udisks" ];
@@ -142,9 +134,7 @@ in
   }
   {
     name = "udisks reads the configuration its package states";
-    outcome =
-      map (file: file.path)
-        (received_value "base.hierarchy").configuration_files;
+    outcome = map (file: file.path) (received_value "root").configuration_files;
     expectation = [ "/etc/udisks2/udisks2.conf" ];
   }
 ]

@@ -1,7 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    filter
+    attrNames
     head
     map
     match
@@ -11,36 +11,46 @@ let
   authorization = cymenixos.tree.nodes."flavors/security/authorization";
   inherit (authorization.adapters) polkit;
   acknowledgement = permission.acknowledgement.machine_authority;
-  session_login.presence.device_marker = "uaccess";
+  session_login.presence.account_program = "/active-account/bin/active-account";
+  login_offer = {
+    path = [ "login" ];
+    entry_names = { };
+    value = {
+      device_marker = "uaccess";
+      runtime_directory_creation = true;
+    };
+  };
+  authorization_offer = value: {
+    path = [ "provider" ];
+    entry_names = { };
+    inherit value;
+  };
   outcome =
     {
       accounts ? { },
-      service_identities ? { },
+      service_accounts ? { },
       factors ? null,
       login ? session_login,
-      contributions ? [ ],
+      authorization_values ? [ ],
     }:
     polkit.implementation {
-      node = { inherit accounts service_identities; };
+      node = { inherit accounts service_accounts; };
       settings = cymenixos.filling {
         type = polkit.settings;
         value = { };
       };
-      dependencies = { inherit factors login; };
-      inherit contributions;
+      dependencies = {
+        inherit factors login;
+        realizations = {
+          authorization = map authorization_offer authorization_values;
+          login = [ login_offer ];
+        };
+      };
     };
   yielded = outcome { };
-  receiver_key = contribution: contribution.receiver.key;
-  receiver_keys = map receiver_key yielded.contributions;
-  receiving = key: contribution: receiver_key contribution == key;
-  value_for =
-    key:
-    let
-      matching = filter (receiving key) yielded.contributions;
-    in
-    (head matching).value;
-  hierarchy = value_for "flavors.(flavor).base.hierarchy";
-  init = value_for "flavors.(flavor).startup.init";
+  value_for = channel: head yielded.interface.realization.${channel};
+  root_work = value_for "root";
+  init = value_for "services";
   store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
   entry_path = entry: entry.path;
   service_name = service: service.name;
@@ -48,7 +58,19 @@ let
   present_reboot = permission.grant resources.power [ "reboot" ] {
     condition = condition.presence;
   };
-  alice_outcome = outcome { accounts.alice.grants = [ present_reboot ]; };
+  reboot_realization = {
+    resource_name = "power";
+    actions = [ "reboot" ];
+    group = null;
+    messages = [ ];
+    elevation = null;
+    action_identities = [ "org.freedesktop.login1.reboot" ];
+  };
+  reboot_values = [ { realizations = [ reboot_realization ]; } ];
+  alice_outcome = outcome {
+    accounts.alice.grants = [ present_reboot ];
+    authorization_values = reboot_values;
+  };
   guarded_administration =
     permission.grant resources.hypervisor [ "administer" ]
       {
@@ -60,7 +82,7 @@ let
     (outcome {
       accounts.clemens.grants = [ guarded_administration ];
       factors = { inherit entries; };
-      contributions = [ { realizations = [ administration_realization ]; } ];
+      authorization_values = [ { realizations = [ administration_realization ]; } ];
     }).errors;
   authority_grant = permission.grant resources.machine_authority [ "act" ] {
     inherit acknowledgement;
@@ -73,21 +95,16 @@ let
     condition = condition.presence;
   };
   record_mechanisms = record: record.mechanisms;
-  received_value =
-    result: key:
-    let
-      matching = filter (receiving key) result.contributions;
-    in
-    (head matching).value;
+  received_value = result: channel: head result.interface.realization.${channel};
   device_value = result: {
     mechanisms = map record_mechanisms result.interface.grants;
-    inherit (received_value result "flavors.(flavor).hardware.devices") access;
+    inherit (received_value result "devices") access;
   };
   elevation_value = result: {
     mechanisms = map record_mechanisms result.interface.grants;
-    inherit (received_value result "flavors.(flavor).base.hierarchy") memberships;
+    inherit (received_value result "root") memberships;
   };
-  sudo_realization = {
+  elevation_realization = {
     resource_name = "machine_authority";
     actions = [ "act" ];
     group = null;
@@ -95,17 +112,17 @@ let
     action_identities = [ ];
     elevation = {
       mechanism = permission.mechanism {
-        name = "sudo";
+        name = "elevation";
         requirements = [ "authentication" ];
       };
       groups = {
-        confirmation = "wheel";
-        conjunction = "sudo_conjunction";
-        passage = "sudo_passage";
+        confirmation = "confirmation_group";
+        conjunction = "conjunction_group";
+        passage = "passage_group";
       };
     };
   };
-  sudo_contributions = [ { realizations = [ sudo_realization ]; } ];
+  elevation_values = [ { realizations = [ elevation_realization ]; } ];
   open_authority = permission.grant resources.machine_authority [ "act" ] {
     inherit acknowledgement;
   };
@@ -144,7 +161,7 @@ let
     actions = [ "use" ];
     messages = [ connection_message ];
   };
-  bluetooth_contributions = [ { realizations = [ bluetooth_realization ]; } ];
+  bluetooth_values = [ { realizations = [ bluetooth_realization ]; } ];
   hypervisor_realization = {
     group = null;
     messages = [ ];
@@ -160,7 +177,7 @@ let
   hypervisor_use = permission.grant resources.hypervisor [ "use" ] { };
   identity_arguments = {
     accounts.alice.grants = [ hypervisor_use ];
-    contributions = [ { realizations = [ hypervisor_realization ]; } ];
+    authorization_values = [ { realizations = [ hypervisor_realization ]; } ];
   };
   identity_outcome = outcome identity_arguments;
   text_polkit = import ../. {
@@ -174,14 +191,17 @@ let
   identity_text_outcome = text_polkit.implementation {
     node = {
       inherit (identity_arguments) accounts;
-      service_identities = { };
+      service_accounts = { };
     };
-    settings.confirmation.retention = "omission";
+    settings.confirmation.retention = false;
     dependencies = {
       factors = null;
       login = session_login;
+      realizations = {
+        authorization = map authorization_offer identity_arguments.authorization_values;
+        login = [ login_offer ];
+      };
     };
-    inherit (identity_arguments) contributions;
   };
   scheduling_realization = {
     group = null;
@@ -195,27 +215,34 @@ let
     accounts.alice.grants = [
       (permission.grant resources.realtime_scheduling [ "use" ] { })
     ];
-    contributions = [ { realizations = [ scheduling_realization ]; } ];
+    authorization_values = [ { realizations = [ scheduling_realization ]; } ];
   };
-  scheduling_outcome = text_polkit.implementation {
-    node = {
-      inherit (scheduling_arguments) accounts;
-      service_identities = { };
+  scheduling_outcome =
+    let
+      inherit (scheduling_arguments) accounts authorization_values;
+    in
+    text_polkit.implementation {
+      node = {
+        inherit accounts;
+        service_accounts = { };
+      };
+      settings.confirmation.retention = false;
+      dependencies = {
+        factors = null;
+        login = session_login;
+        realizations = {
+          authorization = map authorization_offer authorization_values;
+          login = [ login_offer ];
+        };
+      };
     };
-    settings.confirmation.retention = "omission";
-    dependencies = {
-      factors = null;
-      login = session_login;
-    };
-    inherit (scheduling_arguments) contributions;
-  };
-  scheduling_hierarchy = received_value scheduling_outcome "flavors.(flavor).base.hierarchy";
-  scheduling_rules = (head scheduling_hierarchy.configuration_files).source;
-  identity_hierarchy = received_value identity_text_outcome "flavors.(flavor).base.hierarchy";
-  identity_rules = (head identity_hierarchy.configuration_files).source;
+  scheduling_root_work = received_value scheduling_outcome "root";
+  scheduling_rules = (head scheduling_root_work.configuration_files).source;
+  identity_root_work = received_value identity_text_outcome "root";
+  identity_rules = (head identity_root_work.configuration_files).source;
   bus_value = result: {
     mechanisms = map record_mechanisms result.interface.grants;
-    inherit (received_value result "flavors.(flavor).services.message_bus") access;
+    inherit (received_value result "bus") access;
   };
   docker_realization = {
     messages = [ ];
@@ -229,17 +256,17 @@ let
     "administer"
   ] { inherit acknowledgement; };
   capability_need = permission.need {
-    principal = permission.principal.service_identity "sunshine";
+    principal = permission.principal.service_account "sunshine";
     resource = resources.container_engine;
     actions = [ "administer" ];
     mechanisms = [ "capability" ];
   };
   sunshine_need = permission.need {
-    principal = permission.principal.service_identity "sunshine";
+    principal = permission.principal.service_account "sunshine";
     resource = resources.hypervisor;
     actions = [ "administer" ];
   };
-  need_contribution = {
+  need_value = {
     needs = [ sunshine_need ];
     realizations = [ administration_realization ];
   };
@@ -252,17 +279,17 @@ in
         type = polkit.settings;
         value = { };
       }).confirmation.retention;
-    expectation = "omission";
+    expectation = false;
   }
   {
-    name = "polkit contributes to the init, the bus, the stack, the devices and the hierarchy";
-    outcome = receiver_keys;
+    name = "polkit offers its realization in five channels";
+    outcome = attrNames yielded.interface.realization;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).services.message_bus"
-      "flavors.(flavor).security.authentication.stack"
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).base.hierarchy"
+      "authentication"
+      "bus"
+      "devices"
+      "root"
+      "services"
     ];
   }
   {
@@ -283,13 +310,12 @@ in
       in
       {
         dependencies = map (port: port.key) service.dependencies;
-        inherit (service.readiness) variant;
-        probe = map (argument: argument.text) service.readiness.probe.arguments;
+        inherit (service.readiness) variant bus_name;
       };
     expectation = {
       dependencies = [ "flavors.(flavor).services.message_bus" ];
-      variant = "probe";
-      probe = [ "org.freedesktop.PolicyKit1" ];
+      variant = "bus_name";
+      bus_name = "org.freedesktop.PolicyKit1";
     };
   }
   {
@@ -301,12 +327,12 @@ in
   }
   {
     name = "the rules of the grants live in the rules directory";
-    outcome = map entry_path hierarchy.configuration_files;
+    outcome = map entry_path root_work.configuration_files;
     expectation = [ "/etc/polkit-1/rules.d/10-grants.rules" ];
   }
   {
     name = "the file of the rules of the grants is named 10-grants.rules";
-    outcome = map (file: store_name file.source) hierarchy.configuration_files;
+    outcome = map (file: store_name file.source) root_work.configuration_files;
     expectation = [ "10-grants.rules" ];
   }
   {
@@ -330,6 +356,7 @@ in
       map error_variant
         (outcome {
           accounts.alice.grants = [ present_reboot ];
+          authorization_values = reboot_values;
           login = null;
         }).errors;
     expectation = [ "enforcement_absence" ];
@@ -356,33 +383,31 @@ in
     expectation = [ "mechanism_absence" ];
   }
   {
-    name = "an action whose service responds to every caller is an open service";
+    name = "a grant of power that no adapter realizes is a mechanism absence";
     outcome =
-      map (record: record.mechanisms)
+      map error_variant
         (outcome {
-          accounts.alice.grants = [
-            (permission.grant resources.time [ "observe" ] { })
-          ];
-        }).interface.grants;
-    expectation = [ [ "open_service" ] ];
+          accounts.alice.grants = [ present_reboot ];
+        }).errors;
+    expectation = [ "mechanism_absence" ];
   }
   {
-    name = "the need of a service is a grant of its service identity";
+    name = "the need of a service is a grant of its service account";
     outcome =
       map (record: record.principal)
         (outcome {
-          service_identities.sunshine = { inherit acknowledgement; };
-          contributions = [ need_contribution ];
+          service_accounts.sunshine = { inherit acknowledgement; };
+          authorization_values = [ need_value ];
         }).interface.grants;
-    expectation = [ (permission.principal.service_identity "sunshine") ];
+    expectation = [ (permission.principal.service_account "sunshine") ];
   }
   {
     name = "a need its service realizes itself keeps the mechanisms it names";
     outcome =
       map record_mechanisms
         (outcome {
-          service_identities.sunshine = { inherit acknowledgement; };
-          contributions = [ { needs = [ capability_need ]; } ];
+          service_accounts.sunshine = { inherit acknowledgement; };
+          authorization_values = [ { needs = [ capability_need ]; } ];
         }).interface.grants;
     expectation = [ [ "capability" ] ];
   }
@@ -390,7 +415,7 @@ in
     name = "a grant a realization covers joins the group of the realization";
     outcome = elevation_value (outcome {
       accounts.clemens.grants = [ docker_administration ];
-      contributions = [ { realizations = [ docker_realization ]; } ];
+      authorization_values = [ { realizations = [ docker_realization ]; } ];
     });
     expectation = {
       mechanisms = [ [ "group" ] ];
@@ -410,7 +435,7 @@ in
           accounts.alice.grants = [
             (permission.grant resources.container_engine [ "use" ] { })
           ];
-          contributions = [ { realizations = [ docker_realization ]; } ];
+          authorization_values = [ { realizations = [ docker_realization ]; } ];
         }).errors;
     expectation = [ "use" ];
   }
@@ -425,7 +450,7 @@ in
               condition = condition.presence;
             })
           ];
-          contributions = [ { realizations = [ docker_realization ]; } ];
+          authorization_values = [ { realizations = [ docker_realization ]; } ];
         }).errors;
     expectation = [ "group" ];
   }
@@ -435,7 +460,7 @@ in
       accounts.alice.grants = [
         (permission.grant resources.bluetooth [ "use" ] { })
       ];
-      contributions = bluetooth_contributions;
+      authorization_values = bluetooth_values;
     });
     expectation = {
       mechanisms = [ [ "bus_policy" ] ];
@@ -457,7 +482,7 @@ in
               condition = condition.presence;
             })
           ];
-          contributions = bluetooth_contributions;
+          authorization_values = bluetooth_values;
         }).errors;
     expectation = [ "bus_policy" ];
   }
@@ -471,13 +496,13 @@ in
               inherit acknowledgement;
             })
           ];
-          contributions = bluetooth_contributions;
+          authorization_values = bluetooth_values;
         }).errors;
     expectation = [ "administer" ];
   }
   {
     name = "a flavor without a grant of the bus gives the bus no access";
-    outcome = (value_for "flavors.(flavor).services.message_bus").access;
+    outcome = (value_for "bus").access;
     expectation = [ ];
   }
   {
@@ -505,16 +530,16 @@ in
   {
     name = "every activation places the acls of the trees";
     outcome = map (
-      step: step.name
-    ) (received_value yielded "flavors.(flavor).base.hierarchy").steps.transition;
-    expectation = [ "file_tree_access" ];
+      invocation: baseNameOf invocation.program
+    ) (received_value yielded "root").phases.transition;
+    expectation = [ "file-tree-access" ];
   }
   {
     name = "an unacknowledged escalation a service needs is an error";
     outcome =
       map error_variant
         (outcome {
-          contributions = [ need_contribution ];
+          authorization_values = [ need_value ];
         }).errors;
     expectation = [ "acknowledgement_absence" ];
   }
@@ -524,7 +549,7 @@ in
     expectation = [ [ "polkit_rule" ] ];
   }
   {
-    name = "a contributed realization of the realtime scheduling reaches the rules of polkit";
+    name = "a offered realization of the realtime scheduling reaches the rules of polkit";
     outcome = match ".*acquire-real-time.*" scheduling_rules != null;
     expectation = true;
   }
@@ -596,18 +621,18 @@ in
     name = "the machine authority without an authentication joins the passage";
     outcome = elevation_value (outcome {
       accounts.alice.grants = [ open_authority ];
-      contributions = sudo_contributions;
+      authorization_values = elevation_values;
     });
     expectation = {
       mechanisms = [
         [
           "polkit_rule"
-          "sudo"
+          "elevation"
         ]
       ];
       memberships = [
         {
-          group = "sudo_passage";
+          group = "passage_group";
           account = "alice";
         }
       ];
@@ -619,11 +644,11 @@ in
       (elevation_value (outcome {
         accounts.clemens.grants = [ confirmed_authority ];
         factors.entries.phrase = { };
-        contributions = sudo_contributions;
+        authorization_values = elevation_values;
       })).memberships;
     expectation = [
       {
-        group = "wheel";
+        group = "confirmation_group";
         account = "clemens";
       }
     ];
@@ -637,11 +662,11 @@ in
           phrase = { };
           token = { };
         };
-        contributions = sudo_contributions;
+        authorization_values = elevation_values;
       })).memberships;
     expectation = [
       {
-        group = "sudo_conjunction";
+        group = "conjunction_group";
         account = "clemens";
       }
     ];
@@ -657,40 +682,41 @@ in
             token = { };
           };
         };
-        stack_value = received_value joint_outcome "flavors.(flavor).security.authentication.stack";
+        stack_value = received_value joint_outcome "authentication";
       in
       map (service: service.factor_combination) stack_value.services;
     expectation = [ "conjunction" ];
   }
   {
-    name = "an origin the elevation of sudo cannot test is an enforcement absence of it";
+    name = "an origin the elevation cannot test is an enforcement absence of it";
     outcome =
       map (error: error.mechanism_name)
         (outcome {
           accounts.clemens.grants = [ seated_authority ];
-          contributions = sudo_contributions;
+          authorization_values = elevation_values;
         }).errors;
-    expectation = [ "sudo" ];
+    expectation = [ "elevation" ];
   }
   {
-    name = "polkit hands the hierarchy the helper and pkexec as privileged programs";
-    outcome = map entry_path hierarchy.privileged_programs;
+    name = "polkit offers the root the helper and pkexec as privileged programs";
+    outcome = map entry_path root_work.privileged_programs;
     expectation = [
       "/usr/lib/polkit-1/polkit-agent-helper-1"
       "/usr/bin/pkexec"
     ];
   }
   {
-    name = "polkit requests the account polkituser from the hierarchy";
-    outcome = hierarchy.service_accounts;
+    name = "polkit requests the account polkituser from the root";
+    outcome = root_work.service_accounts;
     expectation = [ { name = "polkituser"; } ];
   }
   {
     name = "the service polkit-1 of the stack opens no login session";
-    outcome = (value_for "flavors.(flavor).security.authentication.stack").services;
+    outcome = (value_for "authentication").services;
     expectation = [
       {
         name = "polkit-1";
+        purpose = "confirmation";
         session = null;
         factor_combination = "alternative";
       }
@@ -724,7 +750,7 @@ in
     expectation = [ [ "polkit_rule" ] ];
   }
   {
-    name = "the rules admit the account to the contributed action identities";
+    name = "the rules admit the account to the offered action identities";
     outcome =
       match ".*alice.*org.example.hypervisor.connect.*" identity_rules != null;
     expectation = true;

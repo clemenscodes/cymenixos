@@ -1,22 +1,22 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos) filling type;
   inherit (builtins)
-    any
+    head
     match
     readFile
     ;
   inherit (cymenixos.packages) writeText;
-  fixture = import ../../../../../../tests/fixture {
-    inherit cymenixos platform;
-  };
   inherit (fixture) instance program_names entry_paths;
   key = "development.version_control.forges.adapters.gh";
   port_node =
     cymenixos.tree.nodes."flavors/applications/development/version_control/forges";
   adapter = port_node.adapters.gh;
   version_control = {
-    adapter = "git";
+    adapter = [ "git" ];
     forges.adapter = [ "gh" ];
   };
   plain_instance = instance {
@@ -40,7 +40,7 @@ let
   };
   dashboard_template = readFile ../foreign_code/gh-dash.yml;
   configuration_source =
-    assembly: fixture.file_source ".config/gh/config.yml" assembly.contributions;
+    assembly: fixture.file_source ".config/gh/config.yml" assembly.realization.home;
   protocol_instance = instance {
     applications.development.version_control = version_control // {
       forges = {
@@ -58,7 +58,7 @@ let
   dashboard_file = palette: writeText "config.yml" (dashboard_text palette);
   dashboard_source =
     assembly:
-    fixture.file_source ".config/gh-dash/config.yml" assembly.contributions;
+    fixture.file_source ".config/gh-dash/config.yml" assembly.realization.home;
   primary_color =
     text:
     match ".*\n    border:\n      faint: '[^']*'\n      primary: '([^']*)'\n.*" text;
@@ -80,22 +80,15 @@ let
     applications.development.version_control = version_control // {
       forges = {
         adapter = [ "gh" ];
-        adapters.gh.token_file = "/run/token";
+        adapters.gh.token = fixture.secret;
       };
     };
     inherit key;
   };
-  shell_key = "flavors.(flavor).session.shell";
+  token_path = fixture.placed_secret "alice" "gh/token";
   token_text =
-    (fixture.receiver_work shell_key token_instance.records)
-    .initialization.body.zsh;
-  shell_path = [
-    "flavors"
-    "session"
-    "shell"
-  ];
-  shell_record_presence = record: (record.receiver_path or [ ]) == shell_path;
-  shell_absence = !(any shell_record_presence plain_instance.records);
+    (head token_instance.realization.shell).initialization.body.z_shell;
+  shell_absence = plain_instance.realization.shell == [ ];
   credential_address = credential: credential.address;
   credential_program = credential: credential.invocation.program;
   argument_text = argument: argument.text;
@@ -125,8 +118,8 @@ in
     expectation = [ ];
   }
   {
-    name = "gh and its dashboard are programs of the person";
-    outcome = program_names plain_instance.contributions;
+    name = "gh and its dashboard are programs of the account";
+    outcome = program_names plain_instance.realization.home;
     expectation = [
       "gh"
       "gh-dash"
@@ -134,12 +127,12 @@ in
   }
   {
     name = "gh places its configuration in the home without a theme";
-    outcome = entry_paths "files" plain_instance.contributions;
+    outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [ ".config/gh/config.yml" ];
   }
   {
     name = "gh places the configuration of its dashboard with a theme";
-    outcome = entry_paths "files" themed_instance.contributions;
+    outcome = entry_paths "files" themed_instance.realization.home;
     expectation = [
       ".config/gh/config.yml"
       ".config/gh-dash/config.yml"
@@ -162,7 +155,7 @@ in
   }
   {
     name = "gh links its dashboard as an extension";
-    outcome = entry_paths "links" plain_instance.contributions;
+    outcome = entry_paths "links" plain_instance.realization.home;
     expectation = [ ".local/share/gh/extensions/gh-dash" ];
   }
   {
@@ -227,15 +220,27 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "a token file of gh is exported as GH_TOKEN in every interactive zsh";
+    name = "the token of gh is exported as GH_TOKEN in every interactive zsh from its secret";
     outcome = {
       plain = shell_absence;
       token =
-        match ".*export GH_TOKEN=\"[$][(]<\"/run/token\"[)]\".*" token_text != null;
+        match ".*export GH_TOKEN=\"[$][(]<\"${token_path}\"[)]\".*" token_text != null;
+      secrets = cymenixos.linux.field_values [
+        "secrets"
+      ] token_instance.realization.home;
     };
     expectation = {
       plain = true;
       token = true;
+      secrets = [
+        {
+          name = "gh/token";
+          source = "${fixture.secret}";
+          owner = "alice";
+          mode = "0400";
+          provision_path = null;
+        }
+      ];
     };
   }
 ]

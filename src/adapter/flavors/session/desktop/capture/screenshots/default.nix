@@ -8,18 +8,13 @@ let
     structure
     type
     ;
-  inherit (structure) field option_field;
+  inherit (structure) field list_field option_field;
   inherit (ports.flavors) appearance;
-  inherit (ports.flavors.applications.files) directories;
-  inherit (cymenixos.desktop.structures) chord;
+  inherit (cymenixos.desktop.structures) chord key_binding;
   formats = type.enumeration [
     "png"
     "jpeg"
     "ppm"
-  ];
-  copies = type.enumeration [
-    "clipboard_absence"
-    "clipboard_presence"
   ];
   chords = structure "screenshots chords" {
     area = option_field chord;
@@ -30,8 +25,8 @@ let
     format = field formats { default = "png"; };
   };
   clipboard = structure "screenshots clipboard" {
-    area = field copies { default = "clipboard_absence"; };
-    display = field copies { default = "clipboard_absence"; };
+    area = field type.boolean { default = false; };
+    display = field type.boolean { default = false; };
   };
 in
 port {
@@ -39,7 +34,6 @@ port {
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {
-    directories = type.adapter directories;
     theme = type.option (type.adapter appearance.theme);
   };
   settings = structure "screenshots" {
@@ -47,5 +41,8 @@ port {
     chords = field chords { default = { }; };
     file = field file { default = { }; };
     clipboard = field clipboard { default = { }; };
+  };
+  interface = structure "screenshots interface" {
+    key_bindings = list_field key_binding;
   };
 }

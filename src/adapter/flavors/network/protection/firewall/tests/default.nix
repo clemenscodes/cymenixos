@@ -15,11 +15,11 @@ let
       setting_errors = if type_errors == [ ] then rule_errors else type_errors;
     in
     map variant setting_errors;
-  reception_errors =
+  channel_errors =
     value:
     map variant (
       type.errors {
-        type = firewall.reception.structure;
+        type = cymenixos.linux.structures.channels.firewall;
         inherit value;
       }
     );
@@ -41,19 +41,19 @@ in
   {
     name = "a firewall tracks connections with strictness by default";
     outcome = filled.connection_tracking;
-    expectation = "strictness";
+    expectation.strictness = true;
   }
   {
     name = "a firewall with an opening and tolerance conforms";
     outcome = errors {
       openings = [ opening ];
-      connection_tracking = "tolerance";
+      connection_tracking.strictness = false;
     };
     expectation = [ ];
   }
   {
-    name = "a tracking that the port does not name is refused";
-    outcome = errors { connection_tracking = "laxity"; };
+    name = "the strictness of the tracking is a boolean, never a text";
+    outcome = errors { connection_tracking.strictness = "laxity"; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -76,8 +76,8 @@ in
           opening
           // {
             range = {
-              first = 1000;
-              last = 2000;
+              start = 1000;
+              end = 2000;
             };
           }
         )
@@ -86,14 +86,14 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a range whose first port is greater than its last is refused";
+    name = "a range whose start port is greater than its end port is refused";
     outcome = errors {
       openings = [
         {
           protocol = "user_datagram_protocol";
           range = {
-            first = 2000;
-            last = 1000;
+            start = 2000;
+            end = 1000;
           };
         }
       ];
@@ -124,12 +124,12 @@ in
   }
   {
     name = "a firewall trusts no interface beyond the loopback by default";
-    outcome = filled.interfaces.trusted;
+    outcome = filled.interfaces.trusted_names;
     expectation = [ ];
   }
   {
     name = "a trusted interface beyond the name of an interface is refused";
-    outcome = map (trusted: errors { interfaces = { inherit trusted; }; }) [
+    outcome = map (trusted: errors { interfaces.trusted_names = trusted; }) [
       [
         "wg0"
         "podman*"
@@ -149,7 +149,7 @@ in
       forwarding = filled.forwarding.policy;
     };
     expectation = {
-      echo_request = "acceptance";
+      echo_request = true;
       input = "drop";
       forwarding = "acceptance";
     };
@@ -171,12 +171,12 @@ in
   }
   {
     name = "an adapter hands the firewall its openings as work";
-    outcome = reception_errors { openings = [ opening ]; };
+    outcome = channel_errors { openings = [ opening ]; };
     expectation = [ ];
   }
   {
     name = "an opening that the firewall receives names its protocol";
-    outcome = reception_errors { openings = [ { port = 22; } ]; };
+    outcome = channel_errors { openings = [ { port = 22; } ]; };
     expectation = [ "field_absence" ];
   }
 ]

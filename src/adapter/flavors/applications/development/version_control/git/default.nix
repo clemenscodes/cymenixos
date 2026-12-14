@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     selection
@@ -14,9 +13,9 @@ let
     concatMap
     concatStringsSep
     foldl'
+    head
     listToAttrs
     readFile
-    replaceStrings
     ;
   inherit (packages)
     lib
@@ -35,9 +34,8 @@ let
     ;
   inherit (lib.generators) toGitINI;
   inherit (structure) field;
-  inherit (ports) preferences;
   inherit (ports.flavors.applications) keys mail text;
-  inherit (ports.flavors.security) keyring;
+  inherit (cymenixos.linux.structures) channels;
   inherit (structure) list_field option_field;
   git_packages = structure "git packages" {
     version_control = field type.derivation { default = packages.gitFull; };
@@ -54,21 +52,17 @@ let
       (escapeShellArgs argument_texts)
     ];
   forge_credentials = forge: forge.credentials;
+  agent_programs = agent: agent.programs;
   keyring_helpers.secret_service = "libsecret";
   keyring_helper =
-    stated_keyring:
-    if stated_keyring == null then
+    keyring_offers:
+    if keyring_offers == [ ] then
       null
     else
-      keyring_helpers.${stated_keyring.protocol} or null;
+      keyring_helpers.${(head keyring_offers).value.protocol} or null;
   credential_helper =
-    store: stated_keyring:
-    if store == "none" then
-      null
-    else if store != null then
-      store
-    else
-      keyring_helper stated_keyring;
+    store: keyring_offers:
+    if store != null && !store then null else keyring_helper keyring_offers;
   comparison_tool = "editor";
   editor_comparison = interface: interface.comparison;
   file_variables = {
@@ -124,22 +118,25 @@ let
     fast_forward.ff = "only";
   };
   push_targets = {
-    current = "current";
-    upstream = "upstream";
-    simple = "simple";
-    matching = "matching";
-    nothing = "nothing";
-  };
-  upstream_setups = {
-    automatic = true;
-    manual = false;
+    current_branch = "current";
+    upstream_branch = "upstream";
+    namesake_upstream_branch = "simple";
+    matching_branches = "matching";
   };
   line_ending_conversions = {
-    input = "input";
-    input_and_output = true;
-    none = false;
+    recording = "input";
+    recording_and_checkout = true;
   };
-  whitespace_error = replaceStrings [ "_" ] [ "-" ];
+  whitespace_errors = {
+    trailing_whitespace = "trailing-space";
+    space_before_tab = "space-before-tab";
+    space_indentation = "indent-with-non-tab";
+    tab_indentation = "tab-in-indent";
+    line_end_whitespace = "blank-at-eol";
+    file_end_blank_lines = "blank-at-eof";
+    carriage_return_terminator = "cr-at-eol";
+  };
+  whitespace_error = name: whitespace_errors.${name};
   whitespace_text =
     errors:
     if errors == [ ] then
@@ -178,13 +175,14 @@ in
 adapter {
   port = ports.flavors.applications.development.version_control;
   name = "git";
-  receivers = [ preferences ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
   dependencies = {
-    key_agent = type.option (type.adapter keys.agent);
+    key_agents = type.map (type.adapter keys.agent);
     accounts = type.option (type.collection mail.accounts);
-    synchronizers = type.map (type.adapter mail.synchronization);
+    submitters = type.map (type.adapter mail.submission);
     editors = type.map (type.adapter text.editors);
-    keyring = type.option (type.adapter keyring);
+    realizations.keyring = type.realizations "keyring" channels.keyring;
   };
   settings = structure "git" {
     packages = field git_packages { default = { }; };
@@ -207,14 +205,17 @@ adapter {
         text
         ;
       inherit (dependencies)
-        key_agent
+        key_agents
         accounts
-        synchronizers
+        submitters
         editors
         forges
         ;
       inherit (settings.packages) version_control branching;
-      signing_presence = signature != null && key_agent != null;
+      key_programs = mapNullable agent_programs (
+        selection.default_interface key_agents
+      );
+      signing_presence = signature != null && key_programs != null;
       author_entries = optionalAttrs (author != null) {
         inherit (author) name;
         email = author.mail_address;
@@ -232,11 +233,11 @@ adapter {
         // {
           gpg = {
             format = "openpgp";
-            openpgp.program = key_agent.programs.signature;
+            openpgp.program = key_programs.signature;
           };
         }
       );
-      credential_store = credential_helper node.credentials.store dependencies.keyring;
+      credential_store = credential_helper node.credentials.store dependencies.realizations.keyring;
       credentials = concatMap forge_credentials (attrValues forges);
       address_sections = listToAttrs (map credential_section credentials);
       store_entries = optionalAttrs (credential_store != null) {
@@ -246,10 +247,10 @@ adapter {
       credential_sections = optionalAttrs (credential_entries != { }) {
         credential = credential_entries;
       };
-      synchronizer = selection.default_interface synchronizers;
-      mail_presence = accounts != null && synchronizer != null;
+      submitter = selection.default_interface submitters;
+      mail_presence = accounts != null && submitter != null;
       mail_accounts = attrValues accounts.entries;
-      mail_identity = identity_section synchronizer.submission_program;
+      mail_identity = identity_section submitter.program;
       identity_sections = map mail_identity mail_accounts;
       mail_sections = optionalAttrs mail_presence {
         sendemail = listToAttrs identity_sections;
@@ -271,12 +272,13 @@ adapter {
         autocrlf = enumerated_value line_ending_conversions text.line_ending.conversion;
       };
       push_entries = present_entries {
-        default = enumerated_value push_targets pushing.target;
-        autoSetupRemote = enumerated_value upstream_setups pushing.upstream;
+        default =
+          if pushing.target == null then "nothing" else push_targets.${pushing.target};
+        autoSetupRemote = pushing.upstream_automation;
       };
       pull_entries =
         if pulling.strategy == null then { } else pulling_entries.${pulling.strategy};
-      init_entries = present_entries { defaultBranch = branches.default; };
+      init_entries = present_entries { defaultBranch = branches.default_name; };
       documents = settings.comparison.conversions.documents;
       conversion_entries = listToAttrs (map conversion_section documents);
       behaviour_sections = present_sections {
@@ -310,14 +312,16 @@ adapter {
       };
     in
     {
-      contributions = [
-        (contribution preferences {
-          programs = [
-            version_control
-            branching
-          ];
-          files = [ configuration_entry ] ++ attributes_entries;
-        })
-      ];
+      interface.realization = {
+        home = [
+          {
+            programs = [
+              version_control
+              branching
+            ];
+            files = [ configuration_entry ] ++ attributes_entries;
+          }
+        ];
+      };
     };
 }

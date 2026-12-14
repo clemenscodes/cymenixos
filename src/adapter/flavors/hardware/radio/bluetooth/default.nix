@@ -13,18 +13,10 @@ let
     "basic_rate"
     "low_energy"
   ];
-  connection_states = type.enumeration [
-    "normal_connection"
-    "fast_connection"
-  ];
-  power_states = type.enumeration [
-    "manual_control"
-    "automation"
-  ];
   controller = structure "bluetooth controller" {
     mode = field mode { default = "dual_mode"; };
-    connection = field connection_states { default = "normal_connection"; };
-    power = field power_states { default = "manual_control"; };
+    fast_connection = field type.boolean { default = false; };
+    automatic_power = field type.boolean { default = false; };
   };
 in
 port {

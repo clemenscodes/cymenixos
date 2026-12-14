@@ -1,6 +1,6 @@
 bus_identity() {
-  if [ -S "$XDG_RUNTIME_DIR/bus" ]; then
-    stat --format %i "$XDG_RUNTIME_DIR/bus"
+  if [ -S "$bus_socket" ]; then
+    stat --format %i "$bus_socket"
   fi
 }
 bus_activation
@@ -38,8 +38,8 @@ display_socket=""
 if [ -n "${WAYLAND_DISPLAY-}" ]; then
   display_socket="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
 elif [ -n "${DISPLAY-}" ]; then
-  display_number="${DISPLAY#*:}"
-  display_socket="/tmp/.X11-unix/X${display_number%%.*}"
+  display_index="${DISPLAY#*:}"
+  display_socket="/tmp/.X11-unix/X${display_index%%.*}"
 fi
 if [ -n "$display_socket" ]; then
   while [ -S "$display_socket" ]; do

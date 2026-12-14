@@ -1,35 +1,39 @@
 pragma Singleton
 
-// Night light and software dimming through hyprsunset (Hyprland CTM protocol).
+// Night light and software dimming through the commands of the night light of
+// the person, which Settings.panel.night_light states (null without one).
 //
-//   NightLight.available   — hyprsunset is reachable over hyprctl
-//   NightLight.warm        — warm colour temperature active (false = neutral)
-//   NightLight.temperature — warm temperature in K
-//   NightLight.brightness  — brightness in percent, applied as CTM gain
+//   NightLight.available  : the night light responds to its status command
+//   NightLight.warm       : warm colour temperature active (false = neutral)
+//   NightLight.temperature: warm temperature in K
+//   NightLight.brightness : brightness in percent
 //
-// hyprsunset holds the state; this singleton starts it neutral (`hyprsunset -i`)
-// unless one is already running, and pushes changes over its IPC. Changes are
-// coalesced so dragging a slider does not spawn a hyprctl per pixel.
+// The night light runs as a service of the session and starts neutral; this
+// singleton pushes changes through its commands once its status responds.
+// Changes are coalesced so dragging a slider does not spawn a process per pixel.
 //
 // Keybinds reach it through `qs ipc -c cymenix call nightlight <function>`, so the
 // pill always shows the real state. Brightness may go down to black; the reset
 // keybind is the way back without seeing anything.
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 
 QtObject {
     id: root
 
-    readonly property int minTemperature: Settings.panel.night_light.temperature.minimum
-    readonly property int maxTemperature: Settings.panel.night_light.temperature.maximum
+    readonly property var light: Settings.panel.night_light
+    readonly property bool present: root.light !== null
+    readonly property int minTemperature: root.present ? root.light.temperature.minimum : 0
+    readonly property int maxTemperature: root.present ? root.light.temperature.maximum : 0
     readonly property int minBrightness: 0
-    readonly property int brightnessStep: Settings.panel.night_light.brightness.step
-    readonly property int temperatureStep: Settings.panel.night_light.temperature.step
+    readonly property int brightnessStep: root.present ? root.light.brightness.increment : 0
+    readonly property int temperatureStep: root.present ? root.light.temperature.increment : 0
 
     property bool available: false
     property bool warm: false
-    property int temperature: Settings.panel.night_light.temperature.warmth
+    property int temperature: root.present ? root.light.temperature.warmth : 0
     property int brightness: 100
 
     function setWarm(on) {
@@ -58,10 +62,16 @@ QtObject {
     // Turns the monitor off (DPMS); everything keeps running. The delay lets the
     // click that triggered it finish, so it does not wake the display right away.
     function displayOff() {
-        Quickshell.execDetached(["sh", "-c", "sleep 1.5; hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'"])
+        displayOffTimer.restart()
     }
 
-    // ----- push state to hyprsunset (coalesced) -----
+    readonly property Timer _displayOffTimer: Timer {
+        id: displayOffTimer
+        interval: 1500
+        onTriggered: Hyprland.dispatch('hl.dsp.dpms({ action = "off" })')
+    }
+
+    // ----- push state to the night light (coalesced) -----
 
     property bool _dirty: false
 
@@ -73,8 +83,14 @@ QtObject {
     function _apply() {
         if (!root.available || !root._dirty) return
         root._dirty = false
-        const colour = root.warm ? "hyprctl hyprsunset temperature " + root.temperature : "hyprctl hyprsunset identity"
-        applyProc.command = ["sh", "-c", colour + " >/dev/null && hyprctl hyprsunset gamma " + root.brightness + " >/dev/null"]
+        const commands = root.light.commands
+        const colour = root.warm
+            ? "\"$0\" " + root.temperature
+            : "\"$1\""
+        applyProc.command = [
+            "sh", "-c", colour + " >/dev/null && \"$2\" " + root.brightness + " >/dev/null",
+            commands.temperature, commands.identity, commands.brightness
+        ]
         applyProc.running = true
     }
 
@@ -86,7 +102,16 @@ QtObject {
 
     readonly property Process _applyProc: Process {
         id: applyProc
-        onExited: { if (root._dirty) applyTimer.restart() }
+        onExited: function(exitCode) {
+            if (exitCode !== 0) {
+                // The night light went away; push the state again once it responds.
+                root.available = false
+                root._dirty = true
+                probeTimer.restart()
+            } else if (root._dirty) {
+                applyTimer.restart()
+            }
+        }
     }
 
     // ----- keybinds -----
@@ -109,24 +134,21 @@ QtObject {
         function displayOff(): void { root.displayOff() }
     }
 
-    // ----- hyprsunset daemon -----
+    // ----- the service of the night light -----
 
-    // Probe for a running hyprsunset; start our own neutral one if there is none.
+    // Probe the night light until it responds, then push the state to it.
     readonly property Process _probe: Process {
         id: probe
-        command: ["hyprctl", "hyprsunset", "gamma"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const reachable = !isNaN(parseFloat(this.text.trim()))
-                if (reachable) {
-                    root.available = true
-                    root._dirty = true
-                    root._apply()
-                } else if (!daemon.running) {
-                    daemon.running = true
-                    probeTimer.restart()
-                }
+        command: root.present ? [root.light.commands.status] : []
+        running: root.present
+        onExited: function(exitCode) {
+            if (exitCode === 0) {
+                root.available = true
+                root._dirty = true
+                root._apply()
+            } else {
+                root.available = false
+                probeTimer.restart()
             }
         }
     }
@@ -134,22 +156,6 @@ QtObject {
     readonly property Timer _probeTimer: Timer {
         id: probeTimer
         interval: 1000
-        onTriggered: probe.running = true
-    }
-
-    readonly property Process _daemon: Process {
-        id: daemon
-        command: ["hyprsunset", "-i"]
-        onExited: {
-            root.available = false
-            retryTimer.restart()
-        }
-    }
-
-    // hyprsunset exits when Hyprland restarts; look again after a pause.
-    readonly property Timer _retryTimer: Timer {
-        id: retryTimer
-        interval: 5000
         onTriggered: probe.running = true
     }
 }

@@ -1,10 +1,36 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
-  inherit (builtins) baseNameOf match readFile;
+  inherit (builtins)
+    baseNameOf
+    match
+    readFile
+    storeDir
+    ;
   inherit (cymenixos.packages) lib writeText;
   inherit (lib) recursiveUpdate;
   inherit (cymenixos.appearance) palette_text;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        structure: values:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) values;
+      shell_structure = cymenixos.linux.structures.channels.shell;
+      home_structure = cymenixos.linux.structures.channels.home;
+    in
+    channel_values shell_structure (realization.shell or [ ])
+    ++ channel_values home_structure realization.home;
   inherit (fixture)
     instance
     program_names
@@ -59,7 +85,7 @@ let
   foreign_theme_palette = recursiveUpdate theme_palette foreign_palette;
   foreign_text = palette_text foreign_theme_palette configuration_template;
   declined_television = themed_instance {
-    appearance.theme.presence = "absence";
+    appearance.theme = null;
   };
   unthemed_exception = television_instance {
     appearance.theme.palette = foreign_palette;
@@ -74,12 +100,12 @@ in
   }
   {
     name = "television installs its program for its user";
-    outcome = program_names television.contributions;
+    outcome = program_names (offered_values television);
     expectation = [ "television" ];
   }
   {
     name = "television sets no variable of the session";
-    outcome = session_variables television.contributions;
+    outcome = session_variables (offered_values television);
     expectation = [ ];
   }
   {
@@ -94,25 +120,32 @@ in
     };
   }
   {
+    name = "television offers its own program";
+    outcome =
+      match "${storeDir}/[^/]*-television-[^/]*/bin/tv" television.interface.program
+      != null;
+    expectation = true;
+  }
+  {
     name = "television is no default tool of selection where the node names none";
-    outcome = television.interface.default;
+    outcome = television.interface.default_selector;
     expectation = false;
   }
   {
     name = "television is the default tool of selection where the node names it";
-    outcome = default_instance.interface.default;
+    outcome = default_instance.interface.default_selector;
     expectation = true;
   }
   {
     name = "television places no configuration without a theme of its user";
-    outcome = entry_paths "files" television.contributions;
+    outcome = entry_paths "files" (offered_values television);
     expectation = [ ];
   }
   {
     name = "the palette of the theme of its user colors television";
     outcome = {
       errors = map cymenixos.error.description themed_television.errors;
-      source = file_source configuration_path themed_television.contributions;
+      source = file_source configuration_path (offered_values themed_television);
       background = theme_value "\nbackground = \"([^\"]*)\"\n" themed_text;
       match = theme_value "\nmatch_fg = \"([^\"]*)\"\n" themed_text;
     };
@@ -130,14 +163,14 @@ in
   }
   {
     name = "a palette of the exception reaches the configuration of television";
-    outcome = file_source configuration_path foreign_television.contributions;
+    outcome = file_source configuration_path (offered_values foreign_television);
     expectation = text_source foreign_text;
   }
   {
     name = "the absence of the theme in the exception keeps the colors of television";
     outcome = {
       errors = map cymenixos.error.description declined_television.errors;
-      files = entry_paths "files" declined_television.contributions;
+      files = entry_paths "files" (offered_values declined_television);
     };
     expectation = {
       errors = [ ];
@@ -145,7 +178,7 @@ in
     };
   }
   {
-    name = "an exception without a theme of the person is an error of its concern";
+    name = "an exception without a theme of the account is an error of its concern";
     outcome = map (stated_error: stated_error.variant) unthemed_exception.errors;
     expectation = [
       "concern_absence"

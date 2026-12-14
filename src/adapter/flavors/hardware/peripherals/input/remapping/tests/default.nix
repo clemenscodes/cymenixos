@@ -34,8 +34,8 @@ in
   }
   {
     name = "remapping is an option a flavor may leave out";
-    outcome = remapping.presence.name;
-    expectation = "option";
+    outcome = remapping.adapters.name;
+    expectation = "optional";
   }
   {
     name = "remapping belongs to the authority of the machine";

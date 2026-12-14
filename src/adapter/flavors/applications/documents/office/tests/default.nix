@@ -4,7 +4,6 @@ let
   inherit (cymenixos)
     cost
     filling
-    presence
     type
     ;
   office = import ../. { inherit cymenixos; };
@@ -37,8 +36,8 @@ in
   }
   {
     name = "a flavor may leave out the office of documents";
-    outcome = office.presence;
-    expectation = presence.option;
+    outcome = office.adapters.name;
+    expectation = "list";
   }
   {
     name = "the office suites are a list of adapters whose setting names the default one";
@@ -63,12 +62,13 @@ in
   {
     name = "the office of documents states its command and nothing else by default";
     outcome = filled_interface;
-    expectation.default = false;
-    expectation.application = {
-      command = "tool";
-      desktop_entry = null;
-      media_types = [ ];
-      window_class = null;
+    expectation = {
+      default_selection = false;
+      aliases = { };
+      application = {
+        command = "tool";
+        media_types = [ ];
+      };
     };
   }
   {

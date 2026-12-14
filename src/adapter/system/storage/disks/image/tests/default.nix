@@ -4,17 +4,13 @@ let
   inherit (cymenixos) authentication;
   unlocking_node =
     unlocking: if unlocking == null then { } else { inherit unlocking; };
-  data_type = "0fc63daf-8483-4772-8e79-3d69d8477de4";
-  typed_partition = _: partition: { type = data_type; } // partition;
   bios_partition = {
     position = 0;
     size = "1M";
-    type = "21686148-6449-6e6f-744e-656564454649";
   };
   system_partition = {
     position = 0;
     size = "300M";
-    type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
     filesystem = {
       adapter = "vfat";
       mount_point = "/efi";
@@ -36,13 +32,14 @@ let
       init.adapter = "runit";
     };
     base = {
-      hierarchy.adapter = "linux";
       userland.adapter = "gnu";
       logging.adapter = "svlogd";
     };
+    security.authentication.stack.adapter = "linux_pam";
+    security.secrets.adapter = [ "age" ];
     session.login = {
       adapter = "agetty";
-      terminals = [ "ttyS0" ];
+      adapters.agetty.terminals = [ "ttyS0" ];
     };
     identity.host_name = {
       adapter = "linux";
@@ -73,9 +70,11 @@ let
       bootloader_settings ? { },
       boot_files ? { },
       unlocking ? null,
+      pool_adapter ? "gpt",
     }:
     platform.machine {
       system = {
+        platform.adapter = "linux";
         users.adapter = "account_database";
         hardware = {
           disks.system.serial = "cymenixos-system";
@@ -84,16 +83,15 @@ let
         };
         startup.bootloader = {
           adapter = bootloader;
-          adapters.${bootloader} = bootloader_settings;
-        }
-        // boot_files;
+          adapters.${bootloader} = bootloader_settings // boot_files;
+        };
         storage = {
           adapter = "linux";
           inherit root;
           pools.system = {
-            adapter = "gpt";
+            adapter = pool_adapter;
             disks = roles;
-            partitions = builtins.mapAttrs typed_partition partitions;
+            inherit partitions;
           };
           disks.adapter = "image";
         }
@@ -207,7 +205,7 @@ let
   volume_text = writer_text volume_arguments;
   encrypted_arguments = {
     partitions.root = ext4_root // {
-      encryption = "ciphertext";
+      encryption = true;
     };
     unlocking = {
       adapter = "cryptsetup";
@@ -228,6 +226,13 @@ let
     };
   };
   encrypted_text = writer_text encrypted_arguments;
+  entire_disk_arguments = encrypted_arguments // {
+    pool_adapter = "entire_disk";
+  };
+  entire_disk_text = writer_text entire_disk_arguments;
+  location_pattern =
+    "root_start=0\n"
+    + "root_sectors=[$][(][(][$][(]stat --format %s disk[.]raw[)] / 512[)][)]\n";
   interfaces = (machine { }).outcome.interfaces;
   image = import ../. {
     cymenixos = cymenixos // {
@@ -250,7 +255,8 @@ let
           subpools = { };
           unlocking = null;
           bootloader = interfaces."system.startup.bootloader";
-          hierarchies.console = interfaces."flavors.console.base.hierarchy";
+          kernels.console = interfaces."flavors.console.startup.kernel";
+          initramfs.console = interfaces."flavors.console.startup.initramfs";
           flavors.settings.default_flavor = "console";
         };
       }).errors;
@@ -411,6 +417,21 @@ in
       encryption = true;
       archive = true;
       early_archive = "early_files.cpio";
+    };
+  }
+  {
+    name = "an encrypted root on an entire disk spans the disk from its first sector";
+    outcome = {
+      errors = descriptions entire_disk_arguments;
+      location = text_presence entire_disk_text location_pattern;
+      partx = text_presence entire_disk_text "partx";
+      encryption = text_presence entire_disk_text "luks-writer content.raw";
+    };
+    expectation = {
+      errors = [ ];
+      location = true;
+      partx = false;
+      encryption = true;
     };
   }
   {

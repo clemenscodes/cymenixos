@@ -3,7 +3,6 @@ let
   inherit (builtins) attrNames head;
   inherit (cymenixos) filling process type;
   programs = import ../programs { inherit cymenixos; };
-  message_bus = import ../message_bus { inherit cymenixos; };
   task_scheduler = import ../task_scheduler { inherit cymenixos; };
   task = {
     name = "trim";
@@ -35,11 +34,12 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "the bus of the system receives the packages of its policies and the access of accounts";
-    outcome = attrNames message_bus.reception.structure.fields;
+    name = "the bus receives the packages of its policies, the access and the session services";
+    outcome = attrNames cymenixos.linux.structures.channels.bus.fields;
     expectation = [
       "access"
       "providers"
+      "session"
     ];
   }
   {

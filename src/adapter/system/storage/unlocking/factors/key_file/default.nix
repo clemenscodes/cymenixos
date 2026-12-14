@@ -3,7 +3,6 @@ let
   inherit (builtins) storeDir substring stringLength;
   inherit (cymenixos)
     adapter
-    contribution
     cost
     error
     ports
@@ -24,7 +23,8 @@ in
 adapter {
   port = ports.system.storage.unlocking.factors;
   name = "key_file";
-  receivers = [ ports.system.startup.bootloader ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "boot" ];
   settings = structure "key_file" {
     path = structure.field type.text { cost = cost.reboot; };
     source = structure.field type.text { };
@@ -35,14 +35,14 @@ adapter {
         [ (store_error settings.source) ]
       else
         [ ];
-    interface.key = {
-      origin = "file";
-      inherit (settings) path source;
+    interface = {
+      key = {
+        origin = "file";
+        inherit (settings) path source;
+      };
+      realization.boot = [
+        { early_files = [ { inherit (settings) path source; } ]; }
+      ];
     };
-    contributions = [
-      (contribution ports.system.startup.bootloader {
-        early_files = [ { inherit (settings) path source; } ];
-      })
-    ];
   };
 }

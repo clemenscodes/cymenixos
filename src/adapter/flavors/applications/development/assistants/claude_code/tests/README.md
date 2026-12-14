@@ -4,7 +4,7 @@ Every case assembles the shared machine of `src/adapter/flavors/tests/fixture` w
 the assistant `daily_assistant` of the flavor and reads what the home of alice receives: the
 programs of every account, the skills, the instructions and the settings, the files and links of
 peon-ping with an announcement, the sharing of the projects between the accounts, the persistent
-directories, the programs and the step a token file and a desktop add, the labels the multiplexer
+directories, the programs, the secret and the invocation a token and a desktop add, the labels the multiplexer
 receives and the commands it offers for them, and the defaults and the values its settings refuse.
 
 No case builds a package or reads a built file. The case of the instructions compares the path of
@@ -19,7 +19,7 @@ implementation.
 
 The cases of the theme and of the notifications call the implementation directly as well, with the
 interfaces of a theme and of a center of notifications as its dependencies or with none. They read
-the script of the step that sets the theme, for the base account and for a further account, with
+the script of the invocation that sets the theme, for the base account and for a further account, with
 the mode of the theme, with the mode of an exception, and its absence without a theme or with an
 exception that declines it, and they read whether the configuration of peon-ping notifies on the
 desktop with the port, with the opt-out of the assistants, and without the port.

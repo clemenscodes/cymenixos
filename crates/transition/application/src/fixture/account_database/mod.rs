@@ -1,7 +1,7 @@
 use core::cell::RefCell;
 
-use crate::database_account::DatabaseAccount;
-use crate::database_group::DatabaseGroup;
+use crate::database::account::DatabaseAccount;
+use crate::database::group::DatabaseGroup;
 use crate::fixture::error::FixtureError;
 use crate::port::account_database::AccountDatabase;
 

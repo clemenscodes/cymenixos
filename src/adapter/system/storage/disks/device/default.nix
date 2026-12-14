@@ -1,5 +1,9 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.type) realizations;
+  bootloader_channel = cymenixos.linux.structures.channels.bootloader;
+  bootloader_work =
+    dependencies: (builtins.head dependencies.realizations.bootloader).value;
   inherit (builtins)
     any
     attrNames
@@ -78,11 +82,11 @@ let
         unlocking
         swap
         persistence
-        bootloader
         disks
         partition_file_systems
         volume_file_systems
         ;
+      bootloader = bootloader_work dependencies;
       pool_names = attrNames pools;
       unlocking_presence = unlocking != null;
       disk_document = role: {
@@ -142,7 +146,7 @@ let
               null;
         in
         {
-          inherit (record) name number;
+          inherit (record) name index;
           openings = opening_documents place;
           subpool = subpool_documents.${place} or null;
           inherit file_system;
@@ -295,5 +299,7 @@ in
 adapter {
   port = ports.system.storage.disks;
   name = "device";
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.bootloader = realizations "bootloader" bootloader_channel;
   implementation = device;
 }

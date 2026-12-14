@@ -9,28 +9,17 @@ let
     type
     ;
   inherit (ports.system.storage.pools) partitions;
+  inherit (cymenixos.linux.structures.storage) persisted_directory persisted_file;
   location = structure "persistence location" {
     pool = structure.field type.text { };
     partition = structure.field type.text { };
     volume = structure.field (type.option type.text) { default = null; };
     subvolume = structure.field (type.option type.text) { default = null; };
   };
-  persisted_directory = structure "persisted directory" {
-    path = structure.field type.text { };
-    mode = structure.field type.text { default = "0755"; };
-    owner = structure.field (type.option type.text) { default = null; };
-  };
   installation = structure "persistence installation" {
     probe = structure.field type.text { };
     creation = structure.field type.text { };
     mount = structure.field (type.option type.text) { default = null; };
-  };
-  file_directory = structure "persisted file directory" {
-    mode = structure.field type.text { default = "0755"; };
-  };
-  persisted_file = structure "persisted file" {
-    path = structure.field type.text { };
-    directory = structure.field file_directory { default.mode = "0755"; };
   };
 in
 port {
@@ -42,13 +31,6 @@ port {
     volume_file_systems = type.map (
       type.adapter partitions.subpool.volumes.filesystem
     );
-    preferences = type.reception ports.preferences;
-  };
-  reception.structure = structure "persistence work" {
-    directories = structure.field (type.list persisted_directory) {
-      default = [ ];
-    };
-    files = structure.field (type.list persisted_file) { default = [ ]; };
   };
   interface = structure "persistence interface" {
     installation = structure.field (type.option installation) {

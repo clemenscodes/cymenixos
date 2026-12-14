@@ -4,19 +4,10 @@ let
   inherit (cymenixos.packages.lib) optional;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     ;
   inherit (cymenixos.packages) chrony coreutils writeText;
-  burst_options = {
-    initial = [ "iburst" ];
-    absence = [ ];
-  };
-  authentication_options = {
-    absence = [ ];
-    network_time_security = [ "nts" ];
-  };
   server_line =
     server:
     concatStringsSep " " (
@@ -24,15 +15,17 @@ let
         server.kind
         server.name
       ]
-      ++ burst_options.${server.burst}
-      ++ authentication_options.${server.authentication}
+      ++ optional server.burst "iburst"
+      ++ optional (server.authentication == "network_time_security") "nts"
     );
-  step_lines =
-    step:
+  correction_lines =
+    clock_correction:
     let
-      threshold = cymenixos.process.seconds_text step.threshold;
+      threshold = cymenixos.process.seconds_text clock_correction.threshold;
     in
-    optional (step != null) "makestep ${threshold} ${toString step.limit}";
+    optional (
+      clock_correction != null
+    ) "makestep ${threshold} ${toString clock_correction.limit}";
   clock_lines = hardware_clock: optional hardware_clock.synchronization "rtcsync";
   client_line = network: "allow ${network}";
   client_opening = networks: {
@@ -58,18 +51,17 @@ let
   state_invocation = process.invocation install_program state_arguments;
   daemon_program = "${chrony}/bin/chronyd";
   daemon_invocation = process.invocation daemon_program daemon_arguments;
-  state_step = process.step "clock_state" state_invocation {
-    predecessors = [ "activation" ];
-  };
 in
 adapter {
   port = ports.flavors.network.time.synchronization;
   name = "chrony";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.base.hierarchy
-    ports.flavors.network.protection.firewall
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "root"
+    "firewall"
   ];
+  required_realizations = [ "root" ];
   implementation =
     { node, ... }:
     let
@@ -80,46 +72,48 @@ adapter {
           "driftfile /var/lib/chrony/drift"
           "ntsdumpdir /var/lib/chrony"
         ]
-        ++ step_lines node.step
+        ++ correction_lines node.clock_correction
         ++ clock_lines node.hardware_clock
         ++ map client_line client_networks;
-      firewall_contributions = optional (client_networks != [ ]) (
-        contribution ports.flavors.network.protection.firewall {
-          openings = [ (client_opening client_networks) ];
-        }
-      );
+      firewall_realizations = optional (client_networks != [ ]) {
+        openings = [ (client_opening client_networks) ];
+      };
       configuration = writeText "chrony.conf" (
         concatStringsSep "\n" configuration_lines + "\n"
       );
     in
     {
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = [
-            {
-              name = "chrony";
-              log.name = "chrony";
-              invocation = daemon_invocation;
-            }
-          ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ chrony ];
-          service_accounts = [
-            {
-              name = "chrony";
-              home = "/var/lib/chrony";
-            }
-          ];
-          configuration_files = [
-            {
-              path = "/etc/chrony.conf";
-              source = "${configuration}";
-            }
-          ];
-          steps.transition = [ state_step ];
-        })
-      ]
-      ++ firewall_contributions;
+      interface.realization = {
+        services = [
+          {
+            services = [
+              {
+                name = "chrony";
+                log.name = "chrony";
+                invocation = daemon_invocation;
+              }
+            ];
+          }
+        ];
+        root = [
+          {
+            programs = [ chrony ];
+            service_accounts = [
+              {
+                name = "chrony";
+                home = "/var/lib/chrony";
+              }
+            ];
+            configuration_files = [
+              {
+                path = "/etc/chrony.conf";
+                source = "${configuration}";
+              }
+            ];
+            phases.transition = [ state_invocation ];
+          }
+        ];
+        firewall = firewall_realizations;
+      };
     };
 }

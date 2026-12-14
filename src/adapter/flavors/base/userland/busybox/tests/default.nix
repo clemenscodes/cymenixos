@@ -8,7 +8,23 @@ let
     ;
   inherit (cymenixos.tree.ports.flavors.base) userland;
   adapter = cymenixos.tree.nodes."flavors/base/userland".adapters.busybox;
-  inherit (adapter.implementation { }) interface;
+  node.programs = [ ];
+  settings.configuration_files = [ ];
+  stated_file = {
+    path = "/etc/greeting";
+    source = "/nix/store/a-greeting";
+  };
+  stated_node.programs = [ cymenixos.packages.hello ];
+  stated_settings.configuration_files = [ stated_file ];
+  userland_work =
+    arguments:
+    builtins.head (adapter.implementation arguments).interface.realization.userland;
+  interface = userland_work { inherit node settings; };
+  stated_interface = userland_work {
+    node = stated_node;
+    settings = stated_settings;
+  };
+  base_packages = map program_name interface.packages;
   inherit (interface) commands shell;
   program_name = program: (parseDrvName program.name).name;
   argument_text = argument: argument.text;
@@ -25,9 +41,9 @@ in
     expectation = userland.key;
   }
   {
-    name = "busybox contributes to no port";
-    outcome = adapter.receivers;
-    expectation = [ ];
+    name = "busybox offers the userland of the interface linux";
+    outcome = adapter.realizations;
+    expectation = [ "userland" ];
   }
   {
     name = "the shell at bin sh is the shell of busybox";
@@ -40,7 +56,7 @@ in
     expectation = [ "/bin/sh" ];
   }
   {
-    name = "an account of a service logs in to nologin of the hierarchy, no path of the store";
+    name = "an account of a service logs in to nologin of the root, no path of the store";
     outcome = shell.refusal;
     expectation = "/usr/bin/nologin";
   }
@@ -75,15 +91,23 @@ in
     };
   }
   {
-    name = "busybox marks a point of a plan with true";
-    outcome = command_record commands.marker;
+    name = "busybox adds the programs and the configuration files of its settings";
+    outcome = {
+      packages = map program_name stated_interface.packages;
+      inherit (stated_interface) configuration_files;
+    };
     expectation = {
-      program = "true";
-      arguments = [ ];
+      packages = base_packages ++ [ "hello" ];
+      configuration_files = [ stated_file ];
     };
   }
   {
-    name = "an account of the busybox userland logs in with /bin/sh of the hierarchy";
+    name = "busybox states no configuration file of its own";
+    outcome = interface.configuration_files;
+    expectation = [ ];
+  }
+  {
+    name = "an account of the busybox userland logs in with /bin/sh of the root";
     outcome = shell.login.default_path;
     expectation = "/bin/sh";
   }

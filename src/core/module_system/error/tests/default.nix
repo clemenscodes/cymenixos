@@ -45,15 +45,15 @@ in
       "the configuration: expected a structure machine, " + "found a list";
   }
   {
-    name = "a collision of contributions names both contributors";
+    name = "a collision of offers names both providers";
     outcome = error.description (
-      error.collision.contribution {
+      error.collision.offer {
         path = [
           "stack"
           "services"
           "hyprlock"
         ];
-        contributors = [
+        providers = [
           [
             "lock"
             "alice"
@@ -68,14 +68,14 @@ in
     expectation = "stack.services.hyprlock: different values from lock.alice and lock.bob";
   }
   {
-    name = "a collision of contributions keeps its contributors below a prefix";
+    name = "a collision of offers keeps its providers below a prefix";
     outcome =
       (error.prefixed_error [ "flavors" ] (
-        error.collision.contribution {
+        error.collision.offer {
           path = [ "services" ];
-          contributors = [ [ "lock" ] ];
+          providers = [ [ "lock" ] ];
         }
-      )).contributors;
+      )).providers;
     expectation = [ [ "lock" ] ];
   }
   {
@@ -137,23 +137,6 @@ in
     expectation =
       "preferences.alice.startup: no port with marker authority.account in "
       + "flavors.(flavor).startup, required by an entry of preferences.(user)";
-  }
-  {
-    name = "a delivery absence names the port that loses no contribution";
-    outcome = error.description (
-      error.absence.delivery {
-        path = [
-          "system"
-          "source"
-          "contributions"
-          0
-        ];
-        key = "flavors.(flavor).sink";
-      }
-    );
-    expectation =
-      "system.source.contributions[0]: contribution lost, no reachable node "
-      + "of port flavors.(flavor).sink";
   }
   {
     name = "a prefixed error places its path and its paths below the prefix";

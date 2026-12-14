@@ -5,7 +5,6 @@ let
   inherit (packages.lib) optionals;
   inherit (cymenixos)
     adapter
-    contribution
     error
     packages
     permission
@@ -71,10 +70,15 @@ in
 adapter {
   port = ports.flavors.session.seat;
   name = "seatd";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.security.authorization
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "authorization"
+    "root"
+  ];
+  required_realizations = [
+    "authorization"
+    "root"
   ];
   settings = structure "seatd" {
     package = field type.derivation { default = packages.seatd; };
@@ -84,19 +88,11 @@ adapter {
     { settings, dependencies, ... }:
     let
       inherit (dependencies) login;
-      management = login != null && login.seats == "management";
-      outcome = {
-        contributions = [
-          (contribution ports.flavors.startup.init {
-            services = [ (service settings) ];
-          })
-          (contribution ports.flavors.security.authorization {
-            realizations = [ group_realization ];
-          })
-          (contribution ports.flavors.base.hierarchy {
-            groups = [ group_realization.group ];
-          })
-        ];
+      management = login != null && login.seats;
+      outcome.interface.realization = {
+        services = [ { services = [ (service settings) ]; } ];
+        authorization = [ { realizations = [ group_realization ]; } ];
+        root = [ { groups = [ group_realization.group ]; } ];
       };
     in
     if management then { errors = [ management_error ]; } else outcome;

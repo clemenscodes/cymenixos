@@ -27,14 +27,14 @@ let
     name = rule_name rule_file;
     path = rule_file;
   };
-  contributed_rules = linkFarm "udev-contributed-rules" (map rule_link files);
+  offered_rules = linkFarm "udev-offered-rules" (map rule_link files);
   package_rules = rule_package: "${rule_package}/lib/udev/rules.d";
   rule_directories = [
     "${eudev}/var/lib/udev/rules.d"
     "${eudev}/etc/udev/rules.d"
   ]
   ++ map package_rules derivations
-  ++ [ "${contributed_rules}" ];
+  ++ [ "${offered_rules}" ];
 in
 stdenvNoCC.mkDerivation {
   name = "udev-rules";

@@ -1,4 +1,8 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins)
     attrNames
@@ -7,6 +11,8 @@ let
     concatStringsSep
     elem
     filter
+    head
+    listToAttrs
     match
     readFile
     replaceStrings
@@ -28,7 +34,15 @@ let
     filling
     type
     ;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
+  home_values =
+    stated_instance:
+    map (
+      value:
+      filling {
+        type = cymenixos.linux.structures.channels.home;
+        inherit value;
+      }
+    ) stated_instance.realization.home;
   inherit (fixture)
     instance
     entry_paths
@@ -48,26 +62,27 @@ let
     );
   zsh_flavor.session.shell.adapter = "zsh";
   zsh_instance = shell_instance { flavor = zsh_flavor; };
-  inherit (zsh_instance) contributions interface;
+  inherit (zsh_instance) interface;
+  realization_values = home_values zsh_instance;
   run_command_source =
     instance_arguments:
     let
       run_command_instance = shell_instance instance_arguments;
     in
-    file_source ".config/zsh/.zshrc" run_command_instance.contributions;
+    file_source ".config/zsh/.zshrc" (home_values run_command_instance);
   foreign_text = name: readFile (../foreign_code + "/${name}");
   highlighting_template = foreign_text "highlighting.zsh";
   quotation = text: "'${replaceStrings [ "'" ] [ "'\\''" ] text}'";
   language_texts =
     part: stated_work:
     let
-      text = stated_work.initialization.${part}.zsh or null;
+      text = stated_work.initialization.${part}.z_shell or null;
     in
     optional (text != null) text;
   initialization_text =
-    part: stated_contributions:
-    concatStringsSep "\n" (concatMap (language_texts part) stated_contributions);
-  record_aliases = stated_record: aliases: aliases // stated_record.value.aliases;
+    part: stated_values:
+    concatStringsSep "\n" (concatMap (language_texts part) stated_values);
+  record_aliases = stated_record: aliases: aliases // stated_record.aliases;
   catppuccin =
     cymenixos.tree.nodes."flavors/appearance/theme".adapters.catppuccin;
   catppuccin_settings = filling {
@@ -109,7 +124,7 @@ let
         ;
       inherit (stated_settings.history) file search;
       inherit (stated_node) history;
-      stated_contributions = map (stated_record: stated_record.value) records;
+      stated_values = map (stated_record: stated_record.value) records;
       aliases = foldr record_aliases { } records // stated_settings.aliases;
       alias_line = name: "alias -- ${name}=${quotation aliases.${name}}";
       exclusion = name: elem name history.exclusions;
@@ -162,7 +177,7 @@ let
         "@options@" = concatStringsSep "\n" (map option_line stated_settings.options);
         "@key_map@" = optionalString (key_map != null) key_map_lines.${key_map};
         "@opening_initialization@" = stated_settings.initialization.opening;
-        "@initializations@" = initialization_text "body" stated_contributions;
+        "@initializations@" = initialization_text "body" stated_values;
         "@body_initialization@" = stated_settings.initialization.body;
         "@aliases@" = concatStringsSep "\n" (map alias_line (attrNames aliases));
         "@highlighting@" =
@@ -184,8 +199,7 @@ let
               search.keys.previous_match
               search.keys.next_match
             ];
-        "@closing_initializations@" =
-          initialization_text "conclusion" stated_contributions;
+        "@closing_initializations@" = initialization_text "conclusion" stated_values;
       };
     in
     replaceStrings (attrNames replacements) (attrValues replacements) (
@@ -199,20 +213,37 @@ let
     }:
     let
       assembly = fixture.machine { inherit flavor alice; };
-      shell_record =
+      inherit (assembly.outcome) instances interfaces realizations;
+      user_record =
         stated_record:
-        stated_record.receiver_path == [
-          "flavors"
-          "session"
-          "shell"
-        ]
-        &&
-          take 2 stated_record.path == [
-            "preferences"
-            user
-          ];
+        take 2 stated_record.path == [
+          "preferences"
+          user
+        ];
+      offer_records =
+        text:
+        let
+          realization = realizations.${text};
+          offered_values = if realization == null then [ ] else realization.shell or [ ];
+          offer_record = value: {
+            inherit (instances.${text}) path;
+            value = filling {
+              type = cymenixos.linux.structures.channels.shell;
+              inherit value;
+            };
+            aliases = { };
+          };
+          interface = interfaces.${text} or { };
+          alias_records = optional (interface ? aliases) {
+            inherit (instances.${text}) path;
+            value = { };
+            inherit (interface) aliases;
+          };
+        in
+        map offer_record offered_values ++ alias_records;
+      offers = filter user_record (concatMap offer_records (attrNames instances));
     in
-    filter shell_record assembly.outcome.contribution_records;
+    offers;
   text_source = text: "${writeText "zshrc" text}";
   line_presence = pattern: text: match "(.*\n)?${pattern}\n.*" text != null;
   run_command_line = pattern: instance_arguments: text: {
@@ -231,16 +262,35 @@ let
     type = adapter.port.settings;
     value = { };
   };
-  work = aliases: {
-    inherit aliases;
-    initialization = {
-      body.zsh = null;
-      conclusion.zsh = null;
-    };
+  work.initialization = {
+    body.z_shell = null;
+    conclusion.z_shell = null;
   };
   record = name: aliases: {
     path = [ name ];
-    value = work aliases;
+    value = work;
+    inherit aliases;
+  };
+  role_terminal = stated_record: {
+    name = head stated_record.path;
+    value = {
+      inherit (stated_record) aliases;
+      application.command = head stated_record.path;
+      default = false;
+    };
+  };
+  role_dependencies = records: {
+    applications = {
+      terminal = listToAttrs (map role_terminal records);
+      text.editors = { };
+      files = {
+        manager = { };
+        remote_storage = { };
+      };
+      development.version_control.clients = { };
+      package_manager = { };
+    };
+    multiplexer = { };
   };
   alias_outcome =
     settings: records:
@@ -250,17 +300,45 @@ let
         type = adapter.settings;
         value = settings;
       };
-      dependencies.theme = null;
-      contributions = map (stated_record: stated_record.value) records;
-      contribution_records = records;
+      dependencies = role_dependencies records // {
+        theme = null;
+        realizations.shell = records;
+      };
     };
+  language_record = name: initialization: {
+    path = [ name ];
+    value = { inherit initialization; };
+    aliases = { };
+  };
+  language_outcome = alias_outcome { };
+  error_place = stated_error: {
+    inherit (stated_error) variant path finding;
+  };
+  fish_records = [
+    (language_record "prompt" {
+      body = {
+        friendly_interactive_shell = "fish_prompt";
+        z_shell = null;
+      };
+      conclusion.z_shell = null;
+    })
+  ];
+  bilingual_records = [
+    (language_record "prompt" {
+      body = {
+        friendly_interactive_shell = "fish_prompt";
+        z_shell = "zsh_prompt";
+      };
+      conclusion.z_shell = null;
+    })
+  ];
+  bilingual_text = run_command_text { records = bilingual_records; };
   rival_records = [
     (record "first" { g = "lazygit"; })
     (record "second" { g = "git"; })
   ];
   alias_source =
-    outcome:
-    file_source ".config/zsh/.zshrc" (fixture.implementation_values outcome);
+    outcome: file_source ".config/zsh/.zshrc" outcome.interface.realization.home;
   tig_text = run_command_text {
     settings.aliases.g = "tig";
     records = rival_records;
@@ -278,8 +356,8 @@ let
     value = { };
   };
   variable_name = variable: variable.name;
-  contributed_variable_names = map variable_name (
-    session_variables contributions
+  offered_variable_names = map variable_name (
+    session_variables realization_values
   );
   zsh_preference = settings: { session.shell.adapters.zsh = settings; };
   history_preference.session.shell.history.size = 500;
@@ -386,11 +464,11 @@ let
   framework_settings.framework.plugins = [ "git" ];
   stated_instance =
     settings: shell_instance { flavor = stated_flavor settings { }; };
-  stated_contributions = settings: (stated_instance settings).contributions;
+  stated_values = settings: home_values (stated_instance settings);
   environment_source =
-    settings: file_source ".config/zsh/.zshenv" (stated_contributions settings);
+    settings: file_source ".config/zsh/.zshenv" (stated_values settings);
   profile_source =
-    settings: file_source ".config/zsh/.zprofile" (stated_contributions settings);
+    settings: file_source ".config/zsh/.zprofile" (stated_values settings);
   environment_text =
     framework_text:
     replaceStrings [ "@framework_variables@" ] [ framework_text ] (
@@ -425,7 +503,7 @@ in
   }
   {
     name = "zsh places its files in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" realization_values;
     expectation = [
       ".zshenv"
       ".config/zsh/.zshenv"
@@ -435,18 +513,18 @@ in
   }
   {
     name = "zsh installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names realization_values;
     expectation = [ "zsh" ];
   }
   {
     name = "zsh creates no directory without a framework and a file of its history";
-    outcome = entry_paths "directories" contributions;
+    outcome = entry_paths "directories" realization_values;
     expectation = [ ];
   }
   {
     name = "zsh creates the directories of its framework and of the file of its history";
     outcome = entry_paths "directories" (
-      stated_contributions (
+      stated_values (
         framework_settings
         // {
           history.file = ".local/share/zsh/zsh_history";
@@ -460,7 +538,7 @@ in
   }
   {
     name = "zsh names no directory of the tool of another role in the session";
-    outcome = session_variables contributions;
+    outcome = session_variables realization_values;
     expectation = [ ];
   }
   {
@@ -469,24 +547,52 @@ in
     expectation = [ ];
   }
   {
-    name = "the login shell of zsh is its place below /usr/bin, never a path of the store";
+    name = "the interface of zsh states its package alone, whose main program is zsh";
     outcome = {
-      inherit (interface) login_path;
       package = match program_pattern "${interface.package}/bin/zsh";
+      program = interface.package.meta.mainProgram;
       fields = attrNames interface;
     };
     expectation = {
-      login_path = "/usr/bin/zsh";
       package = [ ];
-      fields = [
-        "login_path"
-        "package"
-      ];
+      program = "zsh";
+      fields = [ "package" ];
+    };
+  }
+  {
+    name = "a offer without a text in the language of zsh is an error at its provider";
+    outcome = map error_place (language_outcome fish_records).errors;
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "prompt"
+          "initialization"
+          "body"
+        ];
+        finding = "texts in friendly_interactive_shell";
+      }
+    ];
+  }
+  {
+    name = "a offer with a text in zsh beside texts in other languages conforms";
+    outcome = (language_outcome bilingual_records).errors;
+    expectation = [ ];
+  }
+  {
+    name = "zsh runs the text in its own language of every offer";
+    outcome = {
+      source = alias_source (language_outcome bilingual_records);
+      line = line_presence "zsh_prompt" bilingual_text;
+    };
+    expectation = {
+      source = text_source bilingual_text;
+      line = true;
     };
   }
   {
     name = "zsh leaves the variable of a Wayland desktop to the desktop";
-    outcome = elem "NIXOS_OZONE_WL" contributed_variable_names;
+    outcome = elem "NIXOS_OZONE_WL" offered_variable_names;
     expectation = false;
   }
   {
@@ -713,16 +819,19 @@ in
     };
   }
   {
-    name = "two contributions of one alias with different values are an error naming both";
+    name = "two offers of one alias with different values are an error naming both";
     outcome =
       map cymenixos.error.description
         (alias_outcome { } rival_records).errors;
     expectation = [
-      "aliases.g: different values from first and second"
+      (
+        "aliases.g: different values from applications.terminal.first"
+        + " and applications.terminal.second"
+      )
     ];
   }
   {
-    name = "an alias of the settings of zsh wins over every contribution";
+    name = "an alias of the settings of zsh wins over every offer";
     outcome = {
       inherit (alias_outcome { aliases.g = "tig"; } rival_records) errors;
       source = alias_source (alias_outcome { aliases.g = "tig"; } rival_records);

@@ -1,4 +1,7 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos) filling packages type;
   inherit (builtins)
@@ -14,9 +17,8 @@ let
     recursiveUpdate
     ;
   inherit (lib.generators) toGitINI;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
-  key = "development.version_control";
+  key = "development.version_control.adapters.git";
   port_node =
     cymenixos.tree.nodes."flavors/applications/development/version_control";
   adapter = port_node.adapters.git;
@@ -50,14 +52,15 @@ let
         ;
     };
   plain_instance = git_instance {
-    applications = version_control_applications { adapter = "git"; };
+    applications = version_control_applications { adapter = [ "git" ]; };
   };
   configuration_source =
-    assembly: fixture.file_source configuration_path assembly.contributions;
+    assembly: fixture.file_source configuration_path assembly.realization.home;
+  default_sections.push.default = "simple";
   sections_source =
     sections:
     let
-      configuration_sections = foldl' recursiveUpdate { } sections;
+      configuration_sections = foldl' recursiveUpdate default_sections sections;
       configuration_text = toGitINI configuration_sections;
     in
     "${writeText "config" configuration_text}";
@@ -66,7 +69,7 @@ let
     name = "Alice";
   };
   forge_applications = version_control_applications {
-    adapter = "git";
+    adapter = [ "git" ];
     forges.adapter = [ "gh" ];
   };
   forge_interface =
@@ -89,13 +92,13 @@ let
     map credential_section forge_interface.credentials
   );
   agent_applications = {
-    development.version_control.adapter = "git";
-    keys.agent.adapter = "gnupg";
+    development.version_control.adapter = [ "git" ];
+    keys.agent.adapter = [ "gnupg" ];
   };
   agent_interface =
     (instance {
       applications = agent_applications;
-      key = "keys.agent";
+      key = "keys.agent.adapters.gnupg";
     }).interface;
   key_sections = {
     user.signingKey = "ABCD1234";
@@ -109,27 +112,26 @@ let
     tag.gpgSign = true;
   };
   behaviour = {
-    branches.default = "main";
+    branches.default_name = "main";
     pulling.strategy = "merge";
     pushing = {
-      target = "current";
-      upstream = "automatic";
+      target = "current_branch";
+      upstream_automation = true;
     };
     text = {
       whitespace.errors = [
-        "trailing_space"
+        "trailing_whitespace"
         "space_before_tab"
       ];
-      line_ending.conversion = "input";
+      line_ending.conversion = "recording";
     };
-    credentials.store = "libsecret";
+    credentials.store = true;
   };
   behaviour_sections = {
     core = {
       whitespace = "trailing-space,space-before-tab";
       autocrlf = "input";
     };
-    credential.helper = "libsecret";
     init.defaultBranch = "main";
     pull.rebase = false;
     push = {
@@ -142,7 +144,7 @@ let
     settings:
     applications_source {
       development.version_control = {
-        adapter = "git";
+        adapter = [ "git" ];
         adapters.git = settings;
       };
     };
@@ -159,11 +161,12 @@ let
   };
   document_instance = git_instance {
     applications.development.version_control = {
-      adapter = "git";
+      adapter = [ "git" ];
       adapters.git.comparison.conversions.documents = [ "pdf" ];
     };
   };
-  attributes_source = fixture.file_source ".config/git/attributes" document_instance.contributions;
+  document_homes = document_instance.realization.home;
+  attributes_source = fixture.file_source ".config/git/attributes" document_homes;
   pdf_text = writeShellApplication {
     name = "pdf-text";
     runtimeInputs = [ packages.poppler-utils ];
@@ -173,7 +176,7 @@ let
   mail_sections.sendemail."alice@example.com" = {
     envelopeSender = "auto";
     from = "Alice <alice@example.com>";
-    sendmailCmd = synchronizer_interface.submission_program;
+    sendmailCmd = submitter_interface.program;
   };
   file_variables = {
     original = "$LOCAL";
@@ -215,19 +218,19 @@ let
   stated_source =
     version_control:
     applications_source (
-      version_control_applications ({ adapter = "git"; } // version_control)
+      version_control_applications ({ adapter = [ "git" ]; } // version_control)
     );
   agent_source =
     version_control:
     applications_source {
       development.version_control = {
-        adapter = "git";
+        adapter = [ "git" ];
       }
       // version_control;
-      keys.agent.adapter = "gnupg";
+      keys.agent.adapter = [ "gnupg" ];
     };
   editor_applications = editors: {
-    development.version_control.adapter = "git";
+    development.version_control.adapter = [ "git" ];
     text = { inherit editors; };
   };
   editor_source = editors: applications_source (editor_applications editors);
@@ -254,7 +257,7 @@ let
     version_control:
     configuration_source (instance {
       applications = version_control_applications (
-        { adapter = "git"; } // version_control
+        { adapter = [ "git" ]; } // version_control
       );
       flavor.security.keyring.adapter = "gnome_keyring";
       inherit key;
@@ -268,7 +271,7 @@ let
     display_name = "Alice";
     login = {
       name = "alice";
-      password_file = "/run/secrets/mail";
+      password = fixture.secret;
     };
     servers = {
       submission.host = "smtp.example.com";
@@ -276,31 +279,33 @@ let
     };
   };
   mail_applications = {
-    development.version_control.adapter = "git";
+    development.version_control.adapter = [ "git" ];
     mail = {
       accounts = {
         default_account = "work";
         work = mail_account;
       };
-      synchronization = {
-        default_synchronizer = "isync";
-        adapter = [ "isync" ];
-      };
+      submission.adapter = [ "msmtp" ];
     };
   };
   mail_source = applications_source mail_applications;
-  synchronizer_interface =
+  submitter_interface =
     (instance {
       applications = mail_applications;
-      key = "mail.synchronization.adapters.isync";
+      key = "mail.submission.adapters.msmtp";
     }).interface;
+  synchronized_applications = mail_applications // {
+    mail = removeAttrs mail_applications.mail [ "submission" ] // {
+      synchronization.adapter = [ "isync" ];
+    };
+  };
   alice_preference.applications.development.version_control = {
     inherit author;
   };
   preference_source =
     user:
     configuration_source (git_instance {
-      applications = version_control_applications { adapter = "git"; };
+      applications = version_control_applications { adapter = [ "git" ]; };
       alice = alice_preference;
       inherit user;
     });
@@ -324,8 +329,8 @@ in
     expectation = [ ];
   }
   {
-    name = "git and git-flow are programs of the person";
-    outcome = program_names plain_instance.contributions;
+    name = "git and git-flow are programs of the account";
+    outcome = program_names plain_instance.realization.home;
     expectation = [
       "git-with-svn"
       "gitflow"
@@ -333,7 +338,7 @@ in
   }
   {
     name = "git places its configuration alone in the home by default";
-    outcome = entry_paths "files" plain_instance.contributions;
+    outcome = entry_paths "files" plain_instance.realization.home;
     expectation = [ ".config/git/config" ];
   }
   {
@@ -358,6 +363,11 @@ in
     ];
   }
   {
+    name = "a target of pushing of null pushes nothing without a name";
+    outcome = stated_source { pushing.target = null; };
+    expectation = sections_source [ { push.default = "nothing"; } ];
+  }
+  {
     name = "the prompt and the backup of the comparison reach git";
     outcome = adapter_source comparison_settings;
     expectation = sections_source [ comparison_behaviour_sections ];
@@ -365,7 +375,7 @@ in
   {
     name = "a conversion of documents adds its attributes and its driver";
     outcome = {
-      files = entry_paths "files" document_instance.contributions;
+      files = entry_paths "files" document_instance.realization.home;
       attributes = attributes_source;
       configuration = configuration_source document_instance;
     };
@@ -410,6 +420,34 @@ in
     expectation = sections_source [ signing_sections ];
   }
   {
+    name = "a signature with an agent of keys that offers no program signs nothing";
+    outcome = applications_source {
+      development.version_control = {
+        adapter = [ "git" ];
+        inherit signature;
+      };
+      keys.agent.adapter = [ "openssh" ];
+    };
+    expectation = sections_source [ ];
+  }
+  {
+    name = "a signature signs through the program of the default agent of keys";
+    outcome = applications_source {
+      development.version_control = {
+        adapter = [ "git" ];
+        inherit signature;
+      };
+      keys.agent = {
+        adapter = [
+          "gnupg"
+          "openssh"
+        ];
+        default_agent = "gnupg";
+      };
+    };
+    expectation = sections_source [ signing_sections ];
+  }
+  {
     name = "a forge adds its credentials to the configuration of git";
     outcome = stated_source { forges.adapter = [ "gh" ]; };
     expectation = sections_source [ forge_sections ];
@@ -418,6 +456,11 @@ in
     name = "the accounts of mail add their identities to git";
     outcome = mail_source;
     expectation = sections_source [ mail_sections ];
+  }
+  {
+    name = "git sends no mail through a synchronizer without a submitter";
+    outcome = applications_source synchronized_applications;
+    expectation = sections_source [ ];
   }
   {
     name = "the comparison of the default editor compares and merges for git";
@@ -466,9 +509,37 @@ in
     expectation = sections_source [ keyring_sections ];
   }
   {
-    name = "a store of none keeps git off the keyring of the flavor";
-    outcome = keyring_source { credentials.store = "none"; };
+    name = "an absence of the store keeps git off the keyring of the flavor";
+    outcome = keyring_source { credentials.store = false; };
     expectation = sections_source [ ];
+  }
+  {
+    name = "a presence of the store keeps the credentials of git in the keyring of the flavor";
+    outcome = keyring_source { credentials.store = true; };
+    expectation = sections_source [ keyring_sections ];
+  }
+  {
+    name = "git translates every error of whitespace into the word of git";
+    outcome = stated_source {
+      text.whitespace.errors = [
+        "space_indentation"
+        "tab_indentation"
+        "line_end_whitespace"
+        "file_end_blank_lines"
+        "carriage_return_terminator"
+      ];
+    };
+    expectation = sections_source [
+      {
+        core.whitespace = concatStringsSep "," [
+          "indent-with-non-tab"
+          "tab-in-indent"
+          "blank-at-eol"
+          "blank-at-eof"
+          "cr-at-eol"
+        ];
+      }
+    ];
   }
   {
     name = "without a keyring and without a store git keeps no credentials";

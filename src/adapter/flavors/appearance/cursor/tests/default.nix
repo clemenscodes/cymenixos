@@ -25,8 +25,8 @@ in
 [
   {
     name = "the cursor of a flavor is an option";
-    outcome = cursor.presence.name;
-    expectation = "option";
+    outcome = cursor.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the cursor costs an activation";
@@ -56,6 +56,32 @@ in
       inherit package;
     };
     expectation = [ ];
+  }
+  {
+    name = "the interface of the cursor states the variables of a session that name it";
+    outcome = errors cursor.interface {
+      name = "Bibata-Modern-Ice";
+      size = 24;
+      inherit package;
+      session_variables = [
+        {
+          name = "XCURSOR_THEME";
+          value = "Bibata-Modern-Ice";
+          separator = null;
+        }
+      ];
+    };
+    expectation = [ ];
+  }
+  {
+    name = "a variable of the session of the cursor without its value misses a field";
+    outcome = errors cursor.interface {
+      name = "Bibata-Modern-Ice";
+      size = 24;
+      inherit package;
+      session_variables = [ { name = "XCURSOR_THEME"; } ];
+    };
+    expectation = [ "field_absence" ];
   }
   {
     name = "the interface of the cursor without its name misses a field";

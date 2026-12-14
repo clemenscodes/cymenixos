@@ -8,7 +8,10 @@ and rotates it by its size. Where the port declares no rotation, the program rem
 `svlogd` rotates at its own one million bytes and keeps its own ten old files, and a rotation that
 a machine no longer declares never outlives it.
 
-Its setting `timestamps` states how `svlogd` stamps every line: `omission`, the default, as
+Its setting `timestamps` states how `svlogd` stamps every line: none, the default, as
 `svlogd` itself, stamps none, `tai64n` stamps it with `-t`, `readable_text` with `-tt` in UTC in a
-form people read, and `iso_8601_text` with `-ttt` in UTC in the form of ISO 8601. The log of every
-service lives below the `directory` of the port.
+form people read, and `iso_8601_text` with `-ttt` in UTC in the form of ISO 8601. Its setting `directory`, `/var/log` by default, which every machine of Linux
+has, is the directory below which the log of every service lives.
+
+It supports the interface `linux` of the kernel and offers its `directory` in the channel
+`logging`, which the init of the flavor reads.

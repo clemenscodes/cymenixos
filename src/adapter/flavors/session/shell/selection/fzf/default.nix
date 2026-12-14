@@ -9,13 +9,11 @@ let
   inherit (packages)
     coreutils
     lib
-    ripgrep
     writeShellApplication
     ;
   inherit (lib) optional;
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -23,13 +21,14 @@ let
     ;
   inherit (structure) field;
   inherit (ports.flavors.session) shell;
-  inherit (ports) preferences;
   script_names = {
     key_bindings = "key-bindings.zsh";
     completion = "completion.zsh";
   };
   integration = type.enumeration (attrNames script_names);
+  inherit (cymenixos.selection) default_interface;
   template_text = readFile ./foreign_code/initialization.zsh;
+  line_template = readFile ./line_picker.sh;
   source_template = readFile ./foreign_code/source.zsh;
   color_template = readFile ./foreign_code/colors.txt;
   initialization =
@@ -54,10 +53,14 @@ in
 adapter {
   port = shell.selection;
   name = "fzf";
-  receivers = [
-    shell
-    preferences
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "shell"
+    "home"
   ];
+  dependencies.searchers = type.map (
+    type.adapter ports.flavors.applications.text.search
+  );
   settings = structure "fzf" {
     package = field type.derivation { default = packages.fzf; };
     integrations = field (type.list integration) { default = [ ]; };
@@ -78,15 +81,22 @@ adapter {
         runtimeInputs = [ fzf ];
         text = readFile ./file_picker.sh;
       };
-      line_picker = writeShellApplication {
-        name = "fzf-lines";
-        runtimeInputs = [
-          fzf
-          ripgrep
-          coreutils
-        ];
-        text = readFile ./line_picker.sh;
-      };
+      searcher = default_interface dependencies.searchers;
+      line_picker =
+        listing:
+        writeShellApplication {
+          name = "fzf-lines";
+          runtimeInputs = [
+            fzf
+            coreutils
+          ];
+          text = replaceStrings [ "@line_listing@" ] [ listing ] line_template;
+        };
+      line_program =
+        if searcher == null then
+          null
+        else
+          "${line_picker searcher.line_listing}/bin/fzf-lines";
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
@@ -111,18 +121,23 @@ adapter {
       interface = {
         pickers = {
           files = "${file_picker}/bin/fzf-files";
-          lines = "${line_picker}/bin/fzf-lines";
+          lines = line_program;
         };
-        default = node.default_selector == entries.adapter;
+        program = "${fzf}/bin/fzf";
+        default_selector = node.default_selector == entries.adapter;
+        realization = {
+          shell = [
+            {
+              initialization.body.z_shell = initialization fzf settings.integrations;
+            }
+          ];
+          home = [
+            {
+              programs = [ fzf ];
+              session.variables = option_variables;
+            }
+          ];
+        };
       };
-      contributions = [
-        (contribution shell {
-          initialization.body.zsh = initialization fzf settings.integrations;
-        })
-        (contribution preferences {
-          programs = [ fzf ];
-          session.variables = option_variables;
-        })
-      ];
     };
 }

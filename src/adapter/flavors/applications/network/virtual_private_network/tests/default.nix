@@ -10,22 +10,24 @@ let
 in
 [
   {
-    name = "the virtual private network of a person is an option of a flavor";
-    outcome = virtual_private_network.presence.name;
-    expectation = "option";
+    name = "the virtual private network of an account is an option of a flavor";
+    outcome = virtual_private_network.adapters.name;
+    expectation = "optional";
   }
   {
-    name = "a change of the adapter of the virtual private network of a person needs an activation";
+    name =
+      "a change of the adapter of the virtual private network of an account needs an activation"
+      + " ";
     outcome = virtual_private_network.adapter_cost.name;
     expectation = "activation";
   }
   {
-    name = "the virtual private network of a person is a role of an account";
+    name = "the virtual private network of an account is a role of an account";
     outcome = map marker_name virtual_private_network.markers;
     expectation = [ "authority.account" ];
   }
   {
-    name = "the program of a person controls the virtual private network of the machine";
+    name = "the program of an account controls the virtual private network of the machine";
     outcome = {
       inherit (mapAttrs dependency_key virtual_private_network.dependencies)
         virtual_private_network

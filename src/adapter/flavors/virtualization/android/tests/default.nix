@@ -39,8 +39,8 @@ in
         inherit (filled { }) region;
       in
       {
-        locale = region.locale.presence;
-        time_zone = region.time_zone.presence;
+        locale = region.locale.language_tag;
+        time_zone = region.time_zone.name;
       };
     expectation = {
       locale = null;
@@ -49,8 +49,8 @@ in
   }
   {
     name = "android is an option a flavor may leave out";
-    outcome = android.presence.name;
-    expectation = "option";
+    outcome = android.adapters.name;
+    expectation = "list";
   }
   {
     name = "replacing the container of android costs an activation";

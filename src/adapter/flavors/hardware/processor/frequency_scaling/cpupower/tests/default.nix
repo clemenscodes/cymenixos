@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) filter head;
+  inherit (builtins) attrNames head;
   inherit (cymenixos) filling type;
   node = cymenixos.tree.nodes."flavors/hardware/processor/frequency_scaling";
   inherit (node.adapters) cpupower;
@@ -11,18 +11,15 @@ let
   outcome = cpupower.implementation {
     node = { };
     inherit settings;
-    contributions = [ ];
     dependencies = { };
     collection = { };
     entries = { };
     manifest = { };
     context = { };
   };
-  receiver_key = contribution: contribution.receiver.key;
-  hierarchy_key = "flavors.(flavor).base.hierarchy";
-  hierarchy_match = contribution: receiver_key contribution == hierarchy_key;
-  hierarchy = (head (filter hierarchy_match outcome.contributions)).value;
-  step = head hierarchy.steps.transition;
+  inherit (outcome.interface) realization;
+  root_work = head realization.root;
+  governor_invocation = head root_work.phases.transition;
   argument_text = argument: argument.text;
   setting_variants =
     value:
@@ -35,22 +32,29 @@ let
 in
 [
   {
-    name = "cpupower contributes to the hierarchy alone";
-    outcome = map receiver_key outcome.contributions;
-    expectation = [ hierarchy_key ];
-  }
-  {
-    name = "cpupower sets its governor in a step of every activation";
+    name =
+      "cpupower offers its realization in the channel root, and its removal in the channel"
+      + " emulation";
     outcome = {
-      inherit (step) name;
-      arguments = map argument_text step.invocation.arguments;
-      inherit (step) predecessors;
+      channels = attrNames realization;
+      inherit (cpupower) realizations kernel_interfaces;
     };
     expectation = {
-      name = "processor_governor";
-      arguments = [ "performance" ];
-      predecessors = [ "activation" ];
+      channels = [
+        "emulation"
+        "root"
+      ];
+      realizations = [
+        "root"
+        "emulation"
+      ];
+      kernel_interfaces = [ "linux" ];
     };
+  }
+  {
+    name = "cpupower sets its governor in an invocation of the transition of every activation";
+    outcome = map argument_text governor_invocation.arguments;
+    expectation = [ "performance" ];
   }
   {
     name = "cpupower refuses a governor the kernel does not offer and takes no setting besides";

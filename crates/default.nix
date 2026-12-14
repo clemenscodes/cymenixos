@@ -3,16 +3,9 @@
   lib,
 }:
 let
-  inherit (lib.fileset) difference toSource unions;
-  build_files = unions [
-    ./default.nix
-    ./README.md
-    ./lighting/README.md
-    ./plan/README.md
-    ./transition/default.nix
-    ./transition/README.md
-  ];
-  crate_files = difference ./. build_files;
+  inherit (lib.fileset) fileFilter toSource unions;
+  crate_file = file: file.hasExt "rs" || file.name == "Cargo.toml";
+  crate_files = fileFilter crate_file ./.;
   workspace = {
     source = toSource {
       root = ../.;

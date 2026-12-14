@@ -2,14 +2,13 @@
 let
   inherit (cymenixos.tree.ports.flavors.applications.network) connections;
   inherit (builtins) attrNames;
-  inherit (cymenixos) filling;
   marker_name = marker: marker.name;
 in
 [
   {
-    name = "the connections of a person are an option of a flavor";
-    outcome = connections.presence.name;
-    expectation = "option";
+    name = "the connections of an account are an option of a flavor";
+    outcome = connections.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the adapter of the connections needs an activation";
@@ -22,30 +21,13 @@ in
     expectation = [ "authority.account" ];
   }
   {
-    name = "the connections read the region, the notifications and the panels";
+    name = "the connections read the panels alone";
     outcome = attrNames connections.dependencies;
-    expectation = [
-      "notifications"
-      "panels"
-      "region"
-    ];
+    expectation = [ "panels" ];
   }
   {
-    name = "the connections keep the notifications and the region of the program by default";
-    outcome =
-      let
-        settings = filling {
-          type = connections.settings;
-          value = { };
-        };
-      in
-      {
-        inherit (settings) notifications;
-        inherit (settings.region) presence;
-      };
-    expectation = {
-      notifications = null;
-      presence = null;
-    };
+    name = "the connections state no setting";
+    outcome = attrNames connections.settings.fields;
+    expectation = [ ];
   }
 ]

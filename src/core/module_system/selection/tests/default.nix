@@ -1,19 +1,29 @@
 { module_system }:
 let
-  inherit (module_system.selection) default_interface;
+  inherit (module_system.selection) default_interface designated_interface;
+  selectors = {
+    fzf = {
+      program = "fzf";
+      default_selector = true;
+    };
+    television = {
+      program = "tv";
+      default_selector = false;
+    };
+  };
   editors = {
     zed = {
       command = "zeditor";
-      default = true;
+      default_selection = true;
     };
     neovim = {
       command = "nvim";
-      default = false;
+      default_selection = false;
     };
   };
   undecided_editors = editors // {
     zed = editors.zed // {
-      default = false;
+      default_selection = false;
     };
   };
 in
@@ -45,5 +55,22 @@ in
       element.command = "element";
     };
     expectation = null;
+  }
+  {
+    name = "the interface whose named field states the designation is the designated one";
+    outcome = designated_interface "default_selector" selectors;
+    expectation = selectors.fzf;
+  }
+  {
+    name = "an interface that states only another field is never the designated one";
+    outcome = designated_interface "default_selection" selectors;
+    expectation = null;
+  }
+  {
+    name = "one adapter alone is the designated one without the field";
+    outcome = designated_interface "default_selector" {
+      inherit (selectors) television;
+    };
+    expectation = selectors.television;
   }
 ]

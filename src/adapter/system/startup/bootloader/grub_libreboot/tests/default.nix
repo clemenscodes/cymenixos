@@ -4,7 +4,6 @@ let
     concatStringsSep
     elem
     foldl'
-    head
     match
     ;
   inherit (cymenixos) filling type;
@@ -14,7 +13,6 @@ let
       dependencies = { };
     };
     system.hardware.firmware.platform.key = "system.hardware.firmware.platform";
-    flavors.base.hierarchy.key = "flavors.(flavor).base.hierarchy";
   };
   lib = {
     concatMapStrings =
@@ -37,6 +35,7 @@ let
         coreutils = "/coreutils";
         libarchive = "/libarchive";
         writeText = name: text: "${name}\n${text}";
+        writeShellApplication = application: "/${application.name}";
       };
     };
   };
@@ -65,10 +64,10 @@ let
       menu_theme = null;
       inherit (appearance_exception) theme fonts;
       colors = {
-        normal = null;
+        text = null;
         highlight = null;
         menu = {
-          normal = null;
+          text = null;
           highlight = null;
         };
       };
@@ -76,14 +75,8 @@ let
     menu = {
       fallback.depth = 9;
       entries = {
-        firmware_setup = {
-          presence = "inclusion";
-          title = "Firmware setup";
-        };
-        restart = {
-          presence = "inclusion";
-          title = "Restart";
-        };
+        firmware_setup.title = "Firmware setup";
+        restart.title = "Restart";
       };
     };
     entry_commands = [ ];
@@ -94,21 +87,33 @@ let
       settings ? { },
       early_files ? [ ],
       stated_files ? files,
-      start ? "grub_configuration",
+      start ? "menu_file",
     }:
-    grub_libreboot.implementation {
-      node = {
-        files = stated_files;
-        menu.timeout = 5;
-      };
-      settings = minimal // settings;
-      contributions = map (early_file: { early_files = [ early_file ]; }) early_files;
-      dependencies = {
-        firmware = { inherit start; };
-        flavors.settings.default_flavor = "desktop";
-        themes = { };
-        fonts.monospace = { };
-      };
+    bootloader_view (
+      grub_libreboot.implementation {
+        node = {
+          files.retention = null;
+          menu.timeout = 5;
+        };
+        settings = minimal // { files = stated_files; } // settings;
+        dependencies = {
+          realizations.boot = map (early_file: {
+            path = [ "provider" ];
+            entry_names = { };
+            value.early_files = [ early_file ];
+          }) early_files;
+          firmware = { inherit start; };
+          flavors.settings.default_flavor = "desktop";
+          themes = { };
+          fonts.monospace = { };
+        };
+      }
+    );
+  bootloader_view =
+    result:
+    result
+    // {
+      interface = builtins.head result.interface.realization.bootloader;
     };
   early_file = {
     path = "/swap/resumption";
@@ -118,33 +123,34 @@ let
     title = "Archive";
     menu_path = "/boot/archive/grub.cfg";
   };
-  step_names =
-    result:
-    map (step: step.name) (head result.contributions).value.steps.transition;
-  boot_step_names =
-    result: map (step: step.name) (head result.contributions).value.steps.boot;
+  program_names =
+    invocations: map (invocation: baseNameOf invocation.program) invocations;
+  transition_programs = result: program_names result.interface.phases.transition;
+  boot_programs = result: program_names result.interface.phases.boot;
 in
 [
   {
-    name = "a grub_libreboot belongs to the bootloader and reaches the hierarchy";
+    name = "a grub_libreboot belongs to the bootloader and states its phases in its interface";
     outcome = {
       port = grub_libreboot.port.key;
       inherit (grub_libreboot) name;
-      receivers = map (receiver: receiver.key) grub_libreboot.receivers;
     };
     expectation = {
       port = "system.startup.bootloader";
       name = "grub_libreboot";
-      receivers = [ "flavors.(flavor).base.hierarchy" ];
     };
   }
   {
-    name = "a grub_libreboot has no submenu, no look, no command and no signature by default";
+    name =
+      "a grub_libreboot keeps its boot files in /boot/cymenixos and has no submenu, no look,"
+      + " no command and no signature by default";
     outcome = filling {
       type = grub_libreboot.settings;
       value = { };
     };
-    expectation = minimal;
+    expectation = minimal // {
+      inherit files;
+    };
   }
   {
     name = "a theme shows png images unless it states its formats";
@@ -303,7 +309,7 @@ in
     '';
   }
   {
-    name = "the interface states the files of the bootloader as they are";
+    name = "the bootloader offers the files of its settings as they are";
     outcome =
       (outcome {
         stated_files = {
@@ -314,21 +320,29 @@ in
     expectation = {
       directory = "/boot/cymenixos";
       mount_point = "/boot";
+      retention = null;
       growths = [ ];
     };
   }
   {
     name = "a menu without early files and a look empties its environment at the start alone";
-    outcome = map (contribution: {
-      inherit (contribution.value.steps) transition boot signature;
-      start = map (step: step.name) contribution.value.steps.start;
-    }) (outcome { }).contributions;
+    outcome = [
+      (
+        let
+          phases = (outcome { }).interface.phases;
+        in
+        {
+          inherit (phases) transition boot signature;
+          start = program_names phases.start;
+        }
+      )
+    ];
     expectation = [
       {
         transition = [ ];
         boot = [ ];
         signature = [ ];
-        start = [ "boot_environment" ];
+        start = [ "boot-environment" ];
       }
     ];
   }
@@ -379,30 +393,21 @@ in
     '';
   }
   {
-    name = "an early file adds the step of the archive to the transition";
-    outcome = step_names (outcome {
+    name = "an early file adds the writer of the archive to the transition";
+    outcome = transition_programs (outcome {
       early_files = [ early_file ];
     });
-    expectation = [ "early_archive" ];
+    expectation = [ "early-archive-writer" ];
   }
   {
-    name = "an early file adds the step of the archive to the boot as well";
-    outcome = boot_step_names (outcome {
+    name = "an early file adds the writer of the archive to the boot as well";
+    outcome = boot_programs (outcome {
       early_files = [ early_file ];
     });
-    expectation = [ "early_archive" ];
+    expectation = [ "early-archive-writer" ];
   }
   {
-    name = "the transition steps reach the hierarchy alone";
-    outcome =
-      map (contribution: contribution.receiver.key)
-        (outcome {
-          early_files = [ early_file ];
-        }).contributions;
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
-  }
-  {
-    name = "a font adds its look to the menu and its steps to the transition";
+    name = "a font adds its look to the menu and its copies to the transition";
     outcome =
       let
         result = outcome {
@@ -416,18 +421,18 @@ in
         look =
           match ".*loadfont /boot/cymenixos/grub/font.pf2.*" result.interface.menu.header
           != null;
-        steps = step_names result;
+        programs = transition_programs result;
       };
     expectation = {
       look = true;
-      steps = [
-        "appearance_directory"
-        "appearance_font"
+      programs = [
+        "install"
+        "cp"
       ];
     };
   }
   {
-    name = "the look comes before the submenus, the steps of the look before the archive";
+    name = "the look comes before the submenus, the copies of the look before the archive";
     outcome =
       let
         result = outcome {
@@ -443,14 +448,14 @@ in
       in
       {
         look_first = match ".*insmod png.*submenu \"Archive\".*" header != null;
-        steps = step_names result;
+        programs = transition_programs result;
       };
     expectation = {
       look_first = true;
-      steps = [
-        "appearance_directory"
-        "appearance_background"
-        "early_archive"
+      programs = [
+        "install"
+        "cp"
+        "early-archive-writer"
       ];
     };
   }
@@ -466,7 +471,7 @@ in
         (outcome { start = "boot_sector"; }).errors;
     expectation = [
       (
-        "adapter: expected a firmware that starts the grub_configuration, "
+        "adapter: expected a firmware that starts the menu_file, "
         + "found a firmware that starts the boot_sector"
       )
     ];

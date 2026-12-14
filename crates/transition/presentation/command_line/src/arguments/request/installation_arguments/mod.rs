@@ -5,7 +5,7 @@ use transition_application::storage::secret_placement::SecretPlacement;
 pub struct InstallationArguments {
     pub generation: String,
     #[arg(long)]
-    pub plan: bool,
+    pub report: bool,
     #[arg(long = "overwrite", value_name = "SERIAL")]
     pub overwrites: Vec<String>,
     #[arg(long)]

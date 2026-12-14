@@ -18,8 +18,8 @@ in
 [
   {
     name = "a flavor may leave out the pickers of colors";
-    outcome = colors.presence.name;
-    expectation = "option";
+    outcome = colors.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the adapter of a picker of colors needs an activation";
@@ -51,7 +51,7 @@ in
     expectation = {
       chords.picking = null;
       format = "hex";
-      clipboard = "clipboard_absence";
+      clipboard = false;
     };
   }
   {
@@ -62,7 +62,7 @@ in
         key = "U";
       };
       format = "cmyk";
-      clipboard = "clipboard_presence";
+      clipboard = true;
     };
     expectation = [ ];
   }

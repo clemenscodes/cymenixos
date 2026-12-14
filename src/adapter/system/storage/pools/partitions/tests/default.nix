@@ -13,20 +13,28 @@ let
 in
 [
   {
+    name = "a partition states no role, since the bootloader names the partitions it needs";
+    outcome = errors {
+      position = 1;
+      role = "efi_system";
+    };
+    expectation = [ "field_excess" ];
+  }
+  {
     name = "a partition is plaintext unless it states its encryption";
     outcome = partitions.settings.fields.encryption.default;
-    expectation = "plaintext";
+    expectation = false;
   }
   {
     name = "a ciphertext partition conforms to the settings of a partition";
     outcome = errors {
       position = 1;
-      encryption = "ciphertext";
+      encryption = true;
     };
     expectation = [ ];
   }
   {
-    name = "an encryption beside plaintext and ciphertext is a type mismatch";
+    name = "an encryption that is no boolean is a type mismatch";
     outcome = errors {
       position = 1;
       encryption = "luks";
@@ -44,10 +52,9 @@ in
     expectation = null;
   }
   {
-    name = "a foreign partition conforms with its identifier and the type of its table";
+    name = "a foreign partition conforms with its identifier";
     outcome = errors {
       position = 1;
-      type = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
       preservation.identifier = "6f1e2a7c-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
     };
     expectation = [ ];
@@ -61,7 +68,7 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a purpose is no setting of a partition, since its type states what it is";
+    name = "a purpose is no setting of a partition";
     outcome = errors {
       position = 1;
       purpose = "boot_code";

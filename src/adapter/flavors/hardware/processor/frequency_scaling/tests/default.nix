@@ -20,8 +20,8 @@ in
   }
   {
     name = "frequency scaling is an option a flavor may leave out";
-    outcome = frequency_scaling.presence.name;
-    expectation = "option";
+    outcome = frequency_scaling.adapters.name;
+    expectation = "optional";
   }
   {
     name = "frequency scaling belongs to the authority of the machine";

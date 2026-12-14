@@ -1,12 +1,13 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) account_homes field_values;
   inherit (builtins)
     attrNames
     catAttrs
     concatMap
     concatStringsSep
     elem
-    elemAt
     filter
     head
     isString
@@ -17,12 +18,12 @@ let
   inherit (cymenixos)
     account_home
     adapter
-    contribution
     error
     packages
     ports
     process
     storage
+    type
     ;
   inherit (packages)
     coreutils
@@ -38,9 +39,27 @@ let
     splitString
     unique
     ;
-  inherit (contribution) values;
-  inherit (process) program_step;
+  inherit (process) invocation;
   inherit (storage) ancestor_directories;
+  directory_probe = writeShellApplication {
+    name = "persistence-probe";
+    runtimeInputs = [ coreutils ];
+    text = ''
+      while [ "$#" -ge 2 ]; do
+        persisted_path="$1"
+        location="$2"
+        shift 2
+        if [ ! -d "$persisted_path" ]; then
+          echo "probe: the persisted directory $persisted_path is missing"
+          exit 1
+        fi
+        if [ ! -d "$location" ]; then
+          echo "probe: the location $location of $persisted_path is missing"
+          exit 1
+        fi
+      done
+    '';
+  };
   install = "${coreutils}/bin/install";
   mkdir = "${coreutils}/bin/mkdir";
   chown = "${coreutils}/bin/chown";
@@ -49,9 +68,6 @@ let
   mount = "${util-linux}/bin/mount";
   home_mode = "0700";
   persisted_path = persisted: persisted.path;
-  bind_step_name = path: "persistence ${path}";
-  ancestor_step_name = path: "persistence ancestor ${path} mode";
-  ancestor_names = path: map ancestor_step_name (ancestor_directories path);
   persisted_ancestors = persisted: ancestor_directories persisted.path;
   absent_subvolume = {
     mount_point = null;
@@ -76,7 +92,6 @@ let
         path: length (filter (entry: entry.path == path) entries) > 1;
     in
     filter conflict_presence (entry_paths entries);
-  account_name = key: elemAt (splitString "." key) 1;
   path_component = component: isString component && component != "";
   path_components = path: filter path_component (split "/" path);
   home_escape =
@@ -100,13 +115,10 @@ let
     preferences: machine_directories: name:
     let
       owner_presence = directory: directory.owner == name;
-      account_key = key: account_name key == name;
-      keys = filter account_key (attrNames preferences);
-      key_homes = key: preferences.${key};
-      homes = concatMap key_homes keys;
+      homes = preferences.${name} or [ ];
       home = account_home name;
       home_path = relative: "${home}/${relative}";
-      persisted_paths = field: values [ "persistence" field ] homes;
+      persisted_paths = field: field_values [ "persistence" field ] homes;
       stated_directory_paths = unique (persisted_paths "directories");
       stated_file_paths = unique (persisted_paths "files");
       home_path_presence = relative: !(home_escape relative);
@@ -138,7 +150,7 @@ let
   stated_accounts =
     preferences: machine_directories:
     let
-      preference_names = map account_name (attrNames preferences);
+      preference_names = attrNames preferences;
       owners = filter owner_presence (map directory_owner machine_directories);
       names = unique (preference_names ++ owners);
     in
@@ -146,7 +158,7 @@ let
   status = storage.installation_status;
   directory_probe_text = directory: ''
     if [ ! -d "$root"${escapeShellArg directory.path} ]; then
-      probe_status=${toString status.absence}
+      probe_status=${toString status.vacancy}
     fi
   '';
   directory_creation_text = directory: ''
@@ -165,7 +177,7 @@ let
         runtimeInputs = [ coreutils ];
         text = ''
           root="$1"
-          probe_status=${toString status.presence}
+          probe_status=${toString status.conformity}
           ${concatMapStrings directory_probe_text directories}exit "$probe_status"
         '';
       };
@@ -199,27 +211,34 @@ in
 adapter {
   port = ports.system.storage.persistence;
   name = "bind_mount";
-  receivers = [
-    ports.flavors.startup.initramfs
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations = {
+    persistence = type.realizations "persistence" channels.persistence;
+    home = type.realizations "home" channels.home;
+  };
+  realizations = [
+    "early"
+    "root"
+    "probes"
   ];
+  required_realizations = [ "root" ];
   implementation =
     {
       node,
       dependencies,
-      contributions ? [ ],
       ...
     }:
     let
       inherit (node) location;
-      received_directories = values [ "directories" ] contributions;
-      received_files = values [ "files" ] contributions;
+      receptions = cymenixos.linux.offer_values dependencies.realizations.persistence;
+      received_directories = field_values [ "directories" ] receptions;
+      received_files = field_values [ "files" ] receptions;
       inherit (location) subvolume;
       inherit (dependencies)
         partition_file_systems
         volume_file_systems
-        preferences
         ;
+      preferences = account_homes dependencies.realizations.home;
       account_records = stated_accounts preferences node.directories;
       accounts = filter persistence_presence account_records;
       home_errors = concatMap account_errors account_records;
@@ -268,146 +287,102 @@ adapter {
           file_system.mount_point
         else
           subvolume_mount.mount_point;
-      mount_plan = file_system.mount_plan or "start";
+      mount_stage = file_system.mount_stage or "start";
       start_mount_presence =
-        mount_point != null && mount_point != "/" && mount_plan != "initramfs";
-      mount_plan_error = error.mismatch.type {
+        mount_point != null && mount_point != "/" && mount_stage != "initramfs";
+      mount_stage_error = error.mismatch.type {
         path = [ "location" ];
         expectation =
           "a file system the initramfs mounts, since the initramfs binds every persisted path"
           + " before the activation";
-        finding = "the file system at ${mount_point}, which a step of the start mounts";
+        finding = "the file system at ${mount_point}, which the activation mounts";
       };
       errors =
         optional (mount_point == null && volume_collision_errors == [ ]) location_error
-        ++ optional start_mount_presence mount_plan_error
+        ++ optional start_mount_presence mount_stage_error
         ++ volume_collision_errors
         ++ home_errors
         ++ conflict_errors;
-      storage_step_name = storage.mount_step_name mount_point;
       location_prefix = if mount_point == "/" then "" else mount_point;
       running_location_path = path: "${location_prefix}${path}";
       location_path = path: "/mnt-root${running_location_path path}";
       root = path: "/mnt-root${path}";
-      home_step =
+      home_invocation =
         account:
-        program_step "persistence home ${account.name}" install
-          [
-            "--directory"
-            "--mode=${home_mode}"
-            (location_path account.home)
-          ]
-          [ storage_step_name ];
-      home_steps = map home_step accounts;
-      creation_predecessors = [ storage_step_name ] ++ catAttrs "name" home_steps;
-      directory_creation_step =
+        invocation install [
+          "--directory"
+          "--mode=${home_mode}"
+          (location_path account.home)
+        ];
+      directory_creation_invocation =
         directory:
-        program_step "persistence ${directory.path} directory" install [
+        invocation install [
           "--directory"
           "--mode=${directory.mode}"
           (location_path directory.path)
-        ] creation_predecessors;
-      file_directory_step =
+        ];
+      file_directory_invocation =
         file:
-        program_step "persistence ${file.path} directories" install [
+        invocation install [
           "--directory"
           "--mode=${file.directory.mode}"
           (dirOf (location_path file.path))
-        ] creation_predecessors;
-      directory_creation_steps = map directory_creation_step directories;
-      file_directory_steps = map file_directory_step files;
-      creation_steps = directory_creation_steps ++ file_directory_steps;
-      creation_names = catAttrs "name" creation_steps;
-      directory_paths = map persisted_path directories;
-      enclosing_names =
-        path:
-        let
-          ancestors = ancestor_directories path;
-          enclosing = directory_path: elem directory_path ancestors;
-          enclosing_paths = filter enclosing directory_paths;
-        in
-        map bind_step_name enclosing_paths;
+        ];
       directory_ancestors = concatMap persisted_ancestors directories;
       file_ancestors = concatMap persisted_ancestors files;
       ancestor_paths = unique (directory_ancestors ++ file_ancestors);
-      ancestor_steps =
+      ancestor_invocations =
         path:
         let
           reference = "--reference=${location_path path}";
-          creation =
-            program_step "persistence ancestor ${path}" mkdir
-              [
-                "--parents"
-                (root path)
-              ]
-              [ "root" ];
-          ownership = program_step "persistence ancestor ${path} owner" chown [
-            reference
-            (root path)
-          ] ([ creation.name ] ++ creation_names);
-          permission =
-            program_step (ancestor_step_name path) chmod
-              [
-                reference
-                (root path)
-              ]
-              [ ownership.name ];
         in
         [
-          creation
-          ownership
-          permission
-        ];
-      directory_steps =
-        directory:
-        let
-          inherit (directory) path;
-          predecessors = [
-            "root"
-            (directory_creation_step directory).name
-          ]
-          ++ ancestor_names path
-          ++ enclosing_names path;
-          bind_step = program_step (bind_step_name path) mount [
-            "--bind"
-            "--mkdir"
-            (location_path path)
+          (invocation mkdir [
+            "--parents"
             (root path)
-          ] predecessors;
-        in
-        [ bind_step ];
-      file_steps =
+          ])
+          (invocation chown [
+            reference
+            (root path)
+          ])
+          (invocation chmod [
+            reference
+            (root path)
+          ])
+        ];
+      path_depth = persisted: length (splitString "/" persisted.path);
+      depth_order = first: second: path_depth first < path_depth second;
+      directory_binding =
+        directory:
+        invocation mount [
+          "--bind"
+          "--mkdir"
+          (location_path directory.path)
+          (root directory.path)
+        ];
+      file_invocations =
         file:
         let
           inherit (file) path;
-          predecessors = [
-            (file_directory_step file).name
-          ]
-          ++ ancestor_names path
-          ++ enclosing_names path;
-          creation_step = program_step "persistence ${path} files" touch [
-            (location_path path)
-            (root path)
-          ] predecessors;
-          bind_step =
-            program_step (bind_step_name path) mount
-              [
-                "--bind"
-                (location_path path)
-                (root path)
-              ]
-              [ creation_step.name ];
         in
         [
-          creation_step
-          bind_step
+          (invocation touch [
+            (location_path path)
+            (root path)
+          ])
+          (invocation mount [
+            "--bind"
+            (location_path path)
+            (root path)
+          ])
         ];
-      steps =
-        home_steps
-        ++ creation_steps
-        ++ concatMap ancestor_steps ancestor_paths
-        ++ concatMap directory_steps directories
-        ++ concatMap file_steps files;
+      persistence_invocations =
+        map home_invocation accounts
+        ++ map directory_creation_invocation directories
+        ++ map file_directory_invocation files
+        ++ concatMap ancestor_invocations ancestor_paths
+        ++ map directory_binding (sort depth_order directories)
+        ++ concatMap file_invocations files;
       owned_paths =
         account:
         let
@@ -421,26 +396,15 @@ adapter {
           location_paths = map running_location_path root_paths;
         in
         unique (root_paths ++ location_paths);
-      ownership_step =
+      ownership_invocation =
         account:
-        program_step "persistence owner ${account.name}" chown (
+        invocation chown (
           [
             "--no-dereference"
             "${account.name}:"
           ]
           ++ owned_paths account
-        ) [ "activation" ];
-      ownership_steps = map ownership_step accounts;
-      initramfs_contribution = contribution ports.flavors.startup.initramfs {
-        steps.root = steps;
-      };
-      hierarchy_contribution = contribution ports.flavors.base.hierarchy {
-        steps.start = ownership_steps;
-      };
-      persistence_contributions = [
-        initramfs_contribution
-      ]
-      ++ optional (accounts != [ ]) hierarchy_contribution;
+        );
       installed_directory = directory: {
         path = running_location_path directory.path;
         inherit (directory) mode;
@@ -457,13 +421,29 @@ adapter {
         path = persisted_path directory;
         location = running_location_path (persisted_path directory);
       };
-      binding_depth = binding: length (splitString "/" binding.path);
-      installed_bindings = sort (
-        first: second: binding_depth first < binding_depth second
-      ) (map installed_binding directories);
-      outcome = {
-        interface.installation = installation_programs installed_directories installed_bindings;
-        contributions = persistence_contributions;
+      installed_bindings = sort depth_order (map installed_binding directories);
+      outcome.interface = {
+        installation = installation_programs installed_directories installed_bindings;
+        realization = {
+          probes = optional (directories != [ ]) {
+            probes = [
+              {
+                name = "persistence";
+                invocation = process.invocation "${directory_probe}/bin/persistence-probe" (
+                  concatMap (binding: [
+                    binding.path
+                    binding.location
+                  ]) installed_bindings
+                );
+                expectation = "every persisted directory and its location present";
+              }
+            ];
+          };
+          early = [ { phases.persistence = persistence_invocations; } ];
+          root = optional (accounts != [ ]) {
+            phases.start = map ownership_invocation accounts;
+          };
+        };
       };
     in
     if errors == [ ] then outcome else { inherit errors; };

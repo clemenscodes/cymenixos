@@ -1,12 +1,27 @@
-{ cymenixos, platform, ... }:
+{
+  cymenixos,
+  fixture,
+  ...
+}:
 let
   inherit (builtins) baseNameOf head match;
-  inherit (cymenixos)
-    contribution
-    ;
-  fixture = import ../../../../../../tests/fixture {
-    inherit cymenixos platform;
-  };
+  offered_values =
+    stated_instance:
+    let
+      inherit (stated_instance) realization;
+      channel_values =
+        channel: structure:
+        map (
+          value:
+          cymenixos.filling {
+            type = structure;
+            inherit value;
+          }
+        ) (realization.${channel} or [ ]);
+    in
+    [ stated_instance.interface ]
+    ++ channel_values "desktop" cymenixos.linux.structures.channels.desktop
+    ++ channel_values "home" cymenixos.linux.structures.channels.home;
   desktop = colors_settings: {
     adapter = "hyprland";
     capture.colors = {
@@ -23,7 +38,7 @@ let
     };
   values =
     colors_settings: path:
-    contribution.values path (colors colors_settings).contributions;
+    cymenixos.linux.field_values path (offered_values (colors colors_settings));
   binding_summary = binding: {
     inherit (binding.chord) modifiers key;
     command = baseNameOf binding.command;
@@ -35,7 +50,7 @@ let
     };
   };
   copied_picking = picking // {
-    clipboard = "clipboard_presence";
+    clipboard = true;
   };
   command =
     colors_settings: (head (values colors_settings [ "key_bindings" ])).command;

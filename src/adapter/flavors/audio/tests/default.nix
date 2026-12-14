@@ -3,11 +3,11 @@ let
   server = import ../server { inherit cymenixos; };
   speech_synthesizer = import ../speech_synthesizer { inherit cymenixos; };
   port_summary = port: {
-    presence = port.presence.name;
+    adapters = port.adapters.name;
     markers = map (marker: marker.name) port.markers;
   };
   machine_option = {
-    presence = "option";
+    adapters = "optional";
     markers = [ "authority.machine" ];
   };
 in

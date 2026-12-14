@@ -1,5 +1,7 @@
 { cymenixos, ... }:
 let
+  obs =
+    cymenixos.tree.nodes."flavors/session/desktop/capture/recording".adapters.obs;
   inherit (builtins) removeAttrs;
   inherit (cymenixos)
     filling
@@ -49,16 +51,16 @@ in
     name = "a recorder may decline the theme and the text font of the flavor";
     outcome = errors {
       appearance = {
-        theme.presence = "absence";
-        fonts.text.presence = "absence";
+        theme = null;
+        fonts.text = null;
       };
     };
     expectation = [ ];
   }
   {
     name = "a flavor may leave out the recorders";
-    outcome = recording.presence.name;
-    expectation = "option";
+    outcome = recording.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the adapter of a recorder needs an activation";
@@ -156,10 +158,10 @@ in
     expectation = [ "field_excess" ];
   }
   {
-    name = "every recorder requires the directories of the person";
+    name = "obs requires the directories of the account, which the port leaves optional";
     outcome = {
-      inherit (recording.dependencies.directories) variant;
-      inherit (recording.dependencies.directories.port) key;
+      inherit (obs.dependencies.directories) variant;
+      inherit (obs.dependencies.directories.port) key;
     };
     expectation = {
       variant = "adapter";
@@ -167,9 +169,14 @@ in
     };
   }
   {
-    name = "the interface of a recorder is the interface of an application";
-    outcome =
-      recording.interface == cymenixos.linux.structures.applications.application;
-    expectation = true;
+    name =
+      "the interface of a recorder is the interface of an application and the key bindings it"
+      + " offers the desktop";
+    outcome = builtins.attrNames recording.interface.fields;
+    expectation = [
+      "command"
+      "key_bindings"
+      "media_types"
+    ];
   }
 ]

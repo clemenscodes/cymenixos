@@ -1,12 +1,15 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
+    concatMap
     elemAt
     filter
     fromJSON
     head
     match
+    removeAttrs
     toJSON
     ;
   inherit (cymenixos)
@@ -17,6 +20,7 @@ let
     inherit (packages) lib;
     coreutils = "/coreutils";
     linkFarm = name: entries: "farm:${name}:${toJSON entries}";
+    linux-pam = "/linux-pam";
     pam_rundir = "/pam_rundir";
     runit = "/runit";
     util-linux = "/util-linux";
@@ -27,10 +31,15 @@ let
     };
     writeText = _: text: text;
   };
-  plan_file.executable = name: plan: "/plan/${name}/${toJSON plan}";
+  program_document =
+    arguments:
+    "/program/${arguments.name}/${toJSON (removeAttrs arguments [ "name" ])}";
+  program_linux = cymenixos.linux // {
+    invocation_program.executable = program_document;
+  };
   runit_adapter = import ../. {
     cymenixos = cymenixos // {
-      inherit plan_file;
+      linux = program_linux;
       packages = stub_packages;
     };
   };
@@ -86,34 +95,61 @@ let
     bob = [ (home_services { login = [ music_service ]; }) ];
     carol = [ { programs = [ "/kitty" ]; } ];
   };
+  bus_session = {
+    activation = process.invocation "/bus/bin/activation" [ "--all" ];
+    socket = "session_socket";
+    variables.SESSION_BUS = "address=\${XDG_RUNTIME_DIR}/session_socket";
+    private_bus = process.invocation "/bus/bin/private-session-bus" [ ];
+  };
+  service_offer = value: {
+    path = [ "provider" ];
+    entry_names = { };
+    inherit value;
+  };
+  home_offers =
+    stated_preferences:
+    let
+      user_offers =
+        user:
+        map (value: {
+          path = [ user ];
+          entry_names = { inherit user; };
+          inherit value;
+        }) stated_preferences.${user};
+    in
+    concatMap user_offers (attrNames stated_preferences);
+  creating_login = {
+    path = [ "login" ];
+    entry_names = { };
+    value.runtime_directory_creation = true;
+  };
   login_outcome =
-    login: stated_contributions: stated_preferences:
+    login_offers: service_values: stated_preferences:
     runit_adapter.implementation {
       node = { };
-      contributions = stated_contributions;
       dependencies = {
-        preferences = stated_preferences;
-        inherit login;
         message_bus = null;
+        realizations = {
+          account_services = map service_offer service_values;
+          home = home_offers stated_preferences;
+          login = login_offers;
+        };
       };
     };
-  implementation_outcome = login_outcome null;
-  creating_outcome = login_outcome {
-    runtime_directories = "creation";
-  } [ ] preferences;
-  creating_contributions = creating_outcome.contributions;
-  creating_init = (elemAt creating_contributions 0).value;
-  creating_stack = (elemAt creating_contributions 1).value;
-  creating_hierarchy = (elemAt creating_contributions 2).value;
-  contributions =
-    stated_contributions:
-    (implementation_outcome stated_contributions { }).contributions;
-  receiver_key = contribution: contribution.receiver.key;
-  stack = (elemAt (contributions [ ]) 1).value;
-  hierarchy =
-    stated_contributions: (elemAt (contributions stated_contributions) 2).value;
-  account_hierarchy =
-    (elemAt (implementation_outcome [ ] preferences).contributions 2).value;
+  implementation_outcome = login_outcome [ ];
+  creating_outcome = login_outcome [ creating_login ] [ ] preferences;
+  creating_realization = creating_outcome.interface.realization;
+  creating_init = head creating_realization.services;
+  creating_root = head creating_realization.root;
+  realization =
+    service_values:
+    (implementation_outcome service_values { }).interface.realization;
+  offered_channel = channel: creating_realization.${channel} != [ ];
+  stack = head (realization [ ]).authentication;
+  root_work = service_values: head (realization service_values).root;
+  account_root =
+    head
+      (implementation_outcome [ ] preferences).interface.realization.root;
   stated_file =
     path: files:
     let
@@ -121,9 +157,9 @@ let
     in
     (head (filter stated_path files)).source;
   configuration_file =
-    path: stated_contributions:
-    stated_file path (hierarchy stated_contributions).configuration_files;
-  account_files = account_hierarchy.configuration_files;
+    path: service_values:
+    stated_file path (root_work service_values).configuration_files;
+  account_files = account_root.configuration_files;
   account_definitions =
     account_name:
     farm_entries (
@@ -144,23 +180,23 @@ let
   named_entry = listed_entry definitions;
   definition_names = map entry_name definitions;
   entry_names = entry: map entry_name (farm_entries entry.path);
-  definition_plan =
+  definition_program =
     definition:
     let
       entry = listed_entry (farm_entries definition.path) "run";
     in
-    fromJSON (head (match "/plan/run/(.*)" entry.path));
-  run_plan = name: definition_plan (named_entry name);
+    fromJSON (head (match "/program/run/(.*)" entry.path));
+  named_program = name: definition_program (named_entry name);
   argument_text = argument: argument.text;
 in
 [
   {
-    name = "runit contributes to the init, the stack and the hierarchy";
-    outcome = map receiver_key (contributions [ ]);
+    name = "runit offers the services, the authentication and the root of the interface linux";
+    outcome = runit_adapter.realizations;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).security.authentication.stack"
-      "flavors.(flavor).base.hierarchy"
+      "services"
+      "authentication"
+      "root"
     ];
   }
   {
@@ -171,19 +207,18 @@ in
     expectation = [
       {
         kind = "runtime_directory";
-        kinds.runtime_directory = { };
-        module = "/pam_rundir/lib/security/pam_rundir.so";
+        modules.pam.path = "/pam_rundir/lib/security/pam_rundir.so";
       }
     ];
   }
   {
-    name = "runit places the directory of the definitions of the machine in the hierarchy";
-    outcome = map (file: file.path) (hierarchy [ ]).configuration_files;
+    name = "runit places the directory of the definitions of the machine in the root";
+    outcome = map (file: file.path) (root_work [ ]).configuration_files;
     expectation = [ "/etc/account-services/machine" ];
   }
   {
     name = "runit installs itself and the start of the graphical session";
-    outcome = map (program: program.name or program) (hierarchy [ ]).programs;
+    outcome = map (program: program.name or program) (root_work [ ]).programs;
     expectation = [
       "/runit"
       "graphical-session-services"
@@ -194,21 +229,19 @@ in
       "every account has a supervision of its services as a service of the init,"
       + " and a login that creates the runtime directories needs no pam_rundir";
     outcome = {
-      receivers = map receiver_key creating_contributions;
+      channels = filter offered_channel runit_adapter.realizations;
       services = map (service: {
         inherit (service) name;
         program = baseNameOf service.invocation.program;
         arguments = map argument_text service.invocation.arguments;
       }) creating_init.services;
-      programs = map (program: program.name or program) creating_hierarchy.programs;
-      files = map (file: file.path) creating_hierarchy.configuration_files;
-      inherit (creating_stack) participants;
+      programs = map (program: program.name or program) creating_root.programs;
+      files = map (file: file.path) creating_root.configuration_files;
     };
     expectation = {
-      receivers = [
-        "flavors.(flavor).startup.init"
-        "flavors.(flavor).security.authentication.stack"
-        "flavors.(flavor).base.hierarchy"
+      channels = [
+        "services"
+        "root"
       ];
       services =
         map
@@ -231,7 +264,6 @@ in
         "/etc/account-services/account/alice"
         "/etc/account-services/account/bob"
       ];
-      participants = [ ];
     };
   }
   {
@@ -242,25 +274,31 @@ in
       let
         bus_outcome = runit_adapter.implementation {
           node = { };
-          contributions = [ ];
           dependencies = {
-            preferences = { };
-            login.runtime_directories = "creation";
-            message_bus.activation = process.invocation "/bus/bin/activation" [ ];
+            message_bus.session = bus_session;
+            realizations = {
+              home = [ ];
+              login = [ creating_login ];
+              account_services = [ ];
+            };
           };
         };
-        participant = head (elemAt bus_outcome.contributions 1).value.participants;
+        participant = head (head bus_outcome.interface.realization.authentication)
+          .participants;
       in
       {
         inherit (participant) kind;
-        file = participant.kinds.session_environment.file;
-
+        inherit (participant.modules.pam) path arguments;
       };
     expectation = {
       kind = "session_environment";
-      file = ''
-        DBUS_SESSION_BUS_ADDRESS DEFAULT="unix:path=''${XDG_RUNTIME_DIR}/bus"
-      '';
+      path = "/linux-pam/lib/security/pam_env.so";
+      arguments = [
+        ''
+          conffile=SESSION_BUS DEFAULT="address=''${XDG_RUNTIME_DIR}/session_socket"
+        ''
+        "readenv=0"
+      ];
     };
   }
   {
@@ -324,7 +362,7 @@ in
       let
         script_adapter = import ../. {
           cymenixos = cymenixos // {
-            inherit plan_file;
+            linux = program_linux;
             packages = stub_packages // {
               writeShellApplication = attributes: {
                 inherit (attributes) name text;
@@ -335,16 +373,18 @@ in
         };
         script_outcome = script_adapter.implementation {
           node = { };
-          contributions = received;
           dependencies = {
-            preferences = { };
-            login = null;
             message_bus = null;
+            realizations = {
+              home = [ ];
+              login = [ ];
+              account_services = map service_offer received;
+            };
           };
         };
-        script_hierarchy = (elemAt script_outcome.contributions 2).value;
+        script_root = head script_outcome.interface.realization.root;
         script_definitions = farm_entries (
-          stated_file "/etc/account-services/machine" script_hierarchy.configuration_files
+          stated_file "/etc/account-services/machine" script_root.configuration_files
         );
         script_service = listed_entry script_definitions "agent";
       in
@@ -361,7 +401,7 @@ in
   }
   {
     name = "a service of the login runs its own invocation in the home of its account";
-    outcome = handoff_summary (run_plan "agent").handoff;
+    outcome = handoff_summary (named_program "agent").handoff;
     expectation = home_summary login_service.invocation;
   }
   {
@@ -370,8 +410,8 @@ in
       + " session through chpst in its own directory, then enters the home"
       + " of its account";
     outcome = {
-      inherit ((run_plan "panel").handoff) program;
-      arguments = map argument_text (run_plan "panel").handoff.arguments;
+      inherit ((named_program "panel").handoff) program;
+      arguments = map argument_text (named_program "panel").handoff.arguments;
     };
     expectation = {
       program = "/runit/bin/chpst";
@@ -421,7 +461,8 @@ in
   }
   {
     name = "a service of the login of a user runs its own invocation in the home of the user";
-    outcome = handoff_summary (definition_plan (account_entry "bob" "mpd")).handoff;
+    outcome = handoff_summary (definition_program (account_entry "bob" "mpd"))
+      .handoff;
     expectation = home_summary music_service.invocation;
   }
   {
@@ -435,7 +476,7 @@ in
   }
   {
     name = "a flavor whose users name no services defines none for them";
-    outcome = map (file: file.path) (hierarchy [ ]).configuration_files;
+    outcome = map (file: file.path) (root_work [ ]).configuration_files;
     expectation = [ "/etc/account-services/machine" ];
   }
   {
@@ -464,8 +505,8 @@ in
     expectation = [ ];
   }
   {
-    name = "runit hands the start of the session services to the hierarchy";
-    outcome = (hierarchy [ ]).graphical_session_programs;
+    name = "runit hands the start of the session services to the root";
+    outcome = (root_work [ ]).graphical_session_programs;
     expectation = [
       "/graphical-session-services/bin/graphical-session-services"
     ];
@@ -476,20 +517,24 @@ in
       let
         bus_outcome = runit_adapter.implementation {
           node = { };
-          contributions = [ ];
           dependencies = {
-            preferences = { };
-            login = null;
-            message_bus.activation = process.invocation "/bus/bin/activation" [ "--all" ];
+            message_bus.session = bus_session;
+            realizations = {
+              home = [ ];
+              login = [ ];
+              account_services = [ ];
+            };
           };
         };
-        bus_hierarchy = (elemAt bus_outcome.contributions 2).value;
-        session_program = elemAt bus_hierarchy.programs 1;
+        bus_root = head bus_outcome.interface.realization.root;
+        session_program = elemAt bus_root.programs 1;
         activation_pattern =
-          "bus_activation\\(\\) \\{\n"
-          + "bus_socket=\"[$]XDG_RUNTIME_DIR/bus\"\nuntil \\[ -S \"[$]bus_socket\" ];.*"
-          + "export DBUS_SESSION_BUS_ADDRESS=\"unix:path=[$]bus_socket\"\n"
-          + "/plan/bus-activation/[^\n]*--all[^\n]*/bus/bin/activation[^\n]*\n.*";
+          "export_bus_variables\\(\\) \\{\n  :\n"
+          + "  export SESSION_BUS='address='\"[$]XDG_RUNTIME_DIR\"/session_socket\n}\n"
+          + "bus_socket=\"[$]XDG_RUNTIME_DIR\"/session_socket\n"
+          + "bus_activation\\(\\) \\{\n  until \\[ -S \"[$]bus_socket\" ]; do\n"
+          + "    sleep 0.05\n  done\n  export_bus_variables\n"
+          + "  /program/bus-activation/[^\n]*--all[^\n]*/bus/bin/activation[^\n]*\n}\n.*";
       in
       match activation_pattern session_program.text != null;
     expectation = true;
@@ -498,10 +543,12 @@ in
     name = "the session services hand nothing to a bus the flavor lacks";
     outcome =
       let
-        session_program = elemAt (hierarchy [ ]).programs 1;
+        session_program = elemAt (root_work [ ]).programs 1;
       in
-      match "bus_activation\\(\\) \\{\n:\n}\n.*services_directory=.*" session_program.text
-      != null;
+      match (
+        "export_bus_variables\\(\\) \\{\n  :\n}\nbus_socket=\"\"\n"
+        + "bus_activation\\(\\) \\{\n  :\n}\n.*services_directory=.*"
+      ) session_program.text != null;
     expectation = true;
   }
   {
@@ -527,6 +574,32 @@ in
         "preferences.alice.services.gpg_agent.dependencies: expected a service of an "
         + "account without dependencies, which runit cannot realize, found the "
         + "dependencies flavors.(flavor).services.message_bus"
+      )
+    ];
+  }
+  {
+    name = "runit refuses a service of an account that follows a port";
+    outcome =
+      map cymenixos.error.description
+        (implementation_outcome [ ] {
+          alice = [
+            (home_services {
+              login = [
+                (
+                  agent_service
+                  // {
+                    awaited_ports = [ cymenixos.tree.nodes."flavors/services/message_bus".port ];
+                  }
+                )
+              ];
+            })
+          ];
+        }).errors;
+    expectation = [
+      (
+        "preferences.alice.services.gpg_agent.awaited_ports: expected a service of an "
+        + "account without awaited ports, which runit cannot realize, found the "
+        + "awaited ports flavors.(flavor).services.message_bus"
       )
     ];
   }
@@ -579,6 +652,34 @@ in
     ];
   }
   {
+    name = "a realization of the channel account_services reaches runit as a offer does";
+    outcome =
+      let
+        logged_work.services = {
+          login = [ (login_service // { log.name = "agent"; }) ];
+          graphical_session = [ ];
+        };
+        offer_outcome = runit_adapter.implementation {
+          node = { };
+          dependencies = {
+            message_bus = null;
+            realizations = {
+              home = [ ];
+              login = [ ];
+              account_services = [ { value = logged_work; } ];
+            };
+          };
+        };
+      in
+      map cymenixos.error.description offer_outcome.errors;
+    expectation = [
+      (
+        "services.agent.log: expected a service of an account without a log, "
+        + "which runit cannot keep, found the log agent"
+      )
+    ];
+  }
+  {
     name = "runit realizes a service of an account that is ready once it runs";
     outcome = (implementation_outcome received preferences).errors;
     expectation = [ ];
@@ -613,5 +714,29 @@ in
       true
       true
     ];
+  }
+  {
+    name =
+      "every account synchronizes its running services in the phase completion,"
+      + " which runs after every home is placed";
+    outcome = map (
+      invocation: map argument_text invocation.arguments
+    ) account_root.phases.completion;
+    expectation =
+      map
+        (account_name: [
+          "--reuid"
+          account_name
+          "--regid"
+          account_name
+          "--init-groups"
+          "--reset-env"
+          "/account-services/bin/account-services"
+        ])
+        [
+          "alice"
+          "bob"
+          "carol"
+        ];
   }
 ]

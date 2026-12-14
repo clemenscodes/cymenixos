@@ -9,10 +9,9 @@ let
     type
     ;
   inherit (structure) field;
-  inherit (cymenixos.linux.structures.applications) application;
+  inherit (cymenixos.applications.structures) application;
   inherit (cymenixos.process.structures) invocation;
   inherit (cymenixos.appearance.structures) exception;
-  inherit (ports.flavors) appearance;
   surfaces = type.enumeration [
     "terminal"
     "window"
@@ -47,27 +46,17 @@ port {
   adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
-  dependencies = {
-    theme = type.option (type.adapter appearance.theme);
-    fonts = {
-      monospace = type.option (type.adapter appearance.fonts.monospace);
-      text = type.option (type.adapter appearance.fonts.text);
-    };
-    region = type.option (type.adapter ports.flavors.region);
-    keyboard = type.option (type.adapter ports.flavors.input.keyboard);
-    selection = type.map (type.adapter ports.flavors.session.shell.selection);
-  };
+  dependencies.theme = type.option (type.adapter ports.flavors.appearance.theme);
   settings = structure "editors" {
     default_editor = field (type.option type.selection) { default = null; };
-    input = field cymenixos.input.structures.exception { default = { }; };
     appearance = field exception { default = { }; };
-    region = field cymenixos.region.structures.exception { default = { }; };
   };
   interface = structure "editor interface" {
     application = field application { };
+    inherit (cymenixos.applications.structures) aliases;
     surface = field surfaces { };
     comparison = field comparison { default = { }; };
     position = field (type.option position) { default = null; };
-    default = field type.boolean { default = false; };
+    default_selection = field type.boolean { default = false; };
   };
 }

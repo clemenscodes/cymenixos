@@ -12,6 +12,7 @@ use transition_application::port::privilege_elevation::Privilege;
 use transition_application::port::privilege_elevation::TransitionStatus;
 
 const PROGRAM_NAME: &str = "sudo";
+const ELEVATION_VARIABLE: &str = "ELEVATION_PROGRAM";
 const TRANSITION_PROGRAM_NAME: &str = "cymenixos";
 const GENERATION_PROGRAM_PATH: &str = "cymenixos/bin/cymenixos";
 const PROCESS_PATH: &str = "/proc/self";
@@ -73,8 +74,18 @@ fn try_compose_selection_arguments(selection: &ElevatedSelection) -> Result<Vec<
     Ok(arguments)
 }
 
+fn try_read_elevation_program() -> Result<String, Error> {
+    env::var(ELEVATION_VARIABLE).map_err(|_| Error {
+        description: format!(
+            "the machine chooses no privilege elevation, so {TRANSITION_PROGRAM_NAME} runs this \
+             request as root alone"
+        ),
+    })
+}
+
 fn try_run_elevated(arguments: Vec<String>) -> Result<TransitionStatus, Error> {
-    let status = Command::new(PROGRAM_NAME)
+    let program = try_read_elevation_program()?;
+    let status = Command::new(program)
         .args(arguments)
         .status()
         .map_err(|source| Error {
@@ -128,7 +139,7 @@ fn privilege(identifier: u32) -> Privilege {
     if identifier == ROOT_IDENTIFIER {
         return Privilege::Root;
     }
-    Privilege::Person
+    Privilege::Account
 }
 
 #[cfg(test)]
@@ -181,14 +192,14 @@ mod tests {
     }
 
     #[test]
-    fn the_identifier_0_is_root_and_every_other_identifier_a_person() {
+    fn the_identifier_0_is_root_and_every_other_identifier_an_account() {
         let root_identifier = 0;
-        let person_identifier = 1000;
+        let account_identifier = 1000;
 
         let root_privilege = privilege(root_identifier);
-        let person_privilege = privilege(person_identifier);
+        let account_privilege = privilege(account_identifier);
 
         assert_eq!(root_privilege, Privilege::Root);
-        assert_eq!(person_privilege, Privilege::Person);
+        assert_eq!(account_privilege, Privilege::Account);
     }
 }

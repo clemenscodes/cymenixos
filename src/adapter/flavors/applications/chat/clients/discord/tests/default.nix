@@ -1,9 +1,11 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling;
+  inherit (cymenixos) filling;
   inherit (builtins) head match;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
-  inherit (fixture) implementation_values instance program_names;
+  inherit (fixture) instance program_names;
   client_node = cymenixos.tree.nodes."flavors/applications/chat/clients";
   adapter = client_node.adapters.discord;
   client =
@@ -16,11 +18,12 @@ let
       key = "chat.clients.adapters.discord";
     };
   default_assembly = client { };
-  inherit (default_assembly) contributions interface;
-  persistent_paths = contribution.values [
+  inherit (default_assembly) interface;
+  homes = default_assembly.realization.home;
+  persistent_paths = cymenixos.linux.field_values [
     "persistence"
     "directories"
-  ] contributions;
+  ] homes;
   filled_settings =
     value:
     filling {
@@ -30,28 +33,22 @@ let
   capture_settings.command_line.features.activations = [
     "WebRTCPipeWireCapturer"
   ];
-  port_node =
-    value:
-    filling {
-      type = cymenixos.tree.ports.flavors.applications.chat.clients.settings;
-      inherit value;
-    };
   concern_program =
     {
       value ? { },
       desktop ? null,
       theme ? null,
       region ? null,
-      node ? { },
     }:
     let
       outcome = adapter.implementation {
-        node = port_node node;
         settings = filled_settings value;
         dependencies = { inherit desktop theme region; };
       };
     in
-    head (contribution.values [ "programs" ] (implementation_values outcome));
+    head (
+      cymenixos.linux.field_values [ "programs" ] outcome.interface.realization.home
+    );
   flag_pattern = ".*--add-flags '?([^\"'\n][^'\n]*)'?\n.*";
   flag_text = captures: if captures == null then "" else head captures;
   concern_command_line =
@@ -62,7 +59,9 @@ let
   german_region.language.tag = "de-DE";
   install_text =
     (head (
-      contribution.values [ "programs" ] (client capture_settings).contributions
+      cymenixos.linux.field_values [
+        "programs"
+      ] (client capture_settings).realization.home
     )).installPhase;
   text_presence = pattern: match pattern install_text != null;
 in
@@ -126,7 +125,7 @@ in
     name = "a light mode in the exception of the theme keeps discord light";
     outcome = concern_command_line {
       theme = dark_theme;
-      node.appearance.theme.mode = "light_mode";
+      value.appearance.theme.mode = "light_mode";
     };
     expectation = "";
   }
@@ -134,7 +133,7 @@ in
     name = "an absence of the theme in its exception keeps the look of discord";
     outcome = concern_command_line {
       theme = dark_theme;
-      node.appearance.theme.presence = "absence";
+      value.appearance.theme = null;
     };
     expectation = "";
   }
@@ -147,13 +146,13 @@ in
     name = "an absence of the region in its exception keeps the language of discord";
     outcome = concern_command_line {
       region = german_region;
-      node.region.presence = "absence";
+      value.region = null;
     };
     expectation = "";
   }
   {
     name = "discord installs discord for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "discord" ];
   }
   {
@@ -164,12 +163,24 @@ in
   {
     name = "discord names its command, its desktop entry and its links";
     outcome = interface;
-    expectation.application = {
-      command = "discord";
-      desktop_entry = "discord.desktop";
-      media_types = [ "x-scheme-handler/discord" ];
-      window_class = null;
+    expectation = {
+      aliases = { };
+      application = {
+        command = "discord";
+        media_types = [ "x-scheme-handler/discord" ];
+      };
     };
+  }
+  {
+    name = "discord offers Linux its desktop entry";
+    outcome = default_assembly.realization.applications;
+    expectation = [
+      {
+        command = "discord";
+        desktop_entry = "discord.desktop";
+        window_class = null;
+      }
+    ];
   }
   {
     name = "the discord of its user keeps its features and no path of NixOS";

@@ -4,6 +4,7 @@ let
     concatStringsSep
     elemAt
     filter
+    head
     isString
     match
     split
@@ -20,13 +21,15 @@ let
       stdenvNoCC.mkDerivation = declaration: declaration;
       inherit sources;
     };
-  loop_pattern = "(.|\n)*for directory in ([^;]*); do(.|\n)*";
+  loop_pattern = ".*for directory in ([^;]*); do.*";
+  loop_presence = line: isString line && match loop_pattern line != null;
+  loop_line = text: head (filter loop_presence (split "\n" text));
   rule_directories =
     sources:
     let
-      parts = match loop_pattern (rules sources).buildPhase;
+      parts = match loop_pattern (loop_line (rules sources).buildPhase);
     in
-    filter isString (split " " (elemAt parts 1));
+    filter isString (split " " (head parts));
   no_sources = {
     files = [ ];
     derivations = [ ];
@@ -62,27 +65,27 @@ in
     };
   }
   {
-    name = "without contributions the rules read the two directories of eudev";
+    name = "without offers the rules read the two directories of eudev";
     outcome = rule_directories no_sources;
     expectation = [
       "/eudev/var/lib/udev/rules.d"
       "/eudev/etc/udev/rules.d"
-      "/farm/udev-contributed-rules/"
+      "/farm/udev-offered-rules/"
     ];
   }
   {
-    name = "the rules read each package, then the files that ports contribute";
+    name = "the rules read each package, then the files that ports offer";
     outcome = rule_directories stated_sources;
     expectation = [
       "/eudev/var/lib/udev/rules.d"
       "/eudev/etc/udev/rules.d"
       "/package/lib/udev/rules.d"
-      "/farm/udev-contributed-rules/70-keyboard.rules,80-mouse.rules"
+      "/farm/udev-offered-rules/70-keyboard.rules,80-mouse.rules"
     ];
   }
   {
     name = "a rule file that is a root of the store keeps its name without the hash";
     outcome = elemAt (rule_directories root_sources) 2;
-    expectation = "/farm/udev-contributed-rules/99-sane.rules";
+    expectation = "/farm/udev-offered-rules/99-sane.rules";
   }
 ]

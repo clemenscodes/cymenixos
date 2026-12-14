@@ -8,7 +8,6 @@ let
   sessions = import ../sessions { inherit cymenixos; };
   fonts = cymenixos.tree.nodes."flavors/display/fonts".port;
   manager = import ../manager { inherit cymenixos; };
-  portals = import ../portals { inherit cymenixos; };
   font_settings = filling {
     type = fonts.settings;
     value = {
@@ -20,8 +19,8 @@ let
       replacement.family = "Lilex Nerd Font";
     };
   };
-  portal_reception = filling {
-    type = portals.reception.structure;
+  portal_work = filling {
+    type = cymenixos.linux.structures.channels.portals;
     value.backends = [
       {
         package = {
@@ -32,7 +31,7 @@ let
       }
     ];
   };
-  portal_backend = head portal_reception.backends;
+  portal_backend = head portal_work.backends;
   manager_errors = type.errors {
     type = manager.settings;
     value.automatic_login.account = "alice";

@@ -13,7 +13,7 @@ use domain_driven_design_core::port::Port;
 use transition_application::port::storage::consent_source;
 use transition_core_storage_layer::consent::Consent;
 use transition_core_storage_loss::loss::Loss;
-use transition_core_storage_plan::storage_plan::StoragePlan;
+use transition_core_storage_report::storage_report::StorageReport;
 
 pub use error::Error;
 use reply::Reply;
@@ -77,7 +77,10 @@ impl consent_source::ConsentSource for ConsentSource {
         try_request_consent_line(&prompt, serial)
     }
 
-    fn try_request_confirmation(&self, _plan: &StoragePlan) -> Result<Consent, Self::Error> {
+    fn try_request_confirmation(
+        &self,
+        _storage_report: &StorageReport,
+    ) -> Result<Consent, Self::Error> {
         let prompt = format!("cymenixos: type {CONFIRMATION_WORD} to migrate: ");
         try_request_consent_line(&prompt, CONFIRMATION_WORD)
     }

@@ -1,5 +1,7 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (cymenixos.packages)
     callPackage
     coreutils
@@ -12,10 +14,10 @@ let
   inherit (lib) optional unique;
   inherit (cymenixos)
     adapter
-    contribution
     error
     ports
     process
+    type
     ;
   access_table = import ./access { inherit lib; };
   access_path = "lib/udev/rules.d/72-access.rules";
@@ -53,108 +55,85 @@ let
       seconds = time_bound.milliseconds / 1000;
     in
     [ "settle" ] ++ optional (time_bound != null) "--timeout=${toString seconds}";
-  settlement_step =
-    settlement: predecessor:
-    process.step "device_settlement"
-      (administration_invocation (settlement_arguments settlement))
-      {
-        predecessors = [ predecessor ];
-      };
+  settlement_invocation =
+    settlement: administration_invocation (settlement_arguments settlement);
   rule_file = name: text: writeText "${name}.rules" text;
-  start_steps = settlement: [
-    (process.step "device_daemon" (process.invocation "${eudev}/bin/udevd" [
-      "--daemon"
-    ]) { })
-    (process.step "device_trigger" (administration_invocation [
+  start_invocations = settlement: [
+    (process.invocation "${eudev}/bin/udevd" [ "--daemon" ])
+    (administration_invocation [
       "trigger"
       "--action=add"
       "--attr-nomatch=${device_mapper_attribute}"
-    ]) { predecessors = [ "device_daemon" ]; })
-    (process.step "device_mapper_trigger" (administration_invocation [
+    ])
+    (administration_invocation [
       "trigger"
       "--action=change"
       "--attr-match=${device_mapper_attribute}"
-    ]) { predecessors = [ "device_trigger" ]; })
-    (settlement_step settlement "device_mapper_trigger")
+    ])
+    (settlement_invocation settlement)
   ];
   early_rules = "${eudev}/var/lib/udev/rules.d";
-  early_steps = settlement: {
+  early_phases = settlement: {
     devices = [
-      (process.program_step "device_rule_directory" "${coreutils}/bin/mkdir"
-        [
-          "--parents"
-          "/etc/udev"
-        ]
-        [ ]
-      )
-      (process.program_step "device_rules" "${coreutils}/bin/ln"
-        [
-          "--symbolic"
-          "--no-target-directory"
-          early_rules
-          "/etc/udev/rules.d"
-        ]
-        [ "device_rule_directory" ]
-      )
-      (process.step "device_daemon"
-        (process.invocation "${eudev}/bin/udevd" [
-          "--daemon"
-          "--resolve-names=never"
-        ])
-        {
-          predecessors = [
-            "device_rules"
-            "devices"
-            "processes"
-            "system"
-          ];
-        }
-      )
-      (process.step "device_trigger"
-        (administration_invocation [
-          "trigger"
-          "--action=add"
-        ])
-        {
-          predecessors = [
-            "device_daemon"
-            "modules"
-          ];
-        }
-      )
-      (settlement_step settlement "device_trigger")
+      (process.invocation "${coreutils}/bin/mkdir" [
+        "--parents"
+        "/etc/udev"
+      ])
+      (process.invocation "${coreutils}/bin/ln" [
+        "--symbolic"
+        "--no-target-directory"
+        early_rules
+        "/etc/udev/rules.d"
+      ])
+      (process.invocation "${eudev}/bin/udevd" [
+        "--daemon"
+        "--resolve-names=never"
+      ])
+      (administration_invocation [
+        "trigger"
+        "--action=add"
+      ])
+      (settlement_invocation settlement)
     ];
     completion = [
-      (process.step "device_daemon_exit" (administration_invocation [
+      (administration_invocation [
         "control"
         "--exit"
-      ]) { })
+      ])
     ];
   };
 in
 adapter {
   port = ports.flavors.hardware.devices;
   name = "eudev";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.startup.initramfs
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.devices = type.realizations "devices" channels.devices;
+  realizations = [
+    "root"
+    "services"
+    "early"
   ];
+  required_realizations = [ "root" ];
   implementation =
-    { node, contributions, ... }:
+    {
+      node,
+      dependencies,
+      ...
+    }:
     let
-      contributed_files = contribution.values [ "rules" "files" ] contributions;
+      receptions = cymenixos.linux.offer_values dependencies.realizations.devices;
+      offered_files = field_values [ "rules" "files" ] receptions;
       machine_files = attrValues (mapAttrs rule_file node.rules);
-      rule_files = unique (contributed_files ++ machine_files);
+      rule_files = unique (offered_files ++ machine_files);
       inherit (node) settlement;
       rule_derivations = unique (
-        contribution.values [
+        field_values [
           "rules"
           "derivations"
-        ] contributions
+        ] receptions
       );
-      accesses = contribution.values [ "access" ] contributions;
-      device_kinds = contribution.values [ "kinds" ] contributions;
+      accesses = field_values [ "access" ] receptions;
+      device_kinds = field_values [ "kinds" ] receptions;
       access_outcome = access_table.outcome { inherit accesses device_kinds; };
       groups = unique (rule_groups ++ access_outcome.groups);
       access_rules = writeTextDir access_path access_outcome.text;
@@ -167,24 +146,26 @@ adapter {
     in
     {
       errors = map mechanism_error access_outcome.unknown_kind_names;
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
-          inherit groups;
-          inherit (access_outcome) memberships;
-          configuration_files = [
-            {
-              path = "/etc/udev/rules.d";
-              source = "${rules}";
-            }
-          ];
-        })
-        (contribution ports.flavors.startup.init {
-          start_steps = start_steps settlement;
-        })
-        (contribution ports.flavors.startup.initramfs {
-          steps = early_steps settlement;
-          contents = [ "${eudev}" ];
-        })
-      ];
+      interface.realization = {
+        root = [
+          {
+            inherit groups;
+            inherit (access_outcome) memberships;
+            configuration_files = [
+              {
+                path = "/etc/udev/rules.d";
+                source = "${rules}";
+              }
+            ];
+          }
+        ];
+        services = [ { phases.start = start_invocations settlement; } ];
+        early = [
+          {
+            phases = early_phases settlement;
+            contents = [ "${eudev}" ];
+          }
+        ];
+      };
     };
 }

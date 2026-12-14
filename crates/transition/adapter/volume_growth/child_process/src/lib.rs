@@ -19,7 +19,7 @@ impl From<()> for VolumeGrowth {
     }
 }
 
-fn growth_of_status(program: &str, code: Option<i32>) -> Result<Growth, Error> {
+fn status_growth(program: &str, code: Option<i32>) -> Result<Growth, Error> {
     match code {
         Some(0) => Ok(Growth::Enlargement),
         Some(EXHAUSTION_STATUS) => Ok(Growth::Exhaustion),
@@ -47,7 +47,7 @@ impl volume_growth::VolumeGrowth for VolumeGrowth {
                     description: source.to_string(),
                 })
             })?;
-        growth_of_status(program, status.code())
+        status_growth(program, status.code())
     }
 }
 
@@ -57,8 +57,8 @@ mod tests {
 
     #[test]
     fn success_is_an_enlargement_and_the_status_three_an_exhaustion() {
-        let enlargement = growth_of_status("/bin/growth", Some(0));
-        let exhaustion = growth_of_status("/bin/growth", Some(3));
+        let enlargement = status_growth("/bin/growth", Some(0));
+        let exhaustion = status_growth("/bin/growth", Some(3));
 
         assert_eq!(enlargement, Ok(Growth::Enlargement));
         assert_eq!(exhaustion, Ok(Growth::Exhaustion));
@@ -66,7 +66,7 @@ mod tests {
 
     #[test]
     fn another_status_is_an_error_with_the_program() {
-        let growth = growth_of_status("/bin/growth", Some(1));
+        let growth = status_growth("/bin/growth", Some(1));
 
         let expectation = Err(Error::from(ErrorParts {
             path: "/bin/growth".to_owned(),

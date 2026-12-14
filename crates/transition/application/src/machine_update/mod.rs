@@ -1,13 +1,13 @@
 pub mod parts;
-pub mod update_step;
+pub mod update_phase;
 
 use core::fmt;
 
 use crate::Error;
 use crate::composition::Composition;
-use crate::current_generation::CurrentGeneration;
+use crate::current::generation::CurrentGeneration;
 use crate::error::state_error;
-use crate::flavor_generation::FlavorGeneration;
+use crate::flavor::generation::FlavorGeneration;
 use crate::port::generation_comparison::GenerationComparison;
 use crate::port::package_store::ConfigurationRequest;
 use crate::port::package_store::PackageStore;
@@ -19,9 +19,9 @@ use crate::port::privilege_elevation::TransitionKind;
 use crate::port::privilege_elevation::TransitionStatus;
 use crate::port::state_store::StateStore;
 use parts::MachineUpdateParts;
-use update_step::UpdateStep;
+use update_phase::UpdatePhase;
 
-const ROOT_REFUSAL: &str = "refused as root, run without sudo";
+const ROOT_REFUSAL: &str = "refused as root, run without elevated privileges";
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct UpdateRequest {
@@ -53,9 +53,9 @@ impl<C: Composition> From<MachineUpdateParts<C>> for MachineUpdate<C> {
     }
 }
 
-fn update_error(step: UpdateStep, description: &impl fmt::Display) -> Error {
+fn update_error(phase: UpdatePhase, description: &impl fmt::Display) -> Error {
     Error::MachineUpdate {
-        step,
+        phase,
         description: description.to_string(),
     }
 }
@@ -69,17 +69,17 @@ impl<C: Composition> MachineUpdate<C> {
         let privilege = self
             .privilege_elevation
             .try_read_privilege()
-            .map_err(|error| update_error(UpdateStep::Elevation, &error))?;
+            .map_err(|error| update_error(UpdatePhase::Elevation, &error))?;
         match privilege {
             Privilege::Root => {
-                return Err(update_error(UpdateStep::Realisation, &ROOT_REFUSAL));
+                return Err(update_error(UpdatePhase::Realisation, &ROOT_REFUSAL));
             }
-            Privilege::Person => {}
+            Privilege::Account => {}
         }
         let generation = self
             .package_store
             .try_realise_configuration(configuration)
-            .map_err(|error| update_error(UpdateStep::Realisation, &error))?;
+            .map_err(|error| update_error(UpdatePhase::Realisation, &error))?;
         self.try_compare_current_generation(&generation)?;
         let transition = ElevatedTransition {
             kind: *transition_kind,
@@ -87,13 +87,13 @@ impl<C: Composition> MachineUpdate<C> {
         };
         self.privilege_elevation
             .try_elevate_transition(&transition)
-            .map_err(|error| update_error(UpdateStep::Elevation, &error))
+            .map_err(|error| update_error(UpdatePhase::Elevation, &error))
     }
 
     pub fn try_read_privilege(&self) -> Result<Privilege, Error> {
         self.privilege_elevation
             .try_read_privilege()
-            .map_err(|error| update_error(UpdateStep::Elevation, &error))
+            .map_err(|error| update_error(UpdatePhase::Elevation, &error))
     }
 
     pub fn try_elevate_selection(
@@ -102,7 +102,7 @@ impl<C: Composition> MachineUpdate<C> {
     ) -> Result<TransitionStatus, Error> {
         self.privilege_elevation
             .try_elevate_selection(selection)
-            .map_err(|error| update_error(UpdateStep::Elevation, &error))
+            .map_err(|error| update_error(UpdatePhase::Elevation, &error))
     }
 
     fn try_compare_current_generation(&self, next_generation: &str) -> Result<(), Error> {
@@ -117,7 +117,7 @@ impl<C: Composition> MachineUpdate<C> {
         let current_generation = flavor_generation.machine_generation();
         self.generation_comparison
             .try_compare_generations(current_generation, next_generation)
-            .map_err(|error| update_error(UpdateStep::Comparison, &error))
+            .map_err(|error| update_error(UpdatePhase::Comparison, &error))
     }
 }
 
@@ -163,7 +163,7 @@ mod tests {
     }
 
     #[test]
-    fn a_person_selects_the_next_start_through_the_elevation_with_its_flavor_and_generation() {
+    fn an_account_selects_the_next_start_through_the_elevation_with_its_flavor_and_generation() {
         let update = update_factory(TransitionStatus::Success, None);
         let selection = ElevatedSelection {
             flavor: "eac".to_owned(),
@@ -174,7 +174,7 @@ mod tests {
         let status = update.try_elevate_selection(&selection);
 
         let selections = update.privilege_elevation.selections();
-        assert_eq!(privilege, Ok(Privilege::Person));
+        assert_eq!(privilege, Ok(Privilege::Account));
         assert_eq!(status, Ok(TransitionStatus::Success));
         assert_eq!(selections, vec![selection]);
     }
@@ -250,7 +250,7 @@ mod tests {
         assert!(matches!(
             outcome,
             Err(Error::MachineUpdate {
-                step: UpdateStep::Realisation,
+                phase: UpdatePhase::Realisation,
                 ..
             })
         ));
@@ -268,7 +268,7 @@ mod tests {
         assert!(matches!(
             outcome,
             Err(Error::MachineUpdate {
-                step: UpdateStep::Realisation,
+                phase: UpdatePhase::Realisation,
                 ..
             })
         ));

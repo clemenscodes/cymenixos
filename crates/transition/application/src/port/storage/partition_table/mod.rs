@@ -1,6 +1,6 @@
 use domain_driven_design_core::port::DrivenPort;
 use transition_core_storage_declaration::device_path::DevicePath;
-use transition_core_storage_declaration::partition_number::PartitionNumber;
+use transition_core_storage_declaration::partition_index::PartitionIndex;
 use transition_core_storage_disk::disk::Disk;
 use transition_core_storage_disk::extent::Extent;
 use transition_core_storage_inventory::inventory::Inventory;
@@ -18,6 +18,6 @@ pub trait PartitionTable: DrivenPort {
     fn try_read_extent(
         &self,
         disk: &DevicePath,
-        number: PartitionNumber,
+        index: PartitionIndex,
     ) -> Result<Extent, Self::Error>;
 }

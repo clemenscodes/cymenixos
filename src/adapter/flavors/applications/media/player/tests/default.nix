@@ -4,6 +4,11 @@ let
   inherit (builtins) attrNames;
   inherit (cymenixos.tree.ports.flavors.applications.media) player;
   inherit (player.dependencies) theme;
+  inherit (cymenixos.tree.nodes."flavors/applications/media/player".adapters) mpv;
+  mpv_settings = filling {
+    type = mpv.settings;
+    value = { };
+  };
   filled_settings = filling {
     type = player.settings;
     value = { };
@@ -33,8 +38,8 @@ in
 [
   {
     name = "the player of media is an option of a flavor";
-    outcome = player.presence.name;
-    expectation = "option";
+    outcome = player.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the player of media needs an activation";
@@ -69,7 +74,6 @@ in
     };
     expectation = {
       dependencies = [
-        "directories"
         "fonts"
         "region"
         "theme"
@@ -106,20 +110,15 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "the player of media has no entry and no media type by default";
-    outcome = {
-      inherit (filled_interface.application) desktop_entry media_types;
-    };
-    expectation = {
-      desktop_entry = null;
-      media_types = [ ];
-    };
+    name = "the player of media opens no media type by default";
+    outcome = filled_interface.application.media_types;
+    expectation = [ ];
   }
   {
-    name = "the player of media reads the text font, the directories and the region";
+    name = "the player of media reads the text font and the region, and mpv the directories";
     outcome = {
       font = player.dependencies.fonts.text.element.port.key;
-      directories = player.dependencies.directories.element.port.key;
+      directories = mpv.dependencies.directories.element.port.key;
       region = player.dependencies.region.element.port.key;
     };
     expectation = {
@@ -129,9 +128,9 @@ in
     };
   }
   {
-    name = "a player keeps screenshots in the collection and follows the region by default";
+    name = "mpv keeps screenshots in the collection and a player follows the region by default";
     outcome = {
-      inherit (filled_settings.screenshots) directory;
+      inherit (mpv_settings.screenshots) directory;
       inherit (filled_settings) languages;
     };
     expectation = {
@@ -140,15 +139,20 @@ in
     };
   }
   {
-    name = "a screenshot directory and a source of languages are values the port knows";
-    outcome = settings_errors {
-      screenshots.directory = "desktop";
-      languages = "browser";
+    name = "a screenshot directory and a source of languages are values mpv and the port know";
+    outcome = {
+      screenshots = map (stated_error: stated_error.variant) (
+        type.errors {
+          type = mpv.settings;
+          value.screenshots.directory = "desktop";
+        }
+      );
+      languages = settings_errors { languages = "browser"; };
     };
-    expectation = [
-      "type_mismatch"
-      "type_mismatch"
-    ];
+    expectation = {
+      screenshots = [ "type_mismatch" ];
+      languages = [ "type_mismatch" ];
+    };
   }
   {
     name = "a player plays one audio track at a time by default";

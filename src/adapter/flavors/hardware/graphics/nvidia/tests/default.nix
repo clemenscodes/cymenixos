@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    elemAt
     filter
     head
     match
@@ -23,32 +23,28 @@ let
         type = nvidia.settings;
         inherit value;
       };
-      contributions = [ ];
       dependencies = { };
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
-  contribution_value =
-    value: index: (elemAt (outcome value).contributions index).value;
-  kernel = value: contribution_value value 0;
-  devices = value: contribution_value value 1;
-  hierarchy = value: contribution_value value 2;
-  receiver_key = contribution: contribution.receiver.key;
+  realization_value =
+    value: channel: head (outcome value).interface.realization.${channel};
+  kernel = value: realization_value value "drivers";
+  devices = value: realization_value value "devices";
+  root_work = value: realization_value value "root";
   store_name = path: head (match "/nix/store/[a-z0-9]+-([^/]*).*" "${path}");
-  program_names = value: map store_name (hierarchy value).programs;
+  program_names = value: map store_name (root_work value).programs;
   library_path =
     value:
     let
       named = variable: variable.name == "LD_LIBRARY_PATH";
     in
-    (head (filter named (hierarchy value).session_variables)).value;
+    (head (filter named (root_work value).session_variables)).value;
   driver_library = "/nix/store/[a-z0-9]+-nvidia-x11-[^/]+";
-  step_view = step: {
-    inherit (step) name predecessors;
-    arguments = map (argument: argument.text) step.invocation.arguments;
-  };
+  invocation_arguments =
+    invocation: map (argument: argument.text) invocation.arguments;
   setting_variants =
     value:
     map (settings_error: settings_error.variant) (
@@ -60,12 +56,12 @@ let
 in
 [
   {
-    name = "nvidia contributes to the kernel, the devices and the hierarchy";
-    outcome = map receiver_key (outcome { }).contributions;
+    name = "nvidia offers its realization in the channels drivers, devices and root";
+    outcome = attrNames (outcome { }).interface.realization;
     expectation = [
-      "flavors.(flavor).startup.kernel"
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).base.hierarchy"
+      "devices"
+      "drivers"
+      "root"
     ];
   }
   {
@@ -134,7 +130,7 @@ in
   }
   {
     name =
-      "the hierarchy places the driver, its programs, its firmware and the external"
+      "the root places the driver, its programs, its firmware and the external"
       + " platforms of EGL for Wayland and GBM at the paths of the FHS";
     outcome = map (name: match "(nvidia-x11|egl-[a-z0-9]+)-.*" name != null) (
       program_names { }
@@ -148,9 +144,9 @@ in
   }
   {
     name =
-      "the hierarchy installs the libraries, the programs and the firmware of the driver,"
+      "the root installs the libraries, the programs and the firmware of the driver,"
       + " which installs its programs alone by default";
-    outcome = (hierarchy { }).package_outputs;
+    outcome = (root_work { }).package_outputs;
     expectation = [
       "out"
       "bin"
@@ -172,13 +168,13 @@ in
         inherit (outcome { }) interface;
       in
       {
-        variables = interface.session_variables == (hierarchy { }).session_variables;
+        variables = interface.session_variables == (root_work { }).session_variables;
         inherit (interface) vulkan;
         load = baseNameOf interface.commands.load;
       };
     expectation = {
       variables = true;
-      vulkan = "presence";
+      vulkan = true;
       load = "graphics-load";
     };
   }
@@ -203,24 +199,22 @@ in
   }
   {
     name = "the vendor of OpenCL is a file below /etc/OpenCL/vendors";
-    outcome = map (file: file.path) (hierarchy { }).configuration_files;
+    outcome = map (file: file.path) (root_work { }).configuration_files;
     expectation = [ "/etc/OpenCL/vendors/nvidia.icd" ];
   }
   {
-    name = "without persistence nvidia states no step";
-    outcome = (hierarchy { }).steps.start;
+    name = "without persistence nvidia states no invocation";
+    outcome = (root_work { }).phases.transition;
     expectation = [ ];
   }
   {
-    name = "persistence turns on the mode of persistence once the modules are loaded";
-    outcome = map step_view (hierarchy { persistence = true; }).steps.start;
-    expectation = [
-      {
-        name = "nvidia_persistence";
-        predecessors = [ "kernel_modules" ];
-        arguments = [ "--persistence-mode=1" ];
-      }
-    ];
+    name =
+      "persistence turns on the mode of persistence in the transition, once the start loaded"
+      + " the modules";
+    outcome =
+      map invocation_arguments
+        (root_work { persistence = true; }).phases.transition;
+    expectation = [ [ "--persistence-mode=1" ] ];
   }
   {
     name = "a patch of the module that is text is refused";
@@ -237,8 +231,8 @@ in
     outcome =
       (kernel {
         display = {
-          modesetting = "omission";
-          framebuffer = "omission";
+          modesetting = false;
+          framebuffer = false;
         };
       }).parameters;
     expectation = [
@@ -247,7 +241,7 @@ in
     ];
   }
   {
-    name = "a modesetting that nvidia guesses is no state";
+    name = "a modesetting that nvidia guesses is no boolean";
     outcome = setting_variants { display.modesetting = "guess"; };
     expectation = [ "type_mismatch" ];
   }

@@ -1,17 +1,18 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
   inherit (cymenixos)
     adapter
     error
-    linux
     ports
     structure
     type
     ;
   inherit (cymenixos.packages.lib) optional;
   inherit (cymenixos.storage.structures) disk_place;
-  menu = linux.grub_menu { inherit cymenixos; };
-  grub_installation = linux.grub_installation { inherit cymenixos; };
+  grub = cymenixos.tree.families."system/startup/bootloader/grub";
+  inherit (grub) menu;
+  grub_installation = grub.installation;
   start_error =
     start:
     error.mismatch.type {
@@ -23,8 +24,21 @@ in
 adapter {
   port = ports.system.startup.bootloader;
   name = "grub_bios";
-  receivers = [ ports.flavors.base.hierarchy ];
-  dependencies.firmware = type.adapter ports.system.hardware.firmware.platform;
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "bootloader"
+    "boot_partitions"
+    "emulation"
+  ];
+  dependencies = {
+    realizations.boot = type.realizations "boot" channels.boot;
+    firmware = type.adapter ports.system.hardware.firmware.platform;
+    signature = type.option (type.adapter ports.system.startup.signature);
+    themes = type.map (type.adapter ports.flavors.appearance.theme);
+    fonts.monospace = type.map (
+      type.adapter ports.flavors.appearance.fonts.monospace
+    );
+  };
   settings = structure "grub_bios" (
     menu.settings_fields
     // {
@@ -35,20 +49,21 @@ adapter {
     {
       node,
       settings,
-      contributions,
       dependencies,
       ...
     }:
     let
+      receptions = cymenixos.linux.offer_values dependencies.realizations.boot;
       inherit (dependencies.firmware) start;
       errors = optional (start != "boot_sector") (start_error start);
       menu_outcome = menu.outcome {
+        startup_signature = dependencies.signature or null;
         inherit
           node
           settings
-          contributions
           dependencies
           ;
+        boot_values = receptions;
       };
       installation_code = grub_installation {
         inherit (menu_outcome) menu_search_path menu_search_hint menu_search_identity;
@@ -62,18 +77,25 @@ adapter {
         efi_system = null;
         boot_tree = null;
       };
-      outcome = {
-        interface = menu_outcome.interface // {
-          inherit installation;
+      outcome.interface.realization = {
+        emulation = [
+          { settings.adapters.grub_bios.signature = null; }
+        ];
+        boot_partitions = {
+          inherit (settings) bios_boot;
         };
-        inherit (menu_outcome) contributions;
+        bootloader = [
+          (
+            menu_outcome.work
+            // {
+              inherit installation;
+            }
+          )
+        ];
       };
     in
-    if errors ++ menu_outcome.errors ++ menu_outcome.menu_search_errors == [ ] then
-      outcome
-    else
-      {
-        inherit (outcome) interface;
-        errors = errors ++ menu_outcome.errors ++ menu_outcome.menu_search_errors;
-      };
+    {
+      inherit (outcome) interface;
+      errors = errors ++ menu_outcome.errors ++ menu_outcome.menu_search_errors;
+    };
 }

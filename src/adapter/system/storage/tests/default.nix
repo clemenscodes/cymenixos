@@ -25,12 +25,12 @@ in
   {
     name = "the storage is an option of the machine whose adapter installs it";
     outcome = {
-      presence = storage.presence.name;
+      adapters = storage.adapters.name;
       cost = storage.adapter_cost.name;
       markers = map (marker: marker.name) storage.markers;
     };
     expectation = {
-      presence = "option";
+      adapters = "optional";
       cost = "installation";
       markers = [ cymenixos.authority.machine_marker.name ];
     };

@@ -10,7 +10,6 @@ let
   };
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     structure
@@ -27,7 +26,12 @@ in
 adapter {
   port = ports.flavors.hardware.processor.frequency_scaling;
   name = "cpupower";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "root"
+    "emulation"
+  ];
+  required_realizations = [ "root" ];
   settings = structure "cpupower" {
     governor = structure.field governor { };
   };
@@ -37,16 +41,15 @@ adapter {
       governor_invocation = process.invocation (lib.getExe governor_program) [
         settings.governor
       ];
-      governor_step = process.step "processor_governor" governor_invocation {
-        predecessors = [ "activation" ];
-      };
+
     in
     {
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
+      interface.realization.emulation = [ { removal = true; } ];
+      interface.realization.root = [
+        {
           programs = [ cpupower ];
-          steps.transition = [ governor_step ];
-        })
+          phases.transition = [ governor_invocation ];
+        }
       ];
     };
 }

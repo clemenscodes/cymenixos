@@ -88,9 +88,10 @@ fn compress(state: &mut [u32; 8], block: &[u8]) {
     }
     for index in 16..64 {
         let earlier = schedule[index - 15];
-        let later = schedule[index - 2];
+        let recent_word = schedule[index - 2];
         let first_sigma = earlier.rotate_right(7) ^ earlier.rotate_right(18) ^ (earlier >> 3);
-        let second_sigma = later.rotate_right(17) ^ later.rotate_right(19) ^ (later >> 10);
+        let second_sigma =
+            recent_word.rotate_right(17) ^ recent_word.rotate_right(19) ^ (recent_word >> 10);
         schedule[index] = schedule[index - 16]
             .wrapping_add(first_sigma)
             .wrapping_add(schedule[index - 7])

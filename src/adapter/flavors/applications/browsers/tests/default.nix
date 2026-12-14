@@ -4,6 +4,7 @@ let
   inherit (cymenixos.tree.ports.flavors) appearance region;
   inherit (appearance) fonts theme;
   inherit (cymenixos.tree.ports.flavors.applications) browsers;
+  firefox = cymenixos.tree.nodes."flavors/applications/browsers".adapters.firefox;
   filled_collection = filling {
     type = browsers.settings;
     value = { };
@@ -30,8 +31,8 @@ in
   }
   {
     name = "a flavor may leave out the browsers";
-    outcome = browsers.presence.name;
-    expectation = "option";
+    outcome = browsers.adapters.name;
+    expectation = "list";
   }
   {
     name = "an adapter of a browser costs an activation";
@@ -46,7 +47,7 @@ in
   {
     name = "a browser offers the interface of an application";
     outcome =
-      browsers.interface == cymenixos.linux.structures.applications.tool_interface;
+      browsers.interface == cymenixos.applications.structures.tool_interface;
     expectation = true;
   }
   {
@@ -61,17 +62,18 @@ in
     };
   }
   {
-    name = "every browser reads the text, monospace and serif fonts where the flavor has them";
+    name = "firefox reads the text, monospace and serif fonts, which the port leaves out";
     outcome = {
-      text =
-        browsers.dependencies.fonts.text == type.option (type.adapter fonts.text);
+      port = browsers.dependencies ? fonts;
+      text = firefox.dependencies.fonts.text == type.option (type.adapter fonts.text);
       monospace =
-        browsers.dependencies.fonts.monospace
+        firefox.dependencies.fonts.monospace
         == type.option (type.adapter fonts.monospace);
       serif =
-        browsers.dependencies.fonts.serif == type.option (type.adapter fonts.serif);
+        firefox.dependencies.fonts.serif == type.option (type.adapter fonts.serif);
     };
     expectation = {
+      port = false;
       text = true;
       monospace = true;
       serif = true;
@@ -79,14 +81,8 @@ in
   }
   {
     name = "the browsers state no exception of the region by default";
-    outcome = {
-      inherit (filled_collection.region) presence;
-      inherit (filled_collection.region.language) tag;
-    };
-    expectation = {
-      presence = null;
-      tag = null;
-    };
+    outcome = filled_collection.region.language.tag;
+    expectation = null;
   }
   {
     name = "an exception of the region states the language tag of a browser";

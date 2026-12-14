@@ -1,7 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    derivation
+    attrNames
     elem
     filter
     hasAttr
@@ -11,11 +11,6 @@ let
   inherit (cymenixos) filling type;
   node = cymenixos.tree.nodes."flavors/hardware/radio/bluetooth";
   inherit (node.adapters) bluez;
-  manager = derivation {
-    name = "manager-1.0";
-    system = "x86_64-linux";
-    builder = "/bin/sh";
-  };
   controller_node =
     controller:
     filling {
@@ -30,22 +25,15 @@ let
         type = bluez.settings;
         inherit value;
       };
-      contributions = [ ];
       dependencies = { };
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
-  receiver_match = key: contribution: contribution.receiver.key == key;
-  port_key = key: "flavors.(flavor).${key}";
   received_value =
-    controller: value: key:
-    let
-      inherit (outcome controller value) contributions;
-      matches = filter (receiver_match (port_key key)) contributions;
-    in
-    (head matches).value;
+    controller: value: channel:
+    head (outcome controller value).interface.realization.${channel};
   store_name = path: head (match "/nix/store/[a-z0-9]+-([^/]*).*" "${path}");
   package_name =
     path:
@@ -59,7 +47,7 @@ let
     package = package_name path;
     file = package_file path;
   };
-  device_rules = (plain_value "hardware.devices").rules.files;
+  device_rules = (plain_value "devices").rules.files;
   argument_text = argument: argument.text;
   service_summary = service: {
     inherit (service) name;
@@ -67,23 +55,17 @@ let
     file = package_file service.invocation.program;
     arguments = map argument_text service.invocation.arguments;
   };
-  authorization = managed_value "security.authorization";
-  bus = managed_value "services.message_bus";
   plain_value = received_value { } { };
-  managed_value = received_value { } managed_settings;
-  services = value: (received_value { } value "startup.init").services;
+  services = value: (received_value { } value "services").services;
   configuration_source =
     controller: value:
     let
-      hierarchy = received_value controller value "base.hierarchy";
+      root_work = received_value controller value "root";
     in
-    (head hierarchy.configuration_files).source;
+    (head root_work.configuration_files).source;
   configuration_change =
     controller: value:
     configuration_source { } { } != configuration_source controller value;
-  managed_settings = {
-    inherit manager;
-  };
   setting_variants =
     value:
     map (settings_error: settings_error.variant) (
@@ -97,7 +79,7 @@ let
     value = { };
   };
   inherit (cymenixos.packages.lib) unique;
-  inherit (plain_value "security.authorization") realizations;
+  inherit (plain_value "authorization") realizations;
   message_destination = message: message.destination;
   realization_summary = realization: {
     inherit (realization) resource_name actions;
@@ -124,19 +106,18 @@ in
 [
   {
     name =
-      "bluez contributes to six ports of the flavor and keeps its pairings in the persistence of"
-      + " the system";
-    outcome =
-      map (contribution: contribution.receiver.key)
-        (outcome { } { }).contributions;
+      "bluez offers its realization in seven channels of the flavor and keeps its pairings in the"
+      + " channel persistence";
+    outcome = attrNames (outcome { } { }).interface.realization;
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).services.message_bus"
-      "flavors.(flavor).security.authorization"
-      "flavors.(flavor).hardware.devices"
-      "flavors.(flavor).startup.kernel"
-      "flavors.(flavor).base.hierarchy"
-      "system.storage.persistence"
+      "authorization"
+      "bus"
+      "devices"
+      "drivers"
+      "persistence"
+      "probes"
+      "root"
+      "services"
     ];
   }
   {
@@ -145,13 +126,11 @@ in
       inherit (default_settings)
         enabled_features
         human_interface_devices
-        manager
         ;
     };
     expectation = {
       enabled_features = [ ];
       human_interface_devices = "kernel";
-      manager = null;
     };
   }
   {
@@ -176,45 +155,9 @@ in
     expectation = [ "flavors.(flavor).services.message_bus" ];
   }
   {
-    name = "a manager adds its mechanism as a second service";
-    outcome = map service_summary (services managed_settings);
-    expectation = [
-      {
-        name = "bluetooth";
-        package = "bluez";
-        file = "/libexec/bluetooth/bluetoothd";
-        arguments = [
-          "--nodetach"
-          "--configfile"
-          "/etc/bluetooth/main.conf"
-        ];
-      }
-      {
-        name = "bluetooth_manager";
-        package = "manager";
-        file = "/libexec/blueman-mechanism";
-        arguments = [ "--stop-timer" ];
-      }
-    ];
-  }
-  {
-    name = "without a manager the authorization receives no policy";
-    outcome = (plain_value "security.authorization").providers;
+    name = "bluez knows no manager and gives the authorization no policy";
+    outcome = (plain_value "authorization").providers or [ ];
     expectation = [ ];
-  }
-  {
-    name = "a manager is a policy of the authorization and of the message bus";
-    outcome = {
-      authorization = map package_name authorization.providers;
-      message_bus = map package_name bus.providers;
-    };
-    expectation = {
-      authorization = [ "manager" ];
-      message_bus = [
-        "bluez-bus-policy"
-        "manager"
-      ];
-    };
   }
   {
     name = "the devices receive the rules of bluez and open no device to everyone";
@@ -228,12 +171,12 @@ in
   }
   {
     name = "the kernel stops the autosuspend of the bluetooth adapters";
-    outcome = (plain_value "startup.kernel").parameters;
+    outcome = (plain_value "drivers").parameters;
     expectation = [ "btusb.enable_autosuspend=n" ];
   }
   {
-    name = "the hierarchy keeps the state of bluetooth private to its owner";
-    outcome = (plain_value "base.hierarchy").directories;
+    name = "the root keeps the state of bluetooth private to its owner";
+    outcome = (plain_value "root").directories;
     expectation = [
       {
         path = "/var/lib/bluetooth";
@@ -242,24 +185,15 @@ in
     ];
   }
   {
-    name = "the hierarchy installs bluez and its manager";
-    outcome = {
-      plain = map package_name (plain_value "base.hierarchy").programs;
-      managed = map package_name (managed_value "base.hierarchy").programs;
-    };
-    expectation = {
-      plain = [ "bluez" ];
-      managed = [
-        "bluez"
-        "manager"
-      ];
-    };
+    name = "the root installs bluez alone";
+    outcome = map package_name (plain_value "root").programs;
+    expectation = [ "bluez" ];
   }
   {
     name = "the configuration is a directory at /etc/bluetooth";
     outcome =
       let
-        file = head (plain_value "base.hierarchy").configuration_files;
+        file = head (plain_value "root").configuration_files;
       in
       {
         inherit (file) path;
@@ -275,8 +209,8 @@ in
     outcome = [
       (configuration_change { mode = "low_energy"; } { })
       (configuration_change { mode = "basic_rate"; } { })
-      (configuration_change { connection = "fast_connection"; } { })
-      (configuration_change { power = "automation"; } { })
+      (configuration_change { fast_connection = true; } { })
+      (configuration_change { automatic_power = true; } { })
       (configuration_change { } { enabled_features = [ "Experimental" ]; })
       (configuration_change { } { human_interface_devices = "userspace"; })
     ];
@@ -302,9 +236,9 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a manager that is a text is refused";
-    outcome = setting_variants { manager = "blueman"; };
-    expectation = [ "type_mismatch" ];
+    name = "a manager is no setting of bluez";
+    outcome = setting_variants { manager = { }; };
+    expectation = [ "field_excess" ];
   }
   {
     name = "a list of features that is a single text is refused";
@@ -380,12 +314,12 @@ in
   }
   {
     name = "the machine needs no group of bluetooth";
-    outcome = hasAttr "groups" (plain_value "base.hierarchy");
+    outcome = hasAttr "groups" (plain_value "root");
     expectation = false;
   }
   {
     name = "the bus reads the policy of bluez that admits root alone";
-    outcome = map package_name (plain_value "services.message_bus").providers;
+    outcome = map package_name (plain_value "bus").providers;
     expectation = [ "bluez-bus-policy" ];
   }
 ]

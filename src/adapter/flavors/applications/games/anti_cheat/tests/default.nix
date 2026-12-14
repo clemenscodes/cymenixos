@@ -14,6 +14,11 @@ let
 in
 [
   {
+    name = "the services of anti cheat are a list of adapters side by side";
+    outcome = port.adapters.name;
+    expectation = "list";
+  }
+  {
     name = "an anti cheat authorizes no player by default";
     outcome =
       (filling {

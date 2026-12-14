@@ -5,22 +5,23 @@ or inside a volume, with its `name` and the volumes of its own, such as a volume
 pool of ZFS. A volume states it again through the recursion `volumes/subpool`, so subpools nest to
 any depth. It reads its pool, the collection of the partitions and the volumes of its collection,
 and below a volume, through `enclosing`, the subpool that encloses it, never itself. It depends
-on no unlocking: it contributes its encrypted volumes to the unlocking, and the
+on no unlocking: it offers its encrypted volumes in the channel `unlocking`, and the
 unlocking that it read as well would close a cycle. The device below it is the place of its
-`entry_path`, and `implementation.subpool` of `src/core/storage` hands it the step after which that
-device exists: the step that opens its partition where the partition is `ciphertext`, else the
-device of its pool, and below a volume the step `volume <place>` of that volume, at any depth.
+`entry_path`, and `implementation.subpool` of `src/core/storage` hands it that place and that
+device: the opened device of its partition where the partition is encrypted, else the device of
+its pool, and below a volume the device of that volume, at any depth. Its early work is the work of
+the phase `block_device` at the stage `assembly` of that place, which the initramfs runs after the
+presence and the opening of the place and after the work of every shorter place.
 
-Its interface states the block device of every volume by the name of the volume, with the early
-step after which it exists, and its `volume_kind`, `block_device` where every volume is a block
+Its interface states the block device of every volume by the name of the volume, and its `volume_kind`, `block_device` where every volume is a block
 device that a file system, an encryption or a subpool can take, or `dataset`, such as a dataset of
 ZFS, which takes none of them and no rule of growth, and its `compatibility`, none by default, the
 set of features its pool keeps to, such as `grub` for a pool of ZFS that GRUB and the firmware
 read, and its `label`, none by default, the label a reader of GRUB finds on every volume of the
 subpool, such as the name of a pool of ZFS, by which GRUB finds the file system of its boot files.
 A subpool of block devices states for every
-volume a step `volume <place>`, after which the device of the volume exists, opened where the
-volume is `ciphertext`, so a subpool below that volume waits for it. Its interface also states
+volume the work at the stage `presence` of the place of the volume, which waits for the device of
+the volume, so the opening of an encrypted volume and a subpool below that volume follow it. Its interface also states
 `volume_settings`, the settings of its volumes, which the core adds, so the storage, which depends
 on every subpool, reads the encryption and the growth of a volume of any depth.
 
@@ -39,5 +40,10 @@ prints the bytes the subpool has free, by which the reserve of a volume whose to
 subpool is measured. For every volume, `volumes` states the `probe` and the `creation` of that
 volume where it is no block device, such as a dataset of ZFS, which receive its device, so the
 installation asks them and not the presence of a device, and its `growth`, which receives the
-device of the volume, a step and a limit and grows the volume by that step within its subpool,
+device of the volume, an increment and a limit and grows the volume by that increment within its subpool,
 ending with the status 3 where the subpool is full or the volume reached its limit.
+
+Every device of its interface is a `block_device` with its `layers`, the early layers that make it
+present in an image without the store, those of the device below the subpool followed by the layer
+of the subpool itself, so a file system of a volume at any depth hands a bootloader every layer
+below it without anyone knowing a tool of another layer.

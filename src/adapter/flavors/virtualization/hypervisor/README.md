@@ -13,8 +13,8 @@ Its setting `authority` states whose authority the guests run with.
 | `account` | the default: every account runs its own hypervisor, which starts once the account connects to it, and its guests run with the authority of that account; nothing of the machine is reached |
 | `machine` | one service of the machine runs every guest; its endpoint is the resource `hypervisor` of `src/core/permission`, whose action `use` observes the guests and whose action `administer`, an escalation, defines, starts and stops them |
 
-Its setting `guests` states what the hypervisor offers its guests, each offer `presence`, as by
-default, or `absence`.
+Its setting `guests` states what the hypervisor offers its guests, each offer `true`, as by
+default, or `false`.
 
 | Offer | What a guest receives |
 |---|---|
@@ -34,10 +34,9 @@ is a parameter of the kernel are refused.
 
 Its setting `networks` names the virtual networks of the hypervisor, each by its name with the
 `bridge` of the machine it creates, the `gateway`, the `address` of the machine on the network and
-its `prefix`, the `leases`, the `first` and the `last` address it hands its guests, none where it
-states none, and its `start`, `automation` by default or `manual_control`. By default it names the
-network `default` of libvirt: the bridge `virbr0`, the gateway `192.168.122.1/24` and the leases
-from `192.168.122.2` to `192.168.122.254`, started with the hypervisor. A declared map replaces it.
+its `prefix`, the `leases`, the `first_address` and the `last_address` it hands its guests, none where it
+states none, and its `automation`, `true` by default, so the network starts with the machine, or `false`. By default it names no
+network, and an adapter defines the network its tool brings where none is stated.
 Only the hypervisor of the machine creates them, since the hypervisor of an account reaches no
 bridge of the machine.
 

@@ -1,9 +1,10 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values;
   inherit (builtins)
     all
     attrNames
-    concatLists
     concatMap
     concatStringsSep
     elemAt
@@ -20,11 +21,9 @@ let
   inherit (cymenixos)
     adapter
     authentication
-    contribution
     cost
     error
     packages
-    plan_file
     ports
     process
     structure
@@ -35,19 +34,22 @@ let
     coreutils
     cryptsetup
     device_mapper_rules
+    gnugrep
+    keyutils
     lib
-    libfido2
     util-linux
     writeShellApplication
     ;
   inherit (lib)
     concatMapStrings
+    concatStrings
     escapeShellArg
     optional
-    optionals
     optionalString
+    unique
     ;
   inherit (cymenixos.storage) error_outcome;
+  inherit (cymenixos.linux) invocation_program;
   inherit (structure) field;
   cryptsetup_program = "${cryptsetup.bin}/bin/cryptsetup";
   device_mapper_environment = {
@@ -97,31 +99,197 @@ let
   };
   retry = cymenixos.storage.device_retry;
   unlocking_pipe = "/run/cymenixos/unlocking";
+  keyring_prefix = "cymenixos:sealed:";
   unlocking_key = "/run/cymenixos/unlocking.key";
   volume_directory = "/run/cymenixos/volume";
   volume_key = "/run/cymenixos/volume.key";
   key_keeping = ''
     (umask 0277; printf '%s' "$phrase" > ${unlocking_key})
   '';
+  keyctl = "${keyutils}/bin/keyctl";
   unlocking_challenge = "/run/cymenixos/unlocking.challenge";
-  card_modules = [
-    "usbhid"
-    "hid_generic"
-    "xhci_pci"
-    "ehci_pci"
+  early_challenge = "/run/unlocker.challenge";
+  early_programs = packages.callPackage ./early_programs {
+    inherit (cymenixos.linux) early_program;
+  };
+  early_options = [
+    "MD"
+    "BLK_DEV_DM"
+    "DM_CRYPT"
+    "CRYPTO_AES"
+    "CRYPTO_CBC"
+    "CRYPTO_ECB"
+    "CRYPTO_HMAC"
+    "CRYPTO_SHA256"
+    "CRYPTO_SHA512"
+    "CRYPTO_USER_API_HASH"
+    "CRYPTO_USER_API_SKCIPHER"
+    "CRYPTO_XTS"
   ];
-  lock_step = process.step "unlocking locks" (process.invocation
-    "${coreutils}/bin/mkdir"
-    [
-      "--parents"
-      "/run/cryptsetup"
-    ]
-  ) { };
+  card_assertions = stated_key: map (card: card.assertion) stated_key.cards;
+  challenge_text =
+    stated_key:
+    concatMapStrings (assertion: assertion.challenge) (card_assertions stated_key);
+  firmware_text =
+    firmware_image:
+    optionalString (firmware_image != null) ''
+      firmware_digest=""
+      if firmware_image=$(sha256sum < ${escapeShellArg firmware_image}); then
+        firmware_digest=''${firmware_image%% *}
+      else
+        printf 'The firmware %s is unreadable.\n' ${escapeShellArg firmware_image} \
+          > /dev/console
+      fi
+    '';
+  derivation_text =
+    {
+      stated_key,
+      challenge_file,
+      subject,
+    }:
+    let
+      firmware = stated_key.firmware or null;
+      firmware_image = if firmware == null then null else firmware.key.source;
+      key_text =
+        if firmware_image == null then
+          ''printf '%s\n%s' "$1" "$secret"''
+        else
+          ''printf '%s\n%s\n%s' "$1" "$secret" "$firmware_digest"'';
+      assertion_texts = unique (
+        map (assertion: assertion.text) (card_assertions stated_key)
+      );
+    in
+    firmware_text firmware_image
+    + concatStrings assertion_texts
+    + ''
+      card_keys() {
+        card_secrets ${challenge_file} ${escapeShellArg subject} |
+          while read -r secret; do
+            ${key_text} | sha256sum | cut -d " " -f 1
+          done
+      }
+    '';
+  conjunction_factors =
+    stated_key:
+    stated_key.cards ++ optional (stated_key.firmware != null) stated_key.firmware;
+  early_opening =
+    stated_key:
+    let
+      factors = conjunction_factors stated_key;
+      factor_options = concatMap (factor: factor.kernel.options or [ ]) factors;
+      assertion_programs = concatMap (assertion: assertion.programs) (
+        card_assertions stated_key
+      );
+    in
+    {
+      text = ''
+        printf '%s' ${escapeShellArg (challenge_text stated_key)} > ${early_challenge}
+      ''
+      + derivation_text {
+        inherit stated_key;
+        challenge_file = early_challenge;
+        subject = "the disk";
+      }
+      + ''
+        luks_devices() {
+          for block in /sys/class/block/*; do
+            device="/dev/''${block##*/}"
+            if [ ! -b "$device" ]; then
+              continue
+            fi
+            probe_status=0
+            probe_error=$(cryptsetup isLuks "$device" 2>&1) || probe_status=$?
+            case "$probe_status" in
+            0) echo "$device" ;;
+            1) ;;
+            *) printf 'error: unlocker: %s: %s\n' "$device" "$probe_error" >&2 ;;
+            esac
+          done
+        }
+        open_devices() {
+          candidate="$1"
+          key_directory="$2${volume_directory}"
+          opened=1
+          index=0
+          mkdir -p "$key_directory"
+          for device in $(luks_devices); do
+            index=$((index + 1))
+            identifier=$(cryptsetup luksUUID "$device")
+            volume_key="$key_directory/$identifier.key"
+            dump_status=0
+            dump_error=$(printf '%s' "$candidate" |
+              (umask 0277; cryptsetup luksDump --dump-volume-key --batch-mode \
+                --volume-key-file "$volume_key" --key-file=- "$device" 2>&1 > /dev/null)) ||
+              dump_status=$?
+            case "$dump_status" in
+            0)
+              if cryptsetup open --volume-key-file "$volume_key" --disable-keyring \
+                "$device" "unlocker$index"; then
+                opened=0
+              else
+                rm -f "$volume_key"
+              fi
+              ;;
+            2) rm -f "$volume_key" ;;
+            *)
+              printf 'error: unlocker: %s: %s\n' "$device" "$dump_error" >&2
+              rm -f "$volume_key"
+              ;;
+            esac
+          done
+          return "$opened"
+        }
+        open_places() {
+          attempt=0
+          while [ "$attempt" -lt 3 ]; do
+            attempt=$((attempt + 1))
+            stty -echo
+            printf 'Passphrase: '
+            IFS= read -r phrase
+            stty echo
+            printf '\n'
+            for candidate in $(card_keys "$phrase"); do
+              if open_devices "$candidate" "$1"; then
+                return 0
+              fi
+            done
+            printf 'No key opens the disk.\n'
+          done
+          return 1
+        }
+      '';
+      programs = [ early_programs.cryptsetup ] ++ unique assertion_programs;
+      kernel.options = unique (early_options ++ factor_options);
+    };
+  lock_invocation = process.invocation "${coreutils}/bin/mkdir" [
+    "--parents"
+    "/run/cryptsetup"
+  ];
   unlocking_devices = unlocking: {
     inherit (unlocking) name;
     value = unlocking.devices;
   };
   key_protection_modules = [ "cbc" ];
+  format_probe = writeShellApplication {
+    name = "cryptsetup-probe";
+    runtimeInputs = [
+      cryptsetup
+      gnugrep
+    ];
+    text = ''
+      for opened_device in "$@"; do
+        if ! volume_status=$(cryptsetup status "$opened_device" 2>&1); then
+          echo "probe: $opened_device not opened: $volume_status"
+          exit 1
+        fi
+        if ! grep --quiet --extended-regexp '^ +type: +LUKS2$' <<< "$volume_status"; then
+          echo "probe: $opened_device not opened as LUKS2"
+          exit 1
+        fi
+      done
+    '';
+  };
+  unlocking_paths = unlocking: map (device: device.path) unlocking.devices;
   overhead_mebibytes = 32;
   minimal_derivation = [
     "--pbkdf-memory"
@@ -278,16 +446,14 @@ let
           else
             probe_status=$?
           fi
-          if [ "$probe_status" -eq ${toString status.contradiction} ]; then
-            found_format=$(blkid --probe --match-tag TYPE --output value "$device")
-            case "$found_format" in
-            ext4 | btrfs)
-              echo "luks-probe: $device contains plaintext $found_format, which reencrypt encrypts"
-              exit ${toString status.migration}
-              ;;
-            esac
+          if [ "$probe_status" -eq ${toString status.contradiction} ] &&
+            probed_format=$(blkid --probe --usages filesystem --match-tag TYPE \
+              --output value "$device") &&
+            [ -n "$probed_format" ]; then
+            echo "luks-probe: $device contains the plaintext file system $probed_format"
+            exit ${toString status.migration}
           fi
-          if [ "$probe_status" -ne ${toString status.presence} ]; then
+          if [ "$probe_status" -ne ${toString status.conformity} ]; then
             exit "$probe_status"
           fi
           ${identifier_check}key_file="''${2-}"
@@ -429,38 +595,38 @@ in
 adapter {
   port = ports.system.storage.unlocking;
   name = "cryptsetup";
-  receivers = [
-    ports.flavors.startup.initramfs
-    ports.flavors.startup.kernel
-    ports.flavors.base.hierarchy
-    ports.flavors.hardware.devices
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.unlocking = type.realizations "unlocking" channels.unlocking;
+  realizations = [
+    "drivers"
+    "root"
+    "early"
+    "devices"
+    "sealed_keys"
+    "probes"
+    "emulation"
   ];
+  required_realizations = [ "root" ];
   settings = structure "cryptsetup" {
     format = installation_field format format_default;
     cipher_modules = field (type.list type.text) {
       default = [ "xts" ];
       cost = cost.reboot;
     };
-    discard_requests =
-      field
-        (type.enumeration [
-          "forwarding"
-          "refusal"
-        ])
-        {
-          default = "refusal";
-          cost = cost.reboot;
-        };
+    discard_requests = field type.boolean {
+      default = false;
+      cost = cost.reboot;
+    };
   };
   implementation =
     {
       node,
       settings,
       dependencies,
-      contributions,
       ...
     }:
     let
+      receptions = cymenixos.linux.offer_values dependencies.realizations.unlocking;
       factor_names = attrNames dependencies.factors;
       factor_port_key = ports.system.storage.unlocking.factors.key;
       recovery_policies = optional (node.recovery != null) {
@@ -490,9 +656,20 @@ adapter {
             + " one firmware";
           finding = "a ${stated.policy.variant}";
         };
-      stated_key =
-        factor_name:
-        (dependencies.factors.${factor_name} or { key.origin = null; }).key;
+      factor_interface =
+        factor_name: dependencies.factors.${factor_name} or { key.origin = null; };
+      stated_key = factor_name: (factor_interface factor_name).key;
+      phrase_secret =
+        key:
+        if (key.source or null) == null || (key.decryption or null) == null then
+          null
+        else
+          {
+            inherit (key) source decryption;
+            name = key.secret_name;
+          };
+      assertion_presence =
+        factor_name: ((factor_interface factor_name).assertion or null) != null;
       origin_presence =
         origin: policy:
         policy.variant == "factor" && (stated_key policy.factor).origin == origin;
@@ -520,8 +697,9 @@ adapter {
           firmware_names = map (member: member.factor) firmware_members;
           names =
             if length card_members == 1 then card_names (head card_members) else [ ];
-          card_presence =
-            names != [ ] && all (name: (stated_key name).origin == "card") names;
+          card_factor =
+            name: (stated_key name).origin == "card" && assertion_presence name;
+          card_presence = names != [ ] && all card_factor names;
         in
         if
           policy.variant == "conjunction"
@@ -537,10 +715,13 @@ adapter {
             key = {
               origin = "card_phrase";
               path = null;
-              cards = map stated_key names;
-              passphrase_source = (stated_key (head phrase_members).factor).source or null;
+              cards = map factor_interface names;
+              passphrase = phrase_secret (stated_key (head phrase_members).factor);
               firmware =
-                if firmware_members == [ ] then null else stated_key (head firmware_names);
+                if firmware_members == [ ] then
+                  null
+                else
+                  factor_interface (head firmware_names);
             };
           }
         else
@@ -572,9 +753,12 @@ adapter {
           conjunction_keys.${factor_name}
         else
           dependencies.factors.${factor_name}.key;
-      card_presence_of_machine = conjunction_records != [ ];
-      firmware_modules = concatMap (
-        record: if record.key.firmware == null then [ ] else record.key.firmware.modules
+      conjunction_modules = concatMap (
+        record:
+        concatMap (factor: factor.key.modules or [ ]) (conjunction_factors record.key)
+      ) conjunction_records;
+      conjunction_contents = concatMap (
+        record: concatMap (assertion: assertion.contents) (card_assertions record.key)
       ) conjunction_records;
       realization_absence = stated: policy_alternatives stated == null;
       unrealized_policies = filter realization_absence policies;
@@ -617,24 +801,23 @@ adapter {
         ++ concatMap card_errors policies
         ++ identifier_errors;
       enrollment_card = card: {
-        inherit (card) relying_party salt;
-        card_fingerprints = card.card_fingerprints or { };
+        inherit (card.key) relying_party salt;
+        card_fingerprints = card.key.card_fingerprints or { };
       };
+      first_conjunction_key =
+        if conjunction_records == [ ] then null else (head conjunction_records).key;
       enrollment =
-        if conjunction_records == [ ] then
+        if first_conjunction_key == null then
           null
         else
-          let
-            conjunction_key = (head conjunction_records).key;
-          in
           {
-            cards = map enrollment_card conjunction_key.cards;
-            inherit (conjunction_key) passphrase_source;
+            cards = map enrollment_card first_conjunction_key.cards;
+            inherit (first_conjunction_key) passphrase;
             firmware_source =
-              if conjunction_key.firmware == null then
+              if first_conjunction_key.firmware == null then
                 null
               else
-                conjunction_key.firmware.source;
+                first_conjunction_key.firmware.key.source;
             addition = addition_program settings.format;
           };
       opening_alternative = factor_name: !(card_alternative factor_name);
@@ -660,14 +843,13 @@ adapter {
       opening_arguments = [
         "--disable-keyring"
       ]
-      ++ optional (settings.discard_requests == "forwarding") "--allow-discards";
-      places = contribution.values [ "places" ] contributions;
+      ++ optional settings.discard_requests "--allow-discards";
+      places = field_values [ "places" ] receptions;
       place_unlocking =
         encrypted_place:
         let
           inherit (encrypted_place) place;
-          base_name = cymenixos.storage.mapper_name place;
-          step_name = (cymenixos.storage.opened_device place).step;
+          base_name = cymenixos.linux.place_devices.mapper_name place;
           stated_copies = encrypted_place.copies;
           copy_count = length stated_copies;
           copy_record =
@@ -677,12 +859,11 @@ adapter {
                 if index == 0 then
                   base_name
                 else
-                  cymenixos.storage.copy_mapper_name place copy.role;
+                  cymenixos.linux.place_devices.copy_mapper_name place copy.role;
             in
             {
               inherit name;
               device = copy.device.path;
-              device_predecessors = optional (copy.device.step != null) copy.device.step;
             };
           copies = genList (
             index: copy_record index (elemAt stated_copies index)
@@ -729,20 +910,29 @@ adapter {
               factor_key:
               "export PATH=${busybox}/bin\n"
               + concatMapStrings (open_text (factor_arguments.file factor_key)) copies;
-            console = _: piped_unlock_text "" "";
+            console =
+              _:
+              piped_unlock_text ''
+                mkdir -p "$(dirname ${unlocking_challenge})"
+                : > ${unlocking_challenge}
+              '' "";
             card_phrase =
               stated_key:
               let
-                challenge_text = cymenixos.linux.card_key.challenge_text stated_key.cards;
-                firmware = stated_key.firmware or null;
+                assertion_directories = map dirOf (
+                  concatMap (assertion: assertion.contents) (card_assertions stated_key)
+                );
+                search_path = concatStringsSep ":" (
+                  [ "${busybox}/bin" ] ++ unique assertion_directories
+                );
                 card_preparation = ''
-                  export PATH=${busybox}/bin:${lib.getBin libfido2}/bin
+                  export PATH=${search_path}
                   mkdir -p "$(dirname ${unlocking_challenge})"
-                  printf '%s' ${escapeShellArg challenge_text} > ${unlocking_challenge}
+                  printf '%s' ${escapeShellArg (challenge_text stated_key)} > ${unlocking_challenge}
                 ''
-                + cymenixos.linux.card_key.text {
+                + derivation_text {
+                  inherit stated_key;
                   challenge_file = unlocking_challenge;
-                  firmware_image = if firmware == null then null else firmware.source;
                   subject = base_name;
                 };
                 card_choice = ''
@@ -840,11 +1030,27 @@ adapter {
                 ) &
                 reader=$!
                 IFS= read -r phrase <&3
-                kill "$reader" || true
-                stty echo < /dev/console || true
+                if [ -d "/proc/$reader" ] && ! kill "$reader" && [ -d "/proc/$reader" ]; then
+                  printf 'error: unlocker: reader %s of the console not stopped\n' "$reader" >&2
+                fi
+                if ! stty echo < /dev/console; then
+                  printf 'error: unlocker: echo of the console not restored\n' >&2
+                fi
                 if [ -z "$phrase" ]; then
                   continue
                 fi
+                case "$phrase" in
+                sealed:*)
+                  for word in ''${phrase#sealed:}; do
+                    sealing_name=''${word%%:*}
+                    key_identifier=$(printf '%s' "''${word#*:}" |
+                      ${keyctl} padd user "${keyring_prefix}$sealing_name" @u)
+                    ${keyctl} setperm "$key_identifier" 0x3f3f0000
+                    ${keyctl} timeout "$key_identifier" 3600
+                  done
+                  continue
+                  ;;
+                esac
                 attempt=$((attempt + 1))
             ''
             + key_choice
@@ -852,13 +1058,13 @@ adapter {
                 if open_copies; then
                   ${key_keeping}
                   exec 3>&-
-                  rm -f "$pipe"
+                  rm -f "$pipe" ${unlocking_challenge}
                   exit 0
                 fi
                 printf 'No key opens %s.\n' ${escapeShellArg base_name} > /dev/console
               done
               exec 3>&-
-              rm -f "$pipe"
+              rm -f "$pipe" ${unlocking_challenge}
               exit 1
             '';
           copy_attempt =
@@ -871,104 +1077,66 @@ adapter {
               "-c"
               (copy_texts.${stated_factor_key.origin} stated_factor_key)
             ];
-          attempt = factor_name: {
-            name = factor_name;
-            invocation =
-              (
-                if copy_count > 1 || (factor_key factor_name).origin != "file" then
-                  copy_attempt
-                else
-                  single_attempt
-              )
-                factor_name
-              // {
-                environment = device_mapper_environment;
-              };
-          };
+          attempt =
+            factor_name:
+            (
+              if copy_count > 1 || (factor_key factor_name).origin != "file" then
+                copy_attempt
+              else
+                single_attempt
+            )
+              factor_name
+            // {
+              environment = device_mapper_environment;
+            };
           attempts = map attempt alternatives;
           attempt_count = length attempts;
           reversed_attempt = index: elemAt attempts (attempt_count - 1 - index);
           reversed_attempts = genList reversed_attempt attempt_count;
           fallback_invocation =
-            fallback: stated_attempt:
+            fallback: attempt_invocation:
             let
-              inherit (stated_attempt) invocation;
-              attempt_step = process.step stated_attempt.name invocation { };
-              plan = plan_file.executable "unlock-${base_name}" {
-                steps = [ attempt_step ];
+              program = invocation_program.executable {
+                name = "unlock-${base_name}";
+                invocations = [ attempt_invocation ];
                 rescue = fallback;
               };
             in
-            process.invocation "${plan}" [ ];
-          last_invocation = (head reversed_attempts).invocation;
+            process.invocation program [ ];
+          last_invocation = head reversed_attempts;
           unlock_invocation = foldl' fallback_invocation last_invocation (
             tail reversed_attempts
           );
-          device_step =
+          device_invocation =
             copy:
-            process.step
-              "${step_name} device${optionalString (copy_count > 1) " ${copy.name}"}"
-              (process.invocation "${coreutils}/bin/test" [
-                "-e"
-                copy.device
-              ])
-              {
-                predecessors = [
-                  "modules"
-                  "device_preparation"
-                  "console"
-                ]
-                ++ copy.device_predecessors;
-                inherit retry;
-              };
-          device_steps = map device_step copies;
-          unlock_step = process.step step_name unlock_invocation {
-            predecessors = map (step: step.name) device_steps ++ [ lock_step.name ];
-          };
+            process.invocation "${coreutils}/bin/test" [
+              "-e"
+              copy.device
+            ]
+            // {
+              inherit retry;
+            };
           copy_device = copy: {
             path = "/dev/mapper/${copy.name}";
-            step = step_name;
             firmware_drivers = null;
           };
         in
         {
           name = cymenixos.storage.place_key place;
-          steps = device_steps ++ [ unlock_step ];
+          work = {
+            inherit place;
+            stage = "opening";
+            invocations = map device_invocation copies ++ [ unlock_invocation ];
+          };
           devices = map copy_device copies;
         };
       unlockings = map place_unlocking places;
-      unlock_step_of = unlocking: elemAt unlocking.steps (length unlocking.steps - 1);
-      unlock_step_name = unlocking: (unlock_step_of unlocking).name;
-      chained_steps =
-        index: unlocking:
-        let
-          unlock = unlock_step_of unlocking;
-          previous_names = optional (index > 0) (
-            unlock_step_name (elemAt unlockings (index - 1))
-          );
-          chained_unlock = unlock // {
-            predecessors = unlock.predecessors ++ previous_names;
-          };
-        in
-        genList (elemAt unlocking.steps) (length unlocking.steps - 1)
-        ++ [ chained_unlock ];
-      key_removal_step =
-        process.step "unlocking key removal"
-          (process.invocation "${busybox}/bin/busybox" [
-            "rm"
-            "-f"
-            unlocking_key
-          ])
-          {
-            predecessors = map unlock_step_name unlockings;
-          };
-      partition_steps =
-        concatLists (
-          genList (index: chained_steps index (elemAt unlockings index)) (
-            length unlockings
-          )
-        )
-        ++ optional (unlockings != [ ]) key_removal_step;
+      unlocking_work = unlocking: unlocking.work;
+      key_removal_invocation = process.invocation "${busybox}/bin/busybox" [
+        "rm"
+        "-f"
+        unlocking_key
+      ];
       firewire_modules = [
         "firewire_core"
         "firewire_ohci"
@@ -988,33 +1156,57 @@ adapter {
             // {
               inherit enrollment;
             };
+          early_opening =
+            if first_conjunction_key == null then
+              null
+            else
+              early_opening first_conjunction_key;
+          realization = {
+            emulation = optional (unlockings != [ ]) {
+              passphrase_prompts = [
+                "Passphrase: "
+                "Enter passphrase for"
+              ];
+              refusal_reports = [ "No key opens" ];
+            };
+            probes = optional (unlockings != [ ]) {
+              probes = [
+                {
+                  name = "unlocking";
+                  invocation = process.invocation "${format_probe}/bin/cryptsetup-probe" (
+                    concatMap unlocking_paths unlockings
+                  );
+                  expectation = "every encrypted place opened as LUKS2";
+                }
+              ];
+            };
+            sealed_keys = [ { inherit keyring_prefix; } ];
+            drivers = [ { modules.refusals = firewire_modules; } ];
+            root = [ { programs = [ cryptsetup ]; } ];
+            early = [
+              {
+                modules.demand = key_protection_modules;
+                modules.start = [
+                  "dm_mod"
+                  "dm_crypt"
+                ]
+                ++ settings.cipher_modules
+                ++ unique conjunction_modules;
+                phases = {
+                  devices = [ lock_invocation ];
+                  block_device = map unlocking_work unlockings;
+                  completion = optional (unlockings != [ ]) key_removal_invocation;
+                };
+                contents = [
+                  cryptsetup_program
+                  keyctl
+                ]
+                ++ unique conjunction_contents;
+              }
+            ];
+            devices = [ { rules.derivations = [ device_mapper_rules ]; } ];
+          };
         };
-        contributions = [
-          (contribution ports.flavors.startup.kernel {
-            modules.refusals = firewire_modules;
-          })
-          (contribution ports.flavors.base.hierarchy {
-            programs = [ cryptsetup ];
-          })
-          (contribution ports.flavors.startup.initramfs {
-            modules.demand = key_protection_modules;
-            modules.start = [
-              "dm_mod"
-              "dm_crypt"
-            ]
-            ++ settings.cipher_modules
-            ++ optionals card_presence_of_machine card_modules
-            ++ firmware_modules;
-            steps.block_device = [ lock_step ] ++ partition_steps;
-            contents = [
-              cryptsetup_program
-            ]
-            ++ optional card_presence_of_machine "${lib.getBin libfido2}/bin/fido2-assert";
-          })
-          (contribution ports.flavors.hardware.devices {
-            rules.derivations = [ device_mapper_rules ];
-          })
-        ];
       };
     in
     if errors == [ ] then outcome else error_outcome outcome errors;

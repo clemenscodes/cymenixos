@@ -6,8 +6,8 @@ in
 [
   {
     name = "a privilege elevation is an option of its flavor";
-    outcome = elevation.presence.name;
-    expectation = "option";
+    outcome = elevation.adapters.name;
+    expectation = "list";
   }
   {
     name = "a flavor selects its programs of elevation side by side as a list of adapters";
@@ -48,12 +48,13 @@ in
     };
   }
   {
-    name = "a privilege elevation keeps the search path of its program by default";
+    name = "a privilege elevation states no directory, which only its adapter knows";
     outcome =
       (cymenixos.filling {
         type = elevation.settings;
         value = { };
-      }).search_directories;
-    expectation = null;
+      })
+        ? search_directories;
+    expectation = false;
   }
 ]

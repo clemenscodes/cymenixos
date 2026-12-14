@@ -21,8 +21,8 @@ in
 [
   {
     name = "the icons of a flavor are an option";
-    outcome = icons.presence.name;
-    expectation = "option";
+    outcome = icons.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the icons costs an activation";
@@ -80,7 +80,7 @@ in
       (cymenixos.filling {
         type = icons.settings;
         value = { };
-      }).appearance.theme.presence;
+      }).appearance.theme.name;
     expectation = null;
   }
 ]

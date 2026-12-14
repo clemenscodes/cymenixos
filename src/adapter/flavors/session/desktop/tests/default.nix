@@ -21,6 +21,11 @@ let
     "theme"
     "fonts"
     "terminals"
+    "dictation"
+    "mail"
+    "authentication"
+    "capture"
+    "panels"
   ];
   option_key = dependency: {
     inherit (dependency) variant;
@@ -62,8 +67,8 @@ in
 [
   {
     name = "the desktop of a flavor is an option";
-    outcome = desktop.presence.name;
-    expectation = "option";
+    outcome = desktop.adapters.name;
+    expectation = "optional";
   }
   {
     name = "a change of the adapter of the desktop needs an activation";
@@ -81,10 +86,9 @@ in
     expectation = null;
   }
   {
-    name = "the desktop needs a keyboard and the directories of the person alone";
+    name = "the desktop needs a keyboard alone";
     outcome = mapAttrs dependency_key needs;
     expectation = {
-      directories = "flavors.(flavor).applications.files.directories";
       keyboard = "flavors.(flavor).input.keyboard";
     };
   }
@@ -129,7 +133,7 @@ in
     };
   }
   {
-    name = "the desktop reads every terminal of the person by its name";
+    name = "the desktop reads every terminal of the account by its name";
     outcome = option_key desktop.dependencies.terminals;
     expectation = {
       variant = "map";
@@ -143,6 +147,7 @@ in
       "authentication"
       "capture"
       "lock"
+      "night_light"
       "notifications"
       "panel"
     ];
@@ -199,7 +204,7 @@ in
         resizing = null;
       };
       session = {
-        reload = null;
+        reloading = null;
         exit = null;
       };
       passthrough = null;
@@ -232,9 +237,9 @@ in
         border.size = null;
         rounding = null;
       };
-      focus.pointer = null;
+      focus.pointer_following = null;
       display.wake_events = [ ];
-      window.resizing.step = null;
+      window.resizing.increment = null;
     };
   }
   {
@@ -243,7 +248,7 @@ in
     expectation = {
       modifiers = [ ];
       key = "Q";
-      repetition = "single_activation";
+      repetition = false;
     };
   }
   {
@@ -302,12 +307,12 @@ in
   {
     name = "a key binding fires once and rests while the screen is locked by default";
     outcome = {
-      inherit (filled_binding) repetition validity;
+      inherit (filled_binding) repetition lock_validity;
       inherit (filled_binding.chord) modifiers;
     };
     expectation = {
-      repetition = "single_activation";
-      validity = "lock_exclusion";
+      repetition = false;
+      lock_validity = false;
       modifiers = [ ];
     };
   }
@@ -333,16 +338,16 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "a key binding is active while the screen is locked or rests, never always";
+    name = "a key binding takes a boolean as its validity while the screen is locked";
     outcome = errors (bindings {
-      validity = "always";
+      lock_validity = "always";
     });
     expectation = [ "type_mismatch" ];
   }
   {
     name = "a key binding that stays active while the screen is locked conforms";
     outcome = errors (bindings {
-      validity = "lock_inclusion";
+      lock_validity = true;
     });
     expectation = [ ];
   }
@@ -368,13 +373,37 @@ in
   }
   {
     name =
-      "the desktop receives the key bindings, the start commands"
-      + " and the window rules of its roles";
-    outcome = attrNames desktop.reception.structure.fields;
+      "the desktop receives through its channel only the control protocols and the terminals"
+      + " of its roles, which are artifacts of Linux";
+    outcome = attrNames cymenixos.linux.structures.channels.desktop.fields;
     expectation = [
-      "key_bindings"
-      "start_commands"
-      "window_rules"
+      "control_protocols"
+      "terminals"
+    ];
+  }
+  {
+    name =
+      "the desktop reads the key bindings of the dictation, the clients of the mail, the"
+      + " captures and the panels, and the agent of the authentication, through their ports";
+    outcome = map (place: place.name) (
+      cymenixos.dependency.places {
+        inherit (desktop.dependencies)
+          dictation
+          mail
+          authentication
+          capture
+          panels
+          ;
+      }
+    );
+    expectation = [
+      "authentication"
+      "dictation"
+      "panels"
+      "capture.colors"
+      "capture.recording"
+      "capture.screenshots"
+      "mail.clients"
     ];
   }
   {
@@ -382,7 +411,7 @@ in
     outcome = {
       application =
         desktop.interface.fields.application.type
-        == cymenixos.linux.structures.applications.application;
+        == cymenixos.applications.structures.application;
       protocols = desktop.interface.fields.display_protocol.type.names;
     };
     expectation = {
@@ -412,12 +441,12 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a window rule tiles its window at a free position and keeps its opacity by default";
+    name = "a window rule tiles its window without centering it and keeps its opacity by default";
     outcome = head (fill { window_rules = [ { class = "kitty"; } ]; }).window_rules;
     expectation = {
       class = "kitty";
       arrangement = "tiled_window";
-      position = "free_position";
+      centering = false;
       opacity = null;
     };
   }
@@ -435,7 +464,22 @@ in
   }
   {
     name = "a window rule without its class misses a field";
-    outcome = errors { window_rules = [ { position = "centered_position"; } ]; };
+    outcome = errors { window_rules = [ { centering = true; } ]; };
     expectation = [ "field_absence" ];
+  }
+  {
+    name = "the interface of a desktop names no control protocol, which only a system knows";
+    outcome = desktop.interface.fields ? control_protocol;
+    expectation = false;
+  }
+  {
+    name = "a control protocol of the desktop is a known protocol, never any text";
+    outcome = map (protocol_error: protocol_error.variant) (
+      type.errors {
+        type = cymenixos.linux.structures.channels.desktop;
+        value.control_protocols = [ "sway_socket" ];
+      }
+    );
+    expectation = [ "type_mismatch" ];
   }
 ]

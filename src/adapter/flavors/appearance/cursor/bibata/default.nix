@@ -2,14 +2,12 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     ports
     structure
     type
     ;
   inherit (cymenixos.packages) bibata-cursors writeText;
   inherit (structure) field;
-  inherit (cymenixos.ports) preferences;
   icon_directories = [
     ".icons"
     ".local/share/icons"
@@ -18,7 +16,8 @@ in
 adapter {
   port = ports.flavors.appearance.cursor;
   name = "bibata";
-  receivers = [ preferences ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "home" ];
   settings = structure "bibata" {
     package = field type.derivation { default = bibata-cursors; };
     name = field type.text { default = "Bibata-Modern-Classic"; };
@@ -51,22 +50,27 @@ adapter {
         {
           name = "XCURSOR_THEME";
           value = name;
+          separator = null;
         }
         {
           name = "XCURSOR_SIZE";
           value = toString size;
+          separator = null;
         }
       ];
     in
     {
-      interface = { inherit name size package; };
-      contributions = [
-        (contribution preferences {
-          programs = [ package ];
-          files = map index_file icon_directories;
-          links = map theme_link icon_directories;
-          session = { inherit variables; };
-        })
-      ];
+      interface = {
+        inherit name size package;
+        session_variables = variables;
+        realization.home = [
+          {
+            programs = [ package ];
+            files = map index_file icon_directories;
+            links = map theme_link icon_directories;
+            session = { inherit variables; };
+          }
+        ];
+      };
     };
 }

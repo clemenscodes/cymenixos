@@ -23,5 +23,5 @@ port {
     appearance = field cymenixos.appearance.structures.exception { default = { }; };
     input = field cymenixos.input.structures.exception { default = { }; };
   };
-  interface = cymenixos.linux.structures.applications.tool_interface;
+  interface = cymenixos.applications.structures.tool_interface;
 }

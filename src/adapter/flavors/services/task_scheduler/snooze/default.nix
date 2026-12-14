@@ -1,11 +1,12 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  inherit (cymenixos.linux) field_values invocation_program;
   inherit (cymenixos)
     adapter
-    contribution
-    plan_file
     ports
     process
+    type
     ;
   inherit (cymenixos.packages) coreutils snooze;
   stamp_directory = "/run/snooze";
@@ -16,8 +17,9 @@ let
   period = time: if time.hour == null then "1h" else "1d";
   work =
     task:
-    plan_file.executable "task-${task.name}" {
-      steps = [ (process.step "stamp" (stamp_invocation task) { }) ];
+    invocation_program.executable {
+      name = "task-${task.name}";
+      invocations = [ (stamp_invocation task) ];
       handoff = task.invocation;
     };
   service =
@@ -41,39 +43,45 @@ let
         "-t"
         (stamp_path task)
         "--"
-        "${work task}"
+        (work task)
       ];
     };
-  stamp_step =
-    task: process.step "task_stamp ${task.name}" (stamp_invocation task) { };
 in
 adapter {
   port = ports.flavors.services.task_scheduler;
   name = "snooze";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.tasks = type.realizations "tasks" channels.tasks;
+  realizations = [
+    "services"
+    "root"
   ];
+  required_realizations = [ "root" ];
   implementation =
     {
       node,
-      contributions,
+      dependencies,
       ...
     }:
     let
-      received_tasks = contribution.values [ "tasks" ] contributions;
+      receptions = cymenixos.linux.offer_values dependencies.realizations.tasks;
+      received_tasks = field_values [ "tasks" ] receptions;
       tasks = node.tasks ++ received_tasks;
     in
     {
-      contributions = [
-        (contribution ports.flavors.startup.init {
-          services = map service tasks;
-          start_steps = map stamp_step tasks;
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ snooze ];
-          directories = [ { path = stamp_directory; } ];
-        })
-      ];
+      interface.realization = {
+        services = [
+          {
+            services = map service tasks;
+            phases.start = map stamp_invocation tasks;
+          }
+        ];
+        root = [
+          {
+            programs = [ snooze ];
+            directories = [ { path = stamp_directory; } ];
+          }
+        ];
+      };
     };
 }

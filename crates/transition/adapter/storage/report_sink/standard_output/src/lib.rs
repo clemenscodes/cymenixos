@@ -6,7 +6,7 @@ use domain_driven_design_core::port::Port;
 use std::io::Write as _;
 use transition_application::port::storage::report_sink;
 use transition_core_storage_loss::loss::Loss;
-use transition_core_storage_plan::plan_entry::PlanEntry;
+use transition_core_storage_report::report_entry::ReportEntry;
 
 const PROGRAM_NAME: &str = "cymenixos";
 
@@ -29,7 +29,7 @@ impl Port for ReportSink {}
 
 impl DrivenPort for ReportSink {}
 
-fn entry_line(entry: &PlanEntry) -> String {
+fn entry_line(entry: &ReportEntry) -> String {
     format!("{PROGRAM_NAME}: {entry}")
 }
 
@@ -46,7 +46,7 @@ fn text_line(text: &str) -> String {
 }
 
 impl report_sink::ReportSink for ReportSink {
-    fn record_entry(&self, entry: &PlanEntry) {
+    fn record_entry(&self, entry: &ReportEntry) {
         let line = entry_line(entry);
         writeln!(std::io::stdout(), "{line}").ok();
     }
@@ -74,17 +74,17 @@ mod tests {
     use transition_core_storage_loss::content::parts::ContentParts;
     use transition_core_storage_loss::format::Format;
     use transition_core_storage_loss::loss::parts::LossParts;
-    use transition_core_storage_plan::plan_entry::parts::PlanEntryParts;
-    use transition_core_storage_plan::subject::Subject;
+    use transition_core_storage_report::report_entry::parts::ReportEntryParts;
+    use transition_core_storage_report::subject::Subject;
 
     #[test]
     fn an_entry_is_its_report_and_its_subject() {
-        let parts = PlanEntryParts {
+        let parts = ReportEntryParts {
             subject: Subject::from("system/vault luks"),
             serial: Serial::from("cymenixos-target"),
             report: Report::Missing,
         };
-        let entry = PlanEntry::from(parts);
+        let entry = ReportEntry::from(parts);
 
         let line = entry_line(&entry);
 

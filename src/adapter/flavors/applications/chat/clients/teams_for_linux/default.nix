@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -11,13 +10,14 @@ let
   inherit (builtins) any attrValues toJSON;
   inherit (packages) lib teams-for-linux writeText;
   inherit (lib) optional optionalAttrs;
-  inherit (structure) field;
-  inherit (ports) preferences;
+  inherit (structure) field option_field;
   inherit (ports.flavors.applications.chat) clients;
-  inherit (clients.structures) command_line;
+  chromium_command_line =
+    cymenixos.tree.families."flavors/applications/chromium_runtime".command_line;
   inherit (ports.flavors.session) desktop;
   inherit (cymenixos.linux) applications;
-  chromium_arguments = applications.chromium_arguments { inherit packages; };
+  chromium_arguments =
+    cymenixos.tree.families."flavors/applications/chromium_runtime".arguments;
   argument_package = applications.argument_package { inherit packages; };
   command = "teams-for-linux";
   configuration_entry = configuration: {
@@ -30,9 +30,11 @@ let
     notifications != null || any panel_service_presence (attrValues panels);
   notification_configuration =
     notifications: service:
-    if notifications == "absence" then
+    if notifications == null then
+      { }
+    else if !notifications then
       { disableNotifications = true; }
-    else if notifications == "presence" && service then
+    else if service then
       { notificationMethod = "electron"; }
     else
       { };
@@ -40,15 +42,33 @@ in
 adapter {
   port = clients;
   name = "teams_for_linux";
-  receivers = [ preferences ];
-  dependencies.desktop = type.option (type.adapter desktop);
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    desktop = type.option (type.adapter desktop);
+    theme = type.option (type.adapter ports.flavors.appearance.theme);
+    region = type.option (type.adapter ports.flavors.region);
+    notifications = type.option (
+      type.adapter ports.flavors.session.desktop.notifications
+    );
+    panels = type.map (type.adapter ports.flavors.session.desktop.panel);
+  };
   settings = structure "teams_for_linux" {
+    appearance = field cymenixos.appearance.structures.exception {
+      default = { };
+    };
+    region = field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
+    notifications = option_field type.boolean;
     package = field type.derivation { default = teams-for-linux; };
-    command_line = field command_line { default = { }; };
+    command_line = field chromium_command_line { default = { }; };
   };
   implementation =
     {
-      node,
       settings,
       dependencies,
       ...
@@ -58,7 +78,7 @@ adapter {
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
-        exception = node.appearance.theme;
+        exception = settings.appearance.theme;
         path = [
           "appearance"
           "theme"
@@ -67,7 +87,7 @@ adapter {
       region_concern = cymenixos.concern {
         port = ports.flavors.region;
         interface = dependencies.region;
-        exception = node.region;
+        exception = settings.region;
         path = [ "region" ];
       };
       theme = theme_concern.value;
@@ -84,7 +104,7 @@ adapter {
         spellCheckerLanguages = [ region.language.tag ];
       };
       notification_set =
-        notification_configuration node.notifications
+        notification_configuration settings.notifications
           (service_presence {
             inherit (dependencies) notifications panels;
           });
@@ -101,15 +121,20 @@ adapter {
       errors = theme_concern.errors ++ region_concern.errors;
       interface.application = {
         inherit command;
-        desktop_entry = "teams-for-linux.desktop";
         media_types = [ "x-scheme-handler/msteams" ];
       };
-      contributions = [
-        (contribution preferences {
-          programs = [ package ];
-          files = configuration_entries;
-          persistence.directories = [ ".config/teams-for-linux" ];
-        })
-      ];
+      interface.realization = {
+        applications = {
+          inherit command;
+          desktop_entry = "teams-for-linux.desktop";
+        };
+        home = [
+          {
+            programs = [ package ];
+            files = configuration_entries;
+            persistence.directories = [ ".config/teams-for-linux" ];
+          }
+        ];
+      };
     };
 }

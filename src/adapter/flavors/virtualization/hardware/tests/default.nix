@@ -5,8 +5,8 @@ in
 [
   {
     name = "the virtual hardware is no requirement of a flavor";
-    outcome = hardware.presence.name;
-    expectation = "option";
+    outcome = hardware.adapters.name;
+    expectation = "list";
   }
   {
     name = "replacing the virtual hardware costs a reboot";

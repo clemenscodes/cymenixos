@@ -1,10 +1,12 @@
 { cymenixos, ... }:
 let
-  inherit (cymenixos) linux ports;
+  declarations =
+    cymenixos.tree.families."system/storage/pools/partitions/filesystem/declarations";
+  inherit (cymenixos) ports;
 in
-cymenixos.storage.file_system_adapter.partition {
+cymenixos.linux.place_devices.file_system_adapter.partition {
   port = ports.system.storage.pools.partitions.filesystem;
   inherit (ports.system) storage;
   name = "btrfs";
-  declaration = (linux.file_system_declarations { inherit cymenixos; }).btrfs;
+  declaration = declarations.btrfs;
 }

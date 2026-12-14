@@ -2,6 +2,7 @@
 let
   inherit (builtins)
     head
+    mapAttrs
     readFile
     replaceStrings
     split
@@ -26,25 +27,28 @@ let
   inherit (lib)
     concatMapStrings
     concatMapStringsSep
+    defaultTo
     optional
     optionalString
     ;
   inherit (cymenixos)
     adapter
-    contribution
-    plan_file
     ports
     process
     structure
     type
     ;
   inherit (structure) field;
+  inherit (cymenixos.linux) invocation_program;
   cups = cymenixos.packages.cups.out;
   cups-pk-helper = callPackage ./helper { };
-  browsing_texts = {
-    activity = "Yes";
-    inactivity = "No";
+  browsing_text = browsing: if browsing then "Yes" else "No";
+  fallback_addresses = {
+    server = [ "127.0.0.1:631" ];
+    clients = [ "127.0.0.1" ];
   };
+  fallback_browsing = true;
+  address_value = name: defaultTo fallback_addresses.${name};
   sharing_texts = {
     machine = "No";
     network = "Yes";
@@ -77,23 +81,18 @@ let
     runtimeInputs = [ coreutils ];
     text = readFile ./server_root.sh;
   };
-  server_root_step =
-    process.program_step "cups_server_root"
-      "${server_root_program}/bin/cups-server-root"
-      [ ]
-      [ "activation" ];
+  server_root_invocation =
+    process.invocation "${server_root_program}/bin/cups-server-root"
+      [ ];
   color_account = "colord";
   color_state = "/var/lib/colord";
-  color_state_step = process.step "color_state" (process.invocation
-    "${coreutils}/bin/install"
-    [
-      "--directory"
-      "--owner=${color_account}"
-      "--mode=0755"
-      color_state
-      "${color_state}/icc"
-    ]
-  ) { predecessors = [ "activation" ]; };
+  color_state_invocation = process.invocation "${coreutils}/bin/install" [
+    "--directory"
+    "--owner=${color_account}"
+    "--mode=0755"
+    color_state
+    "${color_state}/icc"
+  ];
   color_invocation = process.invocation "${util-linux}/bin/setpriv" [
     "--reuid=${color_account}"
     "--regid=${color_account}"
@@ -101,28 +100,13 @@ let
     "--"
     "${colord}/libexec/colord"
   ];
-  color_presence = writeShellApplication {
-    name = "color-manager-presence";
-    runtimeInputs = [ cymenixos.packages.dbus ];
-    text = ''
-      owner_reply=$(dbus-send --system --print-reply --dest=org.freedesktop.DBus \
-        /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner \
-        string:org.freedesktop.ColorManager)
-      case "$owner_reply" in
-        *"boolean true"*) exit 0 ;;
-      esac
-      exit 1
-    '';
+  color_readiness = {
+    variant = "bus_name";
+    bus_name = "org.freedesktop.ColorManager";
   };
   presence_retry = {
     interval.milliseconds = 100;
     time_bound.milliseconds = 10000;
-  };
-  color_check =
-    process.invocation "${color_presence}/bin/color-manager-presence"
-      [ ];
-  color_step = process.step "color_manager" color_check {
-    retry = presence_retry;
   };
   server_invocation = process.invocation "${cups}/sbin/cupsd" [
     "-f"
@@ -131,40 +115,37 @@ let
     "-s"
     "/etc/cups/cups-files.conf"
   ];
-  server_plan = plan_file.executable "cups-start" {
-    steps = [ color_step ];
-    handoff = server_invocation;
-    rescue = server_invocation;
-  };
   socket_check = process.invocation "${coreutils}/bin/test" [
     "-S"
     "/run/cups/cups.sock"
   ];
-  socket_step = process.step "server_socket" socket_check {
+  socket_wait = socket_check // {
     retry = presence_retry;
   };
   helper_program = "${cups-pk-helper}/libexec/cups-pk-helper-mechanism";
-  helper_plan = plan_file.executable "cups-pk-helper-start" {
-    steps = [ socket_step ];
+  helper_start_program = invocation_program.executable {
+    name = "cups-pk-helper-start";
+    invocations = [ socket_wait ];
     handoff = process.invocation helper_program [ ];
   };
   server_services = [
     {
       name = "cups";
       log.name = "cups";
-      invocation = process.invocation "${server_plan}" [ ];
+      invocation = server_invocation;
       dependencies = [ ports.flavors.services.message_bus ];
     }
     {
       name = "colord";
       log.name = "colord";
       invocation = color_invocation;
+      readiness = color_readiness;
       dependencies = [ ports.flavors.services.message_bus ];
     }
     {
       name = "cups-pk-helper";
       log.name = "cups-pk-helper";
-      invocation = process.invocation "${helper_plan}" [ ];
+      invocation = process.invocation helper_start_program [ ];
       dependencies = [ ports.flavors.services.message_bus ];
     }
   ];
@@ -186,38 +167,54 @@ let
     "@cups_programs@"
     "@cups@"
   ];
-  firewall_states = type.enumeration [
-    "closure"
-    "opening"
-  ];
+  firewall = structure "cups firewall" {
+    opening = field type.boolean { default = false; };
+  };
   firewall_opening = {
     protocol = "transmission_control_protocol";
     port = 631;
+  };
+  process_probe = cymenixos.linux.probe {
+    name = "cups";
+    expectation = "cupsd running";
+    text = "pgrep --quiet --full cupsd";
   };
 in
 adapter {
   port = ports.flavors.hardware.peripherals.printing;
   name = "cups";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.services.message_bus
-    ports.flavors.hardware.devices
-    ports.flavors.security.authentication.stack
-    ports.flavors.security.authorization
-    ports.flavors.startup.kernel
-    ports.flavors.network.protection.firewall
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "probes"
+    "firewall"
+    "services"
+    "bus"
+    "devices"
+    "authentication"
+    "authorization"
+    "drivers"
+    "root"
+  ];
+  required_realizations = [
+    "bus"
+    "authentication"
+    "authorization"
+    "root"
   ];
   dependencies = {
     service_discovery = type.option (
       type.adapter ports.flavors.network.names.discovery
     );
+    locale = type.option (type.adapter ports.flavors.identity.locale);
   };
   settings = structure "cups" {
     drivers = field (type.list type.derivation) {
       default = [ hplip ];
     };
-    firewall = field firewall_states { default = "closure"; };
+    firewall = field firewall { default = { }; };
+    locale = field (type.option cymenixos.region.structures.locale_exception) {
+      default = { };
+    };
   };
   implementation =
     {
@@ -228,11 +225,12 @@ adapter {
     }:
     let
       inherit (settings) drivers;
-      inherit (node) addresses;
+      addresses = mapAttrs address_value node.addresses;
+      browsing = defaultTo fallback_browsing node.browsing;
       locale_concern = cymenixos.concern {
         port = ports.flavors.identity.locale;
         interface = dependencies.locale;
-        exception = node.locale;
+        exception = settings.locale;
         path = [ "locale" ];
       };
       locale = locale_concern.value;
@@ -266,7 +264,7 @@ adapter {
 
         DefaultShared ${sharing_texts.${node.default_sharing}}
 
-        Browsing ${browsing_texts.${node.browsing}}
+        Browsing ${browsing_text browsing}
 
         ${locale_text}WebInterface Yes
 
@@ -330,7 +328,7 @@ adapter {
       };
       discovery_services = optional printer_discovery discovery_service;
       services = server_services ++ discovery_services;
-      firewall_presence = settings.firewall == "opening";
+      firewall_presence = settings.firewall.opening;
       openings = optional firewall_presence firewall_opening;
       state_directories = [
         { path = "/var/lib/cups"; }
@@ -341,73 +339,77 @@ adapter {
     in
     {
       inherit (locale_concern) errors;
-      contributions = [
-        (contribution ports.flavors.network.protection.firewall {
-          inherit openings;
-        })
-        (contribution ports.flavors.startup.init { inherit services; })
-        (contribution ports.flavors.services.message_bus {
-          providers = [
-            cups
-            cups-pk-helper
-            colord
-          ];
-        })
-        (contribution ports.flavors.hardware.devices {
-          rules.derivations = drivers;
-        })
-        (contribution ports.flavors.security.authentication.stack {
-          services = [
-            {
-              name = "cups";
-              session = null;
-            }
-          ];
-        })
-        (contribution ports.flavors.security.authorization {
-          providers = [
-            cups-pk-helper
-            colord
-          ];
-        })
-        (contribution ports.flavors.startup.kernel {
-          modules.refusals = [ "usblp" ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [
-            cups
-            cups_programs
-            cups-pk-helper
-          ]
-          ++ discovery_packages;
-          service_accounts = [
-            {
-              name = "cups";
-              groups = [ "lp" ];
-            }
-            {
-              name = color_account;
-              home = color_state;
-            }
-          ];
-          session_variables = [
-            {
-              name = "CUPS_DATADIR";
-              value = "${cups_programs}/share/cups";
-            }
-          ];
-          configuration_files = [
-            {
-              path = "/etc/cups";
-              source = "${configuration_tree}/etc/cups";
-            }
-          ];
-          directories = state_directories;
-          steps.transition = [
-            server_root_step
-            color_state_step
-          ];
-        })
-      ];
+      interface.realization = {
+        probes = [ { probes = [ process_probe ]; } ];
+        firewall = [ { inherit openings; } ];
+        services = [ { inherit services; } ];
+        bus = [
+          {
+            providers = [
+              cups
+              cups-pk-helper
+              colord
+            ];
+          }
+        ];
+        devices = [ { rules.derivations = drivers; } ];
+        authentication = [
+          {
+            services = [
+              {
+                name = "cups";
+                purpose = "confirmation";
+                session = null;
+              }
+            ];
+          }
+        ];
+        authorization = [
+          {
+            providers = [
+              cups-pk-helper
+              colord
+            ];
+          }
+        ];
+        drivers = [ { modules.refusals = [ "usblp" ]; } ];
+        root = [
+          {
+            programs = [
+              cups
+              cups_programs
+              cups-pk-helper
+            ]
+            ++ discovery_packages;
+            service_accounts = [
+              {
+                name = "cups";
+                groups = [ "lp" ];
+              }
+              {
+                name = color_account;
+                home = color_state;
+              }
+            ];
+            session_variables = [
+              {
+                name = "CUPS_DATADIR";
+                value = "${cups_programs}/share/cups";
+              }
+            ];
+            configuration_files = [
+              {
+                path = "/etc/cups";
+                source = "${configuration_tree}/etc/cups";
+              }
+            ];
+            directories = state_directories;
+            phases.transition = [
+              server_root_invocation
+              color_state_invocation
+            ];
+          }
+        ];
+      };
     };
 }

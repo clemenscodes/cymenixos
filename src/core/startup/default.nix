@@ -2,18 +2,29 @@
 let
   inherit (module_system) structure type;
   inherit (structure) field list_field;
-  inherit (process.structures) step;
+  inherit (process.structures) invocation;
   early_modules = structure "early modules" {
     start = list_field type.text;
     demand = list_field type.text;
   };
-  early_steps = structure "early steps" {
-    console = list_field step;
-    block_device = list_field step;
-    resumption = list_field step;
-    root = list_field step;
-    devices = list_field step;
-    completion = list_field step;
+  block_device_work = structure "block device work" {
+    place = list_field type.text;
+    stage = field (type.enumeration [
+      "presence"
+      "opening"
+      "assembly"
+    ]) { };
+    invocations = list_field invocation;
+  };
+  early_phases = structure "early phases" {
+    console = list_field invocation;
+    devices = list_field invocation;
+    block_device = list_field block_device_work;
+    resumption = list_field invocation;
+    root = list_field invocation;
+    mounts = list_field invocation;
+    persistence = list_field invocation;
+    completion = list_field invocation;
   };
   early_file = structure "early file" {
     path = field type.text { };
@@ -21,7 +32,7 @@ let
   };
   early_work = structure "early work" {
     modules = field early_modules { default = { }; };
-    steps = field early_steps { default = { }; };
+    phases = field early_phases { default = { }; };
     contents = list_field type.text;
     files = list_field early_file;
     prepended_archives = list_field type.text;
@@ -34,10 +45,25 @@ let
     ]) { };
     value = field type.text { };
   };
+  early_kernel = structure "early kernel" {
+    options = list_field type.text;
+    integrations = list_field type.text;
+    inputs = list_field type.derivation;
+  };
+  early_layer = structure "early layer" {
+    opening = field type.text { };
+    closing = field (type.option type.text) { default = null; };
+    programs = list_field type.text;
+    kernel = field early_kernel { default = { }; };
+  };
+  measured_program = structure "measured program" {
+    sealing = field type.text { };
+    verification = field (type.option type.text) { default = null; };
+  };
   boot_file_system = structure "boot file system" {
     mount_point = field type.text { };
     root = field type.text { default = ""; };
-    mount_plan = field (type.enumeration [
+    mount_stage = field (type.enumeration [
       "start"
       "initramfs"
     ]) { default = "start"; };
@@ -47,11 +73,13 @@ let
     entries = field (type.map type.text) { default = { }; };
     boot_device = field (type.option type.text) { default = null; };
     identity = field (type.option file_system_identity) { default = null; };
+    layers = list_field early_layer;
+    early_mount = field (type.option early_layer) { default = null; };
   };
   boot_work = structure "boot work" {
     early_files = list_field early_file;
     growths = list_field type.text;
-    measured_programs = list_field type.text;
+    measured_programs = list_field measured_program;
     firmware_entries = list_field type.text;
     file_systems = list_field boot_file_system;
   };
@@ -70,14 +98,21 @@ let
     modules = field module_work { default = { }; };
     tunables = field (type.map type.text) { default = { }; };
   };
+  kernel_marker = module_system.marker "startup.kernel";
 in
 {
+  inherit kernel_marker;
   structures = {
     work = {
       early = early_work;
       boot = boot_work;
       kernel = kernel_work;
     };
-    inherit early_file;
+    inherit
+      early_file
+      early_kernel
+      early_layer
+      block_device_work
+      ;
   };
 }

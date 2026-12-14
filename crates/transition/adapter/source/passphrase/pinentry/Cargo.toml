@@ -1,0 +1,12 @@
+[package]
+name = "transition_adapter_source_passphrase_pinentry"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+rustix.workspace = true
+transition_application.workspace = true
+
+[lints]
+workspace = true

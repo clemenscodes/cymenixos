@@ -1,6 +1,9 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling packages;
+  inherit (cymenixos) filling packages;
   inherit (builtins)
     filter
     head
@@ -14,7 +17,6 @@ let
     weechat-go
     multiline
     ;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names;
   client_node = cymenixos.tree.nodes."flavors/applications/chat/clients";
   adapter = client_node.adapters.weechat;
@@ -28,28 +30,31 @@ let
       key = "chat.clients.adapters.weechat";
     };
   default_assembly = client { };
-  inherit (default_assembly) contributions interface;
+  inherit (default_assembly) interface;
+  homes = default_assembly.realization.home;
   session_settings.session.name = "weechat-screen";
-  session_contributions = (client session_settings).contributions;
-  login_services = contribution.values [
+  session_homes = (client session_settings).realization.home;
+  login_services = cymenixos.linux.field_values [
     "session"
     "services"
     "login"
   ];
-  service = head (login_services session_contributions);
+  service = head (login_services session_homes);
   argument_text = argument: argument.text;
   program =
     settings:
-    head (contribution.values [ "programs" ] (client settings).contributions);
+    head (
+      cymenixos.linux.field_values [ "programs" ] (client settings).realization.home
+    );
   program_path = settings: toString (program settings);
   command_presence = command: isString command && command != "";
   regional_client =
-    node:
+    settings:
     instance {
       applications.chat.clients = {
         adapter = [ "weechat" ];
-      }
-      // node;
+        adapters.weechat = settings;
+      };
       flavor.region = {
         adapter = "glibc";
         language = "de_DE.UTF-8";
@@ -62,7 +67,8 @@ let
     let
       launcher =
         head
-          (head (contribution.values [ "programs" ] assembly.contributions)).paths;
+          (head (cymenixos.linux.field_values [ "programs" ] assembly.realization.home))
+          .paths;
       run_command = head (match ".*--run-command '([^']*)'.*" launcher.text);
     in
     filter command_presence (split ";" run_command);
@@ -82,7 +88,7 @@ in
   }
   {
     name = "weechat installs weechat alone for its user by default";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "weechat-bin-env" ];
   }
   {
@@ -123,7 +129,7 @@ in
   {
     name = "an absence of the region in its exception keeps the time of weechat";
     outcome = launcher_commands (regional_client {
-      region.presence = "absence";
+      region = null;
     });
     expectation = [ ];
   }
@@ -131,7 +137,7 @@ in
     name = "weechat starts no session by default";
     outcome = {
       name = filled_settings.session.name;
-      services = login_services contributions;
+      services = login_services homes;
     };
     expectation = {
       name = null;
@@ -143,7 +149,7 @@ in
     outcome = {
       inherit (service) name;
       arguments = map argument_text service.invocation.arguments;
-      programs = program_names session_contributions;
+      programs = program_names session_homes;
     };
     expectation = {
       name = "weechat";
@@ -162,10 +168,10 @@ in
   }
   {
     name = "weechat keeps its configuration and its data";
-    outcome = contribution.values [
+    outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] contributions;
+    ] homes;
     expectation = [
       ".config/weechat"
       ".local/share/weechat"
@@ -174,14 +180,26 @@ in
   {
     name = "weechat names its command, its desktop entry and the links of IRC";
     outcome = interface;
-    expectation.application = {
-      command = "weechat";
-      desktop_entry = "weechat.desktop";
-      window_class = null;
-      media_types = [
-        "x-scheme-handler/irc"
-        "x-scheme-handler/ircs"
-      ];
+    expectation = {
+      aliases = { };
+      application = {
+        command = "weechat";
+        media_types = [
+          "x-scheme-handler/irc"
+          "x-scheme-handler/ircs"
+        ];
+      };
     };
+  }
+  {
+    name = "weechat offers Linux its desktop entry";
+    outcome = default_assembly.realization.applications;
+    expectation = [
+      {
+        command = "weechat";
+        desktop_entry = "weechat.desktop";
+        window_class = null;
+      }
+    ];
   }
 ]

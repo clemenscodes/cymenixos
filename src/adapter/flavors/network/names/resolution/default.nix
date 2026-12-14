@@ -8,6 +8,10 @@ let
     structure
     type
     ;
+  record = structure "resolution record" {
+    addition = structure.field type.text { };
+    removal = structure.field type.text { };
+  };
 in
 port {
   adapters = cardinality.optional;
@@ -17,6 +21,6 @@ port {
     nameservers = structure.list_field type.text;
   };
   interface = structure "resolution interface" {
-    record_program = structure.field type.text { };
+    record = structure.field record { };
   };
 }

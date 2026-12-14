@@ -5,8 +5,9 @@ every program that picks the color of a point of the screen, side by side, which
 by name in `adapter`, such as `adapter = [ "hyprpicker" ];`, with the settings of each under
 `adapters.<name>`.
 
-Its settings state what a person decides about a picked color, whatever program picks it: the
+Its settings state what an account decides about a picked color, whatever program picks it: the
 `picking` of its `chords`, the chord of the desktop that starts the picker, with its `modifiers`
 and its `key`, or none, the default; the `format` of the color, `hex`, the default, `rgb`, `hsl`,
-`hsv` or `cmyk`; and its `clipboard`, `clipboard_presence`, which copies the color into the
-clipboard, or `clipboard_absence`, the default.
+`hsv` or `cmyk`; and its `clipboard`, a boolean, whose `true` copies the color into the
+clipboard, `false` by default. Its interface offers the `key_bindings` of its
+chords, which the desktop reads.

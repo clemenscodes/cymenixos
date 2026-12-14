@@ -1,14 +1,16 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos)
-    contribution
     filling
     packages
     type
     ;
   inherit (builtins)
-    attrNames
     baseNameOf
+    concatMap
     filter
     head
     match
@@ -16,19 +18,20 @@ let
     replaceStrings
     ;
   inherit (packages)
-    card_pinentry
     lib
     writeShellApplication
     writeText
     ;
-  inherit (lib) getExe;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
+  inherit (lib) drop getExe;
+  card_pinentry = import ../card_pinentry {
+    inherit packages;
+    identifier_variables = [ ];
+  };
   inherit (fixture)
     entry_paths
     file_source
-    implementation_values
     program_names
-    shell_work
+    shell_languages
     ;
   agent_node = cymenixos.tree.nodes."flavors/applications/keys/agent";
   inherit (agent_node.adapters) gnupg;
@@ -46,37 +49,35 @@ let
     fixture.instance {
       applications = applications // {
         keys.agent = {
-          adapter = "gnupg";
+          adapter = [ "gnupg" ];
         }
         // agent;
       };
-      key = "keys.agent";
+      key = "keys.agent.adapters.gnupg";
       inherit alice user;
     };
   default_instance = agent_instance { };
-  inherit (default_instance) contributions;
+  homes = default_instance.realization.home;
   home_values =
-    path: role_instance: contribution.values path role_instance.contributions;
+    path: role_instance:
+    cymenixos.linux.field_values path role_instance.realization.home;
   service_name = service: service.name;
   service_names =
     role_instance:
     map service_name (home_values [ "session" "services" "login" ] role_instance);
-  step_summary = step: { inherit (step) name predecessors; };
-  step_name = step: step.name;
-  step_summaries =
+  argument_text = argument: argument.text;
+  invocation_options =
+    invocation: drop 5 (map argument_text invocation.arguments);
+  activation_options =
     role_instance:
-    map step_summary (home_values [ "activation" "steps" ] role_instance);
+    map invocation_options (home_values [ "activation" ] role_instance);
   first_arguments =
     role_instance:
-    let
-      step = head (home_values [ "activation" "steps" ] role_instance);
-      argument_text = argument: argument.text;
-    in
-    map argument_text step.invocation.arguments;
+    map argument_text (head (home_values [ "activation" ] role_instance)).arguments;
   private_presence = directory: directory.mode == "0700";
   private_paths =
     let
-      directories = contribution.values [ "directories" ] contributions;
+      directories = cymenixos.linux.field_values [ "directories" ] homes;
       private_directories = filter private_presence directories;
       directory_path = directory: directory.path;
     in
@@ -129,7 +130,6 @@ let
       settings_value ? { },
       node_value ? { },
       smart_card ? null,
-      authentication ? null,
     }:
     gnupg.implementation {
       node = filling {
@@ -144,11 +144,14 @@ let
         adapter = "gnupg";
         user = "alice";
       };
-      dependencies = { inherit smart_card authentication; };
+      dependencies = {
+        inherit smart_card;
+        realizations.elevation = [ ];
+      };
     };
   implementation_files =
     path: arguments:
-    file_source path (implementation_values (implementation_outcome arguments));
+    file_source path (implementation_outcome arguments).interface.realization.home;
   card_file = arguments: implementation_files ".gnupg/scdaemon.conf" arguments;
   scdaemon_file = text: "${writeText "scdaemon.conf" text}";
   shared_card.access = "shared_daemon";
@@ -158,7 +161,6 @@ let
   '';
   agent_prompt_source =
     arguments: implementation_files ".gnupg/gpg-agent.conf" arguments;
-  session_prompt = packages.pinentry-qt;
   forwarded_signing_pattern = "/nix/store/[a-z0-9]{32}-gpg-signature/bin/gpg-signature";
   directory_arguments =
     let
@@ -169,6 +171,11 @@ let
       argument_text = argument: argument.text;
     in
     map argument_text directory_service.invocation.arguments;
+  wrapper_hooks =
+    package:
+    filter (name: match ".*(make-.*wrapper-hook|wrap-.*hook).*" name != null) (
+      map (input: input.name or "") (package.nativeBuildInputs or [ ])
+    );
 in
 [
   {
@@ -178,12 +185,12 @@ in
   }
   {
     name = "gnupg installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "gnupg" ];
   }
   {
     name = "gnupg places the configuration of its agent and its card daemon";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [
       ".gnupg/gpg-agent.conf"
       ".gnupg/scdaemon.conf"
@@ -196,16 +203,13 @@ in
   }
   {
     name = "the machine keeps the directory of gnupg across starts";
-    outcome = contribution.values [ "persistence" "directories" ] contributions;
+    outcome = cymenixos.linux.field_values [ "persistence" "directories" ] homes;
     expectation = [ ".gnupg" ];
   }
   {
-    name = "gnupg starts its agent and the learning of its cards with the first login of its user";
+    name = "gnupg starts its agent with the first login of its user";
     outcome = service_names default_instance;
-    expectation = [
-      "gpg_agent"
-      "gpg_card_learning"
-    ];
+    expectation = [ "gpg_agent" ];
   }
   {
     name =
@@ -233,8 +237,45 @@ in
   }
   {
     name = "gnupg initializes zsh in the body of its initialization";
-    outcome = attrNames (shell_work contributions).initialization.body;
-    expectation = [ "zsh" ];
+    outcome = concatMap (
+      work: shell_languages work.initialization.body
+    ) default_instance.realization.shell;
+    expectation = [ "z_shell" ];
+  }
+  {
+    name = "gnupg asks every shell to set GPG_TTY to its terminal, a shell it may lack";
+    outcome = map (
+      shells: shells.terminal_variables
+    ) default_instance.realization.shells;
+    expectation = [ [ "GPG_TTY" ] ];
+  }
+  {
+    name = "gnupg hands the command of its machine its card pinentry as PINENTRY_PROGRAM";
+    outcome = map (variable: {
+      inherit (variable) name;
+      program = baseNameOf variable.value;
+    }) (head default_instance.realization.root).command.variables;
+    expectation = [
+      {
+        name = "PINENTRY_PROGRAM";
+        program = "card-pinentry";
+      }
+    ];
+  }
+  {
+    name = "gnupg learns every arriving token and asks its PIN through its card pinentry";
+    outcome =
+      let
+        token_work = head default_instance.realization.tokens;
+      in
+      {
+        arrival = map baseNameOf token_work.arrival.programs;
+        prompts = map baseNameOf token_work.passphrase.prompts;
+      };
+    expectation = {
+      arrival = [ "gpg-card-learning" ];
+      prompts = [ "card-pinentry" ];
+    };
   }
   {
     name = "the card daemon of gnupg follows the smart card of the flavor by default";
@@ -255,7 +296,7 @@ in
     name = "the card daemon of gnupg reaches the cards on its own where the node declines them";
     outcome = card_file {
       smart_card = shared_card;
-      node_value.smart_card.presence = "absence";
+      node_value.smart_card = null;
     };
     expectation = scdaemon_file "";
   }
@@ -268,16 +309,8 @@ in
     expectation = scdaemon_file "disable-ccid\n";
   }
   {
-    name = "gnupg requests the passphrase through the prompt of the authentication agent";
+    name = "a stated prompt of gnupg wins over pinentry-curses";
     outcome = agent_prompt_source {
-      authentication.passphrase_prompt = session_prompt;
-    };
-    expectation = agent_file session_prompt;
-  }
-  {
-    name = "a stated prompt of gnupg wins over the prompt of the authentication agent";
-    outcome = agent_prompt_source {
-      authentication.passphrase_prompt = session_prompt;
       settings_value.passphrase.prompt = packages.pinentry-tty;
     };
     expectation = agent_file packages.pinentry-tty;
@@ -293,44 +326,35 @@ in
       + "beside every forwarded agent";
     outcome = {
       sources = map agent_source [
-        contributions
-        prompt_instance.contributions
+        homes
+        prompt_instance.realization.home
       ];
-      presence = prompt_line != null;
+      prompt_presence = prompt_line != null;
     };
     expectation = {
       sources = map agent_file [
         packages.pinentry-curses
         packages.pinentry-tty
       ];
-      presence = true;
+      prompt_presence = true;
     };
   }
   {
-    name = "gnupg without a trusted key runs no step";
-    outcome = step_summaries default_instance;
+    name = "gnupg without a trusted key runs no invocation";
+    outcome = activation_options default_instance;
     expectation = [ ];
   }
   {
     name = "a trusted key is imported, then the trust is imported and checked";
-    outcome = step_summaries trust_instance;
+    outcome = map head (activation_options trust_instance);
     expectation = [
-      {
-        name = "gnupg_key_abcd1234";
-        predecessors = [ ];
-      }
-      {
-        name = "gnupg_ownertrust";
-        predecessors = [ "gnupg_key_abcd1234" ];
-      }
-      {
-        name = "gnupg_trust_database";
-        predecessors = [ "gnupg_ownertrust" ];
-      }
+      "--import"
+      "--import-ownertrust"
+      "--yes"
     ];
   }
   {
-    name = "every step of gnupg works in the directory of its user";
+    name = "every invocation of gnupg works in the directory of its user";
     outcome = {
       alice = first_arguments trust_instance;
       bob = first_arguments (agent_instance {
@@ -368,16 +392,14 @@ in
         };
       in
       {
-        alice = map step_name (
-          home_values [ "activation" "steps" ] (agent_instance alice_trust)
-        );
-        bob = step_summaries (agent_instance (alice_trust // { user = "bob"; }));
+        alice = map head (activation_options (agent_instance alice_trust));
+        bob = activation_options (agent_instance (alice_trust // { user = "bob"; }));
       };
     expectation = {
       alice = [
-        "gnupg_key_abcd1234"
-        "gnupg_ownertrust"
-        "gnupg_trust_database"
+        "--import"
+        "--import-ownertrust"
+        "--yes"
       ];
       bob = [ ];
     };
@@ -396,7 +418,7 @@ in
     name = "the interface of gnupg states its socket and the directory of forwarded agents";
     outcome = default_instance.interface.sockets;
     expectation = {
-      local = "gnupg/S.gpg-agent";
+      local_path = "gnupg/S.gpg-agent";
       forwarding_directory = "gnupg-remote";
     };
   }
@@ -409,7 +431,6 @@ in
     expectation = {
       services = [
         "gpg_agent"
-        "gpg_card_learning"
         "gpg_forwarded_directories"
       ];
       arguments = [
@@ -421,6 +442,23 @@ in
   {
     name = "gnupg with forwarded agents signs through the agent whose card is touched first";
     outcome = match forwarded_signing_pattern forwarded_instance.interface.programs.signature;
+    expectation = [ ];
+  }
+  {
+    name = "gnupg offers the check of a machine the probe of its agent";
+    outcome = map (stated_probe: {
+      inherit (stated_probe) name expectation;
+    }) (cymenixos.linux.field_values [ "probes" ] homes);
+    expectation = [
+      {
+        name = "key_agent";
+        expectation = "gpg-agent running for alice";
+      }
+    ];
+  }
+  {
+    name = "gpg-agent runs under its own name, which nixpkgs wraps in no program";
+    outcome = wrapper_hooks cymenixos.packages.gnupg;
     expectation = [ ];
   }
 ]

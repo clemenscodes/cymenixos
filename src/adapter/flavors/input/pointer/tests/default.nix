@@ -23,8 +23,8 @@ in
 [
   {
     name = "the pointer of a flavor is an option";
-    outcome = pointer.presence.name;
-    expectation = "option";
+    outcome = pointer.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the adapter of the pointer costs an activation";
@@ -41,7 +41,7 @@ in
     outcome = filled_settings;
     expectation = {
       acceleration = null;
-      scrolling = null;
+      natural_scrolling = null;
       tapping = null;
       handedness = null;
       typing.suppression = null;
@@ -52,17 +52,17 @@ in
   {
     name = "tapping, the left hand, typing, the middle button and clicks conform";
     outcome = errors pointer.settings {
-      tapping = "presence";
+      tapping = true;
       handedness = "left_hand";
-      typing.suppression = "absence";
-      middle_button.emulation = "presence";
+      typing.suppression = false;
+      middle_button.emulation = true;
       click.method = "finger_count";
     };
     expectation = [ ];
   }
   {
-    name = "tapping is a presence or an absence, never a boolean";
-    outcome = errors pointer.settings { tapping = true; };
+    name = "tapping is a boolean, never a text";
+    outcome = errors pointer.settings { tapping = "presence"; };
     expectation = [ "type_mismatch" ];
   }
   {
@@ -79,7 +79,7 @@ in
     name = "a flat profile and natural scrolling conform";
     outcome = errors pointer.settings {
       acceleration = "flat_profile";
-      scrolling = "natural_scrolling";
+      natural_scrolling = true;
     };
     expectation = [ ];
   }
@@ -89,12 +89,12 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the direction of scrolling is a kind of scrolling, never a boolean";
-    outcome = errors pointer.settings { scrolling = true; };
+    name = "the natural scrolling is a boolean, never a kind of scrolling";
+    outcome = errors pointer.settings { natural_scrolling = "natural_scrolling"; };
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "the interface of a pointer without its scrolling misses a field";
+    name = "the interface of a pointer without its natural scrolling misses a field";
     outcome = errors pointer.interface {
       acceleration = null;
       tapping = null;

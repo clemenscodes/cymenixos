@@ -20,15 +20,17 @@ let
 in
 [
   {
-    name = "the firmware belongs to the factors and reaches no receiver";
+    name =
+      "the firmware belongs to the factors and offers its emulated form in the channel"
+      + " emulation alone";
     outcome = {
       port = firmware.port.key;
-      inherit (firmware) name receivers;
+      inherit (firmware) name realizations;
     };
     expectation = {
       port = "system.storage.unlocking.factors.(factor)";
       name = "firmware";
-      receivers = [ ];
+      realizations = [ "emulation" ];
     };
   }
   {
@@ -43,12 +45,23 @@ in
   }
   {
     name = "the key of the firmware is the image it reads, without a path";
-    outcome = (outcome "/dev/mtd1").interface;
-    expectation.key = {
+    outcome = (outcome "/dev/mtd1").interface.key;
+    expectation = {
       origin = "firmware";
       path = null;
       source = "/dev/mtd1";
       modules = [ "spi_intel_pci" ];
     };
+  }
+  {
+    name = "the kernel of an early image builds in the driver of the flash it reads";
+    outcome = (outcome "/dev/mtd0").interface.kernel;
+    expectation.options = [
+      "MTD"
+      "MTD_SPI_NOR"
+      "SPI"
+      "SPI_INTEL_PCI"
+      "SPI_MEM"
+    ];
   }
 ]

@@ -7,7 +7,7 @@
   util-linux,
 }:
 let
-  inherit (process) program_step;
+  inherit (process) invocation;
   termination_text = ''
     ${busybox}/bin/busybox killall5 -15
     ${busybox}/bin/busybox sleep ${termination_delay}
@@ -31,52 +31,28 @@ let
     fi
   '';
 in
-{
-  steps = [
-    (program_step "process_termination" "${busybox}/bin/busybox"
-      [
-        "sh"
-        "-c"
-        termination_text
-      ]
-      [ ]
-    )
-    (program_step "swap_release" "${util-linux}/bin/swapoff"
-      [ "--all" ]
-      [
-        "process_termination"
-      ]
-    )
-    (program_step "disk_synchronization" "${coreutils}/bin/sync"
-      [ ]
-      [
-        "swap_release"
-      ]
-    )
-    (program_step "file_system_release" "${util-linux}/bin/umount"
-      [
-        "--all"
-        "--read-only"
-        "--types"
-        "nooverlay"
-      ]
-      [ "disk_synchronization" ]
-    )
-    (program_step "root_protection" "${busybox}/bin/busybox"
-      [
-        "sh"
-        "-c"
-        protection_text
-      ]
-      [ "file_system_release" ]
-    )
-    (program_step "kexec_start" "${busybox}/bin/busybox"
-      [
-        "sh"
-        "-c"
-        kexec_text
-      ]
-      [ "root_protection" ]
-    )
-  ];
-}
+[
+  (invocation "${busybox}/bin/busybox" [
+    "sh"
+    "-c"
+    termination_text
+  ])
+  (invocation "${util-linux}/bin/swapoff" [ "--all" ])
+  (invocation "${coreutils}/bin/sync" [ ])
+  (invocation "${util-linux}/bin/umount" [
+    "--all"
+    "--read-only"
+    "--types"
+    "nooverlay,proc,sysfs,devtmpfs,devpts"
+  ])
+  (invocation "${busybox}/bin/busybox" [
+    "sh"
+    "-c"
+    protection_text
+  ])
+  (invocation "${busybox}/bin/busybox" [
+    "sh"
+    "-c"
+    kexec_text
+  ])
+]

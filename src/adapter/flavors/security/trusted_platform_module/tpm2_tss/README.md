@@ -18,4 +18,16 @@ files of the profiles of the package, the resource manager, the key store of the
 `/var/lib/tpm2-tss/system/keystore`, the key store of every account below its home, and the
 event log in `/run/tpm2-tss/eventlog`. Both directories of the system are directories of the
 hierarchy that belong to root: every account reads them, which is all the feature API needs to
-start, and only root writes them, such as when it provisions the module.
+start, and only root writes them, such as when it provisions the module. The adapter offers its
+programs, files, directories and variables as its realization in the channel `root` of the
+interface `linux`.
+
+Its interface offers the sealing and the unsealing of the port. The part `prediction` predicts
+the PCRs 4 and 9 of every start, the part `sealing`, `measurement-sealing`, seals a file into the
+indexes of NV from the first index it receives, one per predicted start for the first eight, with
+the policy of those PCRs, and the part `verification` compares the prediction of the current start
+with the PCRs of the module. The part `unsealing`, `measurement-unsealing`, runs in the initramfs
+and releases the secret of the current start, and restarts a start of the firmware that the module
+releases nothing for once through the bootloader. The initramfs of a consumer contains that
+program, `tpm2` of tpm2-tools and the device transmission of tpm2-tss, and loads efivarfs on
+demand.

@@ -1,12 +1,15 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
   inherit (cymenixos)
-    contribution
     filling
     packages
     type
     ;
   inherit (builtins)
+    filter
     fromJSON
     length
     readFile
@@ -17,10 +20,8 @@ let
   inherit (lib) const genAttrs recursiveUpdate;
   inherit (cymenixos.process) argument;
   inherit (cymenixos.appearance) palette_text;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture)
     instance
-    implementation_values
     program_names
     entry_paths
     file_source
@@ -33,11 +34,12 @@ let
   };
   key = "text.editors.adapters.zed";
   default_editor = instance { inherit applications key; };
-  inherit (default_editor) contributions interface;
-  persistence = contribution.values [
+  inherit (default_editor) interface;
+  homes = default_editor.realization.home;
+  persistence = cymenixos.linux.field_values [
     "persistence"
     "directories"
-  ] contributions;
+  ] homes;
   filled_settings = filling {
     type = adapter.settings;
     value = { };
@@ -56,11 +58,16 @@ let
       text.size = 16;
     };
   };
-  node_outcome =
-    node: dependencies:
+  stated_settings =
+    value:
+    filling {
+      type = adapter.settings;
+      inherit value;
+    };
+  implementation_outcome =
+    node: settings: dependencies:
     adapter.implementation {
-      inherit node;
-      settings = filled_settings;
+      inherit node settings;
       entries.adapter = "zed";
       dependencies = {
         fonts = {
@@ -76,9 +83,10 @@ let
       }
       // dependencies;
     };
+  node_outcome = node: implementation_outcome node filled_settings;
   direct_outcome = node_outcome default_node;
   outcome_source =
-    path: outcome: file_source path (implementation_values outcome);
+    path: outcome: file_source path outcome.interface.realization.home;
   settings_path = ".config/zed/settings.json";
   tasks_path = ".config/zed/tasks.json";
   default_outcome = direct_outcome { };
@@ -124,19 +132,29 @@ let
   selection_outcome = direct_outcome {
     selection.television = {
       inherit pickers;
-      default = true;
+      default_selector = true;
     };
   };
+  lineless_outcome = direct_outcome {
+    selection.television = {
+      pickers = pickers // {
+        lines = null;
+      };
+      default_selector = true;
+    };
+  };
+  file_finder_presence = task: task.label == "file_finder";
+  file_tasks = filter file_finder_presence base_tasks;
   vim_outcome = direct_outcome { keyboard.bindings.style = "vim_style"; };
   keyboard_node_outcome =
     input:
-    node_outcome (port_node { inherit input; }) {
+    implementation_outcome default_node (stated_settings { inherit input; }) {
       keyboard.bindings.style = "vim_style";
     };
   standard_vim_outcome = keyboard_node_outcome {
     keyboard.bindings.style = "standard_style";
   };
-  declined_vim_outcome = keyboard_node_outcome { keyboard.presence = "absence"; };
+  declined_vim_outcome = keyboard_node_outcome { keyboard = null; };
   foreign_settings = fromJSON (readFile ../foreign_code/settings.json);
   extension_flags =
     extensions: genAttrs (filled_settings.extensions ++ extensions) (const true);
@@ -144,7 +162,7 @@ let
     extensions: settings:
     let
       extension_settings.auto_install_extensions = extension_flags extensions;
-      adapter_settings = extension_settings // settings;
+      adapter_settings = extension_settings // { autosave = "off"; } // settings;
       user_settings = recursiveUpdate foreign_settings adapter_settings;
     in
     "${writeText "settings.json" (toJSON user_settings)}";
@@ -195,11 +213,11 @@ let
     };
   };
   hour_format =
-    node: dependencies:
+    settings_value: dependencies:
     let
       outcome = text_adapter.implementation {
-        inherit node;
-        settings = filled_settings;
+        node = default_node;
+        settings = stated_settings settings_value;
         entries.adapter = "zed";
         dependencies = {
           fonts = {
@@ -275,21 +293,21 @@ let
   };
   behaviour = {
     editing = {
-      formatting.trigger = "save";
+      formatting.saving = true;
       saving = {
         trigger = "delay";
         delay.milliseconds = 500;
       };
     };
     layout = {
-      minimap = "hidden";
-      scroll_bars = "hidden";
+      minimap = false;
+      scroll_bars = false;
     };
     terminal = {
       scrollback.lines = 50000;
-      selection.copying = "automatic";
+      selection.copying_automation = true;
     };
-    trust.worktrees = "all";
+    trust.worktrees = true;
   };
   behaviour_outcome = adapter.implementation {
     node = default_node;
@@ -365,7 +383,7 @@ in
   }
   {
     name = "zed places its settings, its keys, its tasks and its debugger in the home";
-    outcome = entry_paths "files" contributions;
+    outcome = entry_paths "files" homes;
     expectation = [
       ".config/zed/settings.json"
       ".config/zed/keymap.json"
@@ -375,12 +393,12 @@ in
   }
   {
     name = "zed installs its program for its user";
-    outcome = program_names contributions;
+    outcome = program_names homes;
     expectation = [ "zed-editor" ];
   }
   {
     name = "zed as the default editor states zeditor in EDITOR";
-    outcome = session_variables contributions;
+    outcome = session_variables homes;
     expectation = [
       {
         name = "EDITOR";
@@ -391,7 +409,7 @@ in
   }
   {
     name = "zed beside another default editor states no EDITOR";
-    outcome = session_variables (implementation_values default_outcome);
+    outcome = session_variables default_outcome.interface.realization.home;
     expectation = [ ];
   }
   {
@@ -412,9 +430,7 @@ in
     expectation = {
       application = {
         command = "zeditor";
-        desktop_entry = "dev.zed.Zed.desktop";
         media_types = [ ];
-        window_class = null;
       };
       surface = "window";
       difference_files = [
@@ -423,6 +439,17 @@ in
       ];
       merge = null;
     };
+  }
+  {
+    name = "zed offers Linux its desktop entry";
+    outcome = default_editor.realization.applications;
+    expectation = [
+      {
+        command = "zeditor";
+        desktop_entry = "dev.zed.Zed.desktop";
+        window_class = null;
+      }
+    ];
   }
   {
     name = "zed installs twenty-eight extensions and finds two packages on its path";
@@ -465,6 +492,19 @@ in
     };
   }
   {
+    name = "a selection without a picker of lines leaves out the tasks that find a text";
+    outcome = tasks_source lineless_outcome;
+    expectation = "${writeText "tasks.json" (
+      replaceStrings
+        [ "@editor@" "@files@" ]
+        [
+          lineless_outcome.interface.comparison.difference.invocation.program
+          pickers.files
+        ]
+        (toJSON file_tasks)
+    )}";
+  }
+  {
     name = "the pickers of the default selection find files and lines from zed";
     outcome = tasks_source selection_outcome;
     expectation = tasks_file selection_outcome "" base_tasks;
@@ -475,12 +515,12 @@ in
     expectation = expected_source [ ] { vim_mode = true; };
   }
   {
-    name = "a stated style of the keys of the editors wins over the keyboard in zed";
+    name = "a stated style of the keys of zed wins over the keyboard";
     outcome = settings_source standard_vim_outcome;
     expectation = expected_source [ ] { vim_mode = false; };
   }
   {
-    name = "zed keeps its own keys where the node declines the keyboard";
+    name = "zed keeps its own keys where its settings decline the keyboard";
     outcome = settings_source declined_vim_outcome;
     expectation = expected_source [ ] { };
   }
@@ -501,7 +541,7 @@ in
     };
     expectation = {
       editing = {
-        formatting.trigger = null;
+        formatting.saving = null;
         saving = {
           trigger = null;
           delay = null;
@@ -513,7 +553,7 @@ in
       };
       terminal = {
         scrollback.lines = null;
-        selection.copying = null;
+        selection.copying_automation = null;
       };
       trust.worktrees = null;
     };
@@ -557,7 +597,7 @@ in
   {
     name = "an exception that declines the theme keeps zed without a theme of its own";
     outcome = settings_source (
-      node_outcome (port_node { appearance.theme.presence = "absence"; }) {
+      node_outcome (port_node { appearance.theme = null; }) {
         theme = night_theme;
       }
     );
@@ -623,13 +663,11 @@ in
   }
   {
     name = "the hour cycle of the region is the clock of zed";
-    outcome =
-      map (hour_cycle: hour_format default_node { region = region hour_cycle; })
-        [
-          "twelve_hour_cycle"
-          "twenty_four_hour_cycle"
-          null
-        ];
+    outcome = map (hour_cycle: hour_format { } { region = region hour_cycle; }) [
+      "twelve_hour_cycle"
+      "twenty_four_hour_cycle"
+      null
+    ];
     expectation = [
       "hour12"
       "hour24"
@@ -637,12 +675,12 @@ in
     ];
   }
   {
-    name = "the exception of the region at the editors wins over the region";
+    name = "the exception of the region of zed wins over the region";
     outcome =
-      map (node: hour_format node { region = region "twelve_hour_cycle"; })
+      map (value: hour_format value { region = region "twelve_hour_cycle"; })
         [
-          (port_node { region.clock.hour_cycle = "twenty_four_hour_cycle"; })
-          (port_node { region.presence = "absence"; })
+          { region.clock.hour_cycle = "twenty_four_hour_cycle"; }
+          { region = null; }
         ];
     expectation = [
       "hour24"
@@ -651,7 +689,7 @@ in
   }
   {
     name = "without a region zed keeps its own clock";
-    outcome = hour_format default_node { };
+    outcome = hour_format { } { };
     expectation = null;
   }
 ]

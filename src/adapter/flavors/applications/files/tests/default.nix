@@ -1,8 +1,9 @@
-{ cymenixos, platform }:
+{
+  fixture,
+}:
 let
-  fixture = import ../../../tests/fixture { inherit cymenixos platform; };
-  inherit (fixture) instance shell_work;
-  secret_file = name: "/run/secrets/rclone/${name}";
+  inherit (fixture) instance;
+
   storage = instance {
     key = "files.remote_storage.adapters.rclone";
     flavor.base.userspace_file_systems.adapter = "fuse";
@@ -25,15 +26,15 @@ let
           direction = "download";
           alias = "gdrivesync";
         };
-        adapters.rclone.secret_files = {
+        adapters.rclone.secrets = {
           client = {
-            identifier = secret_file "identifier";
-            secret = secret_file "secret";
+            identifier = fixture.secret;
+            inherit (fixture) secret;
           };
-          token = secret_file "token";
+          token = fixture.secret;
           encryption = {
-            password = secret_file "password";
-            salt = secret_file "salt";
+            password = fixture.secret;
+            salt = fixture.secret;
           };
         };
       };
@@ -47,8 +48,8 @@ in
     expectation = [ ];
   }
   {
-    name = "the aliases of the drive open it in the default manager of the person";
-    outcome = (shell_work storage.contributions).aliases;
+    name = "the aliases of the drive open it in the default manager of the account";
+    outcome = storage.interface.aliases;
     expectation = {
       gdrives = "y $GDRIVE_STORAGE";
       gdrivesync = "y $GDRIVE_SYNC";

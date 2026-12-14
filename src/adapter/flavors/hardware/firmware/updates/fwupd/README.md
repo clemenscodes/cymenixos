@@ -10,7 +10,7 @@ devices without a password, and every other action requests an administrator.
 `/etc/fwupd` contains `fwupd.conf` with the mode `0640`, which the daemon demands and sets
 itself on a file with any other mode, and the remotes of the package, the catalogs fwupd reads
 below `remotes.d`: the Linux Vendor Firmware Service and the directories of the vendor of the
-system. Where the `stage` of the catalog is `testing_release`, the remote
+system. Where the `testing_release` of the catalog is true, the remote
 `lvfs-testing.conf` of `foreign_code` replaces that of the package, which differs from it only in
 that it is enabled. `/etc/pki/fwupd` and `/etc/pki/fwupd-metadata` contain the keys of the package
 against which fwupd verifies the signatures of the firmware and of the catalog.
@@ -20,7 +20,11 @@ a new firmware of the system at the next start, to `/run/fwupd-efi`, where fwupd
 creates the state of the daemon below `/var/lib/fwupd` and its cache below `/var/cache/fwupd`
 where they are absent.
 
-The task scheduler of the flavor, `flavors.(flavor).services.task_scheduler`, receives the task
-`firmware-catalog`, which refreshes the catalog through `fwupdmgr refresh` at the `refresh` of the
-catalog of the port. A person refreshes it at any time with `fwupdmgr refresh`, which
+Its realization in the channel `tasks` contains the task `firmware-catalog`, which refreshes the
+catalog through `fwupdmgr refresh` at the `refresh` of the
+catalog of the port. An account refreshes it at any time with `fwupdmgr refresh`, which
 every active session may do, and `fwupdmgr update` installs the firmware it offers.
+
+It is built for the interface `linux` of the system, which it states in its `kernel_interfaces`, and
+offers its realization in the channels `services`, `bus`, `authorization`, `tasks` and `root` of
+that interface, each a list of values in the structure of its channel.

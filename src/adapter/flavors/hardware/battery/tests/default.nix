@@ -28,8 +28,8 @@ in
   }
   {
     name = "the battery is an option a flavor may leave out";
-    outcome = battery.presence.name;
-    expectation = "option";
+    outcome = battery.adapters.name;
+    expectation = "optional";
   }
   {
     name = "the battery belongs to the authority of the machine";
@@ -50,9 +50,9 @@ in
     };
   }
   {
-    name = "the battery a flavor reports is the first battery of the kernel by default";
+    name = "the battery a flavor reports is left to its adapter by default";
     outcome = settings.device;
-    expectation = "BAT0";
+    expectation = null;
   }
   {
     name = "the battery offers its device";

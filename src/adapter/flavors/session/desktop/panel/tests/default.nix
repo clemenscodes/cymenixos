@@ -37,8 +37,8 @@ in
 [
   {
     name = "a flavor may leave out the panels";
-    outcome = panel.presence.name;
-    expectation = "option";
+    outcome = panel.adapters.name;
+    expectation = "list";
   }
   {
     name = "a change of the adapter of a panel needs an activation";
@@ -78,21 +78,27 @@ in
   }
   {
     name =
-      "every panel reads its appearance, the region, the sound, the hardware"
-      + " and the roles it starts";
+      "every panel reads its appearance, the region, the sound, the night light, the backlight,"
+      + " the battery,"
+      + " the clients and the synchronizations of the mail, the center of the notifications and"
+      + " the roles it starts";
     outcome = table place_name option_key (dependency.places panel.dependencies);
     expectation = {
+      backlight = {
+        variant = "option";
+        key = "flavors.(flavor).display.backlight";
+      };
       audio = {
         variant = "option";
         key = "flavors.(flavor).session.audio";
       };
+      battery = {
+        variant = "option";
+        key = "flavors.(flavor).hardware.battery";
+      };
       cursor = {
         variant = "option";
         key = "flavors.(flavor).appearance.cursor";
-      };
-      dictation = {
-        variant = "option";
-        key = "flavors.(flavor).applications.dictation";
       };
       "fonts.monospace" = {
         variant = "option";
@@ -106,18 +112,6 @@ in
         variant = "option";
         key = "flavors.(flavor).appearance.fonts.text";
       };
-      "hardware.graphics" = {
-        variant = "map";
-        key = "flavors.(flavor).hardware.graphics.(device)";
-      };
-      "hardware.keyboards" = {
-        variant = "map";
-        key = "flavors.(flavor).hardware.peripherals.input.keyboards";
-      };
-      "hardware.lighting" = {
-        variant = "map";
-        key = "flavors.(flavor).hardware.peripherals.lighting";
-      };
       icons = {
         variant = "option";
         key = "flavors.(flavor).appearance.icons";
@@ -126,11 +120,19 @@ in
         variant = "option";
         key = "flavors.(flavor).session.login";
       };
+      night_light = {
+        variant = "option";
+        key = "flavors.(flavor).session.desktop.night_light";
+      };
+      notifications = {
+        variant = "option";
+        key = "flavors.(flavor).session.desktop.notifications";
+      };
       "mail.clients" = {
         variant = "map";
         key = "flavors.(flavor).applications.mail.clients";
       };
-      "mail.synchronizers" = {
+      "mail.synchronization" = {
         variant = "map";
         key = "flavors.(flavor).applications.mail.synchronization";
       };
@@ -145,7 +147,7 @@ in
     };
   }
   {
-    name = "a panel binds no chord the person did not declare";
+    name = "a panel binds no chord the account did not declare";
     outcome = {
       panel = neutral_settings.chords;
       night_light = neutral_settings.night_light.chords;
@@ -159,12 +161,12 @@ in
       };
       night_light = {
         brightness = {
-          increase = null;
-          decrease = null;
+          increment = null;
+          decrement = null;
         };
         temperature = {
-          increase = null;
-          decrease = null;
+          increment = null;
+          decrement = null;
         };
         warmth = null;
         display = null;
@@ -173,19 +175,9 @@ in
     };
   }
   {
-    name = "the night light of a panel takes the range and the default of hyprsunset";
-    outcome = {
-      inherit (neutral_settings.night_light) temperature brightness;
-    };
-    expectation = {
-      temperature = {
-        minimum = 1000;
-        maximum = 20000;
-        warmth = 6000;
-        step = 100;
-      };
-      brightness.step = 1;
-    };
+    name = "the range of the night light is a setting of the night light, never of a panel";
+    outcome = errors { night_light.temperature.warmth = 3400; };
+    expectation = [ "field_excess" ];
   }
   {
     name = "a panel names no hardware, no program and no format by default";
@@ -205,7 +197,6 @@ in
     expectation = {
       power_menu.lock = null;
       battery = {
-        device = null;
         levels = {
           warning = null;
           danger = null;
@@ -245,7 +236,7 @@ in
     name = "a panel that serves the notifications states the program that sends them";
     outcome = interface_errors {
       notifications.sender = "/bin/notify-send";
-      tray = "presence";
+      tray = true;
     };
     expectation = [ ];
   }
@@ -253,7 +244,7 @@ in
     name = "a panel that serves no notifications states no notification service";
     outcome = interface_errors {
       notifications = null;
-      tray = "absence";
+      tray = false;
     };
     expectation = [ ];
   }

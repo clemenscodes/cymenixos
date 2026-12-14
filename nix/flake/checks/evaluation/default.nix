@@ -1,41 +1,22 @@
 {
-  cases,
+  callPackage,
+  directories,
   stdenvNoCC,
 }:
 let
-  inherit (builtins)
-    concatStringsSep
-    filter
-    length
-    toJSON
-    ;
-  deviation_presence = case: case.outcome != case.expectation;
-  deviations = filter deviation_presence cases;
-  deviation_text = deviation: ''
-    error: evaluation: ${deviation.name}
-      outcome:     ${toJSON deviation.outcome}
-      expectation: ${toJSON deviation.expectation}
-  '';
-  report = concatStringsSep "" (map deviation_text deviations);
-  case_count = toString (length cases);
-  deviation_count = toString (length deviations);
+  inherit (builtins) concatStringsSep length;
+  directory_check =
+    stated: callPackage ./directory { inherit (stated) directory cases; };
+  directory_checks = map directory_check directories;
+  directory_count = toString (length directories);
 in
 stdenvNoCC.mkDerivation {
   name = "evaluation";
   dontUnpack = true;
-  inherit report;
-  passAsFile = [ "report" ];
-  buildPhase =
-    if deviations == [ ] then
-      ''
-        echo "evaluation: ${case_count} cases passed"
-      ''
-    else
-      ''
-        cat "$reportPath"
-        echo "error: evaluation: ${deviation_count} of ${case_count} cases failed"
-        exit 1
-      '';
+  checks = concatStringsSep " " directory_checks;
+  buildPhase = ''
+    echo "evaluation: ${directory_count} directories passed"
+  '';
   installPhase = ''
     touch "$out"
   '';

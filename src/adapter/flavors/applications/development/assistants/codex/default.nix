@@ -3,7 +3,6 @@ let
   inherit (cymenixos)
     account_home
     adapter
-    contribution
     packages
     ports
     process
@@ -32,7 +31,6 @@ let
     optionalString
     ;
   inherit (structure) field list_field option_field;
-  inherit (ports) preferences;
   configuration_directory = ".config/codex";
   notification_template = readFile ./foreign_code/notification.toml;
   interface_text = readFile ./foreign_code/interface.toml;
@@ -49,10 +47,9 @@ let
     package = field type.derivation { default = packages.codex-acp; };
   };
   approvals = {
-    untrusted = "untrusted";
-    on_request = "on-request";
-    on_failure = "on-failure";
-    never = "never";
+    untrusted_command = "untrusted";
+    request = "on-request";
+    failure = "on-failure";
   };
   sandboxes = {
     read_only = "read-only";
@@ -67,13 +64,17 @@ let
     "xhigh"
   ];
   permissions = structure "codex permissions" {
-    approval = option_field (type.enumeration (attrNames approvals));
+    approval = field (type.option (type.enumeration (attrNames approvals))) {
+      default = "request";
+    };
     sandbox = option_field (type.enumeration (attrNames sandboxes));
   };
   reasoning = structure "codex reasoning" {
     effort = option_field (type.enumeration efforts);
   };
   enumerated_value = values: name: if name == null then null else values.${name};
+  approval_value =
+    approval: if approval == null then "never" else approvals.${approval};
   value_presence = _: value: value != null;
   key_line = key: value: "${key} = ${toJSON value}\n";
   key_text = entries: concatStringsSep "" (mapAttrsToList key_line entries);
@@ -108,8 +109,15 @@ in
 adapter {
   port = ports.flavors.applications.development.assistants;
   name = "codex";
-  receivers = [ preferences ];
+  realizations = [ "home" ];
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    notifications = type.option (
+      type.adapter ports.flavors.session.desktop.notifications
+    );
+  };
   settings = structure "codex" {
+    notifications = option_field type.boolean;
     package = field type.derivation { default = packages.codex; };
     announcement = field (type.option announcement) { default = null; };
     agent_server = field agent_server { default = { }; };
@@ -129,7 +137,8 @@ adapter {
     let
       inherit (settings) package trusted_projects;
       notification_presence =
-        node.notifications != "absence" && dependencies.notifications != null;
+        (settings.notifications == null || settings.notifications)
+        && dependencies.notifications != null;
       interface_section = optionalString notification_presence interface_text;
       home = account_home entries.user;
       announcement_presence = settings.announcement != null;
@@ -144,7 +153,7 @@ adapter {
       behaviour_entries = filterAttrs value_presence {
         inherit (settings) model;
         model_reasoning_effort = settings.reasoning.effort;
-        approval_policy = enumerated_value approvals settings.permissions.approval;
+        approval_policy = approval_value settings.permissions.approval;
         sandbox_mode = enumerated_value sandboxes settings.permissions.sandbox;
       };
       behaviour_text = key_text behaviour_entries;
@@ -178,17 +187,19 @@ adapter {
     in
     {
       interface.agent_server = server_invocation;
-      contributions = [
-        (contribution preferences {
-          programs = [ codex_program ] ++ notification_programs;
-          files = [
-            (configuration_file "config.toml" "${configuration}")
-            (configuration_file "skills/karpathy/SKILL.md" "${skill_file}")
-          ]
-          ++ instructions_files;
-          session.variables = [ (home_variable home) ];
-          persistence.directories = [ configuration_directory ];
-        })
-      ];
+      interface.realization = {
+        home = [
+          {
+            programs = [ codex_program ] ++ notification_programs;
+            files = [
+              (configuration_file "config.toml" "${configuration}")
+              (configuration_file "skills/karpathy/SKILL.md" "${skill_file}")
+            ]
+            ++ instructions_files;
+            session.variables = [ (home_variable home) ];
+            persistence.directories = [ configuration_directory ];
+          }
+        ];
+      };
     };
 }

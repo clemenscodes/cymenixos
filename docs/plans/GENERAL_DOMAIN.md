@@ -1797,7 +1797,7 @@ Create `core/composition/default.nix`:
   authority_errors = {
     structure_name,
     expected_marker,
-    other_marker,
+    excluded_marker,
     expectation,
     finding,
   }: fields:
@@ -1805,7 +1805,7 @@ Create `core/composition/default.nix`:
       builtins.concatMap (port:
         if builtins.elem expected_marker.name (marker_names port)
         then []
-        else if builtins.elem other_marker.name (marker_names port)
+        else if builtins.elem excluded_marker.name (marker_names port)
         then [
           (error.authority_mismatch {
             inherit structure_name field_name expectation finding;
@@ -1838,7 +1838,7 @@ Create `core/composition/default.nix`:
     authority_errors {
       structure_name = "environment";
       expected_marker = authority.account_marker;
-      other_marker = authority.machine_marker;
+      excluded_marker = authority.machine_marker;
       expectation = "an account";
       finding = "the machine";
     }
@@ -1848,7 +1848,7 @@ Create `core/composition/default.nix`:
     authority_errors {
       structure_name = "machine";
       expected_marker = authority.machine_marker;
-      other_marker = authority.account_marker;
+      excluded_marker = authority.account_marker;
       expectation = "the machine";
       finding = "an account";
     }

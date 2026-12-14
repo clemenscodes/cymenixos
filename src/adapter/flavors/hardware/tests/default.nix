@@ -48,11 +48,11 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a print server stays on the loopback by default";
+    name = "a print server leaves its addresses to its adapter by default";
     outcome = printing_settings.addresses;
     expectation = {
-      server = [ "127.0.0.1:631" ];
-      clients = [ "127.0.0.1" ];
+      server = null;
+      clients = null;
     };
   }
   {
@@ -61,12 +61,12 @@ in
     expectation = "machine";
   }
   {
-    name = "a bluetooth controller left out is dual, normal and manual";
+    name = "a bluetooth controller left out is dual, without fast connection and automatic power";
     outcome = (filled bluetooth.settings { }).controller;
     expectation = {
       mode = "dual_mode";
-      connection = "normal_connection";
-      power = "manual_control";
+      fast_connection = false;
+      automatic_power = false;
     };
   }
   {
@@ -74,8 +74,8 @@ in
     outcome = low_energy_settings.controller;
     expectation = {
       mode = "low_energy";
-      connection = "normal_connection";
-      power = "manual_control";
+      fast_connection = false;
+      automatic_power = false;
     };
   }
   {

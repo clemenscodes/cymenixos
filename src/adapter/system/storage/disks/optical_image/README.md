@@ -32,4 +32,4 @@ elsewhere, as a gate shares the store of its host. The image never enters the st
 removes its trees, and `writer` names the programs it needs.
 
 What the writers of an image share, the errors of the root, the record of the disk and the start
-of the writer, is the part `platform.image_writer`, so this adapter keeps only its format.
+of the writer, is the family `image_writer` beside it, so this adapter keeps only its format.

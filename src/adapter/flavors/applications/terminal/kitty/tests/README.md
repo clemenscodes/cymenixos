@@ -2,9 +2,10 @@
 
 Every case assembles a machine of the tree of the platform Linux whose flavor `console` states kitty
 as the terminal of every user, with alice as its user, and reads the bound terminal of alice: its
-interface, the file it places in her home, the program of her profile, no alias by default and every
+interface, the desktop entry and the class of its window it offers Linux and the desktop, the file
+it places in her home, the program of her profile, no alias by default and every
 declared alias, the integration of her shell, the defaults of its settings, no line of the remote
-control, the bell, the confirmation, the scrollback, the reload and the opacity by default and each
+control, the bell, the confirmation, the scrollback, the reloading and the opacity by default and each
 declared one, a package that is a derivation, the socket of the remote control of the flavor, the
 socket of her entry, which wins over the socket of the flavor and changes the configuration, the
 monospace font, its size and the theme of the appearance, which each change the configuration, the

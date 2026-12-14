@@ -23,7 +23,7 @@ let
     subjects = list_field signature_subjects;
   };
   branches = structure "version control branches" {
-    default = option_field type.text;
+    default_name = option_field type.text;
   };
   pulling = structure "version control pulling" {
     strategy = option_field (
@@ -35,41 +35,34 @@ let
     );
   };
   pushing = structure "version control pushing" {
-    target = option_field (
+    target = field (type.option (
       type.enumeration [
-        "current"
-        "upstream"
-        "simple"
-        "matching"
-        "nothing"
+        "current_branch"
+        "upstream_branch"
+        "namesake_upstream_branch"
+        "matching_branches"
       ]
-    );
-    upstream = option_field (
-      type.enumeration [
-        "automatic"
-        "manual"
-      ]
-    );
+    )) { default = "namesake_upstream_branch"; };
+    upstream_automation = option_field type.boolean;
   };
   whitespace = structure "version control whitespace" {
     errors = list_field (
       type.enumeration [
-        "trailing_space"
+        "trailing_whitespace"
         "space_before_tab"
-        "indent_with_non_tab"
-        "tab_in_indent"
-        "blank_at_eol"
-        "blank_at_eof"
-        "cr_at_eol"
+        "space_indentation"
+        "tab_indentation"
+        "line_end_whitespace"
+        "file_end_blank_lines"
+        "carriage_return_terminator"
       ]
     );
   };
   line_ending = structure "version control line ending" {
     conversion = option_field (
       type.enumeration [
-        "input"
-        "input_and_output"
-        "none"
+        "recording"
+        "recording_and_checkout"
       ]
     );
   };
@@ -78,16 +71,11 @@ let
     line_ending = field line_ending { default = { }; };
   };
   credentials = structure "version control credentials" {
-    store = option_field (
-      type.enumeration [
-        "libsecret"
-        "none"
-      ]
-    );
+    store = option_field type.boolean;
   };
 in
 port {
-  adapters = cardinality.optional;
+  adapters = cardinality.list;
   adapter_cost = cost.activation;
   markers = [ cymenixos.authority.account_marker ];
   dependencies = {

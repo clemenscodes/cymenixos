@@ -14,8 +14,13 @@
   stdenv,
   which,
   zlib,
+  options ? {
+    switches = { };
+    values = { };
+  },
 }:
 let
+  inherit (builtins) attrNames concatStringsSep;
   toolchain = coreboot-toolchain.i386;
   replaced_options = [
     "HAVE_IFD_BIN"
@@ -27,7 +32,27 @@ let
     "BOOTMEDIA_LOCK_NONE"
     "PAYLOAD_"
   ];
-  blob_pattern = "^CONFIG_(${builtins.concatStringsSep "|" replaced_options})";
+  blob_pattern = "^CONFIG_(${concatStringsSep "|" replaced_options})";
+  option_names = attrNames options.switches ++ attrNames options.values;
+  option_pattern = "^(# )?CONFIG_(${concatStringsSep "|" option_names})(=| is not set)";
+  switch_line =
+    name:
+    if options.switches.${name} then
+      option_line name
+    else
+      "# CONFIG_${name} is not set\n";
+  value_line = name: "CONFIG_${name}=${options.values.${name}}\n";
+  option_lines = concatStringsSep "" (
+    map switch_line (attrNames options.switches)
+    ++ map value_line (attrNames options.values)
+  );
+  option_text =
+    if option_names == [ ] then
+      ""
+    else
+      "grep --invert-match --extended-regexp '${option_pattern}' .config > options.config\n"
+      + "mv options.config .config\n"
+      + "cat >> .config <<'OPTIONS'\n${option_lines}OPTIONS\n";
   lock_options =
     if flash_lock then
       [
@@ -39,8 +64,8 @@ let
       [ "BOOTMEDIA_LOCK_NONE" ];
   option_line = option: "CONFIG_${option}=y\n";
   option_check = option: "grep --quiet '^CONFIG_${option}=y' .config\n";
-  lock_lines = builtins.concatStringsSep "" (map option_line lock_options);
-  lock_checks = builtins.concatStringsSep "" (map option_check lock_options);
+  lock_lines = concatStringsSep "" (map option_line lock_options);
+  lock_checks = concatStringsSep "" (map option_check lock_options);
 in
 stdenv.mkDerivation {
   pname = "coreboot-board";
@@ -61,7 +86,7 @@ stdenv.mkDerivation {
   postPatch = "patchShebangs util src Makefile*";
   buildPhase = ''
     grep --invert-match --extended-regexp '${blob_pattern}' ${configuration} > .config
-    cat >> .config <<CONFIGURATION
+    ${option_text}cat >> .config <<CONFIGURATION
     CONFIG_PAYLOAD_NONE=y
     CONFIG_HAVE_IFD_BIN=n
     CONFIG_HAVE_ME_BIN=n

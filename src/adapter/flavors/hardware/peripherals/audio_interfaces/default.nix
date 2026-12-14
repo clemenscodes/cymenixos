@@ -8,20 +8,12 @@ let
     type
     ;
   inherit (structure) field;
-  phantom_power_states = type.enumeration [
-    "absence"
-    "supply"
-  ];
-  clip_protection_states = type.enumeration [
-    "inactivity"
-    "activity"
-  ];
   controls = structure "audio interface controls" {
     gain_decibels = field (type.option type.integer) { default = null; };
-    phantom_power = field (type.option phantom_power_states) {
+    phantom_power = field (type.option type.boolean) {
       default = null;
     };
-    clip_protection = field (type.option clip_protection_states) {
+    clip_protection = field (type.option type.boolean) {
       default = null;
     };
   };

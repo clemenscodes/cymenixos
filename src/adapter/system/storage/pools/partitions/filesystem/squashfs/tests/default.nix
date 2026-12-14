@@ -3,8 +3,10 @@ let
   inherit (builtins)
     catAttrs
     elemAt
+    genList
     head
     match
+    tail
     ;
   ports = {
     system.storage = {
@@ -31,10 +33,7 @@ let
       };
     };
   };
-  medium_device = {
-    path = "/media/live/partitions/root";
-    step = "medium live";
-  };
+  medium_device.path = "/media/live/partitions/root";
   outcome =
     {
       mount_point ? null,
@@ -63,7 +62,7 @@ let
             identifier = "partitions/root";
           }
         ];
-        partitions.entries.root.encryption = "plaintext";
+        partitions.entries.root.encryption = false;
         unlocking = null;
         storage.root = {
           pool = "live";
@@ -84,12 +83,12 @@ let
   };
   memory_arguments =
     result:
-    (step_record (head (head result.contributions).value.steps.root)).arguments;
-  root_contribution = head root_outcome.contributions;
-  root_steps = root_contribution.value.steps.root;
-  step_record = step: {
-    inherit (step) name predecessors;
-    arguments = catAttrs "text" step.invocation.arguments;
+    (invocation_record (head (head result.interface.realization.early).phases.root))
+    .arguments;
+  root_work = head root_outcome.interface.realization.early;
+  root_invocations = root_work.phases.root;
+  invocation_record = invocation: {
+    arguments = catAttrs "text" invocation.arguments;
   };
   descriptions =
     arguments: map cymenixos.error.description (outcome arguments).errors;
@@ -99,13 +98,13 @@ in
     name = "a squashfs belongs to the file system of a partition";
     outcome = {
       port = squashfs.port.key;
-      inherit (squashfs) name;
-      receivers = map (receiver: receiver.key) squashfs.receivers;
+      inherit (squashfs) name realizations kernel_interfaces;
     };
     expectation = {
       port = "system.storage.pools.(pool).partitions.(partition).filesystem";
       name = "squashfs";
-      receivers = [ "flavors.(flavor).startup.initramfs" ];
+      realizations = [ "early" ];
+      kernel_interfaces = [ "linux" ];
     };
   }
   {
@@ -121,11 +120,9 @@ in
   }
   {
     name = "the root is an overlay of the squashfs below a layer in memory";
-    outcome = map step_record root_steps;
+    outcome = map invocation_record (genList (elemAt root_invocations) 4);
     expectation = [
       {
-        name = "root memory";
-        predecessors = [ "resumption" ];
         arguments = [
           "--mkdir"
           "--types"
@@ -137,8 +134,6 @@ in
         ];
       }
       {
-        name = "root layers";
-        predecessors = [ "root memory" ];
         arguments = [
           "-c"
           (
@@ -150,11 +145,6 @@ in
         ];
       }
       {
-        name = "root image";
-        predecessors = [
-          "resumption"
-          "medium live"
-        ];
         arguments = [
           "--mkdir"
           "--types"
@@ -166,11 +156,6 @@ in
         ];
       }
       {
-        name = "root";
-        predecessors = [
-          "root layers"
-          "root image"
-        ];
         arguments = [
           "--types"
           "overlay"
@@ -186,8 +171,31 @@ in
     ];
   }
   {
+    name =
+      "the image and the layer in memory move below the run directory of the new root once the"
+      + " overlay is mounted";
+    outcome =
+      map (invocation: tail (tail (invocation_record invocation).arguments))
+        [
+          (elemAt root_invocations 4)
+          (elemAt root_invocations 5)
+        ];
+    expectation = [
+      [
+        "layer-handoff"
+        "/layers/image"
+        "/mnt-root/run/layers/image"
+      ]
+      [
+        "layer-handoff"
+        "/layers/memory"
+        "/mnt-root/run/layers/memory"
+      ]
+    ];
+  }
+  {
     name = "the root loads the loop device, squashfs and the overlay";
-    outcome = root_contribution.value.modules.start;
+    outcome = root_work.modules.start;
     expectation = [
       "loop"
       "squashfs"
@@ -196,12 +204,12 @@ in
   }
   {
     name = "the image of the root is retried while its device is not there";
-    outcome = (elemAt root_steps 2).retry;
+    outcome = (elemAt root_invocations 2).retry;
     expectation = cymenixos.storage.device_retry;
   }
   {
-    name = "a squashfs mounted nowhere contributes nothing";
-    outcome = (outcome { root = "state"; }).contributions;
+    name = "a squashfs mounted nowhere offers nothing to the initramfs";
+    outcome = (outcome { root = "state"; }).interface.realization.early;
     expectation = [ ];
   }
   {

@@ -9,7 +9,6 @@ pub struct ReferenceAdapter {
     description: Option<String>,
     settings: Vec<SettingRecord>,
     dependencies: Vec<String>,
-    receivers: Vec<String>,
 }
 
 impl From<ReferenceAdapterParts> for ReferenceAdapter {
@@ -19,14 +18,12 @@ impl From<ReferenceAdapterParts> for ReferenceAdapter {
             description,
             settings,
             dependencies,
-            receivers,
         } = parts;
         Self {
             name,
             description,
             settings,
             dependencies,
-            receivers,
         }
     }
 }
@@ -50,10 +47,5 @@ impl ReferenceAdapter {
     #[must_use]
     pub fn dependencies(&self) -> &[String] {
         &self.dependencies
-    }
-
-    #[must_use]
-    pub fn receivers(&self) -> &[String] {
-        &self.receivers
     }
 }

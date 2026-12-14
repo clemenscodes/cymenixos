@@ -3,13 +3,12 @@ let
   inherit (builtins) readFile toString;
   inherit (cymenixos.packages)
     coreutils
-    kmod
     lib
     writeShellApplication
     ;
+  inherit (lib) optional;
   inherit (cymenixos)
     adapter
-    contribution
     ports
     process
     structure
@@ -17,16 +16,16 @@ let
     ;
   charge_program = writeShellApplication {
     name = "battery-charge";
-    runtimeInputs = [
-      coreutils
-      kmod
-    ];
+    runtimeInputs = [ coreutils ];
     text = readFile ./charge.sh;
   };
   recognition = type.enumeration [
     "firmware"
     "assertion"
   ];
+  module_name = "thinkpad_acpi";
+  assertion_option = "options ${module_name} force_load=1";
+  first_battery = "BAT0";
   charge_retry = {
     interval.milliseconds = 500;
     time_bound.milliseconds = 10000;
@@ -35,7 +34,13 @@ in
 adapter {
   port = ports.flavors.hardware.battery;
   name = "thinkpad";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "drivers"
+    "root"
+    "emulation"
+  ];
+  required_realizations = [ "root" ];
   settings = structure "thinkpad" {
     recognition = structure.field recognition { default = "firmware"; };
   };
@@ -43,21 +48,30 @@ adapter {
     { node, settings, ... }:
     let
       charge_invocation = process.invocation (lib.getExe charge_program) [
-        settings.recognition
         (toString node.charge.start)
         (toString node.charge.stop)
       ];
-      charge_step = process.step "battery_charge" charge_invocation {
-        predecessors = [ "activation" ];
+      charge_retry_invocation = charge_invocation // {
         retry = charge_retry;
       };
+      assertion_presence = settings.recognition == "assertion";
+      module_options = optional assertion_presence assertion_option;
     in
     {
-      interface = { inherit (node) device; };
-      contributions = [
-        (contribution ports.flavors.base.hierarchy {
-          steps.transition = [ charge_step ];
-        })
-      ];
+      interface = {
+        device = if node.device == null then first_battery else node.device;
+        realization = {
+          emulation = [ { removal = true; } ];
+          drivers = [
+            {
+              modules = {
+                start = [ module_name ];
+                configuration = module_options;
+              };
+            }
+          ];
+          root = [ { phases.transition = [ charge_retry_invocation ]; } ];
+        };
+      };
     };
 }

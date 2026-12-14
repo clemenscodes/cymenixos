@@ -1,4 +1,8 @@
-{ module_system, error }:
+{
+  module_system,
+  error,
+  startup,
+}:
 let
   inherit (builtins)
     any
@@ -10,44 +14,37 @@ let
     elem
     elemAt
     filter
+    foldl'
     genList
     hasAttr
-    hashString
+    isList
     isString
+    listToAttrs
     length
     match
-    replaceStrings
+    removeAttrs
     split
     stringLength
     substring
     ;
   inherit (module_system)
-    adapter
-    contribution
     cost
     structure
     table
     type
     ;
-  inherit (structure) field;
+  inherit (structure) field list_field;
   partition_ownership = type.enumeration [
     "system"
     "foreign"
-  ];
-  partition_table = type.enumeration [
-    "gpt"
-    "mbr"
-    "iso9660"
-    "memory"
   ];
   partition_record = structure "partition record" {
     name = field type.text { };
     identifier = field type.text { };
     identifiers = field (type.map type.text) { default = { }; };
     position = field type.integer { };
-    number = field type.integer { default = 1; };
+    index = field type.integer { default = 1; };
     size = field type.text { default = "100%"; };
-    type = field (type.option type.text) { default = null; };
     ownership = field partition_ownership { default = "system"; };
   };
   preservation = structure "preservation" {
@@ -64,106 +61,6 @@ let
       cost = cost.installation;
     };
   };
-  upper_letters = [
-    "A"
-    "B"
-    "C"
-    "D"
-    "E"
-    "F"
-    "G"
-    "H"
-    "I"
-    "J"
-    "K"
-    "L"
-    "M"
-    "N"
-    "O"
-    "P"
-    "Q"
-    "R"
-    "S"
-    "T"
-    "U"
-    "V"
-    "W"
-    "X"
-    "Y"
-    "Z"
-  ];
-  lower_letters = [
-    "a"
-    "b"
-    "c"
-    "d"
-    "e"
-    "f"
-    "g"
-    "h"
-    "i"
-    "j"
-    "k"
-    "l"
-    "m"
-    "n"
-    "o"
-    "p"
-    "q"
-    "r"
-    "s"
-    "t"
-    "u"
-    "v"
-    "w"
-    "x"
-    "y"
-    "z"
-  ];
-  lower_text = replaceStrings upper_letters lower_letters;
-  partition_types = {
-    gpt = {
-      efi_system = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
-      bios_boot = "21686148-6449-6e6f-744e-656564454649";
-    };
-    mbr = {
-      efi_system = "ef";
-    };
-  };
-  identifier_digest =
-    words: hashString "sha256" (concatStringsSep " " ([ "cymenixos" ] ++ words));
-  guid_text =
-    digest:
-    let
-      part = start: count: substring start count digest;
-    in
-    "${part 0 8}-${part 8 4}-4${part 13 3}-8${part 17 3}-${part 20 12}";
-  partition_identifier =
-    {
-      serial,
-      pool,
-      partition,
-    }:
-    guid_text (identifier_digest [
-      "partition"
-      serial
-      pool
-      partition
-    ]);
-  disk_identifier =
-    { serial, pool }:
-    guid_text (identifier_digest [
-      "disk"
-      serial
-      pool
-    ]);
-  disk_signature =
-    { serial, pool }:
-    substring 0 8 (identifier_digest [
-      "signature"
-      serial
-      pool
-    ]);
   amount_pattern = "[1-9][0-9]*[KMGT]";
   share_pattern = "(([1-9][0-9]?)([.][0-9]+)?|0[.][0-9]*[1-9][0-9]*|100([.]0+)?)%";
   remainder_pattern = "100([.]0+)?%";
@@ -208,20 +105,17 @@ let
     ++ map succession_error (filter remainder_successors positions);
   block_device = structure "block device" {
     path = field type.text { };
-    step = field (type.option type.text) { default = null; };
     firmware_drivers = field (type.option (type.list type.text)) {
       default = [ ];
     };
     boot_device = field (type.option type.text) { default = null; };
+    layers = list_field startup.structures.early_layer;
   };
   partition_reference = type.enumeration [
     "identifier"
     "label"
   ];
-  encryption = type.enumeration [
-    "plaintext"
-    "ciphertext"
-  ];
+  encryption = type.boolean;
   encrypted_copy = structure "encrypted copy" {
     role = field (type.option type.text) { default = null; };
     device = field block_device { };
@@ -230,12 +124,19 @@ let
     place = field (type.list type.text) { };
     copies = field (type.list encrypted_copy) { };
   };
+  persisted_directory = structure "persisted directory" {
+    path = field type.text { };
+    owner = field (type.option type.text) { default = null; };
+  };
+  persisted_file = structure "persisted file" {
+    path = field type.text { };
+  };
   subvolume_mount = structure "subvolume mount" {
     mount_point = field type.text { };
   };
   growth_rule = structure "volume growth" {
     reserve = field type.text { };
-    step = field type.text { };
+    increment = field type.text { };
     limit = field (type.option type.text) { default = null; };
   };
   storage_root = structure "storage root" {
@@ -265,11 +166,15 @@ let
     migration = field (type.option type.text) { default = null; };
     shrinkage = field (type.option type.text) { default = null; };
   };
+  file_system_swap_file = structure "file system swap file" {
+    creation = field type.text { };
+    offset = field type.text { };
+  };
   file_system_interface = structure "file system interface" {
     format = field type.text { };
     device = field type.text { };
     mount_point = field (type.option type.text) { default = null; };
-    mount_plan = field (type.enumeration [
+    mount_stage = field (type.enumeration [
       "start"
       "initramfs"
     ]) { default = "start"; };
@@ -279,14 +184,15 @@ let
     installation = field (type.option file_system_installation) {
       default = null;
     };
+    swap_file = field (type.option file_system_swap_file) { default = null; };
   };
   growth_status = {
     growth = 0;
     standstill = 3;
   };
   installation_status = {
-    presence = 0;
-    absence = 4;
+    conformity = 0;
+    vacancy = 4;
     contradiction = 5;
     incompleteness = 6;
     migration = 7;
@@ -306,102 +212,27 @@ let
     genList ancestor (length components - 1);
   error_outcome =
     outcome: errors:
+    let
+      unrealized_interface = removeAttrs outcome.interface [ "realization" ];
+      interface_part =
+        if hasAttr "interface" outcome then
+          { interface = unrealized_interface; }
+        else
+          { };
+    in
     outcome
+    // interface_part
     // {
       errors = errors ++ (outcome.errors or [ ]);
-      contributions = [ ];
     };
-  step_name = step: step.name;
-  mount_step_name =
-    mount_point: if mount_point == "/" then "root" else "mount ${mount_point}";
-  mount_order =
-    steps:
-    let
-      names = map step_name steps;
-      enclosing_names =
-        step:
-        let
-          mount_points = match "mount (/.*)" step.name;
-          ancestors =
-            if mount_points == null then [ ] else ancestor_directories (head mount_points);
-          ancestor_names = map mount_step_name ancestors;
-          predecessors = step.predecessors or [ ];
-          addition_presence = name: elem name names && !(elem name predecessors);
-        in
-        filter addition_presence ancestor_names;
-      ordered_step =
-        step:
-        let
-          additions = enclosing_names step;
-        in
-        if additions == [ ] then
-          step
-        else
-          step // { predecessors = (step.predecessors or [ ]) ++ additions; };
-    in
-    map ordered_step steps;
+  segment_name = segment: segment.name;
   record_name = record: record.name;
-  place_names = entry_path: map step_name entry_path;
+  place_names = entry_path: map segment_name entry_path;
   place_key = names: concatStringsSep "." names;
-  mapper_name = names: concatStringsSep "-" names;
-  copy_mapper_name = names: role: "${mapper_name names}--${role}";
-  opened_device =
-    names:
-    let
-      name = mapper_name names;
-    in
-    {
-      path = "/dev/mapper/${name}";
-      step = "unlocking ${name}";
-      firmware_drivers = null;
-    };
-  subpool_step_name = names: "subpool ${place_key names}";
-  volume_step_name = names: "volume ${place_key names}";
-  file_system_label =
-    { entries, entry_path }:
-    let
-      volume_presence = step: step.entry == "volume";
-      volume_names = map step_name (filter volume_presence entry_path);
-    in
-    if volume_names == [ ] then entries.partition else mapper_name volume_names;
-  container_device =
-    {
-      place,
-      device,
-      encryption,
-    }:
-    if encryption == "ciphertext" then opened_device place else device;
-  partition_implementation =
-    implementation: arguments:
-    let
-      inherit (arguments) entries dependencies;
-      partition = dependencies.partitions.entries.${entries.partition};
-      device = container_device {
-        place = [
-          entries.pool
-          entries.partition
-        ];
-        device = dependencies.pool.devices.${entries.partition};
-        inherit (partition) encryption;
-      };
-    in
-    implementation (arguments // { inherit device; });
-  volume_implementation =
-    implementation: arguments:
-    let
-      inherit (arguments) entries entry_path dependencies;
-      volume = dependencies.volumes.entries.${entries.volume};
-      device = container_device {
-        place = place_names entry_path;
-        device = dependencies.subpool.devices.${entries.volume};
-        inherit (volume) encryption;
-      };
-    in
-    implementation (arguments // { inherit device; });
   ciphertext_names =
     volumes:
     let
-      ciphertext_presence = name: volumes.${name}.encryption == "ciphertext";
+      ciphertext_presence = name: volumes.${name}.encryption;
     in
     filter ciphertext_presence (attrNames volumes);
   growth_names =
@@ -432,72 +263,46 @@ let
     in
     map encryption_error (ciphertext_names volumes)
     ++ map growth_error (growth_names volumes);
-  subpool_implementation =
-    { implementation, unlocking }:
-    arguments:
+  unique_items = foldl' (
+    kept: item: if elem item kept then kept else kept ++ [ item ]
+  ) [ ];
+  named_table =
+    names: name_value:
+    listToAttrs (
+      map (name: {
+        inherit name;
+        value = name_value name;
+      }) names
+    );
+  realization_union =
+    left: right:
     let
-      inherit (arguments) entries entry_path dependencies;
-      inherit (dependencies) enclosing;
-      place = place_names entry_path;
-      partition_name = elemAt place 1;
-      partition = dependencies.partitions.entries.${partition_name};
-      partition_step =
-        if partition.encryption == "ciphertext" then
-          (opened_device place).step
+      channel_list =
+        value:
+        if value == null then
+          [ ]
+        else if isList value then
+          value
         else
-          dependencies.pool.devices.${partition_name}.step;
-      device_step =
-        if length place > 2 then volume_step_name place else partition_step;
-      partition_device = container_device {
-        inherit place;
-        device = dependencies.pool.devices.${partition_name};
-        inherit (partition) encryption;
-      };
-      enclosing_device = container_device {
-        inherit place;
-        device = enclosing.devices.${entries.volume};
-        inherit (enclosing.volume_settings.${entries.volume}) encryption;
-      };
-      device =
-        if length place <= 2 then
-          partition_device
-        else if enclosing == null then
-          null
-        else
-          enclosing_device;
-      volumes = dependencies.volumes.entries;
-      outcome = implementation (
-        arguments
-        // {
-          inherit place device_step device;
-          step_name = subpool_step_name place;
-        }
-      );
-      interface = outcome.interface // {
-        volume_settings = volumes;
-      };
-      dataset_presence = interface.volume_kind == "dataset";
-      volume_name_errors = name_errors (
-        entry_placements "volumes" dependencies.volumes
-      );
-      kind_errors = if dataset_presence then dataset_errors volumes else [ ];
-      errors = volume_name_errors ++ kind_errors;
-      encrypted_names = ciphertext_names volumes;
-      volume_place = name: {
-        place = place ++ [ name ];
-        copies = [ { device = interface.devices.${name}; } ];
-      };
-      unlocking_contribution = contribution unlocking {
-        places = map volume_place encrypted_names;
-      };
-      unlocking_contributions =
-        if encrypted_names == [ ] then [ ] else [ unlocking_contribution ];
-      contributions = (outcome.contributions or [ ]) ++ unlocking_contributions;
-      full_outcome = outcome // {
-        inherit interface contributions;
-      };
+          [ value ];
+      channels = unique_items (attrNames left ++ attrNames right);
+      union_value =
+        channel:
+        channel_list (left.${channel} or null)
+        ++ channel_list (right.${channel} or null);
     in
-    if errors == [ ] then full_outcome else error_outcome full_outcome errors;
+    named_table channels union_value;
+  realized_outcome =
+    outcome: realization:
+    let
+      interface = outcome.interface or { };
+    in
+    outcome
+    // {
+      interface = interface // {
+        realization = realization_union (interface.realization or { }) realization;
+      };
+    };
   inherit (table) identity;
   role_errors =
     {
@@ -520,66 +325,15 @@ let
         };
     in
     map role_error (filter role_absence positions);
-  dash_presence = name: match ".*-.*" name != null;
-  name_errors =
-    placements:
-    let
-      name_error =
-        placement:
-        error.mismatch.mapper_name {
-          inherit (placement) path;
-          entry_name = placement.name;
-        };
-      dashed_presence = placement: dash_presence placement.name;
-      dashed_placements = filter dashed_presence placements;
-    in
-    map name_error dashed_placements;
-  entry_placement = level: name: {
-    inherit name;
-    path = [
-      level
-      name
-    ];
-  };
-  entry_placements =
-    level: collection:
-    let
-      collection_entries = if collection == null then { } else collection.entries;
-    in
-    map (entry_placement level) (attrNames collection_entries);
-  pool_name_errors =
-    arguments:
-    let
-      roles = arguments.node.disks;
-      role_placement = position: {
-        name = elemAt roles position;
-        path = [
-          "disks"
-          position
-        ];
-      };
-      pool_placement = {
-        name = arguments.entries.pool;
-        path = [ ];
-      };
-      partitions = arguments.dependencies.partitions or null;
-    in
-    name_errors (
-      [ pool_placement ]
-      ++ entry_placements "partitions" partitions
-      ++ genList role_placement (length roles)
-    );
   pool_implementation =
     { implementation, key }:
     arguments:
     let
-      errors =
-        pool_name_errors arguments
-        ++ role_errors {
-          roles = arguments.node.disks;
-          inherit (arguments.dependencies) disks;
-          inherit key;
-        };
+      errors = role_errors {
+        roles = arguments.node.disks;
+        inherit (arguments.dependencies) disks;
+        inherit key;
+      };
       outcome = implementation arguments;
     in
     if errors == [ ] then outcome else error_outcome outcome errors;
@@ -734,7 +488,7 @@ let
         inherit (volume) tool;
         arguments = [
           volume.device
-          rule.step
+          rule.increment
         ]
         ++ limit_arguments;
       };
@@ -745,7 +499,7 @@ let
           [
             {
               inherit (opening) tool;
-              arguments = [ opening.mapper_name ];
+              arguments = [ opening.name ];
             }
           ];
     in
@@ -786,129 +540,11 @@ let
   installation_tool =
     installation: name:
     if installation == null then null else installation.${name} or null;
-  growth_implementation =
-    { implementation, growth }:
-    arguments:
-    let
-      inherit (arguments)
-        entries
-        entry_path
-        dependencies
-        device
-        ;
-      outcome = implementation arguments;
-      volume_name = entries.volume;
-      volume = dependencies.volumes.entries.${volume_name};
-      rule = volume.growth;
-      inherit (dependencies) subpool unlocking;
-      place = place_names entry_path;
-      ciphertext_presence = volume.encryption == "ciphertext";
-      volume_installation =
-        if subpool.installation == null then
-          null
-        else
-          subpool.installation.volumes.${volume_name} or null;
-      volume_tool = installation_tool volume_installation "growth";
-      unlocking_installation =
-        if unlocking == null then null else unlocking.installation;
-      opening_tool = installation_tool unlocking_installation "growth";
-      top_tool = installation_tool (outcome.interface.installation or null) "growth";
-      errors = growth_errors {
-        inherit
-          volume_name
-          volume_tool
-          opening_tool
-          top_tool
-          ciphertext_presence
-          ;
-      };
-      opening =
-        if ciphertext_presence then
-          {
-            tool = opening_tool;
-            mapper_name = mapper_name place;
-          }
-        else
-          null;
-      layers = growth_chain {
-        inherit rule opening;
-        volume = {
-          tool = volume_tool;
-          device = subpool.devices.${volume_name}.path;
-        };
-        top = {
-          tool = top_tool;
-          arguments = [ device.path ];
-        };
-      };
-      growth_contributions = growth.contributions {
-        name = mapper_name place;
-        inherit layers;
-        sources = [ device.path ];
-        inherit (rule) reserve;
-        measure.device = device.path;
-      };
-      contributions = (outcome.contributions or [ ]) ++ growth_contributions;
-      outcome_errors = outcome.errors or [ ];
-      dataset_presence = subpool.volume_kind == "dataset";
-    in
-    if rule == null || dataset_presence || outcome_errors != [ ] then
-      outcome
-    else if errors != [ ] then
-      error_outcome outcome errors
-    else
-      outcome // { inherit contributions; };
-  partition_file_system_adapter =
-    {
-      port,
-      storage,
-      name,
-      declaration,
-    }:
-    adapter (
-      declaration
-      // {
-        inherit port name;
-        implementation = partition_implementation (root_implementation {
-          inherit (declaration) implementation;
-          inherit (storage) key;
-        });
-      }
-    );
-  volume_file_system_adapter =
-    {
-      port,
-      storage,
-      name,
-      declaration,
-      growth,
-    }:
-    let
-      declaration_receivers = declaration.receivers or [ ];
-      receiver_key = receiver: receiver.key;
-      declaration_keys = map receiver_key declaration_receivers;
-      receiver_absence = receiver: !(elem receiver.key declaration_keys);
-    in
-    adapter (
-      declaration
-      // {
-        inherit port name;
-        receivers = declaration_receivers ++ filter receiver_absence growth.receivers;
-        implementation = volume_implementation (growth_implementation {
-          implementation = root_implementation {
-            inherit (declaration) implementation;
-            inherit (storage) key;
-          };
-          inherit growth;
-        });
-      }
-    );
 in
 {
   structures = {
     inherit
       partition_ownership
-      partition_table
       partition_record
       partition_place
       disk_place
@@ -917,6 +553,8 @@ in
       block_device
       encryption
       encrypted_place
+      persisted_directory
+      persisted_file
       subvolume_mount
       ;
     root = storage_root;
@@ -927,14 +565,8 @@ in
     };
   };
   implementation = {
-    partition = partition_implementation;
-    volume = volume_implementation;
-    subpool = subpool_implementation;
+    root = root_implementation;
     pool = pool_implementation;
-  };
-  file_system_adapter = {
-    partition = partition_file_system_adapter;
-    volume = volume_file_system_adapter;
   };
   boot_errors =
     {
@@ -950,11 +582,7 @@ in
         files
         ;
       place_errors =
-        {
-          place,
-          type_name,
-          gap_admission,
-        }:
+        place:
         let
           pool_name = place.pool;
           pool = pools.${pool_name} or null;
@@ -965,60 +593,25 @@ in
             else
               filter (record: record.name == partition_name) pool.partitions;
           record = head (stated_records ++ [ null ]);
-          expected_type = partition_types.${pool.table}.${type_name} or null;
-          stated_type = if record == null then null else record.type;
-          type_presence =
-            stated_type != null
-            && expected_type != null
-            && lower_text stated_type == expected_type;
           absence_error = error.absence.boot_partition {
             path = [ ];
             inherit pool_name;
             partition_name = if partition_name == null then "none" else partition_name;
           };
-          type_error = error.mismatch.type {
-            path = [ ];
-            expectation =
-              "the partition ${partition_name} of the pool ${pool_name} "
-              + "stating the type of an ${type_name} partition of its table";
-            finding = if stated_type == null then "no type" else "the type ${stated_type}";
-          };
-          gap_error = error.mismatch.type {
-            path = [ ];
-            expectation =
-              "a BIOS boot partition of the pool ${pool_name}, "
-              + "since only a table mbr keeps the boot code in its gap";
-            finding = "no partition";
-          };
         in
         if pool == null then
           [ absence_error ]
-        else if partition_name == null then
-          (if gap_admission && pool.table == "mbr" then [ ] else [ gap_error ])
-        else if record == null then
-          [ absence_error ]
-        else if type_presence then
+        else if partition_name == null || record != null then
           [ ]
         else
-          [ type_error ];
+          [ absence_error ];
       system_errors =
         if installation.efi_system == null then
           [ ]
         else
-          place_errors {
-            place = installation.efi_system;
-            type_name = "efi_system";
-            gap_admission = false;
-          };
+          place_errors installation.efi_system;
       disk_errors =
-        if installation.disk == null then
-          [ ]
-        else
-          place_errors {
-            place = installation.disk;
-            type_name = "bios_boot";
-            gap_admission = true;
-          };
+        if installation.disk == null then [ ] else place_errors installation.disk;
       mount_presence = mount: mount.mount_point == files.mount_point;
       boot_mount_presence =
         file_system:
@@ -1070,7 +663,6 @@ in
     ++ disk_errors
     ++ (if format_presence then [ ] else [ format_error ])
     ++ (if compatibility_presence then [ ] else [ compatibility_error ]);
-  inherit partition_types;
   place_mount_point =
     { place, file_systems }:
     let
@@ -1085,32 +677,22 @@ in
       null
     else
       (head place_file_systems).mount_point;
-  identifiers = {
-    partition = partition_identifier;
-    disk = disk_identifier;
-    signature = disk_signature;
-  };
   inherit
     ancestor_directories
-    container_device
-    copy_mapper_name
+    ciphertext_names
+    dataset_errors
     device_retry
     error_outcome
-    file_system_label
     growth_chain
     growth_errors
     growth_status
     installation_status
-    mapper_name
-    mount_order
-    mount_step_name
-    opened_device
+    installation_tool
     place_key
     place_names
+    realized_outcome
     root_errors
     size_errors
-    subpool_step_name
     volume_places
-    volume_step_name
     ;
 }

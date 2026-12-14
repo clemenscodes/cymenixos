@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    concatStringsSep
-    filter
+    attrNames
+    baseNameOf
     head
     map
     match
@@ -29,20 +29,14 @@ let
         users.accounts = [ "alice" ];
         inherit login;
       };
-      contributions = [ ];
       collection = { };
       entries = { };
       manifest = { };
       context = { };
     };
   restart_login.actions.restart = "/nix/store/a-session-restart/bin/session-restart";
-  restart_hierarchy =
-    let
-      restarted = restart_outcome restart_login;
-      hierarchy_presence =
-        contribution: receiver_name contribution == "flavors.base.hierarchy";
-    in
-    (head (filter hierarchy_presence restarted.contributions)).value;
+  restart_root_work = head (restart_outcome restart_login)
+    .interface.realization.root;
   settings_outcome =
     players: value:
     easy_anti_cheat.implementation {
@@ -52,7 +46,6 @@ let
         users.accounts = [ "alice" ];
         login = null;
       };
-      contributions = [ ];
       collection = { };
       entries = { };
       manifest = { };
@@ -60,16 +53,10 @@ let
     };
   implementation_outcome = players: settings_outcome players { };
   outcome = implementation_outcome [ "alice" ];
-  receiver_name = contribution: concatStringsSep "." contribution.receiver.path;
-  receiver_contribution =
-    receiver:
-    let
-      receiver_presence = contribution: receiver_name contribution == receiver;
-    in
-    (head (filter receiver_presence outcome.contributions)).value;
-  service = head (receiver_contribution "flavors.startup.init").services;
-  hierarchy = receiver_contribution "flavors.base.hierarchy";
-  link = head hierarchy.links;
+  channel_value = channel: head outcome.interface.realization.${channel};
+  service = head (channel_value "services").services;
+  root_work = channel_value "root";
+  link = head root_work.links;
   argument_text = argument: argument.text;
   store_presence = pattern: text: match pattern text != null;
   activation_directory = "/nix/store/[^/]*-socket-activation-0.1.0/bin";
@@ -78,22 +65,17 @@ let
   replacement_outcome = settings_outcome [ "alice" ] {
     activation = replacement_activation;
   };
-  replacement_service =
-    let
-      init_presence =
-        contribution: receiver_name contribution == "flavors.startup.init";
-    in
-    head (head (filter init_presence replacement_outcome.contributions))
-      .value.services;
+  replacement_service = head (head replacement_outcome.interface.realization.services)
+  .services;
   program_pattern = "/nix/store/[^/]*-easyanticheat-eos-0.1.7/bin/easyanticheat_eos";
 in
 [
   {
-    name = "easy anti cheat contributes to the init and to the hierarchy";
-    outcome = map receiver_name outcome.contributions;
+    name = "easy anti cheat offers its realization to the root and to the services";
+    outcome = attrNames outcome.interface.realization;
     expectation = [
-      "flavors.startup.init"
-      "flavors.base.hierarchy"
+      "root"
+      "services"
     ];
   }
   {
@@ -138,19 +120,14 @@ in
   }
   {
     name = "every activation authorizes the players after the accounts exist";
-    outcome = map (step: {
-      inherit (step) name predecessors;
-    }) hierarchy.steps.transition;
-    expectation = [
-      {
-        name = "anti_cheat_players";
-        predecessors = [ "activation" ];
-      }
-    ];
+    outcome = map (
+      invocation: baseNameOf invocation.program
+    ) root_work.phases.transition;
+    expectation = [ "easy-anti-cheat-players" ];
   }
   {
     name = "easy anti cheat places no library below /usr/lib";
-    outcome = hierarchy.programs or [ ];
+    outcome = root_work.programs or [ ];
     expectation = [ ];
   }
   {
@@ -175,7 +152,7 @@ in
   }
   {
     name = "easy anti cheat offers the restart into the flavor of its start where it names one";
-    outcome = map (program: program.name) restart_hierarchy.programs;
+    outcome = map (program: program.name) restart_root_work.programs;
     expectation = [ "easy-anti-cheat-restart" ];
   }
   {

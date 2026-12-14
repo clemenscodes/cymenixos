@@ -1,12 +1,14 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     elemAt
     filter
     genList
     head
     length
     match
+    removeAttrs
     split
     ;
   inherit (cymenixos) filling type;
@@ -29,7 +31,7 @@ let
   work =
     value:
     filling {
-      type = stack_port.reception.structure;
+      type = cymenixos.linux.structures.channels.authentication;
       inherit value;
     };
   errors =
@@ -52,27 +54,43 @@ let
   };
   login_service = {
     name = "login";
-    login_record = "retention";
+    purpose = "console_login";
+    login_record = true;
   };
   keyring_module = "/gnome-keyring/lib/security/pam_gnome_keyring.so";
   rundir_module = "/pam_rundir/lib/security/pam_rundir.so";
   registration_module = "/elogind/lib/security/pam_elogind.so";
   yubico_module = "/yubico-pam/lib/security/pam_yubico.so";
   u2f_module = "/pam_u2f/lib/security/pam_u2f.so";
-  factor = services: {
-    kind = "u2f";
-    kinds.u2f.key_file = "/etc/u2f_keys";
-    module = u2f_module;
-    inherit services;
+  factor = purposes: {
+    inherit purposes;
+    modules.pam = {
+      path = u2f_module;
+      arguments = [ "authfile=/etc/u2f_keys" ];
+    };
   };
-  contribution_record = contributions: index: {
-    path = [ "contributor_${toString index}" ];
-    value = work (elemAt contributions index);
+  yubico_factor = {
+    purposes = [ "console_login" ];
+    modules.pam = {
+      path = yubico_module;
+      arguments = [
+        "mode=client"
+        "id=1"
+        "authfile=/etc/yubikey_mappings"
+      ];
+    };
   };
-  contribution_records =
-    contributions:
-    genList (contribution_record contributions) (length contributions);
-  record_value = record: record.value;
+  keyring_arguments = {
+    authentication = [ ];
+    credential_change = [ "use_authtok" ];
+    session = [ "auto_start" ];
+  };
+  offer_record = stack_values: index: {
+    path = [ "provider_${toString index}" ];
+    value = work (elemAt stack_values index);
+  };
+  offer_records =
+    stack_values: genList (offer_record stack_values) (length stack_values);
   filled_node =
     value:
     filling {
@@ -89,58 +107,58 @@ let
       // value;
     };
   declared_outcome =
-    { node, settings }:
-    stack_adapter: contributions:
-    let
-      records = contribution_records contributions;
-    in
+    {
+      node,
+      settings,
+      offers ? [ ],
+    }:
+    stack_adapter: stack_values:
     stack_adapter.implementation {
       node = filled_node node;
       settings = filled_settings settings;
-      contributions = map record_value records;
-      contribution_records = records;
+      dependencies.realizations.authentication = offer_records stack_values ++ offers;
     };
   implementation_outcome = declared_outcome {
     node = { };
     settings = { };
   };
   lock_service.name = "hyprlock";
-  lock_contribution.services = [ lock_service ];
-  foreign_lock_contribution.services = [
+  lock_work.services = [ lock_service ];
+  foreign_lock_work.services = [
     (lock_service // { session = null; })
   ];
   lock_collision = implementation_outcome text_pam [
-    lock_contribution
-    foreign_lock_contribution
+    lock_work
+    foreign_lock_work
   ];
   yielded = implementation_outcome linux_pam;
   text_files =
-    contributions:
-    (head (implementation_outcome text_pam contributions).contributions)
-    .value.configuration_files;
+    stack_values:
+    (head (implementation_outcome text_pam stack_values).interface.realization.root)
+    .configuration_files;
   file_text =
-    contributions: path:
+    stack_values: path:
     let
       path_presence = file: file.path == path;
     in
-    (head (filter path_presence (text_files contributions))).source;
-  file_paths = contributions: map (file: file.path) (text_files contributions);
+    (head (filter path_presence (text_files stack_values))).source;
+  file_paths = stack_values: map (file: file.path) (text_files stack_values);
   keyring_participant = phase: {
     kind = "keyring";
-    kinds.keyring = { };
-    module = keyring_module;
+    modules.pam = {
+      path = keyring_module;
+      arguments = keyring_arguments.${phase};
+    };
     inherit phase;
-    services = [ "login" ];
+    purposes = [ "console_login" ];
   };
   registration = {
     kind = "session_registration";
-    kinds.session_registration = { };
-    module = registration_module;
+    modules.pam.path = registration_module;
   };
   runtime_directory = {
     kind = "runtime_directory";
-    kinds.runtime_directory = { };
-    module = rundir_module;
+    modules.pam.path = rundir_module;
   };
   session_work = [
     {
@@ -152,17 +170,8 @@ let
         (keyring_participant "session")
       ];
       factors = [
-        {
-          kind = "yubico_otp";
-          module = yubico_module;
-          kinds.yubico_otp.client = {
-            identifier = "1";
-            key_file = "/etc/yubikey_mappings";
-          };
-          services = [ "login" ];
-          position = 2;
-        }
-        (factor [ "login" ] // { position = 1; })
+        (factor [ "console_login" ])
+        yubico_factor
       ];
     }
     { participants = [ registration ]; }
@@ -190,15 +199,16 @@ let
       participants = [ registration ];
     }
   ] "/etc/pam.d/login";
-  hierarchy = contributions: (head (yielded contributions).contributions).value;
+  root_work =
+    stack_values: head (yielded stack_values).interface.realization.root;
   service_paths =
-    contributions:
-    map (file: file.path) (hierarchy contributions).configuration_files;
+    stack_values:
+    map (file: file.path) (root_work stack_values).configuration_files;
   service_source =
-    contributions:
+    stack_values:
     let
       login_file = file: file.path == "/etc/pam.d/login";
-      login_files = filter login_file (hierarchy contributions).configuration_files;
+      login_files = filter login_file (root_work stack_values).configuration_files;
     in
     (head login_files).source;
   store_name = text: head (match "/nix/store/[a-z0-9]{32}-(.*)" text);
@@ -212,7 +222,7 @@ let
   second_factor_stack = [
     {
       services = [ login_service ];
-      factors = [ (factor [ "other_service" ]) ];
+      factors = [ (factor [ "remote_login" ]) ];
     }
   ];
   with_acceptance = [
@@ -221,7 +231,7 @@ let
         (
           login_service
           // {
-            empty_password = "acceptance";
+            empty_password = true;
           }
         )
       ];
@@ -229,10 +239,10 @@ let
   ];
   no_record = [ { services = [ { name = "login"; } ]; } ];
   declared_text =
-    declaration: contributions: path:
+    declaration: stack_values: path:
     let
-      outcome = declared_outcome declaration text_pam contributions;
-      files = (head outcome.contributions).value.configuration_files;
+      outcome = declared_outcome declaration text_pam stack_values;
+      files = (head outcome.interface.realization.root).configuration_files;
       path_presence = file: file.path == path;
     in
     (head (filter path_presence files)).source;
@@ -283,14 +293,12 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "linux_pam contributes to the hierarchy alone";
-    outcome =
-      map (contribution: contribution.receiver.key)
-        (yielded [ ]).contributions;
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
+    name = "linux_pam offers its realization in the channel root alone";
+    outcome = attrNames (yielded [ ]).interface.realization;
+    expectation = [ "root" ];
   }
   {
-    name = "linux_pam without contributions places the files of the base services";
+    name = "linux_pam without offers places the files of the base services";
     outcome = service_paths [ ];
     expectation = [
       "/etc/security/pam_env.conf"
@@ -305,7 +313,7 @@ in
     ];
   }
   {
-    name = "a service of a contribution gets its own file after the base services";
+    name = "a service of a offer gets its own file after the base services";
     outcome = service_paths plain;
     expectation = [
       "/etc/security/pam_env.conf"
@@ -322,22 +330,22 @@ in
   }
   {
     name = "the file pam_env.conf comes from the foreign code of the adapter";
-    outcome = store_name (head (hierarchy [ ]).configuration_files).source;
+    outcome = store_name (head (root_work [ ]).configuration_files).source;
     expectation = "pam_env.conf";
   }
   {
-    name = "linux_pam hands the hierarchy the helper of the check of passwords";
-    outcome = map (program: program.path) (hierarchy [ ]).privileged_programs;
+    name = "linux_pam offers the root the helper of the check of passwords";
+    outcome = map (program: program.path) (root_work [ ]).privileged_programs;
     expectation = [ "/usr/bin/unix_chkpwd" ];
   }
   {
     name = "linux_pam makes no directory for the record of logins without a record";
-    outcome = (hierarchy no_record).directories;
+    outcome = (root_work no_record).directories;
     expectation = [ ];
   }
   {
     name = "a service that retains the record of its logins gets the directory of lastlog";
-    outcome = (hierarchy plain).directories;
+    outcome = (root_work plain).directories;
     expectation = [ { path = "/var/lib/lastlog"; } ];
   }
   {
@@ -356,10 +364,10 @@ in
     expectation = true;
   }
   {
-    name = "every service of a contribution adds one file";
+    name = "every service of a offer adds one file";
     outcome =
-      length (hierarchy plain).configuration_files
-      - length (hierarchy [ ]).configuration_files;
+      length (root_work plain).configuration_files
+      - length (root_work [ ]).configuration_files;
     expectation = 1;
   }
   {
@@ -413,7 +421,7 @@ in
     expectation = false;
   }
   {
-    name = "the factors of a service come in the order of their position before its password";
+    name = "the factors of a service come in the order they arrive before its password";
     outcome = login_text;
     expectation = ''
       ${u2f_line}
@@ -439,11 +447,11 @@ in
     expectation = 1;
   }
   {
-    name = "a participant joins the stack with the module its contributor names";
+    name = "a participant joins the stack with the module its provider offers";
     outcome =
       let
         foreign_keyring = keyring_participant "session" // {
-          module = "/foreign_keyring/lib/security/pam_foreign.so";
+          modules.pam.path = "/foreign_keyring/lib/security/pam_foreign.so";
         };
         text = file_text [
           {
@@ -458,12 +466,18 @@ in
     expectation = 3;
   }
   {
-    name = "a session environment joins the stack with pam_env of the stack itself";
+    name = "a session environment joins the stack with the module and arguments it offers";
     outcome =
       let
         environment = {
           kind = "session_environment";
-          kinds.session_environment.file = "/etc/bus_environment";
+          modules.pam = {
+            path = pam_module "pam_env";
+            arguments = [
+              "conffile=/etc/bus_environment"
+              "readenv=0"
+            ];
+          };
         };
         text = file_text [
           {
@@ -479,59 +493,76 @@ in
     expectation = 3;
   }
   {
-    name = "a factor of u2f is pam_u2f with the file of its keys and no cue by default";
+    name = "a factor joins the stack with the module of pam and the arguments it offers";
     outcome = first_line (factor_text (factor [ ]));
     expectation = u2f_line;
   }
   {
-    name = "a declared cue, verification, origin and passage reach pam_u2f";
-    outcome = first_line (factor_text {
-      kind = "u2f";
-      module = u2f_module;
-      kinds.u2f = {
-        key_file = "/etc/u2f_keys";
-        cue = "display";
-        verification = {
-          pin = "requirement";
-          user = "omission";
-        };
-        origin = "pam://machine";
-        unregistered_account = "passage";
-      };
-    });
-    expectation =
-      "auth sufficient ${u2f_module} authfile=/etc/u2f_keys cue pinverification=1"
-      + " userverification=0 origin=pam://machine nouserok";
+    name = "a factor of a purpose joins the services of that purpose alone";
+    outcome = map first_line [
+      (factor_text (factor [ "console_login" ]))
+      (factor_text (factor [ "elevation" ]))
+    ];
+    expectation = [
+      u2f_line
+      "auth required ${unix_module} try_first_pass"
+    ];
   }
   {
-    name = "a client of yubico otp names its client, its file of keys and its servers";
-    outcome = first_line (factor_text {
-      kind = "yubico_otp";
-      module = yubico_module;
-      kinds.yubico_otp.client = {
-        identifier = "16";
-        key_file = "/etc/yubikey_mappings";
-        servers = [
-          "https://first.example/verify"
-          "https://second.example/verify"
+    name = "the stack of pam states nothing beside its realization in its interface";
+    outcome = removeAttrs (implementation_outcome text_pam [ ]).interface [
+      "realization"
+    ];
+    expectation = { };
+  }
+  {
+    name = "a factor without a module of pam is an error at its modules that names its provider";
+    outcome =
+      (implementation_outcome text_pam [
+        {
+          services = [ login_service ];
+          factors = [
+            (factor [ ])
+            { modules.bsd_authentication.path = "/login_yubikey"; }
+          ];
+        }
+      ]).errors;
+    expectation = [
+      {
+        variant = "type_mismatch";
+        path = [
+          "provider_0"
+          "factors"
+          1
+          "modules"
         ];
-      };
-    });
-    expectation =
-      "auth sufficient ${yubico_module} mode=client id=16"
-      + " authfile=/etc/yubikey_mappings"
-      + " urllist=https://first.example/verify;https://second.example/verify";
+        expectation = "a module of the interface pam";
+        finding = "modules of the interfaces bsd_authentication";
+      }
+    ];
   }
   {
-    name = "a challenge response of yubico otp passes its mode and no client";
-    outcome = first_line (factor_text {
-      kind = "yubico_otp";
-      module = yubico_module;
-      kinds.yubico_otp = {
-        mode = "challenge_response";
-      };
-    });
-    expectation = "auth sufficient ${yubico_module} mode=challenge-response";
+    name = "a participant without any module is an error at its modules";
+    outcome =
+      map (stated_error: stated_error.path)
+        (implementation_outcome text_pam [
+          {
+            participants = [
+              {
+                kind = "runtime_directory";
+                modules = { };
+              }
+            ];
+          }
+        ]).errors;
+    expectation = [
+      [
+        "provider_0"
+        "participants"
+        0
+        "modules"
+      ]
+    ];
   }
   {
     name = "a service that opens no login session receives no participant of the session";
@@ -546,35 +577,35 @@ in
     '';
   }
   {
-    name = "a service that several contributors state alike becomes one service";
+    name = "a service that several providers state alike becomes one service";
     outcome = length (
       filter lock_path_presence (file_paths [
-        lock_contribution
-        lock_contribution
+        lock_work
+        lock_work
       ])
     );
     expectation = 1;
   }
   {
-    name = "a service that two contributors state differently is an error that names both";
+    name = "a service that two providers state differently is an error that names both";
     outcome = lock_collision.errors;
     expectation = [
       {
-        variant = "contribution_collision";
+        variant = "offer_collision";
         path = [
           "services"
           "hyprlock"
         ];
-        contributors = [
-          [ "contributor_0" ]
-          [ "contributor_1" ]
+        providers = [
+          [ "provider_0" ]
+          [ "provider_1" ]
         ];
       }
     ];
   }
   {
-    name = "a collision of services leaves the stack without contributions";
-    outcome = lock_collision ? contributions;
+    name = "a collision of services leaves the stack without realizations";
+    outcome = lock_collision.interface ? realization;
     expectation = false;
   }
   {
@@ -596,7 +627,7 @@ in
         (implementation_outcome text_pam [
           {
             services = [ (login_service // { factor_combination = "conjunction"; }) ];
-            factors = [ (factor [ "other_service" ]) ];
+            factors = [ (factor [ "remote_login" ]) ];
           }
         ]).errors;
     expectation = [ "factor_absence" ];
@@ -659,13 +690,13 @@ in
   {
     name = "the stack refuses an empty password at its change by default";
     outcome = (filled_node { }).password.emptiness;
-    expectation = "refusal";
+    expectation = false;
   }
   {
     name = "a declared hash and the acceptance of an empty password reach the change";
     outcome = elemAt (node_lines {
       password = {
-        emptiness = "acceptance";
+        emptiness = true;
         hash.algorithm = "sha512";
       };
     }) 2;
@@ -730,15 +761,15 @@ in
   {
     name = "linux_pam displays the record of the last login by default";
     outcome = filled.login_record.display;
-    expectation = "display";
+    expectation = true;
   }
   {
-    name = "an omission of the record of the last login silences pam_lastlog2";
+    name = "a record of the last login that is not displayed silences pam_lastlog2";
     outcome = elemAt (filter (line: line != "" && line != [ ]) (
       split "\n" (
         declared_text {
           node = { };
-          settings.login_record.display = "omission";
+          settings.login_record.display = false;
         } plain "/etc/pam.d/login"
       )
     )) 6;

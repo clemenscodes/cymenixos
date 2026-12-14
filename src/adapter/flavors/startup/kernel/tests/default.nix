@@ -11,16 +11,16 @@ let
       }
     );
   interface = {
+    interface = "test_system";
     image = "/boot/kernel";
-    modules = cymenixos.packages.hello;
     parameters = [ ];
   };
 in
 [
   {
     name = "every flavor requires a kernel";
-    outcome = kernel.presence.name;
-    expectation = "requirement";
+    outcome = kernel.adapters.name;
+    expectation = "required";
   }
   {
     name = "replacing the kernel costs a reboot";
@@ -28,7 +28,26 @@ in
     expectation = "reboot";
   }
   {
-    name = "an interface with an image, modules and parameters conforms";
+    name = "the kernel states the interface of the system and its marker";
+    outcome = {
+      interface = kernel.interface.fields ? interface;
+      markers = map (marker: marker.name) kernel.markers;
+    };
+    expectation = {
+      interface = true;
+      markers = [
+        "authority.machine"
+        "startup.kernel"
+      ];
+    };
+  }
+  {
+    name = "an interface without the interface of the system misses a field";
+    outcome = errors (removeAttrs interface [ "interface" ]);
+    expectation = [ "field_absence" ];
+  }
+  {
+    name = "an interface with an image and parameters conforms";
     outcome = errors interface;
     expectation = [ ];
   }
@@ -38,9 +57,19 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "modules that are text are no derivation";
-    outcome = errors (interface // { modules = "/nix/store/modules"; });
-    expectation = [ "type_mismatch" ];
+    name = "the interface of a kernel knows no modules, which only a system knows";
+    outcome = errors (interface // { modules = cymenixos.packages.hello; });
+    expectation = [ "field_excess" ];
+  }
+  {
+    name = "the settings of a kernel know no modules, which only a system knows";
+    outcome = map (entry: entry.variant) (
+      type.errors {
+        type = kernel.settings;
+        value.modules.start = [ "virtio_pci" ];
+      }
+    );
+    expectation = [ "field_excess" ];
   }
   {
     name = "a parameter that is a number is no text";

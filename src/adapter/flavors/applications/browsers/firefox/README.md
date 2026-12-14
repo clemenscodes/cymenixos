@@ -14,7 +14,7 @@ of the region, such as `hunspellDicts.de_DE` for the tag `de-DE`, where nixpkgs 
 names their directory in `spellchecker.dictionary_path` and the tag of the region in
 `spellchecker.dictionary`, and an empty list states no dictionary. The region is a concern: the
 exception `region` of the node of the browsers is laid over it, so a stated `language.tag` replaces
-the language, and a `presence` of `absence` declines the region, its language, its pack and its
+the language, and a region of `null` declines it, its language, its pack and its
 dictionary.
 
 Every default of its settings is the behaviour of Firefox itself, so a machine that states nothing
@@ -25,31 +25,31 @@ the policy `Preferences`:
 - `privacy`: `telemetry`, `studies` and `form_history`, each on by default and turned off with
   `false`; `recommendations` of extensions and themes; `encryption_requirement`, which makes Firefox
   load every page over HTTPS alone; `crash_reports.submission`, whether reports of crashes leave on
-  their own; and `tracking_protection`, its `presence` and the `categories` it adds, out of
+  their own; and `tracking_protection`, its `activation` and the `categories` it adds, out of
   `cryptomining`, `email_tracking`, `fingerprinting` and `suspected_fingerprinting`. Categories
-  without a stated `presence` are an error, since the policy of Firefox turns the protection off
-  where it states no presence.
+  without a stated `activation` are an error, since the policy of Firefox turns the protection off
+  where it states none.
 - `services`: `accounts`, `screenshots`, `updates` and `profile_import`, each on by default and
   turned off with `false`.
 - `notices`: `first_run`, `post_update` and `default_browser`, the pages and the question Firefox
   shows on its first start, after an update and about the default browser, each on by default;
   `configuration_warning`, the warning of `about:config`; and `translation`, the offer to translate
   a page.
-- `passwords`: the `manager` of Firefox; the `primary_password`, which `true` makes a person keep
-  and `false` keeps a person from creating; the `saving_offer` for a new login; and the
+- `passwords`: the `manager` of Firefox; the `primary_password`, which `true` makes an account keep
+  and `false` keeps an account from creating; the `saving_offer` for a new login; and the
   `breach_alerts` of the manager.
 - `home_page`: the sections of the page of a new tab, its `search`, `highlights` and `weather`, and
-  its `top_sites` and `stories`, each with its `presence` and its `sponsorship`.
+  its `top_sites` and `stories`, each with its `activation` and its `sponsorship`.
 - `address_bar.suggestions`: the `web` suggestions of Firefox, their `sponsorship`, the
-  `online_service` that receives what a person types, and the suggestions of the `history` and of
+  `online_service` that receives what the owner types, and the suggestions of the `history` and of
   the `top_sites`.
 - `startup.page`: the `previous_session`, the `home_page` or a `blank_page`.
-- `name_resolution`: its `encryption`, the resolution of names over HTTPS, with its `presence`, its
+- `name_resolution`: its `encryption`, the resolution of names over HTTPS, with its `activation`, its
   `resolver` and its `fallback` to the resolver of the system, the `prefetch` of names, and the
   `prediction` of connections, the policy `NetworkPrediction` with its predictor.
 - `tabs.view`: the button and the page of Firefox View.
 - `layout`: the `menu_bar` with its `visibility` and its `lock`, which keeps it as it is, and the
-  `presence` of a `search_bar` beside the address bar.
+  `separation` of a `search_bar`, true for a search bar beside the address bar.
 - `network`: the `prefetch` of linked pages, the `punycode` of international domain names, and
   `connections`, their `limits` in `total`, per `server` and for an `urgent_start`, and their
   `pacing`.
@@ -78,11 +78,17 @@ exception of the node of the browser laid over it, makes the pages and the toolb
 `user.js`. The palette of that theme colours the chrome of Firefox, its toolbars, its tabs, its
 address bar and its panels, through `chrome/userChrome.css` of the profile, made from
 `foreign_code/userChrome.css`, and `user.js` turns on the style sheets of the profile; a
-`presence` of `absence` in the exception of the theme declines the mode and the palette. The `text`
+theme of `null` in the exception declines the mode and the palette. Firefox reads
+the fonts `text`, `monospace` and `serif` below `flavors.(flavor).appearance.fonts` itself, each
+where the flavor has it, since the port of the browsers reads no font. The `text`
 font of the appearance becomes the default font of the pages, a font without serifs, with its family
 and its size, the `monospace` font the fixed font, and the `serif` font the font with serifs, each
 with the exception of the node laid over it, a size in points turned into the pixels Firefox reads,
-and a `presence` of `absence` in the exception of a font declines it. `.config/mozilla`, the
+and a font of `null` in the exception declines it. `.config/mozilla`, the
 directory of its profiles, persists on a machine whose root is erased at every start. Its interface
-names its command, its desktop entry, its window class `firefox` and the media types of the web it
+names its command and the media types of the web it
 opens, the `web_media_types` of `platform.applications`.
+
+It supports the interface `linux` of the system and offers its realization in the channels
+`applications` and `home` of that interface, its desktop entry, `firefox.desktop`, and the class of its window, `firefox`, in the channel `applications`, beside its
+command.

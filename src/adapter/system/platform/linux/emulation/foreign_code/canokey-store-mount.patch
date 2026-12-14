@@ -1,0 +1,41 @@
+--- a/canokey-core/virt-card/fabrication.c
++++ b/canokey-core/virt-card/fabrication.c
+@@ -119,7 +119,7 @@
+   oath_process_apdu(capdu, rapdu);
+ }
+ 
+-int card_fs_init(const char *lfs_root) {
++static int card_fs_init(const char *lfs_root, int blank) {
+   bd.cfg = &bdcfg;
+   memset(&cfg, 0, sizeof(cfg));
+   cfg.context = &bd;
+@@ -136,16 +136,15 @@
+   cfg.lookahead_size = 32;
+   if (lfs_filebd_create(&cfg, lfs_root, &bdcfg)) return 1;
+ 
+-  int err = fs_mount(&cfg);
+-  if (err) { // should happen for the first boot
+-    fs_format(&cfg);
+-    fs_mount(&cfg);
++  if (blank) {
++    if (fs_format(&cfg)) return 1;
+   }
++  if (fs_mount(&cfg)) return 1;
+   return 0;
+ }
+ 
+ int card_fabrication_procedure(const char *lfs_root) {
+-  if (card_fs_init(lfs_root)) return 1;
++  if (card_fs_init(lfs_root, 1)) return 1;
+   init_apdu_buffer();
+   device_init();
+   applets_install();
+@@ -169,7 +168,7 @@
+ }
+ 
+ int card_read(const char *lfs_root) {
+-  if (card_fs_init(lfs_root)) return 1;
++  if (card_fs_init(lfs_root, 0)) return 1;
+   init_apdu_buffer();
+   applets_install();
+   return 0;

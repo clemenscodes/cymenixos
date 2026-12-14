@@ -16,14 +16,21 @@ let
       type = kernel_node.port.settings;
       inherit value;
     };
-  parameters =
-    settings_value:
+  console_work.parameters = [ "console=ttyS0" ];
+  received_parameters =
+    offers: settings_value:
     (adapter.implementation {
       entries.flavor = "eac";
       node = port_node { parameters = [ "quiet" ]; };
       settings = adapter_settings settings_value;
-      contributions = [ { parameters = [ "console=ttyS0" ]; } ];
+      dependencies.realizations.drivers = offers;
     }).interface.parameters;
+  parameters = received_parameters [ console_offer ];
+  console_offer = {
+    path = [ "provider" ];
+    entry_names = { };
+    value = console_work;
+  };
   eac_parameters = [
     "lockdown=integrity"
     "iommu.passthrough=0"
@@ -34,14 +41,35 @@ let
 in
 [
   {
-    name = "the kernel of CachyOS states no parameter of its own by default";
+    name = "the kernel of CachyOS offers the channels root, boot and kernel of linux";
+    outcome = {
+      inherit (adapter) realizations kernel_interfaces;
+    };
+    expectation = {
+      realizations = [
+        "root"
+        "boot"
+        "kernel"
+      ];
+      kernel_interfaces = [ "linux" ];
+    };
+  }
+  {
+    name = "the kernel of CachyOS states no parameter and the modules of Linux by default";
     outcome = adapter_settings { };
-    expectation.parameters = [ ];
+    expectation = {
+      parameters = [ ];
+      modules = {
+        start = [ ];
+        configuration = "";
+        refusals = [ "snd_pcsp" ];
+      };
+    };
   }
   {
     name =
       "the kernel keeps every line of a program, then names what EAC requires, then follows"
-      + " its port and its contributions";
+      + " its port and its offers";
     outcome = parameters { };
     expectation = [
       "printk.devkmsg=on"

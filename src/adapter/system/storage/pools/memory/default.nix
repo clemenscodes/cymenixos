@@ -36,18 +36,15 @@ let
       };
       device = name: {
         inherit name;
-        value = {
-          path = "${archive_directory pool}/${partition_path name}";
-          step = null;
-        };
+        value.path = "${archive_directory pool}/${partition_path name}";
       };
-      ciphertext_presence = name: partitions.${name}.encryption == "ciphertext";
+      ciphertext_presence = name: partitions.${name}.encryption;
     in
     {
       interface = {
         inherit (node) disks;
         identifier = archive_directory pool;
-        table = "memory";
+        medium = "memory_archive";
         partitions = map partition_record names;
         devices = listToAttrs (map device names);
       };

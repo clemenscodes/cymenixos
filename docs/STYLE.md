@@ -6,7 +6,7 @@ search can check.
 
 **Every rule of this page binds literally, universally and everywhere.** It binds every file,
 every language, every layer, every directory, every name, every port, every setting, every
-configuration, every output and every crate of the tree, and everyone who writes them, person or
+configuration, every output and every crate of the tree, and everyone who writes them, account or
 agent. The section of a rule names where it was first stated, never where it stops: a rule
 stated for Rust binds Nix, shell and Markdown wherever it can apply, and a rule of names binds every
 identifier, path and key, also inside a document. A rule has no exception that this page does not
@@ -18,8 +18,8 @@ and key in it follows every other rule. The words of `nix/flake/checks/word/refu
 the em dash appear in no text at all.
 
 The rules bind the code of the tree. Foreign code is not ours: a text in the format of another
-tool, such as the configuration an adapter hands to it, or a file a person owns, such as a script
-a person keeps as it is. It follows its own format and its owner, whatever words and
+tool, such as the configuration an adapter hands to it, or a file an account owns, such as a script
+an account keeps as it is. It follows its own format and its owner, whatever words and
 comments they demand. It lives in the directory `foreign_code` beside the adapter that uses it,
 such as the file `policy.conf` in
 `src/adapter/flavors/hardware/peripherals/printing/cups/foreign_code`, and no gate of this tree
@@ -105,7 +105,7 @@ words, with numbers in their units:
 ```
 nani-machine: switched to p9wcz1dih7jw (23s)
 disk-writer: partition encrypted (251s)
-cymenixos: switched to /nix/store/p9wcz1dih7jw…-generation
+cymenixos: switched to generation 4
 probe: hyprland running for clemens (6.3s)
 boot 2: ready after 9.4s (limit 20s), probes done after 16.7s
 error: swap-resumption: no device with uuid 37b869d4-81f1-4fbe-a7db-1769fd652f7a
@@ -135,7 +135,7 @@ was.
   does.
 - Two functions with the same body are one function.
 - A value of the module system states its kind in `variant`, as a type, an error and a cost do,
-  or in `module_system_variant`, as a port, an adapter, a selection and a contribution do.
+  or in `module_system_variant`, as a port, an adapter and a selection do.
 
 ## Nix
 
@@ -168,7 +168,7 @@ was.
 ## Markdown
 
 - A Markdown file is named in upper snake case, such as `README.md` and `ROADMAP.md`.
-- Every text a person reads is natural English that sounds the way people speak.
+- Every text a human reads is natural English that sounds the way people speak.
 
 ## Tests
 
@@ -192,7 +192,7 @@ they bind wherever they can apply.
   and every program is a crate below `presentation`. An inner layer never depends on an outer
   one, so the graph of the crates is the wall between the layers.
 - A crate is named for its full path below `crates`, every segment joined by an underscore:
-  `crates/plan/core/plan` is `plan_core_plan`. Its root contains `Cargo.toml`, `README.md` and
+  `crates/transition/core/storage/table` is `transition_core_storage_table`. Its root contains `Cargo.toml`, `README.md` and
   `src`, and nothing else a rule does not name.
 - A dependency is a member of `[workspace.dependencies]`, pinned exactly as `=x.y.z`, and no crate
   outside an adapter or a presentation names a technology, such as a format, a protocol or an
@@ -224,7 +224,7 @@ they bind wherever they can apply.
   values receives one named struct of them. There is no `new`.
 - `derive` names every trait the type supports, in the order `Clone`, `Debug`, `PartialEq`, `Eq`,
   `Hash`, `PartialOrd`, `Ord`, `Copy`, `Default`. Where a standard trait exists for a task, such
-  as `Display` for text a person reads, it is implemented.
+  as `Display` for text a human reads, it is implemented.
 
 ### Functions
 

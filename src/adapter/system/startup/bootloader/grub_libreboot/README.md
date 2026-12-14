@@ -18,16 +18,24 @@ each named relative to the directory, and shows the theme. Where it states no fo
 takes the monospace font of the default flavor, and where it states neither colours nor a
 `menu_theme`, a theme filled with the palette of the theme of the default flavor. `theme` and
 `fonts.monospace` of the appearance are the exceptions of those concerns, so
-`theme.presence = "absence"` keeps the colours of GRUB. A transition step copies the font, the
-image and the theme at every activation into `grub` in the boot directory, where the menu reads
-them.
+`theme = null` keeps the colours of GRUB. Invocations of the phase `transition` copy
+the font, the image and the theme at every activation into `grub` in the boot directory, where the
+menu reads them.
 
-When the bootloader receives early files, a transition step of the generation packs them at
+When the bootloader receives early files, an invocation of the phase `transition` packs them at
 every activation into the archive `early_files/initramfs.cpio` in the boot directory, readable by
 root alone, and every entry loads that archive behind the image of the initramfs, once the file
-exists, so the kernel finds every early file at its path in the initramfs. The same step is a step
-of the boot, so `cymenixos boot` packs the archive as well, and the first start of a generation
+exists, so the kernel finds every early file at its path in the initramfs. The same invocation is
+in the phase `boot`, so `cymenixos boot` packs the archive as well, and the first start of a generation
 that another system, such as NixOS, made the next one already finds its key file there.
 
-Its menu, its settings and its steps are those of the menu of GRUB of the platform,
-`platform.grub_menu`, which `grub_bios` writes as well.
+Its menu, its settings and its phases are those of the menu of GRUB of the platform,
+the menu of the family `grub`, which `grub_bios` writes as well.
+
+It depends on the port `system.startup.signature`, where the machine states one, whose program
+`file` writes the signatures of the boot files its setting `signature` names; such a setting without
+that port is an error.
+
+It reads the values the selected adapters offer in the channel `boot` of the interface `linux`.
+
+In a machine that QEMU emulates it offers in the channel `emulation` to sign nothing, since its signature asks a card of the owner.

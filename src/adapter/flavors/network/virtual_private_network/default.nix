@@ -9,15 +9,11 @@ let
     structure
     type
     ;
-  network_access = type.enumeration [
-    "isolation"
-    "access"
-  ];
+  local_network = structure "virtual private network local network" {
+    access = structure.field type.boolean { default = false; };
+  };
   connection = structure "virtual private network connection" {
-    start = structure.field (type.enumeration [
-      "manual"
-      "automatic"
-    ]) { default = "manual"; };
+    automation = structure.field type.boolean { default = false; };
   };
   name_resolution = type.option (
     type.adapter ports.flavors.network.names.resolution
@@ -29,8 +25,7 @@ port {
   markers = [ authority.machine_marker ];
   dependencies = { inherit name_resolution; };
   settings = structure "virtual private network" {
-    account_file = structure.field type.text { };
-    local_network = structure.field network_access { default = "isolation"; };
+    local_network = structure.field local_network { default = { }; };
     connection = structure.field connection { default = { }; };
   };
 }

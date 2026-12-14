@@ -55,11 +55,6 @@ let
   };
   interface = {
     name = "Night";
-    identity = {
-      family = "night";
-      variant = "dark";
-      accent = "red";
-    };
     mode = "dark_mode";
     shape.corner_radius = null;
     inherit palette;
@@ -70,8 +65,8 @@ in
 [
   {
     name = "the theme of a flavor is an option";
-    outcome = theme.presence.name;
-    expectation = "option";
+    outcome = theme.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the theme costs an activation";
@@ -89,7 +84,7 @@ in
     expectation = null;
   }
   {
-    name = "a theme states its name, its identity, its mode, its palette and its shape";
+    name = "a theme states its name, its mode, its palette and its shape";
     outcome = errors interface;
     expectation = [ ];
   }
@@ -133,9 +128,18 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a theme without its identity misses a field";
-    outcome = errors (removeAttrs interface [ "identity" ]);
-    expectation = [ "field_absence" ];
+    name = "a theme states no identity of its adapter";
+    outcome = errors (
+      interface
+      // {
+        identity = {
+          family = "night";
+          variant = "dark";
+          accent = "red";
+        };
+      }
+    );
+    expectation = [ "field_excess" ];
   }
   {
     name = "the theme states no corner radius by default";

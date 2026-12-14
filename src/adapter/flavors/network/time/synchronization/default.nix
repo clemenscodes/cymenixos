@@ -16,16 +16,14 @@ let
       "pool"
       "server"
     ]) { default = "pool"; };
-    burst = field (type.enumeration [
-      "initial"
-      "absence"
-    ]) { default = "initial"; };
-    authentication = field (type.enumeration [
-      "absence"
-      "network_time_security"
-    ]) { default = "absence"; };
+    burst = field type.boolean { default = true; };
+    authentication =
+      field (type.option (type.enumeration [ "network_time_security" ]))
+        {
+          default = null;
+        };
   };
-  step = structure "synchronization step" {
+  clock_correction = structure "synchronization clock correction" {
     threshold = field duration { default.milliseconds = 1000; };
     limit = field type.integer { default = 3; };
   };
@@ -38,8 +36,8 @@ let
   pool_server = {
     name = "pool.ntp.org";
     kind = "pool";
-    burst = "initial";
-    authentication = "absence";
+    burst = true;
+    authentication = null;
   };
 in
 port {
@@ -48,7 +46,7 @@ port {
   markers = [ authority.machine_marker ];
   settings = structure "synchronization" {
     servers = field (type.list server) { default = [ pool_server ]; };
-    step = field (type.option step) { default = { }; };
+    clock_correction = field (type.option clock_correction) { default = { }; };
     hardware_clock = field hardware_clock { default = { }; };
     clients = field clients { default = { }; };
   };

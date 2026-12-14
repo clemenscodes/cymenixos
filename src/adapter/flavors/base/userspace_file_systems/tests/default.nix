@@ -15,8 +15,8 @@ in
 [
   {
     name = "the file systems in userspace are an option of the flavor";
-    outcome = file_systems.presence.name;
-    expectation = "option";
+    outcome = file_systems.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the file systems in userspace costs an activation";

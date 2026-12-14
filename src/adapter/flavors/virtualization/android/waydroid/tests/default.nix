@@ -1,7 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    filter
+    attrNames
     head
     match
     ;
@@ -25,7 +25,6 @@ let
         value = settings;
       };
       dependencies = { inherit locale time_zone; };
-      contributions = [ ];
       collection = { };
       entries = {
         flavor = "desktop";
@@ -34,16 +33,9 @@ let
       manifest = { };
       context = { };
     };
-  receiver_key = contribution: contribution.receiver.key;
-  receiver_keys = arguments: map receiver_key (outcome arguments).contributions;
-  port_key = key: "flavors.(flavor).${key}";
+  channel_names = arguments: attrNames (outcome arguments).interface.realization;
   received_value =
-    arguments: key:
-    let
-      receiver_match = contribution: contribution.receiver.key == port_key key;
-      received = filter receiver_match (outcome arguments).contributions;
-    in
-    (head received).value;
+    arguments: channel: head (outcome arguments).interface.realization.${channel};
   store_name = path: head (match "/nix/store/[a-z0-9]+-([^/]*).*" "${path}");
   package_name =
     path:
@@ -54,12 +46,12 @@ let
     if versioned == null then name else head versioned;
   package_file = path: head (match "/nix/store/[a-z0-9]+-[^/]*(.*)" "${path}");
   container_service =
-    arguments: head (received_value arguments "startup.init").services;
+    arguments: head (received_value arguments "services").services;
   container_arguments =
     arguments:
     map (argument: argument.text)
       (container_service arguments).invocation.arguments;
-  hierarchy = received_value { } "base.hierarchy";
+  root_work = received_value { } "root";
   regional_arguments = {
     locale = {
       language_tag = "de_DE.UTF-8";
@@ -83,14 +75,14 @@ let
 in
 [
   {
-    name = "waydroid contributes to five ports of the flavor";
-    outcome = receiver_keys { };
+    name = "waydroid offers its realization in five channels";
+    outcome = channel_names { };
     expectation = [
-      "flavors.(flavor).startup.init"
-      "flavors.(flavor).services.message_bus"
-      "flavors.(flavor).startup.kernel"
-      "flavors.(flavor).network.protection.firewall"
-      "flavors.(flavor).base.hierarchy"
+      "bus"
+      "drivers"
+      "firewall"
+      "root"
+      "services"
     ];
   }
   {
@@ -176,8 +168,8 @@ in
       regional_arguments
       // {
         android.region = {
-          locale.presence = "absence";
-          time_zone.presence = "absence";
+          locale = null;
+          time_zone = null;
         };
       }
     );
@@ -198,22 +190,20 @@ in
   }
   {
     name = "the bus of the system knows the container of android";
-    outcome =
-      map package_name
-        (received_value { } "services.message_bus").providers;
+    outcome = map package_name (received_value { } "bus").providers;
     expectation = [ "waydroid" ];
   }
   {
     name = "the kernel reports the pressure of its resources to android";
-    outcome = (received_value { } "startup.kernel").parameters;
+    outcome = (received_value { } "drivers").parameters;
     expectation = [ "psi=1" ];
   }
   {
-    name = "the hierarchy states the binder of android and its state";
+    name = "the root states the binder of android and its state";
     outcome = {
-      programs = map package_name hierarchy.programs;
-      files = map (file: file.path) hierarchy.configuration_files;
-      inherit (hierarchy) directories;
+      programs = map package_name root_work.programs;
+      files = map (file: file.path) root_work.configuration_files;
+      inherit (root_work) directories;
     };
     expectation = {
       programs = [ "waydroid" ];
@@ -226,7 +216,7 @@ in
   }
   {
     name = "the firewall admits addresses and names for android on its bridge";
-    outcome = (received_value { } "network.protection.firewall").bridges;
+    outcome = (received_value { } "firewall").bridges;
     expectation = [ "waydroid0" ];
   }
   {

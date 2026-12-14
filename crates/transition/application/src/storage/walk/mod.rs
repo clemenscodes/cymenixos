@@ -7,7 +7,7 @@ pub(crate) mod file_system_mount;
 pub(crate) mod layer_kind;
 pub(crate) mod layer_settling;
 pub(crate) mod parts;
-pub(crate) mod settlement_step;
+pub(crate) mod settlement_task;
 pub(crate) mod table_inspection;
 pub(crate) mod unlocked;
 
@@ -21,8 +21,8 @@ use transition_core_storage_declaration::device_path::DevicePath;
 use transition_core_storage_declaration::file_system::FileSystem;
 use transition_core_storage_declaration::layer_name::LayerName;
 use transition_core_storage_declaration::opening::Opening;
+use transition_core_storage_declaration::partition_index::PartitionIndex;
 use transition_core_storage_declaration::partition_layer::PartitionLayer;
-use transition_core_storage_declaration::partition_number::PartitionNumber;
 use transition_core_storage_declaration::pool::Pool;
 use transition_core_storage_declaration::pool_name::PoolName;
 use transition_core_storage_declaration::replication::Replication;
@@ -41,6 +41,7 @@ use transition_core_storage_layer::finding::Finding;
 use transition_core_storage_layer::growth_mode::GrowthMode;
 use transition_core_storage_layer::layer_state::LayerState;
 use transition_core_storage_layer::layer_state::reachability::Reachability;
+use transition_core_storage_layer::migration_admission::MigrationAdmission;
 use transition_core_storage_layer::phase::Phase;
 use transition_core_storage_layer::report::Report;
 use transition_core_storage_layer::report::change::Change;
@@ -54,10 +55,11 @@ use transition_core_storage_placement::layout_factory::LayoutFactory;
 use transition_core_storage_placement::observation::Observation;
 use transition_core_storage_placement::state::State;
 use transition_core_storage_placement::verdict::Verdict;
-use transition_core_storage_plan::plan_entry::PlanEntry;
-use transition_core_storage_plan::plan_entry::parts::PlanEntryParts;
-use transition_core_storage_plan::storage_plan::StoragePlan;
-use transition_core_storage_plan::subject::Subject;
+use transition_core_storage_report::report_entry::ReportEntry;
+use transition_core_storage_report::report_entry::parts::ReportEntryParts;
+use transition_core_storage_report::storage_report::StorageReport;
+use transition_core_storage_report::subject::Subject;
+use transition_core_storage_table::scheme::carrier::Carrier;
 use transition_core_storage_table::scheme::slots::Slots;
 use transition_core_storage_table::table::Table;
 
@@ -89,7 +91,7 @@ use file_system_mount::FileSystemMount;
 use layer_kind::LayerKind;
 use layer_settling::LayerSettling;
 use parts::WalkParts;
-use settlement_step::SettlementStep;
+use settlement_task::SettlementTask;
 use table_inspection::TableInspection;
 use unlocked::Unlocked;
 
@@ -102,7 +104,7 @@ pub(crate) struct Walk<'service, C: StorageComposition> {
     consents: &'service [Serial],
     phase: Phase,
     report_mode: ReportMode,
-    entries: Vec<PlanEntry>,
+    entries: Vec<ReportEntry>,
     closings: Vec<Closing>,
     disks: BTreeMap<DiskPlace, DevicePath>,
     table_states: BTreeMap<DiskPlace, LayerState>,
@@ -151,8 +153,8 @@ fn missing_tool(subject: &str, purpose: &str) -> Error {
 }
 
 impl<C: StorageComposition> Walk<'_, C> {
-    pub(crate) fn plan(&self) -> StoragePlan {
-        StoragePlan::from_iter(self.entries.iter().cloned())
+    pub(crate) fn storage_report(&self) -> StorageReport {
+        StorageReport::from_iter(self.entries.iter().cloned())
     }
 
     pub(crate) fn encryption_creation(&self) -> EncryptionCreation {
@@ -189,11 +191,11 @@ impl<C: StorageComposition> Walk<'_, C> {
     fn combined_result(
         &self,
         result: Result<(), Error>,
-        later_result: Result<(), Error>,
+        following_result: Result<(), Error>,
     ) -> Result<(), Error> {
-        match (result, later_result) {
-            (Err(error), Err(later_error)) => {
-                let line = format!("error: {later_error}");
+        match (result, following_result) {
+            (Err(error), Err(following_error)) => {
+                let line = format!("error: {following_error}");
                 self.service.report_sink().record_line(&line);
                 Err(error)
             }
@@ -297,12 +299,12 @@ impl<C: StorageComposition> Walk<'_, C> {
     }
 
     fn record(&mut self, subject: &str, serial: &Serial, report: Report) {
-        let parts = PlanEntryParts {
+        let parts = ReportEntryParts {
             subject: Subject::from(subject),
             serial: serial.clone(),
             report,
         };
-        let entry = PlanEntry::from(parts);
+        let entry = ReportEntry::from(parts);
         let printing = match self.report_mode {
             ReportMode::Every => true,
             ReportMode::Changes => {
@@ -358,6 +360,15 @@ impl<C: StorageComposition> Walk<'_, C> {
             .map_err(|error| storage_error("disk finder", &error))?;
         let serial = disk.serial().clone();
         let table = Self::try_role_table(pool, role)?;
+        let place = DiskPlace {
+            pool: pool.name().clone(),
+            role: role.clone(),
+        };
+        if table.scheme().carrier() == Carrier::Disk {
+            self.disks.insert(place.clone(), device);
+            self.table_states.insert(place, LayerState::Present);
+            return Ok(());
+        }
         let inspection = self.try_inspect_table(pool, role, &device, table)?;
         let parts = FindingParts {
             parent: LayerState::Present,
@@ -365,6 +376,7 @@ impl<C: StorageComposition> Walk<'_, C> {
             finding: inspection.finding,
             consent: self.consent(&serial),
             growth_mode: GrowthMode::Absence,
+            migration_admission: MigrationAdmission::Acceptance,
         };
         let settlement = SettlementRule.settle_finding(parts);
         self.try_perform_table_action(settlement.action(), pool, &device, table, inspection)?;
@@ -372,10 +384,6 @@ impl<C: StorageComposition> Walk<'_, C> {
             let subject = format!("pool {} disk {role}", pool.name());
             self.record(&subject, &serial, report);
         }
-        let place = DiskPlace {
-            pool: pool.name().clone(),
-            role: role.clone(),
-        };
         self.disks.insert(place.clone(), device);
         self.table_states.insert(place, settlement.state());
         Ok(())
@@ -496,19 +504,19 @@ impl<C: StorageComposition> Walk<'_, C> {
             let partition_device = self
                 .service
                 .disk_finder()
-                .try_find_partition(device, partition.number())
+                .try_find_partition(device, partition.index())
                 .map_err(|error| storage_error("disk finder", &error))?;
             self.try_erase_device(&partition_device)?;
         }
         Ok(())
     }
 
-    fn try_entry_number(position: usize) -> Result<PartitionNumber, Error> {
+    fn try_entry_index(position: usize) -> Result<PartitionIndex, Error> {
         let count = u64::try_from(position).map_err(|error| {
             let description = format!("partition {position}: {error}");
             Error::StorageDeclaration { description }
         })?;
-        Ok(PartitionNumber::from(count))
+        Ok(PartitionIndex::from(count))
     }
 
     fn try_erase_device(&self, device: &DevicePath) -> Result<(), Error> {
@@ -524,11 +532,11 @@ impl<C: StorageComposition> Walk<'_, C> {
         inventory: &Inventory,
     ) -> Result<(), Error> {
         for entry in inventory.entries() {
-            let number = Self::try_entry_number(entry.position())?;
+            let index = Self::try_entry_index(entry.position())?;
             let partition_device = self
                 .service
                 .disk_finder()
-                .try_find_partition(device, number)
+                .try_find_partition(device, index)
                 .map_err(|error| storage_error("disk finder", &error))?;
             let sector_count = self
                 .service
@@ -565,11 +573,11 @@ impl<C: StorageComposition> Walk<'_, C> {
             }
             Action::Overwrite => {
                 for entry in inventory.entries() {
-                    let number = Self::try_entry_number(entry.position())?;
+                    let index = Self::try_entry_index(entry.position())?;
                     let partition_device = self
                         .service
                         .disk_finder()
-                        .try_find_partition(device, number)
+                        .try_find_partition(device, index)
                         .map_err(|error| storage_error("disk finder", &error))?;
                     self.try_erase_device(&partition_device)?;
                 }
@@ -583,6 +591,24 @@ impl<C: StorageComposition> Walk<'_, C> {
                 self.try_erase_partitions(pool, device, &names)
             }
             Action::Inaction | Action::Probe | Action::Growth => Ok(()),
+        }
+    }
+
+    fn try_find_partition_device(
+        &self,
+        pool: &Pool,
+        role: &Role,
+        disk: &DevicePath,
+        index: PartitionIndex,
+    ) -> Result<DevicePath, Error> {
+        let table = Self::try_role_table(pool, role)?;
+        match table.scheme().carrier() {
+            Carrier::Disk => Ok(disk.clone()),
+            Carrier::Table => self
+                .service
+                .disk_finder()
+                .try_find_partition(disk, index)
+                .map_err(|error| storage_error("disk finder", &error)),
         }
     }
 
@@ -614,12 +640,12 @@ impl<C: StorageComposition> Walk<'_, C> {
             role: first_role.clone(),
         };
         let first_disk = self.disks.get(&first_place).cloned();
-        let number = partition.number();
+        let index = partition.index();
         if let (LayerState::Incomplete, Some(disk)) = (state, &first_disk) {
             let presence = self
                 .service
                 .disk_finder()
-                .try_read_partition_presence(disk, number)
+                .try_read_partition_presence(disk, index)
                 .map_err(|error| storage_error("disk finder", &error))?;
             if presence == DevicePresence::Absence {
                 state = LayerState::Missing;
@@ -635,11 +661,7 @@ impl<C: StorageComposition> Walk<'_, C> {
                 let Some(disk) = self.disks.get(&place) else {
                     continue;
                 };
-                let partition_device = self
-                    .service
-                    .disk_finder()
-                    .try_find_partition(disk, number)
-                    .map_err(|error| storage_error("disk finder", &error))?;
+                let partition_device = self.try_find_partition_device(pool, role, disk, index)?;
                 devices.push(partition_device);
             }
         }
@@ -661,15 +683,15 @@ impl<C: StorageComposition> Walk<'_, C> {
     }
 
     fn try_settle_containers(&mut self, settling: ContainerSettling<'_>) -> Result<(), Error> {
-        let mut steps = vec![SettlementStep::Container { settling }];
-        while let Some(step) = steps.pop() {
-            match step {
-                SettlementStep::Container {
-                    settling: step_settling,
+        let mut tasks = vec![SettlementTask::Container { settling }];
+        while let Some(task) = tasks.pop() {
+            match task {
+                SettlementTask::Container {
+                    settling: task_settling,
                 } => {
-                    self.try_settle_container(step_settling, &mut steps)?;
+                    self.try_settle_container(task_settling, &mut tasks)?;
                 }
-                SettlementStep::Volume {
+                SettlementTask::Volume {
                     pool,
                     place,
                     serial,
@@ -678,11 +700,11 @@ impl<C: StorageComposition> Walk<'_, C> {
                 } => {
                     let volume_settling =
                         self.try_settle_volume(pool, place, serial, parent, volume)?;
-                    steps.push(SettlementStep::Container {
+                    tasks.push(SettlementTask::Container {
                         settling: volume_settling,
                     });
                 }
-                SettlementStep::FileSystem {
+                SettlementTask::FileSystem {
                     pool,
                     owner,
                     place,
@@ -711,7 +733,7 @@ impl<C: StorageComposition> Walk<'_, C> {
     fn try_settle_container<'declaration>(
         &mut self,
         settling: ContainerSettling<'declaration>,
-        steps: &mut Vec<SettlementStep<'declaration>>,
+        tasks: &mut Vec<SettlementTask<'declaration>>,
     ) -> Result<(), Error> {
         let ContainerSettling {
             pool,
@@ -728,7 +750,7 @@ impl<C: StorageComposition> Walk<'_, C> {
             devices: opened_devices,
         } = unlocked;
         if let Some(file_system) = container.maybe_file_system() {
-            steps.push(SettlementStep::FileSystem {
+            tasks.push(SettlementTask::FileSystem {
                 pool,
                 owner,
                 place: place.clone(),
@@ -741,7 +763,7 @@ impl<C: StorageComposition> Walk<'_, C> {
             let subpool_state =
                 self.try_settle_subpool(&place, &serial, state, &opened_devices, subpool)?;
             for volume in subpool.volumes().iter().rev() {
-                steps.push(SettlementStep::Volume {
+                tasks.push(SettlementTask::Volume {
                     pool,
                     place: format!("{place}.{}", volume.name()),
                     serial: serial.clone(),
@@ -1127,6 +1149,7 @@ impl<C: StorageComposition> Walk<'_, C> {
                     finding,
                     consent: self.consent(&settling.serial),
                     growth_mode: settling.growth_mode,
+                    migration_admission: settling.kind.migration_admission(),
                 };
                 SettlementRule.settle_finding(parts)
             }
@@ -1383,11 +1406,11 @@ impl<C: StorageComposition> Walk<'_, C> {
         })
     }
 
-    fn try_boot_partition_number(pool: &Pool, name: &LayerName) -> Result<PartitionNumber, Error> {
+    fn try_boot_partition_index(pool: &Pool, name: &LayerName) -> Result<PartitionIndex, Error> {
         pool.partitions()
             .iter()
             .find(|partition| partition.name() == name)
-            .map(PartitionLayer::number)
+            .map(PartitionLayer::index)
             .ok_or_else(|| {
                 let description = format!(
                     "the boot code names the partition {name} of the pool {}, which has none",
@@ -1439,7 +1462,7 @@ impl<C: StorageComposition> Walk<'_, C> {
         }
         if let Some(system_code) = boot_code.maybe_efi_system() {
             let pool = Self::try_boot_pool(self.declaration, system_code.pool())?;
-            let number = Self::try_boot_partition_number(pool, system_code.partition())?;
+            let index = Self::try_boot_partition_index(pool, system_code.partition())?;
             for role in pool.roles() {
                 let place = DiskPlace {
                     pool: pool.name().clone(),
@@ -1448,7 +1471,8 @@ impl<C: StorageComposition> Walk<'_, C> {
                 let Some(disk) = self.disks.get(&place) else {
                     continue;
                 };
-                self.try_fill_system_partition(disk, number, system_code.tree().text())?;
+                let device = self.try_find_partition_device(pool, role, disk, index)?;
+                self.try_fill_system_partition(&device, system_code.tree().text())?;
             }
         }
         if let Some(tree) = boot_code.maybe_boot_tree() {
@@ -1471,20 +1495,20 @@ impl<C: StorageComposition> Walk<'_, C> {
         let partition_table = self.service.partition_table();
         let arguments = match disk_code.maybe_partition() {
             Some(partition_name) => {
-                let number = Self::try_boot_partition_number(pool, partition_name)?;
+                let index = Self::try_boot_partition_index(pool, partition_name)?;
                 let extent = partition_table
-                    .try_read_extent(disk, number)
+                    .try_read_extent(disk, index)
                     .map_err(|error| storage_error("partition table", &error))?;
                 vec![
                     disk.to_string(),
                     extent.start().to_string(),
                     extent.sector_count().to_string(),
-                    number.to_string(),
+                    index.to_string(),
                 ]
             }
             None => match table.scheme().slots() {
                 Slots::Bounded { .. } => {
-                    let first = PartitionNumber::from(1);
+                    let first = PartitionIndex::from(1);
                     let extent = partition_table
                         .try_read_extent(disk, first)
                         .map_err(|error| storage_error("partition table", &error))?;
@@ -1502,20 +1526,10 @@ impl<C: StorageComposition> Walk<'_, C> {
         self.try_run(disk_code.tool(), &arguments)
     }
 
-    fn try_fill_system_partition(
-        &self,
-        disk: &DevicePath,
-        number: PartitionNumber,
-        tree: &str,
-    ) -> Result<(), Error> {
-        let device = self
-            .service
-            .disk_finder()
-            .try_find_partition(disk, number)
-            .map_err(|error| storage_error("disk finder", &error))?;
+    fn try_fill_system_partition(&self, device: &DevicePath, tree: &str) -> Result<(), Error> {
         let mount_table = self.service.mount_table();
         mount_table
-            .try_mount_system_partition(&device, SYSTEM_PARTITION_DIRECTORY)
+            .try_mount_system_partition(device, SYSTEM_PARTITION_DIRECTORY)
             .map_err(|error| storage_error("mount table", &error))?;
         let placement = self
             .service

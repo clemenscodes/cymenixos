@@ -5,9 +5,9 @@ The domain of the lighting. A `configuration` names its servers and every `devic
 and the sizes of its zones. A `look` is an effect, its colors, its speed, its brightness and its
 direction. A `controller` is what a server reports: its name, its serial, its modes, its active
 mode, its zones and the colors of its lights. From both, the configuration decides the
-`controller_plan` of every controller: the `action` values that resize its zones, update its mode
+`controller_configuration` of every controller: the `action` values that resize its zones, update its mode
 and its colors and pause between two of them, and the `check` its refreshed state passes once the
-plan took effect. A device named by its serial wins over one named by its name, and a controller
+configuration took effect. A device named by its serial wins over one named by its name, and a controller
 whose `mode_refresh` is a detour takes a new look only through another mode first.
 
 The `lighting_state` is the `appearance` the devices show, illumination or darkness, and the

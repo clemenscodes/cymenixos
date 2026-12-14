@@ -19,8 +19,8 @@ in
 [
   {
     name = "the console is an option of the flavor";
-    outcome = console.presence.name;
-    expectation = "option";
+    outcome = console.adapters.name;
+    expectation = "optional";
   }
   {
     name = "replacing the console costs an activation";
@@ -41,7 +41,6 @@ in
     name = "a keyboard of the console states nothing by default, so it follows the keyboard";
     outcome = {
       inherit (filled_keyboard)
-        presence
         model
         layout
         variant
@@ -49,7 +48,6 @@ in
         ;
     };
     expectation = {
-      presence = null;
       model = null;
       layout = null;
       variant = null;
@@ -90,7 +88,7 @@ in
   }
   {
     name = "a console declines the keyboard of the flavor by its absence";
-    outcome = errors { keyboard.presence = "absence"; };
+    outcome = errors { keyboard = null; };
     expectation = [ ];
   }
 ]

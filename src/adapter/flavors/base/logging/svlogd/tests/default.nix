@@ -47,14 +47,17 @@ let
 in
 [
   {
-    name = "svlogd stamps no line by default, as svlogd itself";
+    name = "svlogd stamps no line by default, as svlogd itself, and keeps its logs below /var/log";
     outcome = svlogd_settings { };
-    expectation.timestamps = "omission";
+    expectation = {
+      timestamps = null;
+      directory = "/var/log";
+    };
   }
   {
-    name = "svlogd contributes to no port";
-    outcome = adapter.receivers;
-    expectation = [ ];
+    name = "svlogd offers the logging of the interface linux";
+    outcome = adapter.realizations;
+    expectation = [ "logging" ];
   }
   {
     name = "the recorder hands the directory it receives to svlogd of runit";
@@ -97,12 +100,13 @@ in
   }
   {
     name = "svlogd keeps the log of every service below the logs of the system by default";
-    outcome = plain_outcome.interface.directory;
-    expectation = "/var/log";
+    outcome = plain_outcome.interface.realization.logging;
+    expectation = [ { directory = "/var/log"; } ];
   }
   {
-    name = "svlogd keeps the logs in the declared directory";
-    outcome = (outcome { directory = "/srv/log"; } { }).interface.directory;
-    expectation = "/srv/log";
+    name = "svlogd keeps the logs in the directory its settings declare";
+    outcome =
+      (outcome { } { directory = "/srv/log"; }).interface.realization.logging;
+    expectation = [ { directory = "/srv/log"; } ];
   }
 ]

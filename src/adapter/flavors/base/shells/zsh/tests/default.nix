@@ -1,8 +1,8 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
-    concatStringsSep
     elemAt
     filter
     head
@@ -18,10 +18,10 @@ let
   };
   plain_node = {
     program_directories = [ ];
-    prompt = { };
+    prompt = true;
   };
   rendering = cymenixos.process.invocation "/bin/starship" [ "prompt" ];
-  hierarchy_value =
+  root_value =
     program_directories:
     let
       outcome = adapter.implementation {
@@ -29,12 +29,15 @@ let
         node = plain_node // {
           inherit program_directories;
         };
-        dependencies.prompt = null;
+        dependencies = {
+          prompt = null;
+          realizations.shells = [ ];
+        };
       };
     in
-    (elemAt outcome.contributions 0).value;
-  plain = hierarchy_value [ ];
-  directed = hierarchy_value [ "/opt/bin" ];
+    head outcome.interface.realization.root;
+  plain_root = root_value [ ];
+  directed_root = root_value [ "/opt/bin" ];
   file_source =
     value: path:
     let
@@ -56,7 +59,8 @@ let
     {
       history ? { },
       prompt ? null,
-      exception ? { },
+      exception ? true,
+      shell_values ? [ ],
     }:
     let
       text_outcome = text_adapter.implementation {
@@ -67,12 +71,25 @@ let
         node = plain_node // {
           prompt = exception;
         };
-        dependencies = { inherit prompt; };
+        dependencies = {
+          inherit prompt;
+          realizations.shells = map (value: {
+            path = [ "applications" ];
+            entry_names = { };
+            inherit value;
+          }) shell_values;
+        };
       };
-      text_value = (elemAt text_outcome.contributions 0).value;
+      text_value = head text_outcome.interface.realization.root;
     in
     head (match "text:(.*)" (file_source text_value "/etc/zshrc"));
   run_commands_text = history: prompt_text { inherit history; };
+  terminal_lines =
+    shell_values:
+    match ".*\n# Setup custom interactive shell init stuff.\n([^\n]*)\n.*"
+      (prompt_text {
+        inherit shell_values;
+      });
   prompt_lines =
     text:
     match ".*\n# a lot of different prompt variables.\n([^\n]*\n[^\n]*)\n.*" text;
@@ -97,27 +114,32 @@ in
     expectation = [ "type_mismatch" ];
   }
   {
-    name = "zsh contributes to the hierarchy alone";
-    outcome =
-      map (contribution: concatStringsSep "." contribution.receiver.path)
-        (adapter.implementation {
-          inherit settings;
-          node = plain_node;
-          dependencies.prompt = null;
-        }).contributions;
-    expectation = [ "flavors.base.hierarchy" ];
+    name = "zsh offers the channel root alone";
+    outcome = {
+      inherit (adapter) realizations;
+      channels =
+        attrNames
+          (adapter.implementation {
+            inherit settings;
+            node = plain_node;
+            dependencies.prompt = null;
+          }).interface.realization;
+    };
+    expectation = {
+      realizations = [ "root" ];
+      channels = [ "root" ];
+    };
   }
   {
-    name = "zsh and the completions of Nix are programs of the hierarchy";
-    outcome = map (program: (parseDrvName program.name).name) plain.programs;
-    expectation = [
-      "zsh"
-      "nix-zsh-completions"
-    ];
+    name =
+      "zsh alone is a program of the root, and the completions of another tool come from"
+      + " the adapter of that tool";
+    outcome = map (program: (parseDrvName program.name).name) plain_root.programs;
+    expectation = [ "zsh" ];
   }
   {
     name = "zsh places its four files below the etc of the flavor";
-    outcome = map (file: file.path) plain.configuration_files;
+    outcome = map (file: file.path) plain_root.configuration_files;
     expectation = [
       "/etc/zshenv"
       "/etc/zprofile"
@@ -128,18 +150,20 @@ in
   {
     name = "the file zprofile is the file of the foreign code";
     outcome = match "[a-z0-9]+-zprofile" (
-      baseNameOf (file_source plain "/etc/zprofile")
+      baseNameOf (file_source plain_root "/etc/zprofile")
     );
     expectation = [ ];
   }
   {
     name = "a program directory changes the file zshenv";
-    outcome = file_source plain "/etc/zshenv" == file_source directed "/etc/zshenv";
+    outcome =
+      file_source plain_root "/etc/zshenv" == file_source directed_root "/etc/zshenv";
     expectation = false;
   }
   {
     name = "a program directory leaves the file zshrc as it is";
-    outcome = file_source plain "/etc/zshrc" == file_source directed "/etc/zshrc";
+    outcome =
+      file_source plain_root "/etc/zshrc" == file_source directed_root "/etc/zshrc";
     expectation = true;
   }
   {
@@ -192,7 +216,7 @@ in
     name = "the absence of the prompt in the shell keeps the prompt suse";
     outcome = prompt_lines (prompt_text {
       prompt = { inherit rendering; };
-      exception.presence = "absence";
+      exception = false;
     });
     expectation = [
       "autoload -U promptinit && promptinit && prompt suse && setopt prompt_sp\n"
@@ -202,5 +226,21 @@ in
     name = "a size of the history that is text is a type mismatch";
     outcome = settings_errors { history.size = "2000"; };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name =
+      "every terminal variable the shell receives names the terminal of the shell once, and"
+      + " zsh names no variable of another tool by itself";
+    outcome = {
+      offer_lines = terminal_lines [
+        { terminal_variables = [ "GPG_TTY" ]; }
+        { terminal_variables = [ "GPG_TTY" ]; }
+      ];
+      absence_lines = terminal_lines [ ];
+    };
+    expectation = {
+      offer_lines = [ "export GPG_TTY=$(tty)" ];
+      absence_lines = [ "" ];
+    };
   }
 ]

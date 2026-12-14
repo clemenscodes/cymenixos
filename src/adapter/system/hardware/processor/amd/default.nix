@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     ;
@@ -15,8 +14,9 @@ in
 adapter {
   port = ports.system.hardware.processor;
   name = "amd";
-  receivers = [ ports.flavors.startup.initramfs ];
+  kernel_interfaces = [ "linux" ];
+  realizations = [ "early" ];
   implementation = _: {
-    contributions = [ (contribution ports.flavors.startup.initramfs early_work) ];
+    interface.realization.early = [ early_work ];
   };
 }

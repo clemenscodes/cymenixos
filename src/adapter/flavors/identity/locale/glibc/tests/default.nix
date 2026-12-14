@@ -1,9 +1,9 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
-    concatStringsSep
-    elemAt
+    attrNames
     filter
+    head
     listToAttrs
     map
     parseDrvName
@@ -25,26 +25,27 @@ let
       collation = "de_DE.UTF-8";
     };
   };
-  english_table = listToAttrs (elemAt english_outcome.contributions 0)
-    .value.session_variables;
+  english_table = listToAttrs (head english_outcome.interface.realization.root)
+    .session_variables;
   interface_paper = value: (yielded value).interface.paper;
-  hierarchy = (elemAt outcome.contributions 0).value;
+  root_work = head outcome.interface.realization.root;
   program_name = program: (parseDrvName program.name).name;
   category_values = filter (
     variable: variable.name != "LOCALE_ARCHIVE"
-  ) hierarchy.session_variables;
+  ) root_work.session_variables;
 in
 [
   {
-    name = "the locale contributes to the hierarchy alone";
-    outcome = map (
-      contribution: concatStringsSep "." contribution.receiver.path
-    ) outcome.contributions;
-    expectation = [ "flavors.base.hierarchy" ];
+    name = "the locale offers its realization in the channels locale and root";
+    outcome = attrNames outcome.interface.realization;
+    expectation = [
+      "locale"
+      "root"
+    ];
   }
   {
     name = "the locale brings the locales of glibc as a program";
-    outcome = map program_name hierarchy.programs;
+    outcome = map program_name root_work.programs;
     expectation = [ "glibc-locales" ];
   }
   {
@@ -71,7 +72,7 @@ in
     name = "the locale names its archive below the lib of the flavor";
     outcome = filter (
       variable: variable.name == "LOCALE_ARCHIVE"
-    ) hierarchy.session_variables;
+    ) root_work.session_variables;
     expectation = [
       {
         name = "LOCALE_ARCHIVE";
@@ -81,12 +82,23 @@ in
   }
   {
     name = "the locale writes its file below the etc";
-    outcome = map (file: file.path) hierarchy.configuration_files;
+    outcome = map (file: file.path) root_work.configuration_files;
     expectation = [ "/etc/locale.conf" ];
   }
   {
-    name = "the interface of the locale states its language, its paper and its archive";
-    outcome = removeAttrs outcome.interface [ "formats" ];
+    name =
+      "the interface of the locale states its language and its paper, and Linux its variables"
+      + " in the channel locale";
+    outcome =
+      removeAttrs outcome.interface [
+        "formats"
+        "realization"
+      ]
+      // {
+        archive =
+          (builtins.elemAt outcome.interface.realization.locale.session_variables 13)
+          .value;
+      };
     expectation = {
       language_tag = "de_DE.UTF-8";
       paper = "a4";
@@ -132,7 +144,7 @@ in
     name = "the interface of the locale conforms to its port";
     outcome = cymenixos.type.errors {
       type = adapter.port.interface;
-      value = english_outcome.interface;
+      value = removeAttrs english_outcome.interface [ "realization" ];
     };
     expectation = [ ];
   }

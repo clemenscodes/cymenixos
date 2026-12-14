@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -27,9 +26,7 @@ let
   inherit (lib) concatMapStrings optional optionalAttrs;
   inherit (structure) field option_field;
   inherit (cymenixos.desktop.structures) chord;
-  inherit (ports) preferences;
   inherit (ports.flavors.applications.mail) clients;
-  inherit (ports.flavors.session) desktop;
   theme_modes = {
     dark_mode = 0;
     light_mode = 1;
@@ -40,7 +37,7 @@ let
   };
   local_folders_key = "account1";
   chords = structure "thunderbird chords" {
-    launch = option_field chord;
+    launching = option_field chord;
   };
   checks = structure "thunderbird checks" {
     default_client = field type.boolean { default = true; };
@@ -115,14 +112,20 @@ let
   merged_preferences =
     preference_set: account: preference_set // account_preferences account;
   profile_template = readFile ./foreign_code/profiles.ini;
+  command = "thunderbird";
 in
 adapter {
   port = clients;
   name = "thunderbird";
-  receivers = [
-    desktop
-    preferences
+  realizations = [
+    "applications"
+    "home"
   ];
+  kernel_interfaces = [ "linux" ];
+  dependencies.fonts = {
+    text = type.option (type.adapter ports.flavors.appearance.fonts.text);
+    monospace = type.option (type.adapter ports.flavors.appearance.fonts.monospace);
+  };
   settings = structure "thunderbird" {
     package = field type.derivation { default = thunderbird; };
     profile_name = field type.text { };
@@ -193,7 +196,7 @@ adapter {
         replaceStrings [ "@profile_name@" ] [ profile_name ]
           profile_template;
       profile_list = writeText "profiles.ini" profile_text;
-      launch_chord = settings.chords.launch;
+      launch_chord = settings.chords.launching;
       binding = {
         chord = launch_chord;
         command = "${package}/bin/thunderbird";
@@ -222,18 +225,21 @@ adapter {
         ++ region_concern.errors;
       interface = {
         application = {
-          command = "thunderbird";
-          desktop_entry = "thunderbird.desktop";
+          inherit command;
           media_types = [
             "x-scheme-handler/mailto"
             "message/rfc822"
           ];
         };
-        default = node.default_client == entries.adapter;
+        default_selection = node.default_client == entries.adapter;
+        key_bindings = bindings;
       };
-      contributions = [
-        (contribution desktop { key_bindings = bindings; })
-        (contribution preferences home)
-      ];
+      interface.realization = {
+        applications = {
+          inherit command;
+          desktop_entry = "thunderbird.desktop";
+        };
+        home = [ home ];
+      };
     };
 }

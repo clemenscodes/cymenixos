@@ -9,7 +9,6 @@ let
   inherit (cymenixos.packages) util-linux writeText;
   inherit (cymenixos)
     adapter
-    contribution
     permission
     ports
     process
@@ -19,7 +18,7 @@ let
   inherit (structure) field;
   service_account = "xremap";
   input_device_creation_need = permission.need {
-    principal = permission.principal.service_identity service_account;
+    principal = permission.principal.service_account service_account;
     resource = permission.resources.input_device_creation;
     actions = [ "create" ];
     mechanisms = [
@@ -28,7 +27,7 @@ let
     ];
   };
   input_need = permission.need {
-    principal = permission.principal.service_identity service_account;
+    principal = permission.principal.service_account service_account;
     resource = permission.resources.input_devices;
     actions = [ "read" ];
     mechanisms = [
@@ -73,12 +72,17 @@ in
 adapter {
   port = ports.flavors.hardware.peripherals.input.remapping;
   name = "xremap";
-  receivers = [
-    ports.flavors.startup.init
-    ports.flavors.security.authorization
-    ports.flavors.hardware.devices
-    ports.flavors.startup.initramfs
-    ports.flavors.base.hierarchy
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "services"
+    "authorization"
+    "devices"
+    "early"
+    "root"
+  ];
+  required_realizations = [
+    "authorization"
+    "root"
   ];
   settings = structure "xremap" {
     package = field type.derivation { default = cymenixos.packages.xremap; };
@@ -104,42 +108,42 @@ adapter {
       };
     in
     {
-      contributions = [
-        (contribution ports.flavors.startup.init { services = [ service ]; })
-        (contribution ports.flavors.security.authorization {
-          needs = [
-            input_need
-            input_device_creation_need
-          ];
-        })
-        (contribution ports.flavors.hardware.devices {
-          rules.files = [ "${./foreign_code/uinput.rules}" ];
-        })
-        (contribution ports.flavors.startup.initramfs {
-          modules.start = [ "uinput" ];
-        })
-        (contribution ports.flavors.base.hierarchy {
-          programs = [ package ];
-          groups = [
-            "uinput"
-            "input"
-          ];
-          service_accounts = [
-            {
-              name = service_account;
-              groups = [
-                "input"
-                "uinput"
-              ];
-            }
-          ];
-          configuration_files = [
-            {
-              path = "/etc/xremap/config.yml";
-              source = "${configuration}";
-            }
-          ];
-        })
-      ];
+      interface.realization = {
+        services = [ { services = [ service ]; } ];
+        authorization = [
+          {
+            needs = [
+              input_need
+              input_device_creation_need
+            ];
+          }
+        ];
+        devices = [ { rules.files = [ "${./foreign_code/uinput.rules}" ]; } ];
+        early = [ { modules.start = [ "uinput" ]; } ];
+        root = [
+          {
+            programs = [ package ];
+            groups = [
+              "uinput"
+              "input"
+            ];
+            service_accounts = [
+              {
+                name = service_account;
+                groups = [
+                  "input"
+                  "uinput"
+                ];
+              }
+            ];
+            configuration_files = [
+              {
+                path = "/etc/xremap/config.yml";
+                source = "${configuration}";
+              }
+            ];
+          }
+        ];
+      };
     };
 }

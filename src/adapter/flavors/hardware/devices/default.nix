@@ -21,6 +21,5 @@ port {
     rules = field (type.map type.text) { default = { }; };
     settlement = field settlement { default = { }; };
   };
-  reception.structure = cymenixos.linux.structures.services.device_work;
   interface = structure "devices interface" { };
 }

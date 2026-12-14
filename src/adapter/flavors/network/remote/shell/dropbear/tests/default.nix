@@ -14,13 +14,14 @@ let
       };
       settings = { inherit remote_forwarding; };
     };
-  forwarding_outcome = login_outcome "refusal";
-  outcome = forwarding_outcome "refusal";
+  forwarding_outcome = login_outcome false;
+  outcome = forwarding_outcome false;
   forwarding_service =
     remote_forwarding:
     head
-      (head (forwarding_outcome remote_forwarding { }).contributions).value.services;
-  service = forwarding_service "refusal";
+      (head (forwarding_outcome remote_forwarding { }).interface.realization.services)
+      .services;
+  service = forwarding_service false;
   service_arguments =
     stated: map (argument: argument.text) stated.invocation.arguments;
 in
@@ -48,7 +49,7 @@ in
   }
   {
     name = "dropbear admits remote forwardings where its settings admit them";
-    outcome = service_arguments (forwarding_service "admission");
+    outcome = service_arguments (forwarding_service true);
     expectation = [
       "-F"
       "-E"
@@ -64,7 +65,7 @@ in
     name = "dropbear admits passwords where the login of the port accepts them";
     outcome = service_arguments (
       head
-        (head (login_outcome "acceptance" "refusal" { }).contributions).value.services
+        (head (login_outcome true false { }).interface.realization.services).services
     );
     expectation = [
       "-F"

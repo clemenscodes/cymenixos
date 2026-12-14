@@ -5,7 +5,7 @@ service of Easy Anti-Cheat Linux v2 of Epic Games, which a game such as Fortnite
 over the abstract socket `@easyanticheat_eos`, under the init of the flavor and with no part of
 systemd.
 
-- `program`, the program of Epic, unchanged, which the hierarchy links at
+- `program`, the program of Epic, unchanged, which the root of the flavor links at
   `/usr/local/bin/easyanticheat_eos`, the path at which the launcher of Epic finds an installed
   service, so it never runs the installer of Epic, which requests systemd and `pkexec`.
 - `activation`, the program `socket-activation` that the service `easy_anti_cheat` of the init
@@ -21,7 +21,7 @@ and a configuration states another derivation for either, such as a build of a l
 `runit-socket-activation`; the service runs `bin/socket-activation` of `activation` and finds
 `lib/libsystemd.so.0` of `notification`.
 
-A step of every activation, and so of every start, recreates
+An invocation of the phase `transition`, so of every start and every switch, recreates
 `/var/lib/easyanticheat_eos/authorizedusers` with one empty file named after the identifier of every
 account of `players`, since the service of Epic refuses every connection of an account without one.
 The service keeps no other state across starts. A player that `accounts` of the interface of
@@ -29,8 +29,11 @@ The service keeps no other state across starts. A player that `accounts` of the 
 fails on an account that does not exist.
 
 Its setting `start_flavor`, none by default, names the flavor whose start EAC accepts, such as
-`eac`. Where it is stated, the hierarchy offers the program `easy-anti-cheat-restart` and its
+`eac`. Where it is stated, it offers the root the program `easy-anti-cheat-restart` and its
 desktop entry `Restart into <flavor>`, which opens in a terminal, chooses that flavor for the next
 start through `cymenixos next`, which requests the password of `sudo` there where it needs one, and
 restarts the machine through the action `restart` of the login of the flavor. A flavor whose login
 offers no such action refuses the setting with an error at `start_flavor`.
+
+It supports the interface `linux` of the system and offers its realization in the channels `root`
+and `services` of that interface.

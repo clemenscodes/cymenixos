@@ -25,8 +25,8 @@ in
   }
   {
     name = "the programs of a flavor are an option";
-    outcome = programs.presence.name;
-    expectation = "option";
+    outcome = programs.adapters.name;
+    expectation = "multiple";
   }
   {
     name = "a change of a program needs an activation";
@@ -39,12 +39,12 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "a program has no steps and no rescue unless it states them";
+    name = "a program has no invocations and no rescue unless it states them";
     outcome = {
-      inherit (filled) steps rescue;
+      inherit (filled) invocations rescue;
     };
     expectation = {
-      steps = [ ];
+      invocations = [ ];
       rescue = null;
     };
   }
@@ -75,10 +75,10 @@ in
     expectation = [ ];
   }
   {
-    name = "a program with steps and a rescue conforms";
+    name = "a program with invocations and a rescue conforms";
     outcome = errors {
       inherit handoff;
-      steps = [ (process.step "prepare" handoff { }) ];
+      invocations = [ handoff ];
       rescue = handoff;
     };
     expectation = [ ];
@@ -89,10 +89,10 @@ in
     expectation = [ "field_absence" ];
   }
   {
-    name = "a step of a program without its name misses a field";
+    name = "an invocation of a program without its program misses a field";
     outcome = errors {
       inherit handoff;
-      steps = [ { invocation = handoff; } ];
+      invocations = [ { arguments = [ ]; } ];
     };
     expectation = [ "field_absence" ];
   }

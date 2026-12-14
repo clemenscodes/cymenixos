@@ -6,7 +6,7 @@ let
   inherit (module_system) structure type;
   inherit (module_system.tree) key_text;
   inherit (structure) field list_field;
-  inherit (process.structures) step;
+  inherit (process.structures) invocation;
   configuration_file = structure "configuration file" {
     path = field type.text { };
     source = field type.text { };
@@ -37,14 +37,15 @@ let
     name = field type.text { };
     path = field type.text { };
   };
-  activation_steps = structure "activation steps" {
-    preparation = list_field step;
-    start = list_field step;
-    transition = list_field step;
-    completion = list_field step;
-    provisioning = list_field step;
-    boot = list_field step;
-    signature = list_field step;
+  activation_phases = structure "activation phases" {
+    preparation = list_field invocation;
+    start = list_field invocation;
+    transition = list_field invocation;
+    home_activation = list_field invocation;
+    completion = list_field invocation;
+    provisioning = list_field invocation;
+    boot = list_field invocation;
+    signature = list_field invocation;
   };
   manifest_record = manifest_entry: {
     instance_path = key_text manifest_entry.path;
@@ -71,7 +72,7 @@ in
       session_variable
       service_account
       privileged_program
-      activation_steps
+      activation_phases
       generation_entry
       ;
   };

@@ -1,6 +1,6 @@
 use core::fmt;
 
-pub const FIRST_PERSON_IDENTIFIER: u32 = 1000;
+pub const FIRST_ACCOUNT_IDENTIFIER: u32 = 1000;
 const FIRST_SUBORDINATE_IDENTIFIER: u64 = 100_000;
 const RANGE_SIZE: u64 = 65_536;
 
@@ -12,8 +12,8 @@ pub struct SubordinateRange {
 
 impl From<u32> for SubordinateRange {
     fn from(identifier: u32) -> Self {
-        let person_offset = identifier.saturating_sub(FIRST_PERSON_IDENTIFIER);
-        let offset = u64::from(person_offset);
+        let account_offset = identifier.saturating_sub(FIRST_ACCOUNT_IDENTIFIER);
+        let offset = u64::from(account_offset);
         let start = FIRST_SUBORDINATE_IDENTIFIER + offset * RANGE_SIZE;
         Self {
             start,
@@ -34,8 +34,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_first_person_receives_the_range_from_100000_on() {
-        let identifier = FIRST_PERSON_IDENTIFIER;
+    fn the_first_account_receives_the_range_from_100000_on() {
+        let identifier = FIRST_ACCOUNT_IDENTIFIER;
 
         let range = SubordinateRange::from(identifier);
 
@@ -44,7 +44,7 @@ mod tests {
     }
 
     #[test]
-    fn the_range_of_the_next_person_follows_without_overlap() {
+    fn the_range_of_the_next_account_follows_without_overlap() {
         let identifier = 1001;
 
         let range = SubordinateRange::from(identifier);

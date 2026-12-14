@@ -43,9 +43,7 @@ autoload -U compinit && compinit
 
 
 # Setup custom interactive shell init stuff.
-# Bind gpg-agent to this TTY if gpg commands are used.
-export GPG_TTY=$(tty)
-
+@terminal_variables@
 
 
 

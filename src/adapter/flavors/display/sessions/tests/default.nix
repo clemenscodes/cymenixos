@@ -19,8 +19,8 @@ in
 [
   {
     name = "the sessions of a flavor are an option";
-    outcome = sessions.presence.name;
-    expectation = "option";
+    outcome = sessions.adapters.name;
+    expectation = "multiple";
   }
   {
     name = "a change of the sessions needs an activation";
@@ -48,18 +48,23 @@ in
     expectation = "session";
   }
   {
-    name = "a session offers the desktop entry and the command of its start";
-    outcome = interface_errors {
-      start = {
-        desktop_entry = "hyprland.desktop";
-        command = "/usr/bin/Hyprland";
-      };
-    };
+    name = "a session offers the command of its start";
+    outcome = interface_errors { start.command = "/usr/bin/Hyprland"; };
     expectation = [ ];
   }
   {
     name = "a start without its command misses a field";
-    outcome = interface_errors { start.desktop_entry = "hyprland.desktop"; };
+    outcome = interface_errors { start = { }; };
     expectation = [ "field_absence" ];
+  }
+  {
+    name = "a start knows no desktop entry";
+    outcome = interface_errors {
+      start = {
+        command = "/usr/bin/Hyprland";
+        desktop_entry = "hyprland.desktop";
+      };
+    };
+    expectation = [ "field_excess" ];
   }
 ]

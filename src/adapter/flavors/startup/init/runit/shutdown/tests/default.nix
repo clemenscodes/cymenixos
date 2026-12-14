@@ -1,6 +1,6 @@
 { cymenixos, ... }:
 let
-  inherit (builtins) elem elemAt match;
+  inherit (builtins) elemAt match;
   shutdown = import ../. {
     busybox = "/busybox";
     coreutils = "/coreutils";
@@ -10,80 +10,67 @@ let
     util-linux = "/util-linux";
   };
   argument_text = argument: argument.text;
-  step_record = step: {
-    inherit (step) name predecessors;
-    inherit (step.invocation) program;
-    arguments = map argument_text step.invocation.arguments;
-    environment = step.invocation.environment or { };
+  invocation_record = invocation: {
+    inherit (invocation) program;
+    arguments = map argument_text invocation.arguments;
+    environment = invocation.environment or { };
   };
   shell_record =
-    step:
+    invocation:
     let
-      record = step_record step;
+      record = invocation_record invocation;
     in
     record
     // {
       arguments = [ (elemAt record.arguments 0) ];
     };
-  shell_names = [
-    "process_termination"
-    "root_protection"
-    "kexec_start"
-  ];
+  shell_program = "/busybox/bin/busybox";
   any_record =
-    step:
-    if elem step.name shell_names then shell_record step else step_record step;
+    invocation:
+    if invocation.program == shell_program then
+      shell_record invocation
+    else
+      invocation_record invocation;
 in
 [
   {
     name =
       "stage 3 ends every remaining process, releases the swap, syncs the disks, "
-      + "then releases every file system but the overlays, and starts a loaded kernel last";
-    outcome = map any_record shutdown.steps;
+      + "then releases every file system but the overlays and the file systems of the kernel,"
+      + " and starts a loaded kernel last";
+    outcome = map any_record shutdown;
     expectation = [
       {
-        name = "process_termination";
-        predecessors = [ ];
         program = "/busybox/bin/busybox";
         arguments = [ "sh" ];
         environment = { };
       }
       {
-        name = "swap_release";
-        predecessors = [ "process_termination" ];
         program = "/util-linux/bin/swapoff";
         arguments = [ "--all" ];
         environment = { };
       }
       {
-        name = "disk_synchronization";
-        predecessors = [ "swap_release" ];
         program = "/coreutils/bin/sync";
         arguments = [ ];
         environment = { };
       }
       {
-        name = "file_system_release";
-        predecessors = [ "disk_synchronization" ];
         program = "/util-linux/bin/umount";
         arguments = [
           "--all"
           "--read-only"
           "--types"
-          "nooverlay"
+          "nooverlay,proc,sysfs,devtmpfs,devpts"
         ];
         environment = { };
       }
       {
-        name = "root_protection";
-        predecessors = [ "file_system_release" ];
         program = "/busybox/bin/busybox";
         arguments = [ "sh" ];
         environment = { };
       }
       {
-        name = "kexec_start";
-        predecessors = [ "root_protection" ];
         program = "/busybox/bin/busybox";
         arguments = [ "sh" ];
         environment = { };
@@ -94,10 +81,41 @@ in
     name = "the termination waits the delay it receives between the signals TERM and KILL";
     outcome =
       let
-        termination = elemAt shutdown.steps 0;
-        inherit (elemAt termination.invocation.arguments 2) text;
+        termination = elemAt shutdown 0;
+        inherit (elemAt termination.arguments 2) text;
       in
       match ".*killall5 -15\n[^\n]*sleep 2\n[^\n]*killall5 -9\n.*" text;
     expectation = [ ];
+  }
+  {
+    name =
+      "the release keeps /proc, so the protection of the root reads /proc/mounts after it and"
+      + " remounts the root read only";
+    outcome = {
+      proc_kept =
+        match ".*,proc,.*" (elemAt (elemAt shutdown 3).arguments 3).text != null;
+      protection_reading =
+        match ".*findmnt .*--mountpoint /[)].*" (elemAt (elemAt shutdown 4).arguments 2)
+        .text != null;
+    };
+    expectation = {
+      proc_kept = true;
+      protection_reading = true;
+    };
+  }
+  {
+    name = "the root is protected before the start of a loaded kernel, which comes last";
+    outcome = {
+      protection =
+        match ".*mount --options remount,ro /\n.*" (elemAt (elemAt shutdown 4).arguments 2)
+        .text != null;
+      kexec =
+        match ".*kexec --exec\n.*" (elemAt (elemAt shutdown 5).arguments 2).text
+        != null;
+    };
+    expectation = {
+      protection = true;
+      kexec = true;
+    };
   }
 ]

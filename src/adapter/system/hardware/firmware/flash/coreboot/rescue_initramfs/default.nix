@@ -44,7 +44,9 @@ let
       done
       dropbear -R -s -j -k -E -p ${toString port}
       echo "rescue: ready" > /dev/console
-      echo "rescue: ready" > /dev/ttyS0 || true
+      if ! echo "rescue: ready" > /dev/ttyS0; then
+        echo "error: rescue: no serial line on ttyS0" > /dev/console
+      fi
       while true; do
         setsid cttyhack sh
       done

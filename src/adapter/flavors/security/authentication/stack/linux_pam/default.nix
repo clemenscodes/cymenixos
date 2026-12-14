@@ -1,15 +1,19 @@
 { cymenixos, ... }:
 let
+  inherit (cymenixos.linux.structures) channels;
+  authentication_realizations = type.realizations "authentication" channels.authentication;
+  inherit (cymenixos.linux) field_values;
   inherit (builtins)
     any
     attrNames
+    concatLists
     concatMap
     concatStringsSep
     elem
     filter
     groupBy
     head
-    sort
+    hasAttr
     ;
   inherit (cymenixos.packages)
     lib
@@ -20,88 +24,21 @@ let
     ;
   inherit (lib)
     concatMapStrings
+    imap0
     optional
-    optionals
     partition
     unique
     ;
-  inherit (cymenixos.contribution) values;
   inherit (cymenixos)
     adapter
-    contribution
     error
     ports
     structure
     type
     ;
+  module_interface = "pam";
   module_path = name: "${linux-pam}/lib/security/${name}.so";
   login_record_module = "${util-linux.lastlog}/lib/security/pam_lastlog2.so";
-  yubico_modes = {
-    client = "client";
-    challenge_response = "challenge-response";
-  };
-  u2f_cues = {
-    omission = [ ];
-    display = [ "cue" ];
-  };
-  verification_values = {
-    requirement = "1";
-    omission = "0";
-  };
-  verification_arguments =
-    name: verification:
-    optional (verification != null)
-      "${name}=${verification_values.${verification}}";
-  u2f_arguments =
-    settings:
-    let
-      inherit (settings) verification origin;
-      origin_arguments = optional (origin != null) "origin=${origin}";
-      account_passage = settings.unregistered_account == "passage";
-      passage_arguments = optional account_passage "nouserok";
-    in
-    [ "authfile=${settings.key_file}" ]
-    ++ u2f_cues.${settings.cue}
-    ++ verification_arguments "pinverification" verification.pin
-    ++ verification_arguments "userverification" verification.user
-    ++ origin_arguments
-    ++ passage_arguments;
-  yubico_client_arguments =
-    client:
-    let
-      server_list = concatStringsSep ";" client.servers;
-      server_arguments = optional (client.servers != [ ]) "urllist=${server_list}";
-    in
-    [
-      "id=${client.identifier}"
-      "authfile=${client.key_file}"
-    ]
-    ++ server_arguments;
-  yubico_otp_arguments =
-    settings:
-    let
-      inherit (settings) client;
-      client_arguments = optionals (client != null) (yubico_client_arguments client);
-    in
-    [ "mode=${yubico_modes.${settings.mode}}" ] ++ client_arguments;
-  factor_arguments = {
-    u2f = u2f_arguments;
-    yubico_otp = yubico_otp_arguments;
-  };
-  stack_modules.session_environment = module_path "pam_env";
-  participant_arguments = {
-    keyring = {
-      authentication = _: [ ];
-      credential_change = _: [ "use_authtok" ];
-      session = _: [ "auto_start" ];
-    };
-    runtime_directory.session = _: [ ];
-    session_environment.session = settings: [
-      "conffile=${settings.file}"
-      "readenv=0"
-    ];
-    session_registration.session = _: [ ];
-  };
   limit_kinds = {
     soft_limit = "soft";
     hard_limit = "hard";
@@ -121,29 +58,35 @@ let
     }
     {
       name = "su";
+      purpose = "elevation";
       machine_authority = "passage";
       session = null;
     }
     {
       name = "runuser";
+      purpose = "elevation";
       machine_authority = "passage";
       session = null;
     }
     {
       name = "runuser-l";
+      purpose = "elevation";
       machine_authority = "passage";
     }
     {
       name = "passwd";
+      purpose = "account_change";
       session = null;
     }
     {
       name = "chsh";
+      purpose = "account_change";
       machine_authority = "passage";
       session = null;
     }
     {
       name = "chfn";
+      purpose = "account_change";
       machine_authority = "passage";
       session = null;
     }
@@ -151,25 +94,18 @@ let
   login_session = service: (service.session or "login") == "login";
   root_passage =
     service: (service.machine_authority or "authentication") == "passage";
-  login_record = service: (service.login_record or "omission") == "retention";
+  login_record = service: service.login_record or false;
   rootok_line = "auth sufficient ${module_path "pam_rootok"}";
   loginuid_line = "session required ${module_path "pam_loginuid"}";
-  record_arguments = {
-    display = [ ];
-    omission = [ "silent" ];
-  };
+  record_arguments = display: if display then [ ] else [ "silent" ];
   login_record_settings = structure "linux_pam login record" {
-    display = structure.field (type.enumeration (attrNames record_arguments)) {
-      default = "display";
-    };
+    display = structure.field type.boolean { default = true; };
   };
   record_line =
     display:
-    module_line "session" "required" login_record_module
-      record_arguments.${display};
+    module_line "session" "required" login_record_module (record_arguments display);
   root_lines = service: optional (root_passage service) rootok_line;
-  password_emptiness =
-    service: (service.empty_password or "refusal") == "acceptance";
+  password_emptiness = service: service.empty_password or false;
   empty_password_arguments =
     service: optional (password_emptiness service) "nullok";
   login_lines = service: optional (login_session service) loginuid_line;
@@ -194,35 +130,67 @@ let
     service: (service.factor_combination or "alternative") == "conjunction";
   factor_control =
     service: if factor_conjunction service then "required" else "sufficient";
-  factor_line =
-    control: factor:
+  stack_module = provider: provider.modules.${module_interface};
+  provider_line =
+    stage: control: provider:
     let
-      inherit (factor) kind;
-      arguments = factor_arguments.${kind} factor.kinds.${kind};
+      module = stack_module provider;
     in
-    module_line "auth" control factor.module arguments;
+    module_line stage control module.path (module.arguments or [ ]);
+  factor_line = control: factor: provider_line "auth" control factor;
   participant_phase =
-    participant: if participant.phase == null then "session" else participant.phase;
+    participant:
+    let
+      phase = participant.phase or null;
+    in
+    if phase == null then "session" else phase;
   participant_line =
     participant:
     let
-      inherit (participant) kind;
-      phase = participant_phase participant;
-      stage = stages.${phase};
-      module = stack_modules.${kind} or participant.module;
+      stage = stages.${participant_phase participant};
     in
-    module_line stage "optional" module (
-      participant_arguments.${kind}.${phase} (participant.kinds.${kind} or { })
-    );
-  factor_order =
-    first_factor: second_factor:
-    (first_factor.position or 0) < (second_factor.position or 0);
+    provider_line stage "optional" participant;
   service_applicability =
-    service: stack_module:
+    service: provider:
     let
-      module_services = stack_module.services or [ ];
+      purposes = provider.purposes or [ ];
     in
-    module_services == [ ] || elem service.name module_services;
+    purposes == [ ] || elem (service.purpose or null) purposes;
+  module_presence = provider: hasAttr module_interface provider.modules;
+  module_errors =
+    record:
+    let
+      field_errors =
+        field_name:
+        let
+          providers = field_values [ field_name ] [ record.value ];
+          module_error =
+            index: provider:
+            let
+              interface_names = attrNames provider.modules;
+              interface_list = concatStringsSep ", " interface_names;
+              finding =
+                if interface_names == [ ] then
+                  "no module"
+                else
+                  "modules of the interfaces ${interface_list}";
+            in
+            error.mismatch.type {
+              path = record.path ++ [
+                field_name
+                index
+                "modules"
+              ];
+              expectation = "a module of the interface ${module_interface}";
+              inherit finding;
+            };
+          provider_errors =
+            index: provider:
+            optional (!(module_presence provider)) (module_error index provider);
+        in
+        concatLists (imap0 provider_errors providers);
+    in
+    field_errors "factors" ++ field_errors "participants";
   participant_applicability =
     service: phase: participant:
     participant_phase participant == phase
@@ -310,10 +278,7 @@ let
     lockout:
     optional (lockout != null) "account required ${lockout_module}"
     ++ [ "account required ${unix_module}" ];
-  emptiness_arguments = {
-    refusal = [ ];
-    acceptance = [ "nullok" ];
-  };
+  emptiness_arguments = emptiness: if emptiness then [ "nullok" ] else [ ];
   quality_module = "${libpwquality.lib}/lib/security/pam_pwquality.so";
   quality_arguments =
     quality:
@@ -333,7 +298,7 @@ let
       );
       authentication_token_arguments = optional quality_presence "use_authtok";
       arguments =
-        emptiness_arguments.${emptiness}
+        emptiness_arguments emptiness
         ++ [
           hash.algorithm
           "shadow"
@@ -392,13 +357,13 @@ let
   record_service_entries =
     record:
     let
-      services = values [ "services" ] [ record.value ];
-      contributed_entry = service: {
+      services = field_values [ "services" ] [ record.value ];
+      offered_entry = service: {
         inherit service;
-        contributor = record.path;
+        provider = record.path;
       };
     in
-    map contributed_entry services;
+    map offered_entry services;
   service_collision_errors =
     name: entries:
     let
@@ -407,14 +372,14 @@ let
       differing_entries = filter difference entries;
       collision_error =
         entry:
-        error.collision.contribution {
+        error.collision.offer {
           path = [
             "services"
             name
           ];
-          contributors = [
-            reference.contributor
-            entry.contributor
+          providers = [
+            reference.provider
+            entry.provider
           ];
         };
     in
@@ -426,7 +391,10 @@ in
 adapter {
   port = ports.flavors.security.authentication.stack;
   name = "linux_pam";
-  receivers = [ ports.flavors.base.hierarchy ];
+  kernel_interfaces = [ "linux" ];
+  dependencies.realizations.authentication = authentication_realizations;
+  realizations = [ "root" ];
+  required_realizations = [ "root" ];
   settings = structure "linux_pam" {
     login_record = structure.field login_record_settings { default = { }; };
     limits = structure.list_field limit_structure;
@@ -435,21 +403,22 @@ adapter {
     {
       node,
       settings,
-      contributions,
-      contribution_records,
+      dependencies,
       ...
     }:
     let
-      service_entries = concatMap record_service_entries contribution_records;
+      offers = dependencies.realizations.authentication;
+      receptions = cymenixos.linux.offer_values offers;
+      service_entries = concatMap record_service_entries offers;
       service_groups = groupBy service_entry_name service_entries;
       service_names = unique (map service_entry_name service_entries);
       group_service = name: (head service_groups.${name}).service;
-      contributed_services = map group_service service_names;
+      offered_services = map group_service service_names;
       group_errors = name: service_collision_errors name service_groups.${name};
       collision_errors = concatMap group_errors service_names;
-      authentication_services = base_services ++ contributed_services;
-      factors = sort factor_order (values [ "factors" ] contributions);
-      received_participants = values [ "participants" ] contributions;
+      authentication_services = base_services ++ offered_services;
+      factors = field_values [ "factors" ] receptions;
+      received_participants = field_values [ "participants" ] receptions;
       participant_parts = partition registration_presence received_participants;
       participants = participant_parts.right ++ participant_parts.wrong;
       applicable_factors = service: filter (service_applicability service) factors;
@@ -481,7 +450,9 @@ adapter {
         inherit lockout;
         inherit (node.failure) delay;
       };
-      stack_errors = collision_errors ++ factor_errors ++ lockout_errors lockout;
+      interface_errors = concatMap module_errors offers;
+      stack_errors =
+        collision_errors ++ interface_errors ++ factor_errors ++ lockout_errors lockout;
       participant_lines =
         service: phase:
         let
@@ -559,8 +530,8 @@ adapter {
       limit_file = writeText "limits.conf" (
         concatMapStrings limit_line settings.limits
       );
-      hierarchy_contributions = [
-        (contribution ports.flavors.base.hierarchy {
+      root_realizations = [
+        {
           privileged_programs = [
             {
               path = "/usr/bin/unix_chkpwd";
@@ -579,11 +550,16 @@ adapter {
             }
           ]
           ++ map service_entry authentication_services;
-        })
+        }
       ];
     in
     if stack_errors == [ ] then
-      { contributions = hierarchy_contributions; }
+      {
+        interface.realization.root = root_realizations;
+      }
     else
-      { errors = stack_errors; };
+      {
+        interface = { };
+        errors = stack_errors;
+      };
 }

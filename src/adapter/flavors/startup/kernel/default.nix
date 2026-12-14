@@ -10,26 +10,22 @@ let
     type
     ;
   inherit (structure) field list_field;
-  module_settings = structure "kernel modules" {
-    start = list_field type.text;
-    configuration = field type.text { default = ""; };
-    refusals = field (type.list type.text) { default = [ "snd_pcsp" ]; };
-  };
 in
 port {
   adapters = cardinality.required;
   adapter_cost = cost.reboot;
-  markers = [ authority.machine_marker ];
-  reception.structure = startup.structures.work.kernel;
+  markers = [
+    authority.machine_marker
+    startup.kernel_marker
+  ];
   settings = structure "kernel" {
     parameters = list_field type.text;
-    modules = field module_settings { default = { }; };
     tunables = field (type.map type.text) { default = { }; };
     firmware_entry = field type.boolean { default = false; };
   };
   interface = structure "kernel interface" {
+    interface = structure.field type.text { };
     image = structure.field type.text { };
-    modules = structure.field type.derivation { };
     parameters = structure.field (type.list type.text) { };
   };
 }

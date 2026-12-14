@@ -10,7 +10,7 @@ pub enum Finding {
         server: String,
         description: String,
     },
-    ControllerPlan {
+    ControllerConfiguration {
         controller_name: String,
         description: String,
     },
@@ -39,7 +39,7 @@ impl fmt::Display for Finding {
                 server,
                 description,
             } => write!(formatter, "{server}: {description}"),
-            Self::ControllerPlan {
+            Self::ControllerConfiguration {
                 controller_name,
                 description,
             }

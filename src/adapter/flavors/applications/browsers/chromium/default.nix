@@ -20,33 +20,36 @@ let
     in
     command_line_package.overrideAttrs sandbox_attributes;
   name = "chromium";
-  family = cymenixos.linux.applications.chromium_family { inherit cymenixos; } {
-    inherit name;
-    distribution = {
-      package = packages.chromium;
-      browser_package = chromium_package;
-      features = {
-        activations = [ ];
-        deactivations = [ ];
+  family =
+    cymenixos.tree.families."flavors/applications/browsers/chromium_family".declaration
+      {
+        inherit name;
+        distribution = {
+          package = packages.chromium;
+          browser_package = chromium_package;
+          features = {
+            activations = [ ];
+            deactivations = [ ];
+          };
+          command = "chromium";
+          desktop_entry = "chromium-browser.desktop";
+          window_class = "chromium-browser";
+          directories = {
+            configuration = ".config/chromium";
+            persistence = [
+              ".cache/chromium"
+              ".config/chromium"
+            ];
+          };
+        };
       };
-      command = "chromium";
-      desktop_entry = "chromium-browser.desktop";
-      window_class = "chromium-browser";
-      directories = {
-        configuration = ".config/chromium";
-        persistence = [
-          ".cache/chromium"
-          ".config/chromium"
-        ];
-      };
-    };
-  };
 in
 adapter {
   port = ports.flavors.applications.browsers;
   inherit name;
   inherit (family)
-    receivers
+    kernel_interfaces
+    realizations
     dependencies
     settings
     implementation

@@ -173,7 +173,7 @@ in
       option = [
         (
           "src/outer/inner: dependency enclosing is no place of adapters, "
-          + "collection, reception or enclosing node"
+          + "collection, realizations or enclosing node"
         )
       ];
     };

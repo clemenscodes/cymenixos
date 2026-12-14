@@ -7,15 +7,16 @@ directory and which its interface names with the role and the serial of the firs
 pool of the root as a memory archive. A system of installation that a deployment over SSH starts
 on a running machine is a machine whose disks have this adapter.
 
-The archive contains four files. `kernel` is the kernel of the default flavor. `initrd` is its
-initramfs, filled up with zeros to a multiple of four bytes, since the kernel finds a following
+The archive contains four files. `kernel` is the image of the kernel of the default flavor.
+`initrd` is the image of its initramfs, filled up with zeros to a multiple of four bytes, since the kernel finds a following
 archive only at such an offset and skips the zeros, followed by a second archive of cpio that contains the root partition as a file of
 squashfs below the identifier of its pool, so the root is inside the initramfs, where the pool
 `memory` finds it, and the initramfs mounts it read only below a layer in memory, as the file system
 `squashfs` of the root states. `parameters` is the command line of the kernel, the parameters of
-the hierarchy of the default flavor and its activation. `kexec` is kexec of the package
+the kernel of the default flavor and its activation. `kexec` is kexec of the package
 `kexec-tools`, linked statically, so a machine without it loads the image all the same. A root of
-another format, a root outside a pool of the table `memory` and a root on a volume of a subpool are
+another format, a root in a pool whose `medium` is not
+`memory_archive` and a root on a volume of a subpool are
 errors at the adapter.
 
 The root contains the generation of the machine as the first generation of the profile

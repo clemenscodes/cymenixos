@@ -1,6 +1,7 @@
 { cymenixos, ... }:
 let
   inherit (builtins)
+    attrNames
     baseNameOf
     filter
     head
@@ -14,18 +15,17 @@ let
     cacert.implementation {
       node = { inherit exclusions; };
       settings = { };
-      contributions = [ ];
     };
-  hierarchy_for =
-    exclusions: (head (implementation_for exclusions).contributions).value;
+  root_work_for =
+    exclusions: head (implementation_for exclusions).interface.realization.root;
   yielded = implementation_for [ ];
-  hierarchy = hierarchy_for [ ];
+  root_work = root_work_for [ ];
   entry_path = entry: entry.path;
   bundle_source = work: (head work.configuration_files).source;
   bundle_names = map (file: baseNameOf file.source) (
     filter (
       file: file.path != "/etc/ssl/trust-source"
-    ) hierarchy.configuration_files
+    ) root_work.configuration_files
   );
 in
 [
@@ -43,13 +43,13 @@ in
     expectation = [ ];
   }
   {
-    name = "cacert contributes to the hierarchy alone";
-    outcome = map (contribution: contribution.receiver.key) yielded.contributions;
-    expectation = [ "flavors.(flavor).base.hierarchy" ];
+    name = "cacert offers its realization in the channel root alone";
+    outcome = attrNames yielded.interface.realization;
+    expectation = [ "root" ];
   }
   {
     name = "cacert places the bundle at the three paths of the tools and the trust source";
-    outcome = map entry_path hierarchy.configuration_files;
+    outcome = map entry_path root_work.configuration_files;
     expectation = [
       "/etc/ssl/certs/ca-certificates.crt"
       "/etc/ssl/certs/ca-bundle.crt"
@@ -68,14 +68,14 @@ in
   }
   {
     name = "cacert places no more than four files";
-    outcome = length hierarchy.configuration_files;
+    outcome = length root_work.configuration_files;
     expectation = 4;
   }
   {
     name = "an excluded authority yields another bundle than the full set";
     outcome =
-      bundle_source (hierarchy_for [ "Comodo AAA Services root" ])
-      != bundle_source hierarchy;
+      bundle_source (root_work_for [ "Comodo AAA Services root" ])
+      != bundle_source root_work;
     expectation = true;
   }
 ]

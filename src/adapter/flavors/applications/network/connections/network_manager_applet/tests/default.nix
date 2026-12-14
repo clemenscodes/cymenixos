@@ -1,7 +1,8 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   connections_instance =
     connections:
     fixture.instance {
@@ -15,7 +16,7 @@ let
   declared_connections = connections_instance {
     adapters.network_manager_applet.package = cymenixos.packages.hello;
   };
-  values = path: contribution.values path connections.contributions;
+  values = path: cymenixos.linux.field_values path connections.realization.home;
   applet =
     cymenixos.tree.nodes."flavors/applications/network/connections".adapters.network_manager_applet;
   panel_arguments =
@@ -28,11 +29,11 @@ let
         };
         dependencies = { inherit panels; };
       };
-      services = contribution.values [
+      services = cymenixos.linux.field_values [
         "session"
         "services"
         "graphical_session"
-      ] (fixture.implementation_values outcome);
+      ] outcome.interface.realization.home;
     in
     map service_arguments services;
   argument_text = argument: argument.text;
@@ -50,7 +51,7 @@ in
   }
   {
     name = "the declared package of the applet reaches the programs of its user";
-    outcome = fixture.program_names declared_connections.contributions;
+    outcome = fixture.program_names declared_connections.realization.home;
     expectation = [ "hello" ];
   }
   {
@@ -75,14 +76,14 @@ in
   {
     name = "the applet runs as an indicator where a panel hosts the tray";
     outcome = panel_arguments {
-      quickshell.tray = "presence";
+      quickshell.tray = true;
     };
     expectation = [ [ "--indicator" ] ];
   }
   {
     name = "the applet runs without an indicator where no panel hosts the tray";
     outcome = panel_arguments {
-      quickshell.tray = "absence";
+      quickshell.tray = false;
     };
     expectation = [ [ ] ];
   }

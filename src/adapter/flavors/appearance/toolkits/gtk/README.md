@@ -1,7 +1,8 @@
 # GTK
 
 The adapter `gtk` of the port `flavors.(flavor).appearance.toolkits.(toolkit)`: the look of every
-program of GTK 2, 3 and 4 of its user, from the theme, the cursor, the icons, the font of text and
+program of GTK 2, 3 and 4 of its user, from the theme, the cursor, which it reads itself since the
+port reads no cursor, the icons, the font of text and
 the monospaced font of the appearance, each an option, with the exception of the appearance of its node laid over each
 through `core.concern`. The files `settings.ini` below `.config/gtk-2.0`, `.config/gtk-3.0` and
 `.config/gtk-4.0` name the cursor and its size, the theme of icons and the font of text with its
@@ -21,17 +22,24 @@ its widgets in that theme; without a name for that mode, GTK draws its own.
 desktop, `GDK_BACKEND` prefers the protocol of its display: Wayland with X11 as its fallback, or
 X11 alone.
 
-After the placement of the home, the step `gtk_interface` writes every stated value, the font, the
+After the placement of the home, one invocation of its activation writes every stated value, the font, the
 monospaced font as `monospace-font-name`, the cursor, the theme of icons, the size of the cursor,
-the scheme of colors, dark or light as the mode of the theme, and the accent of the theme as
-`accent-color` where it is one of the accents GNOME names, `blue`, `teal`, `green`, `yellow`,
-`orange`, `red`, `pink`, `purple` or `slate`, into the settings of the interface in dconf, which the portal of GTK reads,
-through a bus of its own, configured by `foreign_code/activation_bus.conf` to listen below `/tmp`,
-since the runtime directory of the account does not exist yet while the machine starts, one value
-after the other through `dconf-interface-writer`, so the bus and the service of dconf start once.
-Its daemon starts through `activation-bus-daemon` with `--syslog-only`, so the start of the service
-of dconf reaches the system log alone and never the output of the activation.
+the scheme of colors, dark or light as the mode of the theme, and, where the user has a theme, the accent
+of GNOME nearest to the `accent` of the palette of the theme as `accent-color`, through
+`core.appearance.nearest_color` over the colors libadwaita gives the accents GNOME names, `blue`
+`#3584e4`, `teal` `#2190a4`, `green` `#3a944a`, `yellow` `#c88800`, `orange` `#ed5b00`, `red`
+`#e62d42`, `pink` `#d56199`, `purple` `#9141ac` and `slate` `#6f8396`, so GTK knows no name of a
+theme, into the settings of the interface in dconf, which the portal of GTK reads,
+one value after the other through `dconf-interface-writer`, inside the private session bus that
+`session.private_bus` of the interface of the message bus of its flavor runs with dconf as the
+package whose service it starts, so the bus and the service of dconf start once and the adapter
+knows no program of the bus. The adapter depends on the message bus as an option: in a flavor
+without one, no invocation writes into dconf, and every program of GTK reads the files of its settings
+alone.
 The user gains the icons of hicolor, dconf and an entry for zenity, the dialogs of GTK. Its
-`portal`, `xdg-desktop-portal-gtk` by default, is the backend `gtk` it contributes to the portals
-of its flavor, `flavors.(flavor).display.portals`, for every desktop, so no machine names it;
-without one, it contributes none.
+`portal`, `xdg-desktop-portal-gtk` by default, is the backend `gtk` it offers in the channel
+`portals` for every desktop, so no machine names it; without one, it offers none.
+
+It is built for the interface `linux` of the system, which it states in its `kernel_interfaces`, and
+offers its realization in the channels `home` and `portals` of that interface, each a list of values
+in the structure of its channel.

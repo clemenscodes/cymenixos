@@ -14,12 +14,8 @@ let
   inherit (core) process;
   inherit (platform.packages) cymenixos elogind polkit;
   inherit (emulation)
-    report_invocation
     rest_invocation
-    retried_step
-    successor_step
     ;
-  report_text = text: report_invocation "probe: ${text}";
   texts = {
     hyprland = "hyprland running for alice";
     elogind = "elogind knows session of alice";
@@ -112,31 +108,35 @@ let
     '';
   };
   rights_probe = process.invocation "${rights_program}/bin/rights-probe" [ ];
-  probe_steps = [
-    (retried_step "hyprland" hyprland_probe [ ])
-    (successor_step "hyprland_report" (report_text texts.hyprland) [ "hyprland" ])
-    (successor_step "elogind" elogind_probe [ "hyprland_report" ])
-    (successor_step "elogind_report" (report_text texts.elogind) [ "elogind" ])
-    (successor_step "state" state_probe [ "elogind_report" ])
-    (successor_step "state_report" (report_text texts.state) [ "state" ])
-    (successor_step "authorization" authorization_probe [ "state_report" ])
-    (successor_step "authorization_report" (report_text texts.authorization) [
-      "authorization"
-    ])
-    (successor_step "actions" action_probe [ "authorization_report" ])
-    (successor_step "action_report" (report_text texts.actions) [ "actions" ])
-    (successor_step "grant" grant_probe [ "action_report" ])
-    (successor_step "grant_report" (report_text texts.grant) [ "grant" ])
-    (successor_step "rights" rights_probe [ "grant_report" ])
-    (successor_step "rights_report" (report_text texts.rights) [ "rights" ])
+  ledger = "/run/session-probe-failures";
+  step =
+    invocation: expectation: retry_bound:
+    emulation.probe_step {
+      inherit
+        ledger
+        invocation
+        expectation
+        retry_bound
+        ;
+    };
+  probe_invocations = [
+    (step hyprland_probe texts.hyprland 90000)
+    (step emulation.login_service_wait "login service on the bus" 15000)
+    (step elogind_probe texts.elogind 0)
+    (step state_probe texts.state 0)
+    (step authorization_probe texts.authorization 0)
+    (step action_probe texts.actions 0)
+    (step grant_probe texts.grant 0)
+    (step rights_probe texts.rights 0)
+    (emulation.probe_summary ledger)
   ];
 in
 {
   reports = map (text: "probe: ${text}") (builtins.attrValues texts);
   program = {
-    adapter = "plan";
+    adapter = "shell";
     output = "console";
-    steps = probe_steps;
+    invocations = probe_invocations;
     handoff = rest_invocation;
     rescue = rest_invocation;
   };

@@ -37,28 +37,32 @@ let
     value:
     let
       arguments = {
-        type = hypervisor.reception.structure;
+        type = cymenixos.linux.structures.channels.hypervisor;
         value.hooks = [ value ];
       };
       type_errors = type.errors arguments;
       specification_errors = type.specification_errors arguments;
       type_conformity = type_errors == [ ];
-      reception_errors =
-        if type_conformity then specification_errors else type_errors;
+      channel_errors = if type_conformity then specification_errors else type_errors;
     in
-    map error_place reception_errors;
+    map error_place channel_errors;
   filled_hook =
     head
       (filling {
-        type = hypervisor.reception.structure;
+        type = cymenixos.linux.structures.channels.hypervisor;
         value.hooks = [ { name = "lighting"; } ];
       }).hooks;
 in
 [
   {
+    name = "the hypervisor names no network by default";
+    outcome = (filled { }).networks;
+    expectation = { };
+  }
+  {
     name = "the hypervisor is an option a flavor may leave out";
-    outcome = hypervisor.presence.name;
-    expectation = "option";
+    outcome = hypervisor.adapters.name;
+    expectation = "list";
   }
   {
     name = "replacing the hypervisor costs an activation";
@@ -90,18 +94,18 @@ in
     name = "a hypervisor offers its guests every device by default";
     outcome = (filled { }).guests;
     expectation = {
-      trusted_platform_module = "presence";
-      directory_sharing = "presence";
-      device_redirection = "presence";
+      trusted_platform_module = true;
+      directory_sharing = true;
+      device_redirection = true;
     };
   }
   {
     name = "guests without redirection keep the other offers";
-    outcome = (filled { guests.device_redirection = "absence"; }).guests;
+    outcome = (filled { guests.device_redirection = false; }).guests;
     expectation = {
-      trusted_platform_module = "presence";
-      directory_sharing = "presence";
-      device_redirection = "absence";
+      trusted_platform_module = true;
+      directory_sharing = true;
+      device_redirection = false;
     };
   }
   {
@@ -121,7 +125,7 @@ in
     expectation = mismatch_places [ "authority" ];
   }
   {
-    name = "an offer beside presence and absence is refused";
+    name = "an offer to the guests is a boolean, never a text";
     outcome = error_places { guests.trusted_platform_module = "emulation"; };
     expectation = mismatch_places [
       "guests"

@@ -1,10 +1,6 @@
 { cymenixos, ... }:
 let
   inherit (cymenixos) type;
-  ports.system.startup.bootloader = {
-    key = "system.startup.bootloader";
-    dependencies = { };
-  };
   ports.system.storage.unlocking.factors = {
     key = "system.storage.unlocking.factors.(factor)";
     dependencies = { };
@@ -27,10 +23,6 @@ let
     source = "/persist/secrets/luks.key";
   };
   outcome = key_file.implementation { inherit settings; };
-  contribution_record = contribution: {
-    receiver = contribution.receiver.key;
-    inherit (contribution) value;
-  };
 in
 [
   {
@@ -60,18 +52,18 @@ in
     name = "a key file belongs to the factors and reaches the bootloader";
     outcome = {
       port = key_file.port.key;
-      inherit (key_file) name;
-      receivers = map (receiver: receiver.key) key_file.receivers;
+      inherit (key_file) name realizations kernel_interfaces;
     };
     expectation = {
       port = "system.storage.unlocking.factors.(factor)";
       name = "key_file";
-      receivers = [ "system.startup.bootloader" ];
+      realizations = [ "boot" ];
+      kernel_interfaces = [ "linux" ];
     };
   }
   {
     name = "the key of a key file is a file at the path of the settings, from its source";
-    outcome = outcome.interface;
+    outcome = removeAttrs outcome.interface [ "realization" ];
     expectation.key = {
       origin = "file";
       path = "/luks.key";
@@ -80,11 +72,10 @@ in
   }
   {
     name = "the source of a key file becomes an early file of the bootloader";
-    outcome = map contribution_record outcome.contributions;
+    outcome = outcome.interface.realization.boot;
     expectation = [
       {
-        receiver = "system.startup.bootloader";
-        value.early_files = [
+        early_files = [
           {
             path = "/luks.key";
             source = "/persist/secrets/luks.key";

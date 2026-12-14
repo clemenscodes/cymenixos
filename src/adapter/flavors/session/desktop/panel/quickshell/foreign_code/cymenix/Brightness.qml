@@ -1,9 +1,11 @@
 pragma Singleton
 
-// Display backlight brightness, driven by brightnessctl.
+// Display backlight brightness, driven by the commands of the backlight of
+// the machine (Settings.panel.backlight), so the panel never knows its tool.
 //
-//   Brightness.available — true only when a screen backlight device exists
-//                          (i.e. laptops); the pill hides itself otherwise.
+//   Brightness.available — true only when the machine offers a backlight and
+//                          it responds (i.e. laptops); the pill hides itself
+//                          otherwise.
 //   Brightness.percent   — current brightness 0..100
 //   Brightness.device    — backlight device name (for tooltips)
 //
@@ -14,31 +16,31 @@ import Quickshell.Io
 QtObject {
     id: root
 
+    readonly property var backlight: Settings.panel.backlight
     property bool available: false
     property int percent: 0
     property string device: ""
 
-    function _refresh() { infoProc.running = true }
+    function _refresh() { if (root.backlight) infoProc.running = true }
 
     function setPercent(p) {
+        if (!root.backlight) return
         const clamped = Math.max(1, Math.min(100, Math.round(p)))
-        setProc.command = ["brightnessctl", "-c", "backlight", "-m", "set", clamped + "%"]
+        setProc.command = [root.backlight.setting, String(clamped)]
         setProc.running = true
     }
 
     function increase(delta) { root.setPercent(root.percent + delta) }
     function decrease(delta) { root.setPercent(root.percent - delta) }
 
-    // brightnessctl -c backlight -m output: device,class,current,percent,max
-    // e.g. "intel_backlight,backlight,12000,80%,15000". We force -c backlight
-    // because brightnessctl's default device is NOT class-filtered — on a
-    // machine with LEDs it returns the first LED, never the backlight.
+    // Both commands respond with "<device> <percent>", e.g. "intel_backlight 80",
+    // and exit with an error where the machine has no backlight.
     function _parse(text) {
         const line = text.split("\n").map(l => l.trim()).filter(l => l.length > 0)[0]
         if (!line) { root.available = false; return }
-        const parts = line.split(",")
-        if (parts.length < 5 || parts[1] !== "backlight") { root.available = false; return }
-        const pct = parseInt(parts[3].replace("%", ""))
+        const parts = line.split(" ")
+        if (parts.length < 2) { root.available = false; return }
+        const pct = parseInt(parts[1])
         if (isNaN(pct)) { root.available = false; return }
         root.device = parts[0]
         root.percent = pct
@@ -46,7 +48,7 @@ QtObject {
     }
 
     readonly property Timer _poll: Timer {
-        running: true
+        running: root.backlight !== null
         interval: Settings.panel.intervals.backlight.milliseconds
         repeat: true
         triggeredOnStart: true
@@ -55,7 +57,7 @@ QtObject {
 
     readonly property Process _infoProc: Process {
         id: infoProc
-        command: ["brightnessctl", "-c", "backlight", "-m", "info"]
+        command: root.backlight ? [root.backlight.level] : []
         stdout: StdioCollector {
             onStreamFinished: root._parse(this.text)
         }
@@ -63,8 +65,8 @@ QtObject {
 
     readonly property Process _setProc: Process {
         id: setProc
-        command: ["brightnessctl", "-c", "backlight", "-m", "set", "50%"]
-        // -m set also echoes the device line, so reuse it for instant feedback.
+        command: []
+        // The setting responds as the level does, so reuse it for instant feedback.
         stdout: StdioCollector {
             onStreamFinished: root._parse(this.text)
         }

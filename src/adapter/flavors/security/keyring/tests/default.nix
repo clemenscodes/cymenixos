@@ -27,24 +27,29 @@ in
     expectation = [ "authority.machine" ];
   }
   {
-    name = "a keyring unlocks with the login service by default";
-    outcome = keyring.settings.fields.services.default;
-    expectation = [ "login" ];
+    name = "a keyring unlocks with the login on a console by default";
+    outcome = keyring.settings.fields.purposes.default;
+    expectation = [ "console_login" ];
   }
   {
-    name = "a keyring that names several services conforms";
+    name = "a keyring that names several purposes conforms";
     outcome = errors {
-      services = [
-        "login"
-        "greetd"
+      purposes = [
+        "console_login"
+        "display_login"
       ];
     };
     expectation = [ ];
   }
   {
-    name = "a keyring whose services are one text is no list";
-    outcome = errors { services = "login"; };
+    name = "a keyring whose purposes are one text is no list";
+    outcome = errors { purposes = "console_login"; };
     expectation = [ "type_mismatch" ];
+  }
+  {
+    name = "a keyring names no service of a stack";
+    outcome = errors { services = [ "login" ]; };
+    expectation = [ "field_excess" ];
   }
   {
     name = "a keyring refuses a setting it does not declare";
@@ -57,13 +62,8 @@ in
     expectation = { };
   }
   {
-    name = "a keyring states the protocol through which a program reaches it";
+    name = "a keyring names no protocol, which belongs to the interface of its system";
     outcome = interface_errors { protocol = "secret_service"; };
-    expectation = [ ];
-  }
-  {
-    name = "a keyring refuses a protocol beside the secret service";
-    outcome = interface_errors { protocol = "gnome-libsecret"; };
-    expectation = [ "type_mismatch" ];
+    expectation = [ "field_excess" ];
   }
 ]

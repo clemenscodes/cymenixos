@@ -3,7 +3,6 @@ let
   inherit (builtins)
     concatMap
     concatStringsSep
-    elem
     filter
     readFile
     ;
@@ -11,14 +10,12 @@ let
     account_home
     adapter
     concern
-    contribution
     ports
     process
     structure
     type
     ;
   inherit (cymenixos.packages)
-    dbus
     dconf
     hicolor-icon-theme
     lib
@@ -34,7 +31,6 @@ let
     optional
     optionals
     ;
-  inherit (cymenixos.ports) preferences;
   inherit (structure) field;
   widget_theme_names = structure "gtk widget theme names" {
     dark_mode = field (type.option type.text) { default = null; };
@@ -44,17 +40,17 @@ let
     names = field widget_theme_names { default = { }; };
     packages = structure.list_field type.derivation;
   };
-  accent_names = [
-    "blue"
-    "teal"
-    "green"
-    "yellow"
-    "orange"
-    "red"
-    "pink"
-    "purple"
-    "slate"
-  ];
+  accent_colors = {
+    blue = "#3584e4";
+    teal = "#2190a4";
+    green = "#3a944a";
+    yellow = "#c88800";
+    orange = "#ed5b00";
+    red = "#e62d42";
+    pink = "#d56199";
+    purple = "#9141ac";
+    slate = "#6f8396";
+  };
   portal_backend = package: {
     inherit package;
     name = "gtk";
@@ -88,12 +84,6 @@ let
       done
     '';
   };
-  activation_bus_daemon = writeShellApplication {
-    name = "activation-bus-daemon";
-    text = ''
-      exec ${dbus}/bin/dbus-daemon --syslog-only "$@"
-    '';
-  };
   text_arguments = entry: [
     entry.name
     "'${entry.value}'"
@@ -102,27 +92,26 @@ let
     entry.name
     entry.value
   ];
-  interface_step =
-    value_arguments:
+  interface_invocation =
+    private_bus: value_arguments:
     let
-      arguments = [
-        "--dbus-daemon=${activation_bus_daemon}/bin/activation-bus-daemon"
-        "--config-file"
-        "${activation_bus}"
+      command_arguments = [
+        "${dconf}"
         "--"
         "${interface_writer}/bin/dconf-interface-writer"
       ]
       ++ value_arguments;
-      invocation = process.invocation "${dbus}/bin/dbus-run-session" arguments;
-      environment.XDG_DATA_DIRS = "${dconf}/share";
     in
-    process.step "gtk_interface" (invocation // { inherit environment; }) { };
+    private_bus
+    // {
+      arguments =
+        private_bus.arguments ++ map process.argument.text command_arguments;
+    };
   settings_entry = directory: source: {
     path = ".config/${directory}/settings.ini";
     source = "${source}";
   };
   style_template = readFile ./foreign_code/gtk.css;
-  activation_bus = ./foreign_code/activation_bus.conf;
   style_entry = directory: style: {
     path = ".config/${directory}/gtk.css";
     source = "${style}";
@@ -135,10 +124,15 @@ in
 adapter {
   port = ports.flavors.appearance.toolkits;
   name = "gtk";
-  receivers = [
-    preferences
-    ports.flavors.display.portals
+  kernel_interfaces = [ "linux" ];
+  realizations = [
+    "home"
+    "portals"
   ];
+  dependencies = {
+    cursor = type.option (type.adapter ports.flavors.appearance.cursor);
+    message_bus = type.option (type.adapter ports.flavors.services.message_bus);
+  };
   settings = structure "gtk" {
     widget_theme = field widget_theme_structure { default = { }; };
     portal = field (type.option type.derivation) {
@@ -154,7 +148,7 @@ adapter {
       ...
     }:
     let
-      inherit (dependencies) desktop;
+      inherit (dependencies) desktop message_bus;
       exceptions = node.appearance;
       theme_concern = concern {
         port = ports.flavors.appearance.theme;
@@ -221,8 +215,11 @@ adapter {
       inherit (settings) widget_theme portal;
       widget_mode = if theme_presence then theme_mode else "light_mode";
       widget_theme_name = widget_theme.names.${widget_mode};
-      accent = if theme_presence then theme.identity.accent else null;
-      accent_color = if elem accent accent_names then accent else null;
+      accent_color =
+        if theme_presence then
+          cymenixos.appearance.nearest_color accent_colors theme.palette.accent
+        else
+          null;
       portal_backends = map portal_backend (optional (portal != null) portal);
       settings_entries = stated_entries [
         (nameValuePair "gtk-theme-name" widget_theme_name)
@@ -268,7 +265,10 @@ adapter {
       value_arguments =
         concatMap text_arguments interface_entries
         ++ concatMap integer_arguments size_entries;
-      steps = optional (value_arguments != [ ]) (interface_step value_arguments);
+      interface_presence = message_bus != null && value_arguments != [ ];
+      interface_invocations = optional interface_presence (
+        interface_invocation message_bus.session.private_bus value_arguments
+      );
       user_home = account_home entries.user;
       second_version_path = "${user_home}/.config/gtk-2.0/settings.ini";
       backend_variables = optional (desktop != null) (
@@ -286,26 +286,26 @@ adapter {
         ++ icons_concern.errors
         ++ font_concern.errors
         ++ monospace_concern.errors;
-      contributions = [
-        (contribution preferences {
-          programs = [
-            hicolor-icon-theme
-            dconf
-            desktop_entry
-          ]
-          ++ widget_theme.packages;
-          files = [
-            (settings_entry "gtk-2.0" second_version_settings)
-            (settings_entry "gtk-3.0" settings_file)
-            (settings_entry "gtk-4.0" settings_file)
-          ]
-          ++ style_files;
-          session = { inherit variables; };
-          activation = { inherit steps; };
-        })
-        (contribution ports.flavors.display.portals {
-          backends = portal_backends;
-        })
-      ];
+      interface.realization = {
+        home = [
+          {
+            programs = [
+              hicolor-icon-theme
+              dconf
+              desktop_entry
+            ]
+            ++ widget_theme.packages;
+            files = [
+              (settings_entry "gtk-2.0" second_version_settings)
+              (settings_entry "gtk-3.0" settings_file)
+              (settings_entry "gtk-4.0" settings_file)
+            ]
+            ++ style_files;
+            session = { inherit variables; };
+            activation = interface_invocations;
+          }
+        ];
+        portals = [ { backends = portal_backends; } ];
+      };
     };
 }

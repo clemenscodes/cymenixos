@@ -1,5 +1,6 @@
-# The cases of secrets
+# The cases of the secrets
 
-The cases fill a secret with its owner and its mode and refuse a secret without a name. They fill
-the identities with no identity of the remote shell, refuse identities without the identity of the
-decryption, and refuse an identity named for a tool.
+Every case fills an offered secret, a secret of a setting, or reads a secret against the
+placements of the adapters of the secrets, with the file `secret.age`, which the placement of a
+case claims, and its own `README.md`, which no adapter claims, and compares the outcome with the
+expectation.

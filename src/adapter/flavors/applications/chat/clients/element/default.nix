@@ -2,7 +2,6 @@
 let
   inherit (cymenixos)
     adapter
-    contribution
     packages
     ports
     structure
@@ -12,13 +11,12 @@ let
   inherit (packages) element-desktop lib writeText;
   inherit (lib) optional optionalAttrs;
   inherit (structure) field;
-  inherit (ports) preferences;
   inherit (ports.flavors.applications.chat) clients;
-  inherit (clients.structures) command_line;
+  chromium_command_line =
+    cymenixos.tree.families."flavors/applications/chromium_runtime".command_line;
   inherit (ports.flavors.session) desktop;
-  chromium_arguments = cymenixos.linux.applications.chromium_arguments {
-    inherit packages;
-  };
+  chromium_arguments =
+    cymenixos.tree.families."flavors/applications/chromium_runtime".arguments;
   theme_name = "CymenixOS";
   theme_colors = palette: {
     accent-color = palette.accent;
@@ -55,19 +53,33 @@ let
     path = configuration_path;
     source = "${writeText "element-config.json" (toJSON configuration)}";
   };
+  command = "element-desktop";
 in
 adapter {
   port = clients;
   name = "element";
-  receivers = [ preferences ];
-  dependencies.desktop = type.option (type.adapter desktop);
+  realizations = [
+    "applications"
+    "home"
+  ];
+  kernel_interfaces = [ "linux" ];
+  dependencies = {
+    desktop = type.option (type.adapter desktop);
+    theme = type.option (type.adapter ports.flavors.appearance.theme);
+    region = type.option (type.adapter ports.flavors.region);
+  };
   settings = structure "element" {
+    appearance = field cymenixos.appearance.structures.exception {
+      default = { };
+    };
+    region = field (type.option cymenixos.region.structures.exception) {
+      default = { };
+    };
     package = field type.derivation { default = element-desktop; };
-    command_line = field command_line { default = { }; };
+    command_line = field chromium_command_line { default = { }; };
   };
   implementation =
     {
-      node,
       settings,
       dependencies,
       ...
@@ -77,7 +89,7 @@ adapter {
       theme_concern = cymenixos.concern {
         port = ports.flavors.appearance.theme;
         interface = dependencies.theme;
-        exception = node.appearance.theme;
+        exception = settings.appearance.theme;
         path = [
           "appearance"
           "theme"
@@ -86,7 +98,7 @@ adapter {
       region_concern = cymenixos.concern {
         port = ports.flavors.region;
         interface = dependencies.region;
-        exception = node.region;
+        exception = settings.region;
         path = [ "region" ];
       };
       theme = theme_concern.value;
@@ -115,19 +127,24 @@ adapter {
     {
       errors = theme_concern.errors ++ region_concern.errors;
       interface.application = {
-        command = "element-desktop";
-        desktop_entry = "element-desktop.desktop";
+        inherit command;
         media_types = [
           "x-scheme-handler/element"
           "x-scheme-handler/io.element.desktop"
         ];
       };
-      contributions = [
-        (contribution preferences {
-          programs = [ package ];
-          files = configuration_entries;
-          persistence.directories = [ ".config/Element" ];
-        })
-      ];
+      interface.realization = {
+        applications = {
+          inherit command;
+          desktop_entry = "element-desktop.desktop";
+        };
+        home = [
+          {
+            programs = [ package ];
+            files = configuration_entries;
+            persistence.directories = [ ".config/Element" ];
+          }
+        ];
+      };
     };
 }

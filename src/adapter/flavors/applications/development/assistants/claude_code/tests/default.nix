@@ -1,6 +1,9 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling type;
+  inherit (cymenixos) filling type;
   inherit (builtins)
     baseNameOf
     concatStringsSep
@@ -16,7 +19,6 @@ let
     toJSON
     ;
   inherit (cymenixos.packages) writeText;
-  fixture = import ../../../../../tests/fixture { inherit cymenixos platform; };
   inherit (fixture) instance program_names entry_paths;
   key = "development.assistants.adapters.claude_code";
   port_node = cymenixos.tree.nodes."flavors/applications/development/assistants";
@@ -59,46 +61,47 @@ let
     scope = "session";
     key = "shell.multiplexer.adapters.herdr";
   };
-  multiplexer_key = "flavors.(flavor).session.shell.multiplexer";
-  label_work = fixture.receiver_work multiplexer_key labelled_instance.records;
+  label_work = labelled_instance.interface;
   label_name = stated_label: stated_label.name;
   label_names = [
     "claude-account-label"
     "claude-usage-label"
   ];
   label_program_presence = name: elem name label_names;
-  stated_contributions = settings: (assistant_instance settings).contributions;
-  stated_programs = settings: program_names (stated_contributions settings);
+  stated_homes = settings: (assistant_instance settings).realization.home;
+  stated_programs = settings: program_names (stated_homes settings);
   stated_paths =
     name: settings:
     let
-      contributions = stated_contributions settings;
+      homes = stated_homes settings;
     in
-    entry_paths name contributions;
+    entry_paths name homes;
   skill_presence = path: match "[.]config/claude/skills/.*" path != null;
   skill_absence = path: !(skill_presence path);
   file_mode = file: { inherit (file) path mode; };
   mode_presence = file: (file.mode or "0644") != "0644";
-  announced_files = contribution.values [ "files" ] (stated_contributions {
+  announced_files = cymenixos.linux.field_values [ "files" ] (stated_homes {
     inherit announcement;
   });
   persistent_directories =
     settings:
-    contribution.values [
+    cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] (stated_contributions settings);
-  step_name = step: step.name;
-  step_names =
-    settings:
-    map step_name (
-      contribution.values [
-        "activation"
-        "steps"
-      ] (stated_contributions settings)
-    );
+    ] (stated_homes settings);
+  activation_invocations = cymenixos.linux.field_values [ "activation" ];
+  script_text =
+    invocation:
+    let
+      inherit (invocation) arguments;
+    in
+    (elemAt arguments (length arguments - 1)).text;
+  script_name =
+    invocation: head (match "/nix/store/[a-z0-9]+-(.*)" (script_text invocation));
+  script_names =
+    settings: map script_name (activation_invocations (stated_homes settings));
   instructions_path = ".config/claude/CLAUDE.md";
-  instructions_source = fixture.file_source instructions_path instructed_instance.contributions;
+  instructions_source = fixture.file_source instructions_path instructed_instance.realization.home;
   file_text = _: text: text;
   text_packages = cymenixos.packages // {
     writeText = file_text;
@@ -115,22 +118,20 @@ let
   dependency_outcome =
     {
       value ? { },
-      node_value ? { },
       dependencies,
     }:
-    fixture.implementation_values (
-      text_adapter.implementation {
-        node = filling {
-          type = port_node.port.settings;
-          value = node_value;
-        };
-        settings = filling {
-          type = adapter.settings;
-          inherit value;
-        };
-        inherit dependencies;
-      }
-    );
+    (text_adapter.implementation {
+      entries.user = "alice";
+      node = filling {
+        type = port_node.port.settings;
+        value = { };
+      };
+      settings = filling {
+        type = adapter.settings;
+        inherit value;
+      };
+      inherit dependencies;
+    }).interface.realization.home;
   dark_theme = {
     name = "dark";
     mode = "dark_mode";
@@ -138,23 +139,10 @@ let
   theme_dependencies = no_dependencies // {
     theme = dark_theme;
   };
-  theme_step_presence = step: step.name == "claude_code_theme";
-  theme_steps =
-    contributions:
-    filter theme_step_presence (
-      contribution.values [
-        "activation"
-        "steps"
-      ] contributions
-    );
-  step_script =
-    step:
-    let
-      inherit (step.invocation) arguments;
-    in
-    (elemAt arguments (length arguments - 1)).text;
+  theme_invocations = activation_invocations;
   theme_script =
-    arguments: step_script (head (theme_steps (dependency_outcome arguments)));
+    arguments:
+    script_text (head (theme_invocations (dependency_outcome arguments)));
   theme_template = readFile ../foreign_code/claude-theme.sh;
   theme_text =
     theme: account_name:
@@ -180,6 +168,7 @@ let
     value:
     let
       outcome = text_adapter.implementation {
+        entries.user = "alice";
         node = filling {
           type = port_node.port.settings;
           value = { };
@@ -191,7 +180,7 @@ let
         dependencies = no_dependencies;
       };
     in
-    fixture.file_source settings_path (fixture.implementation_values outcome);
+    fixture.file_source settings_path outcome.interface.realization.home;
   settings_value =
     pattern: settings: match ".*${pattern}.*" (settings_text settings);
   stub_application = application: {
@@ -208,26 +197,25 @@ let
       packages = program_packages;
     };
   };
-  program_contributions =
+  program_homes =
     value:
-    fixture.implementation_values (
-      program_adapter.implementation {
-        node = filling {
-          type = port_node.port.settings;
-          value = { };
-        };
-        settings = filling {
-          type = adapter.settings;
-          inherit value;
-        };
-        dependencies = no_dependencies;
-      }
-    );
+    (program_adapter.implementation {
+      entries.user = "alice";
+      node = filling {
+        type = port_node.port.settings;
+        value = { };
+      };
+      settings = filling {
+        type = adapter.settings;
+        inherit value;
+      };
+      dependencies = no_dependencies;
+    }).interface.realization.home;
   base_program_text =
     value:
     let
-      contributions = program_contributions value;
-      programs = contribution.values [ "programs" ] contributions;
+      homes = program_homes value;
+      programs = cymenixos.linux.field_values [ "programs" ] homes;
       base_presence = program: program.name == "claude";
     in
     (head (filter base_presence programs)).text;
@@ -248,8 +236,8 @@ let
   guard_groups =
     settings:
     let
-      contributions = program_contributions settings;
-      document = fromJSON (fixture.file_source settings_path contributions);
+      homes = program_homes settings;
+      document = fromJSON (fixture.file_source settings_path homes);
     in
     map guard_group (document.hooks.PreToolUse or [ ]);
   prompt_pattern = ''"skipDangerousModePermissionPrompt":(true|false)'';
@@ -290,7 +278,7 @@ in
   }
   {
     name = "claude_code gives the base account its program";
-    outcome = program_names plain_instance.contributions;
+    outcome = program_names plain_instance.realization.home;
     expectation = [ "claude" ];
   }
   {
@@ -304,20 +292,20 @@ in
   {
     name = "claude_code places thirteen skills for the base account";
     outcome = length (
-      filter skill_presence (entry_paths "files" plain_instance.contributions)
+      filter skill_presence (entry_paths "files" plain_instance.realization.home)
     );
     expectation = 13;
   }
   {
     name = "the base account receives its settings and no instructions by default";
     outcome = filter skill_absence (
-      entry_paths "files" plain_instance.contributions
+      entry_paths "files" plain_instance.realization.home
     );
     expectation = [ ".config/claude/settings.json" ];
   }
   {
     name = "claude_code links nothing by default";
-    outcome = entry_paths "links" plain_instance.contributions;
+    outcome = entry_paths "links" plain_instance.realization.home;
     expectation = [ ];
   }
   {
@@ -365,18 +353,34 @@ in
     name = "shared accounts use the projects of the base account";
     outcome = stated_paths "links" {
       accounts = work_accounts // {
-        project_sharing = "sharing";
+        project_sharing = true;
       };
     };
     expectation = [ ".config/claudework/projects" ];
   }
   {
-    name = "a token file adds the program that runs without a login";
-    outcome = stated_programs { token_file = "/run/secrets/claude"; };
-    expectation = [
-      "claude"
-      "claude-headless"
-    ];
+    name = "a token adds the program that runs without a login and offers its secret";
+    outcome = {
+      programs = stated_programs { token = fixture.secret; };
+      secrets = cymenixos.linux.field_values [ "secrets" ] (stated_homes {
+        token = fixture.secret;
+      });
+    };
+    expectation = {
+      programs = [
+        "claude"
+        "claude-headless"
+      ];
+      secrets = [
+        {
+          name = "claude_code/token";
+          source = "${fixture.secret}";
+          owner = "alice";
+          mode = "0400";
+          provision_path = null;
+        }
+      ];
+    };
   }
   {
     name = "a desktop adds a launcher, its entries and the icons";
@@ -401,14 +405,14 @@ in
     ];
   }
   {
-    name = "claude_code runs no step of its own without a desktop";
-    outcome = step_names { };
+    name = "claude_code runs no invocation of its own without a desktop";
+    outcome = script_names { };
     expectation = [ ];
   }
   {
-    name = "a desktop adds the step that empties the servers of every profile";
-    outcome = step_names { inherit desktop; };
-    expectation = [ "claude_desktop_servers" ];
+    name = "a desktop adds the invocation that empties the servers of every profile";
+    outcome = script_names { inherit desktop; };
+    expectation = [ "claude-desktop-servers" ];
   }
   {
     name = "claude_code gives the multiplexer the labels of the account and the usage";
@@ -419,11 +423,11 @@ in
     ];
   }
   {
-    name = "the multiplexer offers the person the commands of both labels";
+    name = "the multiplexer offers the account the commands of both labels";
     outcome = {
       inherit (multiplexer_instance) errors;
       programs = filter label_program_presence (
-        program_names multiplexer_instance.contributions
+        program_names multiplexer_instance.realization.home
       );
     };
     expectation = {
@@ -438,7 +442,7 @@ in
   }
   {
     name = "the settings of claude_code in the machine are the text of its implementation";
-    outcome = fixture.file_source settings_path plain_instance.contributions;
+    outcome = fixture.file_source settings_path plain_instance.realization.home;
     expectation = "${writeText "claude-code-settings.json" (settings_text { })}";
   }
   {
@@ -560,19 +564,19 @@ in
   {
     name = "claude_code separates its accounts and states no option by default";
     outcome = {
-      inherit (filled_settings) announcement desktop token_file;
+      inherit (filled_settings) announcement desktop token;
       inherit (filled_settings.accounts) names project_sharing;
     };
     expectation = {
       announcement = null;
       desktop = null;
-      token_file = null;
+      token = null;
       names = [ ];
-      project_sharing = "separation";
+      project_sharing = false;
     };
   }
   {
-    name = "the sharing of projects is a sharing or a separation alone";
+    name = "the sharing of projects is a boolean, never a text";
     outcome = settings_errors { accounts.project_sharing = "isolation"; };
     expectation = [ "type_mismatch" ];
   }
@@ -601,7 +605,7 @@ in
     };
   }
   {
-    name = "the program of an account passes the arguments of the person after its own flags";
+    name = "the program of an account passes the arguments of the account after its own flags";
     outcome = match invocation_pattern claude_text != null;
     expectation = true;
   }
@@ -612,7 +616,7 @@ in
   }
   {
     name = "without a theme claude_code leaves the theme of Claude Code alone";
-    outcome = theme_steps (dependency_outcome {
+    outcome = theme_invocations (dependency_outcome {
       dependencies = no_dependencies;
     });
     expectation = [ ];
@@ -631,15 +635,15 @@ in
   {
     name = "the mode of the exception of the appearance wins over the theme";
     outcome = theme_script {
-      node_value.appearance.theme.mode = "light_mode";
+      value.appearance.theme.mode = "light_mode";
       dependencies = theme_dependencies;
     };
     expectation = theme_text "light-ansi" "";
   }
   {
     name = "an exception that declines the theme leaves the theme of Claude Code alone";
-    outcome = theme_steps (dependency_outcome {
-      node_value.appearance.theme.presence = "absence";
+    outcome = theme_invocations (dependency_outcome {
+      value.appearance.theme = null;
       dependencies = theme_dependencies;
     });
     expectation = [ ];
@@ -655,8 +659,10 @@ in
   {
     name = "assistants that decline notifications keep peon-ping off the desktop";
     outcome = desktop_notifications {
-      value = { inherit announcement; };
-      node_value.notifications = "absence";
+      value = {
+        inherit announcement;
+        notifications = false;
+      };
       dependencies = notification_dependencies;
     };
     expectation = false;
@@ -669,8 +675,10 @@ in
         dependencies = no_dependencies;
       }
       {
-        value = { inherit announcement; };
-        node_value.notifications = "presence";
+        value = {
+          inherit announcement;
+          notifications = true;
+        };
         dependencies = no_dependencies;
       }
     ];

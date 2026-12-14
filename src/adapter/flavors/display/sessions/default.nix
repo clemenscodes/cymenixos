@@ -9,7 +9,6 @@ let
     ;
   inherit (structure) field;
   start = structure "session start" {
-    desktop_entry = field type.text { };
     command = field type.text { };
   };
 in

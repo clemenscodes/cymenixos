@@ -1,4 +1,4 @@
-{ cymenixos, ... }:
+{ cymenixos, fixture }:
 let
   inherit (cymenixos) filling type;
   inherit (cymenixos.tree.nodes."flavors/network/connection") port;
@@ -17,7 +17,7 @@ let
   };
   home = {
     name = "home";
-    passphrase.file = "/run/secrets/home";
+    passphrase = fixture.secret;
   };
   filled_network =
     (filling {
@@ -40,8 +40,22 @@ in
     outcome = filled.wifi;
     expectation = {
       networks = { };
-      secret_file = null;
     };
+  }
+  {
+    name = "a wifi network states the secret of its passphrase, and a number is refused";
+    outcome = map errors [
+      { wifi.networks.home = home; }
+      {
+        wifi.networks.home = home // {
+          passphrase = 1;
+        };
+      }
+    ];
+    expectation = [
+      [ ]
+      [ "type_mismatch" ]
+    ];
   }
   {
     name = "a connection keeps no directory of persistence of its own";
@@ -75,16 +89,6 @@ in
   {
     name = "a kind of device that the port does not name is refused";
     outcome = errors { managed_device_kinds = [ "bluetooth" ]; };
-    expectation = [ "type_mismatch" ];
-  }
-  {
-    name = "a wifi network names the source of its passphrase, never the text";
-    outcome = errors {
-      wifi.networks.home = {
-        name = "home";
-        passphrase = "secret";
-      };
-    };
     expectation = [ "type_mismatch" ];
   }
 ]

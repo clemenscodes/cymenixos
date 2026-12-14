@@ -1,9 +1,11 @@
-{ cymenixos, platform }:
+{
+  cymenixos,
+  fixture,
+}:
 let
-  inherit (cymenixos) contribution filling;
+  inherit (cymenixos) filling;
   inherit (builtins) head match;
-  fixture = import ../../../../tests/fixture { inherit cymenixos platform; };
-  inherit (fixture) implementation_values instance program_names;
+  inherit (fixture) instance program_names;
   bitwarden =
     cymenixos.tree.nodes."flavors/applications/passwords".adapters.bitwarden;
   console = instance {
@@ -35,7 +37,7 @@ let
     outcome:
     let
       program = head (
-        contribution.values [ "programs" ] (implementation_values outcome)
+        cymenixos.linux.field_values [ "programs" ] outcome.interface.realization.home
       );
     in
     match wayland_pattern (program.buildCommand or "") != null;
@@ -47,26 +49,26 @@ in
     expectation = [ ];
   }
   {
-    name = "a person without a desktop has the client of the command line";
-    outcome = program_names console.contributions;
+    name = "an account without a desktop has the client of the command line";
+    outcome = program_names console.realization.home;
     expectation = [ "bitwarden-cli" ];
   }
   {
-    name = "the declared package of the command line reaches the person";
-    outcome = program_names declared_console.contributions;
+    name = "the declared package of the command line reaches the account";
+    outcome = program_names declared_console.realization.home;
     expectation = [ "hello" ];
   }
   {
-    name = "a person with a desktop has the desktop client";
-    outcome = program_names (implementation_values graphical);
+    name = "an account with a desktop has the desktop client";
+    outcome = program_names graphical.interface.realization.home;
     expectation = [ "bitwarden-desktop" ];
   }
   {
     name = "the vault of bitwarden persists across starts";
-    outcome = contribution.values [
+    outcome = cymenixos.linux.field_values [
       "persistence"
       "directories"
-    ] console.contributions;
+    ] console.realization.home;
     expectation = [ ".config/Bitwarden" ];
   }
   {

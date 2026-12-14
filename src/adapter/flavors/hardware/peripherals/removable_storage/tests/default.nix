@@ -20,8 +20,8 @@ in
   }
   {
     name = "removable storage is an option a flavor may leave out";
-    outcome = removable_storage.presence.name;
-    expectation = "option";
+    outcome = removable_storage.adapters.name;
+    expectation = "optional";
   }
   {
     name = "removable storage belongs to the authority of the machine";

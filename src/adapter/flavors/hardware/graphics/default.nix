@@ -9,10 +9,6 @@ let
     type
     ;
   inherit (structure) field list_field option_field;
-  presences = type.enumeration [
-    "presence"
-    "absence"
-  ];
   commands = structure "graphics commands" {
     load = option_field type.text;
   };
@@ -23,7 +19,7 @@ port {
   markers = [ cymenixos.authority.machine_marker ];
   interface = structure "graphics interface" {
     session_variables = list_field generation.structures.session_variable;
-    vulkan = field presences { };
+    vulkan = field type.boolean { };
     commands = field commands { default = { }; };
   };
 }

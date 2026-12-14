@@ -1,11 +1,14 @@
 # Type
 
 The types of values and places: `text`, `integer`, `boolean`, `derivation`, `list`, `map`,
-`option`, `enumeration`, a structure from `structure`, `entry`, the name of an entry of a
+`opaque`, any value that only its reader interprets, such as a function, `option`, `required_map`, a `map` of the place of the adapters of a port of a list that a
+dependency declares when it needs at least one of them, so the assembly reports their absence,
+`enumeration`, `file`, a path or a text, which filling turns into a text so that a path lands in the store, a structure from `structure`, `entry`, the name of an entry of a
 collection, `selection`, the name of one of the adapters a port of a list of adapters selects, `port`, a port of the tree by its value, such as the port a service depends on,
 `adapter`, the place of
 exactly one adapter of a port, `collection`, the place of the collection of a port,
-`reception`, the place of the contributions a port receives, and `enclosing`, the place of the
+`realizations`, the place of the values every selected adapter offers in a channel of the
+interface of its system, with the structure of that channel, and `enclosing`, the place of the
 nearest instance of a port that encloses the dependent, which is nothing where none does. `errors`
 checks a value against a type and returns every error with its path, and `specification_errors`
 runs every specification of every structure the walk reaches.

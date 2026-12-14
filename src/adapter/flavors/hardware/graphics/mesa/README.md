@@ -2,7 +2,7 @@
 
 The adapter `mesa` of the port `flavors.(flavor).hardware.graphics.(device)`: the drivers of mesa,
 the `package` of its settings, and every further driver of its `drivers`, such as
-`intel-vaapi-driver`, as programs of the hierarchy. Their libraries appear below `/usr/lib` and
+`intel-vaapi-driver`, as programs of the root. Their libraries appear below `/usr/lib` and
 their vendor files below `/usr/share`, and every program of nixpkgs finds them at a path of the
 FHS:
 
@@ -34,3 +34,7 @@ driver starts only after the initramfs, and the screen stays black until then.
 Its interface states the two variables as its `session_variables` and the `presence` of Vulkan,
 since mesa ships the drivers of Vulkan for every device it drives, and no command of the load,
 since mesa offers no tool that reads it.
+
+It is built for the interface `linux` of the system, which it states in its `kernel_interfaces`, and
+offers its realization in the channels `root` and `early` of that interface, each a list of values
+in the structure of its channel.

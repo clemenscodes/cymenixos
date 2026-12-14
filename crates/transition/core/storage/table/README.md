@@ -11,3 +11,8 @@ how many slots it offers before a partition becomes an extension, with the type 
 extension, and the sector no partition may end beyond. Every partition brings its own type code.
 The identity of a partition is either stored in the table with its name, or follows from its
 position.
+
+The carrier of a scheme names where its partitions live: a `Table` written onto the disk, or the
+`Disk` itself, whose single partition is the entire disk. A disk that is its own partition has no
+table to place, compare or write, so the next layer, such as a header of LUKS, rests on the disk
+itself, and that layer alone finds whether the disk agrees with the declaration.
