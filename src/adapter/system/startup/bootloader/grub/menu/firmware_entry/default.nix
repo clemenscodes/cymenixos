@@ -53,7 +53,7 @@ let
         + firmware_listing_text
         + ''
           flavor="${flavor}"
-          list="${mount_point}${list_path}"
+          list="${list_path}"
           flavor_directory="${efi_system_directory}/EFI/cymenixos/$flavor"
           efi_location='${efi_directory_location flavor}'
           if [ ! -f "$list" ]; then
