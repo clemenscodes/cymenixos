@@ -149,6 +149,7 @@ in
       early_archive = null;
       firmware_selections = { };
       efi_signature = null;
+      card_signature = false;
       payload = null;
       phases = {
         preparation = [ ];

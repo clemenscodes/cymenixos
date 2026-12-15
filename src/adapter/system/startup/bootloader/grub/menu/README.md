@@ -131,11 +131,10 @@ Where a bootloader for UEFI hands it the keys of Secure Boot of the signature of
 `enrollment` writes `db`, `KEK` and `PK` into the firmware in the phase `signature` while the
 firmware is in Setup Mode.
 
-Where the boot files live on a file system of their own, an invocation of the phases `transition`
-and `boot` links `boot` in that file system to `.`, so a GRUB that looks for `/boot/grub/grub.cfg` on every
-disk, such as the GRUB of a flash, finds the menu there as well. FAT knows no link, so on vfat the
-invocation leaves the link out and says so, and GRUB finds the menu through the identity of the file
-system.
+Where the boot files live on a file system of their own, every path of the menu is relative to that
+file system, and GRUB finds the menu through the identity of the file system, so the file system
+needs no link of `boot` to `.`, which would make every walk of the tree, a search or a backup, run
+in a circle.
 
 With a `signature`, only the boot packs the archive of the early files, where the phase `signature`
 signs it right after, and an activation leaves it as it is, so no start of the machine changes a

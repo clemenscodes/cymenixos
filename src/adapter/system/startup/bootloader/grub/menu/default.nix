@@ -503,32 +503,14 @@ let
         inherit image_signing efi_system_directory;
         efi_driver_directory = driver_directory;
       };
-      link_program = packages.writeShellApplication {
-        name = "boot-link";
-        runtimeInputs = [ packages.coreutils ];
-        text = ''
-          mount_point="$1"
-          if [ "$(stat --file-system --format %T "$mount_point")" = msdos ]; then
-            echo "boot-link: $mount_point is FAT, which knows no link"
-            exit 0
-          fi
-          ln --symbolic --no-dereference --force . "$mount_point/boot"
-        '';
-      };
-      link_invocations = optional (files.mount_point != "/") (
-        process.invocation "${link_program}/bin/boot-link" [ files.mount_point ]
-      );
       signature_presence = (settings.signature or null) != null;
       transition_archive_invocations =
         if signature_presence then [ ] else archive_part.invocations;
       transition_look_invocations =
         if signature_presence then [ ] else look.invocations;
       transition_invocations =
-        transition_look_invocations
-        ++ transition_archive_invocations
-        ++ link_invocations;
-      boot_invocations =
-        look.invocations ++ archive_part.invocations ++ link_invocations;
+        transition_look_invocations ++ transition_archive_invocations;
+      boot_invocations = look.invocations ++ archive_part.invocations;
       enrollment_invocations =
         if efi_enrollment == null then
           [ ]

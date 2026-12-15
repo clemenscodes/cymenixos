@@ -53,6 +53,7 @@ in
     expectation = [
       "bootloader"
       "disks"
+      "endpoint"
       "flavors"
       "initramfs"
       "kernels"

@@ -71,8 +71,12 @@ let
     insmod lvm
     insmod ext2
     insmod btrfs
-    search --no-floppy --set=root --file /boot/grub/grub.cfg
-    configfile /boot/grub/grub.cfg
+    if search --no-floppy --set=root --file /grub/grub.cfg; then
+      configfile /grub/grub.cfg
+    else
+      search --no-floppy --set=root --file /boot/grub/grub.cfg
+      configfile /boot/grub/grub.cfg
+    fi
   '';
   payload = stdenvNoCC.mkDerivation {
     name = "payload.iso";

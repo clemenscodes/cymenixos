@@ -297,11 +297,8 @@ in
       signature = program_names signed_phases.signature;
     };
     expectation = {
-      transition = [ "boot-link" ];
-      boot = [
-        "early-archive-writer"
-        "boot-link"
-      ];
+      transition = [ ];
+      boot = [ "early-archive-writer" ];
       signature = [ "boot-signature-files" ];
     };
   }
@@ -502,9 +499,9 @@ in
   {
     name =
       "a menu without appearance and early files on a boot file system of its own "
-      + "offers only the link of boot";
+      + "runs nothing at its boot";
     outcome = program_names plain_outcome.work.phases.boot;
-    expectation = [ "boot-link" ];
+    expectation = [ ];
   }
   {
     name = "an entry with early files loads their archive where it exists";
