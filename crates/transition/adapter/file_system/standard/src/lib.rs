@@ -20,6 +20,8 @@ const TREE_DIRECTORY_MODE: u32 = 0o755;
 const TREE_EXECUTABLE_MODE: u32 = 0o755;
 const TREE_FILE_MODE: u32 = 0o644;
 const OWNER_EXECUTION_BIT: u32 = 0o100;
+const PERMISSION_BITS: u32 = 0o7777;
+const STORE_DIRECTORY: &str = "/nix/store/";
 const CAPABILITY_ATTRIBUTE_NAME: &str = "security.capability";
 const CAPABILITY_REVISION_SHIFT: u32 = 24;
 const CAPABILITY_REVISION: u32 = 2 << CAPABILITY_REVISION_SHIFT;
@@ -279,13 +281,59 @@ fn try_copy_tree(source: &Path, target: &Path) -> Result<(), Error> {
     Ok(())
 }
 
+fn copy_mode(metadata: &fs::Metadata) -> u32 {
+    if metadata.permissions().mode() & OWNER_EXECUTION_BIT == 0 {
+        TREE_FILE_MODE
+    } else {
+        TREE_EXECUTABLE_MODE
+    }
+}
+
+fn copy_currency(path: &str, source_metadata: &fs::Metadata) -> bool {
+    let Ok(present_metadata) = fs::symlink_metadata(path) else {
+        return false;
+    };
+    present_metadata.is_file()
+        && present_metadata.len() == source_metadata.len()
+        && present_metadata.permissions().mode() & PERMISSION_BITS == copy_mode(source_metadata)
+        && present_metadata.modified().ok() == source_metadata.modified().ok()
+}
+
 impl FileSystem {
     fn try_place_link(path: &str, target: &str) -> Result<(), Error> {
+        if target.starts_with(STORE_DIRECTORY) {
+            return Self::try_place_copy(path, target);
+        }
         let temporary_path = format!("{path}.cymenixos-entry");
         try_remove_path(&temporary_path)?;
         symlink(target, &temporary_path).map_err(|source| path_error(&temporary_path, &source))?;
         try_remove_directory(path)?;
         fs::rename(&temporary_path, path).map_err(|source| path_error(path, &source))
+    }
+
+    fn try_place_copy(path: &str, source: &str) -> Result<(), Error> {
+        let metadata = fs::metadata(source).map_err(|error| path_error(source, &error))?;
+        let temporary_path = format!("{path}.cymenixos-entry");
+        try_remove_path(&temporary_path)?;
+        if metadata.is_dir() {
+            return Self::try_place_tree(path, source, &temporary_path);
+        }
+        if copy_currency(path, &metadata) {
+            return Ok(());
+        }
+        fs::copy(source, &temporary_path).map_err(|error| path_error(source, &error))?;
+        let mode = copy_mode(&metadata);
+        try_set_mode(Path::new(&temporary_path), mode)?;
+        let modification = metadata
+            .modified()
+            .map_err(|error| path_error(source, &error))?;
+        fs::File::options()
+            .write(true)
+            .open(&temporary_path)
+            .and_then(|file| file.set_modified(modification))
+            .map_err(|error| removal_error(&temporary_path, path_error(&temporary_path, &error)))?;
+        try_remove_directory(path)?;
+        fs::rename(&temporary_path, path).map_err(|error| path_error(path, &error))
     }
 
     fn try_place_file(
@@ -544,6 +592,67 @@ mod tests {
                 target: "usr/bin".to_owned()
             })
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_copy_is_a_writable_file_that_the_next_placement_brings_back_to_its_source()
+    -> Result<(), Box<dyn core::error::Error>> {
+        let root = fixture::try_create_root("store_link_copy")?;
+        let source = format!("{root}/source/program");
+        let path = format!("{root}/usr/bin/program");
+        fixture::try_place_text(&source, "declared")?;
+        fs::set_permissions(&source, fs::Permissions::from_mode(0o555))?;
+
+        try_create_parent(&path)?;
+        FileSystem::try_place_copy(&path, &source)?;
+        let first_mode = fixture::try_read_mode(&path)?;
+        fs::write(&path, "edited by the owner")?;
+        let edited = fs::read_to_string(&path)?;
+        FileSystem::try_place_copy(&path, &source)?;
+        let restored = fs::read_to_string(&path)?;
+        let link_presence = fs::symlink_metadata(&path)?.file_type().is_symlink();
+
+        assert_eq!(first_mode, 0o755);
+        assert_eq!(edited, "edited by the owner");
+        assert_eq!(restored, "declared");
+        assert!(!link_presence);
+        Ok(())
+    }
+
+    #[test]
+    fn an_untouched_copy_is_not_written_again() -> Result<(), Box<dyn core::error::Error>> {
+        use std::os::unix::fs::MetadataExt as _;
+        let root = fixture::try_create_root("store_link_untouched")?;
+        let source = format!("{root}/source/settings");
+        let path = format!("{root}/etc/settings");
+        fixture::try_place_text(&source, "declared")?;
+
+        try_create_parent(&path)?;
+        FileSystem::try_place_copy(&path, &source)?;
+        let first_inode = fs::metadata(&path)?.ino();
+        FileSystem::try_place_copy(&path, &source)?;
+        let second_inode = fs::metadata(&path)?.ino();
+
+        assert_eq!(first_inode, second_inode);
+        Ok(())
+    }
+
+    #[test]
+    fn a_copy_of_a_directory_is_a_tree_of_writable_files() -> Result<(), Box<dyn core::error::Error>>
+    {
+        let root = fixture::try_create_root("store_link_tree")?;
+        let source = format!("{root}/source/xdg");
+        let path = format!("{root}/etc/xdg");
+        fixture::try_place_text(&format!("{source}/autostart/entry.desktop"), "entry")?;
+
+        try_create_parent(&path)?;
+        FileSystem::try_place_copy(&path, &source)?;
+        let text = fs::read_to_string(format!("{path}/autostart/entry.desktop"))?;
+        let link_presence = fs::symlink_metadata(&path)?.file_type().is_symlink();
+
+        assert_eq!(text, "entry");
+        assert!(!link_presence);
         Ok(())
     }
 

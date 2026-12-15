@@ -2,7 +2,12 @@
 
 The adapter of the port `file_system` over the standard library. It reads what is at a path and
 the sorted names of the entries of a directory, and it places an entry. A link is created beside
-its path and renamed onto it, so it replaces what is there at once. A file is copied beside its
+its path and renamed onto it, so it replaces what is there at once. A link whose target is in
+`/nix/store` is placed as a copy instead, since nothing in the hierarchy points into the store: a
+file becomes a file the owner may write, 0755 or 0644 by the owner execution bit of its source,
+with the time of change of its source, and a directory becomes a tree as a file of a directory
+does. A copy whose size, mode and time of change still match its source is left as it is, and any
+other copy is written again, so every placement brings an edited copy back to its source. A file is copied beside its
 path, receives its capabilities where it states them, then its mode, setuid and setgid bits
 included, and is renamed onto the path; where any of these steps fails, the copy beside the path
 is removed, so no privileged copy stays behind. A file whose source is a directory is copied as a
